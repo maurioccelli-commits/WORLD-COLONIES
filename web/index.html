@@ -1,37 +1,325 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08111f">
-<title>World Colonies</title>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08121f">
+<title>WORLD COLONIES · Seasonal Frontier</title>
 <style>
-:root{color-scheme:dark;--bg:#07111f;--panel:#101e31;--line:#263b55;--muted:#91a7bf;--cyan:#56d7d0;--gold:#f5c56b;--text:#eff7ff}*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at 70% -10%,#24486b 0,transparent 38%),linear-gradient(180deg,#081522,#050b15 80%);color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif;min-height:100vh}
-button{font:inherit;border:0;border-radius:10px;padding:11px 15px;background:linear-gradient(135deg,#5de0d4,#36a9bd);color:#04131b;font-weight:750;cursor:pointer}button.secondary{background:#1c3047;color:#dff4ff;border:1px solid #35516d}button:disabled{opacity:.45;cursor:not-allowed}
-.wrap{max-width:1180px;margin:auto;padding:22px 18px 50px}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:12px}.logo{width:45px;height:45px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#a8fff1,#32a8ad 42%,#164b72 70%,#081522);box-shadow:0 0 25px #41c9cf55}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:800}.brand h1{margin:0;font-size:22px;letter-spacing:.04em}.wallet{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.status{color:var(--muted);font-size:12px}.hero{margin:24px 0 18px;min-height:240px;border:1px solid #2b536b;border-radius:22px;overflow:hidden;position:relative;background:linear-gradient(90deg,#081522 0%,#0a1b2aee 44%,#0a1b2a33 100%),url('https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=1800&q=85') center/cover}.hero:after{content:"";position:absolute;right:7%;top:22px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d5fff1 0,#4bb7b2 22%,#1b5176 55%,#081522 75%);box-shadow:0 0 60px #56d7d077}.heroText{position:relative;z-index:1;padding:30px;max-width:590px}.hero h2{font-size:clamp(27px,4vw,43px);line-height:1.08;margin:9px 0}.hero p{color:#b8ccdc;max-width:470px;margin:0 0 18px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stat,.panel{background:linear-gradient(145deg,#12243a,#0c1828);border:1px solid var(--line);border-radius:15px;padding:16px}.stat small{color:var(--muted);display:block}.stat strong{font-size:23px;display:block;margin-top:4px}.stat em{font-style:normal;color:var(--gold);font-size:12px}.layout{display:grid;grid-template-columns:1.2fr .8fr;gap:14px;margin-top:14px}.panel h3{margin:0 0 12px;font-size:17px}.lands{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.land{border:1px solid #2c4864;background:#0a1726;border-radius:12px;padding:12px}.planet{height:85px;border-radius:9px;margin-bottom:9px;position:relative;overflow:hidden;background:radial-gradient(circle at 32% 27%,#d4f4b8 0,#78b98b 12%,#286d78 35%,#142d48 65%,#081522 72%)}.planet.ice{background:radial-gradient(circle at 32% 27%,#fff 0,#a6d9eb 18%,#4d8da7 40%,#183c5a 70%)}.planet.desert{background:radial-gradient(circle at 32% 27%,#ffe6a2 0,#d69a59 20%,#81543c 43%,#2b2632 70%)}.land b{display:block}.land small{color:var(--muted)}.land button{width:100%;margin-top:10px;padding:9px;font-size:12px}.inventory{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.item{background:#091522;border:1px solid #233b53;border-radius:10px;padding:10px}.item small{display:block;color:var(--muted)}.item b{font-size:18px}.building{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #263b55;padding:12px 0}.building:first-of-type{border-top:0}.building small{color:var(--muted);display:block}.building button{padding:8px 10px;font-size:12px;white-space:nowrap}.note{margin-top:14px;color:#8da3b8;font-size:12px}.log{white-space:pre-wrap;word-break:break-word;background:#081522;border:1px solid #233b53;border-radius:10px;padding:10px;color:#b6d6e8;font-size:12px;max-height:130px;overflow:auto}.hidden{display:none}.empty{color:var(--muted);padding:15px;text-align:center}.pill{border:1px solid #2b5264;border-radius:99px;padding:4px 9px;color:var(--cyan);font-size:11px}
-@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.lands{grid-template-columns:repeat(2,1fr)}.hero:after{right:-55px;opacity:.5}.heroText{padding:24px}}@media(max-width:440px){.lands{grid-template-columns:1fr 1fr}.hero{min-height:265px}.heroText{padding:19px}.hero:after{width:140px;height:140px;top:110px}.stat strong{font-size:19px}}
-</style></head>
-<body><main class="wrap">
-<header class="top"><div class="brand"><div class="logo"></div><div><div class="eyebrow">World Chain · Persistent universe</div><h1>WORLD COLONIES</h1></div></div><div class="wallet"><span id="walletState" class="status">Billetera desconectada</span><button id="connectBtn" onclick="connectWallet()">Conectar billetera</button></div></header>
-<section class="hero"><div class="heroText"><div class="eyebrow">Temporada cero · Fundación</div><h2>Tu colonia.<br>Tu territorio. Tu universo.</h2><p>Adquirí tierras con WLD, construí instalaciones y desarrollá una economía que vive directamente en World Chain.</p><span class="pill" id="networkPill">World Chain · esperando conexión</span></div></section>
-<div class="grid"><div class="stat"><small>WLD · moneda territorial</small><strong id="wldBalance">—</strong><em>Compra de tierras</em></div><div class="stat"><small>CLY · moneda de juego</small><strong id="clyBalance">—</strong><em>Construcción y progreso</em></div><div class="stat"><small>Tierras disponibles</small><strong id="landCount">—</strong><em>Catálogo on-chain</em></div><div class="stat"><small>Tu colonia</small><strong id="ownedCount">0</strong><em>Parcelas NFT</em></div></div>
-<div class="layout"><section class="panel"><h3>🪐 Catálogo de territorios</h3><div id="landList" class="lands"><div class="empty">Conectá la billetera para consultar las tierras.</div></div><p class="note">El precio de cada parcela se paga en WLD. La tierra se entrega como NFT ERC-721 a tu billetera.</p></section>
-<section class="panel"><h3>📦 Inventario de colonia</h3><div class="inventory"><div class="item"><small>⚡ Energía</small><b id="energy">0</b></div><div class="item"><small>⛏ Mineral</small><b id="ore">0</b></div><div class="item"><small>🌾 Alimentos</small><b id="food">0</b></div><div class="item"><small>⚙ Componentes</small><b id="components">0</b></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button id="starterBtn" disabled onclick="claimStarter()">Reclamar kit inicial</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button></div><p class="note">El kit inicial se reclama una sola vez y requiere poseer una parcela.</p></section></div>
-<div class="layout"><section class="panel"><h3>🏗️ Construcciones</h3><p class="status">Elegí una parcela propia para construir o reclamar producción.</p><select id="plotSelect" style="width:100%;padding:11px;background:#091522;color:white;border:1px solid #2c4864;border-radius:9px" onchange="refreshPlot()"><option value="">Sin parcelas</option></select><div id="buildingList"><div class="empty">Primero comprá una parcela.</div></div><button class="secondary" id="claimBtn" disabled style="width:100%;margin-top:10px" onclick="claimProduction()">Reclamar producción acumulada</button></section>
-<section class="panel"><h3>📜 Actividad on-chain</h3><div id="activity" class="log">Esperando conexión con World Chain…</div><p class="note">Cada compra, construcción y liquidación requiere una transacción firmada por tu billetera.</p></section></div>
-<p class="note">Versión inicial de prueba. Los contratos deben desplegarse y verificarse antes de usar WLD real. Los recursos y saldos reflejan el estado de los contratos; esta interfaz no mantiene balances propios.</p>
+:root{color-scheme:dark;--bg:#07111c;--panel:#0e1c2b;--panel2:#12263a;--line:#28445a;--muted:#91a8ba;--text:#edf6fb;--cyan:#55d8cf;--gold:#f3c66c;--red:#ff817c;--green:#83d9a4}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1c5260 0,transparent 34%),radial-gradient(ellipse at -10% 35%,#162e51 0,transparent 30%),linear-gradient(180deg,#071522,#050a12 80%);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,sans-serif;min-height:100vh}
+button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;background:linear-gradient(135deg,#69e5d3,#36b5c0);color:#04151a;font-weight:800;cursor:pointer}button.secondary{background:#1a3046;border:1px solid #35536b;color:#e6f5fa}button.danger{background:#4a2530;border:1px solid #7c3f4a;color:#ffe7e5}button:disabled{opacity:.4;cursor:not-allowed}
+.wrap{max-width:1180px;margin:auto;padding:20px 16px 56px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#e6fff4 0,#68d6c3 17%,#2e8799 40%,#174363 68%,#071522 75%);box-shadow:0 0 28px #50d8ca55}.eyebrow{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);font-weight:850}.brand h1{font-size:20px;letter-spacing:.07em;margin:0}.wallet{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.status{font-size:12px;color:var(--muted)}.hero{position:relative;overflow:hidden;margin:22px 0 15px;border:1px solid #2b5c6b;border-radius:22px;min-height:230px;background:linear-gradient(90deg,#081522 0%,#0a1c2bdf 50%,#0a1c2b55 100%),radial-gradient(circle at 80% 48%,#65d7c8 0,#247f94 15%,#143a5a 30%,#071522 48%)}.hero:after{content:"";position:absolute;right:9%;top:26px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle at 30% 28%,#d7fff1 0,#7ce2c9 12%,#3289a0 34%,#19496a 62%,#081522 76%);box-shadow:0 0 70px #56d7d055}.heroText{position:relative;z-index:1;padding:28px;max-width:620px}.hero h2{font-size:clamp(27px,4vw,42px);line-height:1.05;margin:9px 0}.hero p{color:#b9cedb;max-width:500px;margin:0 0 16px}.pill{display:inline-flex;border:1px solid #2e6970;border-radius:99px;padding:4px 10px;color:#8ff4df;font-size:11px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat,.panel{background:linear-gradient(145deg,#12263a,#0c1928);border:1px solid var(--line);border-radius:15px;padding:15px}.stat small{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:23px;margin-top:4px}.stat em{font-style:normal;color:var(--gold);font-size:11px}.tabs{display:flex;gap:7px;overflow:auto;margin:17px 0 12px;padding-bottom:3px}.tab{white-space:nowrap;background:#12263a;border:1px solid #28445a;color:#bcd1dd;padding:9px 14px;border-radius:10px}.tab.active{background:#16444a;border-color:#3d9e98;color:#cafff0}.page{display:none}.page.active{display:block}.layout{display:grid;grid-template-columns:1.15fr .85fr;gap:12px}.panel h3{margin:0 0 12px;font-size:17px}.panel p{color:#b4c8d6}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.muted{color:var(--muted)}.small{font-size:12px}.lands{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.land{border:1px solid #2a4a60;border-radius:12px;padding:12px;background:#091725;min-width:0}.planet{height:82px;border-radius:9px;margin-bottom:9px;background:radial-gradient(circle at 30% 26%,#e6ffdb 0,#8ac9a0 13%,#397d83 36%,#173f59 63%,#081522 74%);position:relative;overflow:hidden}.planet:after{content:"";position:absolute;inset:0;background:linear-gradient(145deg,transparent 35%,#05101b66)}.planet.ice{background:radial-gradient(circle at 30% 26%,#fff 0,#c5eaf4 18%,#629db6 42%,#244d6b 68%,#081522 76%)}.planet.desert{background:radial-gradient(circle at 30% 26%,#ffe7a9 0,#dba26b 20%,#93614b 45%,#322b3c 70%)}.land b{display:block}.land small{display:block;color:var(--muted)}.land .amount{color:var(--gold);font-weight:800;margin-top:7px}.land button{width:100%;margin-top:9px;padding:8px;font-size:12px}.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.metric{padding:11px;border-radius:10px;background:#091725;border:1px solid #233d53}.metric small{display:block;color:var(--muted)}.metric strong{font-size:18px}.action{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.field{width:100%;padding:12px;border-radius:10px;background:#081522;border:1px solid #35516b;color:white;outline:none}.field:focus{border-color:var(--cyan)}.log{white-space:pre-wrap;word-break:break-word;background:#081522;border:1px solid #233d53;border-radius:10px;padding:10px;color:#b9d8e3;font-size:12px;max-height:180px;overflow:auto}.notice{padding:11px 12px;border:1px solid #35586a;background:#0a1d2b;border-radius:11px;color:#bdd2df;font-size:12px}.notice.warn{border-color:#745d37;background:#251e12;color:#f4d89c}.notice.good{border-color:#2c705c;background:#0c251f;color:#a7ebc6}.table{width:100%;border-collapse:collapse;font-size:13px}.table td,.table th{padding:9px 7px;border-bottom:1px solid #233c51;text-align:left}.table th{color:var(--muted);font-weight:600}.table tr:last-child td{border-bottom:0}.rank{font-weight:900;color:var(--gold);width:35px}.empty{color:var(--muted);padding:18px;text-align:center;border:1px dashed #2c4659;border-radius:11px}.foot{margin-top:15px;color:#8299ab;font-size:11px;text-align:center}.hidden{display:none!important}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.lands{grid-template-columns:repeat(2,1fr)}.hero:after{right:-45px;opacity:.55}.heroText{padding:23px}}
+@media(max-width:440px){.wrap{padding:14px 11px 40px}.hero{min-height:255px}.heroText{padding:18px}.hero:after{width:135px;height:135px;top:112px;right:-20px}.stat{padding:12px}.stat strong{font-size:19px}.lands{grid-template-columns:repeat(2,minmax(0,1fr))}.land{padding:9px}.planet{height:65px}.brand h1{font-size:17px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="top">
+  <div class="brand"><div class="logo"></div><div><div class="eyebrow">World Chain · Seasonal strategy</div><h1>WORLD COLONIES</h1></div></div>
+  <div class="wallet"><span id="walletState" class="status">Billetera desconectada</span><button id="connectBtn" onclick="connectWallet()">Conectar billetera</button></div>
+</header>
+<section class="hero">
+  <div class="heroText"><div class="eyebrow" id="seasonLabel">Frontera estacional</div><h2>Conquistá territorio.<br>Defendé tu colonia.</h2><p>Comprá parcelas con WLD, generá tokens de temporada, atacá territorios rivales y competí por el pozo de premios.</p><span class="pill" id="networkPill">World Chain · esperando conexión</span></div>
+</section>
+<section class="grid">
+  <div class="stat"><small>Temporada · tiempo restante</small><strong id="seasonClock">—</strong><em id="seasonStatus">Conectá tu wallet</em></div>
+  <div class="stat"><small>WLD disponible</small><strong id="wldBalance">—</strong><em>Compra de parcelas</em></div>
+  <div class="stat"><small>Token de temporada</small><strong id="tokenBalance">—</strong><em id="tokenSymbol">—</em></div>
+  <div class="stat"><small>Saldo elegible · ranking</small><strong id="eligibleBalance">—</strong><em>No incluye compras ni transferencias recibidas</em></div>
+</section>
+<nav class="tabs">
+  <button class="tab active" data-tab="colony">Mi colonia</button>
+  <button class="tab" data-tab="combat">Combate</button>
+  <button class="tab" data-tab="ranking">Ranking y premios</button>
+  <button class="tab" data-tab="rules">Reglas</button>
+</nav>
+
+<section id="page-colony" class="page active">
+  <div class="layout">
+    <section class="panel">
+      <div class="row"><h3>🪐 Mis parcelas</h3><span class="pill" id="ownedCount">0 parcelas</span></div>
+      <div id="landList" class="lands"><div class="empty">Conectá tu billetera para consultar tus parcelas.</div></div>
+      <div class="action"><button id="claimAllBtn" disabled onclick="claimAllProduction()">Reclamar producción disponible</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button></div>
+      <p class="small muted">La producción se acumula por horas completas. Los segundos restantes se conservan para el próximo reclamo.</p>
+    </section>
+    <section class="panel">
+      <h3>🛰️ Adquirir territorio</h3>
+      <div class="metrics">
+        <div class="metric"><small>Precio por parcela</small><strong id="landPrice">—</strong></div>
+        <div class="metric"><small>Inventario vendido</small><strong id="landSupply">—</strong></div>
+        <div class="metric"><small>Producción / hora</small><strong id="productionRate">—</strong></div>
+        <div class="metric"><small>Pozo de premios</small><strong id="prizePool">—</strong></div>
+      </div>
+      <div class="action"><button id="buyBtn" disabled onclick="buyLand()">Comprar próxima parcela</button></div>
+      <div id="saleNotice" class="notice warn" style="margin-top:12px">La venta requiere contratos desplegados y activados.</div>
+      <p class="small muted">Cada NFT es soulbound: queda vinculado permanentemente a la wallet compradora y no puede transferirse ni venderse.</p>
+    </section>
+  </div>
+  <section class="panel" style="margin-top:12px">
+    <div class="row"><h3>📡 Actividad on-chain</h3><span class="small muted" id="blockStatus">Sin conexión</span></div>
+    <div id="activity" class="log">Esperando conexión con World Chain…</div>
+  </section>
+</section>
+
+<section id="page-combat" class="page">
+  <div class="layout">
+    <section class="panel">
+      <h3>⚔️ Atacar una parcela rival</h3>
+      <p>La fuerza ofensiva y la defensa se calculan automáticamente con los saldos elegibles. La producción pendiente queda bloqueada mientras se espera la aleatoriedad.</p>
+      <label class="small muted" for="targetLand">ID de parcela objetivo</label>
+      <input id="targetLand" class="field" type="number" min="1" step="1" placeholder="Ej. 284">
+      <div class="metrics" style="margin-top:10px">
+        <div class="metric"><small>Intentos utilizados</small><strong id="attacksUsed">—</strong></div>
+        <div class="metric"><small>Intentos restantes</small><strong id="attacksLeft">—</strong></div>
+      </div>
+      <div class="action"><button id="attackBtn" disabled onclick="attackLand()">Solicitar ataque</button></div>
+      <div id="combatNotice" class="notice warn" style="margin-top:12px">Combate no disponible hasta configurar un proveedor verificable de aleatoriedad.</div>
+    </section>
+    <section class="panel">
+      <h3>🛡️ Defensa automática</h3>
+      <div class="metrics">
+        <div class="metric"><small>Tu fuerza elegible</small><strong id="attackPower">—</strong></div>
+        <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
+      </div>
+      <p class="small muted">La defensa total de cada jugador se distribuye automáticamente entre todas sus parcelas. No se asignan puntos manualmente.</p>
+      <div class="notice">Los tokens bloqueados por un ataque pendiente siguen contando en el saldo elegible, pero no pueden transferirse hasta que se resuelva o expire el ataque.</div>
+    </section>
+  </div>
+</section>
+
+<section id="page-ranking" class="page">
+  <div class="layout">
+    <section class="panel">
+      <h3>🏆 Clasificación de temporada</h3>
+      <div class="metrics">
+        <div class="metric"><small>Tu puntuación actual</small><strong id="myScore">—</strong></div>
+        <div class="metric"><small>Estado del ranking</small><strong id="rankingState">—</strong></div>
+      </div>
+      <div id="rankingList" style="margin-top:12px"><div class="empty">La clasificación final se publica al cerrar la temporada.</div></div>
+    </section>
+    <section class="panel">
+      <h3>💰 Tus premios</h3>
+      <div class="metric"><small>Premio disponible</small><strong id="myPrize">—</strong></div>
+      <div class="action"><button id="claimPrizeBtn" disabled onclick="claimPrize()">Reclamar premio WLD</button></div>
+      <div class="notice" id="prizeNotice" style="margin-top:12px">Los premios solo se pueden reclamar después de finalizar el ranking.</div>
+    </section>
+  </div>
+</section>
+
+<section id="page-rules" class="page">
+  <div class="layout">
+    <section class="panel">
+      <h3>📜 Reglas esenciales</h3>
+      <table class="table">
+        <tr><td>Temporada</td><td>15 días exactos · 360 horas</td></tr>
+        <tr><td>Parcelas</td><td>18.000 máximo · NFT soulbound</td></tr>
+        <tr><td>Compra de tierras</td><td>WLD real</td></tr>
+        <tr><td>Producción</td><td>Token propio de cada temporada</td></tr>
+        <tr><td>Combate</td><td>5 intentos por wallet cada 6 horas</td></tr>
+        <tr><td>Pozo de premios</td><td>70% de las ventas de parcelas</td></tr>
+        <tr><td>Desarrollo y operación</td><td>20% de las ventas</td></tr>
+        <tr><td>Participación del creador</td><td>10% de las ventas</td></tr>
+      </table>
+    </section>
+    <section class="panel">
+      <h3>🔐 Tokens y elegibilidad</h3>
+      <div class="notice good"><b>Los tokens son transferibles; la elegibilidad competitiva no.</b></div>
+      <ul class="small">
+        <li>La producción reclamada acredita elegibilidad.</li>
+        <li>Comprar tokens en Uniswap no suma puntos.</li>
+        <li>Recibir tokens por transferencia no suma elegibilidad.</li>
+        <li>Al transferir tokens, se consume primero el saldo elegible del emisor; esa elegibilidad se pierde.</li>
+        <li>Solo un robo válido del juego puede trasladar elegibilidad al atacante.</li>
+        <li>Las parcelas no se pueden transferir ni agrupar en otra wallet.</li>
+      </ul>
+      <p class="small muted">La tabla de premios por posición, desempates y reglas de fondos no reclamados deben quedar aprobados y fijados antes del lanzamiento.</p>
+    </section>
+  </div>
+</section>
+
+<p class="foot">WORLD COLONIES · Interfaz Web3 · La blockchain es la fuente de verdad. No se solicitan claves privadas ni frases semilla.</p>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script><script src="./config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+<script src="./config.js"></script>
 <script>
-const LAND_ABI=["function nextLandId() view returns(uint256)","function lands(uint256) view returns(uint128 priceWld,uint8 biome,uint8 rarity,bool listed)","function ownerOf(uint256) view returns(address)","function buyLand(uint256)","function wld() view returns(address)"];
-const GAME_ABI=["function inventory(address) view returns(uint128 energy,uint128 ore,uint128 food,uint128 components,bool starterClaimed)","function plots(uint256) view returns(uint32 solar,uint32 mine,uint32 farm,uint32 factory,uint64 lastClaim)","function claimStarter(uint256)","function construct(uint256,uint8)","function claimProduction(uint256)"];
-const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function decimals() view returns(uint8)","function approve(address,uint256)","function allowance(address,address) view returns(uint256)"];
-let provider,signer,address,land,game,wld,cly,owned=[];
-const $=id=>document.getElementById(id),fmt=(v,d=2)=>Number(v).toLocaleString("es-AR",{maximumFractionDigits:d});
-function log(s){$("activity").textContent=new Date().toLocaleTimeString("es-AR")+" · "+s+"\n"+$("activity").textContent}
-function configured(){return window.WORLD_COLONIES_CONFIG&&Object.values(window.WORLD_COLONIES_CONFIG.contracts||{}).every(x=>x&&ethers.isAddress(x)&&x!=="0x0000000000000000000000000000000000000000")}
-async function connectWallet(){try{if(!window.ethereum)throw Error("No se encontró una billetera EVM. Abrí el juego desde una billetera compatible.");provider=new ethers.BrowserProvider(window.ethereum);await provider.send("eth_requestAccounts",[]);const net=await provider.getNetwork();const targetChain=Number(window.WORLD_COLONIES_CONFIG?.chainId||480);if(Number(net.chainId)!==targetChain){try{await provider.send("wallet_switchEthereumChain",[{chainId:"0x"+targetChain.toString(16)}])}catch{throw Error("Cambiá la red de tu billetera a la red configurada y volvé a conectar.")}}signer=await provider.getSigner();address=await signer.getAddress();$("walletState").textContent=address.slice(0,6)+"…"+address.slice(-4);$("networkPill").textContent="World Chain · conectado";$("connectBtn").textContent="Conectado";$("refreshBtn").disabled=false;if(!configured()){log("Billetera conectada. Faltan las direcciones de contratos desplegados en config.js.");$("landList").innerHTML='<div class="empty">Contratos pendientes de despliegue.</div>';return}const c=window.WORLD_COLONIES_CONFIG.contracts;land=new ethers.Contract(c.land,LAND_ABI,signer);game=new ethers.Contract(c.game,GAME_ABI,signer);cly=new ethers.Contract(c.cly,ERC20_ABI,signer);const wldAddress=await land.wld();wld=new ethers.Contract(wldAddress,ERC20_ABI,signer);await refreshAll()}catch(e){log(e.shortMessage||e.message)}}
-async function refreshAll(){if(!signer||!configured())return;try{const [wb,cb,next,inv]=await Promise.all([wld.balanceOf(address),cly.balanceOf(address),land.nextLandId(),game.inventory(address)]);$("wldBalance").textContent=fmt(ethers.formatUnits(wb,18));$("clyBalance").textContent=fmt(ethers.formatUnits(cb,18));$("landCount").textContent="…";$("energy").textContent=inv.energy.toString();$("ore").textContent=inv.ore.toString();$("food").textContent=inv.food.toString();$("components").textContent=inv.components.toString();owned=[];const list=[];let available=0;for(let id=1;id<Number(next);id++){const item=await land.lands(id);let owner=null;try{owner=await land.ownerOf(id)}catch{}if(owner&&owner.toLowerCase()===address.toLowerCase())owned.push(id);if(item.listed){available++;const biome=["Terreno fértil","Mineral","Energético","Oceánico","Rocoso"][Number(item.biome)];const cls=["","ice","desert"][Number(item.rarity)]||"";list.push('<article class="land"><div class="planet '+cls+'"></div><b>Sector '+Math.ceil(id/10)+' · Parcela '+id+'</b><small>'+biome+' · rareza '+item.rarity+'</small><p><strong>'+fmt(ethers.formatUnits(item.priceWld,18))+' WLD</strong></p><button onclick="buyLand('+id+')">Comprar tierra</button></article>')}}$("landCount").textContent=String(available);$("landList").innerHTML=list.join("")||'<div class="empty">No hay parcelas disponibles en este momento.</div>';$("ownedCount").textContent=owned.length;$("starterBtn").disabled=inv.starterClaimed||owned.length===0;$("plotSelect").innerHTML=owned.map(id=>'<option value="'+id+'">Parcela #'+id+'</option>').join("")||'<option value="">Sin parcelas</option>';$("claimBtn").disabled=!owned.length;await refreshPlot()}catch(e){log("Error de lectura: "+(e.shortMessage||e.message))}}
-async function buyLand(id){try{const item=await land.lands(id);const price=item.priceWld;const allowance=await wld.allowance(address,await land.getAddress());if(allowance<price){log("Aprobando WLD para la parcela #"+id);await(await wld.approve(await land.getAddress(),price)).wait()}log("Comprando parcela #"+id);await(await land.buyLand(id)).wait();log("Parcela #"+id+" adquirida.");await refreshAll()}catch(e){log(e.shortMessage||e.message)}}
-async function claimStarter(){try{const id=Number($("plotSelect").value);if(!id)throw Error("Primero comprá una parcela.");await(await game.claimStarter(id)).wait();log("Kit inicial reclamado.");await refreshAll()}catch(e){log(e.shortMessage||e.message)}}
-async function refreshPlot(){const id=Number($("plotSelect").value);if(!id||!game)return;$("buildingList").innerHTML='<div class="status">Consultando colonia…</div>';try{const p=await game.plots(id);const names=["Panel solar","Mina","Granja hidropónica","Fábrica"];const levels=[p.solar,p.mine,p.farm,p.factory];$("buildingList").innerHTML=names.map((n,i)=>'<div class="building"><div><b>'+n+'</b><small>Nivel '+levels[i]+' · coste inicial 25 CLY + recursos</small></div><button onclick="construct('+i+')">Construir / mejorar</button></div>').join("")}catch(e){$("buildingList").textContent=e.message}}
-async function construct(type){try{const id=Number($("plotSelect").value);const p=await game.plots(id);const level=[p.solar,p.mine,p.farm,p.factory][type];const cost=ethers.parseUnits(String(25+Number(level)*20),18);if(await cly.allowance(address,await game.getAddress())<cost){await(await cly.approve(await game.getAddress(),cost)).wait()}await(await game.construct(id,type)).wait();log("Construcción actualizada.");await refreshAll()}catch(e){log(e.shortMessage||e.message)}}
-async function claimProduction(){try{const id=Number($("plotSelect").value);await(await game.claimProduction(id)).wait();log("Producción liquidada en World Chain.");await refreshAll()}catch(e){log(e.shortMessage||e.message)}}
-</script></body></html>
+const cfg=window.WORLD_COLONIES_CONFIG||{};
+const zero="0x0000000000000000000000000000000000000000";
+const $=id=>document.getElementById(id);
+const MANAGER_ABI=["function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)","function seasonState(uint256) view returns(uint8)"];
+const LAND_ABI=["function MAX_LANDS() view returns(uint256)","function totalMinted() view returns(uint256)","function ownerOf(uint256) view returns(address)","function mintedAt(uint256) view returns(uint64)","function landCountOf(address) view returns(uint256)","event LandMinted(uint256 indexed landId,address indexed owner,uint64 mintedTimestamp)"];
+const SALE_ABI=["function wld() view returns(address)","function landPrice() view returns(uint256)","function saleStarted() view returns(bool)","function paused() view returns(bool)","function buyLand()"];
+const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
+const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function claimProduction(uint256[])"];
+const COMBAT_ABI=["function attack(uint256) returns(uint256)","function attacksUsedInWindow(address) view returns(uint8)","function currentAttackWindow(address) view returns(uint256)","event AttackRequested(uint256 indexed attackId,uint256 indexed requestId,address indexed attacker,address defender,uint256 landId,uint256 escrowedAmount,uint16 successChanceBps)","event AttackResolved(uint256 indexed attackId,bool success,uint256 randomValue,uint256 stolenAmount,uint256 returnedAmount)"];
+const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)"];
+const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
+const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
+let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],seasonId=Number(cfg.seasonId||1),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer;
+
+function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
+function fmt(value,decimals=18,max=2){return Number(ethers.formatUnits(value,decimals)).toLocaleString("es-AR",{maximumFractionDigits:max})}
+function log(message){const el=$("activity");el.textContent=new Date().toLocaleTimeString("es-AR")+" · "+message+"\n"+el.textContent}
+function setText(id,value){$(id).textContent=value}
+function short(addr){return addr?addr.slice(0,6)+"…"+addr.slice(-4):"—"}
+function timeString(seconds){if(seconds<=0)return "00:00:00";const d=Math.floor(seconds/86400),h=Math.floor(seconds%86400/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return d?d+"d "+h+"h "+m+"m":String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
+function notice(id,msg,kind="warn"){const el=$(id);el.textContent=msg;el.className="notice "+kind}
+function addr(name){return cfg.contracts?.[name]||zero}
+function switchTab(tab){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+tab))}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+
+async function connectWallet(){
+ try{
+  if(!window.ethereum)throw Error("Abrí WORLD COLONIES desde una billetera compatible con World Chain.");
+  provider=new ethers.BrowserProvider(window.ethereum);
+  await provider.send("eth_requestAccounts",[]);
+  let net=await provider.getNetwork();
+  const target=Number(cfg.chainId||4801);
+  if(Number(net.chainId)!==target){
+   await provider.send("wallet_switchEthereumChain",[{chainId:"0x"+target.toString(16)}]);
+   provider=new ethers.BrowserProvider(window.ethereum);
+   net=await provider.getNetwork();
+  }
+  if(Number(net.chainId)!==target)throw Error("La billetera no está conectada a la red configurada.");
+  signer=await provider.getSigner();wallet=await signer.getAddress();
+  setText("walletState",short(wallet));$("connectBtn").textContent="Conectada";
+  $("networkPill").textContent=target===4801?"World Chain Sepolia · testnet":"World Chain · mainnet";
+  $("refreshBtn").disabled=false;
+  if(!configured("seasonManager")||!configured("landNFT")||!configured("landSale")){notice("saleNotice","Contratos aún no configurados. Desplegá el núcleo en Sepolia y completá web/config.js.");log("Wallet conectada, pero faltan direcciones de contratos.");return}
+  manager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,signer);
+  land=new ethers.Contract(addr("landNFT"),LAND_ABI,signer);
+  sale=new ethers.Contract(addr("landSale"),SALE_ABI,signer);
+  production=configured("productionEngine")?new ethers.Contract(addr("productionEngine"),PRODUCTION_ABI,signer):null;
+  combat=configured("combatEngine")?new ethers.Contract(addr("combatEngine"),COMBAT_ABI,signer):null;
+  ranking=configured("rankingEngine")?new ethers.Contract(addr("rankingEngine"),RANK_ABI,signer):null;
+  vault=configured("prizeVault")?new ethers.Contract(addr("prizeVault"),VAULT_ABI,signer):null;
+  season=await manager.seasons(seasonId);
+  token=new ethers.Contract(season.token,TOKEN_ABI,signer);
+  tokenDecimals=Number(await token.decimals());tokenSymbol=await token.symbol();
+  wld=new ethers.Contract(await sale.wld(),ERC20_ABI,signer);
+  setText("tokenSymbol",tokenSymbol);
+  notice("saleNotice","Conectado a contratos de la temporada "+seasonId+".","good");
+  if(!combat)notice("combatNotice","Combate deshabilitado: todavía no hay un proveedor de aleatoriedad verificable configurado.");
+  else notice("combatNotice","Módulo de combate conectado. La resolución depende del proveedor on-chain.","good");
+  log("Conectada "+wallet+" · temporada "+seasonId);
+  await refreshAll();
+  clearInterval(refreshTimer);refreshTimer=setInterval(()=>refreshAll().catch(()=>{}),45000);
+ }catch(e){log(e.shortMessage||e.message||String(e));notice("saleNotice",e.shortMessage||e.message||"No se pudo conectar.");}
+}
+
+async function loadOwnedLands(){
+ const deploymentBlock=Number(cfg.deploymentBlock||0);
+ if(!deploymentBlock)throw Error("Falta deploymentBlock en config.js para indexar tus parcelas.");
+ const latest=await provider.getBlockNumber();
+ const ids=[];
+ const filter=land.filters.LandMinted(null,wallet);
+ const chunk=50000;
+ for(let from=deploymentBlock;from<=latest;from+=chunk){
+  const to=Math.min(latest,from+chunk-1);
+  const logs=await land.queryFilter(filter,from,to);
+  for(const entry of logs)ids.push(Number(entry.args.landId));
+ }
+ return [...new Set(ids)].sort((a,b)=>a-b);
+}
+
+async function refreshAll(){
+ if(!wallet||!manager)return;
+ try{
+  const [block,seasonInfo,seasonState,wb,tb,eb,landTotal,landMax,landCount,price,saleStarted,isPaused,prizePool]=await Promise.all([
+   provider.getBlock("latest"),manager.seasons(seasonId),manager.seasonState(seasonId),wld.balanceOf(wallet),token.balanceOf(wallet),token.eligibleBalanceOf(wallet),land.totalMinted(),land.MAX_LANDS(),land.landCountOf(wallet),sale.landPrice(),sale.saleStarted(),sale.paused(),vault?vault.prizePool(seasonId):0n
+  ]);
+  season=seasonInfo;
+  const now=Number(block.timestamp),start=Number(season.startTime),end=Number(season.endTime);
+  setText("seasonClock",timeString(Math.max(0,end-now)));
+  setText("seasonStatus",["Inexistente","Programada","Activa","Finalizada"][Number(seasonState)]||"—");
+  setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(eb,tokenDecimals));
+  setText("landPrice",fmt(price,18)+" WLD");setText("landSupply",Number(landTotal).toLocaleString("es-AR")+" / "+Number(landMax).toLocaleString("es-AR"));
+  setText("ownedCount",Number(landCount)+" parcelas");setText("prizePool",fmt(prizePool,18)+" WLD");
+  if(production){const rate=await production.tokensPerLandPerHour();setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
+  $("buyBtn").disabled=!saleStarted||isPaused||Number(landTotal)>=Number(landMax);
+  if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
+  else if(isPaused)notice("saleNotice","La venta está pausada temporalmente.");
+  else notice("saleNotice","Venta activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
+  ownedIds=await loadOwnedLands();
+  await renderLands();
+  await refreshCombat();
+  await refreshRanking();
+  setText("blockStatus","Bloque #"+block.number);
+  $("claimAllBtn").disabled=!production||ownedIds.length===0;
+ }catch(e){log("Error al actualizar: "+(e.shortMessage||e.message));}
+}
+
+async function renderLands(){
+ const host=$("landList");
+ if(!ownedIds.length){host.innerHTML='<div class="empty">Todavía no tenés parcelas. Comprá la próxima parcela cuando la venta esté activa.</div>';return}
+ const cards=[];
+ for(const id of ownedIds){
+  const [minted,pending]=await Promise.all([land.mintedAt(id),production?production.pendingProduction(id):[0n,0n]]);
+  const amount=pending[1]??pending.amount??0n;const hours=pending[0]??pending.completeHours??0n;
+  const age=Number(minted);
+  cards.push('<article class="land"><div class="planet '+(id%3===0?"ice":id%3===1?"":"desert")+'"></div><b>Parcela #'+id+'</b><small>Adquirida · '+new Date(age*1000).toLocaleDateString("es-AR")+'</small><div class="amount">'+fmt(amount,tokenDecimals)+' '+tokenSymbol+'</div><small>'+hours.toString()+' horas listas para reclamar</small></article>');
+ }
+ host.innerHTML=cards.join("");
+}
+
+async function buyLand(){
+ try{
+  const price=await sale.landPrice();const allowance=await wld.allowance(wallet,addr("landSale"));
+  if(allowance<price){log("Aprobando WLD para la compra…");await(await wld.approve(addr("landSale"),price)).wait()}
+  log("Comprando la próxima parcela…");await(await sale.buyLand()).wait();log("Compra confirmada. NFT soulbound acuñado.");await refreshAll();
+ }catch(e){log(e.shortMessage||e.message||"Compra cancelada.");}
+}
+
+async function claimAllProduction(){
+ try{
+  if(!production)throw Error("ProductionEngine no configurado.");
+  const ready=[];
+  for(const id of ownedIds){const pending=await production.pendingProduction(id);if(pending.amount>0n)ready.push(id)}
+  if(!ready.length)throw Error("Todavía no hay una hora completa de producción para reclamar.");
+  for(let i=0;i<ready.length;i+=50){const batch=ready.slice(i,i+50);log("Reclamando producción de "+batch.length+" parcelas…");await(await production.claimProduction(batch)).wait()}
+  log("Producción acreditada como saldo elegible.");await refreshAll();
+ }catch(e){log(e.shortMessage||e.message||"No se pudo reclamar la producción.");}
+}
+
+async function refreshCombat(){
+ if(!combat){$("attackBtn").disabled=true;setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));setText("defenseLands",String(ownedIds.length));return}
+ const used=Number(await combat.attacksUsedInWindow(wallet));
+ setText("attacksUsed",used+" / 5");setText("attacksLeft",String(Math.max(0,5-used)));
+ setText("attackPower",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));
+ setText("defenseLands",String(ownedIds.length));
+ $("attackBtn").disabled=used>=5||Number(await manager.seasonState(seasonId))!==2;
+}
+
+async function attackLand(){
+ try{
+  if(!combat)throw Error("El combate no está habilitado.");
+  const id=Number($("targetLand").value);if(!Number.isInteger(id)||id<=0)throw Error("Ingresá un ID de parcela válido.");
+  log("Solicitando ataque a parcela #"+id+"…");const tx=await combat.attack(id);await tx.wait();log("Ataque solicitado. La resolución llegará cuando el proveedor de aleatoriedad responda.");await refreshAll();
+ }catch(e){log(e.shortMessage||e.message||"Ataque rechazado.");}
+}
+
+async function refreshRanking(){
+ if(!ranking||!vault){setText("myScore",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));setText("rankingState","No configurado");return}
+ const [score,finalized,pool,prize,claimed]=await Promise.all([ranking.scores(wallet),ranking.finalized(),vault.prizePool(seasonId),vault.prizeAmount(seasonId,wallet),vault.prizeClaimed(seasonId,wallet)]);
+ setText("myScore",fmt(score,tokenDecimals));setText("rankingState",finalized?"Finalizado":"En curso");setText("prizePool",fmt(pool,18)+" WLD");setText("myPrize",fmt(prize,18)+" WLD");
+ $("claimPrizeBtn").disabled=!finalized||prize===0n||claimed;
+ if(finalized){
+  const count=Number(await ranking.winnerCount());const rows=[];
+  for(let i=0;i<count;i++){const w=await ranking.winnerAt(i);rows.push('<tr><td class="rank">'+(i+1)+'</td><td>'+short(w.account)+'</td><td>'+fmt(w.score,tokenDecimals)+'</td></tr>')}
+  $("rankingList").innerHTML='<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows.join("")+'</tbody></table>';
+  notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":prize>0n?"Tu premio está disponible para reclamar.":"No tenés un premio asignado.","good");
+ }else{
+  $("rankingList").innerHTML='<div class="empty">La clasificación definitiva se materializa después del cierre. Tu saldo elegible actual se muestra arriba.</div>';
+  notice("prizeNotice","Los premios se fijan después de finalizar la temporada.");
+ }
+}
+
+async function claimPrize(){
+ try{await(await vault.claimPrize(seasonId)).wait();log("Premio WLD reclamado.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo reclamar el premio.");}
+}
+
+if(window.ethereum){window.ethereum.on?.("accountsChanged",()=>location.reload());window.ethereum.on?.("chainChanged",()=>location.reload())}
+</script>
+</body>
+</html>
