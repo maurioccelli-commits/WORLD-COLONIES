@@ -53,7 +53,7 @@ La distribución económica 70/20/10 es el criterio vigente del diseño. La tabl
 
 ## Estado de implementación
 
-Hay una primera implementación modular del núcleo estacional: NFT soulbound, venta 70/20/10, temporadas, token con saldo elegible, motor de producción con cinco niveles y mejoras quemadas, combate asíncrono parametrizado, ranking indexado y PrizeVault. El módulo de asignación manual de ataque/defensa todavía está pendiente; el CombatEngine conserva una fórmula automática anterior. Los contratos no están desplegados ni auditados; la suite completa debe quedar en verde y el combate no puede habilitarse hasta verificar aleatoriedad compatible con World Chain.
+Hay una primera implementación modular del núcleo estacional: NFT soulbound, venta 70/20/10, temporadas, token con saldo elegible, motor de producción con cinco niveles y mejoras quemadas, combate asíncrono parametrizado, ranking indexado y PrizeVault. El módulo de asignación manual ya está conectado a CombatEngine: cada ataque compromete la reserva elegida y captura la defensa asignada a la parcela objetivo. La curva de probabilidad y el porcentaje de botín siguen siendo provisionales. Los contratos no están desplegados ni auditados; la suite completa debe quedar en verde y el combate no puede habilitarse hasta verificar aleatoriedad compatible con World Chain.
 
 El código recuperado inicialmente contenía una economía distinta basada en edificios, recursos y CLY común. Se conserva como material técnico reutilizable, no como implementación de las reglas estacionales.
 
