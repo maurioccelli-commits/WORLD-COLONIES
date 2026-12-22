@@ -167,7 +167,8 @@ const SALE_ABI=["function wld() view returns(address)","function landPrice() vie
 const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function lockedEligibleOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
 const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function levelOf(uint256) view returns(uint8)","function productionRateOf(uint256) view returns(uint256)","function upgradeCostOf(uint256) view returns(uint256)","function upgradeLand(uint256) returns(uint8)","function claimProduction(uint256[])"];
 const COMBAT_ABI=["function attack(uint256,uint256) returns(uint256)","function attacksUsedInWindow(address) view returns(uint8)","function currentAttackWindow(address) view returns(uint256)","event AttackRequested(uint256 indexed attackId,uint256 indexed requestId,address indexed attacker,address defender,uint256 landId,uint256 escrowedAmount,uint256 attackTokens,uint256 defenseSnapshot,uint16 successChanceBps)","event AttackResolved(uint256 indexed attackId,bool success,uint256 randomValue,uint256 stolenAmount,uint256 returnedAmount)"];
-const ALLOCATION_ABI=["function attackAllocated(address) view returns(uint256)","function attackCommitted(address) view returns(uint256)","function availableAttack(address) view returns(uint256)","function defenseAllocated(uint256) view returns(uint256)","function assignAttack(uint256)","function withdrawAttack(uint256)","function assignDefense(uint256,uint256)","function withdrawDefense(uint256,uint256)"];\nconst RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)"];
+const ALLOCATION_ABI=["function attackAllocated(address) view returns(uint256)","function attackCommitted(address) view returns(uint256)","function availableAttack(address) view returns(uint256)","function defenseAllocated(uint256) view returns(uint256)","function assignAttack(uint256)","function withdrawAttack(uint256)","function assignDefense(uint256,uint256)","function withdrawDefense(uint256,uint256)"];
+const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
 let provider,signer,wallet,manager,land,sale,token,production,combat,allocation,ranking,vault,wld,season,ownedIds=[],seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer;
@@ -175,7 +176,8 @@ let provider,signer,wallet,manager,land,sale,token,production,combat,allocation,
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
 function fmt(value,decimals=18,max=2){return Number(ethers.formatUnits(value,decimals)).toLocaleString("es-AR",{maximumFractionDigits:max})}
-function log(message){const el=$("activity");el.textContent=new Date().toLocaleTimeString("es-AR")+" · "+message+"\n"+el.textContent}
+function log(message){const el=$("activity");el.textContent=new Date().toLocaleTimeString("es-AR")+" · "+message+"
+"+el.textContent}
 function setText(id,value){$(id).textContent=value}
 function short(addr){return addr?addr.slice(0,6)+"…"+addr.slice(-4):"—"}
 function timeString(seconds){if(seconds<=0)return "00:00:00";const d=Math.floor(seconds/86400),h=Math.floor(seconds%86400/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return d?d+"d "+h+"h "+m+"m":String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
@@ -306,7 +308,7 @@ async function refreshAll(){
   season=seasonInfo;
   const now=Number(block.timestamp),start=Number(season.startTime),end=Number(season.endTime);
   setText("seasonClock",timeString(Math.max(0,now<start?start-now:end-now)));
-  setText("seasonStatus",["Inexistente","Programada","Activa","Finalizada"][Number(seasonState)]||"—");
+  setText("seasonStatus",["Inexistente","Programada","Preventa","Producción protegida","Combate","Finalizada"][Number(seasonState)]||"—");
   setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(eb,tokenDecimals));
   setText("landPrice",fmt(price,18)+" WLD");setText("landSupply",Number(landTotal).toLocaleString("es-AR")+" / "+Number(landMax).toLocaleString("es-AR"));
   setText("ownedCount",Number(landCount)+" parcelas");setText("prizePool",fmt(prizePool,18)+" WLD");
@@ -380,7 +382,7 @@ async function claimAllProduction(){
    const pending=await Promise.all(batch.map(id=>production.pendingProduction(id)));
    for(let j=0;j<batch.length;j++)if(pending[j].amount>0n)ready.push(batch[j]);
   }
-  if(!ready.length)throw Error("Todavía no hay una hora completa de producción para reclamar.");
+  if(!ready.length)throw Error("Todavía no hay producción disponible para reclamar.");
   for(let i=0;i<ready.length;i+=50){const batch=ready.slice(i,i+50);log("Reclamando producción de "+batch.length+" parcelas…");await(await production.claimProduction(batch)).wait()}
   log("Producción acreditada como saldo elegible.");await refreshAll();
  }catch(e){log(e.shortMessage||e.message||"No se pudo reclamar la producción.");}
@@ -395,7 +397,7 @@ async function refreshCombat(){
   setText("attackAllocated",fmt(allocated,tokenDecimals));
   setText("attackAvailable",fmt(available,tokenDecimals));
   $("assignAttackBtn").disabled=false;
-  $("withdrawAttackBtn").disabled=available===allocated?allocated===0n:false;
+  $("withdrawAttackBtn").disabled=allocated===0n||available===0n;
  }else{
   setText("attackAllocated","—");setText("attackAvailable","—");
   $("assignAttackBtn").disabled=true;$("withdrawAttackBtn").disabled=true;
@@ -411,7 +413,7 @@ async function assignAttackTokens(){
 }
 
 async function withdrawAttackTokens(){
- try{if(!allocation)throw Error("ForceAllocationEngine no configurado.");const raw=$("attackAllocationAmount").value;if(!raw||Number(raw)<=0)throw Error("Ingresá una cantidad de tokens válida.");await(await allocation.withdrawAttack(ethers.parseUnits(raw,tokenDecimals))).wait();log("Tokens retirados de la reserva ofensiva.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo retirar ataque.");}
+ try{if(!allocation)throw Error("ForceAllocationEngine no configurado.");const raw=$("attackAllocationAmount").value;if(!raw||Number(raw)<=0)throw Error("Ingresá una cantidad de tokens válida.");const amount=ethers.parseUnits(raw,tokenDecimals);if(amount>await allocation.availableAttack(wallet))throw Error("No podés retirar tokens comprometidos en ataques pendientes.");await(await allocation.withdrawAttack(amount)).wait();log("Tokens retirados de la reserva ofensiva.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo retirar ataque.");}
 }
 
 async function attackLand(){
