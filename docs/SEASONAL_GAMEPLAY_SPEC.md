@@ -32,7 +32,7 @@ El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, prop
 - La mejora liquida primero toda la producción pendiente al nivel anterior. El nuevo nivel rige únicamente desde el timestamp de confirmación de la mejora.
 - Las parcelas compradas incrementan la capacidad productiva del jugador.
 - La producción se acumula por tiempo en cada parcela hasta que el propietario la reclama o un ataque válido roba una parte, según el motor de combate que se implemente.
-- Durante la temporada solo se reclaman horas completas; los segundos restantes se conservan. En el cierre, la fracción final se liquida proporcionalmente hasta el timestamp exacto de fin.
+- La producción se calcula proporcionalmente por segundo. Las fracciones se conservan entre reclamos y mejoras, sin pérdida ni doble conteo. En el cierre se liquida hasta el timestamp exacto de fin.
 - La producción de una parcela comienza en el momento más tardío entre su acuñación y el inicio de la temporada.
 - La producción termina en el timestamp inmutable de cierre. Puede reclamarse después del cierre, pero solo se liquida lo acumulado hasta ese instante.
 - El contrato limita cada llamada a 50 parcelas y verifica que todas pertenezcan a la wallet que reclama.
