@@ -19,6 +19,7 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 
 ## Reglas centrales acordadas
 
+- Duración inicial de temporada: 15 días exactos (360 horas), con inicio y cierre fijados on-chain e inmutables una vez creada.
 - Mundo de máximo 18.000 parcelas.
 - Compra de parcelas con WLD real.
 - Un token ERC-20 distinto por temporada.
