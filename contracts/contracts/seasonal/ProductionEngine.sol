@@ -191,7 +191,12 @@ contract ProductionEngine is ReentrancyGuard {
         }
     }
 
-    function levelOf(uint256 landId) external view returns (uint8) {\n        landNFT.ownerOf(landId);\n        return _level(landId);\n    }\n\n    function productionRateOf(uint256 landId) external view returns (uint256) {
+    function levelOf(uint256 landId) external view returns (uint8) {
+        landNFT.ownerOf(landId);
+        return _level(landId);
+    }
+
+    function productionRateOf(uint256 landId) external view returns (uint256) {
         landNFT.ownerOf(landId);
         return tokensPerLandPerHour * (uint256(1) << (_level(landId) - 1));
     }
