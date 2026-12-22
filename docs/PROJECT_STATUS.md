@@ -20,7 +20,8 @@
 - `CombatEngine`: bloquea ataques fuera de la fase de combate. Todavía conserva la fórmula automática anterior y no consume asignaciones manuales de fuerza.
 - `SeasonToken`: quema autorizada de tokens para mejoras; descuenta elegibilidad desbloqueada primero y respeta tokens bloqueados.
 - `ProductionEngine`: niveles efectivos 1–5, tasas 1/2/4/8/16 tokens por hora, costos 10/20/40/80, liquidación por tramos, conservación de fracciones y cambio de nivel atómico con quema.
-- `ForceAllocationEngine`: asignación de tokens elegibles a reserva ofensiva por wallet y defensa por parcela; mantiene reservas bloqueadas, evita comprometer la misma reserva dos veces y congela la defensa de una parcela durante un ataque pendiente.\n- Script de despliegue de Sepolia: fija nivel 1 en 1 token/hora, autoriza al motor de producción como burner y despliega/configura el módulo de asignación.
+- `ForceAllocationEngine`: asignación de tokens elegibles a reserva ofensiva por wallet y defensa por parcela; mantiene reservas bloqueadas, evita comprometer la misma reserva dos veces y congela la defensa de una parcela durante un ataque pendiente.
+- Script de despliegue de Sepolia: fija nivel 1 en 1 token/hora, autoriza al motor de producción como burner y despliega/configura el módulo de asignación.
 
 ## Validación pendiente
 
