@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 interface IForceLand {
     function ownerOf(uint256 tokenId) external view returns (address);
+    function seasonOfLand(uint256 tokenId) external view returns (uint256);
 }
 
 interface IForceSeasonManager {
@@ -45,6 +46,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     error CombatNotActive();
     error OnlyCombatEngine();
     error OnlyLandOwner();
+    error WrongSeasonLand();
     error InvalidAmount();
     error InsufficientAttackReserve();
     error PendingAttack();
@@ -106,6 +108,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     function assignDefense(uint256 landId, uint256 amount) external nonReentrant {
         _requireSeasonActive();
         if (landNFT.ownerOf(landId) != msg.sender) revert OnlyLandOwner();
+        if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
         if (landHasPendingAttack[landId]) revert PendingAttack();
         if (amount == 0) revert InvalidAmount();
         seasonToken.lockEligible(msg.sender, amount);
@@ -115,6 +118,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
 
     function withdrawDefense(uint256 landId, uint256 amount) external nonReentrant {
         if (landNFT.ownerOf(landId) != msg.sender) revert OnlyLandOwner();
+        if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
         if (landHasPendingAttack[landId]) revert PendingAttack();
         if (amount == 0 || amount > defenseAllocated[landId]) revert InvalidAmount();
         defenseAllocated[landId] -= amount;
@@ -133,6 +137,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         if (attackTokens == 0) revert InvalidAmount();
 
         defender = landNFT.ownerOf(landId);
+        if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
         if (defender == attacker) revert OnlyLandOwner();
         if (landHasPendingAttack[landId]) revert PendingAttack();
         uint256 available = attackAllocated[attacker] - attackCommitted[attacker];
