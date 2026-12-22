@@ -11,6 +11,10 @@ contract MockLandMinter {
     }
 
     function mint(address recipient, uint256 landId) external {
-        land.mintTo(recipient, landId);
+        land.mintTo(recipient, 1, landId);
+    }
+
+    function mintForSeason(address recipient, uint256 seasonId, uint256 landId) external {
+        land.mintTo(recipient, seasonId, landId);
     }
 }
