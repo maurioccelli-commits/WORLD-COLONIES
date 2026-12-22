@@ -41,13 +41,17 @@ Cada temporada es un universo económico separado. Al iniciar una nueva:
 
 El reparto de cada compra continúa siendo 70% premios de la temporada correspondiente, 20% desarrollo/operación y 10% creador.
 
-## 3. Parcelas por temporada: decisión arquitectónica necesaria
+## 3. Parcelas por temporada: IDs compuestos implementados
 
-El contrato actual `SeasonalLandNFT` es global, soulbound y limita el total histórico a 18.000 NFTs. Eso entra en conflicto con la regla de que cada temporada debe tener parcelas nuevas y reiniciadas: un NFT soulbound de una temporada anterior no puede reutilizarse ni reasignarse.
+Se mantiene un único contrato ERC-721 soulbound, pero cada temporada dispone de un rango independiente de 18.000 IDs locales. El tokenId global se calcula como:
 
-**Diseño requerido para respetar ambas reglas:** cada temporada debe tener su propio registro/contrato de parcelas (o un identificador compuesto `seasonId + landId`) y su propio límite de 18.000 parcelas. El NFT/registro de una temporada anterior permanece inmutable como historial; la temporada nueva crea IDs nuevos desde 1. La venta debe acuñar en el contrato de parcelas correspondiente a la temporada que está en preventa.
+`tokenId = (seasonId - 1) × 18.000 + localLandId`
 
-No se debe reutilizar ni quemar/reasignar una parcela soulbound antigua para simular un reinicio. La definición del límite total (18.000 por temporada o 18.000 para toda la vida del juego) debe reflejarse en el despliegue y la documentación; para independencia real, este diseño adopta provisionalmente 18.000 por temporada.
+Cada temporada reinicia `localLandId` desde 1. El contrato registra `seasonOfLand`, `localLandId`, `totalMintedForSeason` y `landCountOfSeason`. El máximo de 18.000 se aplica por temporada, no al total histórico del ERC-721.
+
+La venta obtiene el `seasonId` de la preventa abierta, acuña el ID compuesto correspondiente y acredita el 70% al pozo de esa misma temporada. ProductionEngine, ForceAllocationEngine y CombatEngine verifican la temporada del NFT antes de operar; un motor de temporada no puede producir, defender ni atacar parcelas de otra temporada.
+
+No se reutiliza, quema ni reasigna un NFT soulbound antiguo. El historial de temporadas anteriores permanece intacto.
 
 ## 4. Niveles de parcelas
 
@@ -116,7 +120,7 @@ Ya incorporado en la rama del PR #3:
 8. Script de despliegue: tasa base fijada en 1 token/hora, burner autorizado y módulo de asignación desplegado.
 
 Pendiente:
-1. NFT/registro de parcelas independiente por temporada; el NFT actual sigue siendo global.
+1. Confirmar y probar el límite operativo de 18.000 parcelas por temporada; la implementación actual utiliza IDs compuestos dentro de un ERC-721 global.
 2. Fórmula definitiva de probabilidad, límites de fuerza y porcentaje de botín.
 3. Proveedor de aleatoriedad verificable.
 4. Completar invariantes, fuzzing, estrés, medición de gas y auditoría.
