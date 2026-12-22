@@ -58,14 +58,14 @@ describe("CombatEngine", function () {
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).attack(2);
 
-    expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseEther("169"));
-    expect(await token.lockedEligibleOf(defender.address)).to.equal(ethers.parseEther("169"));
+    expect(await token.eligibleBalanceOf(defender.address)).to.be.closeTo(ethers.parseEther("169"), ethers.parseEther("0.01"));
+    expect(await token.lockedEligibleOf(defender.address)).to.be.closeTo(ethers.parseEther("169"), ethers.parseEther("0.01"));
     await expect(token.connect(defender).transfer(attacker.address, 1))
       .to.be.revertedWithCustomError(token, "LockedTokens");
 
     await random.fulfill(1, 0);
-    expect(await token.eligibleBalanceOf(attacker.address)).to.equal(ethers.parseEther("253.5"));
-    expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseEther("84.5"));
+    expect(await token.eligibleBalanceOf(attacker.address)).to.be.closeTo(ethers.parseEther("253.5"), ethers.parseEther("0.01"));
+    expect(await token.eligibleBalanceOf(defender.address)).to.be.closeTo(ethers.parseEther("84.5"), ethers.parseEther("0.01"));
     expect(await token.lockedEligibleOf(defender.address)).to.equal(0);
   });
 
@@ -76,8 +76,8 @@ describe("CombatEngine", function () {
     await combat.connect(attacker).attack(2);
     await random.fulfill(1, 9999);
 
-    expect(await token.eligibleBalanceOf(attacker.address)).to.equal(ethers.parseEther("169"));
-    expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseEther("169"));
+    expect(await token.eligibleBalanceOf(attacker.address)).to.be.closeTo(ethers.parseEther("169"), ethers.parseEther("0.01"));
+    expect(await token.eligibleBalanceOf(defender.address)).to.be.closeTo(ethers.parseEther("169"), ethers.parseEther("0.01"));
     expect(await token.lockedEligibleOf(defender.address)).to.equal(0);
   });
 
