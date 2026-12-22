@@ -103,13 +103,13 @@ Reglas acordadas:
 ## 8. Pozo de premios y distribución de ventas
 
 - Cada compra de parcela en WLD se divide automáticamente en tres destinos: 70% para el pozo de premios de la temporada, 20% para desarrollo y operación, y 10% para la participación del creador.
-- El 20% de desarrollo y operación tiene un desglose presupuestario propuesto: 7% mejoras del juego, 4% auditorías y seguridad, 3% infraestructura, 3% marketing y comunidad, 2% atención y operación, y 1% reserva de contingencia.
+- El 20% de desarrollo y operación queda bajo administración del proyecto. El desglose de usos y gastos es información interna y no se publica.
 - La participación del creador es una partida separada del fondo de desarrollo; no se presenta como gasto operativo.
 - El pozo se conserva en WLD real y se distribuye según el ranking final.
 - Propuesta inicial: premiar a los 20 primeros puestos con la tabla de porcentajes definida en `PRIZE_POOL_AND_RANKING.md`.
 - La custodia, liberación y reparto deben estar definidos en contratos y ser verificables.
 - No se deben confundir los fondos del pozo con las reservas del pool de Uniswap ni con las comisiones de los proveedores de liquidez.
-- El reparto 70/20/10 y el desglose interno del fondo de desarrollo son propuestas económicas documentadas; los 20 puestos, los porcentajes por posición, los empates y los fondos de premios no reclamados también requieren aprobación final. Deben quedar fijados antes de iniciar cada temporada.
+- El reparto 70/20/10 es la distribución económica definida para el diseño actual. Los 20 puestos, los porcentajes por posición, los empates y los fondos de premios no reclamados requieren aprobación final y deben quedar fijados antes de iniciar cada temporada.
 
 ## 9. Uniswap y liquidez
 
@@ -224,7 +224,7 @@ El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/rese
 - Fórmulas completas de ataque, defensa y probabilidad de éxito (el Anexo A propone una primera fórmula para simulación, todavía no aprobada).
 - Política de procedencia para tokens fungibles cuando se mezclan saldos y se realizan transferencias o swaps.
 - Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad.
-- Aprobación final del reparto de ventas (propuesta 70% premios / 20% desarrollo y operación / 10% creador), del desglose presupuestario del desarrollo, de las posiciones premiadas y tabla de premios (propuesta top 20), desempates y reclamo de premios.
+- Confirmación contractual del reparto de ventas (70% premios / 20% desarrollo y operación / 10% creador), de las posiciones premiadas y tabla de premios (propuesta top 20), desempates y reclamo de premios.
 - Arquitectura del snapshot final y cierre atómico de la temporada, incluyendo checkpoints de balances elegibles y tratamiento de producción pendiente al timestamp de cierre.
 - Anclaje temporal de las ventanas de seis horas de ataques.
 - Auditoría y simulaciones económicas antes de mainnet.
