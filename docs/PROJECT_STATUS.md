@@ -25,8 +25,8 @@
 
 ## Validación
 
-- GitHub Actions completó con éxito la compilación de 37 archivos Solidity, 52 pruebas unitarias, la validación JavaScript del cliente web y la validación de scripts de despliegue en la revisión `c4c46141`.
-- Las revisiones posteriores a `c4c46141` son cambios de documentación; el último cambio funcional (IDs compuestos y conversión tokenId) quedó cubierto por esa ejecución verde.
+- GitHub Actions completó con éxito la compilación de 37 archivos Solidity, 52 pruebas unitarias, la validación JavaScript del cliente web y la validación de scripts de despliegue en la revisión `2af615b9`.
+- Las revisiones posteriores a `2af615b9` son cambios de documentación e investigación; el último cambio funcional (IDs compuestos y conversión tokenId) quedó cubierto por esa ejecución verde.
 - Los tests actuales incluyen niveles/mejoras, quema, asignación manual, reservas, locks, snapshots, expiración de ataques y producción fraccionada. Aún faltan fuzzing, invariantes amplias y pruebas de estrés.
 
 ## Pendientes principales
