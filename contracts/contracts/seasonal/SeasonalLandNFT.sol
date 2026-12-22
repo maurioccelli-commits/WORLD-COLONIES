@@ -16,6 +16,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     error OnlySale();
     error SoldOut();
     error SoulboundNonTransferable();
+    error SoulboundApprovalsDisabled();
 
     event SaleConfigured(address indexed saleAddress);
     event LandMinted(uint256 indexed landId, address indexed owner);
@@ -33,6 +34,15 @@ contract SeasonalLandNFT is ERC721, Ownable {
         if (sale_ == address(0)) revert ZeroAddress();
         sale = sale_;
         emit SaleConfigured(sale_);
+    }
+
+    /// @dev Soulbound parcels do not support token approvals.
+    function approve(address, uint256) public pure override {
+        revert SoulboundApprovalsDisabled();
+    }
+
+    function setApprovalForAll(address, bool) public pure override {
+        revert SoulboundApprovalsDisabled();
     }
 
     /// @dev Parcels are soulbound: minting is allowed, but transfers and burns are permanently blocked.
