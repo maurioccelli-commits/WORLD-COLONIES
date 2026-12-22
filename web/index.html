@@ -176,8 +176,7 @@ let provider,signer,wallet,manager,land,sale,token,production,combat,allocation,
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
 function fmt(value,decimals=18,max=2){return Number(ethers.formatUnits(value,decimals)).toLocaleString("es-AR",{maximumFractionDigits:max})}
-function log(message){const el=$("activity");el.textContent=new Date().toLocaleTimeString("es-AR")+" · "+message+"
-"+el.textContent}
+function log(message){const el=$("activity");el.textContent=new Date().toLocaleTimeString("es-AR")+" · "+message+"\\n"+el.textContent}
 function setText(id,value){$(id).textContent=value}
 function short(addr){return addr?addr.slice(0,6)+"…"+addr.slice(-4):"—"}
 function timeString(seconds){if(seconds<=0)return "00:00:00";const d=Math.floor(seconds/86400),h=Math.floor(seconds%86400/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return d?d+"d "+h+"h "+m+"m":String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
@@ -315,10 +314,12 @@ async function refreshAll(){
   const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";
   if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
   if(production){const rate=await production.tokensPerLandPerHour();setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
-  $("buyBtn").disabled=!saleStarted||isPaused||Number(landTotal)>=Number(landMax);
+  const presaleOpen=Number(seasonState)===2&&Number(nextSaleSeason)===seasonId;
+  $("buyBtn").disabled=!saleStarted||isPaused||!presaleOpen||Number(landTotal)>=Number(landMax);
   if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
   else if(isPaused)notice("saleNotice","La venta está pausada temporalmente.");
-  else notice("saleNotice","Venta activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
+  else if(!presaleOpen)notice("saleNotice","La compra solo está habilitada durante las 72 horas de preventa de esta temporada.");
+  else notice("saleNotice","Preventa activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
   ownedIds=await loadOwnedLands();
   await renderLands();
   await refreshCombat();
