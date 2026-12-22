@@ -10,7 +10,7 @@ Las opciones nativas examinadas no muestran soporte confirmado para World Chain:
 | Proveedor | Estado observado | Conclusión |
 |---|---|---|
 | Chainlink VRF v2.5 | La lista pública de redes y el administrador de suscripciones muestran Ethereum, Arbitrum, Base, BNB Chain, Polygon, Avalanche, Optimism y otras, pero no World Chain. | No se puede llamar VRF directamente desde World Chain. |
-| Pyth Entropy | Su documentación y la lista de redes con contratos/fees enumera 19 redes EVM; World Chain no aparece. | No confirmado en World Chain. |
+| Pyth Entropy | La propuesta Q4 2026 de ajustes de fees describe 13 mainnets actualmente soportadas; World Chain no aparece en la lista. | No confirmado en World Chain. |
 | Supra dVRF | La lista de redes documentadas no incluye World Chain. | No confirmado en World Chain. |
 | API3 QRNG | La documentación histórica sigue disponible, pero reportes públicos de 2024 indicaron que API3 dejó de soportar el producto. No se debe tratar como servicio operativo. | Descartado hasta confirmación directa de API3. |
 
@@ -18,7 +18,7 @@ Fuentes oficiales:
 - Chainlink VRF: https://docs.chain.link/vrf
 - Chainlink VRF v2.5 / supported networks: https://docs.chain.link/vrf/v2-5/supported-networks
 - Pyth Entropy: https://docs.pyth.network/entropy
-- Pyth Entropy fees y redes EVM: https://forum.pyth.network/t/q1-2026-pyth-entropy-onchain-fees/2317
+- Pyth Entropy fees y redes EVM: https://forum.pyth.network/t/q4-2026-pyth-entropy-protocol-fee-adjustments/2734
 - Supra dVRF: https://docs.supra.com/dvrf
 - Chainlink CCIP Explorer: https://ccip.chain.link/status
 - Anuncio de World Chain sobre CCIP: https://world.org/blog/announcements/world-chain-integrates-chainlink-enhanced-cross-chain-interoperability
