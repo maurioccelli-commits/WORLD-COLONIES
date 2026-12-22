@@ -95,10 +95,10 @@ describe("CombatEngine", function () {
     await production.connect(attacker).claimProduction([1]);
     await allocation.connect(attacker).assignAttack(ethers.parseEther("100"));
 
-    // One target parcel can only be attacked once before its accrued production is settled.
+    // A target parcel cannot receive a second simultaneous attack while its first attack is pending.
     await combat.connect(attacker).attack(2, ethers.parseEther("10"));
     await expect(combat.connect(attacker).attack(2, ethers.parseEther("10")))
-      .to.be.revertedWithCustomError(combat, "NoPendingProduction");
+      .to.be.revertedWithCustomError(allocation, "PendingAttack");
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
   });
 
