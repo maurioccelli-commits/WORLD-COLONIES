@@ -4,14 +4,19 @@ pragma solidity ^0.8.24;
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "./SeasonToken.sol";
 
-/// @notice Creates sequential, non-overlapping seasons with immutable 15-day windows.
+/// @notice Creates sequential seasons with a 3-day presale and 14-day productive period.
 contract SeasonManager is Ownable {
-    uint64 public constant SEASON_DURATION = 15 days;
+    uint64 public constant PRESALE_DURATION = 3 days;
+    uint64 public constant PROTECTED_PRODUCTION_DURATION = 7 days;
+    uint64 public constant SEASON_DURATION = 14 days;
+    uint64 public constant COMBAT_DURATION = 7 days;
 
     enum SeasonState {
         None,
         Scheduled,
-        Active,
+        Presale,
+        ProtectedProduction,
+        Combat,
         Ended
     }
 
@@ -26,6 +31,7 @@ contract SeasonManager is Ownable {
 
     error ZeroAddress();
     error InvalidStartTime();
+    error InsufficientPresaleNotice();
     error SeasonOverlap();
     error UnknownSeason();
     error ConfigurationLocked();
@@ -34,7 +40,9 @@ contract SeasonManager is Ownable {
     event SeasonCreated(
         uint256 indexed seasonId,
         address indexed token,
+        uint64 presaleStartTime,
         uint64 startTime,
+        uint64 combatStartTime,
         uint64 endTime
     );
     event SeasonRankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
@@ -50,13 +58,14 @@ contract SeasonManager is Ownable {
     }
 
     /// @notice Creates a season and its unique ERC-20 token.
-    /// @dev The next season may be scheduled in advance, but cannot overlap its predecessor.
+    /// @dev A full 72-hour presale must be schedulable before startTime.
     function createSeason(
         string calldata tokenName,
         string calldata tokenSymbol,
         uint64 startTime
     ) external onlyOwner returns (uint256 seasonId, address tokenAddress) {
         if (startTime <= block.timestamp) revert InvalidStartTime();
+        if (startTime < block.timestamp + PRESALE_DURATION) revert InsufficientPresaleNotice();
 
         if (seasonCount != 0) {
             Season storage previous = seasons[seasonCount];
@@ -66,21 +75,19 @@ contract SeasonManager is Ownable {
         seasonId = ++seasonCount;
         uint64 endTime = startTime + SEASON_DURATION;
 
-        SeasonToken token = new SeasonToken(
-            address(this),
-            seasonId,
-            tokenName,
-            tokenSymbol
-        );
+        SeasonToken token = new SeasonToken(address(this), seasonId, tokenName, tokenSymbol);
         tokenAddress = address(token);
 
-        seasons[seasonId] = Season({
-            token: tokenAddress,
-            startTime: startTime,
-            endTime: endTime
-        });
+        seasons[seasonId] = Season({token: tokenAddress, startTime: startTime, endTime: endTime});
 
-        emit SeasonCreated(seasonId, tokenAddress, startTime, endTime);
+        emit SeasonCreated(
+            seasonId,
+            tokenAddress,
+            startTime - PRESALE_DURATION,
+            startTime,
+            startTime + PROTECTED_PRODUCTION_DURATION,
+            endTime
+        );
     }
 
     /// @notice Configures production/combat modules before the season starts.
@@ -98,7 +105,7 @@ contract SeasonManager is Ownable {
         emit SeasonModuleConfigured(seasonId, module, canMint, canMoveEligible);
     }
 
-    /// @notice Configures the ranking observer before the season opens.
+    /// @notice Configures the ranking observer before the season starts.
     function setSeasonRankingEngine(uint256 seasonId, address rankingEngine) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
@@ -109,18 +116,29 @@ contract SeasonManager is Ownable {
         emit SeasonRankingEngineConfigured(seasonId, rankingEngine);
     }
 
-    /// @notice Returns the current season or the next scheduled season for primary-sale prize routing.
-    /// @dev Binary search over sequential, non-overlapping seasons; returns zero if none remains open.
+    /// @notice Returns a season only while its exact 72-hour presale window is open.
+    /// @dev The next season's presale may overlap the final three days of the current season.
     function nextSeasonForSale() external view returns (uint256) {
         uint256 low = 1;
         uint256 high = seasonCount + 1;
         while (low < high) {
             uint256 mid = (low + high) / 2;
-            if (seasons[mid].endTime <= block.timestamp) low = mid + 1;
+            if (seasons[mid].startTime <= block.timestamp) low = mid + 1;
             else high = mid;
         }
         if (low > seasonCount) return 0;
+
+        Season storage candidate = seasons[low];
+        uint256 presaleStart = uint256(candidate.startTime) - PRESALE_DURATION;
+        if (block.timestamp < presaleStart || block.timestamp >= candidate.startTime) return 0;
         return low;
+    }
+
+    function isPresaleOpen(uint256 seasonId) public view returns (bool) {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) return false;
+        return block.timestamp >= uint256(season.startTime) - PRESALE_DURATION
+            && block.timestamp < season.startTime;
     }
 
     function isSeasonActive(uint256 seasonId) external view returns (bool) {
@@ -130,11 +148,22 @@ contract SeasonManager is Ownable {
             && block.timestamp < season.endTime;
     }
 
+    function isCombatActive(uint256 seasonId) external view returns (bool) {
+        Season storage season = seasons[seasonId];
+        return season.token != address(0)
+            && block.timestamp >= uint256(season.startTime) + PROTECTED_PRODUCTION_DURATION
+            && block.timestamp < season.endTime;
+    }
+
     function seasonState(uint256 seasonId) external view returns (SeasonState) {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) return SeasonState.None;
-        if (block.timestamp < season.startTime) return SeasonState.Scheduled;
-        if (block.timestamp < season.endTime) return SeasonState.Active;
+        if (block.timestamp < uint256(season.startTime) - PRESALE_DURATION) return SeasonState.Scheduled;
+        if (block.timestamp < season.startTime) return SeasonState.Presale;
+        if (block.timestamp < uint256(season.startTime) + PROTECTED_PRODUCTION_DURATION) {
+            return SeasonState.ProtectedProduction;
+        }
+        if (block.timestamp < season.endTime) return SeasonState.Combat;
         return SeasonState.Ended;
     }
 }
