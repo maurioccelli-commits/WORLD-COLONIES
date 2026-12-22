@@ -154,8 +154,7 @@ contract CombatEngine is ReentrancyGuard {
         if (defender == msg.sender) revert InvalidTarget();
         if (landNFT.landCountOf(msg.sender) == 0) revert AttackerNeedsLand();
 
-        (, uint64 seasonStart, uint64 seasonEnd) = seasonManager.seasons(seasonId);
-        seasonStart; // season timing is fixed by SeasonManager.
+        (, , uint64 seasonEnd) = seasonManager.seasons(seasonId);
         if (block.timestamp + randomnessTimeout >= seasonEnd) revert TooCloseToSeasonEnd();
 
         uint256 window = block.timestamp / ATTACK_WINDOW;
@@ -201,14 +200,19 @@ contract CombatEngine is ReentrancyGuard {
         requestToAttack[requestId] = attackId;
         attacks[attackId].requestId = requestId;
 
+        _emitAttackRequested(attackId, requestId);
+    }
+
+    function _emitAttackRequested(uint256 attackId, uint256 requestId) internal {
+        Attack storage a = attacks[attackId];
         emit AttackRequested(
             attackId,
             requestId,
-            msg.sender,
-            defender,
-            landId,
-            settledAmount,
-            uint16(chance)
+            a.attacker,
+            a.defender,
+            a.landId,
+            a.escrowedAmount,
+            a.successChanceBps
         );
     }
 
