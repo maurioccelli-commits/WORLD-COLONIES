@@ -25,7 +25,7 @@ describe("ProductionEngine", function () {
     const engine = await Engine.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
     await manager.setSeasonModule(1, await engine.getAddress(), true, false);
 
-    return { owner, playerA, playerB, outsider, land, manager, token, engine, start };
+    return { owner, playerA, playerB, outsider, land, minter, manager, token, engine, start };
   }
 
   async function moveTo(timestamp) {
@@ -70,6 +70,30 @@ describe("ProductionEngine", function () {
     expect(await token.balanceOf(playerA.address)).to.equal(3600);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(3600);
     expect(await engine.pendingProduction(1)).to.deep.equal([0n, 0n]);
+  });
+
+  it("settles the final fractional hour pro rata at season close", async function () {
+    const { playerA, manager, land, minter, engine, token, start } = await fixture();
+    await moveTo(start + 1000);
+    await minter.mint(playerA.address, 4);
+
+    const season = await manager.seasons(1);
+    const mintedAt = await land.mintedAt(4);
+    const elapsed = BigInt(season.endTime) - BigInt(mintedAt);
+    const expectedHours = elapsed / 3600n;
+    const remainder = elapsed % 3600n;
+    const expectedAmount = expectedHours * 10n + (10n * remainder) / 3600n;
+
+    await moveTo(Number(season.endTime) + 1);
+    const pending = await engine.pendingProduction(4);
+    expect(pending[0]).to.equal(expectedHours);
+    expect(pending[1]).to.equal(expectedAmount);
+
+    await engine.connect(playerA).claimProduction([4]);
+    expect(await token.balanceOf(playerA.address)).to.equal(expectedAmount);
+    expect(await engine.lastClaimedAt(4)).to.equal(season.endTime);
+    await expect(engine.connect(playerA).claimProduction([4]))
+      .to.be.revertedWithCustomError(engine, "NothingToClaim");
   });
 
   it("does not allow claims before season start", async function () {
