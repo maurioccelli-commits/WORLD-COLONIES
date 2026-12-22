@@ -22,6 +22,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     error OnlySale();
     error SoldOut();
     error InvalidSeason();
+    error InvalidLocalLandId();
     error SoulboundNonTransferable();
     error SoulboundApprovalsDisabled();
 
@@ -61,6 +62,13 @@ contract SeasonalLandNFT is ERC721, Ownable {
         return super._update(to, tokenId, auth);
     }
 
+    /// @notice Converts a season-local parcel number into its globally unique ERC-721 token ID.
+    function tokenIdForSeason(uint256 seasonId, uint256 landId) public pure returns (uint256) {
+        if (seasonId == 0) revert InvalidSeason();
+        if (landId == 0 || landId > MAX_LANDS) revert InvalidLocalLandId();
+        return (seasonId - 1) * MAX_LANDS + landId;
+    }
+
     /// @notice Mints a season-local parcel using a globally unique composite ERC-721 token ID.
     /// @dev Token IDs are (seasonId - 1) * MAX_LANDS + localLandId, so each season has an independent 1..18,000 range.
     function mintTo(address recipient, uint256 seasonId, uint256 landId) external {
@@ -70,7 +78,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
         uint256 mintedInSeason = totalMintedForSeason[seasonId];
         if (mintedInSeason >= MAX_LANDS || landId != mintedInSeason + 1) revert SoldOut();
 
-        uint256 tokenId = (seasonId - 1) * MAX_LANDS + landId;
+        uint256 tokenId = tokenIdForSeason(seasonId, landId);
         totalMintedForSeason[seasonId] = landId;
         totalMinted += 1;
         mintedAt[tokenId] = uint64(block.timestamp);
