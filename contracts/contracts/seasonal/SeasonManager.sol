@@ -134,6 +134,14 @@ contract SeasonManager is Ownable {
         return low;
     }
 
+    /// @notice Authorizes the per-season level-up module to burn upgrade payments.
+    function setSeasonBurner(uint256 seasonId, address burner, bool enabled) external onlyOwner {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        SeasonToken(season.token).setBurner(burner, enabled);
+    }
+
     function isPresaleOpen(uint256 seasonId) public view returns (bool) {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) return false;
