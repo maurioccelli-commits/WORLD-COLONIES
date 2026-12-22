@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 contract MockWitnetRandomness {
     mapping(uint256 => bool) public randomized;
     uint256 public fee = 1;
+    uint256 public lastRequestBlock;
 
     function setFee(uint256 fee_) external {
         fee = fee_;
@@ -15,8 +16,12 @@ contract MockWitnetRandomness {
 
     function randomize() external payable returns (uint256) {
         require(msg.value >= fee, "INSUFFICIENT_FEE");
-        randomized[block.number] = true;
+        lastRequestBlock = block.number;
         return fee;
+    }
+
+    function setRandomized(uint256 blockNumber, bool ready) external {
+        randomized[blockNumber] = ready;
     }
 
     function isRandomized(uint256 blockNumber) external view returns (bool) {
