@@ -40,6 +40,11 @@ async function main() {
 
   const manager = await ethers.getContractAt("SeasonManager", managerAddress);
   const vault = await ethers.getContractAt("PrizeVault", vaultAddress);
+  const managerOwner = await manager.owner();
+  const vaultOwner = await vault.owner();
+  if (managerOwner.toLowerCase() !== operator.address.toLowerCase() || vaultOwner.toLowerCase() !== operator.address.toLowerCase()) {
+    throw new Error("The signer must be the owner of both SeasonManager and PrizeVault to configure a new season.");
+  }
   const count = await manager.seasonCount();
   const now = BigInt((await ethers.provider.getBlock("latest")).timestamp);
   const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
