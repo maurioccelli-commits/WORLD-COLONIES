@@ -1,0 +1,162 @@
+# Especificación de juego por temporadas — WORLD COLONIES
+
+**Estado:** diseño funcional en definición. Esta especificación recoge las reglas acordadas y distingue expresamente los parámetros aún pendientes. No describe funcionalidades ya implementadas.
+
+## 1. Concepto
+
+WORLD COLONIES es un juego competitivo territorial para World Chain. Cada temporada tiene un token propio. Los jugadores compran parcelas limitadas con WLD, producen el token de temporada, pueden atacar parcelas rivales para robar producción acumulada y compiten por un pozo de premios al cierre.
+
+El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, propiedad y producción deben ser verificables on-chain.
+
+## 2. Temporadas y tokens
+
+- Cada temporada emite un token ERC-20 distinto.
+- Los tokens de temporadas diferentes no se mezclan ni se convierten automáticamente entre sí.
+- Cada token de temporada puede negociarse contra WLD real en un pool de Uniswap en World Chain.
+- La compra de tokens en Uniswap no concede puntos, méritos, fuerza ofensiva ni defensa.
+- La venta de tokens obtenidos jugando reduce la cantidad elegible que el jugador conserva para la clasificación y para los cálculos de holding.
+- Cada temporada debe tener fecha/hora de inicio y finalización fijadas on-chain, además de parámetros publicados.
+- No se presupone paridad de precio entre el token de temporada y WLD.
+
+## 3. Parcelas
+
+- El mundo contiene exactamente 18.000 identificadores de parcela como máximo.
+- Las parcelas se adquieren pagando WLD real.
+- La propiedad se representa mediante un NFT o registro equivalente controlado por contrato.
+- Una parcela produce una cantidad fija del token de su temporada, según una tasa que debe definirse antes del lanzamiento.
+- Las parcelas compradas incrementan la capacidad productiva del jugador.
+- La producción se acumula en la parcela hasta que el propietario la retira o un ataque exitoso roba una parte.
+- La retirada de producción puede realizarse una vez por hora de acumulación, sujeto a la implementación de checkpoints y a las reglas antiabuso.
+
+## 4. Producción y procedencia
+
+El sistema debe distinguir entre tokens comerciales y tokens elegibles para el juego:
+
+- **Token comercial:** ERC-20 fungible, libremente negociable.
+- **Saldo elegible:** contabilidad on-chain por wallet que registra exclusivamente tokens obtenidos por producción propia o por robos exitosos y que siguen en posesión del jugador.
+
+La contabilidad elegible no puede derivarse del saldo ERC-20 total, porque ese saldo también puede contener tokens comprados o recibidos por transferencias.
+
+Reglas acordadas:
+- La producción propia retirada genera saldo elegible.
+- Un robo exitoso transfiere elegibilidad al atacante por la cantidad robada y descuenta esa misma cantidad al defensor, sin duplicación.
+- Los tokens comprados en Uniswap no generan saldo elegible.
+- La venta de tokens reduce la cantidad elegible que permanece en la wallet; por tanto, vender tokens ganados puede reducir la puntuación final.
+- Los tokens comprados no se convierten en elegibles mediante transferencias.
+- La política exacta de consumo de procedencia cuando se mezclan tokens elegibles y no elegibles en una wallet debe especificarse antes de programar el ranking y los swaps. Debe impedir el lavado de tokens comprados y reflejar que el jugador necesita conservar tokens ganados en su wallet al cierre.
+
+## 5. Ataques
+
+- Un jugador puede atacar parcelas de otros jugadores.
+- Cada ataque tiene una fuerza calculada automáticamente a partir del holding elegible del token de la temporada.
+- Ejemplos de escala indicados en el diseño:
+  - 100 tokens elegibles: 10% de fuerza.
+  - 200 tokens elegibles: 20% de fuerza.
+  - 300 tokens elegibles: 30% de fuerza.
+- Si el ataque tiene éxito, el porcentaje de fuerza se aplica a los tokens acumulados y robables de la parcela objetivo. Ejemplo: 100 tokens acumulados y 20% de fuerza equivalen a robar 20 tokens.
+- Si el ataque fracasa, roba cero tokens.
+- La fuerza determina la cantidad robada en caso de éxito; no debe confundirse con la probabilidad de éxito.
+- La defensa del jugador atacado se calcula automáticamente a partir de su holding elegible y se distribuye equitativamente entre todas sus parcelas.
+- La distribución de fuerza ofensiva y defensa es automática; los jugadores no asignan puntos manualmente.
+- Los ataques y robos deben liquidarse atómicamente on-chain para impedir doble gasto, carreras y doble contabilización.
+- El azar usado para resolver el éxito debe ser verificable y resistente a manipulación. No usar block.timestamp o variables controladas por el atacante como única fuente de aleatoriedad.
+
+### Límite de ataques acordado
+
+- **5 ataques por jugador cada período de 6 horas**, equivalentes a un máximo de 20 intentos por día.
+- Los intentos fallidos también consumen un ataque.
+- Los ataques no utilizados no se acumulan para el siguiente período.
+- El contador es por jugador, no por parcela.
+- Los períodos se sincronizan usando tiempo de bloque y ventanas globales UTC de seis horas, no el reloj del dispositivo.
+- No se permite atacar parcelas propias.
+
+### Parámetros de combate aún pendientes
+
+- Fórmula exacta que transforma holding elegible en fuerza y sus límites.
+- Fórmula que compara ataque y defensa para determinar probabilidad de éxito.
+- Si hay protección temporal después de un ataque y cómo se evita el ataque repetido sobre la misma acumulación.
+- Si una parcela sin producción acumulada puede ser atacada (la regla funcional prevista es que no hay botín si no tiene saldo robable).
+- Fuente de aleatoriedad verificable y coste de resolución.
+
+## 6. Defensa automática
+
+- El holding elegible del defensor determina su capacidad defensiva total.
+- Esa capacidad se divide automáticamente entre la totalidad de sus parcelas.
+- No existe asignación manual ni posibilidad de concentrar defensa en una parcela.
+- Debe definirse cómo se redondean fracciones y qué ocurre cuando el jugador compra o vende parcelas durante un período.
+- La fórmula y unidades de defensa deben calibrarse junto con la fórmula de éxito del ataque; no están cerradas todavía.
+
+## 7. Ranking y cierre de temporada
+
+- El ranking se determina mediante una **instantánea on-chain en el segundo exacto de finalización** de la temporada.
+- La clasificación no se basa en el total de tokens ERC-20 de la wallet.
+- Solo cuenta el saldo elegible obtenido mediante producción propia y robos exitosos que permanezca en la wallet del jugador al instante de la instantánea.
+- Las compras en Uniswap no cuentan.
+- Las transferencias no pueden convertir tokens no elegibles en elegibles.
+- Vender tokens ganados reduce el saldo elegible conservado y, por tanto, puede reducir la puntuación.
+- El sistema debe definir y ejecutar un mecanismo de cierre que impida reclamar producción, atacar o alterar saldos elegibles después del instante final.
+- La instantánea debe ser auditable y reproducible a partir del estado y eventos on-chain.
+- En caso de empate, la regla de desempate debe publicarse antes del inicio de la temporada.
+
+## 8. Pozo de premios
+
+- Al cierre, los jugadores elegibles se ordenan por el saldo elegible que conservan.
+- Los premios se distribuyen según porcentajes publicados antes del inicio.
+- La financiación, custodia, liberación y reparto del pozo deben estar definidos en contratos y ser verificables.
+- No se deben confundir los fondos del pozo con las reservas del pool de Uniswap ni con las comisiones de los proveedores de liquidez.
+- La tabla de posiciones, los porcentajes y la duración del reclamo de premios siguen pendientes de balance y especificación.
+
+## 9. Uniswap y liquidez
+
+- Cada token de temporada tendrá un mercado contra WLD real.
+- El pool permite comprar y vender el token de temporada.
+- Los proveedores de liquidez pueden recibir las comisiones de intercambio conforme al diseño del pool y a las reglas de la versión de Uniswap elegida.
+- La tesorería puede aportar una posición propia, separada de los fondos del pozo de premios.
+- La liquidez comunitaria y la de tesorería deben contabilizarse separadamente.
+- Las comisiones no son ingresos garantizados: dependen del volumen, la liquidez activa, la estructura de comisiones y el comportamiento del mercado.
+- La creación de un pool no garantiza precio estable ni liquidez suficiente.
+- Debe elegirse la versión de Uniswap y el tipo de pool tras comprobar despliegues, compatibilidad, costes y estrategia de liquidez en World Chain.
+
+## 10. Reglas de integridad
+
+- Ningún saldo, producción, robo, ataque, ranking o premio puede depender de valores enviados libremente por el cliente.
+- La base de datos o indexador será auxiliar; los contratos serán la fuente de verdad.
+- Los movimientos de tokens comprados no pueden aumentar el saldo elegible.
+- Un robo descuenta exactamente la misma cantidad que acredita.
+- Una unidad de producción no puede contabilizarse dos veces.
+- Los cambios de temporada no pueden alterar balances ni rankings históricos.
+- Los contratos deben emitir eventos suficientes para reconstruir producción, retiros, ataques, robos, compras/ventas relevantes, snapshots y premios.
+
+## 11. Decisiones ya acordadas
+
+1. Mundo limitado a 18.000 parcelas.
+2. Compra de parcelas con WLD real.
+3. Token diferente por temporada.
+4. Producción fija por parcela en cada temporada.
+5. Retiro de producción por acumulación horaria.
+6. Ataques para robar tokens acumulados de parcelas rivales.
+7. La fuerza ofensiva se calcula automáticamente a partir del holding elegible.
+8. La defensa se calcula automáticamente a partir del holding elegible del defensor y se reparte equitativamente entre sus parcelas.
+9. Cinco ataques por jugador cada seis horas; fallos también consumen intento; no hay acumulación.
+10. Ranking mediante instantánea en el segundo exacto de finalización.
+11. Solo cuentan tokens ganados jugando y conservados en la wallet al snapshot; comprar en Uniswap no cuenta y vender tokens ganados reduce el saldo elegible.
+12. Los premios se reparten según el ranking final.
+13. El token de temporada tiene pool contra WLD en Uniswap.
+
+## 12. Pendientes antes de implementar contratos
+
+- Duración de cada temporada.
+- Precio de cada parcela y mecanismo de venta de las 18.000 parcelas.
+- Producción por parcela y calendario de acumulación/retiro.
+- Cantidad inicial, suministro máximo y política de emisión del token de cada temporada.
+- Reglas de liquidez inicial y distribución de tokens al pool.
+- Fórmulas completas de ataque, defensa y probabilidad de éxito.
+- Política de procedencia para tokens fungibles cuando se mezclan saldos y se realizan transferencias o swaps.
+- Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad.
+- Distribución del pozo, desempates y reclamo de premios.
+- Arquitectura del snapshot final y cierre atómico de la temporada.
+- Auditoría y simulaciones económicas antes de mainnet.
+
+## 13. Relación con el código recuperado
+
+El código migrado inicialmente al repositorio contenía una economía de edificios, recursos y un token CLY común. Ese código no implementa este diseño estacional y no debe ampliarse suponiendo que ya cumple estas reglas. Se conserva como material técnico reutilizable, pero los contratos del juego deberán rediseñarse alrededor de temporadas, parcelas productivas, ataques, procedencia de tokens, ranking y premios.
