@@ -3,7 +3,7 @@
 ## 1. Temporadas y territorio
 
 - Cada temporada comienza con una preventa de 3 días. Luego dura 14 días productivos: 7 días iniciales sin ataques y 7 días finales con producción y combate. Las parcelas producen durante los 14 días completos.
-- El mundo tiene un máximo de 18.000 parcelas.
+- Cada temporada tiene un máximo independiente de 18.000 parcelas.
 - Las parcelas se compran con WLD.
 - Cada parcela se acuña como NFT soulbound: queda vinculada permanentemente a la wallet compradora.
 - Las parcelas no se pueden transferir, vender, regalar, aprobar para operadores ni reasignar a otra wallet.
