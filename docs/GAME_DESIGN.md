@@ -41,6 +41,7 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 ## Documentos de referencia
 
 - docs/SEASONAL_GAMEPLAY_SPEC.md: reglas funcionales completas.
+- docs/PLAYER_RULES.md: reglas públicas resumidas para jugadores.
 - docs/PRIZE_POOL_AND_RANKING.md: división de ingresos de parcelas, tabla de premios, ranking y contabilidad transparente.
 - docs/TECHNICAL_ARCHITECTURE.md: arquitectura técnica general.
 - docs/ONCHAIN_CONTRACT_DESIGN.md: diseño detallado de contratos y flujos on-chain.
@@ -49,6 +50,8 @@ La distribución económica 70/20/10 es el criterio vigente del diseño. La tabl
 
 ## Estado de implementación
 
-Las reglas anteriores son el diseño funcional, no funcionalidades ya implementadas. El código recuperado inicialmente contenía una economía distinta basada en edificios, recursos y CLY común. Debe considerarse material técnico reutilizable, no una implementación de las temporadas, los ataques, la procedencia de tokens, el ranking ni los premios descritos aquí.
+Hay una primera implementación modular del núcleo estacional: NFT soulbound, venta 70/20/10, temporadas, token con saldo elegible, producción horaria, combate asíncrono parametrizado, ranking indexado y PrizeVault. Los contratos aún no están desplegados ni auditados; la suite completa debe quedar en verde y el combate no puede habilitarse hasta verificar un proveedor criptográfico de aleatoriedad compatible con World Chain.
 
-No iniciar un despliegue de mainnet ni aceptar WLD real hasta que la nueva economía esté especificada, implementada, probada y revisada en profundidad.
+El código recuperado inicialmente contenía una economía distinta basada en edificios, recursos y CLY común. Se conserva como material técnico reutilizable, no como implementación de las reglas estacionales.
+
+No iniciar un despliegue de mainnet ni aceptar WLD real hasta que se aprueben los parámetros pendientes, se cierre la fuente de aleatoriedad, se complete la suite y la revisión independiente.
