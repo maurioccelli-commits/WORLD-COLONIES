@@ -83,8 +83,9 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     }
 
     function isSeasonReady(uint256 seasonId) external view returns (bool) {
-        (address tokenAddress,,) = seasonManager.seasons(seasonId);
+        (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
         return tokenAddress != address(0)
+            && block.timestamp < endTime
             && rankingEngineOf[seasonId] != address(0)
             && scheduleConfigured[seasonId]
             && !seasonFinalized[seasonId];
@@ -136,6 +137,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         if (amount == 0) revert InvalidAmount();
         (address tokenAddress,,) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
+        if (!this.isSeasonReady(seasonId)) revert RankingNotConfigured();
         (,, uint64 endTime) = seasonManager.seasons(seasonId);
         if (block.timestamp >= endTime || seasonFinalized[seasonId]) revert SeasonAlreadyEnded();
         if (wld.balanceOf(address(this)) < totalAccounted + amount) {
