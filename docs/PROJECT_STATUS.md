@@ -27,7 +27,16 @@ La versión anterior existía en el repositorio histórico maurioccelli-commits/
 
 Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES contratos Solidity, configuración Hardhat, pruebas, script de despliegue, documentación inicial, interfaz web y workflow de GitHub Actions. No se copiaron componentes propios de Imperio Galáctico. Los dos proyectos permanecen separados.
 
-## Diseño técnico estacional\n\n- [x] Arquitectura general de módulos documentada.\n- [x] Diseño detallado on-chain: venta 70/20/10, NFT de parcelas, temporadas, token con saldo elegible, producción, combate, ranking, snapshot, PrizeVault, tesorerías e invariantes.\n- [x] Documentadas limitaciones técnicas del corte temporal EVM y el ranking top 20 escalable.\n- [ ] Implementar los contratos estacionales; todavía no están escritos ni desplegados.\n- [ ] Definir parámetros económicos, de producción, combate y premios pendientes.\n- [ ] Pruebas unitarias, fuzzing, invariantes y medición de gas de la nueva implementación.\n\n## Estado técnico verificado de la versión recuperada
+## Diseño técnico estacional
+
+- [x] Arquitectura general de módulos documentada.
+- [x] Diseño detallado on-chain: venta 70/20/10, NFT de parcelas, temporadas, token con saldo elegible, producción, combate, ranking, snapshot, PrizeVault, tesorerías e invariantes.
+- [x] Documentadas limitaciones técnicas del corte temporal EVM y el ranking top 20 escalable.
+- [ ] Implementar los contratos estacionales; todavía no están escritos ni desplegados.
+- [ ] Definir parámetros económicos, de producción, combate y premios pendientes.
+- [ ] Pruebas unitarias, fuzzing, invariantes y medición de gas de la nueva implementación.
+
+## Estado técnico verificado de la versión recuperada
 
 - [x] Repositorio independiente creado.
 - [x] Código fuente histórico localizado y migrado.
