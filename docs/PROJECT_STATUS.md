@@ -41,7 +41,7 @@
 
 - Solidity/EVM es la fuente de verdad para propiedad, temporadas, producción, saldos elegibles, combate, ranking y premios.
 - Rust puede utilizarse para indexación, analítica y simulaciones, nunca para adjudicar unilateralmente resultados económicos.
-- Las parcelas NFT son soulbound; no se pueden transferir, vender ni reasignar.
+- Las parcelas NFT son soulbound; no se pueden transferir, vender ni reasignar. Cada temporada tiene IDs locales independientes 1–18.000 codificados en tokenIds globales compuestos.
 - El token de cada temporada es independiente. Compras y transferencias normales no crean elegibilidad.
 - No se han creado pools Uniswap ni aportado liquidez.
 - El script bloquea Mainnet. No desplegar, activar venta ni combate antes de completar validación y seguridad.
