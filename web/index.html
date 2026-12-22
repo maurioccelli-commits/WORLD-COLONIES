@@ -177,7 +177,19 @@ async function connectWallet(){
   let net=await provider.getNetwork();
   const target=Number(cfg.chainId||4801);
   if(Number(net.chainId)!==target){
-   await provider.send("wallet_switchEthereumChain",[{chainId:"0x"+target.toString(16)}]);
+   try{
+    await provider.send("wallet_switchEthereumChain",[{chainId:"0x"+target.toString(16)}]);
+   }catch(switchError){
+    if(switchError.code!==4902)throw switchError;
+    const isSepolia=target===4801;
+    await provider.send("wallet_addEthereumChain",[{
+     chainId:"0x"+target.toString(16),
+     chainName:isSepolia?"World Chain Sepolia":"World Chain",
+     nativeCurrency:{name:"Ether",symbol:"ETH",decimals:18},
+     rpcUrls:[cfg.rpcUrl||(isSepolia?"https://worldchain-sepolia.g.alchemy.com/public":"https://worldchain-mainnet.g.alchemy.com/public")]
+    }]);
+    await provider.send("wallet_switchEthereumChain",[{chainId:"0x"+target.toString(16)}]);
+   }
    provider=new ethers.BrowserProvider(window.ethereum);
    net=await provider.getNetwork();
   }
