@@ -80,7 +80,7 @@ Hay una primera implementación modular del núcleo estacional (NFT, venta, temp
 - [x] Registrar en SeasonalLandNFT el timestamp de acuñación de cada parcela.
 - [x] Crear ProductionEngine con tasa fija e inmutable por instancia.
 - [x] Iniciar producción en el mayor valor entre acuñación e inicio de temporada.
-- [x] Contabilizar horas completas y conservar el remanente temporal.
+- [x] Contabilizar horas completas durante la temporada, conservar el remanente y liquidar proporcionalmente la fracción final al cierre.
 - [x] Verificar titularidad en cada reclamo y limitar lotes a 50 parcelas.
 - [x] Limitar la producción al timestamp de cierre y permitir liquidar posteriormente solo lo ya acumulado.
 - [x] Acreditar tokens como saldo elegible mediante el minter autorizado.
