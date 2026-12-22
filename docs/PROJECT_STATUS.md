@@ -106,7 +106,7 @@ La tasa usada por las pruebas es únicamente un valor técnico de fixture; no es
 - [ ] Confirmar proveedor criptográfico real y desplegado en World Chain.
 - [ ] Aprobar fórmula y parámetros económicos antes de desplegar.
 
-**Bloqueo de producción:** la documentación oficial de redes soportadas de Chainlink VRF v2.5 consultada el 22-12-2026 no incluye World Chain. La disponibilidad del token LINK en la red no equivale a disponibilidad de VRF. El mock de pruebas no puede usarse en ninguna red pública. El combate permanece no habilitable hasta resolver este punto.
+**Bloqueo de producción:** los listados oficiales de redes/direcciones de Chainlink VRF v2.5 y Supra dVRF consultados el 22-12-2026 no incluyen World Chain. La disponibilidad de LINK o el soporte EVM genérico no equivalen a un coordinador/verificador VRF desplegado en la red. El mock de pruebas no puede usarse en ninguna red pública. El combate permanece no habilitable hasta resolver este punto.
 
 
 ## RankingEngine — primera versión
