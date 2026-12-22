@@ -79,6 +79,33 @@ describe("WitnetRandomnessProvider", function () {
     expect(await provider.pendingRequestCount()).to.equal(2);
   });
 
+
+  it("clears a completed Witnet request that failed without fabricating a result", async function () {
+    const { witnet, provider, consumer } = await fixture();
+    await consumer.request(await provider.getAddress(), 303);
+    const request = await provider.requests(1);
+    await witnet.setRandomized(request.requestBlock, true);
+    await witnet.setFailed(request.requestBlock, true);
+
+    await expect(provider.clearFailedRequest(1))
+      .to.emit(provider, "FailedRandomnessCleared");
+    expect(await provider.pendingRequestCount()).to.equal(0);
+    expect((await provider.requests(1)).pending).to.equal(false);
+    await expect(provider.fulfillRandomness(1))
+      .to.be.revertedWithCustomError(provider, "UnknownRequest");
+  });
+
+  it("does not clear a request when valid randomness is available", async function () {
+    const { witnet, provider, consumer } = await fixture();
+    await consumer.request(await provider.getAddress(), 404);
+    const request = await provider.requests(1);
+    await witnet.setRandomized(request.requestBlock, true);
+
+    await expect(provider.clearFailedRequest(1))
+      .to.be.revertedWithCustomError(provider, "RandomnessStillAvailable");
+    expect(await provider.pendingRequestCount()).to.equal(1);
+  });
+
   it("only the owner can authorize consumers or withdraw idle funds", async function () {
     const { outsider, provider, consumer } = await fixture();
     await expect(provider.connect(outsider).setConsumer(await consumer.getAddress(), false))
