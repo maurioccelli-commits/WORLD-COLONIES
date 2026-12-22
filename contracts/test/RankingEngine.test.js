@@ -1,0 +1,94 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("RankingEngine", function () {
+  async function fixture() {
+    const [owner, playerA, playerB, playerC, outsider] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const start = now + 100;
+    await manager.createSeason("Season 1", "S1", start);
+    const season = await manager.seasons(1);
+    const token = await ethers.getContractAt("SeasonToken", season.token);
+
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 3);
+    await manager.setSeasonRankingEngine(1, await ranking.getAddress());
+
+    const NFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await NFT.deploy(owner.address);
+    const Minter = await ethers.getContractFactory("MockLandMinter");
+    const minter = await Minter.deploy(await land.getAddress());
+    await land.setSale(await minter.getAddress());
+    await minter.mint(playerA.address, 1);
+    await minter.mint(playerB.address, 2);
+    await minter.mint(playerB.address, 3);
+    await minter.mint(playerC.address, 4);
+
+    const Production = await ethers.getContractFactory("ProductionEngine");
+    const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
+    await manager.setSeasonModule(1, await production.getAddress(), true, false);
+
+    return { owner, playerA, playerB, playerC, outsider, manager, token, ranking, production, start };
+  }
+
+  async function moveTo(timestamp) {
+    await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
+    await ethers.provider.send("evm_mine", []);
+  }
+
+  it("tracks eligible balances and ignores tokens received by ordinary transfer", async function () {
+    const { playerA, playerB, playerC, outsider, token, ranking, production, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2, 3]);
+    await production.connect(playerC).claimProduction([4]);
+
+    expect(await ranking.scores(playerA.address)).to.equal(10);
+    expect(await ranking.scores(playerB.address)).to.equal(20);
+    expect(await ranking.scores(playerC.address)).to.equal(10);
+
+    await token.connect(playerB).transfer(outsider.address, 5);
+    expect(await ranking.scores(playerB.address)).to.equal(15);
+    expect(await ranking.scores(outsider.address)).to.equal(0);
+    expect(await ranking.scores(playerC.address)).to.equal(10);
+  });
+
+  it("finalizes the configured top N after the season closes", async function () {
+    const { playerA, playerB, playerC, manager, token, ranking, production, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2, 3]);
+    await production.connect(playerC).claimProduction([4]);
+    await token.connect(playerC).transfer(playerA.address, 5);
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await expect(ranking.finalize()).to.emit(ranking, "RankingFinalized");
+    expect(await ranking.finalized()).to.equal(true);
+    expect(await ranking.winnerCount()).to.equal(3);
+
+    const first = await ranking.winnerAt(0);
+    const second = await ranking.winnerAt(1);
+    expect(first.account).to.equal(playerB.address);
+    expect(first.score).to.equal(20);
+    expect(second.account).to.equal(playerA.address);
+    expect(second.score).to.equal(15);
+  });
+
+  it("does not change ranking scores for claims after season end", async function () {
+    const { playerA, manager, ranking, production, token, start } = await fixture();
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime) + 1);
+    await production.connect(playerA).claimProduction([1]);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.be.greaterThan(0);
+    expect(await ranking.scores(playerA.address)).to.equal(0);
+  });
+
+  it("rejects score updates from callers other than the season token", async function () {
+    const { playerA, ranking } = await fixture();
+    await expect(ranking.updateScore(playerA.address, 100))
+      .to.be.revertedWithCustomError(ranking, "OnlySeasonToken");
+  });
+});
