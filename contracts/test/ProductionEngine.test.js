@@ -9,7 +9,7 @@ describe("ProductionEngine", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    const start = now + 100;
+    const start = now + 4 * 24 * 60 * 60;
     await manager.createSeason("Season 1", "S1", start);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
