@@ -61,9 +61,9 @@ Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldo
 - El ataque exitoso roba una fracción de los tokens acumulados de la parcela objetivo, usando la fuerza ofensiva acordada; un fallo roba cero.
 - Cinco intentos por jugador en cada período de seis horas; fallos consumen intento y los no utilizados no se acumulan.
 - El contador se mide por tiempo de bloque. La alineación de ventanas (global UTC o período móvil) debe decidirse antes de desplegar.
-- El combate debe ser atómico: actualizar saldo robable, saldo del atacante, saldo del defensor y registros de ranking en una sola transacción.
-- La probabilidad de éxito no está definida todavía y debe compararse contra defensa mediante una fórmula publicada.
-- Se requiere aleatoriedad verificable y resistente a manipulación. No usar únicamente timestamp, blockhash predecible o valores elegidos por el atacante.
+- La primera versión de CombatEngine usa solicitudes asíncronas a un proveedor de aleatoriedad inyectable. La producción pendiente se liquida y bloquea mientras se espera; el bloqueo impide transferir esos tokens sin alterar la elegibilidad histórica. En éxito se mueve la parte configurada; en fallo/timeout se libera todo. Un callback posterior al cierre no cambia el ranking.
+- La implementación actual incluye una fórmula parametrizada provisional: probabilidad proporcional a holding elegible del atacante frente a holding elegible medio por parcela del defensor, limitada por mínimos/máximos configurados. No está aprobada como regla económica definitiva.
+- Se requiere aleatoriedad verificable y resistente a manipulación. La interfaz de proveedor y el mock local están implementados; la página oficial de Chainlink VRF v2.5 consultada el 22-12-2026 no lista World Chain. El mock no es válido para producción. No usar únicamente timestamp, prevrandao aislado, blockhash predecible o valores elegidos por el atacante.
 - Deben evaluarse ataques coordinados, autocombate entre wallets relacionadas, ataques a una misma acumulación y transacciones concurrentes.
 
 ## Snapshot y ranking de temporada
@@ -137,3 +137,8 @@ La primera versión de ProductionEngine.sol está implementada junto con el time
 - No hay capacidad acumulable máxima todavía. La tasa concreta y el suministro esperado deben definirse mediante simulación económica antes del despliegue.
 
 La implementación inicial tiene pruebas unitarias escritas, pero su ejecución en CI todavía debe verificarse. No debe considerarse auditada ni lista para mainnet.
+
+
+## Estado de CombatEngine
+
+La primera versión contractual existe en `contracts/contracts/seasonal/CombatEngine.sol`. Tiene límites de cinco solicitudes por wallet cada seis horas UTC, bloqueo de producción elegible pendiente, resolución asíncrona, reparto de botín parametrizado, expiración y cancelación al cierre. `MockRandomnessProvider` solo sirve para pruebas locales. No hay todavía una fuente criptográfica de aleatoriedad confirmada para World Chain; por tanto, el combate no debe habilitarse en testnet pública o mainnet hasta validar un proveedor real y su contrato desplegado.
