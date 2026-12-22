@@ -25,7 +25,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
   <div class="heroText"><div class="eyebrow" id="seasonLabel">Frontera estacional</div><h2>Conquistá territorio.<br>Defendé tu colonia.</h2><p>Comprá parcelas con WLD, generá tokens de temporada, atacá territorios rivales y competí por el pozo de premios.</p><span class="pill" id="networkPill">World Chain · esperando conexión</span></div>
 </section>
 <section class="grid">
-  <div class="stat"><small>Temporada · tiempo restante</small><strong id="seasonClock">—</strong><em id="seasonStatus">Conectá tu wallet</em></div>
+  <div class="stat"><small>Temporada · inicio / cierre</small><strong id="seasonClock">—</strong><em id="seasonStatus">Conectá tu wallet</em></div>
   <div class="stat"><small>WLD disponible</small><strong id="wldBalance">—</strong><em>Compra de parcelas</em></div>
   <div class="stat"><small>Token de temporada</small><strong id="tokenBalance">—</strong><em id="tokenSymbol">—</em></div>
   <div class="stat"><small>Saldo elegible · ranking</small><strong id="eligibleBalance">—</strong><em>No incluye compras ni transferencias recibidas</em></div>
@@ -244,7 +244,7 @@ async function refreshAll(){
   ]);
   season=seasonInfo;
   const now=Number(block.timestamp),start=Number(season.startTime),end=Number(season.endTime);
-  setText("seasonClock",timeString(Math.max(0,end-now)));
+  setText("seasonClock",timeString(Math.max(0,now<start?start-now:end-now)));
   setText("seasonStatus",["Inexistente","Programada","Activa","Finalizada"][Number(seasonState)]||"—");
   setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(eb,tokenDecimals));
   setText("landPrice",fmt(price,18)+" WLD");setText("landSupply",Number(landTotal).toLocaleString("es-AR")+" / "+Number(landMax).toLocaleString("es-AR"));
