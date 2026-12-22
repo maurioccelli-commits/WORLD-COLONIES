@@ -1,0 +1,60 @@
+# Reglas para jugadores — WORLD COLONIES
+
+## 1. Temporadas y territorio
+
+- Cada temporada dura 15 días exactos (360 horas).
+- El mundo tiene un máximo de 18.000 parcelas.
+- Las parcelas se compran con WLD.
+- Cada parcela se acuña como NFT soulbound: queda vinculada permanentemente a la wallet compradora.
+- Las parcelas no se pueden transferir, vender, regalar, aprobar para operadores ni reasignar a otra wallet.
+- Si se pierde el acceso a la wallet propietaria, el diseño actual no contempla recuperar o trasladar sus parcelas.
+
+## 2. Producción
+
+- Cada temporada tiene su propio token ERC-20.
+- Las parcelas generan tokens mientras la temporada está activa.
+- La producción se acumula por horas completas; los segundos restantes continúan acumulándose.
+- El propietario puede reclamar la producción de sus parcelas.
+- Una reclamación posterior al cierre solo puede liquidar lo producido hasta el instante exacto de cierre. No genera producción adicional.
+
+## 3. Tokens y ranking: regla fundamental de elegibilidad
+
+Los tokens de temporada pueden transferirse, pero **la elegibilidad para el ranking no se transfiere con una transferencia normal**.
+
+- La producción reclamada acredita saldo elegible.
+- Comprar tokens en Uniswap no acredita elegibilidad.
+- Recibir tokens de otra wallet no acredita elegibilidad.
+- Cuando una wallet envía tokens, el contrato descuenta primero su saldo elegible. La parte elegible transferida pierde esa condición y deja de contar para el ranking.
+- El receptor obtiene los tokens, pero no obtiene la puntuación elegible asociada.
+- Una transferencia posterior tampoco recupera esa elegibilidad.
+- La única excepción es un robo válido ejecutado por el contrato de combate: en ese caso, la cantidad robada puede trasladar su elegibilidad del defensor al atacante.
+
+Por tanto, no es posible aumentar el ranking de una wallet reuniendo tokens ganados por otras personas mediante transferencias.
+
+## 4. Ataques y defensa
+
+- Cada jugador dispone de cinco intentos de ataque cada seis horas.
+- Los ataques fallidos consumen un intento; los intentos no utilizados no se acumulan.
+- No se puede atacar una parcela propia ni una parcela sin producción pendiente.
+- La fuerza ofensiva depende del saldo elegible del atacante.
+- La defensa se calcula automáticamente a partir del saldo elegible del defensor y se distribuye entre sus parcelas.
+- La producción objetivo queda bloqueada mientras se espera la resolución. Los tokens bloqueados no se pueden transferir.
+- Solo un resultado exitoso puede trasladar elegibilidad mediante robo. En un fallo o expiración, los tokens bloqueados se liberan sin robo.
+
+La fórmula definitiva, los límites de probabilidad, el porcentaje robado y el proveedor de aleatoriedad deben estar publicados y fijados antes de habilitar el combate en una temporada.
+
+## 5. Venta y premios
+
+Cada compra de parcela se distribuye así:
+
+| Destino | Porcentaje |
+|---|---:|
+| Pozo de premios de la temporada asignada | 70% |
+| Desarrollo y operación | 20% |
+| Participación del creador | 10% |
+
+El ranking final se calcula con los saldos elegibles conservados al cierre de la temporada. La tabla porcentual por posición, los desempates y el tratamiento de premios no reclamados se publicarán y fijarán on-chain antes de la temporada correspondiente.
+
+## 6. Transparencia de reglas
+
+Los contratos inteligentes son la fuente de verdad para titularidad, saldos, elegibilidad, producción, ataques, ranking y premios. Las reglas y parámetros aplicables a una temporada deben estar configurados antes de su inicio y no podrán modificarse durante ella.
