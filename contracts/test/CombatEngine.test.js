@@ -9,7 +9,7 @@ describe("CombatEngine", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    const start = now + 100;
+    const start = now + 4 * 24 * 60 * 60;
     await manager.createSeason("Season 1", "S1", start);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
@@ -54,7 +54,7 @@ describe("CombatEngine", function () {
 
   it("locks target production until randomness and transfers only the configured share on success", async function () {
     const { attacker, defender, token, production, random, combat, start } = await fixture();
-    await moveTo(start + 3600);
+    await moveTo(start + 7 * 24 * 60 * 60 + 3600);
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).attack(2);
 
@@ -71,7 +71,7 @@ describe("CombatEngine", function () {
 
   it("returns all locked production on a failed attack", async function () {
     const { attacker, defender, token, production, random, combat, start } = await fixture();
-    await moveTo(start + 3600);
+    await moveTo(start + 7 * 24 * 60 * 60 + 3600);
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).attack(2);
     await random.fulfill(1, 9999);
@@ -83,7 +83,7 @@ describe("CombatEngine", function () {
 
   it("consumes attempts on request and enforces five per UTC-aligned six-hour window", async function () {
     const { attacker, production, combat, start } = await fixture();
-    await moveTo(start + 3600);
+    await moveTo(start + 7 * 24 * 60 * 60 + 3600);
     await production.connect(attacker).claimProduction([1]);
 
     // One target parcel can only be attacked once before its accrued production is settled.
@@ -95,7 +95,7 @@ describe("CombatEngine", function () {
 
   it("allows at most five requests per player in each six-hour UTC window", async function () {
     const { attacker, production, combat, start } = await fixture();
-    await moveTo(start + 3600);
+    await moveTo(start + 7 * 24 * 60 * 60 + 3600);
     await production.connect(attacker).claimProduction([1]);
     for (let landId = 2; landId <= 6; landId++) {
       await combat.connect(attacker).attack(landId);
@@ -107,7 +107,7 @@ describe("CombatEngine", function () {
 
   it("expires an unfulfilled request and releases the lock", async function () {
     const { attacker, defender, token, production, combat, start } = await fixture();
-    await moveTo(start + 3600);
+    await moveTo(start + 7 * 24 * 60 * 60 + 3600);
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).attack(2);
     const requestedAt = Number((await combat.attacks(1)).requestedAt);
@@ -121,7 +121,7 @@ describe("CombatEngine", function () {
 
   it("cancels a late fulfillment after season end without changing the historical eligible balance", async function () {
     const { attacker, defender, manager, token, production, random, combat, start } = await fixture();
-    await moveTo(start + 3600);
+    await moveTo(start + 7 * 24 * 60 * 60 + 3600);
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).attack(2);
     const season = await manager.seasons(1);
