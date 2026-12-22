@@ -49,8 +49,10 @@ La puntuación de cada jugador es el saldo elegible del token de esa temporada q
 - Cuenta la producción de sus parcelas que haya sido retirada y permanezca en su wallet.
 - Cuentan los tokens robados válidamente y conservados en su wallet.
 - No cuentan los tokens comprados en Uniswap.
-- No cuentan tokens recibidos por transferencias externas.
-- Vender tokens elegibles reduce el saldo elegible conservado y la puntuación.
+- No cuentan tokens recibidos por transferencias ERC-20 ordinarias: el receptor obtiene los tokens, pero no su elegibilidad ni puntos para el ranking.
+- Cuando una wallet realiza una transferencia ordinaria, el contrato consume primero su saldo elegible por el importe transferido. La elegibilidad consumida se pierde y no puede recuperarse reenviando los tokens a otra wallet.
+- Vender tokens elegibles o utilizarlos en un swap reduce primero el saldo elegible del emisor y, por tanto, su puntuación.
+- Excepción única: un robo exitoso liquidado por el módulo autorizado del juego transfiere al atacante la elegibilidad de los tokens robados y descuenta exactamente la misma cantidad al defensor.
 - Los tokens que sigan acumulados dentro de una parcela y no hayan sido retirados antes del cierre no forman parte del holding de la wallet para el ranking, salvo que el diseño final permita liquidarlos automáticamente en el snapshot sin alterar el instante de corte.
 
 El ranking se ordena de mayor a menor saldo elegible. La instantánea y sus reglas deben ser verificables y no modificables por administradores después del cierre.
@@ -98,6 +100,7 @@ Con un pozo de 10.000 WLD:
 - Una wallet sin saldo elegible al cierre no participa del ranking.
 - Las reglas de identidad, wallets múltiples, contratos inteligentes y recuperación de acceso deben definirse para evitar duplicación o exclusión arbitraria de jugadores.
 - La elegibilidad para premios debe quedar registrada en el snapshot; no puede alterarse por transferencias posteriores.
+- Las transferencias ordinarias nunca trasladan elegibilidad. Solo los robos exitosos autorizados por el juego pueden moverla entre jugadores, con débito y crédito por el mismo importe.
 
 ## 6. Verificación de premios y asignaciones
 
