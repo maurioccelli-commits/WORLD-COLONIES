@@ -29,6 +29,7 @@ contract SeasonManager is Ownable {
     error SeasonOverlap();
     error UnknownSeason();
     error ConfigurationLocked();
+    error RankingEngineAlreadyConfigured();
 
     event SeasonCreated(
         uint256 indexed seasonId,
@@ -36,6 +37,7 @@ contract SeasonManager is Ownable {
         uint64 startTime,
         uint64 endTime
     );
+    event SeasonRankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
     event SeasonModuleConfigured(
         uint256 indexed seasonId,
         address indexed module,
@@ -94,6 +96,17 @@ contract SeasonManager is Ownable {
 
         SeasonToken(season.token).setModule(module, canMint, canMoveEligible);
         emit SeasonModuleConfigured(seasonId, module, canMint, canMoveEligible);
+    }
+
+    /// @notice Configures the ranking observer before the season opens.
+    function setSeasonRankingEngine(uint256 seasonId, address rankingEngine) external onlyOwner {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (rankingEngine == address(0)) revert ZeroAddress();
+        if (SeasonToken(season.token).rankingEngine() != address(0)) revert RankingEngineAlreadyConfigured();
+        SeasonToken(season.token).setRankingEngine(rankingEngine);
+        emit SeasonRankingEngineConfigured(seasonId, rankingEngine);
     }
 
     function isSeasonActive(uint256 seasonId) external view returns (bool) {
