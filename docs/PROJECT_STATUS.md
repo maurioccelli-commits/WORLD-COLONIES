@@ -38,9 +38,9 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] SeasonManager inicial: temporadas de 15 días, token individual, inicio/cierre inmutables y programación sin solapamientos.
 - [x] SeasonToken inicial: ERC-20 por temporada, saldo elegible separado, consumo elegible primero y transferencia de elegibilidad reservada al módulo de combate. Incluye liquidación autorizada de producción acumulada hasta el cierre.
 - [x] Pruebas unitarias escritas para ventanas temporales, permisos, producción elegible, consumo de elegibilidad, robos sin mint y consulta histórica al cierre.
-- [ ] Ejecutar y verificar GitHub Actions para SeasonManager, SeasonToken, NFT soulbound, ProductionEngine, CombatEngine y RankingEngine.
+- [ ] Ejecutar y verificar GitHub Actions para SeasonManager, SeasonToken, NFT soulbound, ProductionEngine, CombatEngine, RankingEngine, PrizeVault y LandSale.
 - [x] Primera versión de ProductionEngine: acumulación horaria, propiedad soulbound, lotes de hasta 50 parcelas y liquidación limitada al cierre.
-- [x] Primera versión de CombatEngine: solicitudes asíncronas, 5 intentos por wallet/ventana UTC de 6h, bloqueo de producción, resolución, timeout y cancelación post-cierre; usa mock solo en pruebas.\n- [ ] Integrar un proveedor criptográfico real de aleatoriedad compatible con World Chain.\n- [x] Primera versión de RankingEngine: heap indexado O(log N), máximo 18.000 wallets y extracción top-N después del cierre.\n- [ ] Completar PrizeVault y conexión de premios.
+- [x] Primera versión de CombatEngine: solicitudes asíncronas, 5 intentos por wallet/ventana UTC de 6h, bloqueo de producción, resolución, timeout y cancelación post-cierre; usa mock solo en pruebas.\n- [ ] Integrar un proveedor criptográfico real de aleatoriedad compatible con World Chain.\n- [x] Primera versión de RankingEngine: heap indexado O(log N), máximo 18.000 wallets y extracción top-N después del cierre.\n- [x] Primera versión de PrizeVault: depósitos WLD por temporada, ranking configurado antes del inicio, importes fijados tras cierre y reclamos únicos sin retiro administrativo.\n- [x] Conectar SeasonalLandSale con PrizeVault para registrar el 70% de cada compra en la temporada configurada.\n- [ ] Definir financiación de premios de temporadas posteriores y aprobar calendario definitivo de premios/desempates.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
 - [ ] Aprobar fórmula, probabilidad, porcentaje de robo, timeout y alineación UTC de ventanas de combate; tasa de producción, desempate del ranking y parámetros de premios.
 - [ ] Verificar las nuevas pruebas unitarias en CI; añadir fuzzing, invariantes y medición de gas.
@@ -117,3 +117,19 @@ La tasa usada por las pruebas es únicamente un valor técnico de fixture; no es
 - [ ] Integrar RankingEngine con PrizeVault.
 
 El desempate actual por dirección ascendente es un mecanismo técnico provisional, no una regla de premios aprobada.
+
+
+## PrizeVault — primera versión
+
+- [x] Custodiar WLD y llevar contabilidad separada por temporada.
+- [x] Aceptar depósitos solo de ventas autorizadas después de recibir realmente los WLD.
+- [x] Rechazar depósitos después del cierre de la temporada.
+- [x] Configurar ranking y calendario de premios antes del inicio.
+- [x] Finalizar el ranking después del cierre y fijar importes por wallet.
+- [x] Permitir un reclamo único por ganador.
+- [x] No incluir funciones administrativas de retiro del pozo.
+- [x] Conectar venta primaria y registro automático del 70% de cada compra.
+- [x] Añadir pruebas iniciales de reparto, depósitos, finalización, reclamo único y fondos no asignados.
+- [ ] Ejecutar y verificar suite en CI.
+- [ ] Aprobar tabla de porcentajes, desempate y regla de premios no reclamados.
+- [ ] Definir cómo se financiarán los pozos de temporadas futuras: la venta actual se asocia a una sola temporada.
