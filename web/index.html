@@ -159,7 +159,7 @@ const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function s
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
 let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer;
 
-function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
+function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}\nfunction seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
 function fmt(value,decimals=18,max=2){return Number(ethers.formatUnits(value,decimals)).toLocaleString("es-AR",{maximumFractionDigits:max})}
 function log(message){const el=$("activity");el.textContent=new Date().toLocaleTimeString("es-AR")+" · "+message+"\n"+el.textContent}
 function setText(id,value){$(id).textContent=value}
