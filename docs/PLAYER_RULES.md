@@ -58,3 +58,10 @@ El ranking final se calcula con los saldos elegibles conservados al cierre de la
 ## 6. Transparencia de reglas
 
 Los contratos inteligentes son la fuente de verdad para titularidad, saldos, elegibilidad, producción, ataques, ranking y premios. Las reglas y parámetros aplicables a una temporada deben estar configurados antes de su inicio y no podrán modificarse durante ella.
+
+
+## Niveles y estrategia
+
+Cada parcela tiene cinco niveles. El nivel 1 produce 1 token por hora; los siguientes producen 2, 4, 8 y 16 tokens por hora. Mejorar cuesta 10, 20, 40 y 80 tokens respectivamente. Los tokens pagados se queman.
+
+El jugador distribuye tokens elegibles entre ataque y defensa. Cada token asignado aporta 1 punto porcentual de fuerza. La reserva de ataque pertenece a la wallet; la defensa se asigna a cada parcela. Los tokens comprometidos quedan bloqueados mientras respaldan una defensa o un ataque pendiente. Tras resolverse un ataque, los tokens ofensivos se liberan y pueden volver a utilizarse.
