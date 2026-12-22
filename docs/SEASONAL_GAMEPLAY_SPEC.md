@@ -28,7 +28,7 @@ El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, prop
 - Una parcela produce una cantidad fija del token de su temporada, según una tasa que debe definirse antes del lanzamiento.
 - Las parcelas compradas incrementan la capacidad productiva del jugador.
 - La producción se acumula por tiempo en cada parcela hasta que el propietario la reclama o un ataque válido roba una parte, según el motor de combate que se implemente.
-- Solo se reclaman horas completas; los segundos restantes se conservan para el siguiente reclamo.
+- Durante la temporada solo se reclaman horas completas; los segundos restantes se conservan. En el cierre, la fracción final se liquida proporcionalmente hasta el timestamp exacto de fin.
 - La producción de una parcela comienza en el momento más tardío entre su acuñación y el inicio de la temporada.
 - La producción termina en el timestamp inmutable de cierre. Puede reclamarse después del cierre, pero solo se liquida lo acumulado hasta ese instante.
 - El contrato limita cada llamada a 50 parcelas y verifica que todas pertenezcan a la wallet que reclama.
