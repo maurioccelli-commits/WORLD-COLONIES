@@ -25,14 +25,18 @@ El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, prop
 - El mundo contiene exactamente 18.000 identificadores de parcela como máximo.
 - Las parcelas se adquieren pagando WLD real.
 - La propiedad se representa mediante un NFT o registro equivalente controlado por contrato.
-- Una parcela produce una cantidad fija del token de su temporada, según una tasa que debe definirse antes del lanzamiento.
+- Cada parcela comienza en nivel 1 y puede alcanzar como máximo nivel 5.
+- Producción por parcela y hora: nivel 1 = 1 token; nivel 2 = 2; nivel 3 = 4; nivel 4 = 8; nivel 5 = 16.
+- Cada mejora duplica la producción. Los costos son 10 tokens para nivel 1→2, 20 para 2→3, 40 para 3→4 y 80 para 4→5. Fórmula: costo = 10 × producción horaria del nivel actual.
+- El pago de mejora se quema de forma permanente. Solo se pueden utilizar tokens disponibles y desbloqueados; tokens comprometidos en ataque o defensa no pueden gastarse en mejoras.
+- La mejora liquida primero toda la producción pendiente al nivel anterior. El nuevo nivel rige únicamente desde el timestamp de confirmación de la mejora.
 - Las parcelas compradas incrementan la capacidad productiva del jugador.
 - La producción se acumula por tiempo en cada parcela hasta que el propietario la reclama o un ataque válido roba una parte, según el motor de combate que se implemente.
 - Durante la temporada solo se reclaman horas completas; los segundos restantes se conservan. En el cierre, la fracción final se liquida proporcionalmente hasta el timestamp exacto de fin.
 - La producción de una parcela comienza en el momento más tardío entre su acuñación y el inicio de la temporada.
 - La producción termina en el timestamp inmutable de cierre. Puede reclamarse después del cierre, pero solo se liquida lo acumulado hasta ese instante.
 - El contrato limita cada llamada a 50 parcelas y verifica que todas pertenezcan a la wallet que reclama.
-- La tasa por parcela/hora es un parámetro inmutable de cada instancia de ProductionEngine, expresado en unidades mínimas del token. Su valor económico definitivo sigue pendiente.
+- La tasa de producción depende del nivel individual de cada parcela y del intervalo temporal. El motor debe liquidar los tramos con el nivel que estaba vigente en cada uno.
 
 ## 4. Producción y procedencia
 
@@ -54,46 +58,65 @@ Reglas acordadas:
 - **Excepción de juego:** un robo exitoso procesado por el módulo autorizado de combate mueve al atacante exactamente la elegibilidad correspondiente al importe robado y descuenta esa misma cantidad al defensor. Ninguna transferencia ordinaria puede invocar esta excepción.
 - Esta política de consumo elegible primero también se aplica cuando los tokens salen de la wallet mediante una venta o un swap.
 
-## 5. Ataques
+## 5. Ataque y defensa asignados por el jugador
 
-- Un jugador puede atacar parcelas de otros jugadores.
-- Cada ataque tiene una fuerza calculada automáticamente a partir del holding elegible del token de la temporada.
-- Ejemplos de escala indicados en el diseño:
-  - 100 tokens elegibles: 10% de fuerza.
-  - 200 tokens elegibles: 20% de fuerza.
-  - 300 tokens elegibles: 30% de fuerza.
-- Si el ataque tiene éxito, el porcentaje de fuerza se aplica a los tokens acumulados y robables de la parcela objetivo. Ejemplo: 100 tokens acumulados y 20% de fuerza equivalen a robar 20 tokens.
-- Si el ataque fracasa, roba cero tokens.
-- La fuerza determina la cantidad robada en caso de éxito; no debe confundirse con la probabilidad de éxito.
-- La defensa del jugador atacado se calcula automáticamente a partir de su holding elegible y se distribuye equitativamente entre todas sus parcelas.
-- La distribución de fuerza ofensiva y defensa es automática; los jugadores no asignan puntos manualmente.
-- Los ataques y robos deben liquidarse atómicamente on-chain para impedir doble gasto, carreras y doble contabilización.
-- El azar usado para resolver el éxito debe ser verificable y resistente a manipulación. No usar block.timestamp o variables controladas por el atacante como única fuente de aleatoriedad.
+La fuerza ya no se deriva automáticamente de todo el saldo elegible. El jugador decide cómo distribuir sus tokens elegibles entre ataque y defensa.
 
-### Límite de ataques acordado
+### Equivalencia de fuerza
 
-- **5 ataques por jugador cada período de 6 horas**, equivalentes a un máximo de 20 intentos por día.
-- Los intentos fallidos también consumen un ataque.
-- Los ataques no utilizados no se acumulan para el siguiente período.
-- El contador es por jugador, no por parcela.
-- Los períodos se determinan usando tiempo de bloque, no el reloj del dispositivo. Falta fijar si las ventanas de seis horas serán globales (por ejemplo, alineadas a UTC) o móviles desde el primer ataque del jugador.
-- No se permite atacar parcelas propias.
+- 1 token asignado equivale a 1 punto porcentual de fuerza.
+- 100 tokens equivalen a 100% de fuerza.
+- 200 tokens equivalen a 200% de fuerza.
+- La cifra representa fuerza, no una probabilidad automática de victoria. La fórmula que convierte la relación entre ataque y defensa en probabilidad y botín todavía debe definirse y probarse.
 
-### Parámetros de combate aún pendientes
+### Reserva de ataque
 
-- Fórmula exacta que transforma holding elegible en fuerza y sus límites.
-- Fórmula que compara ataque y defensa para determinar probabilidad de éxito.
-- Si hay protección temporal después de un ataque y cómo se evita el ataque repetido sobre la misma acumulación.
-- Si una parcela sin producción acumulada puede ser atacada (la regla funcional prevista es que no hay botín si no tiene saldo robable).
-- Fuente de aleatoriedad verificable y coste de resolución.
+- Cada wallet mantiene una reserva de tokens asignados a ataque.
+- Al iniciar un ataque, el jugador elige cuántos tokens de esa reserva compromete.
+- Cada token comprometido aporta 1% de fuerza de ataque para ese intento.
+- Los tokens comprometidos quedan bloqueados hasta resolver el combate. Luego se liberan y vuelven a estar disponibles en la reserva de ataque; no se queman por atacar.
+- Un mismo token no puede respaldar simultáneamente dos ataques pendientes.
 
-## 6. Defensa automática
+### Defensa por parcela
 
-- El holding elegible del defensor determina su capacidad defensiva total.
-- Esa capacidad se divide automáticamente entre la totalidad de sus parcelas.
-- No existe asignación manual ni posibilidad de concentrar defensa en una parcela.
-- Debe definirse cómo se redondean fracciones y qué ocurre cuando el jugador compra o vende parcelas durante un período.
-- La fórmula y unidades de defensa deben calibrarse junto con la fórmula de éxito del ataque; no están cerradas todavía.
+- El jugador asigna tokens elegibles a la defensa de cada parcela individual.
+- Cada token asignado aporta 1% de fuerza defensiva a esa parcela.
+- La defensa de una parcela no se comparte automáticamente con las demás parcelas de la wallet.
+- Si el jugador retira tokens de defensa para trasladarlos a ataque, la parcela pierde exactamente esos puntos de defensa.
+- Los tokens defensivos quedan bloqueados mientras respaldan esa defensa; no se pueden gastar en mejoras, transferir ni comprometer en otro uso hasta liberarlos.
+- Una parcela sin tokens asignados a defensa tiene 0% de fuerza defensiva asignada. Esto no significa que el atacante gane automáticamente: la probabilidad y el botín se determinan con la fórmula de combate pendiente.
+
+### Resolución y límites
+
+- Los tokens elegibles asignados a ataque o defensa siguen perteneciendo al jugador y siguen contando para el ranking, pero quedan bloqueados para impedir doble uso.
+- Un ataque compromete una cantidad explícita de la reserva ofensiva y toma una instantánea de la defensa asignada a la parcela objetivo. Esos valores no pueden cambiar durante la resolución de ese combate.
+- Al finalizar el intento, se liberan los tokens comprometidos, independientemente de que el ataque tenga éxito o fracase.
+- Un ataque exitoso roba producción acumulada no reclamada, según el porcentaje de botín que se apruebe. No roba tokens ya reclamados de la wallet.
+- Se mantienen cinco ataques por jugador cada seis horas. Los intentos fallidos también consumen un uso y los intentos no utilizados no se acumulan.
+- No se permite atacar parcelas propias ni parcelas sin producción robable.
+- La resolución debe ser atómica y utilizar aleatoriedad verificable. No usar block.timestamp ni datos controlados por el atacante como fuente única de azar.
+
+### Ejemplo estratégico
+
+Un jugador tiene 150 tokens elegibles disponibles para asignar. Puede dejar 100 tokens defendiendo una parcela y 50 en la reserva de ataque. Si decide mover 40 tokens de esa defensa a ataque, la parcela queda con 60% de defensa y la reserva ofensiva sube a 90%. Gana capacidad ofensiva, pero expone esa parcela.
+
+### Parámetros aún pendientes
+
+- Fórmula exacta de probabilidad de éxito a partir de fuerza atacante y defensa objetivo.
+- Porcentaje de producción robada en un ataque exitoso y límites.
+- Si se permite asignar más de 100% de fuerza (la equivalencia lo permite; falta fijar límites operativos).
+- Si una misma parcela puede recibir ataques simultáneos y cómo se bloquea su botín.
+- Fuente de aleatoriedad verificable, timeout y coste de resolución.
+- Momento exacto en que el jugador puede retirar o redistribuir tokens asignados, especialmente mientras hay combates pendientes.
+
+## 6. Reglas de asignación y elegibilidad
+
+- Solo tokens elegibles pueden asignarse a ataque o defensa. Los tokens comprados o recibidos por transferencias normales no generan fuerza.
+- Asignar tokens no crea ni destruye elegibilidad: el saldo sigue contando para el ranking.
+- Los tokens asignados no pueden utilizarse dos veces ni quemarse para mejoras mientras estén bloqueados.
+- Retirar una asignación devuelve los tokens a la reserva libre del jugador, sin cambiar su elegibilidad.
+- Los tokens destinados a una mejora se queman y se descuentan del saldo elegible, por lo que reducen el ranking.
+- El diseño debe garantizar que la suma de tokens libres, asignados a ataque, asignados a defensa y bloqueados en combate nunca supere el saldo elegible real de la wallet.
 
 ## 7. Ranking y cierre de temporada
 
