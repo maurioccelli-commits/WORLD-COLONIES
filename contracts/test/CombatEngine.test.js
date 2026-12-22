@@ -18,7 +18,9 @@ describe("CombatEngine", function () {
     const minter = await Minter.deploy(await land.getAddress());
     await land.setSale(await minter.getAddress());
     await minter.mint(attacker.address, 1);
-    await minter.mint(defender.address, 2);
+    for (let landId = 2; landId <= 7; landId++) {
+      await minter.mint(defender.address, landId);
+    }
 
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
@@ -89,6 +91,18 @@ describe("CombatEngine", function () {
     await expect(combat.connect(attacker).attack(2))
       .to.be.revertedWithCustomError(combat, "NoPendingProduction");
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
+  });
+
+  it("allows at most five requests per player in each six-hour UTC window", async function () {
+    const { attacker, production, combat, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
+    for (let landId = 2; landId <= 6; landId++) {
+      await combat.connect(attacker).attack(landId);
+    }
+    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(5);
+    await expect(combat.connect(attacker).attack(7))
+      .to.be.revertedWithCustomError(combat, "AttackLimitReached");
   });
 
   it("expires an unfulfilled request and releases the lock", async function () {
