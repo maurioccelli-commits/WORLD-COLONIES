@@ -21,8 +21,9 @@ No se copiaron los componentes de Imperio Galáctico (servidor, Prisma, economí
 - [x] Código fuente de World Colonies localizado en la rama histórica.
 - [x] Contratos, pruebas, interfaz y documentación migrados.
 - [x] Procedencia documentada.
-- [ ] Reejecutar compilación y pruebas en el repositorio nuevo.
-- [ ] Revisar y corregir hallazgos de seguridad y economía.
+- [x] Compilación y pruebas ejecutadas en GitHub Actions sobre el repositorio nuevo (3 casos originales, ejecución inicial).
+- [x] Corrección preventiva de liquidación retroactiva al mejorar edificios y transferir parcelas; pruebas ampliadas en el commit actual.
+- [ ] Completar revisión de seguridad y economía; esta corrección no sustituye una auditoría.
 - [ ] Verificar dirección oficial de WLD para World Chain.
 - [ ] Desplegar en World Chain Sepolia.
 - [ ] Verificar contratos y probar el flujo completo con billeteras.
@@ -39,4 +40,4 @@ No se copiaron los componentes de Imperio Galáctico (servidor, Prisma, economí
 
 ## Advertencias
 
-La rama original documentaba tres pruebas y la suite migrada contiene tres casos. Esto no equivale a afirmar que las pruebas pasaron ahora: deben ejecutarse de nuevo desde este repositorio. No hay evidencia de despliegue de contratos ni de auditoría. No utilizar WLD real ni mainnet hasta completar las tareas pendientes.
+La ejecución inicial de GitHub Actions compiló y pasó los tres casos migrados. Se añadieron dos pruebas para cubrir liquidación antes de mejoras y transferencias; la nueva ejecución debe confirmar esos cambios. No hay evidencia de despliegue de contratos ni de auditoría. No utilizar WLD real ni mainnet hasta completar las tareas pendientes.
