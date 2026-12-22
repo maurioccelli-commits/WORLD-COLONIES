@@ -38,11 +38,11 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] SeasonManager inicial: temporadas de 15 días, token individual, inicio/cierre inmutables y programación sin solapamientos.
 - [x] SeasonToken inicial: ERC-20 por temporada, saldo elegible separado, consumo elegible primero y transferencia de elegibilidad reservada al módulo de combate. Incluye liquidación autorizada de producción acumulada hasta el cierre.
 - [x] Pruebas unitarias escritas para ventanas temporales, permisos, producción elegible, consumo de elegibilidad, robos sin mint y consulta histórica al cierre.
-- [ ] Ejecutar y verificar GitHub Actions para SeasonManager, SeasonToken, NFT soulbound y ProductionEngine.
+- [ ] Ejecutar y verificar GitHub Actions para SeasonManager, SeasonToken, NFT soulbound, ProductionEngine y CombatEngine.
 - [x] Primera versión de ProductionEngine: acumulación horaria, propiedad soulbound, lotes de hasta 50 parcelas y liquidación limitada al cierre.
-- [ ] Completar CombatEngine, RankingEngine y PrizeVault.
+- [x] Primera versión de CombatEngine: solicitudes asíncronas, 5 intentos por wallet/ventana UTC de 6h, bloqueo de producción, resolución, timeout y cancelación post-cierre; usa mock solo en pruebas.\n- [ ] Integrar un proveedor criptográfico real de aleatoriedad compatible con World Chain.\n- [ ] Completar RankingEngine y PrizeVault.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
-- [ ] Definir parámetros económicos, de producción, combate y premios pendientes.
+- [ ] Aprobar fórmula, probabilidad, porcentaje de robo, timeout y alineación UTC de ventanas de combate; tasa de producción y parámetros de premios.
 - [ ] Verificar las nuevas pruebas unitarias en CI; añadir fuzzing, invariantes y medición de gas.
 
 ## Estado técnico verificado de la versión recuperada
@@ -84,3 +84,20 @@ Hay una primera etapa implementada (SeasonalLandNFT y SeasonalLandSale) y valida
 - [ ] Definir tasa por parcela/hora, emisión máxima esperada y cualquier límite de acumulación.
 
 La tasa usada por las pruebas es únicamente un valor técnico de fixture; no es una decisión económica aprobada. No hay despliegue en Sepolia/Mainnet ni auditoría de este motor.
+
+
+## CombatEngine — primera versión
+
+- [x] Crear interfaz de proveedor asíncrono de aleatoriedad.
+- [x] Añadir mock local de aleatoriedad exclusivamente para pruebas.
+- [x] Aplicar límite de cinco solicitudes por wallet en ventanas UTC de seis horas.
+- [x] Liquidar y bloquear la producción pendiente de la parcela objetivo mientras se espera aleatoriedad.
+- [x] Impedir que transferencias ERC-20 normales gasten tokens bloqueados.
+- [x] Mover solo el porcentaje de botín configurado en caso de éxito.
+- [x] Liberar el bloqueo en fallo, timeout o callback posterior al cierre.
+- [x] Añadir pruebas unitarias de flujo exitoso, fallido, límites, locks y cierre.
+- [ ] Ejecutar y verificar la suite en GitHub Actions.
+- [ ] Confirmar proveedor criptográfico real y desplegado en World Chain.
+- [ ] Aprobar fórmula y parámetros económicos antes de desplegar.
+
+**Bloqueo de producción:** la documentación oficial de redes soportadas de Chainlink VRF v2.5 consultada el 22-12-2026 no incluye World Chain. La disponibilidad del token LINK en la red no equivale a disponibilidad de VRF. El mock de pruebas no puede usarse en ninguna red pública. El combate permanece no habilitable hasta resolver este punto.
