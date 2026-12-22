@@ -30,9 +30,11 @@ Juego Web3 competitivo por temporadas para World Chain. El diseño vigente conte
 
 ## Estado de implementación
 
-**El juego estacional todavía no está implementado.** El código recuperado de la rama histórica worldchain-colony-v1 implementaba otro modelo, con CLY común, edificios y recursos. Se conserva como material técnico reutilizable, pero no debe confundirse con el diseño vigente ni desplegarse como si implementara las reglas estacionales.
+**Hay una primera implementación modular del núcleo estacional en Solidity:** venta 70/20/10, NFT soulbound, temporadas y token independiente, producción horaria, combate asíncrono con bloqueo de botín, heap de ranking top-N y custodia/reclamo de premios.
 
-No hay contratos del juego estacional desplegados ni auditados. El diseño técnico detallado de los contratos está documentado en docs/ONCHAIN_CONTRACT_DESIGN.md. El siguiente trabajo es implementar por etapas y probar en World Chain Sepolia, cerrar los parámetros pendientes y realizar una revisión de seguridad antes de Mainnet.
+La implementación todavía no está lista para producción. No hay contratos estacionales desplegados ni auditados. El combate usa un proveedor mock solo en pruebas; no se ha confirmado un proveedor criptográfico real de aleatoriedad para World Chain. Siguen pendientes parámetros económicos, regla de desempate, financiación de premios de temporadas futuras, pruebas completas en CI, pruebas de estrés/gas, interfaz final y despliegue en World Chain Sepolia. No utilizar WLD real ni desplegar en Mainnet hasta cerrar esos puntos y realizar revisión independiente.
+
+El código recuperado de la rama histórica worldchain-colony-v1 implementaba otro modelo, con CLY común, edificios y recursos. Se conserva como material técnico reutilizable, pero no debe confundirse con el diseño vigente ni desplegarse como si implementara las reglas estacionales.
 
 ## Procedencia del código recuperado
 
