@@ -2,83 +2,44 @@
 
 ## Visión
 
-WORLD COLONIES es un juego Web3 de estrategia y desarrollo territorial. Los jugadores adquieren parcelas, construyen edificios, producen recursos, administran su inventario y expanden sus colonias.
+WORLD COLONIES es un juego Web3 competitivo de temporadas sobre World Chain, con un mundo limitado a 18.000 parcelas. Los jugadores compran parcelas con WLD real; cada parcela produce el token de la temporada. Los jugadores pueden atacar parcelas rivales para robar producción acumulada y compiten por un pozo de premios al cierre.
 
-La referencia de estilo compartida fue https://www.playcolony.xyz/play/ . Se utiliza como inspiración de género y experiencia, no como fuente para copiar código, marca o activos.
-
-## Economía principal
-
-### WLD
-- Se utiliza para comprar tierras.
-- El pago debe realizarse en World Chain.
-- La compra debe comprobar el pago y emitir/transferir el NFT de parcela en una misma operación atómica cuando la arquitectura lo permita.
-- La dirección del token WLD debe verificarse con documentación oficial antes de incorporarla a contratos o interfaz.
-
-### CLY
-- Moneda de utilidad propia del juego.
-- Se utiliza para el resto de las operaciones económicas, según las reglas finales.
-- Su emisión, suministro, distribución, decimales, mecanismos de obtención y sinks siguen pendientes de especificación.
-- No asumir que CLY es una stablecoin ni que tiene paridad con WLD o moneda fiat.
-
-## Tierras y propiedad
-
-- Cada parcela se representa como NFT.
-- El titular del NFT es el propietario reconocido por el protocolo.
-- La propiedad y las reglas de compra no deben depender exclusivamente de una base de datos del servidor.
-- Deben definirse límites de parcelas por jugador, dimensiones, categorías, escasez y transferencias antes del lanzamiento.
-
-## Construcción y producción
-
-- Los jugadores construyen edificios sobre parcelas válidas.
-- Los edificios tienen costes, tiempos, niveles y capacidades que deberán definirse.
-- Los edificios producen recursos de acuerdo con reglas deterministas.
-- La producción acumulada debe poder calcularse y verificarse on-chain.
-- Evitar exigir transacciones constantes para cada segundo de producción: se evaluará un modelo de acumulación por tiempo transcurrido y reclamación, con límites y reglas antiabuso.
-- La producción no debe poder duplicarse mediante llamadas repetidas, cambios de propietario ni manipulación del reloj del cliente.
-
-## Inventario
-
-- El juego tendrá inventario de recursos.
-- La primera versión evaluará mantener cantidades como registros en contratos para evitar desplegar un token por cada recurso sin necesidad.
-- La decisión final dependerá de si los recursos necesitan transferibilidad, mercado o interoperabilidad.
+Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswap. Comprar tokens no concede ventajas competitivas ni puntos para el ranking: la competición reconoce únicamente tokens obtenidos jugando y conservados en la wallet al instante de cierre.
 
 ## Ciclo principal
 
-1. Conectar billetera compatible con World Chain.
-2. Comprar parcela pagando WLD.
-3. Recibir el NFT de propiedad.
-4. Acceder a los recursos iniciales definidos por el diseño económico.
-5. Construir edificios.
-6. Esperar la producción según las reglas del edificio.
-7. Reclamar y almacenar recursos.
-8. Utilizar CLY y recursos para construir, mejorar y expandir.
+1. Conectar una wallet compatible con World Chain.
+2. Comprar una o más parcelas pagando WLD real.
+3. Acumular producción del token vigente en las parcelas.
+4. Retirar la producción acumulada, con disponibilidad por intervalos horarios.
+5. Atacar parcelas rivales para intentar robar parte de su producción acumulada.
+6. Administrar el holding elegible, que afecta automáticamente la fuerza ofensiva y la defensa distribuida entre las parcelas.
+7. Competir por el ranking de temporada.
+8. Al segundo exacto de finalización, tomar una instantánea on-chain del saldo elegible conservado en cada wallet y distribuir el pozo según las posiciones.
 
-## Alcance de la primera versión
+## Reglas centrales acordadas
 
-Incluido:
-- Conexión de billetera.
-- Compra de parcela con WLD.
-- NFT de parcela.
-- CLY.
-- Edificios básicos.
-- Producción y reclamación.
-- Inventario.
-- Construcción y mejoras.
-- Interfaz responsive.
-- Panel de actividad y transacciones.
+- Mundo de máximo 18.000 parcelas.
+- Compra de parcelas con WLD real.
+- Un token ERC-20 distinto por temporada.
+- Producción fija por parcela, con tasa por definir.
+- Retiro de producción por acumulación horaria.
+- Ataques con fuerza calculada automáticamente a partir del holding elegible del atacante.
+- Defensa calculada automáticamente a partir del holding elegible del defensor y distribuida equitativamente entre todas sus parcelas.
+- Cinco ataques por jugador cada seis horas. Los ataques fallidos consumen intento; no se acumulan intentos no utilizados.
+- Los ataques exitosos transfieren al atacante tanto el token robado como su atribución competitiva; el defensor pierde esa misma cantidad elegible.
+- El ranking usa una instantánea en el segundo exacto del cierre.
+- Solo cuentan tokens obtenidos por producción o robos válidos que continúen en la wallet en el instante de la instantánea.
+- Los tokens comprados en Uniswap no cuentan. Vender tokens ganados reduce la cantidad elegible que permanece en la wallet.
+- El token de cada temporada tendrá un pool contra WLD en Uniswap.
+- Los fondos del pozo de premios y las posiciones de liquidez son circuitos separados.
 
-Fuera del primer alcance:
-- Mercado P2P completo.
-- Comercio avanzado entre jugadores.
-- Temporadas competitivas.
-- Gobernanza DAO.
-- Puentes entre redes.
+## Documento funcional de referencia
 
-## Principios de juego justo y seguridad
+La especificación ampliada está en docs/SEASONAL_GAMEPLAY_SPEC.md. Contiene reglas acordadas, parámetros pendientes y requisitos de integridad.
 
-- El cliente nunca decide saldos, propiedad, producción ni costes.
-- Todas las operaciones económicas críticas validan estado y permisos en contratos.
-- Las funciones administrativas deben ser mínimas, transparentes y sujetas a eventos.
-- No incluir funciones ocultas para acuñar CLY o confiscar parcelas.
-- Evitar que una actualización de contrato pueda alterar arbitrariamente los activos de los jugadores.
-- La interfaz debe mostrar costes, cantidades y transacciones antes de solicitar firma.
+## Estado de implementación
+
+Las reglas anteriores son el diseño funcional acordado, no funcionalidades ya implementadas. El código recuperado inicialmente contenía una economía distinta basada en edificios, recursos y CLY común. Debe considerarse material técnico reutilizable, no una implementación de las temporadas, los ataques, la procedencia de tokens, el ranking ni los premios descritos aquí.
+
+No iniciar un despliegue de mainnet ni aceptar WLD real hasta que la nueva economía esté especificada, implementada, probada y revisada en profundidad.
