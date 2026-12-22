@@ -52,7 +52,7 @@ describe("SeasonManager and SeasonToken", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Season 1", "S1", now + 100);
+    await manager.createSeason("Season 1", "S1", now + 4 * 24 * 60 * 60);
     const first = await manager.seasons(1);
     await manager.createSeason("Season 2", "S2", first.endTime);
 
