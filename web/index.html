@@ -43,7 +43,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
       <div class="row"><h3>🪐 Mis parcelas</h3><span class="pill" id="ownedCount">0 parcelas</span></div>
       <div id="landList" class="lands"><div class="empty">Conectá tu billetera para consultar tus parcelas.</div></div>
       <div class="action"><button id="claimAllBtn" disabled onclick="claimAllProduction()">Reclamar producción disponible</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button></div>
-      <p class="small muted">Durante la temporada se reclaman horas completas; al cierre se liquida proporcionalmente la fracción final.</p>
+      <p class="small muted">La producción se calcula por segundo y conserva fracciones entre reclamos y mejoras.</p>
     </section>
     <section class="panel">
       <h3>🛰️ Adquirir territorio</h3>
@@ -67,25 +67,36 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 <section id="page-combat" class="page">
   <div class="layout">
     <section class="panel">
-      <h3>⚔️ Atacar una parcela rival</h3>
-      <p>La fuerza ofensiva y la defensa se calculan automáticamente con los saldos elegibles. La producción pendiente queda bloqueada mientras se espera la aleatoriedad.</p>
+      <h3>⚔️ Fuerza ofensiva</h3>
+      <p>Asigná tokens elegibles a tu reserva de ataque. Cada token equivale a 1 punto porcentual de fuerza. Los tokens asignados siguen contando para el ranking, pero quedan bloqueados para transferencias y mejoras.</p>
+      <div class="metrics">
+        <div class="metric"><small>Reserva asignada</small><strong id="attackAllocated">—</strong></div>
+        <div class="metric"><small>Disponible para comprometer</small><strong id="attackAvailable">—</strong></div>
+      </div>
+      <label class="small muted" for="attackAllocationAmount">Tokens para asignar o retirar</label>
+      <input id="attackAllocationAmount" class="field" type="number" min="0" step="0.000001" placeholder="Ej. 25">
+      <div class="action"><button id="assignAttackBtn" disabled onclick="assignAttackTokens()">Asignar ataque</button><button class="secondary" id="withdrawAttackBtn" disabled onclick="withdrawAttackTokens()">Retirar reserva</button></div>
+      <div class="divider"></div>
+      <h3>🎯 Atacar una parcela rival</h3>
       <label class="small muted" for="targetLand">ID de parcela objetivo</label>
       <input id="targetLand" class="field" type="number" min="1" step="1" placeholder="Ej. 284">
+      <label class="small muted" for="attackCommitAmount">Tokens de fuerza para este ataque</label>
+      <input id="attackCommitAmount" class="field" type="number" min="0" step="0.000001" placeholder="Ej. 10">
       <div class="metrics" style="margin-top:10px">
         <div class="metric"><small>Intentos utilizados</small><strong id="attacksUsed">—</strong></div>
         <div class="metric"><small>Intentos restantes</small><strong id="attacksLeft">—</strong></div>
       </div>
       <div class="action"><button id="attackBtn" disabled onclick="attackLand()">Solicitar ataque</button></div>
-      <div id="combatNotice" class="notice warn" style="margin-top:12px">Combate no disponible hasta configurar un proveedor verificable de aleatoriedad.</div>
+      <div id="combatNotice" class="notice warn" style="margin-top:12px">El combate solo funciona durante los últimos siete días y requiere aleatoriedad verificable.</div>
     </section>
     <section class="panel">
-      <h3>🛡️ Defensa automática</h3>
+      <h3>🛡️ Defensa por parcela</h3>
       <div class="metrics">
-        <div class="metric"><small>Tu fuerza elegible</small><strong id="attackPower">—</strong></div>
+        <div class="metric"><small>Tokens elegibles libres</small><strong id="freeEligible">—</strong></div>
         <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
       </div>
-      <p class="small muted">La defensa total de cada jugador se distribuye automáticamente entre todas sus parcelas. No se asignan puntos manualmente.</p>
-      <div class="notice">Los tokens bloqueados por un ataque pendiente siguen contando en el saldo elegible, pero no pueden transferirse hasta que se resuelva o expire el ataque.</div>
+      <p class="small muted">Asigná defensa individualmente en cada parcela desde el panel de tu colonia. Cada token aporta 1 punto porcentual de fuerza defensiva.</p>
+      <div class="notice">Mientras una parcela tenga un ataque pendiente, su defensa queda congelada. Al resolverse, podés retirarla o redistribuirla.</div>
     </section>
   </div>
 </section>
@@ -114,14 +125,16 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
     <section class="panel">
       <h3>📜 Reglas esenciales</h3>
       <table class="table">
-        <tr><td>Temporada</td><td>15 días exactos · 360 horas</td></tr>
+        <tr><td>Temporada</td><td>14 días productivos; preventa de 72 horas</td></tr>
         <tr><td>Parcelas</td><td>18.000 máximo · NFT soulbound</td></tr>
         <tr><td>Compra de tierras</td><td>WLD real</td></tr>
-        <tr><td>Producción</td><td>Token propio de cada temporada</td></tr>
-        <tr><td>Combate</td><td>5 intentos por wallet cada 6 horas</td></tr>
+        <tr><td>Producción</td><td>Niveles 1–5: 1, 2, 4, 8 y 16 tokens/hora</td></tr>
+        <tr><td>Combate</td><td>5 intentos por wallet cada 6 horas, solo en los últimos 7 días</td></tr>
         <tr><td>Pozo de premios</td><td>70% de las ventas de parcelas</td></tr>
         <tr><td>Desarrollo y operación</td><td>20% de las ventas</td></tr>
         <tr><td>Participación del creador</td><td>10% de las ventas</td></tr>
+        <tr><td>Mejoras</td><td>10, 20, 40 y 80 tokens quemados</td></tr>
+        <tr><td>Fuerza</td><td>1 token asignado = 1 punto porcentual</td></tr>
       </table>
     </section>
     <section class="panel">
@@ -151,13 +164,13 @@ const $=id=>document.getElementById(id);
 const MANAGER_ABI=["function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)","function seasonState(uint256) view returns(uint8)","function nextSeasonForSale() view returns(uint256)"];
 const LAND_ABI=["function MAX_LANDS() view returns(uint256)","function totalMinted() view returns(uint256)","function ownerOf(uint256) view returns(address)","function mintedAt(uint256) view returns(uint64)","function landCountOf(address) view returns(uint256)","event LandMinted(uint256 indexed landId,address indexed owner,uint64 mintedTimestamp)"];
 const SALE_ABI=["function wld() view returns(address)","function landPrice() view returns(uint256)","function saleStarted() view returns(bool)","function paused() view returns(bool)","function buyLand()"];
-const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
-const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function claimProduction(uint256[])"];
-const COMBAT_ABI=["function attack(uint256) returns(uint256)","function attacksUsedInWindow(address) view returns(uint8)","function currentAttackWindow(address) view returns(uint256)","event AttackRequested(uint256 indexed attackId,uint256 indexed requestId,address indexed attacker,address defender,uint256 landId,uint256 escrowedAmount,uint16 successChanceBps)","event AttackResolved(uint256 indexed attackId,bool success,uint256 randomValue,uint256 stolenAmount,uint256 returnedAmount)"];
-const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)"];
+const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function lockedEligibleOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
+const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function levelOf(uint256) view returns(uint8)","function productionRateOf(uint256) view returns(uint256)","function upgradeCostOf(uint256) view returns(uint256)","function upgradeLand(uint256) returns(uint8)","function claimProduction(uint256[])"];
+const COMBAT_ABI=["function attack(uint256,uint256) returns(uint256)","function attacksUsedInWindow(address) view returns(uint8)","function currentAttackWindow(address) view returns(uint256)","event AttackRequested(uint256 indexed attackId,uint256 indexed requestId,address indexed attacker,address defender,uint256 landId,uint256 escrowedAmount,uint256 attackTokens,uint256 defenseSnapshot,uint16 successChanceBps)","event AttackResolved(uint256 indexed attackId,bool success,uint256 randomValue,uint256 stolenAmount,uint256 returnedAmount)"];
+const ALLOCATION_ABI=["function attackAllocated(address) view returns(uint256)","function attackCommitted(address) view returns(uint256)","function availableAttack(address) view returns(uint256)","function defenseAllocated(uint256) view returns(uint256)","function assignAttack(uint256)","function withdrawAttack(uint256)","function assignDefense(uint256,uint256)","function withdrawDefense(uint256,uint256)"];\nconst RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer;
+let provider,signer,wallet,manager,land,sale,token,production,combat,allocation,ranking,vault,wld,season,ownedIds=[],seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer;
 
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
@@ -181,7 +194,7 @@ async function loadSeasonOptions(){
  select.innerHTML="";
  for(let id=1;id<=count;id++){
   const state=Number(await manager.seasonState(id));
-  const label=["Inexistente","Programada","Activa","Finalizada"][state]||"—";
+  const label=["Inexistente","Programada","Preventa","Producción protegida","Combate","Finalizada"][state]||"—";
   const option=document.createElement("option");
   option.value=String(id);
   option.textContent="Temporada "+id+" · "+label;
@@ -204,8 +217,10 @@ async function loadSeasonModules(){
  const productionAddress=seasonAddress("productionEngine");
  const combatAddress=seasonAddress("combatEngine");
  const rankingAddress=seasonAddress("rankingEngine");
+ const allocationAddress=seasonAddress("forceAllocationEngine");
  production=productionAddress!==zero?new ethers.Contract(productionAddress,PRODUCTION_ABI,signer):null;
  combat=combatAddress!==zero?new ethers.Contract(combatAddress,COMBAT_ABI,signer):null;
+ allocation=allocationAddress!==zero?new ethers.Contract(allocationAddress,ALLOCATION_ABI,signer):null;
  ranking=rankingAddress!==zero?new ethers.Contract(rankingAddress,RANK_ABI,signer):null;
 }
 
@@ -259,8 +274,8 @@ async function connectWallet(){
   wld=new ethers.Contract(await sale.wld(),ERC20_ABI,signer);
   setText("tokenSymbol",tokenSymbol);
   notice("saleNotice","Conectado a contratos de la temporada "+seasonId+".","good");
-  if(!combat)notice("combatNotice","Combate deshabilitado: todavía no hay un proveedor de aleatoriedad verificable configurado.");
-  else notice("combatNotice","Módulo de combate conectado. La resolución depende del proveedor on-chain.","good");
+  if(!combat)notice("combatNotice","Asignación manual disponible si el módulo está configurado; los ataques siguen deshabilitados hasta contar con aleatoriedad verificable.");
+  else notice("combatNotice","Combate conectado: cada intento usa tu reserva ofensiva y la defensa de la parcela objetivo.","good");
   log("Conectada "+wallet+" · temporada "+seasonId);
   await refreshAll();
   clearInterval(refreshTimer);refreshTimer=setInterval(()=>refreshAll().catch(()=>{}),45000);
@@ -285,8 +300,8 @@ async function loadOwnedLands(){
 async function refreshAll(){
  if(!wallet||!manager)return;
  try{
-  const [block,seasonInfo,seasonState,wb,tb,eb,landTotal,landMax,landCount,price,saleStarted,isPaused,prizePool]=await Promise.all([
-   provider.getBlock("latest"),manager.seasons(seasonId),manager.seasonState(seasonId),wld.balanceOf(wallet),token.balanceOf(wallet),token.eligibleBalanceOf(wallet),land.totalMinted(),land.MAX_LANDS(),land.landCountOf(wallet),sale.landPrice(),sale.saleStarted(),sale.paused(),vault?vault.prizePool(seasonId):0n
+  const [block,seasonInfo,seasonState,wb,tb,eb,landTotal,landMax,landCount,price,saleStarted,isPaused,prizePool,nextSaleSeason]=await Promise.all([
+   provider.getBlock("latest"),manager.seasons(seasonId),manager.seasonState(seasonId),wld.balanceOf(wallet),token.balanceOf(wallet),token.eligibleBalanceOf(wallet),land.totalMinted(),land.MAX_LANDS(),land.landCountOf(wallet),sale.landPrice(),sale.saleStarted(),sale.paused(),vault?vault.prizePool(seasonId):0n,manager.nextSeasonForSale()
   ]);
   season=seasonInfo;
   const now=Number(block.timestamp),start=Number(season.startTime),end=Number(season.endTime);
@@ -319,14 +334,33 @@ async function renderLands(){
  for(let offset=0;offset<displayIds.length;offset+=20){
   const batch=displayIds.slice(offset,offset+20);
   const data=await Promise.all(batch.map(async id=>{
-   const [minted,pending]=await Promise.all([land.mintedAt(id),production?production.pendingProduction(id):[0n,0n]]);
-   return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n};
+   const [minted,pending,level,rate,cost,defense]=await Promise.all([
+    land.mintedAt(id),
+    production?production.pendingProduction(id):[0n,0n],
+    production?production.levelOf(id):1,
+    production?production.productionRateOf(id):0n,
+    production?production.upgradeCostOf(id):0n,
+    allocation?allocation.defenseAllocated(id):0n
+   ]);
+   return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n,level,rate,cost,defense};
   }));
   for(const item of data){
-   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>'+item.hours.toString()+' horas listas para reclamar</small></article>');
+   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+' · Nivel '+item.level+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><div class="amount">'+fmt(item.rate,tokenDecimals)+' '+tokenSymbol+'/h</div><small>Producción pendiente: '+fmt(item.amount,tokenDecimals)+' · '+item.hours.toString()+' h completas</small><small>Defensa asignada: '+fmt(item.defense,tokenDecimals)+'%</small><input class="field" id="defenseAmount-'+item.id+'" type="number" min="0" step="0.000001" placeholder="Tokens de defensa" style="margin-top:8px;padding:8px"><button class="secondary" onclick="assignDefenseTokens('+item.id+')" '+(!allocation?'disabled':'')+'>Asignar defensa</button><button class="secondary" onclick="withdrawDefenseTokens('+item.id+')" '+(!allocation||item.defense===0n?'disabled':'')+'>Retirar defensa</button><button onclick="upgradeLand('+item.id+')" '+(!production||item.cost===0n?'disabled':'')+'>Mejorar · '+(item.cost===0n?'Nivel máximo':fmt(item.cost,tokenDecimals)+' '+tokenSymbol)+'</button></article>');
   }
  }
  host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo procesa todas en lotes de hasta 50.</div>':"");
+}
+
+async function upgradeLand(id){
+ try{if(!production)throw Error("ProductionEngine no configurado.");log("Mejorando parcela #"+id+"…");await(await production.upgradeLand(id)).wait();log("Mejora confirmada; costo quemado y nuevo nivel activo.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo mejorar la parcela.");}
+}
+
+async function assignDefenseTokens(id){
+ try{if(!allocation)throw Error("ForceAllocationEngine no configurado.");const raw=$("defenseAmount-"+id).value;if(!raw||Number(raw)<=0)throw Error("Ingresá una cantidad de tokens válida.");const amount=ethers.parseUnits(raw,tokenDecimals);await(await allocation.assignDefense(id,amount)).wait();log("Defensa asignada a parcela #"+id+".");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo asignar defensa.");}
+}
+
+async function withdrawDefenseTokens(id){
+ try{if(!allocation)throw Error("ForceAllocationEngine no configurado.");const raw=$("defenseAmount-"+id).value;if(!raw||Number(raw)<=0)throw Error("Ingresá una cantidad de tokens válida.");const amount=ethers.parseUnits(raw,tokenDecimals);await(await allocation.withdrawDefense(id,amount)).wait();log("Defensa retirada de parcela #"+id+".");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo retirar defensa.");}
 }
 
 async function buyLand(){
@@ -353,19 +387,41 @@ async function claimAllProduction(){
 }
 
 async function refreshCombat(){
- if(!combat){$("attackBtn").disabled=true;setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));setText("defenseLands",String(ownedIds.length));return}
+ const [eligible,locked]=await Promise.all([token.eligibleBalanceOf(wallet),token.lockedEligibleOf(wallet)]);
+ setText("freeEligible",fmt(eligible-locked,tokenDecimals));
+ setText("defenseLands",String(ownedIds.length));
+ if(allocation){
+  const [allocated,available]=await Promise.all([allocation.attackAllocated(wallet),allocation.availableAttack(wallet)]);
+  setText("attackAllocated",fmt(allocated,tokenDecimals));
+  setText("attackAvailable",fmt(available,tokenDecimals));
+  $("assignAttackBtn").disabled=false;
+  $("withdrawAttackBtn").disabled=available===allocated?allocated===0n:false;
+ }else{
+  setText("attackAllocated","—");setText("attackAvailable","—");
+  $("assignAttackBtn").disabled=true;$("withdrawAttackBtn").disabled=true;
+ }
+ if(!combat){$("attackBtn").disabled=true;setText("attacksUsed","—");setText("attacksLeft","—");return}
  const used=Number(await combat.attacksUsedInWindow(wallet));
  setText("attacksUsed",used+" / 5");setText("attacksLeft",String(Math.max(0,5-used)));
- setText("attackPower",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));
- setText("defenseLands",String(ownedIds.length));
- $("attackBtn").disabled=used>=5||Number(await manager.seasonState(seasonId))!==2;
+ $("attackBtn").disabled=used>=5||Number(await manager.seasonState(seasonId))!==4;
+}
+
+async function assignAttackTokens(){
+ try{if(!allocation)throw Error("ForceAllocationEngine no configurado.");const raw=$("attackAllocationAmount").value;if(!raw||Number(raw)<=0)throw Error("Ingresá una cantidad de tokens válida.");await(await allocation.assignAttack(ethers.parseUnits(raw,tokenDecimals))).wait();log("Tokens asignados a la reserva ofensiva.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo asignar ataque.");}
+}
+
+async function withdrawAttackTokens(){
+ try{if(!allocation)throw Error("ForceAllocationEngine no configurado.");const raw=$("attackAllocationAmount").value;if(!raw||Number(raw)<=0)throw Error("Ingresá una cantidad de tokens válida.");await(await allocation.withdrawAttack(ethers.parseUnits(raw,tokenDecimals))).wait();log("Tokens retirados de la reserva ofensiva.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo retirar ataque.");}
 }
 
 async function attackLand(){
  try{
   if(!combat)throw Error("El combate no está habilitado.");
   const id=Number($("targetLand").value);if(!Number.isInteger(id)||id<=0)throw Error("Ingresá un ID de parcela válido.");
-  log("Solicitando ataque a parcela #"+id+"…");const tx=await combat.attack(id);await tx.wait();log("Ataque solicitado. La resolución llegará cuando el proveedor de aleatoriedad responda.");await refreshAll();
+  const raw=$("attackCommitAmount").value;if(!raw||Number(raw)<=0)throw Error("Ingresá la fuerza ofensiva para este ataque.");
+  const amount=ethers.parseUnits(raw,tokenDecimals);
+  if(!allocation||amount>await allocation.availableAttack(wallet))throw Error("La reserva ofensiva disponible no alcanza.");
+  log("Solicitando ataque a parcela #"+id+"…");const tx=await combat.attack(id,amount);await tx.wait();log("Ataque solicitado con "+raw+" tokens de fuerza. La resolución llegará cuando responda la aleatoriedad.");await refreshAll();
  }catch(e){log(e.shortMessage||e.message||"Ataque rechazado.");}
 }
 
