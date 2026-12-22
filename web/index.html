@@ -422,7 +422,7 @@ async function withdrawAttackTokens(){
 async function attackLand(){
  try{
   if(!combat)throw Error("El combate no está habilitado.");
-  const id=Number($("targetLand").value);if(!Number.isInteger(id)||id<=0||id>18000)throw Error("Ingresá un ID local de parcela válido (1–18.000).");
+  const id=Number($("targetLand").value);const maxLands=Number(await land.MAX_LANDS());if(!Number.isInteger(id)||id<=0||id>maxLands)throw Error("Ingresá un ID local de parcela válido (1–"+maxLands+").");
   const raw=$("attackCommitAmount").value;if(!raw||Number(raw)<=0)throw Error("Ingresá la fuerza ofensiva para este ataque.");
   const amount=ethers.parseUnits(raw,tokenDecimals);
   if(!allocation||amount>await allocation.availableAttack(wallet))throw Error("La reserva ofensiva disponible no alcanza.");
