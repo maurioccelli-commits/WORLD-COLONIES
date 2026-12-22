@@ -1,43 +1,49 @@
 # Estado del proyecto — WORLD COLONIES
 
+## Dirección funcional vigente
+
+El diseño vigente es un juego competitivo de temporadas, no el modelo anterior de edificios y recursos. La especificación funcional está en docs/SEASONAL_GAMEPLAY_SPEC.md y el resumen de reglas en docs/GAME_DESIGN.md.
+
+Reglas ya acordadas:
+- Mundo limitado a 18.000 parcelas, compradas con WLD real.
+- Token ERC-20 independiente para cada temporada.
+- Producción fija por parcela y retiro por acumulación horaria.
+- Ataques a parcelas rivales para robar tokens acumulados.
+- Fuerza de ataque basada en el holding elegible del atacante.
+- Defensa basada en el holding elegible del defensor, distribuida automáticamente entre sus parcelas.
+- Cinco ataques por jugador cada seis horas; los fallidos consumen intento y los intentos no se acumulan.
+- Instantánea on-chain en el segundo exacto de cierre.
+- El ranking cuenta únicamente tokens obtenidos jugando y conservados en la wallet; compras en Uniswap no cuentan y vender tokens ganados reduce el saldo elegible.
+- Cada token de temporada tendrá un pool contra WLD en Uniswap.
+- El pozo de premios y la liquidez del DEX son fondos separados.
+
+Los valores de producción, fórmulas de combate, reglas completas de procedencia, parámetros del token, liquidez inicial, distribución de premios y desempates aún requieren especificación y simulación.
+
 ## Migración recuperada
 
-La versión inicial existía en el repositorio histórico `maurioccelli-commits/imperio-galactico.`, rama `worldchain-colony-v1`, commit de origen `7d2cfb4b1559ae45bb53b87e084f290b1cc06593`.
+La versión anterior existía en el repositorio histórico maurioccelli-commits/imperio-galactico., rama worldchain-colony-v1, commit de origen 7d2cfb4b1559ae45bb53b87e084f290b1cc06593.
 
-Se migraron al repositorio independiente `maurioccelli-commits/WORLD-COLONIES`:
-- Contratos Solidity: `WorldColony.sol` y `MockWLD.sol`.
-- Configuración Hardhat, dependencias y variables de entorno de ejemplo.
-- Script de despliegue.
-- Suite de tres pruebas automatizadas.
-- Especificación World Chain v1.
-- Interfaz web y configuración de contratos.
-- Workflow de GitHub Actions para compilar y probar contratos.
+Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES contratos Solidity, configuración Hardhat, pruebas, script de despliegue, documentación inicial, interfaz web y workflow de GitHub Actions. No se copiaron componentes propios de Imperio Galáctico. Los dos proyectos permanecen separados.
 
-No se copiaron los componentes de Imperio Galáctico (servidor, Prisma, economía, base de datos ni endpoints). Los dos proyectos permanecen separados.
-
-## Estado verificado
+## Estado técnico verificado de la versión recuperada
 
 - [x] Repositorio independiente creado.
-- [x] Código fuente de World Colonies localizado en la rama histórica.
-- [x] Contratos, pruebas, interfaz y documentación migrados.
+- [x] Código fuente histórico localizado y migrado.
 - [x] Procedencia documentada.
-- [x] Compilación y pruebas ejecutadas en GitHub Actions sobre el repositorio nuevo (5 casos; ejecución final exitosa).
-- [x] Corrección preventiva de liquidación retroactiva al mejorar edificios y transferir parcelas; pruebas ampliadas en el commit actual.
-- [ ] Completar revisión de seguridad y economía; esta corrección no sustituye una auditoría.
-- [x] Identificar en el whitepaper oficial la dirección WLD de World Chain: `0x2cFc85d8E48F8EAB294be644d9E25C3030863003`; el script exige esa dirección para mainnet.
-- [ ] Desplegar en World Chain Sepolia con MockWLD y validar el flujo desde billeteras.
-- [ ] Verificar contratos y probar el flujo completo con billeteras.
-- [ ] Auditoría antes de mainnet.
+- [x] Compilación y cinco pruebas automatizadas confirmadas en GitHub Actions para la versión recuperada.
+- [x] Correcciones preventivas de liquidación de producción al mejorar y transferir parcelas en el modelo anterior.
+- [x] Protección para impedir reconfigurar los contratos de juego.
+- [x] Protección del script de despliegue mainnet para exigir WLD oficial y confirmación explícita.
+- [ ] Desplegar en World Chain Sepolia.
+- [ ] Verificar contratos y probar flujos desde varias wallets.
+- [ ] Auditoría de seguridad.
 
-## Alcance funcional recuperado
+## Diferencia entre el código existente y el diseño vigente
 
-- Compra de tierras NFT ERC-721 con WLD.
-- Token CLY con cap máximo configurable.
-- Kit inicial único por billetera propietaria de tierra.
-- Cuatro edificios productivos.
-- Inventario y producción acumulada liquidados on-chain.
-- Interfaz web responsive para billeteras EVM.
+El código migrado inicialmente implementaba una economía de edificios, recursos y un token CLY común. **No implementa** el juego estacional descrito en la nueva especificación: 18.000 parcelas, tokens por temporada, producción parcelaria, ataques, robos, defensa automática, procedencia de tokens, ranking por instantánea ni reparto de premios.
 
-## Advertencias
+Por tanto, la suite de pruebas histórica solo valida el código anterior. No constituye validación del nuevo juego. La arquitectura de contratos y la interfaz deberán rediseñarse y probarse alrededor de la especificación estacional antes de cualquier despliegue público.
 
-La ejecución inicial de GitHub Actions compiló y pasó los tres casos migrados. Se añadieron dos pruebas para cubrir liquidación antes de mejoras y transferencias; la ejecución final confirmó compilación y los cinco casos de prueba, además de la protección de configuración única de los contratos de juego. No hay evidencia de despliegue de contratos ni de auditoría. El script de mainnet está bloqueado salvo dirección oficial de WLD y confirmación explícita de despliegue. No utilizar WLD real ni mainnet hasta completar las tareas pendientes.
+## Seguridad y despliegue
+
+No hay evidencia de contratos desplegados ni auditados. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta completar la nueva implementación, pruebas económicas, pruebas de seguridad y revisión independiente.
