@@ -1,6 +1,6 @@
 # Especificación de juego por temporadas — WORLD COLONIES
 
-**Estado:** diseño funcional en definición. Esta especificación recoge las reglas acordadas y distingue expresamente los parámetros aún pendientes. No describe funcionalidades ya implementadas.
+**Estado:** diseño funcional en definición. Esta especificación distingue reglas acordadas, parámetros pendientes y componentes ya implementados en contratos aún no desplegados ni auditados.
 
 ## 1. Concepto
 
@@ -27,8 +27,12 @@ El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, prop
 - La propiedad se representa mediante un NFT o registro equivalente controlado por contrato.
 - Una parcela produce una cantidad fija del token de su temporada, según una tasa que debe definirse antes del lanzamiento.
 - Las parcelas compradas incrementan la capacidad productiva del jugador.
-- La producción se acumula en la parcela hasta que el propietario la retira o un ataque exitoso roba una parte.
-- La retirada de producción puede realizarse una vez por hora de acumulación, sujeto a la implementación de checkpoints y a las reglas antiabuso.
+- La producción se acumula por tiempo en cada parcela hasta que el propietario la reclama o un ataque válido roba una parte, según el motor de combate que se implemente.
+- Solo se reclaman horas completas; los segundos restantes se conservan para el siguiente reclamo.
+- La producción de una parcela comienza en el momento más tardío entre su acuñación y el inicio de la temporada.
+- La producción termina en el timestamp inmutable de cierre. Puede reclamarse después del cierre, pero solo se liquida lo acumulado hasta ese instante.
+- El contrato limita cada llamada a 50 parcelas y verifica que todas pertenezcan a la wallet que reclama.
+- La tasa por parcela/hora es un parámetro inmutable de cada instancia de ProductionEngine, expresado en unidades mínimas del token. Su valor económico definitivo sigue pendiente.
 
 ## 4. Producción y procedencia
 
@@ -223,7 +227,7 @@ El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/rese
 ## 12. Pendientes antes de implementar contratos
 
 - Precio de cada parcela y mecanismo de venta de las 18.000 parcelas.
-- Producción por parcela y calendario de acumulación/retiro.
+- Valor definitivo de la tasa de producción por parcela/hora y suministro total esperado por temporada.
 - Cantidad inicial, suministro máximo y política de emisión del token de cada temporada.
 - Reglas de liquidez inicial y distribución de tokens al pool.
 - Fórmulas completas de ataque, defensa y probabilidad de éxito (el Anexo A propone una primera fórmula para simulación, todavía no aprobada).
@@ -242,3 +246,19 @@ La propuesta de división de ingresos de parcelas, tabla de premios, reglas de r
 ## 14. Relación con el código recuperado
 
 El código migrado inicialmente al repositorio contenía una economía de edificios, recursos y un token CLY común. Ese código no implementa este diseño estacional y no debe ampliarse suponiendo que ya cumple estas reglas. Se conserva como material técnico reutilizable, pero los contratos del juego deberán rediseñarse alrededor de temporadas, parcelas productivas, ataques, procedencia de tokens, ranking y premios.
+
+
+## 15. Estado del motor de producción
+
+La primera implementación contractual de ProductionEngine ya existe, pero todavía no está desplegada ni auditada:
+
+- El NFT soulbound registra el timestamp de acuñación de cada parcela.
+- La producción comienza en max(mintedAt, seasonStart).
+- Cada parcela conserva su propio checkpoint de último reclamo.
+- Se acreditan únicamente horas completas; las fracciones de hora permanecen acumuladas.
+- El propietario puede reclamar varias parcelas propias en una llamada, con un máximo de 50.
+- Los reclamos posteriores al cierre liquidan únicamente hasta seasonEnd; nunca generan tokens por tiempo posterior.
+- La acreditación se realiza como saldo elegible del token de esa temporada.
+- El permiso de minter del motor debe configurarse antes del inicio de temporada.
+
+La tasa numérica, el límite de acumulación y la economía total de emisión siguen pendientes. El ejemplo de pruebas usa una tasa ficticia y no constituye un parámetro aprobado del juego.
