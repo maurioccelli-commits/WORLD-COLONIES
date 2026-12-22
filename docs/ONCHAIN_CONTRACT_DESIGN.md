@@ -1,0 +1,218 @@
+# Diseño técnico de contratos on-chain — WORLD COLONIES
+
+**Estado:** especificación técnica inicial. No representa contratos implementados, desplegados ni auditados. El código histórico de edificios/recursos no implementa este diseño.
+
+## 1. Objetivos
+
+- Red objetivo: World Chain Mainnet (chain ID 480); pruebas en World Chain Sepolia (chain ID 4801).
+- Pago de parcelas: WLD oficial en Mainnet y MockWLD exclusivamente en Sepolia.
+- Máximo global: 18.000 parcelas.
+- Un ERC-20 independiente por temporada.
+- Propiedad, producción, combate, elegibilidad, ranking y premios se resuelven on-chain.
+- Backend e indexador son auxiliares de lectura; nunca deciden saldos, propiedad ni resultados.
+
+La dirección WLD se validará contra la documentación oficial de World y el explorador antes del despliegue. Nunca se permitirá que el comprador elija el token de pago.
+
+## 2. Contratos y responsabilidades
+
+### 2.1 LandSale
+
+Vende parcelas y distribuye cada pago WLD en una sola transacción.
+
+Estado:
+- WLD, LandNFT, PrizeVault, DevelopmentTreasury y CreatorTreasury.
+- Precio o tabla de precios versionada.
+- Contador de parcelas vendidas y estado de venta.
+- Límite inmutable de 18.000 parcelas.
+
+Flujo:
+1. Verifica venta activa, parcela disponible y precio exacto.
+2. Recibe WLD del comprador mediante transferFrom.
+3. Calcula premios = importe × 7000 / 10000.
+4. Calcula desarrollo = importe × 2000 / 10000.
+5. Calcula creador = importe - premios - desarrollo. El creador recibe el residuo de redondeo para que la suma sea exactamente el pago.
+6. Transfiere a los tres destinos y acuña el NFT.
+7. Emite evento con comprador, parcela, importe y tres asignaciones.
+
+La compra es atómica: cualquier fallo revierte pago, distribución y acuñación. Se usa SafeERC20. No se admiten tokens fee-on-transfer ni rebasing. El contrato no tendrá función para retirar fondos de PrizeVault. WLD y destinos se fijan antes de activar la venta; no se cambian retroactivamente.
+
+### 2.2 LandNFT
+
+- ERC-721, IDs del 1 al 18.000.
+- Solo LandSale puede acuñar.
+- No se necesita ERC721Enumerable; los eventos permiten indexación sin coste de almacenamiento adicional.
+- No se permite quemar y volver a emitir una parcela.
+- Toda transferencia liquida primero la producción del propietario anterior y actualiza el checkpoint del nuevo propietario.
+- La transferencia y la liquidación son atómicas.
+
+### 2.3 SeasonManager
+
+- Registra temporadas con ID incremental, token, inicio, final, tasa, parámetros y módulos.
+- Despliega un token distinto por temporada.
+- Parámetros bloqueados antes de abrir la temporada.
+- El administrador no puede extender ni acortar una temporada iniciada.
+- Pausas de emergencia no cambian el final ni alteran snapshots.
+
+### 2.4 SeasonToken y EligibilityLedger
+
+El ERC-20 es fungible y negociable; el saldo comercial no es puntuación.
+
+Cada token mantiene:
+- eligibleBalanceOf(wallet);
+- checkpoints históricos de saldo elegible;
+- controladores autorizados para producción y robos;
+- bloqueo de operaciones competitivas al cierre.
+
+Política anti-lavado recomendada: **consumo elegible primero**. En cualquier transferencia ERC-20 saliente, se reduce primero el saldo elegible del emisor hasta el mínimo entre importe transferido y elegibilidad disponible. Una transferencia entrante nunca acredita elegibilidad. Por tanto:
+- compras en Uniswap no aumentan elegibilidad;
+- transferencias entrantes no aumentan elegibilidad;
+- ventas y transferencias salientes consumen primero elegibilidad;
+- solo producción reclamada y robos válidos pueden acreditar elegibilidad.
+
+Es una política conservadora: incluso si el jugador pretendía transferir tokens comprados, la salida consume primero su saldo elegible. La interfaz debe advertirlo antes de cada venta o transferencia. El robo no usa una transferencia ERC-20 ordinaria: descuenta exactamente R al defensor y acredita exactamente R al atacante. La suma de elegibilidad no aumenta.
+
+Los checkpoints se escriben cada vez que cambia la elegibilidad. El coste de gas debe medirse. Las compras de DEX y transferencias normales no pueden llamar a funciones de acreditación.
+
+### 2.5 ProductionEngine
+
+- Producción calculada por tasa fija y tiempo de bloque; no necesita cron central.
+- Solo el dueño actual reclama la producción de su parcela.
+- Se permite reclamar cuando haya transcurrido al menos una hora desde el último retiro exitoso de esa parcela.
+- Actualiza el checkpoint antes de acreditar tokens y elegibilidad.
+- No se puede reclamar dos veces el mismo intervalo.
+- En una transferencia, liquida al propietario anterior hasta el momento de transferencia y reinicia el checkpoint.
+- Al cierre, la producción se calcula solo hasta el límite de temporada.
+
+Tasa, fracciones, límite de acumulación y tratamiento de compras a mitad de temporada siguen pendientes.
+
+### 2.6 CombatEngine
+
+- Verifica temporada activa, parcela rival, propiedad, botín y límite de ataques.
+- Cinco intentos por jugador en cada ventana de seis horas; fallos consumen intento y los no utilizados no se acumulan.
+- Contador por wallet, no por parcela.
+- Calcula fuerza y defensa on-chain desde saldos elegibles y cantidad de parcelas.
+- En éxito reduce el botín de la parcela y mueve exactamente R de elegibilidad del defensor al atacante.
+- En fallo no hay robo, pero el intento se consume.
+- Todo se liquida en una sola transacción para impedir doble gasto.
+
+No se debe usar block.timestamp, block.prevrandao aislado ni datos controlados por el atacante como aleatoriedad segura. Se seleccionará una fuente verificable compatible con World Chain, por ejemplo VRF si está disponible, con política de timeout y fallback que no permita al operador elegir el resultado. Si no hay aleatoriedad adecuada, el combate no se habilita en Mainnet.
+
+La fórmula de éxito, topes, defensa y ventanas globales/móviles siguen pendientes de balance y aprobación.
+
+### 2.7 RankingEngine
+
+No se recorrerán 18.000 parcelas ni todas las wallets al cierre.
+
+Diseño recomendado para top 20:
+- Registro on-chain de wallets que hayan obtenido elegibilidad.
+- Heap indexado de puntuaciones elegibles, actualizado en cada cambio de saldo.
+- Subida o bajada de puntuación en O(log N), con índice por wallet para impedir duplicados.
+- Al cierre se bloquean operaciones competitivas.
+- Se extraen las 20 primeras posiciones en O(20 log N) y se guardan ganadores y puntuaciones.
+- Empates deterministas y regla de reparto de premios definidos antes de la temporada.
+- Si se premian más de 20 puestos, se recalculan límites y gas antes de desplegar.
+
+El heap debe pasar pruebas de orden, índices, actualizaciones, eliminación lógica y empates. No se aceptará una raíz Merkle calculada por backend como única prueba del ranking sin verificación y disputa on-chain.
+
+### 2.8 Límite técnico del cierre exacto
+
+Una blockchain EVM solo observa transacciones incluidas en bloques. No se puede garantizar que exista un bloque con timestamp exactamente igual al segundo civil configurado. La regla implementable será:
+
+- Operaciones competitivas válidas solo si block.timestamp < endTime.
+- En el primer bloque con block.timestamp >= endTime, todas las operaciones competitivas quedan bloqueadas.
+- El estado final es el último estado válido de los bloques cuyo timestamp sea anterior a endTime.
+- La finalización posterior usa checkpoints y heap congelados, nunca saldos actuales mutables.
+
+Esto implementa el segundo de corte como límite lógico, aunque no garantiza un bloque físico en ese segundo. Ninguna transacción posterior puede alterar el ranking.
+
+### 2.9 PrizeVault
+
+- Recibe exclusivamente el 70% de ventas primarias de parcelas asignado a premios.
+- Contabilidad separada por temporada en WLD.
+- No presta, invierte ni aporta liquidez con el pozo.
+- Solo paga a ganadores registrados por RankingEngine después de finalizar.
+- Cada posición cobra una sola vez.
+- Premios no reclamados permanecen en el contrato hasta que exista regla de expiración publicada antes del lanzamiento.
+- Administradores no pueden cambiar ganadores, importes ni destinatarios después del cierre.
+- SafeERC20 y protección contra reentrancia.
+
+Los porcentajes top 20 son propuesta pendiente de aprobación final. Empates y posiciones vacantes también requieren regla previa.
+
+### 2.10 DevelopmentTreasury y CreatorTreasury
+
+- Reciben 20% y 10% respectivamente.
+- Son destinos separados de PrizeVault.
+- El fondo de desarrollo queda bajo administración del proyecto; su desglose de gastos es interno y no se publica como obligación del juego.
+- Ninguna función de DevelopmentTreasury o CreatorTreasury puede mover fondos desde PrizeVault.
+- Las direcciones se fijan antes de activar la venta y se publican para verificación.
+
+## 3. Flujos on-chain
+
+Compra:
+Wallet comprador → LandSale → 70% PrizeVault + 20% DevelopmentTreasury + 10% CreatorTreasury → mint LandNFT.
+
+Producción:
+LandNFT owner → ProductionEngine → SeasonToken → saldo elegible del jugador.
+
+Robo:
+CombatEngine → verifica ataque → descuenta botín de parcela → elegibilidad del defensor menos R → elegibilidad del atacante más R.
+
+La contabilidad del botín debe escoger un modelo único: tokens custodiados en contrato o saldo interno respaldado por emisión/transferencia. No se pueden mezclar modelos sin reconciliación que impida duplicación.
+
+## 4. Seguridad obligatoria
+
+- OpenZeppelin Contracts con versión fijada.
+- SafeERC20, ReentrancyGuard y controles de acceso mínimos.
+- Roles separados para venta, temporada, producción, combate y emergencia.
+- Configuración crítica bloqueada al comenzar la temporada.
+- No existe mint arbitrario para administradores.
+- Solo ProductionEngine puede emitir tokens por producción; el robo no crea suministro.
+- Checks-effects-interactions y protección contra reentrancia.
+- Pausa de emergencia acotada: no cambia saldos históricos, premios ni fecha de cierre.
+- Tests unitarios, fuzzing, invariantes, integración y medición de gas.
+- Sepolia con MockWLD primero; revisión independiente antes de Mainnet.
+
+## 5. Invariantes obligatorias
+
+1. Pago recibido = 70% + 20% + 10%, exacto hasta la unidad mínima.
+2. Nunca existen más de 18.000 NFTs ni se vende dos veces un ID.
+3. PrizeVault solo aumenta con su asignación y no puede ser retirado por módulos operativos.
+4. Compras DEX y transferencias entrantes no aumentan elegibilidad.
+5. Toda salida consume primero elegibilidad del emisor.
+6. Cada intervalo de producción se reclama como máximo una vez.
+7. El defensor pierde exactamente lo que el atacante recibe; el suministro no aumenta.
+8. No más de cinco intentos por jugador y ventana.
+9. No hay cambios de elegibilidad después del límite de temporada.
+10. El heap coincide con el orden real de puntuaciones en simulaciones aleatorias.
+11. Ninguna posición cobra dos veces ni un administrador puede cambiar ganadores.
+12. Tesorerías de desarrollo y creador no pueden retirar desde PrizeVault.
+
+## 6. Orden de implementación
+
+1. Proyecto de contratos limpio y versiones fijadas de Solidity, Hardhat y OpenZeppelin.
+2. MockWLD, LandNFT y LandSale con reparto 70/20/10.
+3. Tests de 18.000 IDs, compras, redondeos, inventario y separación de tesorerías.
+4. SeasonManager y SeasonToken con checkpoints y consumo elegible primero.
+5. ProductionEngine y liquidación en transferencias de parcelas.
+6. RankingEngine y heap indexado; medición de gas a diferentes tamaños.
+7. CombatEngine después de seleccionar aleatoriedad verificable y cerrar fórmulas.
+8. PrizeVault y reclamos.
+9. Uniswap en módulo separado, tras validar versión y despliegues oficiales en World Chain.
+10. Suite completa, fuzzing, invariantes y despliegue de prueba en Sepolia.
+11. Revisión de seguridad antes de Mainnet.
+
+## 7. Decisiones pendientes antes de producción
+
+- Precio de parcela, tarifa única o etapas.
+- ID elegido por comprador o asignación automática.
+- Direcciones definitivas de las tesorerías.
+- Regla de empates y premios no reclamados.
+- Duración, tasas y suministro de cada temporada.
+- Modelo contable del botín acumulado.
+- Fuente VRF/aleatoriedad compatible y disponible en World Chain.
+- Fórmulas y ventanas de combate.
+- Política de transferencias de NFT durante la temporada.
+- Confirmación del top 20 y límites de gas.
+- Versión de Uniswap desplegada en World Chain y estrategia de liquidez.
+
+No desplegar ni aceptar WLD real hasta resolver parámetros críticos, completar pruebas y realizar revisión de seguridad.
