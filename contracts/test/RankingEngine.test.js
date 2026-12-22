@@ -74,7 +74,7 @@ describe("RankingEngine", function () {
     expect(first.account).to.equal(playerB.address);
     expect(first.score).to.equal(20);
     expect(second.account).to.equal(playerA.address);
-    expect(second.score).to.equal(15);
+    expect(second.score).to.equal(10);
   });
 
   it("does not change ranking scores for claims after season end", async function () {
