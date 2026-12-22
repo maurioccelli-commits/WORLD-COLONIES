@@ -14,7 +14,7 @@ No se debe financiar el pozo con tokens de temporada recién emitidos ni confund
 
 ### Reparto definido de cada venta
 
-| Destino | Porcentaje propuesto |
+| Destino | Porcentaje definido |
 |---|---:|
 | Pozo de premios | 70% |
 | Desarrollo y operación | 20% |
@@ -53,7 +53,7 @@ La puntuación de cada jugador es el saldo elegible del token de esa temporada q
 - Cuando una wallet realiza una transferencia ordinaria, el contrato consume primero su saldo elegible por el importe transferido. La elegibilidad consumida se pierde y no puede recuperarse reenviando los tokens a otra wallet.
 - Vender tokens elegibles o utilizarlos en un swap reduce primero el saldo elegible del emisor y, por tanto, su puntuación.
 - Excepción única: un robo exitoso liquidado por el módulo autorizado del juego transfiere al atacante la elegibilidad de los tokens robados y descuenta exactamente la misma cantidad al defensor.
-- Los tokens que sigan acumulados dentro de una parcela y no hayan sido retirados antes del cierre no forman parte del holding de la wallet para el ranking, salvo que el diseño final permita liquidarlos automáticamente en el snapshot sin alterar el instante de corte.
+- Los tokens que sigan acumulados dentro de una parcela y no hayan sido reclamados antes del cierre no forman parte del holding elegible de la wallet para el ranking. El contrato permite liquidarlos después, pero esos créditos posteriores al cierre no modifican la clasificación.
 
 El ranking se ordena de mayor a menor saldo elegible. La instantánea y sus reglas deben ser verificables y no modificables por administradores después del cierre.
 
@@ -119,12 +119,12 @@ La publicación de esta información no implica publicar presupuestos internos, 
 La economía contiene tres circuitos distintos:
 
 1. **Venta de parcelas:** recibe WLD y divide cada pago entre pozo, desarrollo/operación y participación del creador según la proporción publicada.
-2. **Mercado del token de temporada:** pool CLY/Sx-WLD en Uniswap (el símbolo definitivo del token se define por temporada); las comisiones corresponden a los proveedores de liquidez según el tipo de pool.
+2. **Mercado del token de temporada:** pool del token de la temporada/WLD en Uniswap (el símbolo definitivo del token se define por temporada); las comisiones corresponden a los proveedores de liquidez según el tipo de pool.
 3. **Pozo de premios:** conserva WLD reservado para distribuir a los ganadores del ranking.
 
 La tesorería puede mantener una posición de liquidez propia, pero no debe retirar fondos del pozo ni presentar las comisiones del pool como parte del porcentaje de premios.
 
-## 8. Parámetros que requieren aprobación antes de programar
+## 8. Parámetros que requieren aprobación antes del despliegue o de iniciar una temporada
 
 - Reparto de ventas definido: 70% premios / 20% desarrollo y operación / 10% participación del creador.
 - Administración y uso del fondo de desarrollo y operación: planificación interna del proyecto; no se publica un desglose de gastos.
