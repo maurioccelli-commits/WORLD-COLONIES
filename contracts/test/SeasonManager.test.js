@@ -47,6 +47,24 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
   });
 
+  it("routes sale proceeds to the current season, then the next scheduled season", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager.createSeason("Season 1", "S1", now + 100);
+    const first = await manager.seasons(1);
+    await manager.createSeason("Season 2", "S2", first.endTime);
+
+    expect(await manager.nextSeasonForSale()).to.equal(1);
+    await moveTo(Number(first.endTime));
+    expect(await manager.nextSeasonForSale()).to.equal(2);
+
+    const second = await manager.seasons(2);
+    await moveTo(Number(second.endTime));
+    expect(await manager.nextSeasonForSale()).to.equal(0);
+  });
+
   it("mints eligible tokens only through an authorized production module", async function () {
     const { producer, playerA, outsider, manager, token, start } = await deployFixture();
     await moveTo(start);
