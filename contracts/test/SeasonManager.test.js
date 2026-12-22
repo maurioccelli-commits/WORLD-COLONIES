@@ -39,7 +39,10 @@ describe("SeasonManager and SeasonToken", function () {
     const season = await manager.seasons(1);
     await expect(manager.createSeason("Overlap", "OVL", Number(season.endTime) - 1))
       .to.be.revertedWithCustomError(manager, "SeasonOverlap");
-    const past = (await ethers.provider.getBlock("latest")).timestamp - 1;
+    const latest = (await ethers.provider.getBlock("latest")).timestamp;
+    await expect(manager.createSeason("Now", "NOW", latest))
+      .to.be.revertedWithCustomError(manager, "InvalidStartTime");
+    const past = latest - 1;
     await expect(manager.createSeason("Past", "PST", past))
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
   });
