@@ -6,7 +6,7 @@ El diseño vigente es un juego competitivo de temporadas, no el modelo anterior 
 
 Reglas ya acordadas:
 - Duración inicial de cada temporada: 15 días exactos (360 horas), con inicio y cierre inmutables on-chain.
-- Mundo limitado a 18.000 parcelas, compradas con WLD real.
+- Mundo limitado a 18.000 parcelas, compradas con WLD real y acuñadas como NFT soulbound no transferibles.
 - Token ERC-20 independiente para cada temporada.
 - Producción fija por parcela y retiro por acumulación horaria.
 - Ataques a parcelas rivales para robar tokens acumulados.
@@ -34,10 +34,11 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Diseño detallado on-chain: venta 70/20/10, NFT de parcelas, temporadas, token con saldo elegible, producción, combate, ranking, snapshot, PrizeVault, tesorerías e invariantes.
 - [x] Documentadas limitaciones técnicas del corte temporal EVM y el ranking top 20 escalable.
 - [x] Implementación inicial de SeasonalLandNFT y SeasonalLandSale con reparto 70/20/10.
+- [x] SeasonalLandNFT convertido a soulbound: transferencias, aprobaciones y reasignaciones administrativas bloqueadas; pruebas específicas añadidas.
 - [x] SeasonManager inicial: temporadas de 15 días, token individual, inicio/cierre inmutables y programación sin solapamientos.
 - [x] SeasonToken inicial: ERC-20 por temporada, saldo elegible separado, consumo elegible primero y transferencia de elegibilidad reservada al módulo de combate.
 - [x] Pruebas unitarias escritas para ventanas temporales, permisos, producción elegible, consumo de elegibilidad, robos sin mint y consulta histórica al cierre.
-- [ ] Ejecutar y verificar GitHub Actions para la nueva etapa SeasonManager/SeasonToken.
+- [ ] Ejecutar y verificar GitHub Actions para la nueva etapa SeasonManager/SeasonToken y la actualización soulbound.
 - [ ] Completar ProductionEngine, CombatEngine, RankingEngine y PrizeVault.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
 - [ ] Definir parámetros económicos, de producción, combate y premios pendientes.
