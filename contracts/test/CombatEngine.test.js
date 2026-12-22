@@ -115,6 +115,28 @@ describe("CombatEngine", function () {
       .to.be.revertedWithCustomError(combat, "AttackLimitReached");
   });
 
+
+  it("uses the selected attack reserve and the target parcel's defense snapshot", async function () {
+    const { attacker, defender, token, production, allocation, random, combat, start } = await fixture();
+    await moveTo(start + 7 * 24 * 60 * 60 + 3600);
+    await production.connect(attacker).claimProduction([1]);
+    await production.connect(defender).claimProduction([2]);
+    await allocation.connect(attacker).assignAttack(ethers.parseEther("100"));
+    await allocation.connect(defender).assignDefense(2, ethers.parseEther("50"));
+
+    await combat.connect(attacker).attack(2, ethers.parseEther("100"));
+    const attack = await combat.attacks(1);
+    expect(attack.attackTokens).to.equal(ethers.parseEther("100"));
+    expect(attack.defenseSnapshot).to.equal(ethers.parseEther("50"));
+    expect(attack.successChanceBps).to.equal(6666);
+    expect(await allocation.availableAttack(attacker.address)).to.equal(0);
+    expect(await token.lockedEligibleOf(defender.address)).to.be.greaterThan(ethers.parseEther("50"));
+
+    await random.fulfill(1, 9999);
+    expect(await allocation.availableAttack(attacker.address)).to.equal(ethers.parseEther("100"));
+    expect(await token.lockedEligibleOf(defender.address)).to.equal(ethers.parseEther("50"));
+  });
+
   it("expires an unfulfilled request and releases the lock", async function () {
     const { attacker, defender, token, production, allocation, combat, start } = await fixture();
     await moveTo(start + 7 * 24 * 60 * 60 + 3600);
