@@ -57,14 +57,16 @@ Cada parcela tiene nivel individual. En el ejemplo inicial:
 |---|---:|
 | 1 | 1 token por hora |
 | 2 | 2 tokens por hora |
-| 3 | 3 tokens por hora |
+| 3 | 4 tokens por hora |
+| 4 | 8 tokens por hora |
+| 5 | 16 tokens por hora |
 
 - Todas las parcelas nacen en nivel 1 al acuñarse durante la preventa.
 - Los niveles solo existen dentro de su temporada y no se heredan.
 - Cada mejora se paga con el token ERC-20 de esa misma temporada.
 - Los tokens pagados por mejoras se queman permanentemente: disminuyen el saldo ERC-20 y el total supply.
-- El costo de cada transición de nivel (1→2, 2→3 y niveles futuros) sigue pendiente de definición; no se fija ningún precio en este documento.
-- El nivel máximo y la tabla completa de producción/costos quedan pendientes. Los niveles 1–3 son un ejemplo aprobado para modelar el sistema, no una afirmación de que el juego deba terminar en nivel 3.
+- Los costos de las transiciones 1→2, 2→3, 3→4 y 4→5 son 10, 20, 40 y 80 tokens respectivamente.
+- La fórmula es costo = 10 × producción horaria del nivel actual. El nivel máximo es 5.
 
 ## 5. Contabilidad de mejora y producción
 
@@ -101,18 +103,22 @@ Las fracciones horarias deben conservarse entre reclamos y cambios de nivel sin 
 - El frontend muestra el estado, pero no es fuente de verdad.
 - Los resultados económicos deben ser verificables y ejecutados/validados on-chain.
 
-## 8. Cambios necesarios respecto de la implementación actual
+## 8. Estado de implementación y trabajo pendiente
 
-La implementación actual no cumple todavía este calendario ni el sistema de niveles:
+Ya incorporado en la rama del PR #3:
+1. `SeasonManager`: preventa de 72 horas, producción protegida durante 7 días y combate durante los 7 días finales.
+2. `SeasonalLandSale`: enrutamiento de compra limitado a la preventa.
+3. `SeasonToken`: quema autorizada para mejoras, con reducción de saldo elegible desbloqueado y respeto de locks.
+4. `ProductionEngine`: niveles 1–5, tasas 1/2/4/8/16, costos 10/20/40/80, liquidación segmentada, fracciones conservadas y actualización atómica del nivel.
+5. Script de despliegue: tasa base fijada en 1 token/hora y burner autorizado.
 
-1. `SeasonManager` fija 15 días y solo distingue Scheduled/Active/Ended; debe incorporar apertura/cierre de preventa, fin de protección y fin de temporada de 14 días.
-2. `SeasonalLandSale` permite enrutar ventas a temporada actual/próxima; debe aceptar compras solo durante la preventa de una temporada concreta.
-3. `SeasonalLandNFT` es global y tiene límite histórico de 18.000; debe convertirse en registro/contrato por temporada o usar IDs compuestos.
-4. `ProductionEngine` usa una tasa fija por instancia; debe liquidar por intervalos de nivel.
-5. `SeasonToken` aún necesita una operación de quema autorizada que reduzca simultáneamente total supply, saldo ERC-20 y saldo elegible, respetando locks y checkpoints.
-6. `CombatEngine` debe rechazar ataques durante los primeros siete días y fuera de la fase de combate.
-7. `PrizeVault` y el ranking deben quedar aislados por temporada; el pozo nuevo empieza en cero.
-8. Los tests deben cubrir preventa, frontera exacta de fases, compra fuera de ventana, producción en ambos períodos, mejora y quema, cambio de tasa sin retroactividad, fracciones horarias, locks, ranking y aislamiento entre temporadas.
+Pendiente:
+1. NFT/registro de parcelas independiente por temporada; el NFT actual sigue siendo global.
+2. Módulo de asignación manual de ataque/defensa y sus invariantes de saldo.
+3. Adaptación del `CombatEngine` para snapshots de fuerza asignada y fórmula aprobada.
+4. Proveedor de aleatoriedad verificable.
+5. Actualización de UI, ABI, pruebas de integración y validación completa de CI.
+6. Pruebas de frontera temporal, fracciones, doble reclamo, cambios de nivel, locks, ranking y aislamiento entre temporadas.
 
 ## 9. Parámetros todavía pendientes
 
