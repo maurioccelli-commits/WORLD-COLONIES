@@ -8,7 +8,7 @@ La rama `design/season-phases-and-land-levels` y el PR #3 incorporan la nueva de
 - Las parcelas comienzan en nivel 1. Mejoras pagadas con token de temporada; los tokens se queman y también se descuentan del saldo elegible.
 - Ejemplo provisional de producción: nivel 1 = 1 token/hora; nivel 2 = 2; nivel 3 = 3. Costos y nivel máximo pendientes.
 
-**Implementación parcial en PR #3:** SeasonManager define fases y ventana exacta de preventa; SeasonalLandSale solo encuentra temporada durante preventa; CombatEngine permite ataques únicamente durante fase de combate; fixtures y scripts se ajustan a 14 días y 72 horas de antelación.
+**Implementación parcial en PR #3:** SeasonManager define fases y ventana exacta de preventa; SeasonalLandSale solo encuentra temporada durante preventa; CombatEngine permite ataques únicamente durante fase de combate; SeasonToken incorpora quema autorizada para mejoras, descontando primero elegibilidad desbloqueada y preservando tokens bloqueados. Fixtures y scripts se ajustan a 14 días y 72 horas de antelación. CI: 36 contratos Solidity compilados y 44 pruebas aprobadas.
 
 **Bloqueos pendientes de implementación:** NFT/registro de parcelas por temporada (el NFT actual es global y tiene límite histórico de 18.000 soulbound), sistema de niveles, producción segmentada por nivel, quema de tokens elegibles, y actualización integral de UI/documentación. El PR está en borrador, no integrado ni desplegado.
 
