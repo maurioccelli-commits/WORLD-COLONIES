@@ -39,6 +39,7 @@ async function main() {
   const game = await Game.deploy(await credit.getAddress(), await land.getAddress());
   await game.waitForDeployment();
   await (await credit.setGame(await game.getAddress())).wait();
+  await (await land.setGame(await game.getAddress())).wait();
 
   for (let i = 0; i < 40; i++) {
     const biome = i % 5;
