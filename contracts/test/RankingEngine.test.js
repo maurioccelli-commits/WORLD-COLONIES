@@ -45,12 +45,12 @@ describe("RankingEngine", function () {
     await production.connect(playerB).claimProduction([2, 3]);
     await production.connect(playerC).claimProduction([4]);
 
-    expect(await ranking.scores(playerA.address)).to.equal(10);
-    expect(await ranking.scores(playerB.address)).to.equal(20);
-    expect(await ranking.scores(playerC.address)).to.equal(10);
+    expect(await ranking.scores(playerA.address)).to.equal(ethers.parseEther("1"));
+    expect(await ranking.scores(playerB.address)).to.equal(ethers.parseEther("2"));
+    expect(await ranking.scores(playerC.address)).to.equal(ethers.parseEther("1"));
 
-    await token.connect(playerB).transfer(outsider.address, 5);
-    expect(await ranking.scores(playerB.address)).to.equal(15);
+    await token.connect(playerB).transfer(outsider.address, ethers.parseEther("0.5"));
+    expect(await ranking.scores(playerB.address)).to.equal(ethers.parseEther("1.5"));
     expect(await ranking.scores(outsider.address)).to.equal(0);
     expect(await ranking.scores(playerC.address)).to.equal(10);
   });
@@ -72,9 +72,9 @@ describe("RankingEngine", function () {
     const first = await ranking.winnerAt(0);
     const second = await ranking.winnerAt(1);
     expect(first.account).to.equal(playerB.address);
-    expect(first.score).to.equal(20);
+    expect(first.score).to.equal(ethers.parseEther("2"));
     expect(second.account).to.equal(playerA.address);
-    expect(second.score).to.equal(10);
+    expect(second.score).to.equal(ethers.parseEther("1"));
   });
 
   it("does not change ranking scores for claims after season end", async function () {
