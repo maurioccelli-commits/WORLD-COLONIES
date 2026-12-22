@@ -40,7 +40,8 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 
 - docs/SEASONAL_GAMEPLAY_SPEC.md: reglas funcionales completas.
 - docs/PRIZE_POOL_AND_RANKING.md: división de ingresos de parcelas, tabla de premios, ranking y contabilidad transparente.
-- docs/TECHNICAL_ARCHITECTURE.md: arquitectura técnica general.\n- docs/ONCHAIN_CONTRACT_DESIGN.md: diseño detallado de contratos y flujos on-chain.
+- docs/TECHNICAL_ARCHITECTURE.md: arquitectura técnica general.
+- docs/ONCHAIN_CONTRACT_DESIGN.md: diseño detallado de contratos y flujos on-chain.
 
 La distribución económica 70/20/10 es el criterio vigente del diseño. La tabla top 20, empates y premios no reclamados siguen pendientes de aprobación final.
 
