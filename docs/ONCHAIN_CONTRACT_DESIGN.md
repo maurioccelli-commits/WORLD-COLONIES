@@ -1,6 +1,6 @@
 # Diseño técnico de contratos on-chain — WORLD COLONIES
 
-**Estado:** especificación técnica inicial. No representa contratos implementados, desplegados ni auditados. El código histórico de edificios/recursos no implementa este diseño.
+**Estado:** especificación técnica y seguimiento de implementación. Algunos contratos estacionales ya están implementados y tienen pruebas escritas; ninguno está desplegado ni auditado. El código histórico de edificios/recursos no implementa este diseño.
 
 ## 1. Objetivos
 
@@ -63,7 +63,8 @@ El ERC-20 es fungible y negociable; el saldo comercial no es puntuación.
 Cada token mantiene:
 - `eligibleBalanceOf(wallet)`;
 - checkpoints históricos de saldo elegible por timestamp;
-- controladores autorizados para producción y robos;
+- controladores autorizados para producción y combate;
+- bloqueo temporal de saldo elegible reservado para ataques pendientes, sin alterar la puntuación histórica mientras se espera aleatoriedad;
 - bloqueo de nuevas emisiones elegibles y movimientos de elegibilidad al cierre.
 
 La implementación inicial usa checkpoints ordenados por `block.timestamp` y una consulta `eligibleBalanceAtTime(wallet, endTime)` que devuelve el último saldo cuyo timestamp sea estrictamente anterior al cierre. Así, una finalización ejecutada después puede consultar el saldo lógico al cierre aunque existan transferencias comerciales posteriores. Las transferencias ERC-20 normales siguen permitidas tras el cierre, pero no pueden alterar el checkpoint histórico anterior a `endTime`.
@@ -92,17 +93,19 @@ Tasa, fracciones, límite de acumulación y tratamiento de compras a mitad de te
 
 ### 2.6 CombatEngine
 
-- Verifica temporada activa, parcela rival, propiedad, botín y límite de ataques.
-- Cinco intentos por jugador en cada ventana de seis horas; fallos consumen intento y los no utilizados no se acumulan.
-- Contador por wallet, no por parcela.
-- Calcula fuerza y defensa on-chain desde saldos elegibles y cantidad de parcelas.
-- En éxito reduce el botín de la parcela y mueve exactamente R de elegibilidad del defensor al atacante.
-- En fallo no hay robo, pero el intento se consume.
-- Todo se liquida en una sola transacción para impedir doble gasto.
+Existe una primera implementación asíncrona en `contracts/contracts/seasonal/CombatEngine.sol`, con proveedor de aleatoriedad inyectable y un mock exclusivo para pruebas locales.
 
-No se debe usar block.timestamp, block.prevrandao aislado ni datos controlados por el atacante como aleatoriedad segura. Se seleccionará una fuente verificable compatible con World Chain, por ejemplo VRF si está disponible, con política de timeout y fallback que no permita al operador elegir el resultado. Si no hay aleatoriedad adecuada, el combate no se habilita en Mainnet.
+- Cinco intentos por wallet en ventanas alineadas a UTC de seis horas; una solicitud consume intento y no se devuelve si expira.
+- Solo se puede atacar una parcela rival con producción pendiente.
+- Antes de solicitar aleatoriedad, ProductionEngine liquida la producción pendiente al propietario y SeasonToken bloquea esa cantidad elegible. El bloqueo impide que el defensor la transfiera mientras el ataque está pendiente, pero no reduce su saldo elegible histórico.
+- En éxito, el contrato mueve la porción configurada desde el saldo bloqueado del defensor al atacante; el resto se desbloquea.
+- En fallo, expiración o resolución posterior al cierre, todo el importe se desbloquea y no hay robo.
+- Los bloqueos no cambian el saldo elegible ni los checkpoints. Un movimiento competitivo solo se realiza si la aleatoriedad llega antes del cierre; así un callback tardío no modifica el snapshot histórico.
+- La tasa de robo, límites de probabilidad y timeout se fijan al desplegar cada instancia. La fórmula actualmente codificada es provisional y no constituye una regla económica aprobada.
 
-La fórmula de éxito, topes, defensa y ventanas globales/móviles siguen pendientes de balance y aprobación.
+**Bloqueo de producción:** el contrato de combate usa una interfaz genérica `IRandomnessProvider`. `MockRandomnessProvider` es solo para tests y nunca debe usarse en una red pública. A fecha de 22-12-2026, la página oficial de redes soportadas de Chainlink VRF v2.5 no incluye World Chain; que exista LINK en World Chain no demuestra que exista un coordinador VRF desplegado. No se debe sustituir por `block.timestamp`, `block.prevrandao` aislado ni una clave de operador. El combate queda deshabilitado en despliegue real hasta verificar una fuente de aleatoriedad con prueba criptográfica y direcciones oficiales en World Chain. [Chainlink VRF — redes soportadas](https://docs.chain.link/vrf/v2-5/supported-networks).
+
+La fórmula y parámetros de combate siguen pendientes de aprobación y simulación.
 
 ### 2.7 RankingEngine
 
@@ -221,3 +224,17 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 - Versión de Uniswap desplegada en World Chain y estrategia de liquidez.
 
 No desplegar ni aceptar WLD real hasta resolver parámetros críticos, completar pruebas y realizar revisión de seguridad.
+
+
+## 16. Estado de CombatEngine — primera implementación
+
+Se incorporó una máquina de estados asíncrona:
+
+- La solicitud consume uno de los cinco intentos de la wallet en la ventana UTC de seis horas.
+- Se liquida la producción pendiente de la parcela objetivo y se bloquea la cantidad elegible mientras se espera la respuesta.
+- Los tokens bloqueados no se pueden transferir, pero siguen contando en el saldo elegible y en checkpoints históricos.
+- Un resultado exitoso mueve exactamente la fracción configurada al atacante; un fallo devuelve todo al defensor.
+- Timeout y callbacks posteriores al cierre liberan el bloqueo sin modificar el ranking histórico.
+- La tasa de robo y los límites de probabilidad son parámetros inmutables de cada instancia; la fórmula actual es provisional.
+
+Hay pruebas unitarias escritas para éxito, fallo, bloqueo contra transferencias, expiración, límite de intentos y callback posterior al cierre. La ejecución en CI debe verificarse. El mock de aleatoriedad no es apto para testnet pública ni mainnet. La implementación no está lista para producción hasta seleccionar y verificar el proveedor criptográfico.
