@@ -45,7 +45,10 @@ Reglas acordadas:
 - Los tokens comprados en Uniswap no generan saldo elegible.
 - La venta de tokens reduce la cantidad elegible que permanece en la wallet; por tanto, vender tokens ganados puede reducir la puntuación final.
 - Los tokens comprados no se convierten en elegibles mediante transferencias.
-- La política exacta de consumo de procedencia cuando se mezclan tokens elegibles y no elegibles en una wallet debe especificarse antes de programar el ranking y los swaps. Debe impedir el lavado de tokens comprados y reflejar que el jugador necesita conservar tokens ganados en su wallet al cierre.
+- **Transferencias ERC-20 ordinarias:** al transferir tokens a otra wallet, el contrato descuenta primero del saldo elegible del emisor, hasta el importe transferido. El receptor recibe los tokens, pero la transferencia no le acredita elegibilidad. Por tanto, esos tokens recibidos no suman puntos para el ranking ni aumentan su holding competitivo.
+- **Pérdida de elegibilidad:** la parte elegible consumida por una transferencia ordinaria deja de ser elegible; no puede recuperarse mediante transferencias posteriores, depósitos, compras ni swaps.
+- **Excepción de juego:** un robo exitoso procesado por el módulo autorizado de combate mueve al atacante exactamente la elegibilidad correspondiente al importe robado y descuenta esa misma cantidad al defensor. Ninguna transferencia ordinaria puede invocar esta excepción.
+- Esta política de consumo elegible primero también se aplica cuando los tokens salen de la wallet mediante una venta o un swap.
 
 ## 5. Ataques
 
@@ -94,8 +97,9 @@ Reglas acordadas:
 - La clasificación no se basa en el total de tokens ERC-20 de la wallet.
 - Solo cuenta el saldo elegible obtenido mediante producción propia y robos exitosos que permanezca en la wallet del jugador al instante de la instantánea.
 - Las compras en Uniswap no cuentan.
-- Las transferencias no pueden convertir tokens no elegibles en elegibles.
+- Las transferencias ERC-20 ordinarias no transmiten elegibilidad: el emisor pierde primero saldo elegible por el importe transferido y el receptor recibe tokens no elegibles.
 - Vender tokens ganados reduce el saldo elegible conservado y, por tanto, puede reducir la puntuación.
+- La única transferencia de elegibilidad permitida es la ejecutada internamente por el módulo autorizado de combate al liquidar un robo exitoso; el importe acreditado al atacante debe descontarse exactamente al defensor.
 - El sistema debe cerrar lógicamente producción, retiros, ataques y cambios de elegibilidad en el timestamp final; ninguna operación posterior puede modificar el estado competitivo de esa temporada.
 - El token debe incorporar checkpoints/snapshots de balances elegibles o un mecanismo equivalente que permita reconstruir el saldo de cada wallet en el bloque de cierre. Una transacción de finalización posterior no puede sustituir el estado del instante final por el estado más reciente.
 - El cierre puede ser ejecutado por cualquier cuenta después de alcanzado el timestamp, pero debe materializar exclusivamente el estado correspondiente al cierre. El diseño exacto de checkpoints y liquidación de producción pendiente debe definirse y probarse antes de implementar.
@@ -223,7 +227,7 @@ El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/rese
 - Cantidad inicial, suministro máximo y política de emisión del token de cada temporada.
 - Reglas de liquidez inicial y distribución de tokens al pool.
 - Fórmulas completas de ataque, defensa y probabilidad de éxito (el Anexo A propone una primera fórmula para simulación, todavía no aprobada).
-- Política de procedencia para tokens fungibles cuando se mezclan saldos y se realizan transferencias o swaps.
+- Verificación de la política de procedencia ya definida: consumo elegible primero en transferencias/salidas ordinarias y transferencia de elegibilidad únicamente en robos exitosos autorizados.
 - Política de recuperación ante pérdida o compromiso de wallet propietaria de parcelas soulbound.
 - Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad. La intransferibilidad evita consolidar parcelas entre wallets después de comprarlas, pero no elimina por sí sola el uso de múltiples wallets controladas por una misma persona.
 - Confirmación contractual del reparto de ventas (70% premios / 20% desarrollo y operación / 10% creador), de las posiciones premiadas y tabla de premios (propuesta top 20), desempates y reclamo de premios.
