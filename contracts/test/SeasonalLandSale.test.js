@@ -31,6 +31,7 @@ describe("Seasonal land sale", function () {
       owner.address,
       await wld.getAddress(),
       await land.getAddress(),
+      await manager.getAddress(),
       await vault.getAddress(),
       development.address,
       creator.address,
@@ -38,7 +39,6 @@ describe("Seasonal land sale", function () {
     );
 
     await vault.setSaleAuthorization(await sale.getAddress(), true);
-    await sale.setPrizeSeason(1);
     await land.setSale(await sale.getAddress());
     await wld.mint(buyer.address, ethers.parseUnits("100", 18));
     await wld.connect(buyer).approve(await sale.getAddress(), ethers.MaxUint256);
@@ -58,7 +58,7 @@ describe("Seasonal land sale", function () {
 
     await expect(sale.connect(buyer).buyLand())
       .to.emit(sale, "LandPurchased")
-      .withArgs(buyer.address, 1, price, prizeAmount, developmentAmount, creatorAmount);
+      .withArgs(buyer.address, 1, 1, price, prizeAmount, developmentAmount, creatorAmount);
 
     expect(await land.ownerOf(1)).to.equal(buyer.address);
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(prizeAmount);
@@ -94,13 +94,54 @@ describe("Seasonal land sale", function () {
       .to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
   });
 
-  it("requires a valid prize season and locks that association before opening", async function () {
-    const { owner, sale } = await deployFixture();
-    await expect(sale.connect(owner).setPrizeSeason(1))
-      .to.be.revertedWithCustomError(sale, "PrizeSeasonAlreadyConfigured");
+  it("refuses purchases when there is no configured current or upcoming prize season", async function () {
+    const [owner, buyer, development, creator] = await ethers.getSigners();
+    const MockWLD = await ethers.getContractFactory("MockWLD");
+    const wld = await MockWLD.deploy();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await LandNFT.deploy(owner.address);
+    const Sale = await ethers.getContractFactory("SeasonalLandSale");
+    const sale = await Sale.deploy(
+      owner.address,
+      await wld.getAddress(),
+      await land.getAddress(),
+      await manager.getAddress(),
+      await vault.getAddress(),
+      development.address,
+      creator.address,
+      ethers.parseUnits("10", 18)
+    );
+    await vault.setSaleAuthorization(await sale.getAddress(), true);
+    await land.setSale(await sale.getAddress());
     await sale.connect(owner).startSale();
-    await expect(sale.connect(owner).setPrizeSeason(1))
-      .to.be.revertedWithCustomError(sale, "SaleAlreadyStarted");
+    await expect(sale.connect(buyer).buyLand())
+      .to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
+  });
+
+  it("routes sale contributions to the next season after the current season closes", async function () {
+    const { owner, buyer, manager, vault, wld, land, sale, price } = await deployFixture();
+    const firstSeason = await manager.seasons(1);
+    await manager.createSeason("Season 2", "S2", firstSeason.endTime);
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const ranking2 = await Ranking.deploy(await manager.getAddress(), 2, 1);
+    await manager.setSeasonRankingEngine(2, await ranking2.getAddress());
+    await vault.setRankingEngine(2, await ranking2.getAddress());
+    await vault.setPrizeSchedule(2, [10000]);
+
+    await sale.connect(owner).startSale();
+    await sale.connect(buyer).buyLand();
+    expect(await vault.prizePool(1)).to.equal(price * 7000n / 10000n);
+
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(firstSeason.endTime)]);
+    await ethers.provider.send("evm_mine", []);
+    await sale.connect(buyer).buyLand();
+
+    expect(await vault.prizePool(2)).to.equal(price * 7000n / 10000n);
+    expect(await land.ownerOf(2)).to.equal(buyer.address);
   });
 
   it("does not permit minting outside the configured sale", async function () {
