@@ -18,6 +18,8 @@ Este documento describe la arquitectura objetivo para el juego estacional. Es un
 2. **LandSale**: vende parcelas contra WLD real, controla inventario y registra pagos. El precio y calendario de venta son parámetros pendientes.
 3. **SeasonManager**: crea temporadas, registra token asociado, inicio, cierre y parámetros inmutables o versionados.
 4. **SeasonToken**: despliega un ERC-20 distinto por temporada. Además del saldo comercial, mantiene contabilidad de saldo elegible para competición.
+
+La duración inicial de cada temporada será de **15 días exactos (360 horas)**. El cierre se fija al crearla (`endTime = startTime + 360 hours`) y no puede modificarse. Las temporadas se programan secuencialmente, sin solapamiento.
 5. **ProductionEngine**: calcula la producción fija por parcela con checkpoints de tiempo y permite reclamar la producción acumulada con intervalo horario.
 6. **CombatEngine**: consume los intentos de ataque, calcula fuerza y defensa automáticas, resuelve éxito/fallo y liquida el robo en una sola operación.
 7. **EligibilityLedger** (integrado en SeasonToken o separado): registra elegibilidad de tokens obtenidos por producción y robo; no acredita compras de DEX ni transferencias externas.
@@ -91,7 +93,7 @@ La especificación de responsabilidades por contrato, flujos de compra, contabil
 
 ## Parámetros pendientes de balance
 
-- Duración, inicio y cierre de cada temporada.
+- Tasas, inicio programado y parámetros de cada temporada; la duración inicial es fija en 15 días (360 horas).
 - Precio de parcela, lotes y distribución de las 18.000 parcelas.
 - Producción por parcela, suministro y emisión total de cada token.
 - Intervalo exacto de retiro y límite de acumulación.
