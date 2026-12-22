@@ -50,7 +50,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Repositorio independiente creado.
 - [x] Código fuente histórico localizado y migrado.
 - [x] Procedencia documentada.
-- [x] Compilación y cinco pruebas automatizadas confirmadas en GitHub Actions para la versión recuperada.
+- [x] Compilación y cinco pruebas automatizadas confirmadas en GitHub Actions para la versión histórica recuperada; esto no valida los contratos estacionales nuevos.
 - [x] Correcciones preventivas del modelo histórico anterior (no forman parte del nuevo diseño soulbound).
 - [x] Protección para impedir reconfigurar los contratos de juego.
 - [x] Protección del script de despliegue mainnet para exigir WLD oficial y confirmación explícita.
@@ -66,7 +66,7 @@ Por tanto, la suite de pruebas histórica solo valida el código anterior. No co
 
 ## Seguridad y despliegue
 
-Hay una primera etapa implementada (SeasonalLandNFT y SeasonalLandSale) y validada por CI. El juego estacional completo todavía no está implementado; no hay contratos estacionales desplegados ni auditados. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta completar la nueva implementación, pruebas económicas y de seguridad, y revisión independiente.
+Hay una primera implementación modular del núcleo estacional (NFT, venta, temporadas, token, producción, combate parametrizado, ranking y PrizeVault), pero todavía no está completa, validada por la suite completa, desplegada ni auditada. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta cerrar los parámetros, la aleatoriedad, la suite de pruebas, las pruebas económicas y de seguridad, y una revisión independiente.
 
 
 ## ProductionEngine — primera versión
@@ -114,7 +114,8 @@ La tasa usada por las pruebas es únicamente un valor técnico de fixture; no es
 - [ ] Ejecutar y verificar pruebas en GitHub Actions.
 - [ ] Fuzzing del heap, estrés con 18.000 wallets y medición de gas.
 - [ ] Aprobar regla de desempate y número final de puestos.
-- [ ] Integrar RankingEngine con PrizeVault.
+- [x] Integrar RankingEngine con PrizeVault.
+- [ ] Ejecutar fuzzing del heap, estrés con 18.000 wallets y medición de gas.
 
 El desempate actual por dirección ascendente es un mecanismo técnico provisional, no una regla de premios aprobada.
 
@@ -140,7 +141,8 @@ El desempate actual por dirección ascendente es un mecanismo técnico provision
 - [x] Reemplazar el script heredado de despliegue CLY/edificios por un script del núcleo estacional.
 - [x] Bloquear chain ID 480 en el script de despliegue mientras no haya auditoría y proveedor verificable de aleatoriedad.
 - [x] Limitar el script actual a World Chain Sepolia (4801).
-- [x] Desplegar core modular, configurar temporada futura, ranking, PrizeVault, venta y ProductionEngine.
+- [x] Preparar script de despliegue del core modular, con temporada futura, ranking, PrizeVault, venta y ProductionEngine.
+- [ ] Ejecutar el despliegue real de prueba en Sepolia.
 - [x] No iniciar automáticamente la venta.
 - [x] Añadir runbook con variables, comandos y comprobaciones manuales.
 - [ ] Ejecutar el despliegue real de prueba en Sepolia tras completar la suite.
