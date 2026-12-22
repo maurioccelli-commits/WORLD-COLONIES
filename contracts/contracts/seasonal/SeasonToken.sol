@@ -92,7 +92,6 @@ contract SeasonToken is ERC20 {
 
     function moveEligible(address from, address to, uint256 amount) external {
         if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
         if (from == address(0) || to == address(0) || from == to) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
         if (eligibleBalanceOf[from] < amount) revert InsufficientEligibleBalance();
