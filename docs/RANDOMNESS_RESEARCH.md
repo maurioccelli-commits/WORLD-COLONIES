@@ -25,7 +25,7 @@ Fuentes oficiales:
 
 ## Candidato técnico: Chainlink VRF en Ethereum + retorno mediante CCIP
 
-World Chain sí aparece en el ecosistema CCIP. El estado público del Explorer muestra una ruta saliente World Chain → Ethereum Mainnet como operacional. World anunció CCIP para transferir tokens y mensajes entre World Chain y otras redes.
+World anunció una integración con Chainlink CCIP para transferencias cross-chain de WLD entre World Chain y Ethereum. Esto no demuestra por sí solo que exista una lane de mensajería arbitraria para contratos de aplicaciones ni que estén habilitadas ambas direcciones. La evidencia anterior de desarrollo confirma una ruta saliente World Chain Sepolia → Ethereum Sepolia; no confirma el retorno. La vista pública actual del directorio/Explorer no basta para certificar una ruta mainnet bidireccional.
 
 Esto abre una posible arquitectura:
 1. `CombatEngine` en World Chain crea un request único y bloquea el ataque.
@@ -35,10 +35,10 @@ Esto abre una posible arquitectura:
 5. El relay envía el resultado a World Chain por CCIP.
 6. El receptor de World Chain valida el selector de cadena origen, el emisor autorizado, el requestId, que el request siga pendiente y que no haya sido atendido antes; luego llama al flujo de resolución del combate.
 
-**Bloqueador:** todavía no está demostrada la ruta de mensajería Ethereum Mainnet → World Chain Mainnet en sentido inverso. Que World Chain pueda enviar mensajes a Ethereum no demuestra que el retorno esté habilitado. La posibilidad de transferir WLD en ambas direcciones tampoco sustituye la comprobación de la ruta de mensajes arbitrarios.
+**Bloqueador:** no están demostradas las dos rutas de mensajería arbitraria World Chain ↔ Ethereum Mainnet. La integración anunciada para transferencias de WLD tampoco sustituye la comprobación de la ruta de mensajes arbitrarios y sus callbacks.
 
 Antes de implementar este puente hay que confirmar en el CCIP Directory/Explorer:
-- lane Ethereum → World Chain activa y operacional;
+- lanes de mensajería arbitraria activas y operacionales en ambas direcciones (World Chain → Ethereum y Ethereum → World Chain);
 - direcciones oficiales de Router y chain selectors en ambas redes;
 - capacidad de ejecutar un callback en el receptor World Chain;
 - límites de gas y tamaño de mensaje;
