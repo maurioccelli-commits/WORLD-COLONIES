@@ -1,0 +1,106 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("PrizeVault", function () {
+  async function fixture() {
+    const [owner, playerA, playerB, sale, outsider] = await ethers.getSigners();
+
+    const MockWLD = await ethers.getContractFactory("MockWLD");
+    const wld = await MockWLD.deploy();
+
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const start = now + 100;
+    await manager.createSeason("Season 1", "S1", start);
+
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 2);
+    await manager.setSeasonRankingEngine(1, await ranking.getAddress());
+
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    await vault.setRankingEngine(1, await ranking.getAddress());
+    await vault.setPrizeSchedule(1, [7000, 3000]);
+    await vault.setSaleAuthorization(sale.address, true);
+
+    const NFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await NFT.deploy(owner.address);
+    const Minter = await ethers.getContractFactory("MockLandMinter");
+    const minter = await Minter.deploy(await land.getAddress());
+    await land.setSale(await minter.getAddress());
+    await minter.mint(playerA.address, 1);
+    await minter.mint(playerB.address, 2);
+    await minter.mint(playerB.address, 3);
+
+    const Production = await ethers.getContractFactory("ProductionEngine");
+    const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
+    await manager.setSeasonModule(1, await production.getAddress(), true, false);
+
+    await wld.mint(sale.address, 1000);
+    await wld.connect(sale).transfer(await vault.getAddress(), 1000);
+    await vault.connect(sale).recordDeposit(1, 1000);
+
+    return { owner, playerA, playerB, sale, outsider, wld, manager, ranking, vault, production, start };
+  }
+
+  async function moveTo(timestamp) {
+    await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
+    await ethers.provider.send("evm_mine", []);
+  }
+
+  it("pays only the finalized ranking and allows each winner to claim once", async function () {
+    const { playerA, playerB, manager, wld, vault, production, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2, 3]);
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await vault.finalizeSeason(1);
+
+    expect(await vault.prizeAmount(1, playerB.address)).to.equal(700);
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(300);
+
+    await vault.connect(playerB).claimPrize(1);
+    await vault.connect(playerA).claimPrize(1);
+    expect(await wld.balanceOf(playerB.address)).to.equal(700);
+    expect(await wld.balanceOf(playerA.address)).to.equal(300);
+    expect(await vault.totalAccounted()).to.equal(0);
+
+    await expect(vault.connect(playerB).claimPrize(1))
+      .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
+  });
+
+  it("rejects deposits from unauthorized accounts", async function () {
+    const { vault, outsider } = await fixture();
+    await expect(vault.connect(outsider).recordDeposit(1, 1))
+      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedSale");
+  });
+
+  it("rejects deposits after the season closes", async function () {
+    const { sale, manager, wld, vault } = await fixture();
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await wld.mint(sale.address, 10);
+    await wld.connect(sale).transfer(await vault.getAddress(), 10);
+    await expect(vault.connect(sale).recordDeposit(1, 10))
+      .to.be.revertedWithCustomError(vault, "SeasonAlreadyEnded");
+  });
+
+  it("keeps the unallocated pool in the vault when fewer winners exist than paid positions", async function () {
+    const { playerA, manager, wld, vault, production, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(playerA).claimProduction([1]);
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await vault.finalizeSeason(1);
+
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(700);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(1000);
+    await vault.connect(playerA).claimPrize(1);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(300);
+    expect(await vault.totalAccounted()).to.equal(300);
+  });
+});
