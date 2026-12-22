@@ -1,6 +1,6 @@
 # Fases de temporada y niveles de parcelas — WORLD COLONIES
 
-**Estado:** reglas funcionales acordadas; parámetros económicos de mejoras pendientes. Documento de diseño para guiar la siguiente implementación. No autoriza despliegue.
+**Estado:** reglas funcionales de niveles y costos fijadas e implementadas en la rama del PR #3. El modelo de defensa por parcela está documentado como provisional. Documento de diseño; no autoriza despliegue.
 
 ## 1. Calendario de temporada
 
@@ -110,22 +110,23 @@ Ya incorporado en la rama del PR #3:
 2. `SeasonalLandSale`: enrutamiento de compra limitado a la preventa.
 3. `SeasonToken`: quema autorizada para mejoras, con reducción de saldo elegible desbloqueado y respeto de locks.
 4. `ProductionEngine`: niveles 1–5, tasas 1/2/4/8/16, costos 10/20/40/80, liquidación segmentada, fracciones conservadas y actualización atómica del nivel.
-5. Script de despliegue: tasa base fijada en 1 token/hora y burner autorizado.
+5. `ForceAllocationEngine`: reserva ofensiva por wallet, defensa por parcela, bloqueos, límites de compromiso y snapshots defensivos.
+6. `CombatEngine`: consume fuerza manual, captura defensa de la parcela y libera reservas al resolver o expirar; la curva de probabilidad y el botín siguen pendientes de aprobación.
+7. Cliente web: muestra niveles, mejoras, costos, asignación de ataque/defensa y respeta la preventa/fases.
+8. Script de despliegue: tasa base fijada en 1 token/hora, burner autorizado y módulo de asignación desplegado.
 
 Pendiente:
 1. NFT/registro de parcelas independiente por temporada; el NFT actual sigue siendo global.
-2. Módulo de asignación manual de ataque/defensa y sus invariantes de saldo.
-3. Adaptación del `CombatEngine` para snapshots de fuerza asignada y fórmula aprobada.
-4. Proveedor de aleatoriedad verificable.
-5. Actualización de UI, ABI, pruebas de integración y validación completa de CI.
-6. Pruebas de frontera temporal, fracciones, doble reclamo, cambios de nivel, locks, ranking y aislamiento entre temporadas.
+2. Fórmula definitiva de probabilidad, límites de fuerza y porcentaje de botín.
+3. Proveedor de aleatoriedad verificable.
+4. Completar invariantes, fuzzing, estrés, medición de gas y auditoría.
+5. Pruebas de integración con proveedor real, despliegue de CombatEngine y configuración final de temporada.
 
 ## 9. Parámetros todavía pendientes
 
 - Precio WLD de una parcela.
 - Confirmación final del límite de 18.000 parcelas por temporada.
-- Costos de cada mejora y nivel máximo.
-- Si los costos aumentan lineal, progresiva o exponencialmente.
+- Confirmación final de que la defensa se asigna individualmente por parcela y no se comparte por wallet.
 - Fórmulas definitivas de ataque, defensa y robo.
 - Fuente verificable de aleatoriedad en World Chain.
 - Tabla final de premios y reglas de desempate.
