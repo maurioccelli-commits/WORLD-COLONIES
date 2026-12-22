@@ -102,3 +102,30 @@ No se solicita ni se necesita compartir una clave privada con ChatGPT.
 El repositorio incluye un `render.yaml` que define un Static Site llamado `world-colonies-web`, publica la carpeta `web` y despliega solo cuando pasan los checks de CI. No requiere servidor, base de datos ni secretos.
 
 El Blueprint está preparado en Git, pero todavía no se ha creado ni aplicado en una cuenta Render. Para activarlo, conectar el repositorio en Render, revisar el plan del Blueprint y aprobarlo explícitamente desde el Dashboard. No se ha creado infraestructura ni iniciado un despliegue de hosting.
+
+
+## Crear y configurar temporadas siguientes
+
+El contrato de venta es global y enruta cada contribución del 70% a la temporada actual o a la próxima temporada programada mediante `SeasonManager.nextSeasonForSale()`. La compra se revierte si la temporada elegida no tiene RankingEngine y calendario de premios listos.
+
+Para crear una temporada posterior, configurar estas variables locales:
+
+```dotenv
+SEASON_MANAGER_ADDRESS=0x...
+PRIZE_VAULT_ADDRESS=0x...
+LAND_NFT_ADDRESS=0x...
+SEASON_START_DELAY_SECONDS=86400
+TOKENS_PER_LAND_PER_HOUR=10
+MAX_WINNERS=20
+# Opcional: SEASON_TOKEN_NAME, SEASON_TOKEN_SYMBOL, PRIZE_SCHEDULE_BPS
+```
+
+Ejecutar:
+
+```bash
+npm run create:season
+```
+
+El script crea el SeasonToken nuevo mediante SeasonManager, despliega RankingEngine y ProductionEngine, configura sus permisos y registra el calendario de premios en PrizeVault. Calcula el inicio para evitar solapamientos y programa la siguiente temporada después de la anterior.
+
+No despliega CombatEngine porque sigue faltando una fuente de aleatoriedad verificable en World Chain. Después de la ejecución, agregar las direcciones nuevas bajo `seasonContracts[seasonId]` en `web/config.js`. No cambiar las direcciones globales del manager, venta, NFT ni PrizeVault.
