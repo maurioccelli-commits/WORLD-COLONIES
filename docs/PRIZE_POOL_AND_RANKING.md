@@ -4,10 +4,11 @@
 
 ## 1. Origen de los fondos
 
-Las parcelas se venden por WLD real en World Chain. Cada pago confirmado se contabiliza en el contrato de venta y se distribuye entre dos destinos separados:
+Las parcelas se venden por WLD real en World Chain. Cada pago confirmado se contabiliza en el contrato de venta y se distribuye entre tres destinos separados:
 
 - **Pozo de premios de la temporada:** reserva destinada exclusivamente a los premios del ranking.
-- **Desarrollo del proyecto:** fondos destinados a desarrollo, infraestructura, mantenimiento, seguridad, auditorías y operación.
+- **Desarrollo y operación:** fondos destinados a evolución del juego, seguridad, infraestructura, marketing y atención.
+- **Participación del creador:** remuneración explícita del creador, separada de los gastos y del fondo operativo.
 
 No se debe financiar el pozo con tokens de temporada recién emitidos ni confundirlo con la liquidez de Uniswap.
 
@@ -15,13 +16,14 @@ No se debe financiar el pozo con tokens de temporada recién emitidos ni confund
 
 | Destino | Porcentaje propuesto |
 |---|---:|
-| Pozo de premios | 60% |
-| Desarrollo | 40% |
+| Pozo de premios | 70% |
+| Desarrollo y operación | 20% |
+| Participación del creador | 10% |
 | **Total** | **100%** |
 
-Ejemplo: por cada 100 WLD recibidos por venta de parcelas, 60 WLD se asignan al pozo de premios de esa temporada y 40 WLD al fondo de desarrollo.
+Ejemplo: por cada 100 WLD recibidos por venta de parcelas, 70 WLD se asignan al pozo de premios de esa temporada, 20 WLD al fondo de desarrollo y operación, y 10 WLD a la participación del creador.
 
-El reparto se ejecuta automáticamente en el contrato de venta, sin depender de una transferencia manual posterior. Los fondos deben quedar en contratos o tesorerías separadas, con movimientos verificables.
+El reparto se ejecuta automáticamente en el contrato de venta, sin depender de una transferencia manual posterior. Los tres destinos deben quedar en contratos o tesorerías separados, con movimientos verificables. El porcentaje del creador no se registra como gasto de desarrollo.
 
 ## 2. Formación del pozo
 
@@ -31,6 +33,32 @@ El reparto se ejecuta automáticamente en el contrato de venta, sin depender de 
 - Si existen ventas primarias después del cierre o ventas extraordinarias, su tratamiento debe estar definido antes de habilitarlas.
 - El pozo no se usa para aportar liquidez, pagar gastos de desarrollo ni financiar premios de otras temporadas, salvo que una regla pública futura lo autorice.
 - El fondo de desarrollo tampoco se contabiliza como pozo de premios.
+
+### Uso del fondo de desarrollo y operación (20% de cada venta)
+
+La asignación propuesta del 20% se desglosa en partidas con finalidad definida. Los porcentajes de esta tabla se calculan sobre el precio total pagado por cada parcela, no sobre el 20%:
+
+| Partida | % de cada venta | Uso permitido |
+|---|---:|---|
+| Desarrollo de funciones y mejoras | 7% | Programación, diseño, experiencia de usuario, nuevas mecánicas y pruebas funcionales. |
+| Auditorías y seguridad | 4% | Auditorías independientes, revisiones de código, pruebas de penetración y corrección de vulnerabilidades. |
+| Infraestructura y servicios técnicos | 3% | Hosting, nodos, indexación, monitoreo, almacenamiento, dominios y herramientas indispensables. |
+| Marketing y comunidad | 3% | Difusión, campañas, materiales, eventos y adquisición de jugadores. |
+| Atención y operación | 2% | Soporte a jugadores, moderación, gestión operativa y herramientas de atención. |
+| Reserva de contingencia | 1% | Incidentes, costos extraordinarios y necesidades imprevistas justificadas. |
+| **Total** | **20%** | |
+
+La reserva no debe gastarse automáticamente: permanece identificada hasta que exista una necesidad documentada. Si una partida no necesita fondos temporalmente, su saldo permanece en la tesorería de desarrollo; no se reasigna silenciosamente ni se considera ganancia personal.
+
+### Controles y rendición de cuentas del fondo de desarrollo
+
+- Mantener una tesorería identificable y separada del pozo de premios y de la participación del creador.
+- Publicar periódicamente saldo inicial, ingresos, egresos, saldo final y transacciones on-chain.
+- Registrar cada egreso con categoría, importe, fecha, destinatario y una breve justificación; adjuntar comprobante o referencia cuando corresponda.
+- No presentar presupuestos como gastos realizados: el informe debe distinguir asignado, comprometido y efectivamente pagado.
+- No utilizar el pozo de premios para cubrir déficits operativos.
+- La participación del creador (10%) se transfiere a una dirección pública designada antes de abrir la venta, y se informa por separado. No se extrae adicionalmente del fondo de desarrollo.
+- Los cambios de porcentajes o categorías se anuncian antes de una nueva temporada; no se modifican retroactivamente durante una venta activa.
 
 ## 3. Ranking de temporada
 
@@ -109,7 +137,7 @@ El contrato de venta debe emitir eventos separados para la compra, la asignació
 
 La economía contiene tres circuitos distintos:
 
-1. **Venta de parcelas:** recibe WLD y divide cada pago entre pozo y desarrollo según la proporción publicada.
+1. **Venta de parcelas:** recibe WLD y divide cada pago entre pozo, desarrollo/operación y participación del creador según la proporción publicada.
 2. **Mercado del token de temporada:** pool CLY/Sx-WLD en Uniswap (el símbolo definitivo del token se define por temporada); las comisiones corresponden a los proveedores de liquidez según el tipo de pool.
 3. **Pozo de premios:** conserva WLD reservado para distribuir a los ganadores del ranking.
 
@@ -117,7 +145,8 @@ La tesorería puede mantener una posición de liquidez propia, pero no debe reti
 
 ## 8. Parámetros que requieren aprobación antes de programar
 
-- Reparto de ventas: propuesta 60% premios / 40% desarrollo.
+- Reparto de ventas propuesto: 70% premios / 20% desarrollo y operación / 10% participación del creador.
+- Desglose interno propuesto del 20%: 7% mejoras, 4% seguridad/auditorías, 3% infraestructura, 3% marketing/comunidad, 2% atención/operación y 1% reserva.
 - Número de posiciones premiadas: propuesta 20.
 - Tabla de porcentajes por puesto.
 - Tratamiento de posiciones vacantes.
