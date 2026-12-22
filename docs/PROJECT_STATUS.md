@@ -176,3 +176,13 @@ No hay despliegue oficial de Uniswap v3/v4 identificado en World Chain Sepolia e
 
 
 **Bloqueo de bootstrap de liquidez:** SeasonToken no realiza premint. El pool SeasonToken/WLD necesita tokens iniciales producidos y aportados por un proveedor de liquidez, o una decisión explícita sobre una asignación inicial no elegible. No se añadirá emisión especial ni se utilizarán fondos de las tres tesorerías sin aprobación.
+
+
+## Hosting web
+
+- [x] Preparar `render.yaml` para publicar la carpeta `web` como Static Site.
+- [x] Configurar despliegues automáticos solo cuando pasen los checks de CI.
+- [ ] Validar el Blueprint con Render y crear/aprobar el primer sync desde el Dashboard.
+- [ ] Publicar la URL y completar pruebas con una wallet en Sepolia.
+
+No se ha creado ningún recurso en Render ni se ha desplegado el frontend.
