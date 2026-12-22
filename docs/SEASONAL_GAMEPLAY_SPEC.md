@@ -6,7 +6,7 @@
 
 WORLD COLONIES es un juego competitivo territorial para World Chain. Cada temporada tiene un token propio. Los jugadores compran parcelas limitadas con WLD, producen el token de temporada, pueden atacar parcelas rivales para robar producción acumulada y compiten por un pozo de premios al cierre.
 
-El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, propiedad y producción deben ser verificables on-chain.
+El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, propiedad y producción deben ser verificables on-chain. Las parcelas se acuñan como NFT soulbound: no pueden transferirse, venderse en mercados secundarios, aprobarse ni reasignarse.
 
 ## 2. Temporadas y tokens
 
@@ -224,7 +224,8 @@ El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/rese
 - Reglas de liquidez inicial y distribución de tokens al pool.
 - Fórmulas completas de ataque, defensa y probabilidad de éxito (el Anexo A propone una primera fórmula para simulación, todavía no aprobada).
 - Política de procedencia para tokens fungibles cuando se mezclan saldos y se realizan transferencias o swaps.
-- Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad.
+- Política de recuperación ante pérdida o compromiso de wallet propietaria de parcelas soulbound.
+- Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad. La intransferibilidad evita consolidar parcelas entre wallets después de comprarlas, pero no elimina por sí sola el uso de múltiples wallets controladas por una misma persona.
 - Confirmación contractual del reparto de ventas (70% premios / 20% desarrollo y operación / 10% creador), de las posiciones premiadas y tabla de premios (propuesta top 20), desempates y reclamo de premios.
 - Arquitectura del snapshot final y cierre atómico de la temporada, incluyendo checkpoints de balances elegibles y tratamiento de producción pendiente al timestamp de cierre.
 - Anclaje temporal de las ventanas de seis horas de ataques.
