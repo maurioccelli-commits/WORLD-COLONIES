@@ -81,7 +81,7 @@ La activación requiere llamar a `SeasonalLandSale.startSale()` desde la cuenta 
 
 `MockRandomnessProvider` solo se utiliza en pruebas locales. No es seguro ni está autorizado para testnet pública o mainnet.
 
-La documentación oficial de Chainlink VRF v2.5 consultada el 22-12-2026 no lista World Chain entre las redes soportadas. La disponibilidad de LINK en World Chain no demuestra que exista un coordinador VRF. El CombatEngine no debe desplegarse ni habilitarse hasta verificar una fuente de aleatoriedad criptográfica, sus contratos oficiales y su disponibilidad en World Chain.
+Los listados oficiales de Chainlink VRF v2.5 y Supra dVRF consultados el 22-12-2026 no listan World Chain entre las redes con contratos VRF publicados. La disponibilidad de LINK o el soporte EVM genérico no demuestran que exista un coordinador/verificador desplegado en World Chain. Referencias: https://docs.chain.link/vrf/v2-5/supported-networks y https://docs.supra.com/dvrf/learn-supra-dvrf/networks. El CombatEngine no debe desplegarse ni habilitarse hasta verificar una fuente de aleatoriedad criptográfica, sus contratos oficiales y su disponibilidad en World Chain.
 
 ## Mainnet
 
