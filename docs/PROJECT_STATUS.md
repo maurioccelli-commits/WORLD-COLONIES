@@ -2,7 +2,7 @@
 
 ## Dirección funcional vigente
 
-El diseño vigente es un juego competitivo de temporadas, no el modelo anterior de edificios y recursos. La especificación funcional está en docs/SEASONAL_GAMEPLAY_SPEC.md y el resumen de reglas en docs/GAME_DESIGN.md.
+El diseño vigente es un juego competitivo de temporadas, no el modelo anterior de edificios y recursos. La especificación funcional está en docs/SEASONAL_GAMEPLAY_SPEC.md, el resumen en docs/GAME_DESIGN.md y la economía de premios en docs/PRIZE_POOL_AND_RANKING.md.
 
 Reglas ya acordadas:
 - Mundo limitado a 18.000 parcelas, compradas con WLD real.
@@ -15,9 +15,11 @@ Reglas ya acordadas:
 - Instantánea on-chain en el segundo exacto de cierre.
 - El ranking cuenta únicamente tokens obtenidos jugando y conservados en la wallet; compras en Uniswap no cuentan y vender tokens ganados reduce el saldo elegible.
 - Cada token de temporada tendrá un pool contra WLD en Uniswap.
-- El pozo de premios y la liquidez del DEX son fondos separados.
+- Las ventas de parcelas en WLD se dividen entre pozo y desarrollo. Propuesta: 60% premios / 40% desarrollo.
+- Propuesta de premios: top 20, con distribución porcentual por posición documentada en docs/PRIZE_POOL_AND_RANKING.md.
+- El pozo, el fondo de desarrollo y la liquidez del DEX son fondos separados.
 
-Los valores de producción, fórmulas de combate, reglas completas de procedencia, parámetros del token, liquidez inicial, distribución de premios y desempates aún requieren especificación y simulación.
+Los porcentajes 60/40, la tabla del top 20, los empates y el tratamiento de premios no reclamados son propuestas pendientes de aprobación y simulación. También faltan parámetros de producción, combate, procedencia del token y liquidez.
 
 ## Migración recuperada
 
@@ -46,4 +48,4 @@ Por tanto, la suite de pruebas histórica solo valida el código anterior. No co
 
 ## Seguridad y despliegue
 
-No hay evidencia de contratos desplegados ni auditados. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta completar la nueva implementación, pruebas económicas, pruebas de seguridad y revisión independiente.
+No hay evidencia de contratos del juego estacional desplegados ni auditados. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta completar la nueva implementación, pruebas económicas y de seguridad, y revisión independiente.
