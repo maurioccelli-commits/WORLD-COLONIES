@@ -7,6 +7,10 @@ import "@openzeppelin/contracts/utils/Pausable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
+interface ISaleSeasonRouter {
+    function nextSeasonForSale() external view returns (uint256);
+}
+
 interface IPrizeVaultRecorder {
     function isSeasonConfigured(uint256 seasonId) external view returns (bool);
     function isSeasonReady(uint256 seasonId) external view returns (bool);
@@ -35,20 +39,15 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     uint256 public immutable landPrice;
 
     bool public saleStarted;
-    uint256 public prizeSeasonId;
-    bool public prizeSeasonConfigured;
 
     error ZeroAddress();
     error InvalidPrice();
     error SaleAlreadyStarted();
     error SaleNotStarted();
     error SoldOut();
-    error PrizeSeasonNotConfigured();
-    error PrizeSeasonAlreadyConfigured();
     error InvalidPrizeSeason();
 
     event SaleStarted(uint256 indexed landPrice);
-    event PrizeSeasonConfigured(uint256 indexed seasonId);
     event LandPurchased(
         address indexed buyer,
         uint256 indexed landId,
@@ -62,6 +61,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         address initialOwner,
         address wld_,
         address landNFT_,
+        address seasonManager_,
         address prizeVault_,
         address developmentTreasury_,
         address creatorTreasury_,
@@ -85,21 +85,9 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         landPrice = landPrice_;
     }
 
-    /// @notice Assigns all primary-sale prize contributions to one season before opening the sale.
-    function setPrizeSeason(uint256 seasonId) external onlyOwner {
-        if (saleStarted) revert SaleAlreadyStarted();
-        if (prizeSeasonConfigured) revert PrizeSeasonAlreadyConfigured();
-        if (!IPrizeVaultRecorder(prizeVault).isSeasonConfigured(seasonId)) revert InvalidPrizeSeason();
-        if (!IPrizeVaultRecorder(prizeVault).isSeasonReady(seasonId)) revert InvalidPrizeSeason();
-        prizeSeasonId = seasonId;
-        prizeSeasonConfigured = true;
-        emit PrizeSeasonConfigured(seasonId);
-    }
-
     /// @notice Starts the sale once. Price and destinations are immutable.
     function startSale() external onlyOwner {
         if (saleStarted) revert SaleAlreadyStarted();
-        if (!prizeSeasonConfigured) revert PrizeSeasonNotConfigured();
         saleStarted = true;
         emit SaleStarted(landPrice);
     }
