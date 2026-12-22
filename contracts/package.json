@@ -7,7 +7,8 @@
     "test": "hardhat test",
     "deploy:sepolia": "hardhat run scripts/deploy.js --network worldchainSepolia",
     "deploy:mainnet": "hardhat run scripts/deploy.js --network worldchain",
-    "test:web": "node ../web/validate.js"
+    "test:web": "node ../web/validate.js",
+    "create:season": "hardhat run scripts/create-season.js --network worldchainSepolia"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
