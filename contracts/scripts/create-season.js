@@ -63,7 +63,7 @@ async function main() {
   if (!Number.isInteger(maxWinners) || maxWinners < 1 || maxWinners > schedule.length) {
     throw new Error("MAX_WINNERS must be between 1 and the prize schedule length.");
   }
-  const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
+  const productionRate = ethers.parseUnits("1", 18);
 
   const tx = await manager.createSeason(tokenName, tokenSymbol, startTime);
   await tx.wait();
@@ -76,6 +76,15 @@ async function main() {
 
   const production = await deploy("ProductionEngine", [landAddress, managerAddress, seasonId, productionRate]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
+  await (await manager.setSeasonBurner(seasonId, await production.getAddress(), true)).wait();
+
+  const forceAllocation = await deploy("ForceAllocationEngine", [
+    operator.address,
+    landAddress,
+    managerAddress,
+    seasonId
+  ]);
+  await (await manager.setSeasonModule(seasonId, await forceAllocation.getAddress(), false, true)).wait();
 
   const result = {
     chainId,
@@ -84,6 +93,7 @@ async function main() {
     startTime: Number(season.startTime),
     endTime: Number(season.endTime),
     productionEngine: await production.getAddress(),
+    forceAllocationEngine: await forceAllocation.getAddress(),
     rankingEngine: await ranking.getAddress(),
     prizeVault: vaultAddress,
     landNFT: landAddress,
@@ -91,7 +101,7 @@ async function main() {
     combatEngine: null,
     combatStatus: "NOT CONFIGURED: a verified World Chain randomness provider is still required.",
     provisionalParameters: {
-      tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
+      tokensPerLandPerHour: "1",
       prizeScheduleBps: schedule.slice(0, maxWinners),
       maxWinners
     }
