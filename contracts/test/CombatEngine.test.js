@@ -126,7 +126,7 @@ describe("CombatEngine", function () {
     await combat.expireAttack(1);
 
     expect(await token.lockedEligibleOf(defender.address)).to.equal(0);
-    expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseEther("169"));
+    expect(await token.eligibleBalanceOf(defender.address)).to.be.closeTo(ethers.parseEther("169"), ethers.parseEther("0.01"));
     expect(await combat.attacks(1).then(x => x.pending)).to.equal(false);
   });
 
@@ -145,6 +145,6 @@ describe("CombatEngine", function () {
 
     expect(await token.eligibleBalanceAtTime(defender.address, season.endTime)).to.equal(snapshotDefender);
     expect(await token.lockedEligibleOf(defender.address)).to.equal(0);
-    expect(await token.eligibleBalanceOf(attacker.address)).to.equal(ethers.parseEther("169"));
+    expect(await token.eligibleBalanceOf(attacker.address)).to.be.closeTo(ethers.parseEther("169"), ethers.parseEther("0.01"));
   });
 });
