@@ -109,18 +109,15 @@ La fórmula y parámetros de combate siguen pendientes de aprobación y simulaci
 
 ### 2.7 RankingEngine
 
-No se recorrerán 18.000 parcelas ni todas las wallets al cierre.
+La primera implementación está en `contracts/contracts/seasonal/RankingEngine.sol` y utiliza un heap máximo indexado:
+- `SeasonToken` notifica cada cambio de saldo elegible al RankingEngine configurado antes del inicio.
+- La puntuación se actualiza en O(log N), con índice por wallet para impedir duplicados.
+- El máximo de participantes elegibles se acota a 18.000, porque la elegibilidad solo puede proceder de producción/combate y los atacantes deben poseer al menos una parcela.
+- En el cierre, las actualizaciones posteriores se ignoran. Cualquier cuenta puede ejecutar `finalize()` después de `endTime`.
+- Se extraen hasta `maxWinners` (máximo 20) en O(20 log N), sin recorrer las 18.000 parcelas.
+- Para puntuaciones iguales, el prototipo usa dirección ascendente como desempate técnico determinista. Esta regla no está aprobada para el reparto económico y debe confirmarse antes del lanzamiento.
 
-Diseño recomendado para top 20:
-- Registro on-chain de wallets que hayan obtenido elegibilidad.
-- Heap indexado de puntuaciones elegibles, actualizado en cada cambio de saldo.
-- Subida o bajada de puntuación en O(log N), con índice por wallet para impedir duplicados.
-- Al cierre se bloquean operaciones competitivas.
-- Se extraen las 20 primeras posiciones en O(20 log N) y se guardan ganadores y puntuaciones.
-- Empates deterministas y regla de reparto de premios definidos antes de la temporada.
-- Si se premian más de 20 puestos, se recalculan límites y gas antes de desplegar.
-
-El heap debe pasar pruebas de orden, índices, actualizaciones, eliminación lógica y empates. No se aceptará una raíz Merkle calculada por backend como única prueba del ranking sin verificación y disputa on-chain.
+La implementación tiene pruebas escritas para actualizaciones, transferencias entrantes no elegibles, transferencias salientes que consumen elegibilidad y finalización. La suite completa aún debe ejecutarse en CI. No se aceptará una raíz Merkle calculada por backend como única prueba del ranking sin verificación y disputa on-chain.
 
 ### 2.8 Límite técnico del cierre exacto
 
@@ -220,7 +217,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 - Fuente VRF/aleatoriedad compatible y disponible en World Chain.
 - Fórmulas y ventanas de combate.
 - 
-- Confirmación del top 20 y límites de gas.
+- Confirmación del top 20, regla de desempate y límites de gas.
 - Versión de Uniswap desplegada en World Chain y estrategia de liquidez.
 
 No desplegar ni aceptar WLD real hasta resolver parámetros críticos, completar pruebas y realizar revisión de seguridad.
@@ -238,3 +235,10 @@ Se incorporó una máquina de estados asíncrona:
 - La tasa de robo y los límites de probabilidad son parámetros inmutables de cada instancia; la fórmula actual es provisional.
 
 Hay pruebas unitarias escritas para éxito, fallo, bloqueo contra transferencias, expiración, límite de intentos y callback posterior al cierre. La ejecución en CI debe verificarse. El mock de aleatoriedad no es apto para testnet pública ni mainnet. La implementación no está lista para producción hasta seleccionar y verificar el proveedor criptográfico.
+
+
+## 17. Estado de RankingEngine — primera implementación
+
+El heap indexado ya está implementado y conectado a los cambios de elegibilidad del SeasonToken. El observador se configura una sola vez antes del inicio de temporada. El contrato mantiene puntuaciones en O(log N), admite hasta 18.000 wallets y materializa hasta 20 ganadores tras el cierre. Los callbacks posteriores al cierre no modifican el ranking.
+
+El desempate por dirección ascendente es provisional y no debe considerarse una decisión de premios aprobada. PrizeVault y la distribución efectiva de premios todavía no están implementados; faltan también pruebas de estrés y medición de gas.
