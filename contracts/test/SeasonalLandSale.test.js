@@ -69,7 +69,7 @@ describe("Seasonal land sale", function () {
   });
 
   it("routes purchases to the next season during its presale, including overlap with the current season", async function () {
-    const { owner, buyer, manager, vault, sale, price } = await deployFixture();
+    const { owner, buyer, manager, vault, land, sale, price } = await deployFixture();
     const firstSeason = await manager.seasons(1);
     await manager.createSeason("Season 2", "S2", firstSeason.endTime);
     const Ranking = await ethers.getContractFactory("RankingEngine");
@@ -86,6 +86,13 @@ describe("Seasonal land sale", function () {
     await moveTo(Number(firstSeason.endTime) - 3 * 24 * 60 * 60);
     await sale.connect(buyer).buyLand();
     expect(await vault.prizePool(2)).to.equal(price * 7000n / 10000n);
+    expect(await land.ownerOf(18001)).to.equal(buyer.address);
+    expect(await land.seasonOfLand(18001)).to.equal(2);
+    expect(await land.localLandId(18001)).to.equal(1);
+    expect(await land.totalMintedForSeason(1)).to.equal(1);
+    expect(await land.totalMintedForSeason(2)).to.equal(1);
+    expect(await land.landCountOfSeason(buyer.address, 1)).to.equal(1);
+    expect(await land.landCountOfSeason(buyer.address, 2)).to.equal(1);
   });
 
   it("refuses purchases when no season presale is open", async function () {
