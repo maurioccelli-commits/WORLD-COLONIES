@@ -26,6 +26,10 @@ describe("CombatEngine", function () {
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, ethers.parseEther("1"));
     await manager.setSeasonModule(1, await production.getAddress(), true, false);
 
+    const Allocation = await ethers.getContractFactory("ForceAllocationEngine");
+    const allocation = await Allocation.deploy(owner.address, await land.getAddress(), await manager.getAddress(), 1);
+    await manager.setSeasonModule(1, await allocation.getAddress(), false, true);
+
     const Random = await ethers.getContractFactory("MockRandomnessProvider");
     const random = await Random.deploy(owner.address);
 
@@ -35,6 +39,7 @@ describe("CombatEngine", function () {
       await manager.getAddress(),
       await production.getAddress(),
       await token.getAddress(),
+      await allocation.getAddress(),
       await random.getAddress(),
       1,
       1000,
@@ -43,8 +48,9 @@ describe("CombatEngine", function () {
       600
     );
     await manager.setSeasonModule(1, await combat.getAddress(), false, true);
+    await allocation.setCombatEngine(await combat.getAddress());
 
-    return { owner, attacker, defender, outsider, land, manager, token, production, random, combat, start };
+    return { owner, attacker, defender, outsider, land, manager, token, production, allocation, random, combat, start };
   }
 
   async function moveTo(timestamp) {
@@ -53,10 +59,11 @@ describe("CombatEngine", function () {
   }
 
   it("locks target production until randomness and transfers only the configured share on success", async function () {
-    const { attacker, defender, token, production, random, combat, start } = await fixture();
+    const { attacker, defender, token, production, allocation, random, combat, start } = await fixture();
     await moveTo(start + 7 * 24 * 60 * 60 + 3600);
     await production.connect(attacker).claimProduction([1]);
-    await combat.connect(attacker).attack(2);
+    await allocation.connect(attacker).assignAttack(ethers.parseEther("100"));
+    await combat.connect(attacker).attack(2, ethers.parseEther("10"));
 
     expect(await token.eligibleBalanceOf(defender.address)).to.be.closeTo(ethers.parseEther("169"), ethers.parseEther("0.01"));
     expect(await token.lockedEligibleOf(defender.address)).to.be.closeTo(ethers.parseEther("169"), ethers.parseEther("0.01"));
@@ -73,7 +80,7 @@ describe("CombatEngine", function () {
     const { attacker, defender, token, production, random, combat, start } = await fixture();
     await moveTo(start + 7 * 24 * 60 * 60 + 3600);
     await production.connect(attacker).claimProduction([1]);
-    await combat.connect(attacker).attack(2);
+    await combat.connect(attacker).attack(2, ethers.parseEther("10"));
     await random.fulfill(1, 9999);
 
     expect(await token.eligibleBalanceOf(attacker.address)).to.be.closeTo(ethers.parseEther("169"), ethers.parseEther("0.01"));
@@ -82,13 +89,14 @@ describe("CombatEngine", function () {
   });
 
   it("consumes attempts on request and enforces five per UTC-aligned six-hour window", async function () {
-    const { attacker, production, combat, start } = await fixture();
+    const { attacker, production, allocation, combat, start } = await fixture();
     await moveTo(start + 7 * 24 * 60 * 60 + 3600);
     await production.connect(attacker).claimProduction([1]);
+    await allocation.connect(attacker).assignAttack(ethers.parseEther("100"));
 
     // One target parcel can only be attacked once before its accrued production is settled.
     await combat.connect(attacker).attack(2);
-    await expect(combat.connect(attacker).attack(2))
+    await expect(combat.connect(attacker).attack(2, ethers.parseEther("10")))
       .to.be.revertedWithCustomError(combat, "NoPendingProduction");
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
   });
@@ -98,10 +106,10 @@ describe("CombatEngine", function () {
     await moveTo(start + 7 * 24 * 60 * 60 + 3600);
     await production.connect(attacker).claimProduction([1]);
     for (let landId = 2; landId <= 6; landId++) {
-      await combat.connect(attacker).attack(landId);
+      await combat.connect(attacker).attack(landId, ethers.parseEther("10"));
     }
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(5);
-    await expect(combat.connect(attacker).attack(7))
+    await expect(combat.connect(attacker).attack(7, ethers.parseEther("10")))
       .to.be.revertedWithCustomError(combat, "AttackLimitReached");
   });
 
@@ -120,7 +128,7 @@ describe("CombatEngine", function () {
   });
 
   it("cancels a late fulfillment after season end without changing the historical eligible balance", async function () {
-    const { attacker, defender, manager, token, production, random, combat, start } = await fixture();
+    const { attacker, defender, manager, token, production, allocation, random, combat, start } = await fixture();
     await moveTo(start + 7 * 24 * 60 * 60 + 3600);
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).attack(2);
