@@ -23,6 +23,7 @@ Juego Web3 competitivo por temporadas para World Chain. El diseño vigente conte
 
 - docs/GAME_DESIGN.md: resumen del diseño vigente.
 - docs/SEASONAL_GAMEPLAY_SPEC.md: reglas acordadas, parámetros pendientes y requisitos de integridad.
+- docs/PLAYER_RULES.md: reglas públicas resumidas para jugadores, incluida la elegibilidad de tokens transferidos.
 - docs/PRIZE_POOL_AND_RANKING.md: reparto de ventas, premios por posición, ranking y transparencia.
 - docs/TECHNICAL_ARCHITECTURE.md: arquitectura general de módulos y requisitos técnicos.
 - docs/ONCHAIN_CONTRACT_DESIGN.md: diseño detallado de contratos, flujos, seguridad e invariantes.
@@ -33,7 +34,7 @@ Juego Web3 competitivo por temporadas para World Chain. El diseño vigente conte
 
 **Hay una primera implementación modular del núcleo estacional en Solidity:** venta 70/20/10, NFT soulbound, temporadas y token independiente, producción horaria, combate asíncrono con bloqueo de botín, heap de ranking top-N y custodia/reclamo de premios.
 
-La implementación todavía no está lista para producción. No hay contratos estacionales desplegados ni auditados. El combate usa un proveedor mock solo en pruebas; no se ha confirmado un proveedor criptográfico real de aleatoriedad para World Chain. Siguen pendientes parámetros económicos, regla de desempate, financiación de premios de temporadas futuras, pruebas completas en CI, pruebas de estrés/gas, interfaz final y despliegue en World Chain Sepolia. No utilizar WLD real ni desplegar en Mainnet hasta cerrar esos puntos y realizar revisión independiente.
+La implementación todavía no está lista para producción. No hay contratos estacionales desplegados ni auditados. El combate usa un proveedor mock solo en pruebas; no se ha confirmado un proveedor criptográfico real de aleatoriedad para World Chain. La suite inicial de CI está verde: 36 archivos Solidity compilados, 39 pruebas unitarias aprobadas y validación sintáctica del cliente web aprobada. Siguen pendientes parámetros económicos, regla de desempate, financiación de premios de temporadas futuras, fuzzing, pruebas de estrés/gas, revisión visual/funcional del cliente y despliegue en World Chain Sepolia. No utilizar WLD real ni desplegar en Mainnet hasta cerrar esos puntos y realizar revisión independiente.
 
 El código recuperado de la rama histórica worldchain-colony-v1 implementaba otro modelo, con CLY común, edificios y recursos. Se conserva como material técnico reutilizable, pero no debe confundirse con el diseño vigente ni desplegarse como si implementara las reglas estacionales.
 
