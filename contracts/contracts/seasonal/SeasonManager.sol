@@ -54,7 +54,7 @@ contract SeasonManager is Ownable {
         string calldata tokenSymbol,
         uint64 startTime
     ) external onlyOwner returns (uint256 seasonId, address tokenAddress) {
-        if (startTime < block.timestamp) revert InvalidStartTime();
+        if (startTime <= block.timestamp) revert InvalidStartTime();
 
         if (seasonCount != 0) {
             Season storage previous = seasons[seasonCount];
