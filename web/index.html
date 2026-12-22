@@ -54,7 +54,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
       </div>
       <div class="action"><button id="buyBtn" disabled onclick="buyLand()">Comprar próxima parcela</button></div>
       <div id="saleNotice" class="notice warn" style="margin-top:12px">La venta requiere contratos desplegados y activados.</div>
-      <p class="small muted">Cada NFT es soulbound: queda vinculado permanentemente a la wallet compradora y no puede transferirse ni venderse.</p>
+      <p class="small muted">Cada NFT es soulbound: queda vinculado permanentemente a la wallet compradora y no puede transferirse ni venderse.</p><div class="notice" id="marketNotice" style="margin-top:10px">Mercado de temporada: pool Uniswap pendiente de creación.</div><a id="marketLink" class="pill hidden" href="#" target="_blank" rel="noopener noreferrer" style="margin-top:9px;text-decoration:none">Abrir mercado en Uniswap</a>
     </section>
   </div>
   <section class="panel" style="margin-top:12px">
@@ -248,6 +248,7 @@ async function refreshAll(){
   setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(eb,tokenDecimals));
   setText("landPrice",fmt(price,18)+" WLD");setText("landSupply",Number(landTotal).toLocaleString("es-AR")+" / "+Number(landMax).toLocaleString("es-AR"));
   setText("ownedCount",Number(landCount)+" parcelas");setText("prizePool",fmt(prizePool,18)+" WLD");
+  if(cfg.seasonTokenPoolUrl){$("marketLink").href=cfg.seasonTokenPoolUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
   if(production){const rate=await production.tokensPerLandPerHour();setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
   $("buyBtn").disabled=!saleStarted||isPaused||Number(landTotal)>=Number(landMax);
   if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
