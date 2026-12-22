@@ -3,6 +3,10 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
+interface IRankingScoreSink {
+    function updateScore(address account, uint256 newScore) external;
+}
+
 interface ISeasonClock {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId)
@@ -16,6 +20,7 @@ interface ISeasonClock {
 contract SeasonToken is ERC20 {
     uint256 public immutable seasonId;
     address public immutable seasonManager;
+    address public rankingEngine;
 
     mapping(address => bool) public minters;
     mapping(address => bool) public combatControllers;
@@ -40,6 +45,7 @@ contract SeasonToken is ERC20 {
     error InsufficientEligibleBalance();
     error InsufficientUnlockedEligibleBalance();
     error LockedTokens();
+    error RankingEngineAlreadyConfigured();
 
     event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
     event EligibleMint(address indexed account, uint256 amount);
@@ -47,6 +53,7 @@ contract SeasonToken is ERC20 {
     event EligibilityConsumed(address indexed account, uint256 amount, uint256 remaining);
     event EligibleLocked(address indexed account, uint256 amount, uint256 totalLocked);
     event EligibleUnlocked(address indexed account, uint256 amount, uint256 remainingLocked);
+    event RankingEngineConfigured(address indexed rankingEngine);
 
     constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
         ERC20(name_, symbol_)
@@ -69,6 +76,13 @@ contract SeasonToken is ERC20 {
         minters[module] = canMint;
         combatControllers[module] = canMoveEligible;
         emit ModuleConfigured(module, canMint, canMoveEligible);
+    }
+
+    function setRankingEngine(address rankingEngine_) external onlySeasonManager {
+        if (rankingEngine != address(0)) revert RankingEngineAlreadyConfigured();
+        if (rankingEngine_ == address(0)) revert ZeroAddress();
+        rankingEngine = rankingEngine_;
+        emit RankingEngineConfigured(rankingEngine_);
     }
 
     /// @notice Mints tokens during the active season.
@@ -196,6 +210,9 @@ contract SeasonToken is ERC20 {
 
     function _writeEligible(address account, uint256 nextBalance) internal {
         eligibleBalanceOf[account] = nextBalance;
+        if (rankingEngine != address(0)) {
+            IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
+        }
         Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
         uint64 now_ = uint64(block.timestamp);
         uint192 value_ = uint192(nextBalance);
