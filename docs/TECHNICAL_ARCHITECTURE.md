@@ -19,7 +19,7 @@ Este documento describe la arquitectura y el estado real de implementación del 
 3. **SeasonManager**: crea temporadas, registra token asociado, inicio, cierre y parámetros inmutables o versionados.
 4. **SeasonToken**: despliega un ERC-20 distinto por temporada. Además del saldo comercial, mantiene contabilidad de saldo elegible para competición.
 
-La duración inicial de cada temporada será de **15 días exactos (360 horas)**. El cierre se fija al crearla (`endTime = startTime + 360 hours`) y no puede modificarse. Las temporadas se programan secuencialmente, sin solapamiento.
+Cada temporada tiene una preventa de 72 horas (`saleOpenTime = startTime - 72 hours`) y una fase productiva de **14 días exactos (336 horas)** (`endTime = startTime + 336 hours`). Los primeros 7 días son de producción protegida; los últimos 7 días permiten combate sin detener producción. El cierre es inmutable. La preventa de la temporada siguiente puede solaparse con los últimos 3 días de la temporada activa.
 5. **ProductionEngine**: calcula la producción fija por parcela con checkpoints de tiempo y permite reclamar la producción acumulada con intervalo horario.
 6. **CombatEngine**: consume los intentos de ataque, calcula fuerza y defensa automáticas, resuelve éxito/fallo y liquida el robo en una sola operación.
 7. **EligibilityLedger** (integrado en SeasonToken o separado): registra elegibilidad de tokens obtenidos por producción y robo; no acredita compras de DEX ni transferencias externas.
@@ -98,7 +98,7 @@ La especificación de responsabilidades por contrato, flujos de compra, contabil
 
 ## Parámetros pendientes de balance
 
-- Tasas, inicio programado y parámetros de cada temporada; la duración inicial es fija en 15 días (360 horas).
+- Tasas, inicio programado y parámetros de cada temporada; la duración productiva es fija en 14 días (336 horas), precedida por 72 horas de preventa.
 - Precio de parcela, lotes y distribución de las 18.000 parcelas.
 - Producción por parcela, suministro y emisión total de cada token.
 - Intervalo exacto de retiro y límite de acumulación.
