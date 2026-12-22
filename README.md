@@ -1,44 +1,33 @@
 # WORLD COLONIES
 
-Juego Web3 independiente para World Chain. Este repositorio contiene el código migrado de la rama `worldchain-colony-v1` del repositorio histórico `maurioccelli-commits/imperio-galactico.`, sin copiar el backend ni los sistemas propios de Imperio Galáctico.
+Juego Web3 competitivo por temporadas para World Chain. El diseño vigente contempla un mundo limitado a 18.000 parcelas compradas con WLD real, producción de un token por temporada, ataques para robar producción acumulada, ranking por instantánea al cierre y premios para los mejores jugadores.
 
-## Primera versión recuperada
+## Diseño vigente
 
-- Tierras ERC-721 adquiridas con WLD.
-- Token de utilidad CLY con suministro máximo configurable.
-- Kit inicial único por billetera que posea tierra.
-- Cuatro edificios: solar, mina, granja y fábrica.
-- Inventario y producción liquidados on-chain.
-- Interfaz web responsive con conexión a billetera EVM.
-- Pruebas automatizadas de los flujos principales y workflow de CI.
+- Cada temporada tiene su propio token ERC-20.
+- Cada parcela produce una cantidad fija del token de temporada.
+- Los tokens de temporada pueden negociarse contra WLD en un pool de Uniswap.
+- Comprar tokens en el DEX no concede puntos ni ventajas competitivas.
+- El holding elegible se obtiene mediante producción y robos exitosos; vender tokens ganados reduce lo que el jugador conserva para el ranking.
+- La fuerza ofensiva y la defensa se calculan automáticamente a partir del holding elegible.
+- La defensa se reparte equitativamente entre las parcelas del jugador.
+- Cada jugador dispone de cinco ataques cada seis horas; los fallidos consumen intento.
+- El ranking se congela mediante una instantánea del saldo elegible en el segundo exacto de cierre.
+- Los premios y la liquidez del pool son fondos separados.
 
-## Estructura
+## Documentación funcional
 
-- `contracts/contracts/WorldColony.sol`: CLY, NFT de tierras y motor de colonia.
-- `contracts/contracts/MockWLD.sol`: WLD simulado, solo para pruebas.
-- `contracts/test/WorldColony.test.js`: pruebas automatizadas.
-- `contracts/scripts/deploy.js`: despliegue en World Chain Sepolia o mainnet.
-- `web/`: interfaz del jugador.
-- `docs/WORLDCHAIN_V1.md`: reglas de la versión recuperada.
+- docs/GAME_DESIGN.md: resumen del diseño vigente.
+- docs/SEASONAL_GAMEPLAY_SPEC.md: reglas acordadas, parámetros pendientes y requisitos de integridad.
+- docs/TECHNICAL_ARCHITECTURE.md: arquitectura de contratos y requisitos técnicos.
+- docs/PROJECT_STATUS.md: estado real de la implementación.
 
-## Compilar y probar
+## Estado de implementación
 
-Desde `contracts/`:
+**El juego estacional todavía no está implementado.** El código recuperado de la rama histórica worldchain-colony-v1 implementaba otro modelo, con CLY común, edificios y recursos. Se conserva como material técnico reutilizable, pero no debe confundirse con el diseño vigente ni desplegarse como si implementara las reglas estacionales.
 
-```bash
-npm install
-npm run compile
-npm test
-```
+No hay contratos del juego estacional desplegados ni auditados. El siguiente trabajo es cerrar los parámetros económicos y de combate, rediseñar los contratos y la interfaz, implementar y probar en World Chain Sepolia, y realizar una revisión de seguridad antes de mainnet.
 
-## Estado de despliegue y seguridad
+## Procedencia del código recuperado
 
-El código migrado está preparado para revisión y pruebas locales. La migración no demuestra que las pruebas se hayan vuelto a ejecutar en este repositorio, ni que existan contratos desplegados, verificados o auditados. El despliegue en World Chain Sepolia sigue pendiente de ejecución y comprobación.
-
-No uses WLD real ni despliegues en mainnet hasta verificar la dirección oficial del token WLD, ejecutar todas las pruebas, revisar la lógica económica y realizar una revisión de seguridad. En Sepolia se puede desplegar un token WLD simulado.
-
-## Procedencia
-
-Origen: repositorio `maurioccelli-commits/imperio-galactico.`, rama `worldchain-colony-v1`, commit `7d2cfb4b1559ae45bb53b87e084f290b1cc06593`.
-
-Solo se migraron archivos propios de World Colonies: contratos, pruebas, configuración de Hardhat, script de despliegue, documentación específica, interfaz web y workflow de CI. Se excluyeron el servidor, Prisma, economía, base de datos y archivos de Imperio Galáctico.
+El código histórico proviene del repositorio maurioccelli-commits/imperio-galactico., rama worldchain-colony-v1, commit 7d2cfb4b1559ae45bb53b87e084f290b1cc06593. Se migraron únicamente los archivos propios de WORLD COLONIES; no se mezclaron el backend ni los sistemas de Imperio Galáctico.
