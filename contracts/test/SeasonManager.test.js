@@ -7,7 +7,7 @@ describe("SeasonManager and SeasonToken", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    const start = now + 100;
+    const start = now + 4 * 24 * 60 * 60;
     const tx = await manager.createSeason("World Colonies Season 1", "WCS1", start);
     const receipt = await tx.wait();
     const event = receipt.logs.map(log => {
@@ -24,12 +24,12 @@ describe("SeasonManager and SeasonToken", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
-  it("creates a unique token and fixes a 15-day immutable season window", async function () {
+  it("creates a unique token and fixes a 14-day season after a 3-day presale", async function () {
     const { manager, token, start } = await deployFixture();
     const season = await manager.seasons(1);
     expect(season.token).to.equal(await token.getAddress());
     expect(season.startTime).to.equal(BigInt(start));
-    expect(season.endTime - season.startTime).to.equal(15n * 24n * 60n * 60n);
+    expect(season.endTime - season.startTime).to.equal(14n * 24n * 60n * 60n);
     expect(await manager.seasonState(1)).to.equal(1);
     expect(await manager.seasonCount()).to.equal(1);
   });
@@ -47,7 +47,7 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
   });
 
-  it("routes sale proceeds to the current season, then the next scheduled season", async function () {
+  it("opens each season sale only during its exact 72-hour presale", async function () {
     const [owner] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
@@ -56,13 +56,34 @@ describe("SeasonManager and SeasonToken", function () {
     const first = await manager.seasons(1);
     await manager.createSeason("Season 2", "S2", first.endTime);
 
-    expect(await manager.nextSeasonForSale()).to.equal(1);
-    await moveTo(Number(first.endTime));
-    expect(await manager.nextSeasonForSale()).to.equal(2);
-
-    const second = await manager.seasons(2);
-    await moveTo(Number(second.endTime));
     expect(await manager.nextSeasonForSale()).to.equal(0);
+    await moveTo(Number(first.startTime) - 3 * 24 * 60 * 60);
+    expect(await manager.nextSeasonForSale()).to.equal(1);
+    await moveTo(Number(first.startTime));
+    expect(await manager.nextSeasonForSale()).to.equal(0);
+    await moveTo(Number(first.endTime) - 3 * 24 * 60 * 60);
+    expect(await manager.nextSeasonForSale()).to.equal(2);
+    const second = await manager.seasons(2);
+    await moveTo(Number(second.startTime));
+    expect(await manager.nextSeasonForSale()).to.equal(0);
+  });
+
+  it("moves through scheduled, presale, protected production, combat and ended phases", async function () {
+    const { manager, start } = await deployFixture();
+    expect(await manager.seasonState(1)).to.equal(1);
+    await moveTo(start - 3 * 24 * 60 * 60);
+    expect(await manager.seasonState(1)).to.equal(2);
+    expect(await manager.nextSeasonForSale()).to.equal(1);
+    await moveTo(start);
+    expect(await manager.seasonState(1)).to.equal(3);
+    expect(await manager.isSeasonActive(1)).to.equal(true);
+    expect(await manager.isCombatActive(1)).to.equal(false);
+    await moveTo(start + 7 * 24 * 60 * 60);
+    expect(await manager.seasonState(1)).to.equal(4);
+    expect(await manager.isCombatActive(1)).to.equal(true);
+    await moveTo(start + 14 * 24 * 60 * 60);
+    expect(await manager.seasonState(1)).to.equal(5);
+    expect(await manager.isSeasonActive(1)).to.equal(false);
   });
 
   it("mints eligible tokens only through an authorized production module", async function () {
