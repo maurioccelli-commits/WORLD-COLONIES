@@ -262,3 +262,16 @@ La primera implementación contractual de ProductionEngine ya existe, pero todav
 - El permiso de minter del motor debe configurarse antes del inicio de temporada.
 
 La tasa numérica, el límite de acumulación y la economía total de emisión siguen pendientes. El ejemplo de pruebas usa una tasa ficticia y no constituye un parámetro aprobado del juego.
+
+
+## 16. Estado de la primera implementación de combate
+
+Existe una primera versión contractual, aún no desplegada ni auditada:
+
+- Cada ataque consume un intento de la wallet; máximo cinco por ventana UTC de seis horas en esta implementación provisional.
+- La producción pendiente de la parcela se liquida al defensor y queda bloqueada mientras se espera aleatoriedad.
+- El bloqueo impide transferir esos tokens, pero no reduce el saldo elegible histórico.
+- En éxito se mueve al atacante el porcentaje configurado; el resto se desbloquea.
+- En fallo, timeout o respuesta posterior al cierre, se desbloquea todo y no se modifica el ranking histórico.
+- La fórmula, límites de probabilidad, porcentaje robado y timeout son parámetros de despliegue provisionales; no deben considerarse aprobados hasta simularlos.
+- El proveedor mock solo se utiliza en tests. El combate no se puede habilitar en una red pública hasta verificar un proveedor criptográfico real y sus direcciones oficiales en World Chain.
