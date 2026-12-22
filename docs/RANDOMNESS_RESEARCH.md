@@ -1,64 +1,82 @@
 # Investigación de aleatoriedad verificable — World Chain
 
 **Última revisión:** 22 de diciembre de 2026  
-**Estado:** no hay proveedor VRF nativo confirmado para World Chain. No desplegar ni habilitar combate hasta validar una ruta completa de ida y vuelta.
+**Estado:** candidato directo encontrado: Witnet Randomness en World Chain. Pendiente de validación de contrato, fees y pruebas en Sepolia antes de habilitar combate.
 
 ## Resultado ejecutivo
 
-Las opciones nativas examinadas no muestran soporte confirmado para World Chain:
+La investigación anterior se actualiza: **Witnet sí incluye World Chain en su tabla oficial de redes compatibles con Verifiable Randomness**. La tabla oficial marca Worldchain con feeds PUSH, PULL, price feeds y aleatoriedad verificable. La documentación de Witnet describe el uso directo desde contratos EVM, sin puente a Ethereum.
 
-| Proveedor | Estado observado | Conclusión |
-|---|---|---|
-| Chainlink VRF v2.5 | La lista pública de redes y el administrador de suscripciones muestran Ethereum, Arbitrum, Base, BNB Chain, Polygon, Avalanche, Optimism y otras, pero no World Chain. | No se puede llamar VRF directamente desde World Chain. |
-| Pyth Entropy | La propuesta Q4 2026 de ajustes de fees describe 13 mainnets actualmente soportadas; World Chain no aparece en la lista. | No confirmado en World Chain. |
-| Supra dVRF | La lista de redes documentadas no incluye World Chain. | No confirmado en World Chain. |
-| API3 QRNG | La documentación histórica sigue disponible, pero reportes públicos de 2024 indicaron que API3 dejó de soportar el producto. No se debe tratar como servicio operativo. | Descartado hasta confirmación directa de API3. |
+- Redes soportadas: https://docs.witnet.io/smart-contracts/supported-chains
+- Uso de aleatoriedad: https://docs.witnet.io/intro/tutorials/randomness
+- Contrato WitnetRandomness: https://docs.witnet.io/smart-contracts/witnet-randomness-oracle/randomness-contract
+- API: https://docs.witnet.io/smart-contracts/witnet-randomness-oracle/api-reference
+- Ejemplos Solidity: https://docs.witnet.io/smart-contracts/witnet-randomness-oracle/code-examples
 
-Fuentes oficiales:
-- Chainlink VRF: https://docs.chain.link/vrf
-- Chainlink VRF v2.5 / supported networks: https://docs.chain.link/vrf/v2-5/supported-networks
-- Pyth Entropy: https://docs.pyth.network/entropy
-- Pyth Entropy fees y redes EVM: https://forum.pyth.network/t/q4-2026-pyth-entropy-protocol-fee-adjustments/2734
-- Supra dVRF: https://docs.supra.com/dvrf
-- Chainlink CCIP Explorer: https://ccip.chain.link/status
-- Anuncio de World Chain sobre CCIP: https://world.org/blog/announcements/world-chain-integrates-chainlink-enhanced-cross-chain-interoperability
+La aleatoriedad no la calcula el servidor del juego. Witnet selecciona aleatoriamente testigos de su red, estos realizan un esquema commit/reveal y agregan los resultados. La seguridad del resultado depende de que al menos un testigo aporte entropía impredecible que el resto no conozca al comprometerse.
 
-## Candidato técnico: Chainlink VRF en Ethereum + retorno mediante CCIP
+## Evidencia específica en World Chain
 
-World anunció una integración con Chainlink CCIP para transferencias cross-chain de WLD entre World Chain y Ethereum. Esto no demuestra por sí solo que exista una lane de mensajería arbitraria para contratos de aplicaciones ni que estén habilitadas ambas direcciones. La evidencia anterior de desarrollo confirma una ruta saliente World Chain Sepolia → Ethereum Sepolia; no confirma el retorno. La vista pública actual del directorio/Explorer no basta para certificar una ruta mainnet bidireccional.
+WorldScan muestra un contrato verificado llamado `RngWitnet` desplegado en World Chain:
 
-Esto abre una posible arquitectura:
-1. `CombatEngine` en World Chain crea un request único y bloquea el ataque.
-2. Un gateway envía por CCIP el identificador del request a un relay en Ethereum.
-3. El relay de Ethereum solicita aleatoriedad a Chainlink VRF v2.5.
-4. El callback de VRF entrega un número con prueba verificada por el coordinador de Chainlink.
-5. El relay envía el resultado a World Chain por CCIP.
-6. El receptor de World Chain valida el selector de cadena origen, el emisor autorizado, el requestId, que el request siga pendiente y que no haya sido atendido antes; luego llama al flujo de resolución del combate.
+- Consumer wrapper: `0x4A411d67CD47BFc41395946be069DEb97A171437`
+- El constructor verificado recibe como dirección `IWitnetRandomness` a `0xC0FFEE98AD1434aCbDB894BbB752e138c1006fAB`.
+- WorldScan muestra llamadas repetidas a `Start Draw` desde julio/agosto de 2026, con pagos pequeños en ETH, lo que demuestra actividad de un consumidor de Witnet en World Chain.
+- Página de evidencia: https://worldscan.org/address/0x4a411d67cd47bfc41395946be069deb97a171437
 
-**Bloqueador:** no están demostradas las dos rutas de mensajería arbitraria World Chain ↔ Ethereum Mainnet. La integración anunciada para transferencias de WLD tampoco sustituye la comprobación de la ruta de mensajes arbitrarios y sus callbacks.
+**Precaución:** el contrato `RngWitnet` es un consumidor de terceros, no el contrato que debemos integrar ni una auditoría de Witnet. La dirección `0xC0FFEE...` está obtenida del argumento de constructor verificado del consumidor; antes de fijarla en configuración de producción debemos leer su bytecode, ABI, implementación y `witnet()` en World Chain y pedir confirmación a Witnet. La página de direcciones multichain de randomness aún no lista explícitamente World Chain, aunque la matriz oficial de redes sí la marca como soportada.
 
-Antes de implementar este puente hay que confirmar en el CCIP Directory/Explorer:
-- lanes de mensajería arbitraria activas y operacionales en ambas direcciones (World Chain → Ethereum y Ethereum → World Chain);
-- direcciones oficiales de Router y chain selectors en ambas redes;
-- capacidad de ejecutar un callback en el receptor World Chain;
-- límites de gas y tamaño de mensaje;
-- estimación real de fees en ambas direcciones;
-- latencia observada, finality y comportamiento ante reintentos;
-- seguridad de origen, protección contra replay y manejo de mensajes duplicados.
+## Flujo propuesto para WORLD COLONIES
 
-## Reglas de seguridad si se aprueba el puente
+Usar la instancia oficial `WitnetRandomness` en World Chain directamente mediante la interfaz `IWitnetRandomness`:
 
-- Nunca aceptar números enviados por una wallet, servidor propio o EOA como resultado final.
-- No usar `block.timestamp`, `blockhash` ni `prevrandao` como sustituto de VRF.
-- Asociar cada request a un ID único e inmutable; una respuesta solo puede consumirse una vez.
-- Verificar estrictamente el chain selector y el contrato emisor del mensaje CCIP.
-- Mantener el ataque bloqueado hasta respuesta o expiración segura.
-- La expiración no debe permitir que un resultado tardío vuelva a resolver un ataque ya cancelado.
-- Diseñar una ruta de reintento/ejecución manual del mensaje CCIP sin permitir alterar el valor aleatorio.
-- Probar ataques de replay, callback duplicado, respuesta fuera de orden, timeout, fallo de destino y mensajes entregados después del cierre de temporada.
+1. `CombatEngine` valida el ataque, bloquea producción y fuerza, y llama al adaptador `WitnetRandomnessProvider`.
+2. El adaptador registra el bloque de la solicitud y ejecuta `randomize()` con la tarifa estimada dinámicamente mediante `estimateRandomizeFee(tx.gasprice)`.
+3. El proveedor Witnet selecciona testigos y produce una semilla después del bloque de solicitud. La documentación indica un tiempo normal de resolución aproximado de 5–10 minutos.
+4. Cualquier cuenta puede llamar al método permissionless `fulfillRandomness(requestId)` del adaptador. El adaptador verifica `isRandomized(requestBlock)`, deriva el resultado con `random(range, nonce, requestBlock)` y llama a `CombatEngine.fulfillRandomness`.
+5. El callback solo acepta al adaptador inmutable configurado en CombatEngine. Un request se consume una sola vez; una respuesta tardía no puede reabrir un ataque expirado.
 
-## Decisión actual
+La función `randomize()` admite solo una solicitud efectiva por bloque EVM. Si varios ataques se solicitan en el mismo bloque, Witnet puede compartir la semilla de ese bloque; el adaptador debe usar un nonce único por ataque para derivar resultados distintos. Esto está expresamente contemplado por `random(uint32 range, uint256 nonce, uint256 block)`.
 
-No seleccionar todavía un proveedor ni cambiar el adaptador `IRandomnessProvider`. La interfaz actual permite mantener el motor de combate desacoplado mientras se confirma una solución. El `MockRandomnessProvider` solo es válido para pruebas locales.
+## Costos y latencia
 
-**Estado de producción:** combate deshabilitado. No desplegar un proveedor casero ni habilitar combate con aleatoriedad del bloque.
+- Cada nueva solicitud requiere una tarifa pagada en la moneda nativa de World Chain.
+- `estimateRandomizeFee(tx.gasprice)` permite estimar el costo en el momento de la solicitud; no fijar una cifra estática.
+- Witnet documenta 5–10 minutos como tiempo típico de resolución. No es un SLA garantizado; debe probarse latencia real y diseñarse timeout/reintentos.
+- El adaptador puede financiarse previamente con fondos operativos de la temporada. El pagador final (tesorería o atacante) y un límite máximo por request son decisiones económicas pendientes.
+- No prometer aleatoriedad gratuita. La reutilización de una semilla ya solicitada por otro contrato solo es posible si cumple la condición temporal y de bloque del ataque, y no debe asumirse como mecanismo de financiación.
+
+## Reglas de seguridad obligatorias
+
+- Guardar el bloque EVM de cada request antes de llamar a `randomize()`.
+- Nunca usar un valor generado por el backend, una wallet o un EOA como resultado.
+- Consultar la aleatoriedad únicamente después de `isRandomized(requestBlock)`.
+- Derivar cada ataque con nonce único, por ejemplo `keccak256(abi.encode(address(this), requestId, attackId, consumer))`.
+- Considerar el detalle de una solicitud efectiva por bloque: requests del mismo bloque comparten la semilla base, aunque el nonce produzca secuencias distintas.
+- Permitir que cualquiera ejecute la entrega del resultado; el caller no debe poder elegirlo.
+- El adaptador debe validar consumer autorizado, request existente, request pendiente y callback único.
+- No permitir cambios en el estado del combate que alteren el resultado después de pedir aleatoriedad.
+- Mantener timeout, liberación de bloqueos y rechazo de callbacks tardíos.
+- Verificar en cadena la dirección oficial del contrato, bytecode, ABI, implementación y configuración de testigos.
+- Probar callbacks duplicados, requests simultáneos en el mismo bloque, fallos Witnet, timeout, gas insuficiente y cierre de temporada.
+
+## Alternativas evaluadas
+
+| Alternativa | Estado |
+|---|---|
+| Witnet Randomness | **Primera opción**: World Chain figura en la tabla oficial de redes con aleatoriedad verificable. |
+| Chainlink VRF v2.5 + CCIP | Reserva de investigación. Requiere demostrar mensajería arbitraria bidireccional World Chain ↔ Ethereum. |
+| drand/Gelato VRF | drand es criptográficamente verificable, pero no se confirmó un servicio Gelato VRF desplegado para World Chain. Un relayer propio sin verificación on-chain no es suficiente. |
+| Pyth Entropy / Supra dVRF | No se confirmó soporte directo de aleatoriedad para World Chain en las listas consultadas. |
+| block.timestamp / blockhash / prevrandao | Rechazados como fuente de combate de valor económico. |
+
+## Próximos pasos técnicos
+
+1. Verificar en World Chain Mainnet y Sepolia la instancia WitnetRandomness: código, dirección, `witnet()`, SLA de testigos y tarifa.
+2. Confirmar con Witnet que World Chain Mainnet y World Chain Sepolia tienen randomness activo y soporte operativo.
+3. Implementar un adaptador `WitnetRandomnessProvider` con pago desde saldo prefondado y entrega permissionless.
+4. Probar primero en Sepolia con requests reales; medir costo y latencia.
+5. Integrar el adaptador con CombatEngine, configurar timeout superior al percentil de latencia medido y probar callbacks tardíos.
+6. Solo entonces reconsiderar el bloqueo de despliegue de CombatEngine.
+
+**Estado de producción:** combate continúa deshabilitado hasta completar la verificación de contrato, pruebas reales en Sepolia y revisión de seguridad.
