@@ -46,6 +46,7 @@ contract CombatEngine is ReentrancyGuard {
         uint256 landId;
         uint256 escrowedAmount;
         uint64 requestedAt;
+        uint256 requestId;
         uint16 successChanceBps;
         bool pending;
     }
@@ -188,6 +189,7 @@ contract CombatEngine is ReentrancyGuard {
             landId: landId,
             escrowedAmount: settledAmount,
             requestedAt: uint64(block.timestamp),
+            requestId: 0,
             successChanceBps: uint16(chance),
             pending: true
         });
@@ -195,6 +197,7 @@ contract CombatEngine is ReentrancyGuard {
         uint256 requestId = randomnessProvider.requestRandomness(attackId);
         if (requestId == 0 || requestToAttack[requestId] != 0) revert InvalidConfiguration();
         requestToAttack[requestId] = attackId;
+        attacks[attackId].requestId = requestId;
 
         emit AttackRequested(
             attackId,
@@ -260,12 +263,7 @@ contract CombatEngine is ReentrancyGuard {
         if (block.timestamp < uint256(a.requestedAt) + randomnessTimeout) revert RandomnessTooEarly();
 
         a.pending = false;
-        for (uint256 requestId = 1; requestId < nextAttackId + 1; ++requestId) {
-            if (requestToAttack[requestId] == attackId) {
-                delete requestToAttack[requestId];
-                break;
-            }
-        }
+        delete requestToAttack[a.requestId];
         seasonToken.unlockEligible(a.defender, a.escrowedAmount);
         emit AttackExpired(attackId, a.escrowedAmount);
     }
