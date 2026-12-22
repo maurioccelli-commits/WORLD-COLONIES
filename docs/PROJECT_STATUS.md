@@ -23,20 +23,19 @@
 - `ForceAllocationEngine`: asignación de tokens elegibles a reserva ofensiva por wallet y defensa por parcela; mantiene reservas bloqueadas, evita comprometer la misma reserva dos veces y congela la defensa de una parcela durante un ataque pendiente.
 - Script de despliegue de Sepolia: fija nivel 1 en 1 token/hora, autoriza al motor de producción como burner y despliega/configura el módulo de asignación.
 
-## Validación pendiente
+## Validación
 
-Los cambios de niveles y producción se acaban de incorporar al PR. **No se debe conservar como vigente el resultado anterior de 36 contratos/44 pruebas**, porque corresponde a una revisión anterior a estos cambios. La nueva revisión debe compilar y ejecutar toda la suite antes de declarar pruebas aprobadas.
+- GitHub Actions completó con éxito la compilación Solidity, la suite unitaria, la validación JavaScript del cliente web y la validación de scripts de despliegue en la revisión `625d6b91`.
+- La revisión actual contiene además cambios de documentación; debe completarse su ejecución CI antes de integrar.
+- Los tests actuales incluyen niveles/mejoras, quema, asignación manual, reservas, locks, snapshots, expiración de ataques y producción fraccionada. Aún faltan fuzzing, invariantes amplias y pruebas de estrés.
 
 ## Pendientes principales
 
-1. Ejecutar CI completo y corregir cualquier fallo.
-2. Implementar módulo de asignación/retiro de ataque y defensa, reservas, locks y snapshots por combate.
-3. Actualizar `CombatEngine` para utilizar fuerza manual, en lugar de holding automático.
-4. Definir fórmula de probabilidad y porcentaje de botín.
-5. Resolver aleatoriedad verificable compatible con World Chain.
-6. Resolver el NFT/registro de parcelas por temporada: el NFT actual es global y su límite de 18.000 es histórico, lo que no permite reiniciar parcelas por temporada.
-7. Actualizar UI, ABI y pruebas de integración.
-8. Completar pruebas de invariantes, fuzzing, estrés con 18.000 parcelas/wallets, medición de gas y auditoría.
+1. Aprobar la curva definitiva de probabilidad, límites operativos de fuerza y porcentaje de botín.
+2. Resolver aleatoriedad verificable compatible con World Chain; no habilitar combate real sin ella.
+3. Resolver el NFT/registro de parcelas por temporada: el NFT actual es global y su límite de 18.000 es histórico, lo que no permite reiniciar parcelas por temporada.
+4. Completar invariantes, fuzzing, pruebas de estrés con 18.000 parcelas/wallets, medición de gas y auditoría.
+5. Completar el ciclo de despliegue de combate una vez validado el proveedor de aleatoriedad y confirmar parámetros económicos antes de activar venta.
 
 ## Arquitectura y seguridad
 
