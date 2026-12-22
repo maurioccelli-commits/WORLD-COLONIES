@@ -173,3 +173,6 @@ El desempate actual por dirección ascendente es un mecanismo técnico provision
 - [ ] Probar swaps y verificar que comprar tokens no acredita elegibilidad y vender consume primero saldo elegible.
 
 No hay despliegue oficial de Uniswap v3/v4 identificado en World Chain Sepolia en los listados consultados. No se ha creado ningún pool ni aportado liquidez.
+
+
+**Bloqueo de bootstrap de liquidez:** SeasonToken no realiza premint. El pool SeasonToken/WLD necesita tokens iniciales producidos y aportados por un proveedor de liquidez, o una decisión explícita sobre una asignación inicial no elegible. No se añadirá emisión especial ni se utilizarán fondos de las tres tesorerías sin aprobación.
