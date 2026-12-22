@@ -82,6 +82,14 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         return tokenAddress != address(0);
     }
 
+    function isSeasonReady(uint256 seasonId) external view returns (bool) {
+        (address tokenAddress,,) = seasonManager.seasons(seasonId);
+        return tokenAddress != address(0)
+            && rankingEngineOf[seasonId] != address(0)
+            && scheduleConfigured[seasonId]
+            && !seasonFinalized[seasonId];
+    }
+
     function setSaleAuthorization(address sale, bool authorized) external onlyOwner {
         if (sale == address(0)) revert ZeroAddress();
         authorizedSales[sale] = authorized;
