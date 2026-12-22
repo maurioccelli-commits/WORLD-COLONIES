@@ -135,10 +135,10 @@ Este modelo es una propuesta de balance para probar con simulaciones; **no está
 
 ### Variables
 
-- (H_a): holding elegible del atacante en su wallet al ejecutar el ataque.
-- (H_d): holding elegible del defensor en su wallet al ejecutar el ataque.
-- (N_d): cantidad de parcelas que posee el defensor.
-- (B): tokens acumulados y robables en la parcela objetivo.
+- `Ha`: holding elegible del atacante en su wallet al ejecutar el ataque.
+- `Hd`: holding elegible del defensor en su wallet al ejecutar el ataque.
+- `Nd`: cantidad de parcelas que posee el defensor.
+- `B`: tokens acumulados y robables en la parcela objetivo.
 
 Para este modelo, el holding es el saldo elegible que ya está en la wallet. La producción todavía pendiente dentro de las parcelas no aumenta fuerza ni defensa hasta ser retirada.
 
@@ -146,9 +146,7 @@ Para este modelo, el holding es el saldo elegible que ya está en la wallet. La 
 
 La escala de los ejemplos se expresa como:
 
-[
-A = H_a / 10
-]
+`A = Ha / 10`
 
 El resultado se interpreta como porcentaje: 100 tokens equivalen a 10%, 200 a 20% y 300 a 30%. Debe establecerse un límite máximo para que la fuerza no supere el 100%.
 
@@ -156,9 +154,7 @@ El resultado se interpreta como porcentaje: 100 tokens equivalen a 10%, 200 a 20
 
 La defensa total se distribuye automáticamente entre las parcelas:
 
-[
-D = (H_d / N_d) / 10
-]
+`D = (Hd / Nd) / 10`
 
 Ejemplo: el defensor tiene 1.000 tokens elegibles y 5 parcelas. Cada parcela recibe una defensa equivalente a 20% (200 tokens por parcela en la escala de referencia).
 
@@ -166,9 +162,7 @@ Ejemplo: el defensor tiene 1.000 tokens elegibles y 5 parcelas. Cada parcela rec
 
 Una primera fórmula sencilla para simular la relación entre ataque y defensa es:
 
-[
-P(éxito) = rac{A}{A + D}
-]
+`P(éxito) = 100 × A / (A + D)`
 
 A y D se expresan en la misma escala porcentual. Si A y D son iguales, el ataque tiene 50% de probabilidad. Si la defensa aumenta, la probabilidad disminuye; si la fuerza ofensiva aumenta, la probabilidad aumenta. Los casos límite, topes y posible probabilidad mínima/máxima deben calibrarse antes de fijar la fórmula.
 
@@ -176,11 +170,9 @@ A y D se expresan en la misma escala porcentual. Si A y D son iguales, el ataque
 
 Si el ataque tiene éxito:
 
-[
-R = lfloor B 	imes A / 100 floor
-]
+`R = floor(B × A / 100)`
 
-Si fracasa, (R=0). El contrato nunca puede robar más que el saldo disponible en la parcela.
+Si fracasa, `R = 0`. El contrato nunca puede robar más que el saldo disponible en la parcela.
 
 ### Ejemplo
 
