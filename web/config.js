@@ -2,6 +2,7 @@
 // Populate these addresses from the Sepolia deployment output. Never put private keys here.
 window.WORLD_COLONIES_CONFIG = {
   chainId: 4801,
+  rpcUrl: "https://worldchain-sepolia.g.alchemy.com/public",
   seasonId: 1,
   deploymentBlock: 0,
   contracts: {
