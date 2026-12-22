@@ -8,7 +8,7 @@ Ningún despliegue debe ejecutarse con WLD real hasta completar pruebas, paráme
 
 ## Requisitos
 
-- Node.js 20 o superior.
+- Node.js 22 o superior.
 - npm.
 - Acceso al repositorio y a World Chain Sepolia.
 - Una wallet de despliegue con ETH de testnet para gas.
