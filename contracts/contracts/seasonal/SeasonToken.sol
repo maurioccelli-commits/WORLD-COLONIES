@@ -73,7 +73,7 @@ contract SeasonToken is ERC20 {
         if (amount == 0) revert InvalidAmount();
 
         _mint(account, amount);
-        _changeEligible(account, int256(amount));
+        _increaseEligible(account, amount);
         emit EligibleMint(account, amount);
     }
 
@@ -90,8 +90,8 @@ contract SeasonToken is ERC20 {
         _transfer(from, to, amount);
         _movingEligible = false;
 
-        _changeEligible(from, -int256(amount));
-        _changeEligible(to, int256(amount));
+        _decreaseEligible(from, amount);
+        _increaseEligible(to, amount);
         emit EligibleMoved(from, to, amount);
     }
 
@@ -130,21 +130,24 @@ contract SeasonToken is ERC20 {
             uint256 eligible = eligibleBalanceOf[from];
             uint256 consumed = value < eligible ? value : eligible;
             if (consumed != 0) {
-                _changeEligible(from, -int256(consumed));
+                _decreaseEligible(from, consumed);
                 emit EligibilityConsumed(from, consumed, eligibleBalanceOf[from]);
             }
         }
     }
 
-    function _changeEligible(address account, int256 delta) internal {
-        uint256 nextBalance;
-        if (delta >= 0) {
-            nextBalance = eligibleBalanceOf[account] + uint256(delta);
-        } else {
-            nextBalance = eligibleBalanceOf[account] - uint256(-delta);
-        }
-
+    function _increaseEligible(address account, uint256 amount) internal {
+        uint256 nextBalance = eligibleBalanceOf[account] + amount;
         if (nextBalance > type(uint192).max) revert InvalidAmount();
+        _writeEligible(account, nextBalance);
+    }
+
+    function _decreaseEligible(address account, uint256 amount) internal {
+        uint256 nextBalance = eligibleBalanceOf[account] - amount;
+        _writeEligible(account, nextBalance);
+    }
+
+    function _writeEligible(address account, uint256 nextBalance) internal {
         eligibleBalanceOf[account] = nextBalance;
 
         Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
