@@ -62,8 +62,8 @@ async function main() {
 
   const price = ethers.parseUnits(process.env.LAND_PRICE_WLD || "10", 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
-  const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
-  if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
+  const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "345600");
+  if (seasonDelay < 259200n + 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3 days plus 1 hour, so the full presale can be configured.");
   const schedule = parsePrizeSchedule();
   const maxWinners = Number(process.env.MAX_WINNERS || schedule.length);
   if (!Number.isInteger(maxWinners) || maxWinners < 1 || maxWinners > schedule.length) {
@@ -136,7 +136,7 @@ async function main() {
     mockWldAddress,
     seasonId: seasonId.toString(),
     seasonStart: seasonStart.toString(),
-    seasonDurationSeconds: 15 * 24 * 60 * 60,
+    seasonDurationSeconds: 14 * 24 * 60 * 60,
     deploymentBlock,
     landNFT: await land.getAddress(),
     landSale: await sale.getAddress(),
