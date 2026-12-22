@@ -139,7 +139,8 @@ El desempate actual por dirección ascendente es un mecanismo técnico provision
 - [x] Añadir pruebas iniciales de reparto, depósitos, finalización, reclamo único y fondos no asignados.
 - [x] Ejecutar y verificar suite en CI (suite completa verde).
 - [ ] Aprobar tabla de porcentajes, desempate y regla de premios no reclamados.
-- [ ] Definir cómo se financiarán los pozos de temporadas futuras: la venta actual se asocia a una sola temporada.
+- [x] Enrutar automáticamente cada 70% de venta a la temporada actual o a la próxima programada mediante búsqueda binaria en SeasonManager.
+- [ ] Configurar RankingEngine y calendario de premios de cada temporada antes de que reciba ventas.
 
 
 ## Despliegue controlado
@@ -157,7 +158,7 @@ El desempate actual por dirección ascendente es un mecanismo técnico provision
 
 ## Validación CI de la implementación estacional
 
-- Run Contracts CI: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51147434169
+- Run Contracts CI: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51147532108
 - Run workflow histórico/compatibilidad: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51146597346
 - Resultado: compilación de 36 archivos Solidity, 40 pruebas unitarias aprobadas y validación sintáctica del JavaScript del cliente web aprobada.
 - Esto valida compilación y pruebas unitarias, pero no sustituye fuzzing, pruebas de estrés/gas, auditoría, despliegue Sepolia ni pruebas de integración con un proveedor real de aleatoriedad.
