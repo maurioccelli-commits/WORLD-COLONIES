@@ -50,6 +50,8 @@ Para la primera versión comercial, usar Uniswap v3 como integración inicial:
 
 Uniswap v4 queda como alternativa futura si se necesita una lógica específica mediante hooks. La elección de fee tier, rango de precio, capital inicial y política de gestión de liquidez no está fijada; debe definirse antes de crear el pool.
 
+**Bloqueo adicional de suministro inicial:** SeasonToken no tiene premint ni una función especial para crear tokens de liquidez no elegibles. Los tokens se acuñan por producción y se trasladan por robos autorizados. Por tanto, para inicializar un pool SeasonToken/WLD hace falta una fuente explícita de tokens ya producidos (por ejemplo, un proveedor de liquidez que posea parcelas y reclame producción) o una decisión distinta sobre una asignación inicial no elegible. No se añadirá un mint de liquidez oculto ni se usarán los fondos del pozo de premios, desarrollo o creador para resolverlo sin aprobación. Si se aportan tokens producidos al pool mediante transferencia normal, consumirán primero su elegibilidad y dejarán de puntuar.
+
 ## Limitación de testnet
 
 Los listados oficiales consultados publican direcciones para World Chain Mainnet, pero no un despliegue oficial de Uniswap v3/v4 en World Chain Sepolia (chain ID 4801). La suite actual valida el ERC-20 y la elegibilidad sin depender de un pool real. No se debe inventar una dirección ni apuntar el cliente a contratos de Ethereum Sepolia o Unichain Sepolia.
