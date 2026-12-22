@@ -23,10 +23,13 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 - Mundo de máximo 18.000 parcelas, no transferibles ni vendibles entre jugadores.
 - Compra de parcelas con WLD real; las parcelas son NFT soulbound permanentemente vinculados a la wallet compradora.
 - Un token ERC-20 distinto por temporada.
-- Producción fija por parcela, con tasa por definir.
+- Cada parcela tiene cinco niveles: nivel 1 produce 1 token/hora; cada nivel duplica la producción hasta nivel 5 (1, 2, 4, 8 y 16 tokens/hora).
+- Las mejoras cuestan 10, 20, 40 y 80 tokens respectivamente; el costo equivale a diez horas de producción al nivel actual. El pago se quema y no puede recuperarse.
+- Los tokens elegibles se asignan estratégicamente a ataque o defensa. 1 token asignado equivale a 1 punto porcentual de fuerza. El ataque se asigna a una reserva de la wallet y la defensa a parcelas individuales.
 - Retiro de producción por acumulación horaria.
-- Ataques con fuerza calculada automáticamente a partir del holding elegible del atacante.
-- Defensa calculada automáticamente a partir del holding elegible del defensor y distribuida equitativamente entre todas sus parcelas.
+- Ataque y defensa no se calculan automáticamente desde todo el holding: el jugador decide cuánto token elegible asigna a cada función. 1 token = 1% de fuerza.
+- La fuerza de ataque se reserva en la wallet y se compromete para cada intento; la defensa se asigna a cada parcela. Los tokens comprometidos quedan bloqueados mientras se resuelve el combate y luego se liberan, sin quemarse.
+- Mover tokens desde defensa a ataque aumenta la ofensiva pero reduce la protección de la parcela de la que se retiran.
 - Cinco ataques por jugador cada seis horas. Los ataques fallidos consumen intento; no se acumulan intentos no utilizados.
 - Los ataques exitosos transfieren al atacante tanto el token robado como su atribución competitiva; el defensor pierde esa misma cantidad elegible.
 - **Los tokens de temporada pueden transferirse libremente, pero una transferencia ERC-20 ordinaria consume primero el saldo elegible del emisor. El receptor recibe tokens no elegibles: la transferencia no transmite ni crea puntos para el ranking.**
