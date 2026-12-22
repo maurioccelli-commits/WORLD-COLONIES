@@ -61,10 +61,12 @@ La compra es atómica: cualquier fallo revierte pago, distribución y acuñació
 El ERC-20 es fungible y negociable; el saldo comercial no es puntuación.
 
 Cada token mantiene:
-- eligibleBalanceOf(wallet);
-- checkpoints históricos de saldo elegible;
+- `eligibleBalanceOf(wallet)`;
+- checkpoints históricos de saldo elegible por timestamp;
 - controladores autorizados para producción y robos;
-- bloqueo de operaciones competitivas al cierre.
+- bloqueo de nuevas emisiones elegibles y movimientos de elegibilidad al cierre.
+
+La implementación inicial usa checkpoints ordenados por `block.timestamp` y una consulta `eligibleBalanceAtTime(wallet, endTime)` que devuelve el último saldo cuyo timestamp sea estrictamente anterior al cierre. Así, una finalización ejecutada después puede consultar el saldo lógico al cierre aunque existan transferencias comerciales posteriores. Las transferencias ERC-20 normales siguen permitidas tras el cierre, pero no pueden alterar el checkpoint histórico anterior a `endTime`.
 
 Política anti-lavado recomendada: **consumo elegible primero**. En cualquier transferencia ERC-20 saliente, se reduce primero el saldo elegible del emisor hasta el mínimo entre importe transferido y elegibilidad disponible. Una transferencia entrante nunca acredita elegibilidad. Por tanto:
 - compras en Uniswap no aumentan elegibilidad;
