@@ -186,12 +186,12 @@ contract CombatEngine is ReentrancyGuard {
         (address settledOwner, uint256 settledAmount) = productionEngine.settleForCombat(landId);
         if (settledOwner != defender || settledAmount != pendingAmount) revert NoPendingProduction();
 
-        uint256 attackerPower = seasonToken.eligibleBalanceOf(msg.sender);
-        if (attackerPower == 0) revert AttackerNeedsLand();
-        uint256 defenderParcels = landNFT.landCountOf(defender);
-        uint256 defenderPowerPerParcel = seasonToken.eligibleBalanceOf(defender) / defenderParcels;
+        (address allocatedDefender, uint256 defenseSnapshot) =
+            forceAllocation.beginAttack(msg.sender, landId, attackTokens);
+        if (allocatedDefender != defender) revert InvalidTarget();
 
-        uint256 chance = Math.mulDiv(attackerPower, BPS, attackerPower + defenderPowerPerParcel);
+        // Each assigned token contributes one force point; this probability curve remains configurable.
+        uint256 chance = Math.mulDiv(attackTokens, BPS, attackTokens + defenseSnapshot);
         if (chance < minChanceBps) chance = minChanceBps;
         if (chance > maxChanceBps) chance = maxChanceBps;
 
