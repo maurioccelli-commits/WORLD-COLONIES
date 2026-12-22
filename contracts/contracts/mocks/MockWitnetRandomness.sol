@@ -54,3 +54,15 @@ contract MockRandomnessConsumer {
         lastRandomWord = randomWord;
     }
 }
+
+contract MockBatchRandomnessConsumer {
+    uint256 public firstRequestId;
+    uint256 public secondRequestId;
+
+    function requestTwice(address provider) external {
+        firstRequestId = ITestWitnetProvider(provider).requestRandomness(201);
+        secondRequestId = ITestWitnetProvider(provider).requestRandomness(202);
+    }
+
+    function fulfillRandomness(uint256, uint256) external {}
+}
