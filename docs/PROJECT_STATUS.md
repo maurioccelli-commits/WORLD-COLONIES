@@ -133,3 +133,15 @@ El desempate actual por dirección ascendente es un mecanismo técnico provision
 - [ ] Ejecutar y verificar suite en CI.
 - [ ] Aprobar tabla de porcentajes, desempate y regla de premios no reclamados.
 - [ ] Definir cómo se financiarán los pozos de temporadas futuras: la venta actual se asocia a una sola temporada.
+
+
+## Despliegue controlado
+
+- [x] Reemplazar el script heredado de despliegue CLY/edificios por un script del núcleo estacional.
+- [x] Bloquear chain ID 480 en el script de despliegue mientras no haya auditoría y proveedor verificable de aleatoriedad.
+- [x] Limitar el script actual a World Chain Sepolia (4801).
+- [x] Desplegar core modular, configurar temporada futura, ranking, PrizeVault, venta y ProductionEngine.
+- [x] No iniciar automáticamente la venta.
+- [x] Añadir runbook con variables, comandos y comprobaciones manuales.
+- [ ] Ejecutar el despliegue real de prueba en Sepolia tras completar la suite.
+- [ ] Verificar contratos y flujos con varias wallets.
