@@ -92,7 +92,6 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     }
 
     function withdrawAttack(uint256 amount) external nonReentrant {
-        _requireSeasonActive();
         if (amount == 0) revert InvalidAmount();
         uint256 available = attackAllocated[msg.sender] - attackCommitted[msg.sender];
         if (amount > available) revert InsufficientAttackReserve();
@@ -112,7 +111,6 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     }
 
     function withdrawDefense(uint256 landId, uint256 amount) external nonReentrant {
-        _requireSeasonActive();
         if (landNFT.ownerOf(landId) != msg.sender) revert OnlyLandOwner();
         if (landHasPendingAttack[landId]) revert PendingAttack();
         if (amount == 0 || amount > defenseAllocated[landId]) revert InvalidAmount();
