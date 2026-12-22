@@ -6,7 +6,7 @@ import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface ICombatLand {
     function ownerOf(uint256 tokenId) external view returns (address);
-    function landCountOf(address account) external view returns (uint256);
+    function landCountOfSeason(address account, uint256 seasonId) external view returns (uint256);
 }
 
 interface ICombatSeasonManager {
@@ -166,7 +166,7 @@ contract CombatEngine is ReentrancyGuard {
 
         address defender = landNFT.ownerOf(landId);
         if (defender == msg.sender) revert InvalidTarget();
-        if (landNFT.landCountOf(msg.sender) == 0) revert AttackerNeedsLand();
+        if (landNFT.landCountOfSeason(msg.sender, seasonId) == 0) revert AttackerNeedsLand();
 
         (, , uint64 seasonEnd) = seasonManager.seasons(seasonId);
         if (block.timestamp + randomnessTimeout >= seasonEnd) revert TooCloseToSeasonEnd();
