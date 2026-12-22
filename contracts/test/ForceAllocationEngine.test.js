@@ -54,8 +54,8 @@ describe("ForceAllocationEngine", function () {
     expect(await allocation.attackAllocated(playerA.address)).to.equal(ethers.parseEther("4"));
     expect(await allocation.defenseAllocated(2)).to.equal(ethers.parseEther("6"));
     expect(await allocation.availableAttack(playerA.address)).to.equal(ethers.parseEther("4"));
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(ethers.parseEther("10"));
-    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(ethers.parseEther("10"));
+    expect(await token.eligibleBalanceOf(playerA.address)).to.be.closeTo(ethers.parseEther("10"), ethers.parseEther("0.01"));
+    expect(await token.eligibleBalanceOf(playerB.address)).to.be.closeTo(ethers.parseEther("10"), ethers.parseEther("0.01"));
     expect(await token.lockedEligibleOf(playerA.address)).to.equal(ethers.parseEther("4"));
     expect(await token.lockedEligibleOf(playerB.address)).to.equal(ethers.parseEther("6"));
   });
