@@ -35,7 +35,7 @@ Por tanto, no es posible aumentar el ranking de una wallet reuniendo tokens gana
 
 - Cada jugador dispone de cinco intentos de ataque cada seis horas.
 - Los ataques fallidos consumen un intento; los intentos no utilizados no se acumulan.
-- No se puede atacar una parcela propia ni una parcela sin al menos una hora completa de producción pendiente.
+- No se puede atacar una parcela propia ni una parcela sin producción pendiente.
 - El jugador asigna manualmente tokens elegibles a una reserva ofensiva de wallet y a la defensa de cada parcela. Cada token asignado equivale a 1 punto porcentual de fuerza.
 - La regla documentada actualmente utiliza defensa por parcela y reserva ofensiva por wallet; la granularidad de defensa sigue pendiente de confirmación final.
 - La producción objetivo queda bloqueada mientras se espera la resolución. Los tokens bloqueados no se pueden transferir.
