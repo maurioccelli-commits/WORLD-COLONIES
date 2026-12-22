@@ -129,6 +129,14 @@ async function main() {
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
   await (await manager.setSeasonBurner(seasonId, await production.getAddress(), true)).wait();
 
+  const forceAllocation = await deployContract("ForceAllocationEngine", [
+    deployer.address,
+    await land.getAddress(),
+    await manager.getAddress(),
+    seasonId
+  ]);
+  await (await manager.setSeasonModule(seasonId, await forceAllocation.getAddress(), false, true)).wait();
+
   const addresses = {
     network: network.name,
     chainId,
@@ -144,6 +152,7 @@ async function main() {
     seasonManager: await manager.getAddress(),
     seasonToken: (await manager.seasons(seasonId)).token,
     productionEngine: await production.getAddress(),
+    forceAllocationEngine: await forceAllocation.getAddress(),
     rankingEngine: await ranking.getAddress(),
     prizeVault: await vault.getAddress(),
     combatEngine: null,
