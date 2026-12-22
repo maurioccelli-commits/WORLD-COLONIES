@@ -245,9 +245,8 @@ async function connectWallet(){
   combat=configured("combatEngine")?new ethers.Contract(addr("combatEngine"),COMBAT_ABI,signer):null;
   ranking=configured("rankingEngine")?new ethers.Contract(addr("rankingEngine"),RANK_ABI,signer):null;
   vault=configured("prizeVault")?new ethers.Contract(addr("prizeVault"),VAULT_ABI,signer):null;
-  season=await manager.seasons(seasonId);
-  token=new ethers.Contract(season.token,TOKEN_ABI,signer);
-  tokenDecimals=Number(await token.decimals());tokenSymbol=await token.symbol();
+  await loadSeasonOptions();
+  await loadSeasonToken();
   wld=new ethers.Contract(await sale.wld(),ERC20_ABI,signer);
   setText("tokenSymbol",tokenSymbol);
   notice("saleNotice","Conectado a contratos de la temporada "+seasonId+".","good");
@@ -287,7 +286,8 @@ async function refreshAll(){
   setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(eb,tokenDecimals));
   setText("landPrice",fmt(price,18)+" WLD");setText("landSupply",Number(landTotal).toLocaleString("es-AR")+" / "+Number(landMax).toLocaleString("es-AR"));
   setText("ownedCount",Number(landCount)+" parcelas");setText("prizePool",fmt(prizePool,18)+" WLD");
-  const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";\n  if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
+  const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";
+  if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
   if(production){const rate=await production.tokensPerLandPerHour();setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
   $("buyBtn").disabled=!saleStarted||isPaused||Number(landTotal)>=Number(landMax);
   if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
