@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface IProductionLand {
     function ownerOf(uint256 tokenId) external view returns (address);
@@ -47,6 +48,7 @@ contract ProductionEngine is ReentrancyGuard {
         uint256 indexed seasonId,
         uint256[] landIds,
         uint256 hoursProduced,
+        uint256 elapsedSeconds,
         uint256 tokensMinted
     );
 
@@ -73,24 +75,26 @@ contract ProductionEngine is ReentrancyGuard {
 
         uint256 totalTokens;
         uint256 totalHours;
+        uint256 totalElapsedSeconds;
         for (uint256 i; i < length; ++i) {
             uint256 landId = landIds[i];
             if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
-            (uint256 hoursProduced, uint256 amount) = _settleLand(landId, msg.sender);
+            (uint256 hoursProduced, uint256 elapsedSeconds, uint256 amount) = _settleLand(landId, msg.sender);
             totalHours += hoursProduced;
+            totalElapsedSeconds += elapsedSeconds;
             totalTokens += amount;
         }
 
         if (totalTokens == 0) revert NothingToClaim();
         seasonToken.mintEligibleForProduction(msg.sender, totalTokens);
-        emit ProductionClaimed(msg.sender, seasonId, landIds, totalHours, totalTokens);
+        emit ProductionClaimed(msg.sender, seasonId, landIds, totalHours, totalElapsedSeconds, totalTokens);
     }
 
     /// @notice Public settlement used by CombatEngine before locking a parcel's newly accrued production.
     /// @dev Anyone may trigger it, but the newly minted eligible tokens always go to the permanent land owner.
     function settleForCombat(uint256 landId) external nonReentrant returns (address landOwner, uint256 amount) {
         landOwner = landNFT.ownerOf(landId);
-        (, amount) = _settleLand(landId, landOwner);
+        (,, amount) = _settleLand(landId, landOwner);
         if (amount != 0) {
             seasonToken.mintEligibleForProduction(landOwner, amount);
             emit ProductionSettledForCombat(landOwner, landId, amount);
@@ -99,21 +103,33 @@ contract ProductionEngine is ReentrancyGuard {
 
     function _settleLand(uint256 landId, address landOwner)
         internal
-        returns (uint256 completeHours, uint256 amount)
+        returns (uint256 completeHours, uint256 elapsedSeconds, uint256 amount)
     {
         (, uint64 seasonStart, uint64 seasonEnd) = seasonManager.seasons(seasonId);
         uint256 from = landNFT.mintedAt(landId);
         if (from < seasonStart) from = seasonStart;
         if (lastClaimedAt[landId] > from) from = lastClaimedAt[landId];
         uint256 cutoff = block.timestamp < seasonEnd ? block.timestamp : seasonEnd;
-        if (cutoff <= from) return (0, 0);
+        if (cutoff <= from) return (0, 0, 0);
 
-        completeHours = (cutoff - from) / SECONDS_PER_HOUR;
-        if (completeHours == 0) return (0, 0);
-
-        lastClaimedAt[landId] = uint64(from + completeHours * SECONDS_PER_HOUR);
+        elapsedSeconds = cutoff - from;
+        completeHours = elapsedSeconds / SECONDS_PER_HOUR;
+        uint256 remainderSeconds = elapsedSeconds % SECONDS_PER_HOUR;
         amount = completeHours * tokensPerLandPerHour;
-        landOwner; // documents that settlement always credits the current soulbound owner.
+
+        if (cutoff == seasonEnd) {
+            // Settle the final fractional hour pro rata at season close.
+            if (remainderSeconds != 0) {
+                amount += Math.mulDiv(tokensPerLandPerHour, remainderSeconds, SECONDS_PER_HOUR);
+            }
+            lastClaimedAt[landId] = seasonEnd;
+        } else if (completeHours != 0) {
+            // During the season, only complete hours are claimable; remainder seconds roll forward.
+            lastClaimedAt[landId] = uint64(from + completeHours * SECONDS_PER_HOUR);
+        } else {
+            elapsedSeconds = 0;
+        }
+        landOwner; // documents that settlement always credits the permanent soulbound owner.
     }
 
     function pendingProduction(uint256 landId)
@@ -128,7 +144,14 @@ contract ProductionEngine is ReentrancyGuard {
         if (from < seasonStart) from = seasonStart;
         if (lastClaimedAt[landId] > from) from = lastClaimedAt[landId];
         uint256 cutoff = block.timestamp < seasonEnd ? block.timestamp : seasonEnd;
-        if (cutoff > from) completeHours = (cutoff - from) / SECONDS_PER_HOUR;
-        amount = completeHours * tokensPerLandPerHour;
+        if (cutoff > from) {
+            uint256 elapsedSeconds = cutoff - from;
+            completeHours = elapsedSeconds / SECONDS_PER_HOUR;
+            uint256 remainderSeconds = elapsedSeconds % SECONDS_PER_HOUR;
+            amount = completeHours * tokensPerLandPerHour;
+            if (cutoff == seasonEnd && remainderSeconds != 0) {
+                amount += Math.mulDiv(tokensPerLandPerHour, remainderSeconds, SECONDS_PER_HOUR);
+            }
+        }
     }
 }
