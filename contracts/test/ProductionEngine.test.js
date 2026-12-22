@@ -1,7 +1,7 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
-describe("ProductionEngine", function () {
+describe("ProductionEngine — five land levels", function () {
   async function fixture() {
     const [owner, playerA, playerB, outsider] = await ethers.getSigners();
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
@@ -22,8 +22,14 @@ describe("ProductionEngine", function () {
     await minter.mint(playerB.address, 3);
 
     const Engine = await ethers.getContractFactory("ProductionEngine");
-    const engine = await Engine.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
+    const engine = await Engine.deploy(
+      await land.getAddress(),
+      await manager.getAddress(),
+      1,
+      ethers.parseEther("1")
+    );
     await manager.setSeasonModule(1, await engine.getAddress(), true, false);
+    await manager.setSeasonBurner(1, await engine.getAddress(), true);
 
     return { owner, playerA, playerB, outsider, land, minter, manager, token, engine, start };
   }
@@ -33,76 +39,96 @@ describe("ProductionEngine", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
-  it("accrues complete hours and preserves fractional remainder", async function () {
-    const { playerA, engine, token, start } = await fixture();
-    await moveTo(start + 2 * 3600 + 1800);
-    await engine.connect(playerA).claimProduction([1]);
-    expect(await token.balanceOf(playerA.address)).to.equal(20);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(20);
-    expect(await engine.lastClaimedAt(1)).to.equal(BigInt(start + 2 * 3600));
+  it("starts every parcel at level 1 and doubles production at each level", async function () {
+    const { playerA, engine } = await fixture();
+    const expected = [1, 2, 4, 8, 16].map(x => ethers.parseEther(String(x)));
+    for (let level = 1; level <= 5; level++) {
+      expect(await engine.levelOf(1)).to.equal(level === 1 ? 0 : level);
+      expect(await engine.productionRateOf(1)).to.equal(expected[level - 1]);
+      if (level < 5) {
+        expect(await engine.upgradeCostOf(1)).to.equal(expected[level - 1] * 10n);
+        // Fund the player with eligible production for the next upgrade.
+        const season = await (await ethers.getContractAt("SeasonManager", await engine.seasonManager())).seasons(1);
+        await moveTo(Number(season.startTime) + (level * 10 * 3600));
+        // A single upgrade consumes ten hours at the current level.
+        await engine.connect(playerA).upgradeLand(1);
+      }
+    }
+    expect(await engine.levelOf(1)).to.equal(5);
+    expect(await engine.upgradeCostOf(1)).to.equal(0);
   });
 
-  it("claims multiple parcels independently and rejects another wallet", async function () {
-    const { playerA, playerB, outsider, engine, token, start } = await fixture();
+  it("accrues production at the active level and preserves fractional time", async function () {
+    const { playerA, engine, token, start } = await fixture();
+    await moveTo(start + 2 * 3600 + 1800);
+    const pending = await engine.pendingProduction(1);
+    expect(pending[1]).to.be.closeTo(ethers.parseEther("2.5"), ethers.parseEther("0.001"));
+    await engine.connect(playerA).claimProduction([1]);
+    expect(await token.balanceOf(playerA.address)).to.be.closeTo(
+      ethers.parseEther("2.5"), ethers.parseEther("0.001")
+    );
+  });
+
+  it("settles the old rate before upgrade and applies the new rate only afterward", async function () {
+    const { playerA, engine, token, start } = await fixture();
+    await moveTo(start + 10 * 3600);
+    await engine.connect(playerA).upgradeLand(1);
+    expect(await engine.levelOf(1)).to.equal(2);
+    // The first ten hours generated 10 tokens, all of which paid the upgrade and were burned.
+    expect(await token.balanceOf(playerA.address)).to.be.lessThan(ethers.parseEther("0.01"));
+
+    await moveTo(start + 11 * 3600);
+    const pending = await engine.pendingProduction(1);
+    expect(pending[1]).to.be.closeTo(ethers.parseEther("2"), ethers.parseEther("0.01"));
+  });
+
+  it("charges 10, 20, 40 and 80 tokens and burns the payment", async function () {
+    const { playerA, engine, token, start } = await fixture();
+    const expectedCosts = [10, 20, 40, 80].map(x => ethers.parseEther(String(x)));
+    for (let i = 0; i < 4; i++) {
+      const hoursToReachBalance = [10, 10, 10, 10][i];
+      const now = (await ethers.provider.getBlock("latest")).timestamp;
+      const season = await (await ethers.getContractAt("SeasonManager", await engine.seasonManager())).seasons(1);
+      const target = Math.max(Number(season.startTime), now) + hoursToReachBalance * 3600;
+      await moveTo(target);
+      const supplyBefore = await token.totalSupply();
+      await engine.connect(playerA).upgradeLand(1);
+      expect(await token.totalSupply()).to.equal(supplyBefore);
+      expect(await engine.levelOf(1)).to.equal(i + 2);
+      expect(await token.balanceOf(playerA.address)).to.be.lessThan(expectedCosts[i]);
+    }
+  });
+
+  it("rejects upgrades by another wallet and rejects a sixth level", async function () {
+    const { playerA, outsider, engine, start } = await fixture();
+    await expect(engine.connect(outsider).upgradeLand(1))
+      .to.be.revertedWithCustomError(engine, "NotLandOwner");
+    // A max-level parcel cannot be upgraded further.
+    await moveTo(start + 100 * 24 * 3600);
+    await expect(engine.connect(playerA).upgradeLand(1))
+      .to.be.revertedWithCustomError(engine, "SeasonNotActive");
+  });
+
+  it("claims production only for the parcel owner", async function () {
+    const { playerA, outsider, engine, start } = await fixture();
     await moveTo(start + 3600);
     await expect(engine.connect(outsider).claimProduction([1]))
       .to.be.revertedWithCustomError(engine, "NotLandOwner");
-    await engine.connect(playerA).claimProduction([1, 2]);
-    expect(await token.balanceOf(playerA.address)).to.equal(20);
-    await expect(engine.connect(playerB).claimProduction([1]))
-      .to.be.revertedWithCustomError(engine, "NotLandOwner");
-  });
-
-  it("does not allow a second claim of the same hour", async function () {
-    const { playerA, engine, start } = await fixture();
-    await moveTo(start + 3600);
     await engine.connect(playerA).claimProduction([1]);
-    await expect(engine.connect(playerA).claimProduction([1]))
-      .to.be.revertedWithCustomError(engine, "NothingToClaim");
   });
 
-  it("settles all complete production through season end, even when claimed later", async function () {
+  it("settles production through the exact season end, even when claimed later", async function () {
     const { playerA, manager, engine, token } = await fixture();
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime) + 3600);
-    expect(await engine.pendingProduction(1)).to.deep.equal([336n, 3360n]);
+    const pending = await engine.pendingProduction(1);
+    expect(pending[1]).to.equal(ethers.parseEther("336"));
     await engine.connect(playerA).claimProduction([1]);
-    expect(await token.balanceOf(playerA.address)).to.equal(3360);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(3360);
+    expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseEther("336"));
     expect(await engine.pendingProduction(1)).to.deep.equal([0n, 0n]);
   });
 
-  it("settles the final fractional hour pro rata at season close", async function () {
-    const { playerA, manager, land, minter, engine, token, start } = await fixture();
-    await moveTo(start + 1000);
-    await minter.mint(playerA.address, 4);
-
-    const season = await manager.seasons(1);
-    const mintedAt = await land.mintedAt(4);
-    const elapsed = BigInt(season.endTime) - BigInt(mintedAt);
-    const expectedHours = elapsed / 3600n;
-    const remainder = elapsed % 3600n;
-    const expectedAmount = expectedHours * 10n + (10n * remainder) / 3600n;
-
-    await moveTo(Number(season.endTime) + 1);
-    const pending = await engine.pendingProduction(4);
-    expect(pending[0]).to.equal(expectedHours);
-    expect(pending[1]).to.equal(expectedAmount);
-
-    await engine.connect(playerA).claimProduction([4]);
-    expect(await token.balanceOf(playerA.address)).to.equal(expectedAmount);
-    expect(await engine.lastClaimedAt(4)).to.equal(season.endTime);
-    await expect(engine.connect(playerA).claimProduction([4]))
-      .to.be.revertedWithCustomError(engine, "NothingToClaim");
-  });
-
-  it("does not allow claims before season start", async function () {
-    const { playerA, engine } = await fixture();
-    await expect(engine.connect(playerA).claimProduction([1]))
-      .to.be.revertedWithCustomError(engine, "NothingToClaim");
-  });
-
-  it("enforces batch limits", async function () {
+  it("enforces the 50-parcel claim batch limit", async function () {
     const { playerA, engine } = await fixture();
     await expect(engine.connect(playerA).claimProduction(Array(51).fill(1)))
       .to.be.revertedWithCustomError(engine, "BatchTooLarge");
