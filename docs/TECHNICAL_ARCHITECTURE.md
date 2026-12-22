@@ -1,6 +1,6 @@
 # Arquitectura técnica propuesta — WORLD COLONIES
 
-Este documento describe la arquitectura objetivo para el juego estacional. Es una especificación de diseño, no evidencia de que los contratos estén implementados o desplegados. La versión de edificios, recursos y CLY común recuperada del repositorio histórico no satisface el nuevo diseño.
+Este documento describe la arquitectura y el estado real de implementación del juego estacional. Los contratos implementados aún no están desplegados ni auditados. La versión de edificios, recursos y CLY común recuperada del repositorio histórico no satisface el nuevo diseño.
 
 ## Red y herramientas
 
@@ -14,7 +14,7 @@ Este documento describe la arquitectura objetivo para el juego estacional. Es un
 
 ## Módulos on-chain propuestos
 
-1. **LandNFT**: representa las 18.000 parcelas como activos únicos; mantiene titularidad y transferencias.
+1. **LandNFT**: representa hasta 18.000 parcelas como NFT soulbound; registra la wallet propietaria y el timestamp de acuñación. No permite transferencias, aprobaciones ni burn.
 2. **LandSale**: vende parcelas contra WLD real, controla inventario y registra pagos. El precio y calendario de venta son parámetros pendientes.
 3. **SeasonManager**: crea temporadas, registra token asociado, inicio, cierre y parámetros inmutables o versionados.
 4. **SeasonToken**: despliega un ERC-20 distinto por temporada. Además del saldo comercial, mantiene contabilidad de saldo elegible para competición.
@@ -34,10 +34,10 @@ La separación final debe reducir privilegios administrativos, evitar acoplamien
 El ERC-20 de cada temporada será fungible y negociable. El ranking no puede utilizar su balance bruto como puntuación porque ese balance puede incluir tokens comprados en Uniswap.
 
 El contrato debe mantener un saldo elegible por wallet:
-- La producción reclamada acredita saldo elegible.
+- La producción reclamada acredita saldo elegible. SeasonToken.mintEligibleForProduction permite liquidar después del cierre solo a un módulo minter autorizado; ProductionEngine limita el cálculo a endTime.
 - Un robo exitoso mueve la misma cantidad elegible del defensor al atacante.
 - Las compras desde Uniswap y transferencias entrantes no acreditan elegibilidad.
-- Las salidas de tokens de una wallet reducen la elegibilidad que esa wallet conserva. La regla contable exacta para saldos mezclados (consumo proporcional o elegible primero) debe fijarse antes de implementar; debe ser determinista, resistente a lavado y coherente con la fungibilidad ERC-20.
+- Las salidas ordinarias consumen primero el saldo elegible del emisor; el receptor recibe tokens no elegibles. La única excepción es el movimiento interno autorizado por el módulo de combate tras un robo válido.
 - La instantánea utiliza saldo elegible conservado en la wallet al cierre, no el total comercial.
 
 Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldos para impedir que una unidad no elegible se convierta en elegible o que una unidad elegible se contabilice dos veces.
@@ -47,9 +47,12 @@ Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldo
 - Cada parcela produce una tasa fija del token de su temporada.
 - La producción se calcula mediante timestamps de bloque y checkpoints; no requiere una transacción por segundo.
 - El jugador puede retirar la producción acumulada cuando se cumpla la regla horaria.
-- La producción pendiente debe liquidarse antes de transferir la parcela o cambiar parámetros que afecten a su tasa.
-- Al cierre de temporada, la producción debe liquidarse o cerrarse de forma determinista hasta el timestamp exacto de fin.
-- La tasa, capacidad acumulable y tratamiento de fracciones siguen pendientes.
+- Las parcelas son soulbound: su titular no cambia y no existe liquidación por transferencia.
+- El NFT registra mintedAt; la producción comienza en el mayor valor entre mintedAt y seasonStart.
+- ProductionEngine acumula horas completas y conserva los segundos restantes para el siguiente reclamo.
+- La producción se limita a seasonEnd. Un reclamo posterior al cierre puede liquidar las horas completas acumuladas hasta ese límite, sin producir tiempo adicional.
+- Cada reclamo permite hasta 50 parcelas del mismo propietario; el contrato verifica ownerOf de cada una.
+- La tasa se fija al desplegar el motor y se expresa en unidades mínimas del token por parcela/hora. La tasa concreta sigue pendiente de balance económico.
 
 ## Combate
 
@@ -119,3 +122,18 @@ La especificación de responsabilidades por contrato, flujos de compra, contabil
 - Pruebas de estrés con 18.000 parcelas y múltiples wallets.
 - Despliegue de prueba en World Chain Sepolia, verificación de contratos y revisión independiente antes de mainnet.
 - No usar WLD real ni desplegar en mainnet antes de completar implementación, pruebas económicas y auditoría.
+
+
+## Estado de implementación: ProductionEngine
+
+La primera versión de ProductionEngine.sol está implementada junto con el timestamp de acuñación en SeasonalLandNFT y la liquidación post-cierre en SeasonToken.
+
+- Una parcela empieza a producir en max(mintedAt, seasonStart).
+- Se contabilizan únicamente horas completas; el remanente de segundos no se pierde.
+- La tasa es inmutable por instancia del motor y se expresa en unidades mínimas del ERC-20.
+- El propietario debe reclamar sus propias parcelas; los reclamos por lotes están limitados a 50 IDs.
+- El cálculo se corta en endTime; reclamar después no añade producción posterior.
+- La liquidación posterior al cierre requiere que el motor esté autorizado como minter. Ese permiso debe configurarse antes del inicio y no concederse a módulos no revisados.
+- No hay capacidad acumulable máxima todavía. La tasa concreta y el suministro esperado deben definirse mediante simulación económica antes del despliegue.
+
+La implementación inicial tiene pruebas unitarias escritas, pero su ejecución en CI todavía debe verificarse. No debe considerarse auditada ni lista para mainnet.
