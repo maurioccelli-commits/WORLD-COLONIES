@@ -53,6 +53,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     error InvalidSchedule();
     error OnlyRankingEngine();
     error SeasonNotEnded();
+    error SeasonAlreadyEnded();
     error RankingNotConfigured();
     error TooManyWinners();
     error SeasonAlreadyFinalized();
@@ -121,6 +122,8 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         if (amount == 0) revert InvalidAmount();
         (address tokenAddress,,) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
+        (,, uint64 endTime) = seasonManager.seasons(seasonId);
+        if (block.timestamp >= endTime || seasonFinalized[seasonId]) revert SeasonAlreadyEnded();
         if (wld.balanceOf(address(this)) < totalAccounted + amount) {
             revert InsufficientUnaccountedBalance();
         }
