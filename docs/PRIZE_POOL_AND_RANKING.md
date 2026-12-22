@@ -1,6 +1,6 @@
 # Economía de parcelas, pozo de premios y ranking — WORLD COLONIES
 
-**Estado:** el reparto de ventas 70/20/10 es el criterio acordado del diseño. La tabla top 20, empates, premios no reclamados y financiación de temporadas futuras siguen pendientes. Los contratos iniciales existen, pero no están desplegados ni auditados.
+**Estado:** el reparto de ventas 70/20/10 es el criterio acordado del diseño. La tabla top 20, empates y premios no reclamados siguen pendientes. La venta enruta el 70% a la temporada actual o próxima mientras queden parcelas; el fondo de premios de temporadas posteriores al agotamiento de las 18.000 parcelas todavía requiere una fuente de financiación aprobada. Los contratos iniciales existen, pero no están desplegados ni auditados.
 
 ## 1. Origen de los fondos
 
@@ -144,7 +144,7 @@ Ningún porcentaje debe modificarse una vez iniciada la venta de una temporada. 
 ## 9. Estado contractual inicial
 
 - `SeasonalLandSale` distribuye cada compra 70/20/10 en una sola transacción y registra el 70% en `PrizeVault`.
-- La venta consulta SeasonManager en cada compra y enruta el 70% a la temporada actual o a la próxima temporada programada. Si no existe una temporada con PrizeVault listo, la compra se revierte antes de cobrar.
+- La venta consulta SeasonManager en cada compra y enruta el 70% a la temporada actual o a la próxima temporada programada. Si no existe una temporada con PrizeVault listo, la compra se revierte antes de cobrar. Esta ruta solo genera fondos mientras queden parcelas del inventario inicial por vender; las temporadas posteriores al sellout necesitan una fuente adicional de premios aún no definida.
 - `PrizeVault` conserva WLD, configura un ranking y una tabla de porcentajes por temporada, fija los importes tras el cierre y permite un único reclamo por ganador.
 - No hay función administrativa para retirar el pozo. Las posiciones vacantes y montos no asignados permanecen en el contrato.
 
