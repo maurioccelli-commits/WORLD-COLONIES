@@ -162,7 +162,7 @@ const cfg=window.WORLD_COLONIES_CONFIG||{};
 const zero="0x0000000000000000000000000000000000000000";
 const $=id=>document.getElementById(id);
 const MANAGER_ABI=["function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)","function seasonState(uint256) view returns(uint8)","function nextSeasonForSale() view returns(uint256)"];
-const LAND_ABI=["function MAX_LANDS() view returns(uint256)","function totalMinted() view returns(uint256)","function totalMintedForSeason(uint256) view returns(uint256)","function ownerOf(uint256) view returns(address)","function mintedAt(uint256) view returns(uint64)","function landCountOf(address) view returns(uint256)","function landCountOfSeason(address,uint256) view returns(uint256)","function seasonOfLand(uint256) view returns(uint256)","function localLandId(uint256) view returns(uint256)","event LandMinted(uint256 indexed landId,address indexed owner,uint256 indexed seasonId,uint64 mintedTimestamp)"];
+const LAND_ABI=["function MAX_LANDS() view returns(uint256)","function totalMinted() view returns(uint256)","function totalMintedForSeason(uint256) view returns(uint256)","function ownerOf(uint256) view returns(address)","function mintedAt(uint256) view returns(uint64)","function landCountOf(address) view returns(uint256)","function landCountOfSeason(address,uint256) view returns(uint256)","function seasonOfLand(uint256) view returns(uint256)","function localLandId(uint256) view returns(uint256)","function tokenIdForSeason(uint256,uint256) view returns(uint256)","event LandMinted(uint256 indexed landId,address indexed owner,uint256 indexed seasonId,uint64 mintedTimestamp)"];
 const SALE_ABI=["function wld() view returns(address)","function landPrice() view returns(uint256)","function saleStarted() view returns(bool)","function paused() view returns(bool)","function buyLand()"];
 const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function lockedEligibleOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
 const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function levelOf(uint256) view returns(uint8)","function productionRateOf(uint256) view returns(uint256)","function upgradeCostOf(uint256) view returns(uint256)","function upgradeLand(uint256) returns(uint8)","function claimProduction(uint256[])"];
@@ -422,11 +422,11 @@ async function withdrawAttackTokens(){
 async function attackLand(){
  try{
   if(!combat)throw Error("El combate no está habilitado.");
-  const id=Number($("targetLand").value);if(!Number.isInteger(id)||id<=0)throw Error("Ingresá un ID de parcela válido.");
+  const id=Number($("targetLand").value);if(!Number.isInteger(id)||id<=0||id>18000)throw Error("Ingresá un ID local de parcela válido (1–18.000).");
   const raw=$("attackCommitAmount").value;if(!raw||Number(raw)<=0)throw Error("Ingresá la fuerza ofensiva para este ataque.");
   const amount=ethers.parseUnits(raw,tokenDecimals);
   if(!allocation||amount>await allocation.availableAttack(wallet))throw Error("La reserva ofensiva disponible no alcanza.");
-  log("Solicitando ataque a parcela #"+id+"…");const tx=await combat.attack(id,amount);await tx.wait();log("Ataque solicitado con "+raw+" tokens de fuerza. La resolución llegará cuando responda la aleatoriedad.");await refreshAll();
+  const tokenId=await land.tokenIdForSeason(seasonId,id);log("Solicitando ataque a parcela #"+id+"…");const tx=await combat.attack(tokenId,amount);await tx.wait();log("Ataque solicitado a la parcela #"+id+" con "+raw+" tokens de fuerza. La resolución llegará cuando responda la aleatoriedad.");await refreshAll();
  }catch(e){log(e.shortMessage||e.message||"Ataque rechazado.");}
 }
 
