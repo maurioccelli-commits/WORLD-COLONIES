@@ -38,11 +38,11 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] SeasonManager inicial: temporadas de 15 días, token individual, inicio/cierre inmutables y programación sin solapamientos.
 - [x] SeasonToken inicial: ERC-20 por temporada, saldo elegible separado, consumo elegible primero y transferencia de elegibilidad reservada al módulo de combate. Incluye liquidación autorizada de producción acumulada hasta el cierre.
 - [x] Pruebas unitarias escritas para ventanas temporales, permisos, producción elegible, consumo de elegibilidad, robos sin mint y consulta histórica al cierre.
-- [ ] Ejecutar y verificar GitHub Actions para SeasonManager, SeasonToken, NFT soulbound, ProductionEngine y CombatEngine.
+- [ ] Ejecutar y verificar GitHub Actions para SeasonManager, SeasonToken, NFT soulbound, ProductionEngine, CombatEngine y RankingEngine.
 - [x] Primera versión de ProductionEngine: acumulación horaria, propiedad soulbound, lotes de hasta 50 parcelas y liquidación limitada al cierre.
-- [x] Primera versión de CombatEngine: solicitudes asíncronas, 5 intentos por wallet/ventana UTC de 6h, bloqueo de producción, resolución, timeout y cancelación post-cierre; usa mock solo en pruebas.\n- [ ] Integrar un proveedor criptográfico real de aleatoriedad compatible con World Chain.\n- [ ] Completar RankingEngine y PrizeVault.
+- [x] Primera versión de CombatEngine: solicitudes asíncronas, 5 intentos por wallet/ventana UTC de 6h, bloqueo de producción, resolución, timeout y cancelación post-cierre; usa mock solo en pruebas.\n- [ ] Integrar un proveedor criptográfico real de aleatoriedad compatible con World Chain.\n- [x] Primera versión de RankingEngine: heap indexado O(log N), máximo 18.000 wallets y extracción top-N después del cierre.\n- [ ] Completar PrizeVault y conexión de premios.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
-- [ ] Aprobar fórmula, probabilidad, porcentaje de robo, timeout y alineación UTC de ventanas de combate; tasa de producción y parámetros de premios.
+- [ ] Aprobar fórmula, probabilidad, porcentaje de robo, timeout y alineación UTC de ventanas de combate; tasa de producción, desempate del ranking y parámetros de premios.
 - [ ] Verificar las nuevas pruebas unitarias en CI; añadir fuzzing, invariantes y medición de gas.
 
 ## Estado técnico verificado de la versión recuperada
@@ -101,3 +101,19 @@ La tasa usada por las pruebas es únicamente un valor técnico de fixture; no es
 - [ ] Aprobar fórmula y parámetros económicos antes de desplegar.
 
 **Bloqueo de producción:** la documentación oficial de redes soportadas de Chainlink VRF v2.5 consultada el 22-12-2026 no incluye World Chain. La disponibilidad del token LINK en la red no equivale a disponibilidad de VRF. El mock de pruebas no puede usarse en ninguna red pública. El combate permanece no habilitable hasta resolver este punto.
+
+
+## RankingEngine — primera versión
+
+- [x] Conectar SeasonToken con un observador de ranking configurado antes de la temporada.
+- [x] Mantener puntuaciones mediante heap máximo indexado y actualizaciones O(log N).
+- [x] Limitar el registro a 18.000 wallets elegibles.
+- [x] Ignorar cambios posteriores al timestamp de cierre.
+- [x] Finalizar hasta 20 posiciones sin recorrer todas las wallets.
+- [x] Añadir pruebas de actualización, transferencias entrantes/salientes y finalización.
+- [ ] Ejecutar y verificar pruebas en GitHub Actions.
+- [ ] Fuzzing del heap, estrés con 18.000 wallets y medición de gas.
+- [ ] Aprobar regla de desempate y número final de puestos.
+- [ ] Integrar RankingEngine con PrizeVault.
+
+El desempate actual por dirección ascendente es un mecanismo técnico provisional, no una regla de premios aprobada.
