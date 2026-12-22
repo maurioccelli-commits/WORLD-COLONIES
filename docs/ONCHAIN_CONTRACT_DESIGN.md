@@ -134,7 +134,7 @@ Esto implementa el segundo de corte como límite lógico, aunque no garantiza un
 
 La primera implementación existe en `contracts/contracts/seasonal/PrizeVault.sol`:
 - Recibe exclusivamente WLD ya transferido por ventas autorizadas y registra el depósito por temporada.
-- La venta asigna su contribución a una temporada configurada antes de abrirse; el modelo actual de SeasonalLandSale asocia todo el inventario de ese contrato a una sola temporada. La financiación de premios en temporadas posteriores requiere definir si habrá nuevos contratos de venta o un router de ventas multitemporada.
+- La venta consulta SeasonManager y asigna cada contribución a la temporada actual o a la próxima temporada programada. La búsqueda binaria evita recorrer todas las temporadas; si no existe una temporada vigente/futura o su PrizeVault no está configurado, la compra se revierte antes de cobrar.
 - Mantiene contabilidad separada por temporada y no presta, invierte ni aporta liquidez con el pozo.
 - Antes del inicio se configura un RankingEngine y un calendario de porcentajes por posición. El calendario debe cubrir todas las posiciones que puede producir el ranking.
 - Tras el cierre, cualquier cuenta puede finalizar el ranking y fijar los importes de cada ganador.
@@ -212,7 +212,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 - ID elegido por comprador o asignación automática.
 - Direcciones definitivas de las tesorerías.
 - Regla de empates y premios no reclamados.
-- Financiación de premios de temporadas futuras: el contrato de venta actual asigna todas sus ventas a una sola temporada.
+- La financiación de premios de temporadas futuras depende de que cada nueva temporada tenga RankingEngine y calendario de premios configurados antes de aceptar compras.
 - Tasas de producción y suministro de cada temporada.
 - Modelo contable del botín acumulado.
 - Fuente VRF/aleatoriedad compatible y disponible en World Chain.
@@ -256,4 +256,4 @@ Se incorporó `PrizeVault.sol` y se conectó a `SeasonalLandSale`:
 - Cada ganador reclama una sola vez; no hay retiro administrativo.
 - Los premios de puestos vacantes o no asignados permanecen en el contrato.
 
-La tabla porcentual definitiva, el desempate, los premios no reclamados y la financiación de temporadas futuras siguen pendientes. La venta actual asigna el total de sus ventas a una sola temporada configurada antes de abrirse.
+La tabla porcentual definitiva, el desempate, los premios no reclamados y la financiación de temporadas futuras siguen pendientes. La venta enruta cada 70% al pozo de la temporada actual o a la siguiente programada mediante SeasonManager.
