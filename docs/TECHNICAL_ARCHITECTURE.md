@@ -49,7 +49,7 @@ Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldo
 - El jugador puede retirar la producción acumulada cuando se cumpla la regla horaria.
 - Las parcelas son soulbound: su titular no cambia y no existe liquidación por transferencia.
 - El NFT registra mintedAt; la producción comienza en el mayor valor entre mintedAt y seasonStart.
-- ProductionEngine acumula horas completas y conserva los segundos restantes para el siguiente reclamo.
+- Durante la temporada, ProductionEngine acumula horas completas y conserva los segundos restantes. En el cierre, liquida proporcionalmente la fracción final de hora hasta endTime.
 - La producción se limita a seasonEnd. Un reclamo posterior al cierre puede liquidar las horas completas acumuladas hasta ese límite, sin producir tiempo adicional.
 - Cada reclamo permite hasta 50 parcelas del mismo propietario; el contrato verifica ownerOf de cada una.
 - La tasa se fija al desplegar el motor y se expresa en unidades mínimas del token por parcela/hora. La tasa concreta sigue pendiente de balance económico.
