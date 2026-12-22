@@ -29,9 +29,10 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 - Defensa calculada automáticamente a partir del holding elegible del defensor y distribuida equitativamente entre todas sus parcelas.
 - Cinco ataques por jugador cada seis horas. Los ataques fallidos consumen intento; no se acumulan intentos no utilizados.
 - Los ataques exitosos transfieren al atacante tanto el token robado como su atribución competitiva; el defensor pierde esa misma cantidad elegible.
-- El ranking usa una instantánea en el segundo exacto del cierre.
-- Solo cuentan tokens obtenidos por producción o robos válidos que continúen en la wallet en el instante de la instantánea.
-- Los tokens comprados en Uniswap no cuentan. Vender tokens ganados reduce la cantidad elegible que permanece en la wallet.
+- **Los tokens de temporada pueden transferirse libremente, pero una transferencia ERC-20 ordinaria consume primero el saldo elegible del emisor. El receptor recibe tokens no elegibles: la transferencia no transmite ni crea puntos para el ranking.**
+- **La única excepción son los movimientos autorizados por las reglas del juego, como un robo exitoso, que transfiere al atacante exactamente la elegibilidad correspondiente y la descuenta al defensor.**
+- Comprar tokens en Uniswap o recibirlos mediante una transferencia ordinaria no genera elegibilidad. Vender o transferir tokens ganados reduce primero el saldo elegible del emisor.
+- El ranking usa una instantánea en el segundo exacto del cierre y considera exclusivamente el saldo elegible.
 - El token de cada temporada tendrá un pool contra WLD en Uniswap.
 - Cada venta de parcela en WLD se distribuye en tres destinos separados: 70% al pozo de premios, 20% a desarrollo y operación y 10% a la participación del creador.
 - Propuesta inicial de ranking: premiar a los 20 primeros, con porcentajes por posición documentados en docs/PRIZE_POOL_AND_RANKING.md.
