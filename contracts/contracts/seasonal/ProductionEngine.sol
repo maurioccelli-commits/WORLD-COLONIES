@@ -70,7 +70,7 @@ contract ProductionEngine is ReentrancyGuard {
 
     constructor(address landNFT_, address seasonManager_, uint256 seasonId_, uint256 rate_) {
         if (landNFT_ == address(0) || seasonManager_ == address(0)) revert ZeroAddress();
-        if (rate_ == 0) revert InvalidRate();
+        if (rate_ != 1 ether) revert InvalidRate();
         (address tokenAddress, uint64 startTime, uint64 endTime) =
             IProductionSeasonManager(seasonManager_).seasons(seasonId_);
         if (tokenAddress == address(0) || endTime <= startTime) revert InvalidSeason();
