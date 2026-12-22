@@ -20,7 +20,7 @@ Reglas ya acordadas:
 - Propuesta de premios: top 20, con distribución porcentual por posición documentada en docs/PRIZE_POOL_AND_RANKING.md.
 - El pozo, el fondo de desarrollo y la liquidez del DEX son fondos separados.
 
-La distribución 70/20/10 es el criterio económico vigente del diseño. La tabla del top 20, los empates y el tratamiento de premios no reclamados siguen pendientes de aprobación. También faltan parámetros de producción, combate, procedencia del token y liquidez.
+La distribución 70/20/10 es el criterio económico vigente del diseño. La tabla del top 20, los empates y el tratamiento de premios no reclamados siguen pendientes de aprobación. También faltan la tasa económica definitiva de producción, parámetros de combate y liquidez.
 
 ## Migración recuperada
 
@@ -34,15 +34,16 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Diseño detallado on-chain: venta 70/20/10, NFT de parcelas, temporadas, token con saldo elegible, producción, combate, ranking, snapshot, PrizeVault, tesorerías e invariantes.
 - [x] Documentadas limitaciones técnicas del corte temporal EVM y el ranking top 20 escalable.
 - [x] Implementación inicial de SeasonalLandNFT y SeasonalLandSale con reparto 70/20/10.
-- [x] SeasonalLandNFT convertido a soulbound: transferencias, aprobaciones y reasignaciones administrativas bloqueadas; pruebas específicas añadidas.
+- [x] SeasonalLandNFT convertido a soulbound: transferencias, aprobaciones, burn y reasignaciones administrativas bloqueadas; registra timestamp de acuñación.
 - [x] SeasonManager inicial: temporadas de 15 días, token individual, inicio/cierre inmutables y programación sin solapamientos.
-- [x] SeasonToken inicial: ERC-20 por temporada, saldo elegible separado, consumo elegible primero y transferencia de elegibilidad reservada al módulo de combate.
+- [x] SeasonToken inicial: ERC-20 por temporada, saldo elegible separado, consumo elegible primero y transferencia de elegibilidad reservada al módulo de combate. Incluye liquidación autorizada de producción acumulada hasta el cierre.
 - [x] Pruebas unitarias escritas para ventanas temporales, permisos, producción elegible, consumo de elegibilidad, robos sin mint y consulta histórica al cierre.
-- [ ] Ejecutar y verificar GitHub Actions para la nueva etapa SeasonManager/SeasonToken y la actualización soulbound.
-- [ ] Completar ProductionEngine, CombatEngine, RankingEngine y PrizeVault.
+- [ ] Ejecutar y verificar GitHub Actions para SeasonManager, SeasonToken, NFT soulbound y ProductionEngine.
+- [x] Primera versión de ProductionEngine: acumulación horaria, propiedad soulbound, lotes de hasta 50 parcelas y liquidación limitada al cierre.
+- [ ] Completar CombatEngine, RankingEngine y PrizeVault.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
 - [ ] Definir parámetros económicos, de producción, combate y premios pendientes.
-- [ ] Pruebas unitarias, fuzzing, invariantes y medición de gas de la nueva implementación.
+- [ ] Verificar las nuevas pruebas unitarias en CI; añadir fuzzing, invariantes y medición de gas.
 
 ## Estado técnico verificado de la versión recuperada
 
@@ -66,3 +67,20 @@ Por tanto, la suite de pruebas histórica solo valida el código anterior. No co
 ## Seguridad y despliegue
 
 Hay una primera etapa implementada (SeasonalLandNFT y SeasonalLandSale) y validada por CI. El juego estacional completo todavía no está implementado; no hay contratos estacionales desplegados ni auditados. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta completar la nueva implementación, pruebas económicas y de seguridad, y revisión independiente.
+
+
+## ProductionEngine — primera versión
+
+- [x] Registrar en SeasonalLandNFT el timestamp de acuñación de cada parcela.
+- [x] Crear ProductionEngine con tasa fija e inmutable por instancia.
+- [x] Iniciar producción en el mayor valor entre acuñación e inicio de temporada.
+- [x] Contabilizar horas completas y conservar el remanente temporal.
+- [x] Verificar titularidad en cada reclamo y limitar lotes a 50 parcelas.
+- [x] Limitar la producción al timestamp de cierre y permitir liquidar posteriormente solo lo ya acumulado.
+- [x] Acreditar tokens como saldo elegible mediante el minter autorizado.
+- [x] Añadir pruebas unitarias para acumulación, propiedad, reclamo duplicado, lotes y cierre.
+- [ ] Ejecutar y verificar las pruebas en GitHub Actions.
+- [ ] Revisar seguridad del permiso de minter y medir gas con lotes representativos.
+- [ ] Definir tasa por parcela/hora, emisión máxima esperada y cualquier límite de acumulación.
+
+La tasa usada por las pruebas es únicamente un valor técnico de fixture; no es una decisión económica aprobada. No hay despliegue en Sepolia/Mainnet ni auditoría de este motor.
