@@ -187,3 +187,13 @@ No hay despliegue oficial de Uniswap v3/v4 identificado en World Chain Sepolia e
 - [ ] Publicar la URL y completar pruebas con una wallet en Sepolia.
 
 No se ha creado ningún recurso en Render ni se ha desplegado el frontend.
+
+
+## Gestión de temporadas posteriores
+
+- [x] Añadir `SeasonManager.nextSeasonForSale()` con búsqueda binaria sobre temporadas secuenciales.
+- [x] Enrutar automáticamente cada compra al pozo de la temporada actual o a la siguiente programada.
+- [x] Añadir prueba de transición entre temporadas y bloqueo si no existe una temporada lista.
+- [x] Añadir `create-season.js` y `npm run create:season` para desplegar token, ranking y producción de cada temporada posterior.
+- [ ] Ejecutar el script de segunda temporada en Sepolia y validar el cambio automático de destino de premios.
+- [ ] Configurar módulos de combate únicamente cuando exista aleatoriedad verificable.
