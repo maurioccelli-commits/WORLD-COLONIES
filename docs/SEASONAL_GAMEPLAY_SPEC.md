@@ -15,8 +15,8 @@ El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, prop
 - Cada token de temporada puede negociarse contra WLD real en un pool de Uniswap en World Chain.
 - La compra de tokens en Uniswap no concede puntos, méritos, fuerza ofensiva ni defensa.
 - La venta de tokens obtenidos jugando reduce la cantidad elegible que el jugador conserva para la clasificación y para los cálculos de holding.
-- **Duración inicial acordada: 15 días exactos (360 horas)** por temporada.
-- Cada temporada debe tener fecha/hora de inicio y finalización fijadas on-chain, además de parámetros publicados. El cierre se calcula como `endTime = startTime + 360 hours`.
+- **Duración productiva acordada: 14 días exactos (336 horas)** por temporada, precedidos por una preventa de 3 días.
+- Cada temporada debe tener fecha/hora de inicio y finalización fijadas on-chain, además de parámetros publicados. La preventa abre en `startTime - 72 hours`; la producción va desde `startTime` hasta `endTime = startTime + 336 hours`. Los primeros 7 días son de producción protegida y los últimos 7 días permiten ataques sin detener la producción.
 - La fecha de inicio y el cierre quedan inmutables al crear la temporada; no se pueden extender ni acortar una vez creada. La siguiente temporada puede programarse de forma independiente y no debe solaparse con la anterior.
 - No se presupone paridad de precio entre el token de temporada y WLD.
 
@@ -97,7 +97,7 @@ Reglas acordadas:
 
 ## 7. Ranking y cierre de temporada
 
-- El ranking se determina mediante una **instantánea on-chain en el límite temporal de finalización** de la temporada (15 días / 360 horas después de su inicio).
+- El ranking se determina mediante una **instantánea on-chain en el límite temporal de finalización** de la temporada (14 días / 336 horas después de su inicio).
 - La clasificación no se basa en el total de tokens ERC-20 de la wallet.
 - Solo cuenta el saldo elegible obtenido mediante producción propia y robos exitosos que permanezca en la wallet del jugador al instante de la instantánea.
 - Las compras en Uniswap no cuentan.
