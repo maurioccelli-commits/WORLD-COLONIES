@@ -67,7 +67,7 @@ contract ProductionEngine is ReentrancyGuard {
     }
 
     /// @notice Claims complete production hours for up to 50 parcels owned by the caller.
-    /// @dev Fractional seconds remain accrued; all accrual is capped at the immutable season end.
+    /// @dev During the season only full hours are claimable; the final fraction is settled pro rata at season end.
     function claimProduction(uint256[] calldata landIds) external nonReentrant {
         uint256 length = landIds.length;
         if (length == 0) revert EmptyBatch();
