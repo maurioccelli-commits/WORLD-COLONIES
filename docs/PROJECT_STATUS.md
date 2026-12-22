@@ -50,7 +50,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Código fuente histórico localizado y migrado.
 - [x] Procedencia documentada.
 - [x] Compilación y cinco pruebas automatizadas confirmadas en GitHub Actions para la versión recuperada.
-- [x] Correcciones preventivas de liquidación de producción al mejorar y transferir parcelas en el modelo anterior.
+- [x] Correcciones preventivas del modelo histórico anterior (no forman parte del nuevo diseño soulbound).
 - [x] Protección para impedir reconfigurar los contratos de juego.
 - [x] Protección del script de despliegue mainnet para exigir WLD oficial y confirmación explícita.
 - [ ] Desplegar en World Chain Sepolia.
