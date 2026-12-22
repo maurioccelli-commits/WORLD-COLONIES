@@ -34,8 +34,11 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Diseño detallado on-chain: venta 70/20/10, NFT de parcelas, temporadas, token con saldo elegible, producción, combate, ranking, snapshot, PrizeVault, tesorerías e invariantes.
 - [x] Documentadas limitaciones técnicas del corte temporal EVM y el ranking top 20 escalable.
 - [x] Implementación inicial de SeasonalLandNFT y SeasonalLandSale con reparto 70/20/10.
-- [x] Compilación y pruebas automatizadas de la primera etapa confirmadas en GitHub Actions.
-- [ ] Completar SeasonManager, SeasonToken/EligibilityLedger, ProductionEngine, CombatEngine, RankingEngine y PrizeVault.
+- [x] SeasonManager inicial: temporadas de 15 días, token individual, inicio/cierre inmutables y programación sin solapamientos.
+- [x] SeasonToken inicial: ERC-20 por temporada, saldo elegible separado, consumo elegible primero y transferencia de elegibilidad reservada al módulo de combate.
+- [x] Pruebas unitarias escritas para ventanas temporales, permisos, producción elegible, consumo de elegibilidad, robos sin mint y consulta histórica al cierre.
+- [ ] Ejecutar y verificar GitHub Actions para la nueva etapa SeasonManager/SeasonToken.
+- [ ] Completar ProductionEngine, CombatEngine, RankingEngine y PrizeVault.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
 - [ ] Definir parámetros económicos, de producción, combate y premios pendientes.
 - [ ] Pruebas unitarias, fuzzing, invariantes y medición de gas de la nueva implementación.
