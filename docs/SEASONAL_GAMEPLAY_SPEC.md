@@ -178,7 +178,7 @@ La equivalencia de fuerza sí está fijada en el diseño: 1 token asignado = 1 p
 
 La producción objetivo se liquida y bloquea antes de solicitar aleatoriedad. El contrato impide ataques simultáneos sobre la misma parcela y libera el botín bloqueado cuando el intento se resuelve, expira o se cancela al cierre de temporada.
 
-## 12. Pendientes antes de implementar contratos
+## 12. Pendientes antes de completar, auditar y desplegar
 
 - Precio de cada parcela y parámetros finales de venta de las 18.000 parcelas por temporada.
 - Confirmación de la granularidad defensiva por parcela o wallet y límites máximos de asignación.
