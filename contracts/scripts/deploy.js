@@ -15,6 +15,15 @@ async function main() {
     wld = await mock.getAddress();
     mockWldAddress = wld;
   }
+  if (chainId === 480) {
+    const officialWld = "0x2cFc85d8E48F8EAB294be644d9E25C3030863003";
+    if (!wld || wld.toLowerCase() !== officialWld.toLowerCase()) {
+      throw new Error("Mainnet deployment requires the official World Chain WLD contract address.");
+    }
+    if (process.env.CONFIRM_MAINNET_DEPLOYMENT !== "YES_I_UNDERSTAND") {
+      throw new Error("Mainnet deployment blocked. Set CONFIRM_MAINNET_DEPLOYMENT=YES_I_UNDERSTAND only after Sepolia validation and security review.");
+    }
+  }
   if (!wld || !ethers.isAddress(wld)) {
     throw new Error("Set WLD_TOKEN_ADDRESS to the verified WLD ERC-20 address for this network. Sepolia can deploy a mock token automatically.");
   }
