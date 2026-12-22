@@ -111,13 +111,13 @@ async function main() {
     deployer.address,
     wld,
     await land.getAddress(),
+    await manager.getAddress(),
     await vault.getAddress(),
     developmentTreasury,
     creatorTreasury,
     price
   ]);
   await (await vault.setSaleAuthorization(await sale.getAddress(), true)).wait();
-  await (await sale.setPrizeSeason(seasonId)).wait();
   await (await land.setSale(await sale.getAddress())).wait();
 
   const production = await deployContract("ProductionEngine", [
