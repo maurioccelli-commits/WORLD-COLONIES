@@ -17,8 +17,8 @@ interface IPrizeVaultRecorder {
 }
 
 interface ISeasonalLandNFT {
-    function mintTo(address recipient, uint256 landId) external;
-    function totalMinted() external view returns (uint256);
+    function mintTo(address recipient, uint256 seasonId, uint256 landId) external;
+    function totalMintedForSeason(uint256 seasonId) external view returns (uint256);
     function MAX_LANDS() external view returns (uint256);
 }
 
@@ -108,13 +108,12 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     function buyLand() external nonReentrant whenNotPaused returns (uint256 landId) {
         if (!saleStarted) revert SaleNotStarted();
 
-        uint256 minted = landNFT.totalMinted();
-        if (minted >= landNFT.MAX_LANDS()) revert SoldOut();
-
         uint256 prizeSeasonId = seasonManager.nextSeasonForSale();
         if (prizeSeasonId == 0 || !IPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) {
             revert InvalidPrizeSeason();
         }
+        uint256 minted = landNFT.totalMintedForSeason(prizeSeasonId);
+        if (minted >= landNFT.MAX_LANDS()) revert SoldOut();
 
         uint256 amount = landPrice;
         uint256 prizeAmount = (amount * PRIZE_BPS) / BPS_DENOMINATOR;
@@ -128,8 +127,9 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         wld.safeTransfer(developmentTreasury, developmentAmount);
         wld.safeTransfer(creatorTreasury, creatorAmount);
 
-        landId = minted + 1;
-        landNFT.mintTo(msg.sender, landId);
+        uint256 seasonLocalLandId = minted + 1;
+        landNFT.mintTo(msg.sender, prizeSeasonId, seasonLocalLandId);
+        landId = (prizeSeasonId - 1) * landNFT.MAX_LANDS() + seasonLocalLandId;
 
         emit LandPurchased(
             msg.sender,
