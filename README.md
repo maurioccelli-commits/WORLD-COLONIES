@@ -8,7 +8,9 @@ Juego Web3 competitivo por temporadas para World Chain. El diseño vigente conte
 - Cada parcela produce una cantidad fija del token de temporada.
 - Los tokens de temporada pueden negociarse contra WLD en un pool de Uniswap.
 - Comprar tokens en el DEX no concede puntos ni ventajas competitivas.
-- El holding elegible se obtiene mediante producción y robos exitosos; vender tokens ganados reduce lo que el jugador conserva para el ranking.
+- El holding elegible se obtiene mediante producción y robos exitosos; vender o transferir tokens ganados reduce primero la elegibilidad del emisor.
+- **Las transferencias ordinarias no transmiten elegibilidad:** el receptor recibe los tokens, pero estos no suman puntos para su ranking.
+- **Excepción:** un robo exitoso ejecutado por la mecánica autorizada del juego transfiere al atacante la elegibilidad correspondiente y la descuenta al defensor.
 - La fuerza ofensiva y la defensa se calculan automáticamente a partir del holding elegible.
 - La defensa se reparte equitativamente entre las parcelas del jugador.
 - Cada jugador dispone de cinco ataques cada seis horas; los fallidos consumen intento.
