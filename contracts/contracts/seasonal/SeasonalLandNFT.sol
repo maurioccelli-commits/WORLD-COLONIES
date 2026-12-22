@@ -11,6 +11,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     address public sale;
     uint256 public totalMinted;
     mapping(uint256 => uint64) public mintedAt;
+    mapping(address => uint256) public landCountOf;
 
     error ZeroAddress();
     error SaleAlreadyConfigured();
@@ -62,6 +63,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
 
         totalMinted = landId;
         mintedAt[landId] = uint64(block.timestamp);
+        landCountOf[recipient] += 1;
         _safeMint(recipient, landId);
         emit LandMinted(landId, recipient, uint64(block.timestamp));
     }
