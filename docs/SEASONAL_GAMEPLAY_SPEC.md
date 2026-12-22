@@ -129,6 +129,80 @@ Reglas acordadas:
 - Los cambios de temporada no pueden alterar balances ni rankings históricos.
 - Los contratos deben emitir eventos suficientes para reconstruir producción, retiros, ataques, robos, compras/ventas relevantes, snapshots y premios.
 
+## Anexo A. Modelo matemático inicial para simulación de combate
+
+Este modelo es una propuesta de balance para probar con simulaciones; **no está aprobado como regla definitiva**.
+
+### Variables
+
+- (H_a): holding elegible del atacante en su wallet al ejecutar el ataque.
+- (H_d): holding elegible del defensor en su wallet al ejecutar el ataque.
+- (N_d): cantidad de parcelas que posee el defensor.
+- (B): tokens acumulados y robables en la parcela objetivo.
+
+Para este modelo, el holding es el saldo elegible que ya está en la wallet. La producción todavía pendiente dentro de las parcelas no aumenta fuerza ni defensa hasta ser retirada.
+
+### Fuerza ofensiva
+
+La escala de los ejemplos se expresa como:
+
+[
+A = H_a / 10
+]
+
+El resultado se interpreta como porcentaje: 100 tokens equivalen a 10%, 200 a 20% y 300 a 30%. Debe establecerse un límite máximo para que la fuerza no supere el 100%.
+
+### Defensa por parcela
+
+La defensa total se distribuye automáticamente entre las parcelas:
+
+[
+D = (H_d / N_d) / 10
+]
+
+Ejemplo: el defensor tiene 1.000 tokens elegibles y 5 parcelas. Cada parcela recibe una defensa equivalente a 20% (200 tokens por parcela en la escala de referencia).
+
+### Probabilidad inicial de éxito
+
+Una primera fórmula sencilla para simular la relación entre ataque y defensa es:
+
+[
+P(éxito) = rac{A}{A + D}
+]
+
+A y D se expresan en la misma escala porcentual. Si A y D son iguales, el ataque tiene 50% de probabilidad. Si la defensa aumenta, la probabilidad disminuye; si la fuerza ofensiva aumenta, la probabilidad aumenta. Los casos límite, topes y posible probabilidad mínima/máxima deben calibrarse antes de fijar la fórmula.
+
+### Cantidad robada
+
+Si el ataque tiene éxito:
+
+[
+R = lfloor B 	imes A / 100 floor
+]
+
+Si fracasa, (R=0). El contrato nunca puede robar más que el saldo disponible en la parcela.
+
+### Ejemplo
+
+- Atacante: 200 tokens elegibles → fuerza 20%.
+- Defensor: 1.000 tokens elegibles y 5 parcelas → defensa 20% en la parcela atacada.
+- Probabilidad inicial de éxito: 50%.
+- Parcela objetivo: 100 tokens acumulados.
+- Si gana el ataque: roba 20 tokens.
+- Si pierde: roba 0 tokens.
+
+El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/reserva de la parcela según la contabilidad final que se implemente. La misma unidad no puede seguir disponible para otro ataque.
+
+### Casos que debe cubrir la simulación
+
+- Jugador con muchas parcelas y holding pequeño: defensa repartida más fina.
+- Jugador con pocas parcelas y holding alto: defensa por parcela más concentrada.
+- Atacante con holding muy superior o muy inferior al defensor.
+- Parcela con acumulación baja, alta o cero.
+- Compra/venta en Uniswap inmediatamente antes de atacar.
+- Varios ataques contra la misma parcela y ataques simultáneos.
+- Redondeo de fracciones y parcelas compradas/vendidas durante la temporada.
+
 ## 11. Decisiones ya acordadas
 
 1. Mundo limitado a 18.000 parcelas.
@@ -152,7 +226,7 @@ Reglas acordadas:
 - Producción por parcela y calendario de acumulación/retiro.
 - Cantidad inicial, suministro máximo y política de emisión del token de cada temporada.
 - Reglas de liquidez inicial y distribución de tokens al pool.
-- Fórmulas completas de ataque, defensa y probabilidad de éxito.
+- Fórmulas completas de ataque, defensa y probabilidad de éxito (el Anexo A propone una primera fórmula para simulación, todavía no aprobada).
 - Política de procedencia para tokens fungibles cuando se mezclan saldos y se realizan transferencias o swaps.
 - Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad.
 - Distribución del pozo, desempates y reclamo de premios.
