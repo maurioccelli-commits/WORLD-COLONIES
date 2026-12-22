@@ -3,7 +3,7 @@ const { ethers } = require("hardhat");
 
 describe("World Colonies v1", function () {
   async function setup() {
-    const [owner, player, treasury] = await ethers.getSigners();
+    const [owner, player, treasury, buyer] = await ethers.getSigners();
     const Mock = await ethers.getContractFactory("MockWLD");
     const wld = await Mock.deploy();
     const Credit = await ethers.getContractFactory("ColonyCredit");
@@ -13,15 +13,22 @@ describe("World Colonies v1", function () {
     const Game = await ethers.getContractFactory("WorldColony");
     const game = await Game.deploy(await cly.getAddress(), await land.getAddress());
     await cly.setGame(await game.getAddress());
+    await land.setGame(await game.getAddress());
     await land.createLand(ethers.parseUnits("10", 18), 0, 0);
+    await land.createLand(ethers.parseUnits("10", 18), 1, 0);
     await wld.mint(player.address, ethers.parseUnits("100", 18));
-    return { owner, player, treasury, wld, cly, land, game };
+    await wld.mint(buyer.address, ethers.parseUnits("100", 18));
+    return { owner, player, treasury, buyer, wld, cly, land, game };
+  }
+
+  async function buy(land, wld, player, id) {
+    await wld.connect(player).approve(await land.getAddress(), ethers.parseUnits("10", 18));
+    await land.connect(player).buyLand(id);
   }
 
   it("sells a land NFT only after WLD approval and sends WLD to treasury", async function () {
     const { player, treasury, wld, land } = await setup();
-    await wld.connect(player).approve(await land.getAddress(), ethers.parseUnits("10", 18));
-    await land.connect(player).buyLand(1);
+    await buy(land, wld, player, 1);
     assert.equal(await land.ownerOf(1), player.address);
     assert.equal(await wld.balanceOf(treasury.address), ethers.parseUnits("10", 18));
   });
@@ -29,8 +36,7 @@ describe("World Colonies v1", function () {
   it("gives one starter pack only to a land owner", async function () {
     const { player, wld, cly, land, game } = await setup();
     await assert.rejects(game.connect(player).claimStarter(1));
-    await wld.connect(player).approve(await land.getAddress(), ethers.parseUnits("10", 18));
-    await land.connect(player).buyLand(1);
+    await buy(land, wld, player, 1);
     await game.connect(player).claimStarter(1);
     assert.equal(await cly.balanceOf(player.address), ethers.parseUnits("100", 18));
     const inv = await game.inventory(player.address);
@@ -41,20 +47,38 @@ describe("World Colonies v1", function () {
     await assert.rejects(game.connect(player).claimStarter(1));
   });
 
-  it("constructs on owned land and settles production on-chain", async function () {
+  it("settles old production rates before a building upgrade", async function () {
     const { player, wld, cly, land, game } = await setup();
-    await wld.connect(player).approve(await land.getAddress(), ethers.parseUnits("10", 18));
-    await land.connect(player).buyLand(1);
+    await buy(land, wld, player, 1);
+    await game.connect(player).claimStarter(1);
+    await cly.connect(player).approve(await game.getAddress(), ethers.parseUnits("100", 18));
+    await game.connect(player).construct(1, 0);
+    await ethers.provider.send("evm_increaseTime", [3600]);
+    await ethers.provider.send("evm_mine", []);
+    await game.connect(player).construct(1, 0);
+    const inv = await game.inventory(player.address);
+    assert.equal(inv.energy, 110n);
+    assert.equal(await cly.balanceOf(player.address), ethers.parseUnits("51", 18));
+    await ethers.provider.send("evm_increaseTime", [3600]);
+    await ethers.provider.send("evm_mine", []);
+    await game.connect(player).claimProduction(1);
+    assert.equal((await game.inventory(player.address)).energy, 130n);
+  });
+
+  it("settles production to the seller before land ownership changes", async function () {
+    const { player, buyer, wld, cly, land, game } = await setup();
+    await buy(land, wld, player, 1);
     await game.connect(player).claimStarter(1);
     await cly.connect(player).approve(await game.getAddress(), ethers.parseUnits("25", 18));
     await game.connect(player).construct(1, 0);
     await ethers.provider.send("evm_increaseTime", [3600]);
     await ethers.provider.send("evm_mine", []);
-    await game.connect(player).claimProduction(1);
-    const inv = await game.inventory(player.address);
-    const plot = await game.plots(1);
-    assert.equal(plot.solar, 1n);
-    assert.equal(inv.energy, 110n);
-    assert.equal(await cly.balanceOf(player.address), ethers.parseUnits("76", 18));
+    await buy(land, wld, buyer, 2);
+    await land.connect(player).transferFrom(player.address, buyer.address, 1);
+    assert.equal((await game.inventory(player.address)).energy, 110n);
+    await ethers.provider.send("evm_increaseTime", [3600]);
+    await ethers.provider.send("evm_mine", []);
+    await game.connect(buyer).claimProduction(1);
+    assert.equal((await game.inventory(buyer.address)).energy, 0n);
   });
 });
