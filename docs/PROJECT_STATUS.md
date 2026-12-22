@@ -38,7 +38,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] SeasonManager inicial: temporadas de 15 días, token individual, inicio/cierre inmutables y programación sin solapamientos.
 - [x] SeasonToken inicial: ERC-20 por temporada, saldo elegible separado, consumo elegible primero y transferencia de elegibilidad reservada al módulo de combate. Incluye liquidación autorizada de producción acumulada hasta el cierre.
 - [x] Pruebas unitarias escritas para ventanas temporales, permisos, producción elegible, consumo de elegibilidad, robos sin mint y consulta histórica al cierre.
-- [x] GitHub Actions: 36 archivos Solidity compilados, 40 pruebas unitarias aprobadas y validación sintáctica del cliente web aprobada (run 51147532108).
+- [x] GitHub Actions: 36 archivos Solidity compilados, 41 pruebas unitarias aprobadas y validación sintáctica del cliente web aprobada (run 51148244754).
 - [x] Primera versión de ProductionEngine: acumulación horaria, propiedad soulbound, lotes de hasta 50 parcelas y liquidación limitada al cierre.
 - [x] Primera versión de CombatEngine: solicitudes asíncronas, 5 intentos por wallet/ventana UTC de 6h, bloqueo de producción, resolución, timeout y cancelación post-cierre; usa mock solo en pruebas.
 - [ ] Integrar un proveedor criptográfico real de aleatoriedad compatible con World Chain.
@@ -160,7 +160,7 @@ El desempate actual por dirección ascendente es un mecanismo técnico provision
 
 - Run Contracts CI: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51147532108
 - Run workflow histórico/compatibilidad: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51146597346
-- Resultado: compilación de 36 archivos Solidity, 40 pruebas unitarias aprobadas y validación sintáctica del JavaScript del cliente web aprobada.
+- Resultado: compilación de 36 archivos Solidity, 41 pruebas unitarias aprobadas y validación sintáctica del JavaScript del cliente web aprobada.
 - Esto valida compilación y pruebas unitarias, pero no sustituye fuzzing, pruebas de estrés/gas, auditoría, despliegue Sepolia ni pruebas de integración con un proveedor real de aleatoriedad.
 
 
