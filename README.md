@@ -22,7 +22,8 @@ Juego Web3 competitivo por temporadas para World Chain. El diseño vigente conte
 - docs/GAME_DESIGN.md: resumen del diseño vigente.
 - docs/SEASONAL_GAMEPLAY_SPEC.md: reglas acordadas, parámetros pendientes y requisitos de integridad.
 - docs/PRIZE_POOL_AND_RANKING.md: reparto de ventas, premios por posición, ranking y transparencia.
-- docs/TECHNICAL_ARCHITECTURE.md: arquitectura general de módulos y requisitos técnicos.\n- docs/ONCHAIN_CONTRACT_DESIGN.md: diseño detallado de contratos, flujos, seguridad e invariantes.
+- docs/TECHNICAL_ARCHITECTURE.md: arquitectura general de módulos y requisitos técnicos.
+- docs/ONCHAIN_CONTRACT_DESIGN.md: diseño detallado de contratos, flujos, seguridad e invariantes.
 - docs/PROJECT_STATUS.md: estado real de la implementación.
 
 ## Estado de implementación
