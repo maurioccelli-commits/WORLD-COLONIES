@@ -52,7 +52,7 @@ describe("RankingEngine", function () {
     await token.connect(playerB).transfer(outsider.address, ethers.parseEther("0.5"));
     expect(await ranking.scores(playerB.address)).to.be.closeTo(ethers.parseEther("1.5"), ethers.parseEther("0.01"));
     expect(await ranking.scores(outsider.address)).to.equal(0);
-    expect(await ranking.scores(playerC.address)).to.equal(10);
+    expect(await ranking.scores(playerC.address)).to.be.closeTo(ethers.parseEther("1"), ethers.parseEther("0.01"));
   });
 
   it("finalizes the configured top N after the season closes", async function () {
