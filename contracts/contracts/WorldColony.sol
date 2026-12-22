@@ -42,7 +42,7 @@ contract ColonyLand is ERC721, Ownable, ReentrancyGuard {
         require(wld_ != address(0) && treasury_ != address(0), "zero address");
         wld = IERC20(wld_); treasury = treasury_;
     }
-    function setGame(address game_) external onlyOwner { require(game_ != address(0), "zero game"); game = game_; }
+    function setGame(address game_) external onlyOwner { require(game_ != address(0), "zero game"); require(game == address(0), "game already set"); game = game_; }
     function _update(address to, uint256 tokenId, address auth) internal override returns (address from) {
         from = _ownerOf(tokenId);
         if (from != address(0) && to != address(0) && game != address(0)) {
