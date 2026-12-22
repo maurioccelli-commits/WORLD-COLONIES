@@ -7,6 +7,7 @@ import "@openzeppelin/contracts/utils/math/Math.sol";
 interface IProductionLand {
     function ownerOf(uint256 tokenId) external view returns (address);
     function mintedAt(uint256 tokenId) external view returns (uint64);
+    function seasonOfLand(uint256 tokenId) external view returns (uint256);
 }
 
 interface IProductionSeasonManager {
@@ -49,6 +50,7 @@ contract ProductionEngine is ReentrancyGuard {
     error NothingToClaim();
     error SeasonNotActive();
     error MaximumLevelReached();
+    error WrongSeasonLand();
 
     event LandUpgraded(
         address indexed owner,
@@ -110,6 +112,7 @@ contract ProductionEngine is ReentrancyGuard {
     /// @dev Cost is 10 hours of the current level's production; burn and level change are atomic.
     function upgradeLand(uint256 landId) external nonReentrant returns (uint8 newLevel) {
         if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
+        _requireSeasonLand(landId);
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
 
         uint8 currentLevel = _level(landId);
@@ -133,11 +136,16 @@ contract ProductionEngine is ReentrancyGuard {
     /// @dev Anyone may trigger it, but the newly minted eligible tokens always go to the permanent land owner.
     function settleForCombat(uint256 landId) external nonReentrant returns (address landOwner, uint256 amount) {
         landOwner = landNFT.ownerOf(landId);
+        _requireSeasonLand(landId);
         (,, amount) = _settleLand(landId);
         if (amount != 0) {
             seasonToken.mintEligibleForProduction(landOwner, amount);
             emit ProductionSettledForCombat(landOwner, landId, amount);
         }
+    }
+
+    function _requireSeasonLand(uint256 landId) internal view {
+        if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
     }
 
     function _level(uint256 landId) internal view returns (uint8) {
@@ -149,6 +157,7 @@ contract ProductionEngine is ReentrancyGuard {
         internal
         returns (uint256 completeHours, uint256 elapsedSeconds, uint256 amount)
     {
+        _requireSeasonLand(landId);
         (, uint64 seasonStart, uint64 seasonEnd) = seasonManager.seasons(seasonId);
         uint256 from = lastClaimedAt[landId];
         if (from == 0) {
@@ -176,6 +185,7 @@ contract ProductionEngine is ReentrancyGuard {
         returns (uint256 completeHours, uint256 amount)
     {
         landNFT.ownerOf(landId);
+        _requireSeasonLand(landId);
         (, uint64 seasonStart, uint64 seasonEnd) = seasonManager.seasons(seasonId);
         uint256 from = lastClaimedAt[landId];
         if (from == 0) {
@@ -193,16 +203,19 @@ contract ProductionEngine is ReentrancyGuard {
 
     function levelOf(uint256 landId) external view returns (uint8) {
         landNFT.ownerOf(landId);
+        _requireSeasonLand(landId);
         return _level(landId);
     }
 
     function productionRateOf(uint256 landId) external view returns (uint256) {
         landNFT.ownerOf(landId);
+        _requireSeasonLand(landId);
         return tokensPerLandPerHour * (uint256(1) << (_level(landId) - 1));
     }
 
     function upgradeCostOf(uint256 landId) external view returns (uint256) {
         landNFT.ownerOf(landId);
+        _requireSeasonLand(landId);
         uint8 currentLevel = _level(landId);
         if (currentLevel >= MAX_LEVEL) return 0;
         return tokensPerLandPerHour * (uint256(1) << (currentLevel - 1)) * UPGRADE_COST_HOURS;
