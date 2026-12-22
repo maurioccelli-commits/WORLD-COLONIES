@@ -15,7 +15,7 @@
 - Las parcelas generan tokens mientras la temporada está activa.
 - La producción se acumula por horas completas; los segundos restantes continúan acumulándose.
 - El propietario puede reclamar la producción de sus parcelas.
-- Una reclamación posterior al cierre solo puede liquidar lo producido hasta el instante exacto de cierre. No genera producción adicional.
+- Una reclamación posterior al cierre solo puede liquidar lo producido hasta el instante exacto de cierre. No genera producción adicional y no modifica el ranking ya cerrado.
 
 ## 3. Tokens y ranking: regla fundamental de elegibilidad
 
