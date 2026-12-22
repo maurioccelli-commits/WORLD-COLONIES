@@ -32,7 +32,7 @@
 ## Pendientes principales
 
 1. Aprobar la curva definitiva de probabilidad, límites operativos de fuerza y porcentaje de botín.
-2. Resolver aleatoriedad verificable compatible con World Chain; no habilitar combate real sin ella.
+2. Resolver aleatoriedad verificable compatible con World Chain. La investigación actual descarta soporte nativo confirmado de Chainlink VRF, Pyth Entropy y Supra; CCIP + VRF en Ethereum es candidato, pero falta confirmar la ruta de retorno Ethereum → World Chain. Ver `docs/RANDOMNESS_RESEARCH.md`.
 3. Resolver el NFT/registro de parcelas por temporada: el NFT actual es global y su límite de 18.000 es histórico, lo que no permite reiniciar parcelas por temporada.
 4. Completar invariantes, fuzzing, pruebas de estrés con 18.000 parcelas/wallets, medición de gas y auditoría.
 5. Completar el ciclo de despliegue de combate una vez validado el proveedor de aleatoriedad y confirmar parámetros económicos antes de activar venta.
