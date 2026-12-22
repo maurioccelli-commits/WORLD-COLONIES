@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: world-colonies-web
+    runtime: static
+    branch: main
+    buildCommand: "true"
+    staticPublishPath: ./web
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - web/**
+        - render.yaml
+      ignoredPaths:
+        - web/README.md
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
