@@ -97,7 +97,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         <div class="metric"><small>Tu puntuación actual</small><strong id="myScore">—</strong></div>
         <div class="metric"><small>Estado del ranking</small><strong id="rankingState">—</strong></div>
       </div>
-      <div id="rankingList" style="margin-top:12px"><div class="empty">La clasificación final se publica al cerrar la temporada.</div></div>
+      <div id="rankingList" style="margin-top:12px"><div class="empty">La clasificación final se publica al cerrar la temporada.</div></div><div class="action"><button id="finalizeBtn" disabled onclick="finalizeSeason()">Finalizar ranking y premios</button></div>
     </section>
     <section class="panel">
       <h3>💰 Tus premios</h3>
@@ -254,13 +254,18 @@ async function renderLands(){
  const host=$("landList");
  if(!ownedIds.length){host.innerHTML='<div class="empty">Todavía no tenés parcelas. Comprá la próxima parcela cuando la venta esté activa.</div>';return}
  const cards=[];
- for(const id of ownedIds){
-  const [minted,pending]=await Promise.all([land.mintedAt(id),production?production.pendingProduction(id):[0n,0n]]);
-  const amount=pending[1]??pending.amount??0n;const hours=pending[0]??pending.completeHours??0n;
-  const age=Number(minted);
-  cards.push('<article class="land"><div class="planet '+(id%3===0?"ice":id%3===1?"":"desert")+'"></div><b>Parcela #'+id+'</b><small>Adquirida · '+new Date(age*1000).toLocaleDateString("es-AR")+'</small><div class="amount">'+fmt(amount,tokenDecimals)+' '+tokenSymbol+'</div><small>'+hours.toString()+' horas listas para reclamar</small></article>');
+ const displayIds=ownedIds.slice(0,60);
+ for(let offset=0;offset<displayIds.length;offset+=20){
+  const batch=displayIds.slice(offset,offset+20);
+  const data=await Promise.all(batch.map(async id=>{
+   const [minted,pending]=await Promise.all([land.mintedAt(id),production?production.pendingProduction(id):[0n,0n]]);
+   return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n};
+  }));
+  for(const item of data){
+   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>'+item.hours.toString()+' horas listas para reclamar</small></article>');
+  }
  }
- host.innerHTML=cards.join("");
+ host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo procesa todas en lotes de hasta 50.</div>':"");
 }
 
 async function buyLand(){
@@ -275,7 +280,11 @@ async function claimAllProduction(){
  try{
   if(!production)throw Error("ProductionEngine no configurado.");
   const ready=[];
-  for(const id of ownedIds){const pending=await production.pendingProduction(id);if(pending.amount>0n)ready.push(id)}
+  for(let i=0;i<ownedIds.length;i+=50){
+   const batch=ownedIds.slice(i,i+50);
+   const pending=await Promise.all(batch.map(id=>production.pendingProduction(id)));
+   for(let j=0;j<batch.length;j++)if(pending[j].amount>0n)ready.push(batch[j]);
+  }
   if(!ready.length)throw Error("Todavía no hay una hora completa de producción para reclamar.");
   for(let i=0;i<ready.length;i+=50){const batch=ready.slice(i,i+50);log("Reclamando producción de "+batch.length+" parcelas…");await(await production.claimProduction(batch)).wait()}
   log("Producción acreditada como saldo elegible.");await refreshAll();
@@ -301,10 +310,12 @@ async function attackLand(){
 
 async function refreshRanking(){
  if(!ranking||!vault){setText("myScore",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));setText("rankingState","No configurado");return}
- const [score,finalized,pool,prize,claimed]=await Promise.all([ranking.scores(wallet),ranking.finalized(),vault.prizePool(seasonId),vault.prizeAmount(seasonId,wallet),vault.prizeClaimed(seasonId,wallet)]);
- setText("myScore",fmt(score,tokenDecimals));setText("rankingState",finalized?"Finalizado":"En curso");setText("prizePool",fmt(pool,18)+" WLD");setText("myPrize",fmt(prize,18)+" WLD");
- $("claimPrizeBtn").disabled=!finalized||prize===0n||claimed;
- if(finalized){
+ const [score,rankingFinalized,seasonFinalized,pool,prize,claimed,block]=await Promise.all([ranking.scores(wallet),ranking.finalized(),vault.seasonFinalized(seasonId),vault.prizePool(seasonId),vault.prizeAmount(seasonId,wallet),vault.prizeClaimed(seasonId,wallet),provider.getBlock("latest")]);
+ const closed=Number(block.timestamp)>=Number(season.endTime);
+ setText("myScore",fmt(score,tokenDecimals));setText("rankingState",seasonFinalized?"Finalizado":closed?"Pendiente de cierre":"En curso");setText("prizePool",fmt(pool,18)+" WLD");setText("myPrize",fmt(prize,18)+" WLD");
+ $("claimPrizeBtn").disabled=!seasonFinalized||prize===0n||claimed;
+ $("finalizeBtn").disabled=!closed||seasonFinalized;
+ if(seasonFinalized||rankingFinalized){
   const count=Number(await ranking.winnerCount());const rows=[];
   for(let i=0;i<count;i++){const w=await ranking.winnerAt(i);rows.push('<tr><td class="rank">'+(i+1)+'</td><td>'+short(w.account)+'</td><td>'+fmt(w.score,tokenDecimals)+'</td></tr>')}
   $("rankingList").innerHTML='<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows.join("")+'</tbody></table>';
@@ -313,6 +324,10 @@ async function refreshRanking(){
   $("rankingList").innerHTML='<div class="empty">La clasificación definitiva se materializa después del cierre. Tu saldo elegible actual se muestra arriba.</div>';
   notice("prizeNotice","Los premios se fijan después de finalizar la temporada.");
  }
+}
+
+async function finalizeSeason(){
+ try{if(!vault)throw Error("PrizeVault no configurado.");log("Finalizando ranking y fijando premios…");await(await vault.finalizeSeason(seasonId)).wait();log("Ranking y premios finalizados on-chain.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo finalizar la temporada.");}
 }
 
 async function claimPrize(){
