@@ -39,6 +39,7 @@ contract WitnetRandomnessProvider {
     error UnauthorizedConsumer();
     error UnknownRequest();
     error RandomnessNotReady();
+    error RandomnessStillAvailable();
     error NoPendingRequests();
 
     event ConsumerAuthorizationChanged(address indexed consumer, bool authorized);
@@ -50,6 +51,7 @@ contract WitnetRandomnessProvider {
         uint256 fee
     );
     event RandomnessDelivered(uint256 indexed requestId, address indexed consumer, uint256 randomWord);
+    event FailedRandomnessCleared(uint256 indexed requestId, address indexed consumer);
 
     constructor(address owner_, address witnet_) {
         if (owner_ == address(0) || witnet_ == address(0)) revert ZeroAddress();
@@ -106,6 +108,23 @@ contract WitnetRandomnessProvider {
 
         IRandomnessConsumerCallback(request.consumer).fulfillRandomness(requestId, randomWord);
         emit RandomnessDelivered(requestId, request.consumer, randomWord);
+    }
+
+
+    /// @notice Clears a Witnet request that was reported but failed to produce a usable seed.
+    /// @dev CombatEngine will independently expire and release the associated attack escrow.
+    function clearFailedRequest(uint256 requestId) external {
+        Request memory request = requests[requestId];
+        if (!request.pending) revert UnknownRequest();
+        if (!witnet.isRandomized(request.requestBlock)) revert RandomnessNotReady();
+
+        try witnet.random(RANDOM_RANGE, request.nonce, request.requestBlock) returns (uint32) {
+            revert RandomnessStillAvailable();
+        } catch {
+            delete requests[requestId];
+            pendingRequestCount -= 1;
+            emit FailedRandomnessCleared(requestId, request.consumer);
+        }
     }
 
     /// @notice Recovers unused prefunded balance only when no requests are pending.
