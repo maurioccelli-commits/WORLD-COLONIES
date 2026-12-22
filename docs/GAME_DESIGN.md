@@ -2,7 +2,7 @@
 
 ## Visión
 
-WORLD COLONIES es un juego Web3 competitivo de temporadas sobre World Chain, con un mundo limitado a 18.000 parcelas. Los jugadores compran parcelas con WLD real; cada parcela produce el token de la temporada. Los jugadores pueden atacar parcelas rivales para robar producción acumulada y compiten por un pozo de premios al cierre.
+WORLD COLONIES es un juego Web3 competitivo de temporadas sobre World Chain, con un máximo de 18.000 parcelas por temporada. Los jugadores compran parcelas con WLD real; cada parcela produce el token de la temporada. Los jugadores pueden atacar parcelas rivales para robar producción acumulada y compiten por un pozo de premios al cierre.
 
 Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswap. Comprar tokens no concede ventajas competitivas ni puntos para el ranking: la competición reconoce únicamente tokens obtenidos jugando y conservados en la wallet al instante de cierre.
 
@@ -20,7 +20,7 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 ## Reglas centrales acordadas
 
 - Preventa de 3 días; luego temporada productiva de 14 días (7 días de producción protegida + 7 días de producción y combate), con horarios fijados on-chain e inmutables.
-- Mundo de máximo 18.000 parcelas, no transferibles ni vendibles entre jugadores.
+- Máximo de 18.000 parcelas por temporada, no transferibles ni vendibles entre jugadores.
 - Compra de parcelas con WLD real; las parcelas son NFT soulbound permanentemente vinculados a la wallet compradora.
 - Un token ERC-20 distinto por temporada.
 - Cada parcela tiene cinco niveles: nivel 1 produce 1 token/hora; cada nivel duplica la producción hasta nivel 5 (1, 2, 4, 8 y 16 tokens/hora). Cada temporada reinicia las parcelas en nivel 1 y no hereda mejoras ni reservas anteriores.
