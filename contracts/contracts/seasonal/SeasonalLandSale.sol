@@ -20,6 +20,7 @@ interface ISeasonalLandNFT {
     function mintTo(address recipient, uint256 seasonId, uint256 landId) external;
     function totalMintedForSeason(uint256 seasonId) external view returns (uint256);
     function MAX_LANDS() external view returns (uint256);
+    function tokenIdForSeason(uint256 seasonId, uint256 landId) external pure returns (uint256);
 }
 
 /// @notice Primary land sale. Splits every WLD payment atomically: 70/20/10.
@@ -128,8 +129,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         wld.safeTransfer(creatorTreasury, creatorAmount);
 
         uint256 seasonLocalLandId = minted + 1;
+        landId = landNFT.tokenIdForSeason(prizeSeasonId, seasonLocalLandId);
         landNFT.mintTo(msg.sender, prizeSeasonId, seasonLocalLandId);
-        landId = (prizeSeasonId - 1) * landNFT.MAX_LANDS() + seasonLocalLandId;
 
         emit LandPurchased(
             msg.sender,
