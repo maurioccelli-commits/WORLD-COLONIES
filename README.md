@@ -13,7 +13,7 @@ Juego Web3 competitivo por temporadas para World Chain. El diseño vigente conte
 - La defensa se reparte equitativamente entre las parcelas del jugador.
 - Cada jugador dispone de cinco ataques cada seis horas; los fallidos consumen intento.
 - El ranking se congela mediante una instantánea del saldo elegible en el segundo exacto de cierre.
-- Cada venta de parcela en WLD se divide entre pozo de premios y desarrollo. La propuesta inicial es 60% / 40%.
+- Cada venta de parcela en WLD se distribuye automáticamente: 70% al pozo de premios, 20% a desarrollo y operación y 10% a la participación del creador.
 - Propuesta inicial: el pozo premia a los 20 primeros según una tabla porcentual por posición.
 - Los fondos de premios, desarrollo y liquidez de Uniswap se mantienen separados.
 
@@ -22,14 +22,14 @@ Juego Web3 competitivo por temporadas para World Chain. El diseño vigente conte
 - docs/GAME_DESIGN.md: resumen del diseño vigente.
 - docs/SEASONAL_GAMEPLAY_SPEC.md: reglas acordadas, parámetros pendientes y requisitos de integridad.
 - docs/PRIZE_POOL_AND_RANKING.md: reparto de ventas, premios por posición, ranking y transparencia.
-- docs/TECHNICAL_ARCHITECTURE.md: arquitectura de contratos y requisitos técnicos.
+- docs/TECHNICAL_ARCHITECTURE.md: arquitectura general de módulos y requisitos técnicos.\n- docs/ONCHAIN_CONTRACT_DESIGN.md: diseño detallado de contratos, flujos, seguridad e invariantes.
 - docs/PROJECT_STATUS.md: estado real de la implementación.
 
 ## Estado de implementación
 
 **El juego estacional todavía no está implementado.** El código recuperado de la rama histórica worldchain-colony-v1 implementaba otro modelo, con CLY común, edificios y recursos. Se conserva como material técnico reutilizable, pero no debe confundirse con el diseño vigente ni desplegarse como si implementara las reglas estacionales.
 
-No hay contratos del juego estacional desplegados ni auditados. El siguiente trabajo es cerrar los parámetros económicos y de combate, rediseñar los contratos y la interfaz, implementar y probar en World Chain Sepolia, y realizar una revisión de seguridad antes de mainnet.
+No hay contratos del juego estacional desplegados ni auditados. El diseño técnico detallado de los contratos está documentado en docs/ONCHAIN_CONTRACT_DESIGN.md. El siguiente trabajo es implementar por etapas y probar en World Chain Sepolia, cerrar los parámetros pendientes y realizar una revisión de seguridad antes de Mainnet.
 
 ## Procedencia del código recuperado
 
