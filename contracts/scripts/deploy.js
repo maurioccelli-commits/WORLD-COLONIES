@@ -105,6 +105,8 @@ async function main() {
   await (await vault.setPrizeSchedule(seasonId, schedule.slice(0, maxWinners))).wait();
 
   const land = await deployContract("SeasonalLandNFT", [deployer.address]);
+  const landDeploymentReceipt = await land.deploymentTransaction().wait();
+  const deploymentBlock = landDeploymentReceipt.blockNumber;
   const sale = await deployContract("SeasonalLandSale", [
     deployer.address,
     wld,
@@ -135,6 +137,7 @@ async function main() {
     seasonId: seasonId.toString(),
     seasonStart: seasonStart.toString(),
     seasonDurationSeconds: 15 * 24 * 60 * 60,
+    deploymentBlock,
     landNFT: await land.getAddress(),
     landSale: await sale.getAddress(),
     seasonManager: await manager.getAddress(),
