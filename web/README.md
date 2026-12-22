@@ -7,10 +7,11 @@ Interfaz ligera HTML/CSS/JavaScript para el juego estacional. Está optimizada p
 Editar `web/config.js` después de desplegar el núcleo en World Chain Sepolia:
 
 - `chainId`: 4801 para Sepolia; 480 para Mainnet (no habilitar mientras el proyecto siga bloqueado).
-- `seasonId`: ID de temporada desplegada.
+- `seasonId`: ID de temporada desplegada; usa `0` para seleccionar automáticamente la temporada actual o próxima.
 - `deploymentBlock`: bloque en que se desplegó SeasonalLandNFT; el cliente usa eventos `LandMinted` desde ese bloque para listar las parcelas propias.
-- `seasonTokenPoolUrl`: URL del pool Uniswap del token de la temporada; mientras esté vacío, el enlace de mercado permanece oculto.
-- Direcciones de SeasonManager, LandNFT, LandSale, ProductionEngine, RankingEngine y PrizeVault.
+- `seasonTokenPoolUrl` o `seasonTokenPoolUrls[seasonId]`: URL del pool Uniswap del token de la temporada; mientras estén vacíos, el enlace de mercado permanece oculto.
+- `contracts`: direcciones globales de SeasonManager, LandNFT, LandSale y PrizeVault.
+- `seasonContracts[seasonId]`: direcciones de ProductionEngine, CombatEngine y RankingEngine de cada temporada; el cliente cambia los módulos al cambiar la temporada.
 - CombatEngine debe quedar en cero mientras no exista un proveedor de aleatoriedad verificable.
 
 No se incluyen claves privadas ni secretos en esta configuración. El usuario firma las transacciones desde su propia billetera.
