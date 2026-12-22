@@ -1,0 +1,107 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("SeasonManager and SeasonToken", function () {
+  async function deployFixture() {
+    const [owner, producer, combat, playerA, playerB, outsider] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const start = now + 100;
+    const tx = await manager.createSeason("World Colonies Season 1", "WCS1", start);
+    const receipt = await tx.wait();
+    const event = receipt.logs.map(log => {
+      try { return manager.interface.parseLog(log); } catch { return null; }
+    }).find(parsed => parsed && parsed.name === "SeasonCreated");
+    const token = await ethers.getContractAt("SeasonToken", event.args.token);
+    await manager.setSeasonModule(1, producer.address, true, false);
+    await manager.setSeasonModule(1, combat.address, false, true);
+    return { owner, producer, combat, playerA, playerB, outsider, manager, token, start };
+  }
+
+  async function moveTo(timestamp) {
+    await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
+    await ethers.provider.send("evm_mine", []);
+  }
+
+  it("creates a unique token and fixes a 15-day immutable season window", async function () {
+    const { manager, token, start } = await deployFixture();
+    const season = await manager.seasons(1);
+    expect(season.token).to.equal(await token.getAddress());
+    expect(season.startTime).to.equal(BigInt(start));
+    expect(season.endTime - season.startTime).to.equal(15n * 24n * 60n * 60n);
+    expect(await manager.seasonState(1)).to.equal(1);
+    expect(await manager.seasonCount()).to.equal(1);
+  });
+
+  it("does not allow overlapping seasons or retroactive start times", async function () {
+    const { manager } = await deployFixture();
+    const season = await manager.seasons(1);
+    await expect(manager.createSeason("Overlap", "OVL", Number(season.endTime) - 1))
+      .to.be.revertedWithCustomError(manager, "SeasonOverlap");
+    const past = (await ethers.provider.getBlock("latest")).timestamp - 1;
+    await expect(manager.createSeason("Past", "PST", past))
+      .to.be.revertedWithCustomError(manager, "InvalidStartTime");
+  });
+
+  it("mints eligible tokens only through an authorized production module", async function () {
+    const { producer, playerA, outsider, manager, token, start } = await deployFixture();
+    await moveTo(start);
+    await expect(token.connect(outsider).mintEligible(playerA.address, 100))
+      .to.be.revertedWithCustomError(token, "OnlyMinter");
+    await token.connect(producer).mintEligible(playerA.address, 100);
+    expect(await token.balanceOf(playerA.address)).to.equal(100);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(100);
+    expect(await token.totalSupply()).to.equal(100);
+  });
+
+  it("consumes eligible balance first on ordinary outgoing transfers", async function () {
+    const { producer, playerA, playerB, manager, token, start } = await deployFixture();
+    await moveTo(start);
+    await token.connect(producer).mintEligible(playerA.address, 100);
+    await token.connect(playerA).transfer(playerB.address, 40);
+    expect(await token.balanceOf(playerA.address)).to.equal(60);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
+    expect(await token.balanceOf(playerB.address)).to.equal(40);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(0);
+  });
+
+  it("moves eligibility without minting when combat succeeds", async function () {
+    const { producer, combat, playerA, playerB, manager, token, start } = await deployFixture();
+    await moveTo(start);
+    await token.connect(producer).mintEligible(playerA.address, 100);
+    const supplyBefore = await token.totalSupply();
+    await token.connect(combat).moveEligible(playerA.address, playerB.address, 25);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(75);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(25);
+    expect(await token.balanceOf(playerA.address)).to.equal(75);
+    expect(await token.balanceOf(playerB.address)).to.equal(25);
+    expect(await token.totalSupply()).to.equal(supplyBefore);
+  });
+
+  it("keeps the end-time historical balance stable after later transfers", async function () {
+    const { producer, playerA, playerB, manager, token, start } = await deployFixture();
+    await moveTo(start);
+    await token.connect(producer).mintEligible(playerA.address, 100);
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime) - 1);
+    await token.connect(playerA).transfer(playerB.address, 10);
+    await moveTo(Number(season.endTime));
+    await token.connect(playerA).transfer(playerB.address, 10);
+    expect(await token.eligibleBalanceAtTime(playerA.address, season.endTime)).to.equal(90);
+    expect(await token.eligibleBalanceAtTime(playerB.address, season.endTime)).to.equal(0);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(80);
+  });
+
+  it("blocks production minting and combat eligibility movement after season end", async function () {
+    const { producer, combat, playerA, playerB, manager, token, start } = await deployFixture();
+    await moveTo(start);
+    await token.connect(producer).mintEligible(playerA.address, 100);
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await expect(token.connect(producer).mintEligible(playerA.address, 1))
+      .to.be.revertedWithCustomError(token, "SeasonNotActive");
+    await expect(token.connect(combat).moveEligible(playerA.address, playerB.address, 1))
+      .to.be.revertedWithCustomError(token, "SeasonNotActive");
+  });
+});
