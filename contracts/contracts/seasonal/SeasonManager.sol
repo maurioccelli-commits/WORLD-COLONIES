@@ -109,6 +109,20 @@ contract SeasonManager is Ownable {
         emit SeasonRankingEngineConfigured(seasonId, rankingEngine);
     }
 
+    /// @notice Returns the current season or the next scheduled season for primary-sale prize routing.
+    /// @dev Binary search over sequential, non-overlapping seasons; returns zero if none remains open.
+    function nextSeasonForSale() external view returns (uint256) {
+        uint256 low = 1;
+        uint256 high = seasonCount + 1;
+        while (low < high) {
+            uint256 mid = (low + high) / 2;
+            if (seasons[mid].endTime <= block.timestamp) low = mid + 1;
+            else high = mid;
+        }
+        if (low > seasonCount) return 0;
+        return low;
+    }
+
     function isSeasonActive(uint256 seasonId) external view returns (bool) {
         Season storage season = seasons[seasonId];
         return season.token != address(0)
