@@ -20,10 +20,13 @@ No se incluyen claves privadas ni secretos en esta configuración. El usuario fi
 
 - Conectar wallet y cambiar a la red configurada.
 - Consultar WLD, token de temporada y saldo elegible.
-- Consultar preventa, producción protegida, fase de combate y tiempo restante de la temporada.\n- Comprar parcelas solo durante la preventa de 72 horas.
+- Consultar preventa, producción protegida, fase de combate y tiempo restante de la temporada.
+- Comprar parcelas solo durante la preventa de 72 horas.
 - Comprar la próxima parcela mediante WLD.
 - Listar parcelas propias desde el evento on-chain de acuñación.
-- Consultar nivel, producción, costo de mejora y defensa asignada de cada parcela.\n- Mejorar parcelas con quema del costo y reclamar producción de hasta 50 parcelas por transacción.\n- Asignar y retirar tokens elegibles de la reserva ofensiva y de la defensa individual de cada parcela.
+- Consultar nivel, producción, costo de mejora y defensa asignada de cada parcela.
+- Mejorar parcelas con quema del costo y reclamar producción de hasta 50 parcelas por transacción.
+- Asignar y retirar tokens elegibles de la reserva ofensiva y de la defensa individual de cada parcela.
 - Solicitar ataques cuando CombatEngine esté configurado, indicando los tokens ofensivos que se comprometen en cada intento.
 - Consultar puntuación, ranking final y reclamar premios.
 - Mostrar las reglas de elegibilidad, soulbound y reparto 70/20/10.
