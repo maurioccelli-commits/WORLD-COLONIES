@@ -5,6 +5,10 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 interface ISeasonClock {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function seasons(uint256 seasonId)
+        external
+        view
+        returns (address token, uint64 startTime, uint64 endTime);
 }
 
 /// @notice Tradable season ERC-20 with a separate, non-transferable eligibility ledger.
@@ -30,21 +34,18 @@ contract SeasonToken is ERC20 {
     error OnlyMinter();
     error OnlyCombatController();
     error SeasonNotActive();
+    error SeasonNotStarted();
     error InvalidAmount();
     error InsufficientEligibleBalance();
-    error InvalidCheckpointTime();
 
     event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
     event EligibleMint(address indexed account, uint256 amount);
     event EligibleMoved(address indexed from, address indexed to, uint256 amount);
     event EligibilityConsumed(address indexed account, uint256 amount, uint256 remaining);
 
-    constructor(
-        address manager_,
-        uint256 seasonId_,
-        string memory name_,
-        string memory symbol_
-    ) ERC20(name_, symbol_) {
+    constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
+        ERC20(name_, symbol_)
+    {
         if (manager_ == address(0)) revert ZeroAddress();
         seasonManager = manager_;
         seasonId = seasonId_;
@@ -65,20 +66,30 @@ contract SeasonToken is ERC20 {
         emit ModuleConfigured(module, canMint, canMoveEligible);
     }
 
-    /// @notice Mints newly produced tokens and marks the same amount eligible.
+    /// @notice Mints tokens during the active season.
     function mintEligible(address account, uint256 amount) external {
         if (!minters[msg.sender]) revert OnlyMinter();
         if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
+        _mintEligible(account, amount);
+    }
+
+    /// @notice Settles production accrued before season end, even if claimed after end.
+    /// @dev Only the authorized production module can call this. The module must cap accrual at endTime.
+    function mintEligibleForProduction(address account, uint256 amount) external {
+        if (!minters[msg.sender]) revert OnlyMinter();
+        (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
+        if (block.timestamp < startTime) revert SeasonNotStarted();
+        _mintEligible(account, amount);
+    }
+
+    function _mintEligible(address account, uint256 amount) internal {
         if (account == address(0)) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
-
         _mint(account, amount);
         _increaseEligible(account, amount);
         emit EligibleMint(account, amount);
     }
 
-    /// @notice Moves existing eligible tokens after a successful on-chain combat resolution.
-    /// @dev This does not mint tokens and preserves total supply.
     function moveEligible(address from, address to, uint256 amount) external {
         if (!combatControllers[msg.sender]) revert OnlyCombatController();
         if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
@@ -96,7 +107,6 @@ contract SeasonToken is ERC20 {
     }
 
     /// @notice Returns the last eligible balance checkpoint strictly before timestamp_.
-    /// @dev This supports a season-end cutoff even if finalization is submitted later.
     function eligibleBalanceAtTime(address account, uint256 timestamp_)
         external
         view
@@ -105,16 +115,11 @@ contract SeasonToken is ERC20 {
         Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
         uint256 low;
         uint256 high = checkpoints.length;
-
         while (low < high) {
             uint256 mid = (low + high) / 2;
-            if (checkpoints[mid].timestamp < timestamp_) {
-                low = mid + 1;
-            } else {
-                high = mid;
-            }
+            if (checkpoints[mid].timestamp < timestamp_) low = mid + 1;
+            else high = mid;
         }
-
         if (low == 0) return 0;
         return checkpoints[low - 1].balance;
     }
@@ -125,7 +130,6 @@ contract SeasonToken is ERC20 {
 
     function _update(address from, address to, uint256 value) internal override {
         super._update(from, to, value);
-
         if (from != address(0) && to != address(0) && from != to && !_movingEligible) {
             uint256 eligible = eligibleBalanceOf[from];
             uint256 consumed = value < eligible ? value : eligible;
@@ -143,17 +147,14 @@ contract SeasonToken is ERC20 {
     }
 
     function _decreaseEligible(address account, uint256 amount) internal {
-        uint256 nextBalance = eligibleBalanceOf[account] - amount;
-        _writeEligible(account, nextBalance);
+        _writeEligible(account, eligibleBalanceOf[account] - amount);
     }
 
     function _writeEligible(address account, uint256 nextBalance) internal {
         eligibleBalanceOf[account] = nextBalance;
-
         Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
         uint64 now_ = uint64(block.timestamp);
         uint192 value_ = uint192(nextBalance);
-
         if (checkpoints.length != 0 && checkpoints[checkpoints.length - 1].timestamp == now_) {
             checkpoints[checkpoints.length - 1].balance = value_;
         } else {
