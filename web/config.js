@@ -5,6 +5,7 @@ window.WORLD_COLONIES_CONFIG = {
   rpcUrl: "https://worldchain-sepolia.g.alchemy.com/public",
   seasonId: 1,
   deploymentBlock: 0,
+  seasonTokenPoolUrl: "",
   contracts: {
     seasonManager: "0x0000000000000000000000000000000000000000",
     landNFT: "0x0000000000000000000000000000000000000000",
