@@ -6,7 +6,7 @@
 
 WORLD COLONIES es un juego competitivo territorial para World Chain. Cada temporada tiene un token propio. Los jugadores compran parcelas limitadas con WLD, producen el token de temporada, pueden atacar parcelas rivales para robar producción acumulada y compiten por un pozo de premios al cierre.
 
-El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, propiedad y producción deben ser verificables on-chain. Las parcelas se acuñan como NFT soulbound: no pueden transferirse, venderse en mercados secundarios, aprobarse ni reasignarse.
+Cada temporada tendrá un máximo independiente de **18.000 parcelas**. Los IDs locales se reinician por temporada y se codifican en tokenIds globales compuestos. La disponibilidad, propiedad y producción deben ser verificables on-chain. Las parcelas se acuñan como NFT soulbound: no pueden transferirse, venderse en mercados secundarios, aprobarse ni reasignarse.
 
 ## 2. Temporadas y tokens
 
@@ -17,14 +17,14 @@ El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, prop
 - La venta de tokens obtenidos jugando reduce la cantidad elegible que el jugador conserva para la clasificación y para los cálculos de holding.
 - **Duración productiva acordada: 14 días exactos (336 horas)** por temporada, precedidos por una preventa de 3 días.
 - Cada temporada debe tener fecha/hora de inicio y finalización fijadas on-chain, además de parámetros publicados. La preventa abre en `startTime - 72 hours`; la producción va desde `startTime` hasta `endTime = startTime + 336 hours`. Los primeros 7 días son de producción protegida y los últimos 7 días permiten ataques sin detener la producción.
-- La fecha de inicio y el cierre quedan inmutables al crear la temporada; no se pueden extender ni acortar una vez creada. La siguiente temporada puede programarse de forma independiente y no debe solaparse con la anterior.
+- La fecha de inicio y el cierre quedan inmutables al crear la temporada; no se pueden extender ni acortar una vez creada. Las fases productivas de temporadas consecutivas no se solapan; la preventa de la siguiente puede abrir durante los últimos tres días de la temporada activa.
 - No se presupone paridad de precio entre el token de temporada y WLD.
 
 ## 3. Parcelas
 
-- El mundo contiene exactamente 18.000 identificadores de parcela como máximo.
+- Cada temporada contiene como máximo 18.000 IDs locales de parcela. El ERC-721 utiliza `tokenId = (seasonId - 1) × 18.000 + localLandId` para que los IDs globales no colisionen.
 - Las parcelas se adquieren pagando WLD real.
-- La propiedad se representa mediante un NFT o registro equivalente controlado por contrato.
+- La propiedad se representa mediante el ERC-721 soulbound. El contrato registra temporada, ID local, timestamp de acuñación y conteo de parcelas por temporada.
 - Cada parcela comienza en nivel 1 y puede alcanzar como máximo nivel 5.
 - Producción por parcela y hora: nivel 1 = 1 token; nivel 2 = 2; nivel 3 = 4; nivel 4 = 8; nivel 5 = 16.
 - Cada mejora duplica la producción. Los costos son 10 tokens para nivel 1→2, 20 para 2→3, 40 para 3→4 y 80 para 4→5. Fórmula: costo = 10 × producción horaria del nivel actual.
@@ -105,9 +105,9 @@ Un jugador tiene 150 tokens elegibles disponibles para asignar. Puede dejar 100 
 - Fórmula exacta de probabilidad de éxito a partir de fuerza atacante y defensa objetivo.
 - Porcentaje de producción robada en un ataque exitoso y límites.
 - Si se permite asignar más de 100% de fuerza (la equivalencia lo permite; falta fijar límites operativos).
-- Si una misma parcela puede recibir ataques simultáneos y cómo se bloquea su botín.
+- La regla de bloqueo impide ataques simultáneos a la misma parcela; el contrato mantiene una sola instantánea defensiva pendiente por objetivo.
 - Fuente de aleatoriedad verificable, timeout y coste de resolución.
-- Momento exacto en que el jugador puede retirar o redistribuir tokens asignados, especialmente mientras hay combates pendientes.
+- Límites máximos operativos para tokens asignados y fuerza por wallet/parcela.
 
 ## 6. Reglas de asignación y elegibilidad
 
@@ -166,95 +166,25 @@ Un jugador tiene 150 tokens elegibles disponibles para asignar. Puede dejar 100 
 - Los cambios de temporada no pueden alterar balances ni rankings históricos.
 - Los contratos deben emitir eventos suficientes para reconstruir producción, retiros, ataques, robos, compras/ventas relevantes, snapshots y premios.
 
-## Anexo A. Modelo matemático inicial para simulación de combate
+## Anexo A. Modelo de probabilidad pendiente de aprobación
 
-Este modelo es una propuesta de balance para probar con simulaciones; **no está aprobado como regla definitiva**.
+La implementación actual calcula una probabilidad provisional a partir de los tokens ofensivos comprometidos y la defensa snapshot de la parcela:
 
-### Variables
+`P = attackTokens / (attackTokens + defenseSnapshot)`
 
-- `Ha`: holding elegible del atacante en su wallet al ejecutar el ataque.
-- `Hd`: holding elegible del defensor en su wallet al ejecutar el ataque.
-- `Nd`: cantidad de parcelas que posee el defensor.
-- `B`: tokens acumulados y robables en la parcela objetivo.
+El resultado se convierte a puntos básicos y se limita por los parámetros mínimo/máximo configurados en CombatEngine. Esta curva es solo una base técnica para pruebas; **no está aprobada como fórmula económica definitiva**. El porcentaje de producción robada también permanece pendiente de aprobación.
 
-Para este modelo, el holding es el saldo elegible que ya está en la wallet. La producción todavía pendiente dentro de las parcelas no aumenta fuerza ni defensa hasta ser retirada.
+La equivalencia de fuerza sí está fijada en el diseño: 1 token asignado = 1 punto porcentual de fuerza. El jugador elige explícitamente la cantidad ofensiva por ataque y la defensa se asigna individualmente por parcela (esta granularidad permanece marcada como provisional hasta confirmación final).
 
-### Fuerza ofensiva
-
-La escala de los ejemplos se expresa como:
-
-`A = Ha / 10`
-
-El resultado se interpreta como porcentaje: 100 tokens equivalen a 10%, 200 a 20% y 300 a 30%. Debe establecerse un límite máximo para que la fuerza no supere el 100%.
-
-### Defensa por parcela
-
-La defensa total se distribuye automáticamente entre las parcelas:
-
-`D = (Hd / Nd) / 10`
-
-Ejemplo: el defensor tiene 1.000 tokens elegibles y 5 parcelas. Cada parcela recibe una defensa equivalente a 20% (200 tokens por parcela en la escala de referencia).
-
-### Probabilidad inicial de éxito
-
-Una primera fórmula sencilla para simular la relación entre ataque y defensa es:
-
-`P(éxito) = 100 × A / (A + D)`
-
-A y D se expresan en la misma escala porcentual. Si A y D son iguales, el ataque tiene 50% de probabilidad. Si la defensa aumenta, la probabilidad disminuye; si la fuerza ofensiva aumenta, la probabilidad aumenta. Los casos límite, topes y posible probabilidad mínima/máxima deben calibrarse antes de fijar la fórmula.
-
-### Cantidad robada
-
-Si el ataque tiene éxito:
-
-`R = floor(B × A / 100)`
-
-Si fracasa, `R = 0`. El contrato nunca puede robar más que el saldo disponible en la parcela.
-
-### Ejemplo
-
-- Atacante: 200 tokens elegibles → fuerza 20%.
-- Defensor: 1.000 tokens elegibles y 5 parcelas → defensa 20% en la parcela atacada.
-- Probabilidad inicial de éxito: 50%.
-- Parcela objetivo: 100 tokens acumulados.
-- Si gana el ataque: roba 20 tokens.
-- Si pierde: roba 0 tokens.
-
-El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/reserva de la parcela según la contabilidad final que se implemente. La misma unidad no puede seguir disponible para otro ataque.
-
-### Casos que debe cubrir la simulación
-
-- Jugador con muchas parcelas y holding pequeño: defensa repartida más fina.
-- Jugador con pocas parcelas y holding alto: defensa por parcela más concentrada.
-- Atacante con holding muy superior o muy inferior al defensor.
-- Parcela con acumulación baja, alta o cero.
-- Compra/venta en Uniswap inmediatamente antes de atacar.
-- Varios ataques contra la misma parcela y ataques simultáneos.
-- Redondeo de fracciones y parcelas compradas/vendidas durante la temporada.
-
-## 11. Decisiones ya acordadas
-
-1. Mundo limitado a 18.000 parcelas.
-2. Compra de parcelas con WLD real.
-3. Token diferente por temporada.
-4. Producción fija por parcela en cada temporada.
-5. Retiro de producción por acumulación horaria.
-6. Ataques para robar tokens acumulados de parcelas rivales.
-7. La fuerza ofensiva se calcula automáticamente a partir del holding elegible.
-8. La defensa se calcula automáticamente a partir del holding elegible del defensor y se reparte equitativamente entre sus parcelas.
-9. Cinco ataques por jugador cada seis horas; fallos también consumen intento; no hay acumulación.
-10. Ranking mediante instantánea en el segundo exacto de finalización.
-11. Solo cuentan tokens ganados jugando y conservados en la wallet al snapshot; comprar en Uniswap no cuenta y vender tokens ganados reduce el saldo elegible.
-12. Los premios se reparten según el ranking final.
-13. El token de temporada tiene pool contra WLD en Uniswap.
+La producción objetivo se liquida y bloquea antes de solicitar aleatoriedad. El contrato impide ataques simultáneos sobre la misma parcela y libera el botín bloqueado cuando el intento se resuelve, expira o se cancela al cierre de temporada.
 
 ## 12. Pendientes antes de implementar contratos
 
-- Precio de cada parcela y mecanismo de venta de las 18.000 parcelas.
-- Valor definitivo de la tasa de producción por parcela/hora y suministro total esperado por temporada.
+- Precio de cada parcela y parámetros finales de venta de las 18.000 parcelas por temporada.
+- Confirmación de la granularidad defensiva por parcela o wallet y límites máximos de asignación.
 - Cantidad inicial, suministro máximo y política de emisión del token de cada temporada.
 - Reglas de liquidez inicial y distribución de tokens al pool.
-- Fórmulas completas de ataque, defensa y probabilidad de éxito (el Anexo A propone una primera fórmula para simulación, todavía no aprobada).
+- Fórmula definitiva de probabilidad, límites de fuerza y porcentaje de botín (la fórmula implementada en esta rama es provisional y no está aprobada).
 - Verificación de la política de procedencia ya definida: consumo elegible primero en transferencias/salidas ordinarias y transferencia de elegibilidad únicamente en robos exitosos autorizados.
 - Política de recuperación ante pérdida o compromiso de wallet propietaria de parcelas soulbound.
 - Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad. La intransferibilidad evita consolidar parcelas entre wallets después de comprarlas, pero no elimina por sí sola el uso de múltiples wallets controladas por una misma persona.
