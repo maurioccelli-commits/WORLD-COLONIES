@@ -26,7 +26,9 @@ Energía, mineral, alimentos y componentes. Los inventarios se guardan en el con
 La emisión de CLY es 1 CLY por nivel total de edificios por hora. La liquidación está limitada a 24 horas por operación.
 
 ## Seguridad y límites
-- Las tierras son ERC-721 transferibles.
+- Las tierras son ERC-721 transferibles. Antes de transferir una parcela, el contrato liquida la producción pendiente a favor del propietario vendedor; el nuevo propietario empieza a acumular desde la transferencia.
+- Las mejoras liquidan primero la producción con los niveles anteriores, evitando cobrar retroactivamente por un edificio recién construido.
+- La emisión de CLY durante la producción se limita al remanente disponible del cap; al agotarse el cap, los recursos siguen liquidándose, pero no se emite CLY adicional.
 - El catálogo y los precios de tierras son administrados por el propietario del contrato.
 - La compra requiere aprobación ERC-20 WLD.
 - CLY limita el suministro total al cap fijado en su constructor.
