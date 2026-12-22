@@ -23,10 +23,16 @@ interface ICombatProduction {
 }
 
 interface ICombatSeasonToken {
-    function eligibleBalanceOf(address account) external view returns (uint256);
     function lockEligible(address account, uint256 amount) external;
     function unlockEligible(address account, uint256 amount) external;
     function moveLockedEligible(address from, address to, uint256 amount) external;
+}
+
+interface ICombatForceAllocation {
+    function beginAttack(address attacker, uint256 landId, uint256 attackTokens)
+        external
+        returns (address defender, uint256 defenseSnapshot);
+    function finishAttack(address attacker, uint256 landId, uint256 attackTokens) external;
 }
 
 interface IRandomnessProvider {
@@ -45,6 +51,8 @@ contract CombatEngine is ReentrancyGuard {
         address defender;
         uint256 landId;
         uint256 escrowedAmount;
+        uint256 attackTokens;
+        uint256 defenseSnapshot;
         uint64 requestedAt;
         uint256 requestId;
         uint16 successChanceBps;
@@ -55,6 +63,7 @@ contract CombatEngine is ReentrancyGuard {
     ICombatSeasonManager public immutable seasonManager;
     ICombatProduction public immutable productionEngine;
     ICombatSeasonToken public immutable seasonToken;
+    ICombatForceAllocation public immutable forceAllocation;
     IRandomnessProvider public immutable randomnessProvider;
     uint256 public immutable seasonId;
     uint16 public immutable minChanceBps;
@@ -88,6 +97,8 @@ contract CombatEngine is ReentrancyGuard {
         address defender,
         uint256 landId,
         uint256 escrowedAmount,
+        uint256 attackTokens,
+        uint256 defenseSnapshot,
         uint16 successChanceBps
     );
     event AttackResolved(
@@ -106,6 +117,7 @@ contract CombatEngine is ReentrancyGuard {
         address seasonManager_,
         address productionEngine_,
         address seasonToken_,
+        address forceAllocation_,
         address randomnessProvider_,
         uint256 seasonId_,
         uint16 minChanceBps_,
@@ -118,6 +130,7 @@ contract CombatEngine is ReentrancyGuard {
             seasonManager_ == address(0) ||
             productionEngine_ == address(0) ||
             seasonToken_ == address(0) ||
+            forceAllocation_ == address(0) ||
             randomnessProvider_ == address(0)
         ) revert ZeroAddress();
         if (
@@ -137,6 +150,7 @@ contract CombatEngine is ReentrancyGuard {
         seasonManager = ICombatSeasonManager(seasonManager_);
         productionEngine = ICombatProduction(productionEngine_);
         seasonToken = ICombatSeasonToken(seasonToken_);
+        forceAllocation = ICombatForceAllocation(forceAllocation_);
         randomnessProvider = IRandomnessProvider(randomnessProvider_);
         seasonId = seasonId_;
         minChanceBps = minChanceBps_;
@@ -147,7 +161,7 @@ contract CombatEngine is ReentrancyGuard {
 
     /// @notice Starts an attack and locks the target parcel's currently unclaimed production.
     /// @dev Windows are UTC-aligned six-hour windows. Requests too close to season end are rejected.
-    function attack(uint256 landId) external nonReentrant returns (uint256 attackId) {
+    function attack(uint256 landId, uint256 attackTokens) external nonReentrant returns (uint256 attackId) {
         if (!seasonManager.isCombatActive(seasonId)) revert SeasonNotActive();
 
         address defender = landNFT.ownerOf(landId);
@@ -189,6 +203,8 @@ contract CombatEngine is ReentrancyGuard {
             defender: defender,
             landId: landId,
             escrowedAmount: settledAmount,
+            attackTokens: attackTokens,
+            defenseSnapshot: defenseSnapshot,
             requestedAt: uint64(block.timestamp),
             requestId: 0,
             successChanceBps: uint16(chance),
@@ -213,6 +229,8 @@ contract CombatEngine is ReentrancyGuard {
             a.defender,
             a.landId,
             a.escrowedAmount,
+            a.attackTokens,
+            a.defenseSnapshot,
             a.successChanceBps
         );
     }
@@ -236,6 +254,7 @@ contract CombatEngine is ReentrancyGuard {
 
         if (block.timestamp >= uint256(a.requestedAt) + randomnessTimeout) {
             seasonToken.unlockEligible(a.defender, a.escrowedAmount);
+            forceAllocation.finishAttack(a.attacker, a.landId, a.attackTokens);
             emit AttackExpired(attackId, a.escrowedAmount);
             return;
         }
@@ -243,6 +262,7 @@ contract CombatEngine is ReentrancyGuard {
         (, , uint64 seasonEnd) = seasonManager.seasons(seasonId);
         if (block.timestamp >= seasonEnd) {
             seasonToken.unlockEligible(a.defender, a.escrowedAmount);
+            forceAllocation.finishAttack(a.attacker, a.landId, a.attackTokens);
             emit AttackCancelledAtSeasonEnd(attackId, a.escrowedAmount);
             return;
         }
@@ -258,6 +278,7 @@ contract CombatEngine is ReentrancyGuard {
             seasonToken.moveLockedEligible(a.defender, a.attacker, stolenAmount);
         }
         if (returnedAmount != 0) seasonToken.unlockEligible(a.defender, returnedAmount);
+        forceAllocation.finishAttack(a.attacker, a.landId, a.attackTokens);
 
         emit AttackResolved(attackId, success, randomWord, stolenAmount, returnedAmount);
     }
@@ -272,6 +293,7 @@ contract CombatEngine is ReentrancyGuard {
         a.pending = false;
         delete requestToAttack[a.requestId];
         seasonToken.unlockEligible(a.defender, a.escrowedAmount);
+        forceAllocation.finishAttack(a.attacker, a.landId, a.attackTokens);
         emit AttackExpired(attackId, a.escrowedAmount);
     }
 
