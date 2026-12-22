@@ -27,6 +27,7 @@ Juego Web3 competitivo por temporadas para World Chain. El diseño vigente conte
 - docs/TECHNICAL_ARCHITECTURE.md: arquitectura general de módulos y requisitos técnicos.
 - docs/ONCHAIN_CONTRACT_DESIGN.md: diseño detallado de contratos, flujos, seguridad e invariantes.
 - docs/PROJECT_STATUS.md: estado real de la implementación.
+- docs/DEPLOYMENT_RUNBOOK.md: despliegue controlado en World Chain Sepolia y bloqueo de Mainnet.
 
 ## Estado de implementación
 
