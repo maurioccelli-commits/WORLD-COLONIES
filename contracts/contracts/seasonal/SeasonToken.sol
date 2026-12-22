@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+
+interface ISeasonClock {
+    function isSeasonActive(uint256 seasonId) external view returns (bool);
+}
+
+/// @notice Tradable season ERC-20 with a separate, non-transferable eligibility ledger.
+/// @dev Ordinary outgoing transfers consume the sender's eligible balance first.
+contract SeasonToken is ERC20 {
+    uint256 public immutable seasonId;
+    address public immutable seasonManager;
+
+    mapping(address => bool) public minters;
+    mapping(address => bool) public combatControllers;
+    mapping(address => uint256) public eligibleBalanceOf;
+
+    struct Checkpoint {
+        uint64 timestamp;
+        uint192 balance;
+    }
+
+    mapping(address => Checkpoint[]) private _eligibleCheckpoints;
+    bool private _movingEligible;
+
+    error ZeroAddress();
+    error OnlySeasonManager();
+    error OnlyMinter();
+    error OnlyCombatController();
+    error SeasonNotActive();
+    error InvalidAmount();
+    error InsufficientEligibleBalance();
+    error InvalidCheckpointTime();
+
+    event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
+    event EligibleMint(address indexed account, uint256 amount);
+    event EligibleMoved(address indexed from, address indexed to, uint256 amount);
+    event EligibilityConsumed(address indexed account, uint256 amount, uint256 remaining);
+
+    constructor(
+        address manager_,
+        uint256 seasonId_,
+        string memory name_,
+        string memory symbol_
+    ) ERC20(name_, symbol_) {
+        if (manager_ == address(0)) revert ZeroAddress();
+        seasonManager = manager_;
+        seasonId = seasonId_;
+    }
+
+    modifier onlySeasonManager() {
+        if (msg.sender != seasonManager) revert OnlySeasonManager();
+        _;
+    }
+
+    function setModule(address module, bool canMint, bool canMoveEligible)
+        external
+        onlySeasonManager
+    {
+        if (module == address(0)) revert ZeroAddress();
+        minters[module] = canMint;
+        combatControllers[module] = canMoveEligible;
+        emit ModuleConfigured(module, canMint, canMoveEligible);
+    }
+
+    /// @notice Mints newly produced tokens and marks the same amount eligible.
+    function mintEligible(address account, uint256 amount) external {
+        if (!minters[msg.sender]) revert OnlyMinter();
+        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (account == address(0)) revert ZeroAddress();
+        if (amount == 0) revert InvalidAmount();
+
+        _mint(account, amount);
+        _changeEligible(account, int256(amount));
+        emit EligibleMint(account, amount);
+    }
+
+    /// @notice Moves existing eligible tokens after a successful on-chain combat resolution.
+    /// @dev This does not mint tokens and preserves total supply.
+    function moveEligible(address from, address to, uint256 amount) external {
+        if (!combatControllers[msg.sender]) revert OnlyCombatController();
+        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (from == address(0) || to == address(0) || from == to) revert ZeroAddress();
+        if (amount == 0) revert InvalidAmount();
+        if (eligibleBalanceOf[from] < amount) revert InsufficientEligibleBalance();
+
+        _movingEligible = true;
+        _transfer(from, to, amount);
+        _movingEligible = false;
+
+        _changeEligible(from, -int256(amount));
+        _changeEligible(to, int256(amount));
+        emit EligibleMoved(from, to, amount);
+    }
+
+    /// @notice Returns the last eligible balance checkpoint strictly before timestamp_.
+    /// @dev This supports a season-end cutoff even if finalization is submitted later.
+    function eligibleBalanceAtTime(address account, uint256 timestamp_)
+        external
+        view
+        returns (uint256)
+    {
+        Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
+        uint256 low;
+        uint256 high = checkpoints.length;
+
+        while (low < high) {
+            uint256 mid = (low + high) / 2;
+            if (checkpoints[mid].timestamp < timestamp_) {
+                low = mid + 1;
+            } else {
+                high = mid;
+            }
+        }
+
+        if (low == 0) return 0;
+        return checkpoints[low - 1].balance;
+    }
+
+    function eligibleCheckpointCount(address account) external view returns (uint256) {
+        return _eligibleCheckpoints[account].length;
+    }
+
+    function _update(address from, address to, uint256 value) internal override {
+        super._update(from, to, value);
+
+        if (from != address(0) && to != address(0) && from != to && !_movingEligible) {
+            uint256 eligible = eligibleBalanceOf[from];
+            uint256 consumed = value < eligible ? value : eligible;
+            if (consumed != 0) {
+                _changeEligible(from, -int256(consumed));
+                emit EligibilityConsumed(from, consumed, eligibleBalanceOf[from]);
+            }
+        }
+    }
+
+    function _changeEligible(address account, int256 delta) internal {
+        uint256 nextBalance;
+        if (delta >= 0) {
+            nextBalance = eligibleBalanceOf[account] + uint256(delta);
+        } else {
+            nextBalance = eligibleBalanceOf[account] - uint256(-delta);
+        }
+
+        if (nextBalance > type(uint192).max) revert InvalidAmount();
+        eligibleBalanceOf[account] = nextBalance;
+
+        Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
+        uint64 now_ = uint64(block.timestamp);
+        uint192 value_ = uint192(nextBalance);
+
+        if (checkpoints.length != 0 && checkpoints[checkpoints.length - 1].timestamp == now_) {
+            checkpoints[checkpoints.length - 1].balance = value_;
+        } else {
+            checkpoints.push(Checkpoint({timestamp: now_, balance: value_}));
+        }
+    }
+}
