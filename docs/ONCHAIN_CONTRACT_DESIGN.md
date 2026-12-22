@@ -132,16 +132,16 @@ Esto implementa el segundo de corte como límite lógico, aunque no garantiza un
 
 ### 2.9 PrizeVault
 
-- Recibe exclusivamente el 70% de ventas primarias de parcelas asignado a premios.
-- Contabilidad separada por temporada en WLD.
-- No presta, invierte ni aporta liquidez con el pozo.
-- Solo paga a ganadores registrados por RankingEngine después de finalizar.
-- Cada posición cobra una sola vez.
-- Premios no reclamados permanecen en el contrato hasta que exista regla de expiración publicada antes del lanzamiento.
-- Administradores no pueden cambiar ganadores, importes ni destinatarios después del cierre.
-- SafeERC20 y protección contra reentrancia.
+La primera implementación existe en `contracts/contracts/seasonal/PrizeVault.sol`:
+- Recibe exclusivamente WLD ya transferido por ventas autorizadas y registra el depósito por temporada.
+- La venta asigna su contribución a una temporada configurada antes de abrirse; el modelo actual de SeasonalLandSale asocia todo el inventario de ese contrato a una sola temporada. La financiación de premios en temporadas posteriores requiere definir si habrá nuevos contratos de venta o un router de ventas multitemporada.
+- Mantiene contabilidad separada por temporada y no presta, invierte ni aporta liquidez con el pozo.
+- Antes del inicio se configura un RankingEngine y un calendario de porcentajes por posición. El calendario debe cubrir todas las posiciones que puede producir el ranking.
+- Tras el cierre, cualquier cuenta puede finalizar el ranking y fijar los importes de cada ganador.
+- Cada wallet ganadora puede reclamar una sola vez mediante SafeERC20 y ReentrancyGuard.
+- No existe función administrativa de retiro. Las posiciones vacantes y los importes no asignados permanecen en el contrato.
 
-Los porcentajes top 20 son propuesta pendiente de aprobación final. Empates y posiciones vacantes también requieren regla previa.
+El calendario se puede fijar por temporada, pero la tabla top 20, el desempate y el tratamiento de fondos no reclamados siguen pendientes de aprobación. El prototipo del RankingEngine desempata por dirección ascendente; el reparto por empate no está implementado.
 
 ### 2.10 DevelopmentTreasury y CreatorTreasury
 
@@ -154,7 +154,7 @@ Los porcentajes top 20 son propuesta pendiente de aprobación final. Empates y p
 ## 3. Flujos on-chain
 
 Compra:
-Wallet comprador → LandSale → 70% PrizeVault + 20% DevelopmentTreasury + 10% CreatorTreasury → mint LandNFT.
+Wallet comprador → LandSale → 70% PrizeVault (con registro en la temporada configurada) + 20% DevelopmentTreasury + 10% CreatorTreasury → mint LandNFT.
 
 Producción:
 Wallet propietaria permanente del LandNFT → ProductionEngine → SeasonToken → saldo elegible del jugador.
@@ -201,7 +201,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 5. ProductionEngine sin liquidación por transferencias: las parcelas son soulbound e intransferibles.
 6. RankingEngine y heap indexado; medición de gas a diferentes tamaños.
 7. CombatEngine después de seleccionar aleatoriedad verificable y cerrar fórmulas.
-8. PrizeVault y reclamos.
+8. PrizeVault implementado con depósitos por temporada, ranking autorizado y reclamos únicos; ejecutar pruebas económicas y aprobar reglas de empate/no reclamados.
 9. Uniswap en módulo separado, tras validar versión y despliegues oficiales en World Chain.
 10. Suite completa, fuzzing, invariantes y despliegue de prueba en Sepolia.
 11. Revisión de seguridad antes de Mainnet.
@@ -212,6 +212,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 - ID elegido por comprador o asignación automática.
 - Direcciones definitivas de las tesorerías.
 - Regla de empates y premios no reclamados.
+- Financiación de premios de temporadas futuras: el contrato de venta actual asigna todas sus ventas a una sola temporada.
 - Tasas de producción y suministro de cada temporada.
 - Modelo contable del botín acumulado.
 - Fuente VRF/aleatoriedad compatible y disponible en World Chain.
@@ -242,3 +243,17 @@ Hay pruebas unitarias escritas para éxito, fallo, bloqueo contra transferencias
 El heap indexado ya está implementado y conectado a los cambios de elegibilidad del SeasonToken. El observador se configura una sola vez antes del inicio de temporada. El contrato mantiene puntuaciones en O(log N), admite hasta 18.000 wallets y materializa hasta 20 ganadores tras el cierre. Los callbacks posteriores al cierre no modifican el ranking.
 
 El desempate por dirección ascendente es provisional y no debe considerarse una decisión de premios aprobada. PrizeVault y la distribución efectiva de premios todavía no están implementados; faltan también pruebas de estrés y medición de gas.
+
+
+## 18. Estado de PrizeVault — primera implementación
+
+Se incorporó `PrizeVault.sol` y se conectó a `SeasonalLandSale`:
+
+- La venta transfiere el 70% en WLD y registra el depósito con ID de temporada.
+- El contrato verifica que los fondos estén realmente recibidos y que la temporada siga abierta.
+- El calendario de premios y el RankingEngine se configuran antes del inicio.
+- Después del cierre se finaliza el ranking y se fijan importes por wallet.
+- Cada ganador reclama una sola vez; no hay retiro administrativo.
+- Los premios de puestos vacantes o no asignados permanecen en el contrato.
+
+La tabla porcentual definitiva, el desempate, los premios no reclamados y la financiación de temporadas futuras siguen pendientes. La venta actual asigna el total de sus ventas a una sola temporada configurada antes de abrirse.
