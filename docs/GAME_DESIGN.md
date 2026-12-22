@@ -19,7 +19,7 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 
 ## Reglas centrales acordadas
 
-- Duración inicial de temporada: 15 días exactos (360 horas), con inicio y cierre fijados on-chain e inmutables una vez creada.
+- Preventa de 3 días; luego temporada productiva de 14 días (7 días de producción protegida + 7 días de producción y combate), con horarios fijados on-chain e inmutables.
 - Mundo de máximo 18.000 parcelas, no transferibles ni vendibles entre jugadores.
 - Compra de parcelas con WLD real; las parcelas son NFT soulbound permanentemente vinculados a la wallet compradora.
 - Un token ERC-20 distinto por temporada.
