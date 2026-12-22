@@ -135,11 +135,10 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function recordDeposit(uint256 seasonId, uint256 amount) external {
         if (!authorizedSales[msg.sender]) revert OnlyAuthorizedSale();
         if (amount == 0) revert InvalidAmount();
-        (address tokenAddress,,) = seasonManager.seasons(seasonId);
+        (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
-        if (!this.isSeasonReady(seasonId)) revert RankingNotConfigured();
-        (,, uint64 endTime) = seasonManager.seasons(seasonId);
         if (block.timestamp >= endTime || seasonFinalized[seasonId]) revert SeasonAlreadyEnded();
+        if (!this.isSeasonReady(seasonId)) revert RankingNotConfigured();
         if (wld.balanceOf(address(this)) < totalAccounted + amount) {
             revert InsufficientUnaccountedBalance();
         }
