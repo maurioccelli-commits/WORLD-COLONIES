@@ -23,7 +23,7 @@ contract SeasonToken is ERC20 {
     address public rankingEngine;
 
     mapping(address => bool) public minters;
-    mapping(address => bool) public combatControllers;
+    mapping(address => bool) public combatControllers;\n    mapping(address => bool) public burners;
     mapping(address => uint256) public eligibleBalanceOf;
     mapping(address => uint256) public lockedEligibleOf;
 
@@ -38,7 +38,7 @@ contract SeasonToken is ERC20 {
     error ZeroAddress();
     error OnlySeasonManager();
     error OnlyMinter();
-    error OnlyCombatController();
+    error OnlyCombatController();\n    error OnlyBurner();
     error SeasonNotActive();
     error SeasonNotStarted();
     error InvalidAmount();
@@ -47,7 +47,7 @@ contract SeasonToken is ERC20 {
     error LockedTokens();
     error RankingEngineAlreadyConfigured();
 
-    event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
+    event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);\n    event BurnControllerConfigured(address indexed burner, bool enabled);\n    event UpgradeTokensBurned(address indexed account, uint256 amount, uint256 eligibleAmountBurned);
     event EligibleMint(address indexed account, uint256 amount);
     event EligibleMoved(address indexed from, address indexed to, uint256 amount);
     event EligibilityConsumed(address indexed account, uint256 amount, uint256 remaining);
@@ -76,6 +76,31 @@ contract SeasonToken is ERC20 {
         minters[module] = canMint;
         combatControllers[module] = canMoveEligible;
         emit ModuleConfigured(module, canMint, canMoveEligible);
+    }
+
+    function setBurner(address burner, bool enabled) external onlySeasonManager {
+        if (burner == address(0)) revert ZeroAddress();
+        burners[burner] = enabled;
+        emit BurnControllerConfigured(burner, enabled);
+    }
+
+    /// @notice Burns season tokens paid for parcel upgrades and removes eligible score first.
+    /// @dev Locked eligible tokens cannot be burned. Non-eligible tokens may also pay the same token-denominated cost.
+    function burnForUpgrade(address account, uint256 amount) external {
+        if (!burners[msg.sender]) revert OnlyBurner();
+        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (account == address(0)) revert ZeroAddress();
+        if (amount == 0) revert InvalidAmount();
+
+        uint256 eligible = eligibleBalanceOf[account];
+        uint256 unlockedEligible = eligible - lockedEligibleOf[account];
+        uint256 nonEligible = balanceOf(account) - eligible;
+        if (amount > unlockedEligible + nonEligible) revert InsufficientUnlockedEligibleBalance();
+
+        uint256 eligibleBurned = amount < unlockedEligible ? amount : unlockedEligible;
+        _burn(account, amount);
+        if (eligibleBurned != 0) _decreaseEligible(account, eligibleBurned);
+        emit UpgradeTokensBurned(account, amount, eligibleBurned);
     }
 
     function setRankingEngine(address rankingEngine_) external onlySeasonManager {
