@@ -32,7 +32,9 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Arquitectura general de módulos documentada.
 - [x] Diseño detallado on-chain: venta 70/20/10, NFT de parcelas, temporadas, token con saldo elegible, producción, combate, ranking, snapshot, PrizeVault, tesorerías e invariantes.
 - [x] Documentadas limitaciones técnicas del corte temporal EVM y el ranking top 20 escalable.
-- [ ] Implementar los contratos estacionales; todavía no están escritos ni desplegados.
+- [x] Implementación inicial de SeasonalLandNFT y SeasonalLandSale con reparto 70/20/10.
+- [x] Compilación y pruebas automatizadas de la primera etapa confirmadas en GitHub Actions.
+- [ ] Completar SeasonManager, SeasonToken/EligibilityLedger, ProductionEngine, CombatEngine, RankingEngine y PrizeVault.
 - [ ] Definir parámetros económicos, de producción, combate y premios pendientes.
 - [ ] Pruebas unitarias, fuzzing, invariantes y medición de gas de la nueva implementación.
 
@@ -57,4 +59,4 @@ Por tanto, la suite de pruebas histórica solo valida el código anterior. No co
 
 ## Seguridad y despliegue
 
-No hay contratos del juego estacional implementados, desplegados ni auditados. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta completar la nueva implementación, pruebas económicas y de seguridad, y revisión independiente.
+Hay una primera etapa implementada (SeasonalLandNFT y SeasonalLandSale) y validada por CI. El juego estacional completo todavía no está implementado; no hay contratos estacionales desplegados ni auditados. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta completar la nueva implementación, pruebas económicas y de seguridad, y revisión independiente.
