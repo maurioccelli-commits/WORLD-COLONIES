@@ -11,7 +11,6 @@ describe("WitnetRandomnessProvider", function () {
     const Consumer = await ethers.getContractFactory("MockRandomnessConsumer");
     const consumer = await Consumer.deploy();
     await provider.setConsumer(await consumer.getAddress(), true);
-    await provider.fund?.( { value: ethers.parseEther("1") } ).catch(() => {});
     await owner.sendTransaction({ to: await provider.getAddress(), value: ethers.parseEther("1") });
     return { owner, outsider, witnet, provider, consumer };
   }
@@ -28,7 +27,6 @@ describe("WitnetRandomnessProvider", function () {
     const request = await provider.requests(1);
     expect(request.pending).to.equal(true);
     expect(await provider.pendingRequestCount()).to.equal(1);
-    expect(await provider.balance).to.equal(undefined);
 
     await expect(provider.connect(outsider).fulfillRandomness(1))
       .to.be.revertedWithCustomError(provider, "RandomnessNotReady");
