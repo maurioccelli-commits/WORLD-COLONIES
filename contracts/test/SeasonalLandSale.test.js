@@ -77,4 +77,21 @@ describe("Seasonal land sale", function () {
     await sale.connect(owner).resumeSale();
     await sale.connect(buyer).buyLand();
   });
+  it("makes parcels soulbound: transfers and approvals are permanently disabled", async function () {
+    const { owner, buyer, outsider, land, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+    await sale.connect(buyer).buyLand();
+
+    await expect(land.connect(buyer).transferFrom(buyer.address, outsider.address, 1))
+      .to.be.revertedWithCustomError(land, "SoulboundNonTransferable");
+    await expect(land.connect(buyer)["safeTransferFrom(address,address,uint256)"](buyer.address, outsider.address, 1))
+      .to.be.revertedWithCustomError(land, "SoulboundNonTransferable");
+    await expect(land.connect(buyer).approve(outsider.address, 1))
+      .to.be.revertedWithCustomError(land, "SoulboundApprovalsDisabled");
+    await expect(land.connect(buyer).setApprovalForAll(outsider.address, true))
+      .to.be.revertedWithCustomError(land, "SoulboundApprovalsDisabled");
+
+    expect(await land.ownerOf(1)).to.equal(buyer.address);
+  });
+
 });
