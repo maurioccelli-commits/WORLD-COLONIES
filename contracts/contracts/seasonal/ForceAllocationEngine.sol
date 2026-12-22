@@ -36,6 +36,8 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     mapping(uint256 => uint256) public defenseAllocated;
     mapping(uint256 => bool) public landHasPendingAttack;
     mapping(uint256 => uint256) public pendingDefenseSnapshot;
+    mapping(uint256 => address) public pendingAttackerOf;
+    mapping(uint256 => uint256) public pendingAttackTokens;
 
     error ZeroAddress();
     error InvalidSeason();
@@ -47,6 +49,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     error InsufficientAttackReserve();
     error PendingAttack();
     error NoPendingAttack();
+    error InvalidAttackCommitment();
     error CombatEngineAlreadyConfigured();
 
     event AttackAllocationChanged(address indexed player, uint256 newAllocation);
@@ -139,6 +142,8 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         landHasPendingAttack[landId] = true;
         defenseSnapshot = defenseAllocated[landId];
         pendingDefenseSnapshot[landId] = defenseSnapshot;
+        pendingAttackerOf[landId] = attacker;
+        pendingAttackTokens[landId] = attackTokens;
         emit AttackForceCommitted(attacker, landId, attackTokens, defenseSnapshot);
     }
 
@@ -147,11 +152,15 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     function finishAttack(address attacker, uint256 landId, uint256 attackTokens) external {
         if (msg.sender != combatEngine || combatEngine == address(0)) revert OnlyCombatEngine();
         if (!landHasPendingAttack[landId]) revert NoPendingAttack();
-        if (attackTokens == 0 || attackTokens > attackCommitted[attacker]) revert InvalidAmount();
+        if (pendingAttackerOf[landId] != attacker || pendingAttackTokens[landId] != attackTokens) {
+            revert InvalidAttackCommitment();
+        }
 
         attackCommitted[attacker] -= attackTokens;
         landHasPendingAttack[landId] = false;
         delete pendingDefenseSnapshot[landId];
+        delete pendingAttackerOf[landId];
+        delete pendingAttackTokens[landId];
         emit AttackForceReleased(attacker, landId, attackTokens);
     }
 
