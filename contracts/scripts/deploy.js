@@ -1,73 +1,163 @@
 const { ethers } = require("hardhat");
 
+const PROPOSED_TOP20_BPS = [
+  2500, 1500, 1000, 800, 700, 600, 500, 400, 300, 200,
+  150, 150, 150, 150, 150, 150, 150, 150, 150, 150
+];
+
+function parsePrizeSchedule() {
+  const raw = process.env.PRIZE_SCHEDULE_BPS;
+  const values = raw
+    ? raw.split(",").map(value => Number(value.trim()))
+    : PROPOSED_TOP20_BPS;
+  if (values.length === 0 || values.length > 20 || values.some(v => !Number.isInteger(v) || v <= 0)) {
+    throw new Error("PRIZE_SCHEDULE_BPS must be a comma-separated list of 1..20 positive integers.");
+  }
+  if (values.reduce((sum, value) => sum + value, 0) > 10000) {
+    throw new Error("The prize schedule cannot allocate more than 10000 basis points.");
+  }
+  return values;
+}
+
+async function deployContract(name, args = []) {
+  const Factory = await ethers.getContractFactory(name);
+  const contract = await Factory.deploy(...args);
+  await contract.waitForDeployment();
+  return contract;
+}
+
 async function main() {
   const [deployer] = await ethers.getSigners();
   const network = await ethers.provider.getNetwork();
   const chainId = Number(network.chainId);
-  let wld = process.env.WLD_TOKEN_ADDRESS;
-  let mockWldAddress = null;
 
-  if (!wld && chainId === 4801) {
-    const MockWLD = await ethers.getContractFactory("MockWLD");
-    const mock = await MockWLD.deploy();
-    await mock.waitForDeployment();
-    await (await mock.mint(deployer.address, ethers.parseUnits("10000", 18))).wait();
+  if (chainId === 480) {
+    throw new Error(
+      "MAINNET BLOCKED: WORLD COLONIES is not audited, combat has no verified World Chain randomness provider, " +
+      "and economic/tie-break parameters remain provisional. Do not deploy or accept real WLD."
+    );
+  }
+  if (chainId !== 4801) {
+    throw new Error(`Unsupported chain ID ${chainId}. This script only deploys to World Chain Sepolia (4801).`);
+  }
+
+  const wldAddress = process.env.WLD_TOKEN_ADDRESS;
+  let wld;
+  let mockWldAddress = null;
+  if (wldAddress) {
+    if (!ethers.isAddress(wldAddress)) throw new Error("WLD_TOKEN_ADDRESS is not a valid address.");
+    wld = wldAddress;
+  } else {
+    const mock = await deployContract("MockWLD");
+    await (await mock.mint(deployer.address, ethers.parseUnits("1000000", 18))).wait();
     wld = await mock.getAddress();
     mockWldAddress = wld;
   }
-  if (chainId === 480) {
-    const officialWld = "0x2cFc85d8E48F8EAB294be644d9E25C3030863003";
-    if (!wld || wld.toLowerCase() !== officialWld.toLowerCase()) {
-      throw new Error("Mainnet deployment requires the official World Chain WLD contract address.");
-    }
-    if (process.env.CONFIRM_MAINNET_DEPLOYMENT !== "YES_I_UNDERSTAND") {
-      throw new Error("Mainnet deployment blocked. Set CONFIRM_MAINNET_DEPLOYMENT=YES_I_UNDERSTAND only after Sepolia validation and security review.");
-    }
-  }
-  if (!wld || !ethers.isAddress(wld)) {
-    throw new Error("Set WLD_TOKEN_ADDRESS to the verified WLD ERC-20 address for this network. Sepolia can deploy a mock token automatically.");
+
+  const developmentTreasury = process.env.DEVELOPMENT_TREASURY_ADDRESS || deployer.address;
+  const creatorTreasury = process.env.CREATOR_TREASURY_ADDRESS || deployer.address;
+  if (!ethers.isAddress(developmentTreasury) || !ethers.isAddress(creatorTreasury)) {
+    throw new Error("Development and creator treasury addresses must be valid EVM addresses.");
   }
 
-  const treasury = process.env.TREASURY_ADDRESS || (chainId === 4801 ? deployer.address : "");
-  if (!treasury || !ethers.isAddress(treasury)) {
-    throw new Error("Set TREASURY_ADDRESS to the receiving treasury wallet.");
-  }
-  const cap = ethers.parseUnits(process.env.CLY_MAX_SUPPLY || "100000000", 18);
   const price = ethers.parseUnits(process.env.LAND_PRICE_WLD || "10", 18);
-  console.log("Deploying World Colonies", { chainId, deployer: deployer.address, treasury });
-
-  const Credit = await ethers.getContractFactory("ColonyCredit");
-  const credit = await Credit.deploy(cap);
-  await credit.waitForDeployment();
-
-  const Land = await ethers.getContractFactory("ColonyLand");
-  const land = await Land.deploy(wld, treasury);
-  await land.waitForDeployment();
-
-  const Game = await ethers.getContractFactory("WorldColony");
-  const game = await Game.deploy(await credit.getAddress(), await land.getAddress());
-  await game.waitForDeployment();
-  await (await credit.setGame(await game.getAddress())).wait();
-  await (await land.setGame(await game.getAddress())).wait();
-
-  for (let i = 0; i < 40; i++) {
-    const biome = i % 5;
-    const rarity = i < 20 ? 0 : (i < 34 ? 1 : 2);
-    const tierPrice = price * BigInt(1 + Math.floor(i / 10));
-    await (await land.createLand(tierPrice, biome, rarity)).wait();
+  const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
+  const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
+  if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
+  const schedule = parsePrizeSchedule();
+  const maxWinners = Number(process.env.MAX_WINNERS || schedule.length);
+  if (!Number.isInteger(maxWinners) || maxWinners < 1 || maxWinners > schedule.length) {
+    throw new Error("MAX_WINNERS must be between 1 and the prize schedule length.");
   }
 
-  console.log(JSON.stringify({
+  const latest = await ethers.provider.getBlock("latest");
+  const seasonStart = BigInt(latest.timestamp) + seasonDelay;
+
+  console.log("Deploying WORLD COLONIES seasonal core to World Chain Sepolia", {
+    chainId,
+    deployer: deployer.address,
+    wld,
+    landPriceWld: process.env.LAND_PRICE_WLD || "10",
+    productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
+    seasonStart: seasonStart.toString(),
+    maxWinners,
+    prizeScheduleBps: schedule
+  });
+
+  const manager = await deployContract("SeasonManager", [deployer.address]);
+  const seasonTx = await manager.createSeason("WORLD COLONIES Season 1", "WC-S1", seasonStart);
+  await seasonTx.wait();
+  const seasonId = await manager.seasonCount();
+
+  const ranking = await deployContract("RankingEngine", [
+    await manager.getAddress(),
+    seasonId,
+    maxWinners
+  ]);
+  await (await manager.setSeasonRankingEngine(seasonId, await ranking.getAddress())).wait();
+
+  const vault = await deployContract("PrizeVault", [
+    deployer.address,
+    wld,
+    await manager.getAddress()
+  ]);
+  await (await vault.setRankingEngine(seasonId, await ranking.getAddress())).wait();
+  await (await vault.setPrizeSchedule(seasonId, schedule.slice(0, maxWinners))).wait();
+
+  const land = await deployContract("SeasonalLandNFT", [deployer.address]);
+  const sale = await deployContract("SeasonalLandSale", [
+    deployer.address,
+    wld,
+    await land.getAddress(),
+    await vault.getAddress(),
+    developmentTreasury,
+    creatorTreasury,
+    price
+  ]);
+  await (await vault.setSaleAuthorization(await sale.getAddress(), true)).wait();
+  await (await sale.setPrizeSeason(seasonId)).wait();
+  await (await land.setSale(await sale.getAddress())).wait();
+
+  const production = await deployContract("ProductionEngine", [
+    await land.getAddress(),
+    await manager.getAddress(),
+    seasonId,
+    productionRate
+  ]);
+  await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
+
+  const addresses = {
     network: network.name,
     chainId,
     deployer: deployer.address,
     wld,
     mockWldAddress,
-    treasury,
-    cly: await credit.getAddress(),
-    land: await land.getAddress(),
-    game: await game.getAddress(),
-    landCount: 40
-  }, null, 2));
+    seasonId: seasonId.toString(),
+    seasonStart: seasonStart.toString(),
+    seasonDurationSeconds: 15 * 24 * 60 * 60,
+    landNFT: await land.getAddress(),
+    landSale: await sale.getAddress(),
+    seasonManager: await manager.getAddress(),
+    seasonToken: (await manager.seasons(seasonId)).token,
+    productionEngine: await production.getAddress(),
+    rankingEngine: await ranking.getAddress(),
+    prizeVault: await vault.getAddress(),
+    combatEngine: null,
+    combatStatus: "NOT DEPLOYED: no verified randomness provider configured for World Chain",
+    saleStatus: "NOT STARTED: startSale() must be called only after configuration review",
+    provisionalParameters: {
+      landPriceWld: process.env.LAND_PRICE_WLD || "10",
+      tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
+      prizeScheduleBps: schedule,
+      maxWinners
+    }
+  };
+
+  console.log(JSON.stringify(addresses, null, 2));
+  console.log("Deployment is incomplete by design: no CombatEngine, no sale activation, no mainnet deployment.");
 }
-main().catch(error => { console.error(error); process.exitCode = 1; });
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
