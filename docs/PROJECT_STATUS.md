@@ -25,8 +25,8 @@
 
 ## Validación
 
-- GitHub Actions completó con éxito la compilación de 37 archivos Solidity, 52 pruebas unitarias, la validación JavaScript del cliente web y la validación de scripts de despliegue en la revisión `2e8fb02b`.
-- La revisión `2e8fb02b` también pasó ambas workflows después de añadir el runbook y la investigación de aleatoriedad.
+- GitHub Actions completó con éxito la compilación de 39 archivos Solidity, 60 pruebas unitarias, la validación JavaScript del cliente web y la validación de scripts de despliegue en la revisión `2e8fb02b`.
+- La revisión `93711034` compiló 39 archivos Solidity y aprobó 60 pruebas, incluyendo el adaptador Witnet, requests simultáneos en un mismo bloque y limpieza de solicitudes fallidas; también validó cliente web y scripts de despliegue.
 - Los tests actuales incluyen niveles/mejoras, quema, asignación manual, reservas, locks, snapshots, expiración de ataques y producción fraccionada. Aún faltan fuzzing, invariantes amplias y pruebas de estrés.
 
 ## Pendientes principales
