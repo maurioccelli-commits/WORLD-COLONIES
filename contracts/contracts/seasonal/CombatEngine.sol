@@ -65,6 +65,7 @@ contract CombatEngine is ReentrancyGuard {
     uint256 public nextAttackId = 1;
     mapping(uint256 => Attack) public attacks;
     mapping(uint256 => uint256) public requestToAttack;
+    mapping(uint256 => bool) public requestIdUsed;
     mapping(address => uint256) public attackWindowOf;
     mapping(address => uint8) public attacksUsedInWindow;
 
@@ -195,7 +196,8 @@ contract CombatEngine is ReentrancyGuard {
         });
 
         uint256 requestId = randomnessProvider.requestRandomness(attackId);
-        if (requestId == 0 || requestToAttack[requestId] != 0) revert InvalidConfiguration();
+        if (requestId == 0 || requestIdUsed[requestId]) revert InvalidConfiguration();
+        requestIdUsed[requestId] = true;
         requestToAttack[requestId] = attackId;
         attacks[attackId].requestId = requestId;
 
