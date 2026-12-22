@@ -21,7 +21,7 @@ No se copiaron los componentes de Imperio Galáctico (servidor, Prisma, economí
 - [x] Código fuente de World Colonies localizado en la rama histórica.
 - [x] Contratos, pruebas, interfaz y documentación migrados.
 - [x] Procedencia documentada.
-- [x] Compilación y pruebas ejecutadas en GitHub Actions sobre el repositorio nuevo (4 casos; ejecución final exitosa).
+- [x] Compilación y pruebas ejecutadas en GitHub Actions sobre el repositorio nuevo (5 casos; ejecución final exitosa).
 - [x] Corrección preventiva de liquidación retroactiva al mejorar edificios y transferir parcelas; pruebas ampliadas en el commit actual.
 - [ ] Completar revisión de seguridad y economía; esta corrección no sustituye una auditoría.
 - [x] Identificar en el whitepaper oficial la dirección WLD de World Chain: `0x2cFc85d8E48F8EAB294be644d9E25C3030863003`; el script exige esa dirección para mainnet.
@@ -40,4 +40,4 @@ No se copiaron los componentes de Imperio Galáctico (servidor, Prisma, economí
 
 ## Advertencias
 
-La ejecución inicial de GitHub Actions compiló y pasó los tres casos migrados. Se añadieron dos pruebas para cubrir liquidación antes de mejoras y transferencias; la ejecución final confirmó compilación y los cuatro casos de prueba, además de la protección de configuración única de los contratos de juego. No hay evidencia de despliegue de contratos ni de auditoría. El script de mainnet está bloqueado salvo dirección oficial de WLD y confirmación explícita de despliegue. No utilizar WLD real ni mainnet hasta completar las tareas pendientes.
+La ejecución inicial de GitHub Actions compiló y pasó los tres casos migrados. Se añadieron dos pruebas para cubrir liquidación antes de mejoras y transferencias; la ejecución final confirmó compilación y los cinco casos de prueba, además de la protección de configuración única de los contratos de juego. No hay evidencia de despliegue de contratos ni de auditoría. El script de mainnet está bloqueado salvo dirección oficial de WLD y confirmación explícita de despliegue. No utilizar WLD real ni mainnet hasta completar las tareas pendientes.
