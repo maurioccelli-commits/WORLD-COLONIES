@@ -198,7 +198,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 2. MockWLD, LandNFT y LandSale con reparto 70/20/10.
 3. Tests de 18.000 IDs, compras, redondeos, inventario y separación de tesorerías.
 4. SeasonManager y SeasonToken con checkpoints y consumo elegible primero.
-5. ProductionEngine y liquidación en transferencias de parcelas.
+5. ProductionEngine sin liquidación por transferencias: las parcelas son soulbound e intransferibles.
 6. RankingEngine y heap indexado; medición de gas a diferentes tamaños.
 7. CombatEngine después de seleccionar aleatoriedad verificable y cerrar fórmulas.
 8. PrizeVault y reclamos.
