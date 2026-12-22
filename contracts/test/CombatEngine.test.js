@@ -96,7 +96,8 @@ describe("CombatEngine", function () {
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).attack(2);
-    await moveTo(start + 3600 + 601);
+    const requestedAt = Number((await combat.attacks(1)).requestedAt);
+    await moveTo(requestedAt + 601);
     await combat.expireAttack(1);
 
     expect(await token.lockedEligibleOf(defender.address)).to.equal(0);
