@@ -92,7 +92,9 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         _requireBeforeSeasonStart(seasonId);
         if (rankingEngine == address(0)) revert ZeroAddress();
         if (rankingEngineOf[seasonId] != address(0)) revert RankingAlreadyConfigured();
-        if (IPrizeRanking(rankingEngine).seasonId() != seasonId) revert InvalidSeason();
+        IPrizeRanking ranking = IPrizeRanking(rankingEngine);
+        if (ranking.seasonId() != seasonId) revert InvalidSeason();
+        if (scheduleConfigured[seasonId] && _prizeSchedule[seasonId].length < ranking.maxWinners()) revert InvalidSchedule();
         rankingEngineOf[seasonId] = rankingEngine;
         emit RankingEngineConfigured(seasonId, rankingEngine);
     }
@@ -103,6 +105,10 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         _requireBeforeSeasonStart(seasonId);
         if (scheduleConfigured[seasonId]) revert ScheduleAlreadyConfigured();
         if (sharesBps.length == 0 || sharesBps.length > MAX_POSITIONS) revert InvalidSchedule();
+        address rankingAddress = rankingEngineOf[seasonId];
+        if (rankingAddress != address(0) && sharesBps.length < IPrizeRanking(rankingAddress).maxWinners()) {
+            revert InvalidSchedule();
+        }
 
         uint256 sum;
         for (uint256 i; i < sharesBps.length; ++i) {
