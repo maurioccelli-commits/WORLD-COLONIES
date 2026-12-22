@@ -1,3 +1,17 @@
+## Actualización de diseño — fases y niveles (22-12-2026)
+
+La rama `design/season-phases-and-land-levels` y el PR #3 incorporan la nueva definición de temporada:
+- Preventa de 72 horas antes del inicio; durante ella se compran parcelas, sin producción ni ataques.
+- Temporada productiva de 14 días: primeros 7 días protegidos y últimos 7 días con producción y combate.
+- La producción continúa desde el inicio oficial hasta el cierre exacto.
+- Cada temporada es económicamente independiente: token, parcelas, niveles, ranking y pozo nuevos; el pozo inicia en cero y se alimenta con las compras asignadas a esa temporada.
+- Las parcelas comienzan en nivel 1. Mejoras pagadas con token de temporada; los tokens se queman y también se descuentan del saldo elegible.
+- Ejemplo provisional de producción: nivel 1 = 1 token/hora; nivel 2 = 2; nivel 3 = 3. Costos y nivel máximo pendientes.
+
+**Implementación parcial en PR #3:** SeasonManager define fases y ventana exacta de preventa; SeasonalLandSale solo encuentra temporada durante preventa; CombatEngine permite ataques únicamente durante fase de combate; fixtures y scripts se ajustan a 14 días y 72 horas de antelación.
+
+**Bloqueos pendientes de implementación:** NFT/registro de parcelas por temporada (el NFT actual es global y tiene límite histórico de 18.000 soulbound), sistema de niveles, producción segmentada por nivel, quema de tokens elegibles, y actualización integral de UI/documentación. El PR está en borrador, no integrado ni desplegado.
+
 # Estado del proyecto — WORLD COLONIES
 
 ## Dirección funcional vigente
