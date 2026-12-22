@@ -144,8 +144,8 @@ Ningún porcentaje debe modificarse una vez iniciada la venta de una temporada. 
 ## 9. Estado contractual inicial
 
 - `SeasonalLandSale` distribuye cada compra 70/20/10 en una sola transacción y registra el 70% en `PrizeVault`.
-- La instancia actual de venta se vincula a una sola temporada mediante una configuración previa a la apertura. Por tanto, todas las ventas realizadas por esa instancia alimentan el pozo de esa temporada.
+- La venta consulta SeasonManager en cada compra y enruta el 70% a la temporada actual o a la próxima temporada programada. Si no existe una temporada con PrizeVault listo, la compra se revierte antes de cobrar.
 - `PrizeVault` conserva WLD, configura un ranking y una tabla de porcentajes por temporada, fija los importes tras el cierre y permite un único reclamo por ganador.
 - No hay función administrativa para retirar el pozo. Las posiciones vacantes y montos no asignados permanecen en el contrato.
 
-Antes de habilitar ventas de temporadas posteriores se debe definir el mecanismo de financiación: nuevas instancias/router de venta o una política diferente de asignación temporal. La tabla de premios y la regla de empates deben aprobarse antes de fijar el calendario on-chain.
+Antes de habilitar ventas de cada temporada se debe configurar su RankingEngine y calendario de premios. La tabla de premios y la regla de empates deben aprobarse antes de fijar el calendario on-chain.
