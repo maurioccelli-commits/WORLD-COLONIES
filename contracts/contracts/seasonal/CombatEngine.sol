@@ -179,9 +179,8 @@ contract CombatEngine is ReentrancyGuard {
         if (attacksUsedInWindow[msg.sender] >= MAX_ATTACKS_PER_WINDOW) revert AttackLimitReached();
         attacksUsedInWindow[msg.sender] += 1;
 
-        (uint256 pendingHours, uint256 pendingAmount) = productionEngine.pendingProduction(landId);
-        // Require at least one full production hour to avoid repeated dust attacks between blocks.
-        if (pendingHours == 0 || pendingAmount == 0) revert NoPendingProduction();
+        (, uint256 pendingAmount) = productionEngine.pendingProduction(landId);
+        if (pendingAmount == 0) revert NoPendingProduction();
 
         (address settledOwner, uint256 settledAmount) = productionEngine.settleForCombat(landId);
         if (settledOwner != defender || settledAmount != pendingAmount) revert NoPendingProduction();
