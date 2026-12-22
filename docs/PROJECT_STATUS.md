@@ -17,7 +17,7 @@
 
 - `SeasonManager`: preventa de 72 horas, temporada productiva de 14 días, 7 días protegidos y 7 días de combate.
 - `SeasonalLandSale`: solo enruta ventas durante la ventana de preventa válida.
-- `CombatEngine`: bloquea ataques fuera de la fase de combate, exige al menos una hora de producción robable y consume la reserva ofensiva elegida junto con la instantánea defensiva de la parcela. La curva de probabilidad y el porcentaje de botín siguen siendo provisionales.
+- `CombatEngine`: bloquea ataques fuera de la fase de combate, exige producción pendiente positiva y consume la reserva ofensiva elegida junto con la instantánea defensiva de la parcela; la asignación impide ataques simultáneos a la misma parcela. La curva de probabilidad y el porcentaje de botín siguen siendo provisionales.
 - `SeasonToken`: quema autorizada de tokens para mejoras; descuenta elegibilidad desbloqueada primero y respeta tokens bloqueados.
 - `ProductionEngine`: niveles efectivos 1–5, tasas 1/2/4/8/16 tokens por hora, costos 10/20/40/80, liquidación por tramos, conservación de fracciones y cambio de nivel atómico con quema.
 - `ForceAllocationEngine`: asignación de tokens elegibles a reserva ofensiva por wallet y defensa por parcela; mantiene reservas bloqueadas, evita comprometer la misma reserva dos veces y congela la defensa de una parcela durante un ataque pendiente.
