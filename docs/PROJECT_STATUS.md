@@ -198,3 +198,6 @@ No se ha creado ningún recurso en Render ni se ha desplegado el frontend.
 - [x] Añadir `create-season.js` y `npm run create:season` para desplegar token, ranking y producción de cada temporada posterior.
 - [ ] Ejecutar el script de segunda temporada en Sepolia y validar el cambio automático de destino de premios.
 - [ ] Configurar módulos de combate únicamente cuando exista aleatoriedad verificable.
+
+
+**Alternativa en investigación para aleatoriedad:** Chainlink publica soporte CCIP para World Chain y World Chain Sepolia. Está confirmada la ruta saliente World Chain Sepolia → Ethereum Sepolia; falta confirmar la ruta inversa y probar el round-trip para solicitar VRF en Ethereum y devolver el resultado a World Chain. No se habilita combate hasta verificar ambas rutas, costes, latencia y autenticidad de mensajes.
