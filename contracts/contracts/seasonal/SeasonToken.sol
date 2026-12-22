@@ -39,6 +39,7 @@ contract SeasonToken is ERC20 {
     error InvalidAmount();
     error InsufficientEligibleBalance();
     error InsufficientUnlockedEligibleBalance();
+    error LockedTokens();
 
     event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
     event EligibleMint(address indexed account, uint256 amount);
@@ -168,8 +169,12 @@ contract SeasonToken is ERC20 {
     }
 
     function _update(address from, address to, uint256 value) internal override {
+        bool ordinaryTransfer = from != address(0) && to != address(0) && from != to && !_movingEligible;
+        if (ordinaryTransfer && value > balanceOf(from) - lockedEligibleOf[from]) {
+            revert LockedTokens();
+        }
         super._update(from, to, value);
-        if (from != address(0) && to != address(0) && from != to && !_movingEligible) {
+        if (ordinaryTransfer) {
             uint256 eligible = eligibleBalanceOf[from] - lockedEligibleOf[from];
             uint256 consumed = value < eligible ? value : eligible;
             if (consumed != 0) {
