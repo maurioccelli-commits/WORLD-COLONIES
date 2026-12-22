@@ -141,6 +141,7 @@ El desempate actual por dirección ascendente es un mecanismo técnico provision
 - [ ] Aprobar tabla de porcentajes, desempate y regla de premios no reclamados.
 - [x] Enrutar automáticamente cada 70% de venta a la temporada actual o a la próxima programada mediante búsqueda binaria en SeasonManager.
 - [ ] Configurar RankingEngine y calendario de premios de cada temporada antes de que reciba ventas.
+- [ ] Definir la financiación de premios para temporadas posteriores al agotamiento de las 18.000 parcelas, cuando ya no haya ventas primarias que alimenten el 70%.
 
 
 ## Despliegue controlado
