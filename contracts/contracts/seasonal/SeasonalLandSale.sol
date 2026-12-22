@@ -9,6 +9,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 interface IPrizeVaultRecorder {
     function isSeasonConfigured(uint256 seasonId) external view returns (bool);
+    function isSeasonReady(uint256 seasonId) external view returns (bool);
     function recordDeposit(uint256 seasonId, uint256 amount) external;
 }
 
@@ -89,6 +90,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         if (saleStarted) revert SaleAlreadyStarted();
         if (prizeSeasonConfigured) revert PrizeSeasonAlreadyConfigured();
         if (!IPrizeVaultRecorder(prizeVault).isSeasonConfigured(seasonId)) revert InvalidPrizeSeason();
+        if (!IPrizeVaultRecorder(prizeVault).isSeasonReady(seasonId)) revert InvalidPrizeSeason();
         prizeSeasonId = seasonId;
         prizeSeasonConfigured = true;
         emit PrizeSeasonConfigured(seasonId);
