@@ -58,7 +58,7 @@ describe("World Colonies v1", function () {
     await game.connect(player).construct(1, 0);
     const inv = await game.inventory(player.address);
     assert.equal(inv.energy, 110n);
-    assert.equal(await cly.balanceOf(player.address), ethers.parseUnits("51", 18));
+    assert.equal(await cly.balanceOf(player.address), ethers.parseUnits("31", 18));
     await ethers.provider.send("evm_increaseTime", [3600]);
     await ethers.provider.send("evm_mine", []);
     await game.connect(player).claimProduction(1);
@@ -76,9 +76,10 @@ describe("World Colonies v1", function () {
     await buy(land, wld, buyer, 2);
     await land.connect(player).transferFrom(player.address, buyer.address, 1);
     assert.equal((await game.inventory(player.address)).energy, 110n);
+    assert.equal((await game.inventory(buyer.address)).energy, 0n);
     await ethers.provider.send("evm_increaseTime", [3600]);
     await ethers.provider.send("evm_mine", []);
     await game.connect(buyer).claimProduction(1);
-    assert.equal((await game.inventory(buyer.address)).energy, 0n);
+    assert.equal((await game.inventory(buyer.address)).energy, 10n);
   });
 });
