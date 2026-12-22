@@ -3,10 +3,24 @@ const { ethers } = require("hardhat");
 
 describe("Seasonal land sale", function () {
   async function deployFixture() {
-    const [owner, buyer, prize, development, creator, outsider] = await ethers.getSigners();
+    const [owner, buyer, development, creator, outsider] = await ethers.getSigners();
 
     const MockWLD = await ethers.getContractFactory("MockWLD");
     const wld = await MockWLD.deploy();
+
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager.createSeason("Season 1", "S1", now + 1000);
+
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 1);
+    await manager.setSeasonRankingEngine(1, await ranking.getAddress());
+
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    await vault.setRankingEngine(1, await ranking.getAddress());
+    await vault.setPrizeSchedule(1, [10000]);
 
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);
@@ -17,41 +31,50 @@ describe("Seasonal land sale", function () {
       owner.address,
       await wld.getAddress(),
       await land.getAddress(),
-      prize.address,
+      await vault.getAddress(),
       development.address,
       creator.address,
       price
     );
 
+    await vault.setSaleAuthorization(await sale.getAddress(), true);
+    await sale.setPrizeSeason(1);
     await land.setSale(await sale.getAddress());
     await wld.mint(buyer.address, ethers.parseUnits("100", 18));
     await wld.connect(buyer).approve(await sale.getAddress(), ethers.MaxUint256);
 
-    return { owner, buyer, prize, development, creator, outsider, wld, land, sale, price };
+    return { owner, buyer, development, creator, outsider, wld, manager, ranking, vault, land, sale, price };
   }
 
-  it("splits every purchase 70/20/10 and mints the next parcel", async function () {
-    const { owner, buyer, prize, development, creator, wld, land, sale, price } = await deployFixture();
+  it("splits every purchase 70/20/10, records the season pool and mints the next parcel", async function () {
+    const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
 
     await expect(sale.connect(buyer).buyLand()).to.be.revertedWithCustomError(sale, "SaleNotStarted");
     await sale.connect(owner).startSale();
 
+    const prizeAmount = price * 7000n / 10000n;
+    const developmentAmount = price * 2000n / 10000n;
+    const creatorAmount = price - prizeAmount - developmentAmount;
+
     await expect(sale.connect(buyer).buyLand())
       .to.emit(sale, "LandPurchased")
-      .withArgs(
-        buyer.address,
-        1,
-        price,
-        price * 7000n / 10000n,
-        price * 2000n / 10000n,
-        price - (price * 7000n / 10000n) - (price * 2000n / 10000n)
-      );
+      .withArgs(buyer.address, 1, price, prizeAmount, developmentAmount, creatorAmount);
 
     expect(await land.ownerOf(1)).to.equal(buyer.address);
-    expect(await wld.balanceOf(prize.address)).to.equal(price * 7000n / 10000n);
-    expect(await wld.balanceOf(development.address)).to.equal(price * 2000n / 10000n);
-    expect(await wld.balanceOf(creator.address)).to.equal(price - (price * 7000n / 10000n) - (price * 2000n / 10000n));
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prizeAmount);
+    expect(await vault.prizePool(1)).to.equal(prizeAmount);
+    expect(await wld.balanceOf(development.address)).to.equal(developmentAmount);
+    expect(await wld.balanceOf(creator.address)).to.equal(creatorAmount);
     expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
+  });
+
+  it("requires a valid prize season and locks that association before opening", async function () {
+    const { owner, sale } = await deployFixture();
+    await expect(sale.connect(owner).setPrizeSeason(1))
+      .to.be.revertedWithCustomError(sale, "PrizeSeasonAlreadyConfigured");
+    await sale.connect(owner).startSale();
+    await expect(sale.connect(owner).setPrizeSeason(1))
+      .to.be.revertedWithCustomError(sale, "SaleAlreadyStarted");
   });
 
   it("does not permit minting outside the configured sale", async function () {
@@ -77,6 +100,7 @@ describe("Seasonal land sale", function () {
     await sale.connect(owner).resumeSale();
     await sale.connect(buyer).buyLand();
   });
+
   it("makes parcels soulbound: transfers and approvals are permanently disabled", async function () {
     const { owner, buyer, outsider, land, sale } = await deployFixture();
     await sale.connect(owner).startSale();
@@ -93,5 +117,4 @@ describe("Seasonal land sale", function () {
 
     expect(await land.ownerOf(1)).to.equal(buyer.address);
   });
-
 });
