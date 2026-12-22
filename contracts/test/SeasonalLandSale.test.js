@@ -68,6 +68,32 @@ describe("Seasonal land sale", function () {
     expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
   });
 
+  it("refuses to associate a sale with a season whose ranking and prize schedule are incomplete", async function () {
+    const [owner, development, creator] = await ethers.getSigners();
+    const MockWLD = await ethers.getContractFactory("MockWLD");
+    const wld = await MockWLD.deploy();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager.createSeason("Season 1", "S1", now + 1000);
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await LandNFT.deploy(owner.address);
+    const Sale = await ethers.getContractFactory("SeasonalLandSale");
+    const sale = await Sale.deploy(
+      owner.address,
+      await wld.getAddress(),
+      await land.getAddress(),
+      await vault.getAddress(),
+      development.address,
+      creator.address,
+      ethers.parseUnits("10", 18)
+    );
+    await expect(sale.setPrizeSeason(1))
+      .to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
+  });
+
   it("requires a valid prize season and locks that association before opening", async function () {
     const { owner, sale } = await deployFixture();
     await expect(sale.connect(owner).setPrizeSeason(1))
