@@ -36,7 +36,7 @@ contract ProductionEngine is ReentrancyGuard {
     uint256 public immutable tokensPerLandPerHour;
 
     // Level defaults to 1 for every parcel. Fractional token-seconds carry across claims/upgrades.
-    mapping(uint256 => uint8) public levelOf;
+    mapping(uint256 => uint8) private _levelOf;
     mapping(uint256 => uint64) public lastClaimedAt;
     mapping(uint256 => uint256) public fractionalRemainder;
 
@@ -125,7 +125,7 @@ contract ProductionEngine is ReentrancyGuard {
         seasonToken.burnForUpgrade(msg.sender, cost);
 
         newLevel = currentLevel + 1;
-        levelOf[landId] = newLevel;
+        _levelOf[landId] = newLevel;
         emit LandUpgraded(msg.sender, landId, currentLevel, newLevel, cost, settledAmount);
     }
 
@@ -141,7 +141,7 @@ contract ProductionEngine is ReentrancyGuard {
     }
 
     function _level(uint256 landId) internal view returns (uint8) {
-        uint8 stored = levelOf[landId];
+        uint8 stored = _levelOf[landId];
         return stored == 0 ? 1 : stored;
     }
 
@@ -191,7 +191,7 @@ contract ProductionEngine is ReentrancyGuard {
         }
     }
 
-    function productionRateOf(uint256 landId) external view returns (uint256) {
+    function levelOf(uint256 landId) external view returns (uint8) {\n        landNFT.ownerOf(landId);\n        return _level(landId);\n    }\n\n    function productionRateOf(uint256 landId) external view returns (uint256) {
         landNFT.ownerOf(landId);
         return tokensPerLandPerHour * (uint256(1) << (_level(landId) - 1));
     }
