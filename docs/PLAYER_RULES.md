@@ -13,7 +13,7 @@
 
 - Cada temporada tiene su propio token ERC-20.
 - Las parcelas generan tokens mientras la temporada está activa.
-- Durante la temporada la producción se reclama por horas completas; los segundos restantes continúan acumulándose. Al cierre, la fracción final de hora se liquida proporcionalmente.
+- La producción se calcula proporcionalmente por segundo. Las fracciones se conservan entre reclamos y mejoras; al cierre se liquida hasta el timestamp exacto de fin.
 - El propietario puede reclamar la producción de sus parcelas.
 - Una reclamación posterior al cierre solo puede liquidar lo producido hasta el instante exacto de cierre. No genera producción adicional y no modifica el ranking ya cerrado.
 
@@ -36,8 +36,8 @@ Por tanto, no es posible aumentar el ranking de una wallet reuniendo tokens gana
 - Cada jugador dispone de cinco intentos de ataque cada seis horas.
 - Los ataques fallidos consumen un intento; los intentos no utilizados no se acumulan.
 - No se puede atacar una parcela propia ni una parcela sin producción pendiente.
-- La fuerza ofensiva depende del saldo elegible del atacante.
-- La defensa se calcula automáticamente a partir del saldo elegible del defensor y se distribuye entre sus parcelas.
+- El jugador asigna manualmente tokens elegibles a una reserva ofensiva de wallet y a la defensa de cada parcela. Cada token asignado equivale a 1 punto porcentual de fuerza.
+- La regla documentada actualmente utiliza defensa por parcela y reserva ofensiva por wallet; la granularidad de defensa sigue pendiente de confirmación final.
 - La producción objetivo queda bloqueada mientras se espera la resolución. Los tokens bloqueados no se pueden transferir.
 - Solo un resultado exitoso puede trasladar elegibilidad mediante robo. En un fallo o expiración, los tokens bloqueados se liberan sin robo.
 
