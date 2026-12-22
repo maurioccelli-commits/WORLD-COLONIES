@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 contract MockWitnetRandomness {
     mapping(uint256 => bool) public randomized;
+    mapping(uint256 => bool) public failed;
     uint256 public fee = 1;
     uint256 public lastRequestBlock;
 
@@ -24,12 +25,17 @@ contract MockWitnetRandomness {
         randomized[blockNumber] = ready;
     }
 
+    function setFailed(uint256 blockNumber, bool failed_) external {
+        failed[blockNumber] = failed_;
+    }
+
     function isRandomized(uint256 blockNumber) external view returns (bool) {
         return randomized[blockNumber];
     }
 
     function random(uint32 range, uint256 nonce, uint256 blockNumber) external view returns (uint32) {
         require(randomized[blockNumber], "NOT_RANDOMIZED");
+        require(!failed[blockNumber], "RANDOMNESS_FAILED");
         require(range > 0, "ZERO_RANGE");
         return uint32(uint256(keccak256(abi.encode(nonce, blockNumber))) % range);
     }
