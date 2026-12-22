@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+
+interface IForceLand {
+    function ownerOf(uint256 tokenId) external view returns (address);
+}
+
+interface IForceSeasonManager {
+    function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function isCombatActive(uint256 seasonId) external view returns (bool);
+    function seasons(uint256 seasonId)
+        external
+        view
+        returns (address token, uint64 startTime, uint64 endTime);
+}
+
+interface IForceSeasonToken {
+    function lockEligible(address account, uint256 amount) external;
+    function unlockEligible(address account, uint256 amount) external;
+}
+
+/// @notice Reserves eligible tokens for manual attack and per-parcel defense allocation.
+/// @dev Allocated tokens remain eligible for ranking but are locked against transfers and upgrades.
+contract ForceAllocationEngine is Ownable, ReentrancyGuard {
+    IForceLand public immutable landNFT;
+    IForceSeasonManager public immutable seasonManager;
+    IForceSeasonToken public immutable seasonToken;
+    uint256 public immutable seasonId;
+
+    address public combatEngine;
+    mapping(address => uint256) public attackAllocated;
+    mapping(address => uint256) public attackCommitted;
+    mapping(uint256 => uint256) public defenseAllocated;
+    mapping(uint256 => bool) public landHasPendingAttack;
+    mapping(uint256 => uint256) public pendingDefenseSnapshot;
+
+    error ZeroAddress();
+    error InvalidSeason();
+    error SeasonNotActive();
+    error CombatNotActive();
+    error OnlyCombatEngine();
+    error OnlyLandOwner();
+    error InvalidAmount();
+    error InsufficientAttackReserve();
+    error PendingAttack();
+    error NoPendingAttack();
+    error CombatEngineAlreadyConfigured();
+
+    event AttackAllocationChanged(address indexed player, uint256 newAllocation);
+    event DefenseAllocationChanged(address indexed player, uint256 indexed landId, uint256 newAllocation);
+    event CombatEngineConfigured(address indexed combatEngine);
+    event AttackForceCommitted(address indexed attacker, uint256 indexed landId, uint256 attackTokens, uint256 defenseSnapshot);
+    event AttackForceReleased(address indexed attacker, uint256 indexed landId, uint256 attackTokens);
+
+    constructor(
+        address initialOwner,
+        address landNFT_,
+        address seasonManager_,
+        uint256 seasonId_
+    ) Ownable(initialOwner) {
+        if (initialOwner == address(0) || landNFT_ == address(0) || seasonManager_ == address(0)) {
+            revert ZeroAddress();
+        }
+        (address tokenAddress, uint64 startTime, uint64 endTime) =
+            IForceSeasonManager(seasonManager_).seasons(seasonId_);
+        if (tokenAddress == address(0) || endTime <= startTime) revert InvalidSeason();
+
+        landNFT = IForceLand(landNFT_);
+        seasonManager = IForceSeasonManager(seasonManager_);
+        seasonToken = IForceSeasonToken(tokenAddress);
+        seasonId = seasonId_;
+    }
+
+    function setCombatEngine(address combatEngine_) external onlyOwner {
+        if (combatEngine != address(0)) revert CombatEngineAlreadyConfigured();
+        if (combatEngine_ == address(0)) revert ZeroAddress();
+        (, uint64 startTime,) = seasonManager.seasons(seasonId);
+        if (block.timestamp >= startTime) revert SeasonNotActive();
+        combatEngine = combatEngine_;
+        emit CombatEngineConfigured(combatEngine_);
+    }
+
+    function assignAttack(uint256 amount) external nonReentrant {
+        _requireSeasonActive();
+        if (amount == 0) revert InvalidAmount();
+        seasonToken.lockEligible(msg.sender, amount);
+        attackAllocated[msg.sender] += amount;
+        emit AttackAllocationChanged(msg.sender, attackAllocated[msg.sender]);
+    }
+
+    function withdrawAttack(uint256 amount) external nonReentrant {
+        _requireSeasonActive();
+        if (amount == 0) revert InvalidAmount();
+        uint256 available = attackAllocated[msg.sender] - attackCommitted[msg.sender];
+        if (amount > available) revert InsufficientAttackReserve();
+        attackAllocated[msg.sender] -= amount;
+        seasonToken.unlockEligible(msg.sender, amount);
+        emit AttackAllocationChanged(msg.sender, attackAllocated[msg.sender]);
+    }
+
+    function assignDefense(uint256 landId, uint256 amount) external nonReentrant {
+        _requireSeasonActive();
+        if (landNFT.ownerOf(landId) != msg.sender) revert OnlyLandOwner();
+        if (landHasPendingAttack[landId]) revert PendingAttack();
+        if (amount == 0) revert InvalidAmount();
+        seasonToken.lockEligible(msg.sender, amount);
+        defenseAllocated[landId] += amount;
+        emit DefenseAllocationChanged(msg.sender, landId, defenseAllocated[landId]);
+    }
+
+    function withdrawDefense(uint256 landId, uint256 amount) external nonReentrant {
+        _requireSeasonActive();
+        if (landNFT.ownerOf(landId) != msg.sender) revert OnlyLandOwner();
+        if (landHasPendingAttack[landId]) revert PendingAttack();
+        if (amount == 0 || amount > defenseAllocated[landId]) revert InvalidAmount();
+        defenseAllocated[landId] -= amount;
+        seasonToken.unlockEligible(msg.sender, amount);
+        emit DefenseAllocationChanged(msg.sender, landId, defenseAllocated[landId]);
+    }
+
+    /// @notice Commits an attack reserve amount and freezes the target parcel's current defense allocation.
+    /// @dev Called atomically by CombatEngine when it requests randomness.
+    function beginAttack(address attacker, uint256 landId, uint256 attackTokens)
+        external
+        returns (address defender, uint256 defenseSnapshot)
+    {
+        if (msg.sender != combatEngine || combatEngine == address(0)) revert OnlyCombatEngine();
+        if (!seasonManager.isCombatActive(seasonId)) revert CombatNotActive();
+        if (attackTokens == 0) revert InvalidAmount();
+
+        defender = landNFT.ownerOf(landId);
+        if (defender == attacker) revert OnlyLandOwner();
+        if (landHasPendingAttack[landId]) revert PendingAttack();
+        uint256 available = attackAllocated[attacker] - attackCommitted[attacker];
+        if (attackTokens > available) revert InsufficientAttackReserve();
+
+        attackCommitted[attacker] += attackTokens;
+        landHasPendingAttack[landId] = true;
+        defenseSnapshot = defenseAllocated[landId];
+        pendingDefenseSnapshot[landId] = defenseSnapshot;
+        emit AttackForceCommitted(attacker, landId, attackTokens, defenseSnapshot);
+    }
+
+    /// @notice Releases the committed attack amount and unfreezes the target defense allocation.
+    /// @dev The assigned tokens remain reserved after resolution and can be committed again.
+    function finishAttack(address attacker, uint256 landId, uint256 attackTokens) external {
+        if (msg.sender != combatEngine || combatEngine == address(0)) revert OnlyCombatEngine();
+        if (!landHasPendingAttack[landId]) revert NoPendingAttack();
+        if (attackTokens == 0 || attackTokens > attackCommitted[attacker]) revert InvalidAmount();
+
+        attackCommitted[attacker] -= attackTokens;
+        landHasPendingAttack[landId] = false;
+        delete pendingDefenseSnapshot[landId];
+        emit AttackForceReleased(attacker, landId, attackTokens);
+    }
+
+    function availableAttack(address player) external view returns (uint256) {
+        return attackAllocated[player] - attackCommitted[player];
+    }
+
+    function _requireSeasonActive() internal view {
+        if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+    }
+}
