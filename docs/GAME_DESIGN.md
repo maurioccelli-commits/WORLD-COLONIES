@@ -32,14 +32,20 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 - Solo cuentan tokens obtenidos por producción o robos válidos que continúen en la wallet en el instante de la instantánea.
 - Los tokens comprados en Uniswap no cuentan. Vender tokens ganados reduce la cantidad elegible que permanece en la wallet.
 - El token de cada temporada tendrá un pool contra WLD en Uniswap.
-- Los fondos del pozo de premios y las posiciones de liquidez son circuitos separados.
+- Las ventas de parcelas en WLD alimentan dos fondos separados. Propuesta inicial: 60% al pozo de premios y 40% al desarrollo.
+- Propuesta inicial de ranking: premiar a los 20 primeros, con porcentajes por posición documentados en docs/PRIZE_POOL_AND_RANKING.md.
+- Los fondos del pozo de premios, desarrollo y posiciones de liquidez son circuitos separados.
 
-## Documento funcional de referencia
+## Documentos de referencia
 
-La especificación ampliada está en docs/SEASONAL_GAMEPLAY_SPEC.md. Contiene reglas acordadas, parámetros pendientes y requisitos de integridad.
+- docs/SEASONAL_GAMEPLAY_SPEC.md: reglas funcionales completas.
+- docs/PRIZE_POOL_AND_RANKING.md: división de ingresos de parcelas, tabla de premios, ranking y contabilidad transparente.
+- docs/TECHNICAL_ARCHITECTURE.md: arquitectura técnica propuesta.
+
+Los porcentajes 60/40 y la distribución del top 20 son propuestas para simulación y aprobación; no están fijados como reglas definitivas.
 
 ## Estado de implementación
 
-Las reglas anteriores son el diseño funcional acordado, no funcionalidades ya implementadas. El código recuperado inicialmente contenía una economía distinta basada en edificios, recursos y CLY común. Debe considerarse material técnico reutilizable, no una implementación de las temporadas, los ataques, la procedencia de tokens, el ranking ni los premios descritos aquí.
+Las reglas anteriores son el diseño funcional, no funcionalidades ya implementadas. El código recuperado inicialmente contenía una economía distinta basada en edificios, recursos y CLY común. Debe considerarse material técnico reutilizable, no una implementación de las temporadas, los ataques, la procedencia de tokens, el ranking ni los premios descritos aquí.
 
 No iniciar un despliegue de mainnet ni aceptar WLD real hasta que la nueva economía esté especificada, implementada, probada y revisada en profundidad.
