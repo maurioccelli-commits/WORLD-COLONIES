@@ -10,7 +10,7 @@ interface ICombatLand {
 }
 
 interface ICombatSeasonManager {
-    function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function isCombatActive(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId)
         external
         view
@@ -148,7 +148,7 @@ contract CombatEngine is ReentrancyGuard {
     /// @notice Starts an attack and locks the target parcel's currently unclaimed production.
     /// @dev Windows are UTC-aligned six-hour windows. Requests too close to season end are rejected.
     function attack(uint256 landId) external nonReentrant returns (uint256 attackId) {
-        if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (!seasonManager.isCombatActive(seasonId)) revert SeasonNotActive();
 
         address defender = landNFT.ownerOf(landId);
         if (defender == msg.sender) revert InvalidTarget();
