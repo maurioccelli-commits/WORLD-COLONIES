@@ -7,6 +7,11 @@ import "@openzeppelin/contracts/utils/Pausable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
+interface IPrizeVaultRecorder {
+    function isSeasonConfigured(uint256 seasonId) external view returns (bool);
+    function recordDeposit(uint256 seasonId, uint256 amount) external;
+}
+
 interface ISeasonalLandNFT {
     function mintTo(address recipient, uint256 landId) external;
     function totalMinted() external view returns (uint256);
@@ -29,14 +34,20 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     uint256 public immutable landPrice;
 
     bool public saleStarted;
+    uint256 public prizeSeasonId;
+    bool public prizeSeasonConfigured;
 
     error ZeroAddress();
     error InvalidPrice();
     error SaleAlreadyStarted();
     error SaleNotStarted();
     error SoldOut();
+    error PrizeSeasonNotConfigured();
+    error PrizeSeasonAlreadyConfigured();
+    error InvalidPrizeSeason();
 
     event SaleStarted(uint256 indexed landPrice);
+    event PrizeSeasonConfigured(uint256 indexed seasonId);
     event LandPurchased(
         address indexed buyer,
         uint256 indexed landId,
@@ -73,9 +84,20 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         landPrice = landPrice_;
     }
 
+    /// @notice Assigns all primary-sale prize contributions to one season before opening the sale.
+    function setPrizeSeason(uint256 seasonId) external onlyOwner {
+        if (saleStarted) revert ConfigurationLocked();
+        if (prizeSeasonConfigured) revert PrizeSeasonAlreadyConfigured();
+        if (!IPrizeVaultRecorder(prizeVault).isSeasonConfigured(seasonId)) revert InvalidPrizeSeason();
+        prizeSeasonId = seasonId;
+        prizeSeasonConfigured = true;
+        emit PrizeSeasonConfigured(seasonId);
+    }
+
     /// @notice Starts the sale once. Price and destinations are immutable.
     function startSale() external onlyOwner {
         if (saleStarted) revert SaleAlreadyStarted();
+        if (!prizeSeasonConfigured) revert PrizeSeasonNotConfigured();
         saleStarted = true;
         emit SaleStarted(landPrice);
     }
@@ -104,6 +126,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
 
         wld.safeTransferFrom(msg.sender, address(this), amount);
         wld.safeTransfer(prizeVault, prizeAmount);
+        IPrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
         wld.safeTransfer(developmentTreasury, developmentAmount);
         wld.safeTransfer(creatorTreasury, creatorAmount);
 
