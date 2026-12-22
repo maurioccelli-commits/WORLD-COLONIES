@@ -121,6 +121,23 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await token.totalSupply()).to.equal(supplyBefore);
   });
 
+  it("burns upgrade payments, removes eligible score and protects locked tokens", async function () {
+    const { manager, producer, combat, outsider, playerA, token, start } = await deployFixture();
+    await manager.setSeasonBurner(1, outsider.address, true);
+    await moveTo(start);
+    await token.connect(producer).mintEligible(playerA.address, 100);
+    await token.connect(combat).lockEligible(playerA.address, 60);
+
+    await expect(token.connect(outsider).burnForUpgrade(playerA.address, 41))
+      .to.be.revertedWithCustomError(token, "InsufficientUnlockedEligibleBalance");
+    await token.connect(outsider).burnForUpgrade(playerA.address, 40);
+
+    expect(await token.totalSupply()).to.equal(60);
+    expect(await token.balanceOf(playerA.address)).to.equal(60);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
+    expect(await token.lockedEligibleOf(playerA.address)).to.equal(60);
+  });
+
   it("keeps the end-time historical balance stable after later transfers", async function () {
     const { producer, playerA, playerB, manager, token, start } = await deployFixture();
     await moveTo(start);
