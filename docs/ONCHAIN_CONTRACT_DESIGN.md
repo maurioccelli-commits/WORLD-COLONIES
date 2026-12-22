@@ -42,8 +42,8 @@ La compra es atómica: cualquier fallo revierte pago, distribución y acuñació
 - Solo LandSale puede acuñar.
 - No se necesita ERC721Enumerable; los eventos permiten indexación sin coste de almacenamiento adicional.
 - No se permite quemar y volver a emitir una parcela.
-- Toda transferencia liquida primero la producción del propietario anterior y actualiza el checkpoint del nuevo propietario.
-- La transferencia y la liquidación son atómicas.
+- **NFT soulbound e intransferible de forma permanente**: solo se permite acuñarlo al comprador original; no se permiten transferencias, ventas secundarias, aprobaciones ni transferencias administrativas.
+- El NFT no puede quemarse ni reasignarse. La propiedad permanece vinculada a la wallet que lo compró.
 
 ### 2.3 SeasonManager
 
@@ -85,7 +85,7 @@ Los checkpoints se escriben cada vez que cambia la elegibilidad. El coste de gas
 - Se permite reclamar cuando haya transcurrido al menos una hora desde el último retiro exitoso de esa parcela.
 - Actualiza el checkpoint antes de acreditar tokens y elegibilidad.
 - No se puede reclamar dos veces el mismo intervalo.
-- En una transferencia, liquida al propietario anterior hasta el momento de transferencia y reinicia el checkpoint.
+- No existe liquidación por transferencia porque las parcelas son soulbound e intransferibles. La producción siempre pertenece a la wallet propietaria original.
 - Al cierre, la producción se calcula solo hasta el límite de temporada.
 
 Tasa, fracciones, límite de acumulación y tratamiento de compras a mitad de temporada siguen pendientes.
@@ -157,7 +157,7 @@ Compra:
 Wallet comprador → LandSale → 70% PrizeVault + 20% DevelopmentTreasury + 10% CreatorTreasury → mint LandNFT.
 
 Producción:
-LandNFT owner → ProductionEngine → SeasonToken → saldo elegible del jugador.
+Wallet propietaria permanente del LandNFT → ProductionEngine → SeasonToken → saldo elegible del jugador.
 
 Robo:
 CombatEngine → verifica ataque → descuenta botín de parcela → elegibilidad del defensor menos R → elegibilidad del atacante más R.
@@ -216,7 +216,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 - Modelo contable del botín acumulado.
 - Fuente VRF/aleatoriedad compatible y disponible en World Chain.
 - Fórmulas y ventanas de combate.
-- Política de transferencias de NFT durante la temporada.
+- 
 - Confirmación del top 20 y límites de gas.
 - Versión de Uniswap desplegada en World Chain y estrategia de liquidez.
 
