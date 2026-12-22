@@ -256,4 +256,4 @@ Se incorporó `PrizeVault.sol` y se conectó a `SeasonalLandSale`:
 - Cada ganador reclama una sola vez; no hay retiro administrativo.
 - Los premios de puestos vacantes o no asignados permanecen en el contrato.
 
-La tabla porcentual definitiva, el desempate, los premios no reclamados y la financiación de temporadas futuras siguen pendientes. La venta enruta cada 70% al pozo de la temporada actual o a la siguiente programada mediante SeasonManager.
+La tabla porcentual definitiva, el desempate y los premios no reclamados siguen pendientes. La venta enruta cada 70% al pozo de la temporada actual o a la siguiente programada mientras queden parcelas por vender. Como el inventario está limitado a 18.000, la financiación de temporadas posteriores al agotamiento del inventario requiere una regla adicional.
