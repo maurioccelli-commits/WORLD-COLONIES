@@ -61,11 +61,8 @@ describe("ForceAllocationEngine", function () {
   });
 
   it("commits only available attack reserve and snapshots parcel defense", async function () {
-    const { playerA, playerB, combatOperator, allocation, start } = await fixture();
+    const { playerA, playerB, combatOperator, allocation, production, start } = await fixture();
     await moveTo(start + 7 * 24 * 3600 + 3600);
-    // Test-only eligible minting is produced by settling each player's parcel.
-    const { production } = await fixture();
-    // Use the first fixture's production engine for this season.
     await production.connect(playerA).claimProduction([1]);
     await production.connect(playerB).claimProduction([2]);
     await allocation.connect(playerA).assignAttack(ethers.parseEther("8"));
