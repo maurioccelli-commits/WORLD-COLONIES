@@ -83,13 +83,13 @@ La fuerza ya no se deriva automáticamente de todo el saldo elegible. El jugador
 - Cada token asignado aporta 1% de fuerza defensiva a esa parcela.
 - La defensa de una parcela no se comparte automáticamente con las demás parcelas de la wallet.
 - Si el jugador retira tokens de defensa para trasladarlos a ataque, la parcela pierde exactamente esos puntos de defensa.
-- Los tokens defensivos quedan bloqueados mientras respaldan esa defensa; no se pueden gastar en mejoras, transferir ni comprometer en otro uso hasta liberarlos.
+- Los tokens asignados a defensa no pueden gastarse en mejoras ni transferirse mientras sigan asignados. El jugador puede retirarlos y reasignarlos, salvo que la parcela tenga un ataque pendiente: en ese caso, la instantánea defensiva queda bloqueada hasta resolver el combate.
 - Una parcela sin tokens asignados a defensa tiene 0% de fuerza defensiva asignada. Esto no significa que el atacante gane automáticamente: la probabilidad y el botín se determinan con la fórmula de combate pendiente.
 
 ### Resolución y límites
 
 - Los tokens elegibles asignados a ataque o defensa siguen perteneciendo al jugador y siguen contando para el ranking, pero quedan bloqueados para impedir doble uso.
-- Un ataque compromete una cantidad explícita de la reserva ofensiva y toma una instantánea de la defensa asignada a la parcela objetivo. Esos valores no pueden cambiar durante la resolución de ese combate.
+- Un ataque compromete una cantidad explícita de la reserva ofensiva y toma una instantánea de la defensa asignada a la parcela objetivo. Los tokens ofensivos comprometidos y la defensa de esa parcela quedan bloqueados hasta la resolución. No se permiten ataques simultáneos contra una parcela que ya tenga un combate pendiente.
 - Al finalizar el intento, se liberan los tokens comprometidos, independientemente de que el ataque tenga éxito o fracase.
 - Un ataque exitoso roba producción acumulada no reclamada, según el porcentaje de botín que se apruebe. No roba tokens ya reclamados de la wallet.
 - Se mantienen cinco ataques por jugador cada seis horas. Los intentos fallidos también consumen un uso y los intentos no utilizados no se acumulan.
@@ -117,6 +117,7 @@ Un jugador tiene 150 tokens elegibles disponibles para asignar. Puede dejar 100 
 - Retirar una asignación devuelve los tokens a la reserva libre del jugador, sin cambiar su elegibilidad.
 - Los tokens destinados a una mejora se queman y se descuentan del saldo elegible, por lo que reducen el ranking.
 - El diseño debe garantizar que la suma de tokens libres, asignados a ataque, asignados a defensa y bloqueados en combate nunca supere el saldo elegible real de la wallet.
+- Al comenzar una nueva temporada, cada parcela vuelve a nivel 1 y las reservas de ataque/defensa comienzan en cero. No se trasladan tokens, niveles, asignaciones ni saldos elegibles desde temporadas anteriores.
 
 ## 7. Ranking y cierre de temporada
 
