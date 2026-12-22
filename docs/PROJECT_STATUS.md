@@ -5,6 +5,7 @@
 El diseño vigente es un juego competitivo de temporadas, no el modelo anterior de edificios y recursos. La especificación funcional está en docs/SEASONAL_GAMEPLAY_SPEC.md, el resumen en docs/GAME_DESIGN.md y la economía de premios en docs/PRIZE_POOL_AND_RANKING.md.
 
 Reglas ya acordadas:
+- Duración inicial de cada temporada: 15 días exactos (360 horas), con inicio y cierre inmutables on-chain.
 - Mundo limitado a 18.000 parcelas, compradas con WLD real.
 - Token ERC-20 independiente para cada temporada.
 - Producción fija por parcela y retiro por acumulación horaria.
@@ -35,6 +36,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Implementación inicial de SeasonalLandNFT y SeasonalLandSale con reparto 70/20/10.
 - [x] Compilación y pruebas automatizadas de la primera etapa confirmadas en GitHub Actions.
 - [ ] Completar SeasonManager, SeasonToken/EligibilityLedger, ProductionEngine, CombatEngine, RankingEngine y PrizeVault.
+- [x] Definir duración inicial de temporada: 15 días (360 horas).
 - [ ] Definir parámetros económicos, de producción, combate y premios pendientes.
 - [ ] Pruebas unitarias, fuzzing, invariantes y medición de gas de la nueva implementación.
 
