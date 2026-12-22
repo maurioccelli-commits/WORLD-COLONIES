@@ -47,8 +47,8 @@ async function main() {
   }
   const count = await manager.seasonCount();
   const now = BigInt((await ethers.provider.getBlock("latest")).timestamp);
-  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
-  if (delay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
+  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "345600");
+  if (delay < 259200n + 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3 days plus 1 hour, so the full presale can be configured.");
   let startTime = now + delay;
   if (count > 0n) {
     const previous = await manager.seasons(count);
