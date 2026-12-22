@@ -126,6 +126,6 @@ Ejecutar:
 npm run create:season
 ```
 
-El script crea el SeasonToken nuevo mediante SeasonManager, despliega RankingEngine y ProductionEngine, configura sus permisos y registra el calendario de premios en PrizeVault. Calcula el inicio para evitar solapamientos y programa la siguiente temporada después de la anterior.
+El script exige que la wallet firmante sea owner tanto de SeasonManager como de PrizeVault. Crea el SeasonToken nuevo mediante SeasonManager, despliega RankingEngine y ProductionEngine, configura sus permisos y registra el calendario de premios en PrizeVault. Calcula el inicio para evitar solapamientos y programa la siguiente temporada después de la anterior.
 
 No despliega CombatEngine porque sigue faltando una fuente de aleatoriedad verificable en World Chain. Después de la ejecución, agregar las direcciones nuevas bajo `seasonContracts[seasonId]` en `web/config.js`. No cambiar las direcciones globales del manager, venta, NFT ni PrizeVault.
