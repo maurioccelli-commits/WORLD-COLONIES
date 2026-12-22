@@ -61,7 +61,7 @@ async function main() {
   }
 
   const price = ethers.parseUnits(process.env.LAND_PRICE_WLD || "10", 18);
-  const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
+  const productionRate = ethers.parseUnits("1", 18);
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "345600");
   if (seasonDelay < 259200n + 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3 days plus 1 hour, so the full presale can be configured.");
   const schedule = parsePrizeSchedule();
@@ -78,7 +78,7 @@ async function main() {
     deployer: deployer.address,
     wld,
     landPriceWld: process.env.LAND_PRICE_WLD || "10",
-    productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
+    productionTokensPerLandPerHour: "1",
     seasonStart: seasonStart.toString(),
     maxWinners,
     prizeScheduleBps: schedule
@@ -151,7 +151,7 @@ async function main() {
     saleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     provisionalParameters: {
       landPriceWld: process.env.LAND_PRICE_WLD || "10",
-      tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
+      tokensPerLandPerHour: "1",
       prizeScheduleBps: schedule,
       maxWinners
     }
