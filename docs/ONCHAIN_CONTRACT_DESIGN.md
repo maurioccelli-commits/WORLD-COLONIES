@@ -50,7 +50,7 @@ La compra es atómica: cualquier fallo revierte pago, distribución y acuñació
 - Registra temporadas con ID incremental, token, inicio, final, parámetros y módulos.
 - Despliega un token distinto por temporada.
 - **Duración inicial fija: 15 días exactos (360 horas)**. `endTime = startTime + 360 hours`.
-- El inicio debe ser igual o posterior al momento de creación; la siguiente temporada no puede solaparse con la anterior.
+- El inicio debe ser estrictamente posterior al momento de creación para permitir configurar módulos antes de abrir; la siguiente temporada no puede solaparse con la anterior.
 - Inicio y final quedan inmutables desde la creación. El administrador no puede extender, acortar ni reiniciar una temporada.
 - El estado activo se deriva del tiempo de bloque: `block.timestamp >= startTime && block.timestamp < endTime`.
 - La finalización temporal es automática por regla, aunque la materialización del ranking pueda ejecutarse después.
