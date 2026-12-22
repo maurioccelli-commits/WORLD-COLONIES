@@ -26,6 +26,12 @@ describe("World Colonies v1", function () {
     await land.connect(player).buyLand(id);
   }
 
+  it("locks the game hooks after their one-time configuration", async function () {
+    const { owner, cly, land, game } = await setup();
+    await assert.rejects(cly.setGame(await game.getAddress()));
+    await assert.rejects(land.setGame(await game.getAddress()));
+  });
+
   it("sells a land NFT only after WLD approval and sends WLD to treasury", async function () {
     const { player, treasury, wld, land } = await setup();
     await buy(land, wld, player, 1);
