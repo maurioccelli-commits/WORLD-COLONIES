@@ -95,3 +95,10 @@ El script bloquea intencionalmente chain ID 480. No retirar ese bloqueo hasta qu
 - Exista revisión independiente/auditoría y autorización explícita del propietario del proyecto.
 
 No se solicita ni se necesita compartir una clave privada con ChatGPT.
+
+
+## Hosting del cliente web
+
+El repositorio incluye un `render.yaml` que define un Static Site llamado `world-colonies-web`, publica la carpeta `web` y despliega solo cuando pasan los checks de CI. No requiere servidor, base de datos ni secretos.
+
+El Blueprint está preparado en Git, pero todavía no se ha creado ni aplicado en una cuenta Render. Para activarlo, conectar el repositorio en Render, revisar el plan del Blueprint y aprobarlo explícitamente desde el Dashboard. No se ha creado infraestructura ni iniciado un despliegue de hosting.
