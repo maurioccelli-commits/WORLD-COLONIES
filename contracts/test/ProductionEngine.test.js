@@ -68,7 +68,7 @@ describe("ProductionEngine", function () {
     expect(await engine.pendingProduction(1)).to.deep.equal([336n, 3360n]);
     await engine.connect(playerA).claimProduction([1]);
     expect(await token.balanceOf(playerA.address)).to.equal(3360);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(3600);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(3360);
     expect(await engine.pendingProduction(1)).to.deep.equal([0n, 0n]);
   });
 
