@@ -29,6 +29,7 @@ Juego Web3 competitivo por temporadas para World Chain. El diseño vigente conte
 - docs/ONCHAIN_CONTRACT_DESIGN.md: diseño detallado de contratos, flujos, seguridad e invariantes.
 - docs/PROJECT_STATUS.md: estado real de la implementación.
 - docs/DEPLOYMENT_RUNBOOK.md: despliegue controlado en World Chain Sepolia y bloqueo de Mainnet.
+- docs/UNISWAP_LIQUIDITY.md: direcciones oficiales de Uniswap en World Chain y plan de pools por temporada.
 
 ## Estado de implementación
 
