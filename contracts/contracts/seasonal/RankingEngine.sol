@@ -10,6 +10,7 @@ interface IRankingSeasonManager {
 
 /// @notice On-chain indexed max-heap of eligible balances; finalizes only the configured top N.
 /// @dev Score changes are supplied exclusively by the season's immutable ranking observer.
+/// CI smoke marker: the full contract suite runs on Node.js 22.
 contract RankingEngine {
     uint256 public constant MAX_PLAYERS = 18_000;
     uint256 public constant MAX_WINNERS = 20;
