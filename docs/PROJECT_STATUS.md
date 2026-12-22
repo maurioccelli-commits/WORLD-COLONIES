@@ -15,11 +15,11 @@ Reglas ya acordadas:
 - Instantánea on-chain en el segundo exacto de cierre.
 - El ranking cuenta únicamente tokens obtenidos jugando y conservados en la wallet; compras en Uniswap no cuentan y vender tokens ganados reduce el saldo elegible.
 - Cada token de temporada tendrá un pool contra WLD en Uniswap.
-- Las ventas de parcelas en WLD se dividen entre pozo y desarrollo. Propuesta: 60% premios / 40% desarrollo.
+- Cada venta de parcela en WLD se distribuye en tres destinos separados: 70% premios / 20% desarrollo y operación / 10% participación del creador.
 - Propuesta de premios: top 20, con distribución porcentual por posición documentada en docs/PRIZE_POOL_AND_RANKING.md.
 - El pozo, el fondo de desarrollo y la liquidez del DEX son fondos separados.
 
-Los porcentajes 60/40, la tabla del top 20, los empates y el tratamiento de premios no reclamados son propuestas pendientes de aprobación y simulación. También faltan parámetros de producción, combate, procedencia del token y liquidez.
+La distribución 70/20/10 es el criterio económico vigente del diseño. La tabla del top 20, los empates y el tratamiento de premios no reclamados siguen pendientes de aprobación. También faltan parámetros de producción, combate, procedencia del token y liquidez.
 
 ## Migración recuperada
 
@@ -27,7 +27,7 @@ La versión anterior existía en el repositorio histórico maurioccelli-commits/
 
 Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES contratos Solidity, configuración Hardhat, pruebas, script de despliegue, documentación inicial, interfaz web y workflow de GitHub Actions. No se copiaron componentes propios de Imperio Galáctico. Los dos proyectos permanecen separados.
 
-## Estado técnico verificado de la versión recuperada
+## Diseño técnico estacional\n\n- [x] Arquitectura general de módulos documentada.\n- [x] Diseño detallado on-chain: venta 70/20/10, NFT de parcelas, temporadas, token con saldo elegible, producción, combate, ranking, snapshot, PrizeVault, tesorerías e invariantes.\n- [x] Documentadas limitaciones técnicas del corte temporal EVM y el ranking top 20 escalable.\n- [ ] Implementar los contratos estacionales; todavía no están escritos ni desplegados.\n- [ ] Definir parámetros económicos, de producción, combate y premios pendientes.\n- [ ] Pruebas unitarias, fuzzing, invariantes y medición de gas de la nueva implementación.\n\n## Estado técnico verificado de la versión recuperada
 
 - [x] Repositorio independiente creado.
 - [x] Código fuente histórico localizado y migrado.
@@ -48,4 +48,4 @@ Por tanto, la suite de pruebas histórica solo valida el código anterior. No co
 
 ## Seguridad y despliegue
 
-No hay evidencia de contratos del juego estacional desplegados ni auditados. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta completar la nueva implementación, pruebas económicas y de seguridad, y revisión independiente.
+No hay contratos del juego estacional implementados, desplegados ni auditados. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta completar la nueva implementación, pruebas económicas y de seguridad, y revisión independiente.
