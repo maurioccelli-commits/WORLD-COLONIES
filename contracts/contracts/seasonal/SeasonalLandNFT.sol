@@ -10,18 +10,23 @@ contract SeasonalLandNFT is ERC721, Ownable {
 
     address public sale;
     uint256 public totalMinted;
+    mapping(uint256 => uint256) public totalMintedForSeason;
     mapping(uint256 => uint64) public mintedAt;
+    mapping(uint256 => uint256) public seasonOfLand;
+    mapping(uint256 => uint256) public localLandId;
     mapping(address => uint256) public landCountOf;
+    mapping(uint256 => mapping(address => uint256)) public landCountOfSeason;
 
     error ZeroAddress();
     error SaleAlreadyConfigured();
     error OnlySale();
     error SoldOut();
+    error InvalidSeason();
     error SoulboundNonTransferable();
     error SoulboundApprovalsDisabled();
 
     event SaleConfigured(address indexed saleAddress);
-    event LandMinted(uint256 indexed landId, address indexed owner, uint64 mintedTimestamp);
+    event LandMinted(uint256 indexed landId, address indexed owner, uint256 indexed seasonId, uint64 mintedTimestamp);
 
     constructor(address initialOwner)
         ERC721("WORLD COLONIES Land", "WCLAND")
@@ -56,15 +61,24 @@ contract SeasonalLandNFT is ERC721, Ownable {
         return super._update(to, tokenId, auth);
     }
 
-    function mintTo(address recipient, uint256 landId) external {
+    /// @notice Mints a season-local parcel using a globally unique composite ERC-721 token ID.
+    /// @dev Token IDs are (seasonId - 1) * MAX_LANDS + localLandId, so each season has an independent 1..18,000 range.
+    function mintTo(address recipient, uint256 seasonId, uint256 landId) external {
         if (msg.sender != sale) revert OnlySale();
         if (recipient == address(0)) revert ZeroAddress();
-        if (totalMinted >= MAX_LANDS || landId != totalMinted + 1) revert SoldOut();
+        if (seasonId == 0) revert InvalidSeason();
+        uint256 mintedInSeason = totalMintedForSeason[seasonId];
+        if (mintedInSeason >= MAX_LANDS || landId != mintedInSeason + 1) revert SoldOut();
 
-        totalMinted = landId;
-        mintedAt[landId] = uint64(block.timestamp);
+        uint256 tokenId = (seasonId - 1) * MAX_LANDS + landId;
+        totalMintedForSeason[seasonId] = landId;
+        totalMinted += 1;
+        mintedAt[tokenId] = uint64(block.timestamp);
+        seasonOfLand[tokenId] = seasonId;
+        localLandId[tokenId] = landId;
         landCountOf[recipient] += 1;
-        _safeMint(recipient, landId);
-        emit LandMinted(landId, recipient, uint64(block.timestamp));
+        landCountOfSeason[seasonId][recipient] += 1;
+        _safeMint(recipient, tokenId);
+        emit LandMinted(tokenId, recipient, seasonId, uint64(block.timestamp));
     }
 }
