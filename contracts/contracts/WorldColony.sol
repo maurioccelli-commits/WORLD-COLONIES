@@ -19,7 +19,7 @@ contract ColonyCredit is ERC20, Ownable {
     constructor(uint256 cap_) ERC20("Colony Credit", "CLY") Ownable(msg.sender) {
         require(cap_ > 0, "zero cap"); cap = cap_;
     }
-    function setGame(address game_) external onlyOwner { require(game_ != address(0), "zero game"); game = game_; }
+    function setGame(address game_) external onlyOwner { require(game_ != address(0), "zero game"); require(game == address(0), "game already set"); game = game_; }
     function mint(address to, uint256 amount) external {
         if (msg.sender != game) revert OnlyGame();
         if (totalSupply() + amount > cap) revert CapExceeded();
