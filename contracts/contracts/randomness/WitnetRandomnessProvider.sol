@@ -17,6 +17,8 @@ interface IRandomnessConsumerCallback {
 /// @dev The adapter never creates entropy. It requests Witnet entropy and only derives
 ///      per-request values from Witnet's on-chain random() helper.
 contract WitnetRandomnessProvider {
+    uint32 public constant RANDOM_RANGE = 10_000;
+
     struct Request {
         address consumer;
         uint256 requestBlock;
@@ -96,7 +98,7 @@ contract WitnetRandomnessProvider {
         if (!witnet.isRandomized(request.requestBlock)) revert RandomnessNotReady();
 
         uint256 randomWord = uint256(
-            witnet.random(type(uint32).max, request.nonce, request.requestBlock)
+            witnet.random(RANDOM_RANGE, request.nonce, request.requestBlock)
         );
 
         delete requests[requestId];
