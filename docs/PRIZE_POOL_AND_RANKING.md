@@ -1,6 +1,6 @@
 # Economía de parcelas, pozo de premios y ranking — WORLD COLONIES
 
-**Estado:** propuesta económica inicial para simulación. Los porcentajes de este documento son parámetros sugeridos, no reglas aprobadas ni contratos desplegados.
+**Estado:** el reparto de ventas 70/20/10 es el criterio acordado del diseño. La tabla top 20, empates, premios no reclamados y financiación de temporadas futuras siguen pendientes. Los contratos iniciales existen, pero no están desplegados ni auditados.
 
 ## 1. Origen de los fondos
 
@@ -12,7 +12,7 @@ Las parcelas se venden por WLD real en World Chain. Cada pago confirmado se cont
 
 No se debe financiar el pozo con tokens de temporada recién emitidos ni confundirlo con la liquidez de Uniswap.
 
-### Reparto propuesto de cada venta
+### Reparto definido de cada venta
 
 | Destino | Porcentaje propuesto |
 |---|---:|
@@ -96,7 +96,7 @@ Con un pozo de 10.000 WLD:
 ## 5. Empates y elegibilidad
 
 - El saldo elegible se expresa en la unidad mínima del token, sin redondeos visuales para decidir posiciones.
-- El criterio de desempate debe fijarse antes de abrir la temporada. Propuesta a evaluar: compartir entre los empatados la suma de los premios de las posiciones que ocupan, y dejar vacantes las posiciones siguientes.
+- El prototipo técnico actual ordena empates por dirección ascendente de wallet para obtener un orden determinista. No está aprobado como regla pública de premios. Debe decidirse si se mantiene ese criterio o si se comparten entre empatados los premios de las posiciones que ocupan.
 - Una wallet sin saldo elegible al cierre no participa del ranking.
 - Las reglas de identidad, wallets múltiples, contratos inteligentes y recuperación de acceso deben definirse para evitar duplicación o exclusión arbitraria de jugadores.
 - La elegibilidad para premios debe quedar registrada en el snapshot; no puede alterarse por transferencias posteriores.
@@ -126,7 +126,7 @@ La tesorería puede mantener una posición de liquidez propia, pero no debe reti
 
 ## 8. Parámetros que requieren aprobación antes de programar
 
-- Reparto de ventas propuesto: 70% premios / 20% desarrollo y operación / 10% participación del creador.
+- Reparto de ventas definido: 70% premios / 20% desarrollo y operación / 10% participación del creador.
 - Administración y uso del fondo de desarrollo y operación: planificación interna del proyecto; no se publica un desglose de gastos.
 - Número de posiciones premiadas: propuesta 20.
 - Tabla de porcentajes por puesto.
@@ -139,3 +139,13 @@ La tesorería puede mantener una posición de liquidez propia, pero no debe reti
 - Custodia y administración interna del fondo de desarrollo.
 
 Ningún porcentaje debe modificarse una vez iniciada la venta de una temporada. Los parámetros económicos se publican y quedan fijados antes de la primera compra.
+
+
+## 9. Estado contractual inicial
+
+- `SeasonalLandSale` distribuye cada compra 70/20/10 en una sola transacción y registra el 70% en `PrizeVault`.
+- La instancia actual de venta se vincula a una sola temporada mediante una configuración previa a la apertura. Por tanto, todas las ventas realizadas por esa instancia alimentan el pozo de esa temporada.
+- `PrizeVault` conserva WLD, configura un ranking y una tabla de porcentajes por temporada, fija los importes tras el cierre y permite un único reclamo por ganador.
+- No hay función administrativa para retirar el pozo. Las posiciones vacantes y montos no asignados permanecen en el contrato.
+
+Antes de habilitar ventas de temporadas posteriores se debe definir el mecanismo de financiación: nuevas instancias/router de venta o una política diferente de asignación temporal. La tabla de premios y la regla de empates deben aprobarse antes de fijar el calendario on-chain.
