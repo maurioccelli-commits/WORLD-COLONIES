@@ -19,7 +19,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 <main class="wrap">
 <header class="top">
   <div class="brand"><div class="logo"></div><div><div class="eyebrow">World Chain · Seasonal strategy</div><h1>WORLD COLONIES</h1></div></div>
-  <div class="wallet"><span id="walletState" class="status">Billetera desconectada</span><button id="connectBtn" onclick="connectWallet()">Conectar billetera</button></div>
+  <div class="wallet"><span id="walletState" class="status">Billetera desconectada</span><select id="seasonSelect" class="field hidden" style="width:auto;max-width:180px;padding:9px" onchange="selectSeason()"></select><button id="connectBtn" onclick="connectWallet()">Conectar billetera</button></div>
 </header>
 <section class="hero">
   <div class="heroText"><div class="eyebrow" id="seasonLabel">Frontera estacional</div><h2>Conquistá territorio.<br>Defendé tu colonia.</h2><p>Comprá parcelas con WLD, generá tokens de temporada, atacá territorios rivales y competí por el pozo de premios.</p><span class="pill" id="networkPill">World Chain · esperando conexión</span></div>
@@ -148,7 +148,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 const cfg=window.WORLD_COLONIES_CONFIG||{};
 const zero="0x0000000000000000000000000000000000000000";
 const $=id=>document.getElementById(id);
-const MANAGER_ABI=["function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)","function seasonState(uint256) view returns(uint8)"];
+const MANAGER_ABI=["function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)","function seasonState(uint256) view returns(uint8)","function nextSeasonForSale() view returns(uint256)"];
 const LAND_ABI=["function MAX_LANDS() view returns(uint256)","function totalMinted() view returns(uint256)","function ownerOf(uint256) view returns(address)","function mintedAt(uint256) view returns(uint64)","function landCountOf(address) view returns(uint256)","event LandMinted(uint256 indexed landId,address indexed owner,uint64 mintedTimestamp)"];
 const SALE_ABI=["function wld() view returns(address)","function landPrice() view returns(uint256)","function saleStarted() view returns(bool)","function paused() view returns(bool)","function buyLand()"];
 const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
@@ -157,7 +157,7 @@ const COMBAT_ABI=["function attack(uint256) returns(uint256)","function attacksU
 const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],seasonId=Number(cfg.seasonId||1),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer;
+let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer;
 
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function fmt(value,decimals=18,max=2){return Number(ethers.formatUnits(value,decimals)).toLocaleString("es-AR",{maximumFractionDigits:max})}
@@ -169,6 +169,44 @@ function notice(id,msg,kind="warn"){const el=$(id);el.textContent=msg;el.classNa
 function addr(name){return cfg.contracts?.[name]||zero}
 function switchTab(tab){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+tab))}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+
+async function loadSeasonOptions(){
+ const count=Number(await manager.seasonCount());
+ if(count===0)throw Error("Todavía no hay temporadas creadas.");
+ const recommended=Number(await manager.nextSeasonForSale());
+ const configured=Number(cfg.seasonId??0);
+ const selected=configured>0&&configured<=count?configured:(recommended||count);
+ const select=$("seasonSelect");
+ select.innerHTML="";
+ for(let id=1;id<=count;id++){
+  const state=Number(await manager.seasonState(id));
+  const label=["Inexistente","Programada","Activa","Finalizada"][state]||"—";
+  const option=document.createElement("option");
+  option.value=String(id);
+  option.textContent="Temporada "+id+" · "+label;
+  select.appendChild(option);
+ }
+ seasonId=selected;
+ select.value=String(selected);
+ select.classList.remove("hidden");
+}
+
+async function loadSeasonToken(){
+ season=await manager.seasons(seasonId);
+ token=new ethers.Contract(season.token,TOKEN_ABI,signer);
+ tokenDecimals=Number(await token.decimals());
+ tokenSymbol=await token.symbol();
+ setText("tokenSymbol",tokenSymbol);
+}
+
+async function selectSeason(){
+ const selected=Number($("seasonSelect").value);
+ if(!selected||selected===seasonId)return;
+ seasonId=selected;
+ await loadSeasonToken();
+ log("Temporada seleccionada: "+seasonId);
+ await refreshAll();
+}
 
 async function connectWallet(){
  try{
@@ -249,7 +287,7 @@ async function refreshAll(){
   setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(eb,tokenDecimals));
   setText("landPrice",fmt(price,18)+" WLD");setText("landSupply",Number(landTotal).toLocaleString("es-AR")+" / "+Number(landMax).toLocaleString("es-AR"));
   setText("ownedCount",Number(landCount)+" parcelas");setText("prizePool",fmt(prizePool,18)+" WLD");
-  if(cfg.seasonTokenPoolUrl){$("marketLink").href=cfg.seasonTokenPoolUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
+  const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";\n  if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
   if(production){const rate=await production.tokensPerLandPerHour();setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
   $("buyBtn").disabled=!saleStarted||isPaused||Number(landTotal)>=Number(landMax);
   if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
