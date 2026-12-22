@@ -1,0 +1,126 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("ForceAllocationEngine", function () {
+  async function fixture() {
+    const [owner, playerA, playerB, combatOperator, outsider] = await ethers.getSigners();
+    const NFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await NFT.deploy(owner.address);
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const start = now + 4 * 24 * 60 * 60;
+    await manager.createSeason("Season 1", "S1", start);
+    const season = await manager.seasons(1);
+    const token = await ethers.getContractAt("SeasonToken", season.token);
+
+    const Minter = await ethers.getContractFactory("MockLandMinter");
+    const minter = await Minter.deploy(await land.getAddress());
+    await land.setSale(await minter.getAddress());
+    await minter.mint(playerA.address, 1);
+    await minter.mint(playerB.address, 2);
+
+    const Production = await ethers.getContractFactory("ProductionEngine");
+    const production = await Production.deploy(
+      await land.getAddress(), await manager.getAddress(), 1, ethers.parseEther("1")
+    );
+    await manager.setSeasonModule(1, await production.getAddress(), true, false);
+    await manager.setSeasonBurner(1, await production.getAddress(), true);
+
+    const Allocation = await ethers.getContractFactory("ForceAllocationEngine");
+    const allocation = await Allocation.deploy(
+      owner.address, await land.getAddress(), await manager.getAddress(), 1
+    );
+    await manager.setSeasonModule(1, await allocation.getAddress(), false, true);
+    await allocation.setCombatEngine(combatOperator.address);
+
+    return { owner, playerA, playerB, combatOperator, outsider, land, manager, token, production, allocation, start };
+  }
+
+  async function moveTo(timestamp) {
+    await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
+    await ethers.provider.send("evm_mine", []);
+  }
+
+  it("reserves eligible tokens for attack and defense without removing ranking eligibility", async function () {
+    const { playerA, playerB, token, production, allocation, start } = await fixture();
+    await moveTo(start + 10 * 3600);
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2]);
+
+    await allocation.connect(playerA).assignAttack(ethers.parseEther("4"));
+    await allocation.connect(playerB).assignDefense(2, ethers.parseEther("6"));
+
+    expect(await allocation.attackAllocated(playerA.address)).to.equal(ethers.parseEther("4"));
+    expect(await allocation.defenseAllocated(2)).to.equal(ethers.parseEther("6"));
+    expect(await allocation.availableAttack(playerA.address)).to.equal(ethers.parseEther("4"));
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(ethers.parseEther("10"));
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(ethers.parseEther("10"));
+    expect(await token.lockedEligibleOf(playerA.address)).to.equal(ethers.parseEther("4"));
+    expect(await token.lockedEligibleOf(playerB.address)).to.equal(ethers.parseEther("6"));
+  });
+
+  it("commits only available attack reserve and snapshots parcel defense", async function () {
+    const { playerA, playerB, combatOperator, allocation, start } = await fixture();
+    await moveTo(start + 7 * 24 * 3600 + 3600);
+    // Test-only eligible minting is produced by settling each player's parcel.
+    const { production } = await fixture();
+    // Use the first fixture's production engine for this season.
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2]);
+    await allocation.connect(playerA).assignAttack(ethers.parseEther("8"));
+    await allocation.connect(playerB).assignDefense(2, ethers.parseEther("5"));
+
+    const snapshot = await allocation.connect(combatOperator).beginAttack.staticCall(
+      playerA.address, 2, ethers.parseEther("6")
+    );
+    expect(snapshot[0]).to.equal(playerB.address);
+    expect(snapshot[1]).to.equal(ethers.parseEther("5"));
+
+    await allocation.connect(combatOperator).beginAttack(playerA.address, 2, ethers.parseEther("6"));
+    expect(await allocation.availableAttack(playerA.address)).to.equal(ethers.parseEther("2"));
+    expect(await allocation.landHasPendingAttack(2)).to.equal(true);
+    expect(await allocation.pendingDefenseSnapshot(2)).to.equal(ethers.parseEther("5"));
+    await expect(allocation.connect(playerB).withdrawDefense(2, 1))
+      .to.be.revertedWithCustomError(allocation, "PendingAttack");
+
+    await allocation.connect(combatOperator).finishAttack(playerA.address, 2, ethers.parseEther("6"));
+    expect(await allocation.availableAttack(playerA.address)).to.equal(ethers.parseEther("8"));
+    expect(await allocation.landHasPendingAttack(2)).to.equal(false);
+    expect(await allocation.pendingDefenseSnapshot(2)).to.equal(0);
+  });
+
+  it("prevents one attack reserve from backing simultaneous pending attacks", async function () {
+    const { playerA, playerB, combatOperator, allocation, land, start, production, owner } = await fixture();
+    const minter = await ethers.getContractAt("MockLandMinter", await land.sale());
+    await minter.mint(owner.address, 3);
+    await moveTo(start + 7 * 24 * 3600 + 3600);
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2]);
+    await allocation.connect(playerA).assignAttack(ethers.parseEther("5"));
+    await allocation.connect(combatOperator).beginAttack(playerA.address, 2, ethers.parseEther("4"));
+    await expect(allocation.connect(combatOperator).beginAttack(playerA.address, 3, ethers.parseEther("2")))
+      .to.be.revertedWithCustomError(allocation, "InsufficientAttackReserve");
+  });
+
+  it("releases assignments only when the owner withdraws and rejects overspending", async function () {
+    const { playerA, playerB, token, production, allocation, start } = await fixture();
+    await moveTo(start + 10 * 3600);
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2]);
+    await allocation.connect(playerA).assignAttack(ethers.parseEther("4"));
+    await expect(allocation.connect(playerA).assignAttack(ethers.parseEther("7")))
+      .to.be.revertedWithCustomError(token, "InsufficientUnlockedEligibleBalance");
+
+    await allocation.connect(playerA).withdrawAttack(ethers.parseEther("3"));
+    expect(await allocation.attackAllocated(playerA.address)).to.equal(ethers.parseEther("1"));
+    expect(await token.lockedEligibleOf(playerA.address)).to.equal(ethers.parseEther("1"));
+  });
+
+  it("does not let an unrelated wallet allocate another player's parcel defense", async function () {
+    const { outsider, allocation, start } = await fixture();
+    await moveTo(start + 3600);
+    await expect(allocation.connect(outsider).assignDefense(2, 1))
+      .to.be.revertedWithCustomError(allocation, "OnlyLandOwner");
+  });
+});
