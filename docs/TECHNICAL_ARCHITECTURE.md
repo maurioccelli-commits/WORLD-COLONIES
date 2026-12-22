@@ -1,59 +1,115 @@
-# Arquitectura técnica propuesta
+# Arquitectura técnica propuesta — WORLD COLONIES
 
-Este documento registra una propuesta inicial, no una implementación ya existente.
+Este documento describe la arquitectura objetivo para el juego estacional. Es una especificación de diseño, no evidencia de que los contratos estén implementados o desplegados. La versión de edificios, recursos y CLY común recuperada del repositorio histórico no satisface el nuevo diseño.
 
-## Red y contratos
+## Red y herramientas
 
 - Red objetivo: World Chain (EVM).
 - Entorno de pruebas: World Chain Sepolia.
 - Lenguaje: Solidity.
-- Framework de contratos y pruebas: Foundry.
-- Bibliotecas: OpenZeppelin, fijando versiones auditables.
-- Estándares a evaluar:
-  - ERC-721 para parcelas.
-  - ERC-20 para CLY.
-  - Inventario como estado interno del juego inicialmente, salvo que el diseño requiera activos transferibles.
-- Pago de tierras: transferencia de WLD verificado en World Chain; dirección y decimales deben confirmarse con fuentes oficiales.
+- Framework de contratos: Hardhat, coherente con el proyecto recuperado; Foundry puede añadirse para fuzzing e invariantes si aporta cobertura adicional.
+- Bibliotecas: OpenZeppelin, con versiones fijadas y revisadas.
+- Frontend: TypeScript, viem y wagmi; interfaz responsive priorizando Android.
+- Backend/indexador: auxiliar y reconstruible desde eventos. No decide propiedad, producción, ataques, ranking ni premios.
 
-## Contratos candidatos
+## Módulos on-chain propuestos
 
-1. `LandNFT`: emisión y propiedad de parcelas.
-2. `LandSale`: precios, disponibilidad y cobro WLD.
-3. `GameToken`: token CLY y política de emisión.
-4. `GameCore`: edificios, niveles, recursos, inventario y producción.
-5. `GameConfig` (opcional): parámetros del juego con cambios transparentes y límites.
+1. **LandNFT**: representa las 18.000 parcelas como activos únicos; mantiene titularidad y transferencias.
+2. **LandSale**: vende parcelas contra WLD real, controla inventario y registra pagos. El precio y calendario de venta son parámetros pendientes.
+3. **SeasonManager**: crea temporadas, registra token asociado, inicio, cierre y parámetros inmutables o versionados.
+4. **SeasonToken**: despliega un ERC-20 distinto por temporada. Además del saldo comercial, mantiene contabilidad de saldo elegible para competición.
+5. **ProductionEngine**: calcula la producción fija por parcela con checkpoints de tiempo y permite reclamar la producción acumulada con intervalo horario.
+6. **CombatEngine**: consume los intentos de ataque, calcula fuerza y defensa automáticas, resuelve éxito/fallo y liquida el robo en una sola operación.
+7. **EligibilityLedger** (integrado en SeasonToken o separado): registra elegibilidad de tokens obtenidos por producción y robo; no acredita compras de DEX ni transferencias externas.
+8. **SeasonSnapshot / Ranking**: congela el estado competitivo correspondiente al timestamp de cierre, ordena saldos elegibles y registra empates.
+9. **PrizeVault**: custodia el pozo y permite reclamar los premios según el ranking final.
+10. **DEX liquidity deployment**: crea/configura el pool del token de temporada contra WLD en Uniswap. La posición de liquidez de la tesorería y las posiciones comunitarias se contabilizan separadas del pozo.
 
-La separación final se decidirá para minimizar complejidad, coste de gas y riesgos de autorización.
+La separación final debe reducir privilegios administrativos, evitar acoplamientos circulares y permitir pruebas aisladas de producción, combate y ranking.
 
-## Producción
+## Token y procedencia
 
-Modelo a evaluar para la primera versión:
-- Guardar último instante de cálculo/claim y parámetros de producción.
-- Calcular producción pendiente usando tiempo de bloque y estado del edificio.
-- Actualizar el checkpoint al reclamar o ejecutar una acción que consuma producción.
-- Aplicar límites de almacenamiento y reglas de capacidad.
-- Evitar doble reclamación y cambios retroactivos de tasas.
+El ERC-20 de cada temporada será fungible y negociable. El ranking no puede utilizar su balance bruto como puntuación porque ese balance puede incluir tokens comprados en Uniswap.
 
-No asumir tasas, intervalos ni límites hasta que se apruebe el balance económico.
+El contrato debe mantener un saldo elegible por wallet:
+- La producción reclamada acredita saldo elegible.
+- Un robo exitoso mueve la misma cantidad elegible del defensor al atacante.
+- Las compras desde Uniswap y transferencias entrantes no acreditan elegibilidad.
+- Las salidas de tokens de una wallet reducen la elegibilidad que esa wallet conserva. La regla contable exacta para saldos mezclados (consumo proporcional o elegible primero) debe fijarse antes de implementar; debe ser determinista, resistente a lavado y coherente con la fungibilidad ERC-20.
+- La instantánea utiliza saldo elegible conservado en la wallet al cierre, no el total comercial.
 
-## Frontend
+Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldos para impedir que una unidad no elegible se convierta en elegible o que una unidad elegible se contabilice dos veces.
 
-- Aplicación web TypeScript.
-- Framework propuesto: Next.js.
-- Interacción EVM mediante viem y wagmi.
-- Conexión con billeteras compatibles con World Chain.
-- Diseño responsive para Android y escritorio.
-- Lectura de eventos y estado on-chain; cualquier caché/backend será auxiliar y reconstruible.
+## Producción por parcela
 
-## Backend
+- Cada parcela produce una tasa fija del token de su temporada.
+- La producción se calcula mediante timestamps de bloque y checkpoints; no requiere una transacción por segundo.
+- El jugador puede retirar la producción acumulada cuando se cumpla la regla horaria.
+- La producción pendiente debe liquidarse antes de transferir la parcela o cambiar parámetros que afecten a su tasa.
+- Al cierre de temporada, la producción debe liquidarse o cerrarse de forma determinista hasta el timestamp exacto de fin.
+- La tasa, capacidad acumulable y tratamiento de fracciones siguen pendientes.
 
-La primera versión debe evitar un backend custodial para las operaciones críticas. Un servicio auxiliar puede indexar eventos, servir metadatos y mejorar rendimiento, pero no puede ser fuente de verdad para propiedad, saldos o producción.
+## Combate
 
-## Seguridad y despliegue
+- La fuerza ofensiva deriva automáticamente del saldo elegible del atacante.
+- La defensa deriva del saldo elegible del defensor y se divide equitativamente entre sus parcelas.
+- El ataque exitoso roba una fracción de los tokens acumulados de la parcela objetivo, usando la fuerza ofensiva acordada; un fallo roba cero.
+- Cinco intentos por jugador en cada período de seis horas; fallos consumen intento y los no utilizados no se acumulan.
+- El contador se mide por tiempo de bloque. La alineación de ventanas (global UTC o período móvil) debe decidirse antes de desplegar.
+- El combate debe ser atómico: actualizar saldo robable, saldo del atacante, saldo del defensor y registros de ranking en una sola transacción.
+- La probabilidad de éxito no está definida todavía y debe compararse contra defensa mediante una fórmula publicada.
+- Se requiere aleatoriedad verificable y resistente a manipulación. No usar únicamente timestamp, blockhash predecible o valores elegidos por el atacante.
+- Deben evaluarse ataques coordinados, autocombate entre wallets relacionadas, ataques a una misma acumulación y transacciones concurrentes.
 
-- Tests unitarios, fuzz y invariantes.
-- Pruebas de integración en World Chain Sepolia.
-- Validación de direcciones de tokens y chain ID.
-- Roles administrativos mínimos y eventos para cambios de configuración.
-- Verificación de código fuente en explorador compatible.
-- No desplegar Mainnet ni aceptar WLD real antes de revisión de seguridad y pruebas integrales.
+## Snapshot y ranking de temporada
+
+El requisito funcional es una instantánea en el segundo exacto de finalización. No basta con que un operador ejecute un script y lea los balances más tarde.
+
+Arquitectura requerida:
+- El contrato conoce el timestamp final de antemano.
+- Todas las operaciones competitivas validan que la temporada siga activa según block.timestamp.
+- SeasonToken mantiene checkpoints históricos de saldo elegible por wallet, o utiliza un mecanismo equivalente de snapshot histórico.
+- Después del timestamp final no se permiten operaciones que modifiquen la elegibilidad de esa temporada.
+- La función de finalización puede ejecutarse después por cualquier cuenta, pero debe consultar/materializar el estado del bloque de cierre, no los balances actuales posteriores.
+- El tratamiento de producción pendiente se define con el timestamp final, evitando que el orden de transacciones posteriores cambie el ranking.
+- El ranking y la raíz/registro de resultados deben ser auditables. El método de ordenamiento y el coste de gas para hasta 18.000 parcelas y una cantidad potencialmente grande de wallets deben probarse; puede requerirse una arquitectura de snapshot por lotes o un registro acumulativo verificable.
+
+La solución final debe contemplar límites de gas y no asumir que un único bucle on-chain sobre todos los jugadores será viable.
+
+## Uniswap y tesorería
+
+- Un token diferente por temporada y un pool contra WLD real.
+- La elección entre Uniswap v2/v3/v4 debe validarse para World Chain, según contratos oficiales desplegados, liquidez, comisiones, coste de integración y mantenimiento.
+- La tesorería puede aportar liquidez propia y recibir comisiones conforme a las reglas del pool.
+- Los fondos del pozo de premios no se mezclan con la liquidez.
+- El pool no es fuente de elegibilidad competitiva: comprar no da puntos; vender tokens elegibles reduce lo conservado.
+- La comisión efectiva y los ingresos de la tesorería dependen del volumen, la liquidez activa y el diseño del pool; no son ingresos garantizados.
+
+## Parámetros pendientes de balance
+
+- Duración, inicio y cierre de cada temporada.
+- Precio de parcela, lotes y distribución de las 18.000 parcelas.
+- Producción por parcela, suministro y emisión total de cada token.
+- Intervalo exacto de retiro y límite de acumulación.
+- Fórmula de fuerza ofensiva y límites.
+- Fórmula de defensa por parcela y tratamiento de redondeos.
+- Probabilidad de éxito, aleatoriedad y protecciones.
+- Regla de consumo de procedencia en saldos fungibles mezclados.
+- Alineación temporal de períodos de seis horas.
+- Precio inicial, distribución de tokens y liquidez inicial del pool.
+- Porcentajes del pozo, cantidad de ganadores, desempates y reclamos.
+- Mecanismo de snapshot escalable para el número de participantes.
+- Seguridad, pausas de emergencia acotadas y gobernanza de parámetros entre temporadas.
+
+## Requisitos de seguridad y pruebas
+
+- Tests unitarios, fuzzing e invariantes.
+- Invariante de robo: lo descontado al defensor debe ser exactamente igual a lo acreditado al atacante.
+- Invariante de procedencia: compras y transferencias entrantes no aumentan saldo elegible.
+- Invariante de ranking: el snapshot refleja únicamente saldo elegible histórico al cierre.
+- Invariante de producción: una misma unidad no puede reclamarse o robarse dos veces.
+- Invariante de límites: no más de cinco ataques por período de seis horas por jugador.
+- Pruebas de frontera en el segundo exacto de cierre.
+- Pruebas de estrés con 18.000 parcelas y múltiples wallets.
+- Despliegue de prueba en World Chain Sepolia, verificación de contratos y revisión independiente antes de mainnet.
+- No usar WLD real ni desplegar en mainnet antes de completar implementación, pruebas económicas y auditoría.
