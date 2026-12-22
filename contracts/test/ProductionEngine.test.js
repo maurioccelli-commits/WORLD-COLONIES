@@ -93,7 +93,8 @@ describe("ProductionEngine — five land levels", function () {
       await moveTo(target);
       const supplyBefore = await token.totalSupply();
       await engine.connect(playerA).upgradeLand(1);
-      expect(await token.totalSupply()).to.be.greaterThanOrEqual(supplyBefore);\n      expect(await token.totalSupply() - supplyBefore).to.be.lessThan(ethers.parseEther("0.01"));
+      expect(await token.totalSupply()).to.be.greaterThanOrEqual(supplyBefore);
+      expect(await token.totalSupply() - supplyBefore).to.be.lessThan(ethers.parseEther("0.01"));
       expect(await engine.levelOf(1)).to.equal(i + 2);
       expect(await token.balanceOf(playerA.address)).to.be.lessThan(expectedCosts[i]);
     }
