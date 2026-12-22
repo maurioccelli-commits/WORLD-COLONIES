@@ -11,7 +11,7 @@ describe("Seasonal land sale", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Season 1", "S1", now + 1000);
+    await manager.createSeason("Season 1", "S1", now + 4 * 24 * 60 * 60);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
     const ranking = await Ranking.deploy(await manager.getAddress(), 1, 1);
