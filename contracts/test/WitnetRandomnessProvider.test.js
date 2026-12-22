@@ -59,6 +59,26 @@ describe("WitnetRandomnessProvider", function () {
     expect(second.pending).to.equal(true);
   });
 
+
+  it("derives independent nonces when multiple requests share one EVM block", async function () {
+    const [owner] = await ethers.getSigners();
+    const Witnet = await ethers.getContractFactory("MockWitnetRandomness");
+    const witnet = await Witnet.deploy();
+    const Provider = await ethers.getContractFactory("WitnetRandomnessProvider");
+    const provider = await Provider.deploy(owner.address, await witnet.getAddress());
+    const Batch = await ethers.getContractFactory("MockBatchRandomnessConsumer");
+    const batch = await Batch.deploy();
+    await provider.setConsumer(await batch.getAddress(), true);
+    await owner.sendTransaction({ to: await provider.getAddress(), value: ethers.parseEther("1") });
+
+    await batch.requestTwice(await provider.getAddress());
+    const first = await provider.requests(1);
+    const second = await provider.requests(2);
+    expect(first.requestBlock).to.equal(second.requestBlock);
+    expect(first.nonce).not.to.equal(second.nonce);
+    expect(await provider.pendingRequestCount()).to.equal(2);
+  });
+
   it("only the owner can authorize consumers or withdraw idle funds", async function () {
     const { outsider, provider, consumer } = await fixture();
     await expect(provider.connect(outsider).setConsumer(await consumer.getAddress(), false))
