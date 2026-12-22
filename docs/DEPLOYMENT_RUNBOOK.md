@@ -2,7 +2,7 @@
 
 ## Estado
 
-Este procedimiento despliega el núcleo estacional en **World Chain Sepolia (chain ID 4801)**. No despliega CombatEngine porque todavía no existe una ruta de aleatoriedad verificable validada de extremo a extremo. No activa automáticamente la venta. Mainnet está bloqueado en el script.
+Este procedimiento despliega el núcleo estacional en **World Chain Sepolia (chain ID 4801)**. No despliega CombatEngine todavía: Witnet figura como proveedor de aleatoriedad verificable para World Chain, pero el contrato oficial, la tarifa y la ruta de pruebas aún deben verificarse. No activa automáticamente la venta. Mainnet está bloqueado en el script.
 
 Ningún despliegue debe ejecutarse con WLD real hasta completar pruebas, parámetros económicos, aleatoriedad verificable, revisión independiente y auditoría.
 
@@ -93,9 +93,9 @@ La activación requiere llamar a `SeasonalLandSale.startSale()` desde la cuenta 
 
 `MockRandomnessProvider` solo se utiliza en pruebas locales. No es seguro ni está autorizado para testnet pública o mainnet.
 
-La investigación actual no confirma Chainlink VRF v2.5, Supra dVRF ni Pyth Entropy directamente en World Chain. CCIP + Chainlink VRF en Ethereum es un candidato, pero falta verificar la ruta de retorno Ethereum → World Chain, fees, latencia y callback seguro. Ver `docs/RANDOMNESS_RESEARCH.md`.
+La matriz oficial de Witnet incluye World Chain para Verifiable Randomness. La rama incorpora `WitnetRandomnessProvider`, que solicita aleatoriedad a `IWitnetRandomness`, registra el bloque de solicitud y permite que cualquier cuenta entregue el resultado una vez disponible. La tarifa se estima dinámicamente y se paga desde el saldo prefondado del adaptador. La resolución típica documentada es 5–10 minutos. Antes de desplegar, confirmar con Witnet la dirección oficial en World Chain, su `witnet()`/SLA y si World Chain Sepolia está habilitada. Ver `docs/RANDOMNESS_RESEARCH.md`.
 
-CombatEngine no debe desplegarse ni habilitarse hasta verificar una fuente criptográfica de aleatoriedad y su ruta completa. No usar `block.timestamp`, `blockhash` ni `prevrandao` como sustituto.
+CombatEngine no debe desplegarse ni habilitarse hasta verificar la instancia oficial Witnet, ejecutar solicitudes reales de prueba, medir latencia/fees y revisar el adaptador. No usar `block.timestamp`, `blockhash` ni `prevrandao` como sustituto.
 
 ## Crear y configurar temporadas siguientes
 
@@ -120,7 +120,7 @@ npm run create:season
 
 El script exige que la wallet firmante sea owner de SeasonManager y PrizeVault. Crea el nuevo SeasonToken mediante SeasonManager, despliega RankingEngine, ProductionEngine y ForceAllocationEngine, configura permisos de producción/quema/locks y registra el calendario de premios en PrizeVault. La producción base queda fijada en 1 token/hora. Programa el inicio para evitar solapamientos productivos y preservar las 72 horas de preventa.
 
-No despliega CombatEngine porque sigue faltando una fuente de aleatoriedad verificable en World Chain. Después de la ejecución, agregar las direcciones nuevas bajo `seasonContracts[seasonId]` en `web/config.js`. Las direcciones globales del manager, venta, NFT y PrizeVault permanecen iguales.
+No despliega CombatEngine hasta verificar el contrato Witnet y completar las pruebas de aleatoriedad en la red objetivo. Después de la ejecución, agregar las direcciones nuevas bajo `seasonContracts[seasonId]` en `web/config.js`. Las direcciones globales del manager, venta, NFT y PrizeVault permanecen iguales.
 
 ## Hosting del cliente web
 
