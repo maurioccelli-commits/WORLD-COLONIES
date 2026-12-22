@@ -117,7 +117,7 @@ describe("Seasonal land sale", function () {
 
   it("does not permit minting outside the configured sale", async function () {
     const { outsider, land } = await deployFixture();
-    await expect(land.connect(outsider).mintTo(outsider.address, 1)).to.be.revertedWithCustomError(land, "OnlySale");
+    await expect(land.connect(outsider).mintTo(outsider.address, 1, 1)).to.be.revertedWithCustomError(land, "OnlySale");
   });
 
   it("locks the sale destination and cannot reconfigure the NFT sale", async function () {
