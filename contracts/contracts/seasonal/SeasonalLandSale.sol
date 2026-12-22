@@ -86,7 +86,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
 
     /// @notice Assigns all primary-sale prize contributions to one season before opening the sale.
     function setPrizeSeason(uint256 seasonId) external onlyOwner {
-        if (saleStarted) revert ConfigurationLocked();
+        if (saleStarted) revert SaleAlreadyStarted();
         if (prizeSeasonConfigured) revert PrizeSeasonAlreadyConfigured();
         if (!IPrizeVaultRecorder(prizeVault).isSeasonConfigured(seasonId)) revert InvalidPrizeSeason();
         prizeSeasonId = seasonId;
