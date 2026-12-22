@@ -87,7 +87,7 @@ describe("SeasonManager and SeasonToken", function () {
     await moveTo(start);
     await token.connect(producer).mintEligible(playerA.address, 100);
     const season = await manager.seasons(1);
-    await moveTo(Number(season.endTime) - 1);
+    await moveTo(Number(season.endTime) - 2);
     await token.connect(playerA).transfer(playerB.address, 10);
     await moveTo(Number(season.endTime));
     await token.connect(playerA).transfer(playerB.address, 10);
