@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import "@openzeppelin/contracts/access/Ownable.sol";
+import "./SeasonToken.sol";
+
+/// @notice Creates sequential, non-overlapping seasons with immutable 15-day windows.
+contract SeasonManager is Ownable {
+    uint64 public constant SEASON_DURATION = 15 days;
+
+    enum SeasonState {
+        None,
+        Scheduled,
+        Active,
+        Ended
+    }
+
+    struct Season {
+        address token;
+        uint64 startTime;
+        uint64 endTime;
+    }
+
+    uint256 public seasonCount;
+    mapping(uint256 => Season) public seasons;
+
+    error ZeroAddress();
+    error InvalidStartTime();
+    error SeasonOverlap();
+    error UnknownSeason();
+    error ConfigurationLocked();
+
+    event SeasonCreated(
+        uint256 indexed seasonId,
+        address indexed token,
+        uint64 startTime,
+        uint64 endTime
+    );
+    event SeasonModuleConfigured(
+        uint256 indexed seasonId,
+        address indexed module,
+        bool canMint,
+        bool canMoveEligible
+    );
+
+    constructor(address initialOwner) Ownable(initialOwner) {
+        if (initialOwner == address(0)) revert ZeroAddress();
+    }
+
+    /// @notice Creates a season and its unique ERC-20 token.
+    /// @dev The next season may be scheduled in advance, but cannot overlap its predecessor.
+    function createSeason(
+        string calldata tokenName,
+        string calldata tokenSymbol,
+        uint64 startTime
+    ) external onlyOwner returns (uint256 seasonId, address tokenAddress) {
+        if (startTime < block.timestamp) revert InvalidStartTime();
+
+        if (seasonCount != 0) {
+            Season storage previous = seasons[seasonCount];
+            if (startTime < previous.endTime) revert SeasonOverlap();
+        }
+
+        seasonId = ++seasonCount;
+        uint64 endTime = startTime + SEASON_DURATION;
+
+        SeasonToken token = new SeasonToken(
+            address(this),
+            seasonId,
+            tokenName,
+            tokenSymbol
+        );
+        tokenAddress = address(token);
+
+        seasons[seasonId] = Season({
+            token: tokenAddress,
+            startTime: startTime,
+            endTime: endTime
+        });
+
+        emit SeasonCreated(seasonId, tokenAddress, startTime, endTime);
+    }
+
+    /// @notice Configures production/combat modules before the season starts.
+    function setSeasonModule(
+        uint256 seasonId,
+        address module,
+        bool canMint,
+        bool canMoveEligible
+    ) external onlyOwner {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+
+        SeasonToken(season.token).setModule(module, canMint, canMoveEligible);
+        emit SeasonModuleConfigured(seasonId, module, canMint, canMoveEligible);
+    }
+
+    function isSeasonActive(uint256 seasonId) external view returns (bool) {
+        Season storage season = seasons[seasonId];
+        return season.token != address(0)
+            && block.timestamp >= season.startTime
+            && block.timestamp < season.endTime;
+    }
+
+    function seasonState(uint256 seasonId) external view returns (SeasonState) {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) return SeasonState.None;
+        if (block.timestamp < season.startTime) return SeasonState.Scheduled;
+        if (block.timestamp < season.endTime) return SeasonState.Active;
+        return SeasonState.Ended;
+    }
+}
