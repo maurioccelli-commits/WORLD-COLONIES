@@ -25,7 +25,9 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --include=optional --no-audit --no-fund
+      - name: Verify Hardhat native runtime
+        run: npm ls @nomicfoundation/edr-linux-x64-gnu
       - name: Compile contracts
         run: npm run compile
       - name: Run unit tests
