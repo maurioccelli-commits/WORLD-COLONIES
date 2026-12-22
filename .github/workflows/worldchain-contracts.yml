@@ -1,7 +1,7 @@
 name: World Colonies contracts
 on:
   push:
-    branches: [worldchain-colony-v1]
+    branches: [main]
     paths:
       - "contracts/**"
       - ".github/workflows/worldchain-contracts.yml"
