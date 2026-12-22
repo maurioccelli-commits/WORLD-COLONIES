@@ -67,7 +67,7 @@ Reglas acordadas:
 - Los intentos fallidos también consumen un ataque.
 - Los ataques no utilizados no se acumulan para el siguiente período.
 - El contador es por jugador, no por parcela.
-- Los períodos se sincronizan usando tiempo de bloque y ventanas globales UTC de seis horas, no el reloj del dispositivo.
+- Los períodos se determinan usando tiempo de bloque, no el reloj del dispositivo. Falta fijar si las ventanas de seis horas serán globales (por ejemplo, alineadas a UTC) o móviles desde el primer ataque del jugador.
 - No se permite atacar parcelas propias.
 
 ### Parámetros de combate aún pendientes
@@ -94,7 +94,9 @@ Reglas acordadas:
 - Las compras en Uniswap no cuentan.
 - Las transferencias no pueden convertir tokens no elegibles en elegibles.
 - Vender tokens ganados reduce el saldo elegible conservado y, por tanto, puede reducir la puntuación.
-- El sistema debe definir y ejecutar un mecanismo de cierre que impida reclamar producción, atacar o alterar saldos elegibles después del instante final.
+- El sistema debe cerrar lógicamente producción, retiros, ataques y cambios de elegibilidad en el timestamp final; ninguna operación posterior puede modificar el estado competitivo de esa temporada.
+- El token debe incorporar checkpoints/snapshots de balances elegibles o un mecanismo equivalente que permita reconstruir el saldo de cada wallet en el bloque de cierre. Una transacción de finalización posterior no puede sustituir el estado del instante final por el estado más reciente.
+- El cierre puede ser ejecutado por cualquier cuenta después de alcanzado el timestamp, pero debe materializar exclusivamente el estado correspondiente al cierre. El diseño exacto de checkpoints y liquidación de producción pendiente debe definirse y probarse antes de implementar.
 - La instantánea debe ser auditable y reproducible a partir del estado y eventos on-chain.
 - En caso de empate, la regla de desempate debe publicarse antes del inicio de la temporada.
 
@@ -154,7 +156,8 @@ Reglas acordadas:
 - Política de procedencia para tokens fungibles cuando se mezclan saldos y se realizan transferencias o swaps.
 - Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad.
 - Distribución del pozo, desempates y reclamo de premios.
-- Arquitectura del snapshot final y cierre atómico de la temporada.
+- Arquitectura del snapshot final y cierre atómico de la temporada, incluyendo checkpoints de balances elegibles y tratamiento de producción pendiente al timestamp de cierre.
+- Anclaje temporal de las ventanas de seis horas de ataques.
 - Auditoría y simulaciones económicas antes de mainnet.
 
 ## 13. Relación con el código recuperado
