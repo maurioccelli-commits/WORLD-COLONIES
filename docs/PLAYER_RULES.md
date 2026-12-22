@@ -35,7 +35,7 @@ Por tanto, no es posible aumentar el ranking de una wallet reuniendo tokens gana
 
 - Cada jugador dispone de cinco intentos de ataque cada seis horas.
 - Los ataques fallidos consumen un intento; los intentos no utilizados no se acumulan.
-- No se puede atacar una parcela propia ni una parcela sin producción pendiente.
+- No se puede atacar una parcela propia ni una parcela sin al menos una hora completa de producción pendiente.
 - El jugador asigna manualmente tokens elegibles a una reserva ofensiva de wallet y a la defensa de cada parcela. Cada token asignado equivale a 1 punto porcentual de fuerza.
 - La regla documentada actualmente utiliza defensa por parcela y reserva ofensiva por wallet; la granularidad de defensa sigue pendiente de confirmación final.
 - La producción objetivo queda bloqueada mientras se espera la resolución. Los tokens bloqueados no se pueden transferir.
@@ -62,6 +62,6 @@ Los contratos inteligentes son la fuente de verdad para titularidad, saldos, ele
 
 ## Niveles y estrategia
 
-Cada parcela tiene cinco niveles. El nivel 1 produce 1 token por hora; los siguientes producen 2, 4, 8 y 16 tokens por hora. Mejorar cuesta 10, 20, 40 y 80 tokens respectivamente. Los tokens pagados se queman.
+Cada parcela tiene cinco niveles. El nivel 1 produce 1 token por hora; los siguientes producen 2, 4, 8 y 16 tokens por hora. Mejorar cuesta 10, 20, 40 y 80 tokens respectivamente (diez horas de producción al nivel actual). La producción anterior se liquida antes de subir; los tokens pagados se queman.
 
-El jugador distribuye tokens elegibles entre ataque y defensa. Cada token asignado aporta 1 punto porcentual de fuerza. La reserva de ataque pertenece a la wallet; la defensa se asigna a cada parcela. Los tokens comprometidos quedan bloqueados mientras respaldan una defensa o un ataque pendiente. Tras resolverse un ataque, los tokens ofensivos se liberan y pueden volver a utilizarse.
+El jugador distribuye tokens elegibles entre ataque y defensa. Cada token asignado aporta 1 punto porcentual de fuerza. La reserva de ataque pertenece a la wallet; la defensa se asigna a cada parcela. Al atacar, el jugador elige cuántos tokens de su reserva ofensiva compromete. El contrato toma una instantánea de la defensa asignada a la parcela objetivo. Los tokens comprometidos quedan bloqueados mientras el ataque está pendiente; al resolverse, vuelven a estar disponibles en la reserva ofensiva.
