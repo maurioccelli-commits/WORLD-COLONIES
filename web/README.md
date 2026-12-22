@@ -8,7 +8,7 @@ Editar `web/config.js` después de desplegar el núcleo en World Chain Sepolia:
 
 - `chainId`: 4801 para Sepolia; 480 para Mainnet (no habilitar mientras el proyecto siga bloqueado).
 - `seasonId`: ID de temporada desplegada; usa `0` para seleccionar automáticamente la temporada actual o próxima.
-- `deploymentBlock`: bloque en que se desplegó SeasonalLandNFT; el cliente usa eventos `LandMinted` desde ese bloque para listar las parcelas propias.
+- `deploymentBlock`: bloque en que se desplegó SeasonalLandNFT; el cliente filtra eventos `LandMinted` por wallet y temporada. Cada temporada usa IDs locales 1–18.000 codificados en tokenIds globales.
 - `seasonTokenPoolUrl` o `seasonTokenPoolUrls[seasonId]`: URL del pool Uniswap del token de la temporada; mientras estén vacíos, el enlace de mercado permanece oculto.
 - `contracts`: direcciones globales de SeasonManager, LandNFT, LandSale y PrizeVault.
 - `seasonContracts[seasonId]`: direcciones de ProductionEngine, ForceAllocationEngine, CombatEngine y RankingEngine de cada temporada; el cliente cambia los módulos al cambiar la temporada.
