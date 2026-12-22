@@ -42,7 +42,7 @@ La función `randomize()` admite solo una solicitud efectiva por bloque EVM. Si 
 
 - Cada nueva solicitud requiere una tarifa pagada en la moneda nativa de World Chain.
 - `estimateRandomizeFee(tx.gasprice)` permite estimar el costo en el momento de la solicitud; no fijar una cifra estática.
-- Witnet documenta 5–10 minutos como tiempo típico de resolución. No es un SLA garantizado; debe probarse latencia real y diseñarse timeout/reintentos.
+- Witnet documenta 5–10 minutos como tiempo típico de resolución. No es un SLA garantizado; debe probarse latencia real y diseñarse timeout/reintentos. El timeout de CombatEngine debe superar el percentil 99 medido más el tiempo para que un keeper entregue el resultado; 30 minutos es un punto inicial de prueba, no un parámetro aprobado.
 - El adaptador puede financiarse previamente con fondos operativos de la temporada. El pagador final (tesorería o atacante) y un límite máximo por request son decisiones económicas pendientes.
 - No prometer aleatoriedad gratuita. La reutilización de una semilla ya solicitada por otro contrato solo es posible si cumple la condición temporal y de bloque del ataque, y no debe asumirse como mecanismo de financiación.
 
