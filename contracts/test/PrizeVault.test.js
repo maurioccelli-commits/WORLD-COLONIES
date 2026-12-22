@@ -11,7 +11,7 @@ describe("PrizeVault", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    const start = now + 100;
+    const start = now + 4 * 24 * 60 * 60;
     await manager.createSeason("Season 1", "S1", start);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
