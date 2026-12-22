@@ -85,7 +85,7 @@ La solución final debe contemplar límites de gas y no asumir que un único buc
 - El pool no es fuente de elegibilidad competitiva: comprar no da puntos; vender tokens elegibles reduce lo conservado.
 - La comisión efectiva y los ingresos de la tesorería dependen del volumen, la liquidez activa y el diseño del pool; no son ingresos garantizados.
 
-## Parámetros pendientes de balance
+## Diseño detallado de contratos\n\nLa especificación de responsabilidades por contrato, flujos de compra, contabilidad elegible, ranking top 20, cierre temporal, tesorerías, seguridad e invariantes se encuentra en [ONCHAIN_CONTRACT_DESIGN.md](ONCHAIN_CONTRACT_DESIGN.md). Ese documento es la referencia para implementar los contratos estacionales.\n\n## Parámetros pendientes de balance
 
 - Duración, inicio y cierre de cada temporada.
 - Precio de parcela, lotes y distribución de las 18.000 parcelas.
