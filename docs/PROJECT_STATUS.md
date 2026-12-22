@@ -161,3 +161,15 @@ El desempate actual por dirección ascendente es un mecanismo técnico provision
 - Run workflow histórico/compatibilidad: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51146597346
 - Resultado: compilación de 36 archivos Solidity, 39 pruebas unitarias aprobadas y validación sintáctica del JavaScript del cliente web aprobada.
 - Esto valida compilación y pruebas unitarias, pero no sustituye fuzzing, pruebas de estrés/gas, auditoría, despliegue Sepolia ni pruebas de integración con un proveedor real de aleatoriedad.
+
+
+## Uniswap y liquidez de temporada
+
+- [x] Verificar las direcciones oficiales de Uniswap v3 en World Chain Mainnet.
+- [x] Confirmar que Uniswap v4 también publica despliegues en World Chain Mainnet.
+- [x] Documentar un pool independiente SeasonToken/WLD por temporada y la separación frente al pozo de premios.
+- [ ] Elegir y aprobar versión (v3 recomendada para primera versión), fee tier, precio inicial y rango de liquidez.
+- [ ] Crear pools solo después del despliegue auditado de los SeasonToken en Mainnet.
+- [ ] Probar swaps y verificar que comprar tokens no acredita elegibilidad y vender consume primero saldo elegible.
+
+No hay despliegue oficial de Uniswap v3/v4 identificado en World Chain Sepolia en los listados consultados. No se ha creado ningún pool ni aportado liquidez.
