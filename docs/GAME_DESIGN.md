@@ -32,7 +32,7 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 - Solo cuentan tokens obtenidos por producción o robos válidos que continúen en la wallet en el instante de la instantánea.
 - Los tokens comprados en Uniswap no cuentan. Vender tokens ganados reduce la cantidad elegible que permanece en la wallet.
 - El token de cada temporada tendrá un pool contra WLD en Uniswap.
-- Las ventas de parcelas en WLD alimentan dos fondos separados. Propuesta inicial: 60% al pozo de premios y 40% al desarrollo.
+- Cada venta de parcela en WLD se distribuye en tres destinos separados: 70% al pozo de premios, 20% a desarrollo y operación y 10% a la participación del creador.
 - Propuesta inicial de ranking: premiar a los 20 primeros, con porcentajes por posición documentados en docs/PRIZE_POOL_AND_RANKING.md.
 - Los fondos del pozo de premios, desarrollo y posiciones de liquidez son circuitos separados.
 
@@ -40,9 +40,9 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 
 - docs/SEASONAL_GAMEPLAY_SPEC.md: reglas funcionales completas.
 - docs/PRIZE_POOL_AND_RANKING.md: división de ingresos de parcelas, tabla de premios, ranking y contabilidad transparente.
-- docs/TECHNICAL_ARCHITECTURE.md: arquitectura técnica propuesta.
+- docs/TECHNICAL_ARCHITECTURE.md: arquitectura técnica general.\n- docs/ONCHAIN_CONTRACT_DESIGN.md: diseño detallado de contratos y flujos on-chain.
 
-Los porcentajes 60/40 y la distribución del top 20 son propuestas para simulación y aprobación; no están fijados como reglas definitivas.
+La distribución económica 70/20/10 es el criterio vigente del diseño. La tabla top 20, empates y premios no reclamados siguen pendientes de aprobación final.
 
 ## Estado de implementación
 
