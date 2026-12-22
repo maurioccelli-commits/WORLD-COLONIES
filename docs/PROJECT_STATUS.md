@@ -14,7 +14,7 @@ Reglas ya acordadas:
 - Defensa basada en el holding elegible del defensor, distribuida automáticamente entre sus parcelas.
 - Cinco ataques por jugador cada seis horas; los fallidos consumen intento y los intentos no se acumulan.
 - Instantánea on-chain en el segundo exacto de cierre.
-- El ranking cuenta únicamente tokens obtenidos jugando y conservados en la wallet; compras en Uniswap no cuentan y vender tokens ganados reduce el saldo elegible.
+- El ranking cuenta únicamente tokens obtenidos jugando y conservados en la wallet; compras en Uniswap no cuentan, transferencias ordinarias no transmiten elegibilidad y vender tokens ganados consume primero el saldo elegible.
 - Cada token de temporada tendrá un pool contra WLD en Uniswap.
 - Cada venta de parcela en WLD se distribuye en tres destinos separados: 70% premios / 20% desarrollo y operación / 10% participación del creador.
 - Propuesta de premios: top 20, con distribución porcentual por posición documentada en docs/PRIZE_POOL_AND_RANKING.md.
@@ -40,7 +40,12 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Pruebas unitarias escritas para ventanas temporales, permisos, producción elegible, consumo de elegibilidad, robos sin mint y consulta histórica al cierre.
 - [x] GitHub Actions: 36 archivos Solidity compilados, 39 pruebas unitarias aprobadas y validación sintáctica del cliente web aprobada (run 51146597578).
 - [x] Primera versión de ProductionEngine: acumulación horaria, propiedad soulbound, lotes de hasta 50 parcelas y liquidación limitada al cierre.
-- [x] Primera versión de CombatEngine: solicitudes asíncronas, 5 intentos por wallet/ventana UTC de 6h, bloqueo de producción, resolución, timeout y cancelación post-cierre; usa mock solo en pruebas.\n- [ ] Integrar un proveedor criptográfico real de aleatoriedad compatible con World Chain.\n- [x] Primera versión de RankingEngine: heap indexado O(log N), máximo 18.000 wallets y extracción top-N después del cierre.\n- [x] Primera versión de PrizeVault: depósitos WLD por temporada, ranking configurado antes del inicio, importes fijados tras cierre y reclamos únicos sin retiro administrativo.\n- [x] Conectar SeasonalLandSale con PrizeVault para registrar el 70% de cada compra en la temporada configurada.\n- [ ] Definir financiación de premios de temporadas posteriores y aprobar calendario definitivo de premios/desempates.
+- [x] Primera versión de CombatEngine: solicitudes asíncronas, 5 intentos por wallet/ventana UTC de 6h, bloqueo de producción, resolución, timeout y cancelación post-cierre; usa mock solo en pruebas.
+- [ ] Integrar un proveedor criptográfico real de aleatoriedad compatible con World Chain.
+- [x] Primera versión de RankingEngine: heap indexado O(log N), máximo 18.000 wallets y extracción top-N después del cierre.
+- [x] Primera versión de PrizeVault: depósitos WLD por temporada, ranking configurado antes del inicio, importes fijados tras cierre y reclamos únicos sin retiro administrativo.
+- [x] Conectar SeasonalLandSale con PrizeVault para registrar el 70% de cada compra en la temporada configurada.
+- [ ] Definir financiación de premios de temporadas posteriores y aprobar calendario definitivo de premios/desempates.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
 - [ ] Aprobar fórmula, probabilidad, porcentaje de robo, timeout y alineación UTC de ventanas de combate; tasa de producción, desempate del ranking y parámetros de premios.
 - [x] Verificar la suite unitaria inicial en CI.
@@ -54,20 +59,20 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Compilación y cinco pruebas automatizadas confirmadas en GitHub Actions para la versión histórica recuperada; esto no valida los contratos estacionales nuevos.
 - [x] Correcciones preventivas del modelo histórico anterior (no forman parte del nuevo diseño soulbound).
 - [x] Protección para impedir reconfigurar los contratos de juego.
-- [x] Protección del script de despliegue mainnet para exigir WLD oficial y confirmación explícita.
+- [x] Script de despliegue actual limitado a Sepolia y con bloqueo explícito de Mainnet.
 - [ ] Desplegar en World Chain Sepolia.
 - [ ] Verificar contratos y probar flujos desde varias wallets.
 - [ ] Auditoría de seguridad.
 
 ## Diferencia entre el código existente y el diseño vigente
 
-El código migrado inicialmente implementaba una economía de edificios, recursos y un token CLY común. **No implementa** el juego estacional descrito en la nueva especificación: 18.000 parcelas, tokens por temporada, producción parcelaria, ataques, robos, defensa automática, procedencia de tokens, ranking por instantánea ni reparto de premios.
+El código migrado inicialmente implementaba una economía de edificios, recursos y un token CLY común. Esa versión histórica no implementaba el juego estacional.
 
-Por tanto, la suite de pruebas histórica solo valida el código anterior. No constituye validación del nuevo juego. La arquitectura de contratos y la interfaz deberán rediseñarse y probarse alrededor de la especificación estacional antes de cualquier despliegue público.
+El núcleo estacional se implementó por separado y cuenta con 39 pruebas unitarias aprobadas en CI. La interfaz web tiene una primera versión funcional conectada a los ABIs; aún requiere pruebas manuales con billeteras y contratos desplegados, revisión visual y pruebas de integración en Sepolia.
 
 ## Seguridad y despliegue
 
-Hay una primera implementación modular del núcleo estacional (NFT, venta, temporadas, token, producción, combate parametrizado, ranking y PrizeVault), pero todavía no está completa, validada por la suite completa, desplegada ni auditada. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta cerrar los parámetros, la aleatoriedad, la suite de pruebas, las pruebas económicas y de seguridad, y una revisión independiente.
+Hay una primera implementación modular del núcleo estacional (NFT, venta, temporadas, token, producción, combate parametrizado, ranking y PrizeVault). La suite inicial de CI compila 36 archivos Solidity y aprueba 39 pruebas; también valida la sintaxis del cliente web. El proyecto aún no está desplegado ni auditado. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta cerrar los parámetros, la aleatoriedad, las pruebas de estrés/gas, las pruebas de integración y una revisión independiente.
 
 
 ## ProductionEngine — primera versión
