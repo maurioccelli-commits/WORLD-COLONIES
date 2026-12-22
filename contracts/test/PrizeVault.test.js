@@ -1,6 +1,7 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
+// CI verification: execute the complete seasonal contract suite on the supported Node.js runtime.
 describe("PrizeVault", function () {
   async function fixture() {
     const [owner, playerA, playerB, sale, outsider] = await ethers.getSigners();
