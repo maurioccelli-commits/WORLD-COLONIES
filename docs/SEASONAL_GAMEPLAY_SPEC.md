@@ -100,13 +100,15 @@ Reglas acordadas:
 - La instantánea debe ser auditable y reproducible a partir del estado y eventos on-chain.
 - En caso de empate, la regla de desempate debe publicarse antes del inicio de la temporada.
 
-## 8. Pozo de premios
+## 8. Pozo de premios y distribución de ventas
 
-- Al cierre, los jugadores elegibles se ordenan por el saldo elegible que conservan.
-- Los premios se distribuyen según porcentajes publicados antes del inicio.
-- La financiación, custodia, liberación y reparto del pozo deben estar definidos en contratos y ser verificables.
+- Cada compra de parcela en WLD se divide entre pozo de premios y desarrollo.
+- Propuesta inicial documentada: 60% de cada venta para el pozo de premios de la temporada y 40% para desarrollo.
+- El pozo se conserva en WLD real y se distribuye según el ranking final.
+- Propuesta inicial: premiar a los 20 primeros puestos con la tabla de porcentajes definida en `PRIZE_POOL_AND_RANKING.md`.
+- La custodia, liberación y reparto deben estar definidos en contratos y ser verificables.
 - No se deben confundir los fondos del pozo con las reservas del pool de Uniswap ni con las comisiones de los proveedores de liquidez.
-- La tabla de posiciones, los porcentajes y la duración del reclamo de premios siguen pendientes de balance y especificación.
+- El reparto 60/40, los 20 puestos, los porcentajes por posición, los empates y los fondos de premios no reclamados son propuestas pendientes de aprobación. Deben quedar fijados antes de iniciar cada temporada.
 
 ## 9. Uniswap y liquidez
 
@@ -221,11 +223,15 @@ El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/rese
 - Fórmulas completas de ataque, defensa y probabilidad de éxito (el Anexo A propone una primera fórmula para simulación, todavía no aprobada).
 - Política de procedencia para tokens fungibles cuando se mezclan saldos y se realizan transferencias o swaps.
 - Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad.
-- Distribución del pozo, desempates y reclamo de premios.
+- Aprobación del reparto de ventas (propuesta 60% pozo / 40% desarrollo), posiciones premiadas y tabla de premios (propuesta top 20), desempates y reclamo de premios.
 - Arquitectura del snapshot final y cierre atómico de la temporada, incluyendo checkpoints de balances elegibles y tratamiento de producción pendiente al timestamp de cierre.
 - Anclaje temporal de las ventanas de seis horas de ataques.
 - Auditoría y simulaciones económicas antes de mainnet.
 
-## 13. Relación con el código recuperado
+## 13. Documentación económica relacionada
+
+La propuesta de división de ingresos de parcelas, tabla de premios, reglas de ranking y contabilidad transparente está desarrollada en `docs/PRIZE_POOL_AND_RANKING.md`. Sus porcentajes son provisionales y no deben codificarse como definitivos sin aprobación.
+
+## 14. Relación con el código recuperado
 
 El código migrado inicialmente al repositorio contenía una economía de edificios, recursos y un token CLY común. Ese código no implementa este diseño estacional y no debe ampliarse suponiendo que ya cumple estas reglas. Se conserva como material técnico reutilizable, pero los contratos del juego deberán rediseñarse alrededor de temporadas, parcelas productivas, ataques, procedencia de tokens, ranking y premios.
