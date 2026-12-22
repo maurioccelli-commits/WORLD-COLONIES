@@ -54,7 +54,7 @@ La función `randomize()` admite solo una solicitud efectiva por bloque EVM. Si 
 - Derivar cada ataque con nonce único, por ejemplo `keccak256(abi.encode(address(this), requestId, attackId, consumer))`.
 - Considerar el detalle de una solicitud efectiva por bloque: requests del mismo bloque comparten la semilla base, aunque el nonce produzca secuencias distintas.
 - Permitir que cualquiera ejecute la entrega del resultado; el caller no debe poder elegirlo.
-- El adaptador debe validar consumer autorizado, request existente, request pendiente y callback único.
+- El adaptador debe validar consumer autorizado, request existente, request pendiente y callback único. Si Witnet marca una solicitud como resuelta pero el seed falló, el adaptador permite limpiar ese request sin inventar un resultado; CombatEngine expira el ataque y libera sus bloqueos.
 - No permitir cambios en el estado del combate que alteren el resultado después de pedir aleatoriedad.
 - Mantener timeout, liberación de bloqueos y rechazo de callbacks tardíos.
 - Verificar en cadena la dirección oficial del contrato, bytecode, ABI, implementación y configuración de testigos.
