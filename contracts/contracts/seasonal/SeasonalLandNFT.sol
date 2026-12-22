@@ -52,7 +52,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
         returns (address from)
     {
         from = _ownerOf(tokenId);
-        if (from != address(0) && to != address(0)) {
+        if (from != address(0)) {
             revert SoulboundNonTransferable();
         }
         return super._update(to, tokenId, auth);
