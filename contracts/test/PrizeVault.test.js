@@ -34,7 +34,7 @@ describe("PrizeVault", function () {
     await minter.mint(playerB.address, 3);
 
     const Production = await ethers.getContractFactory("ProductionEngine");
-    const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
+    const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, ethers.parseEther("1"));
     await manager.setSeasonModule(1, await production.getAddress(), true, false);
 
     await wld.mint(sale.address, 1000);
