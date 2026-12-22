@@ -70,7 +70,9 @@ Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldo
 
 El requisito funcional es una instantánea en el segundo exacto de finalización. No basta con que un operador ejecute un script y lea los balances más tarde.
 
-Arquitectura requerida:
+La primera versión de RankingEngine ya está implementada con un heap máximo indexado, conectado a los cambios de elegibilidad de SeasonToken. El heap mantiene hasta 18.000 wallets y permite actualizar puntuaciones en O(log N); tras el cierre extrae hasta 20 ganadores en O(20 log N). El observador se configura antes del inicio y deja de actualizarse al alcanzar endTime.
+
+Arquitectura:
 - El contrato conoce el timestamp final de antemano.
 - Todas las operaciones competitivas validan que la temporada siga activa según block.timestamp.
 - SeasonToken mantiene checkpoints históricos de saldo elegible por wallet, o utiliza un mecanismo equivalente de snapshot histórico.
@@ -142,3 +144,10 @@ La implementación inicial tiene pruebas unitarias escritas, pero su ejecución 
 ## Estado de CombatEngine
 
 La primera versión contractual existe en `contracts/contracts/seasonal/CombatEngine.sol`. Tiene límites de cinco solicitudes por wallet cada seis horas UTC, bloqueo de producción elegible pendiente, resolución asíncrona, reparto de botín parametrizado, expiración y cancelación al cierre. `MockRandomnessProvider` solo sirve para pruebas locales. No hay todavía una fuente criptográfica de aleatoriedad confirmada para World Chain; por tanto, el combate no debe habilitarse en testnet pública o mainnet hasta validar un proveedor real y su contrato desplegado.
+
+
+## Estado de RankingEngine
+
+El contrato `RankingEngine.sol` y las pruebas unitarias iniciales están incorporados. La conexión de SeasonToken notifica cambios de saldo elegible; los saldos recibidos por transferencias ordinarias no elevan puntuación. La finalización extrae hasta 20 wallets del heap sin recorrer el universo completo.
+
+Quedan pendientes: aprobar el desempate, confirmar el número final de puestos, probar con 18.000 wallets simuladas, medir gas, y conectar el ranking con PrizeVault. No está desplegado ni auditado.
