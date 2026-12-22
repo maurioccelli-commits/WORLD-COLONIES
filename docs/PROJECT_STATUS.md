@@ -1,3 +1,12 @@
+## Nueva regla de diseño — niveles y asignación de fuerza
+
+- Cinco niveles por parcela: producción 1, 2, 4, 8 y 16 tokens/hora.
+- Mejoras: 10, 20, 40 y 80 tokens; pago quemado.
+- El jugador asigna tokens elegibles a ataque (reserva de wallet) y defensa (por parcela).
+- Cada token asignado aporta 1 punto porcentual de fuerza. Los tokens asignados siguen contando para ranking, pero no se pueden gastar ni comprometer dos veces.
+- Los ataques comprometen tokens de la reserva ofensiva durante la resolución; después se liberan. La defensa de la parcela objetivo se toma como instantánea durante el combate.
+- Pendiente de implementar: nivel por parcela, producción segmentada al mejorar, módulo de asignación/bloqueo de ataque-defensa y fórmula de probabilidad/botín.
+
 ## Actualización de diseño — fases y niveles (22-12-2026)
 
 La rama `design/season-phases-and-land-levels` y el PR #3 incorporan la nueva definición de temporada:
