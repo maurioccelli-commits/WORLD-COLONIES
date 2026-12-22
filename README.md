@@ -13,12 +13,15 @@ Juego Web3 competitivo por temporadas para World Chain. El diseño vigente conte
 - La defensa se reparte equitativamente entre las parcelas del jugador.
 - Cada jugador dispone de cinco ataques cada seis horas; los fallidos consumen intento.
 - El ranking se congela mediante una instantánea del saldo elegible en el segundo exacto de cierre.
-- Los premios y la liquidez del pool son fondos separados.
+- Cada venta de parcela en WLD se divide entre pozo de premios y desarrollo. La propuesta inicial es 60% / 40%.
+- Propuesta inicial: el pozo premia a los 20 primeros según una tabla porcentual por posición.
+- Los fondos de premios, desarrollo y liquidez de Uniswap se mantienen separados.
 
 ## Documentación funcional
 
 - docs/GAME_DESIGN.md: resumen del diseño vigente.
 - docs/SEASONAL_GAMEPLAY_SPEC.md: reglas acordadas, parámetros pendientes y requisitos de integridad.
+- docs/PRIZE_POOL_AND_RANKING.md: reparto de ventas, premios por posición, ranking y transparencia.
 - docs/TECHNICAL_ARCHITECTURE.md: arquitectura de contratos y requisitos técnicos.
 - docs/PROJECT_STATUS.md: estado real de la implementación.
 
