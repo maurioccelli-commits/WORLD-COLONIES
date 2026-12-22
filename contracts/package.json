@@ -6,7 +6,8 @@
     "compile": "hardhat compile",
     "test": "hardhat test",
     "deploy:sepolia": "hardhat run scripts/deploy.js --network worldchainSepolia",
-    "deploy:mainnet": "hardhat run scripts/deploy.js --network worldchain"
+    "deploy:mainnet": "hardhat run scripts/deploy.js --network worldchain",
+    "test:web": "node ../web/validate.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
