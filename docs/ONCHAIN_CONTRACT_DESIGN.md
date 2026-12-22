@@ -47,10 +47,13 @@ La compra es atómica: cualquier fallo revierte pago, distribución y acuñació
 
 ### 2.3 SeasonManager
 
-- Registra temporadas con ID incremental, token, inicio, final, tasa, parámetros y módulos.
+- Registra temporadas con ID incremental, token, inicio, final, parámetros y módulos.
 - Despliega un token distinto por temporada.
-- Parámetros bloqueados antes de abrir la temporada.
-- El administrador no puede extender ni acortar una temporada iniciada.
+- **Duración inicial fija: 15 días exactos (360 horas)**. `endTime = startTime + 360 hours`.
+- El inicio debe ser igual o posterior al momento de creación; la siguiente temporada no puede solaparse con la anterior.
+- Inicio y final quedan inmutables desde la creación. El administrador no puede extender, acortar ni reiniciar una temporada.
+- El estado activo se deriva del tiempo de bloque: `block.timestamp >= startTime && block.timestamp < endTime`.
+- La finalización temporal es automática por regla, aunque la materialización del ranking pueda ejecutarse después.
 - Pausas de emergencia no cambian el final ni alteran snapshots.
 
 ### 2.4 SeasonToken y EligibilityLedger
@@ -207,7 +210,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 - ID elegido por comprador o asignación automática.
 - Direcciones definitivas de las tesorerías.
 - Regla de empates y premios no reclamados.
-- Duración, tasas y suministro de cada temporada.
+- Tasas de producción y suministro de cada temporada.
 - Modelo contable del botín acumulado.
 - Fuente VRF/aleatoriedad compatible y disponible en World Chain.
 - Fórmulas y ventanas de combate.
