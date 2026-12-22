@@ -159,7 +159,8 @@ const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function s
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
 let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer;
 
-function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}\nfunction seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
+function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
+function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
 function fmt(value,decimals=18,max=2){return Number(ethers.formatUnits(value,decimals)).toLocaleString("es-AR",{maximumFractionDigits:max})}
 function log(message){const el=$("activity");el.textContent=new Date().toLocaleTimeString("es-AR")+" · "+message+"\n"+el.textContent}
 function setText(id,value){$(id).textContent=value}
@@ -199,11 +200,21 @@ async function loadSeasonToken(){
  setText("tokenSymbol",tokenSymbol);
 }
 
+async function loadSeasonModules(){
+ const productionAddress=seasonAddress("productionEngine");
+ const combatAddress=seasonAddress("combatEngine");
+ const rankingAddress=seasonAddress("rankingEngine");
+ production=productionAddress!==zero?new ethers.Contract(productionAddress,PRODUCTION_ABI,signer):null;
+ combat=combatAddress!==zero?new ethers.Contract(combatAddress,COMBAT_ABI,signer):null;
+ ranking=rankingAddress!==zero?new ethers.Contract(rankingAddress,RANK_ABI,signer):null;
+}
+
 async function selectSeason(){
  const selected=Number($("seasonSelect").value);
  if(!selected||selected===seasonId)return;
  seasonId=selected;
  await loadSeasonToken();
+ await loadSeasonModules();
  log("Temporada seleccionada: "+seasonId);
  await refreshAll();
 }
@@ -241,12 +252,10 @@ async function connectWallet(){
   manager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,signer);
   land=new ethers.Contract(addr("landNFT"),LAND_ABI,signer);
   sale=new ethers.Contract(addr("landSale"),SALE_ABI,signer);
-  production=configured("productionEngine")?new ethers.Contract(addr("productionEngine"),PRODUCTION_ABI,signer):null;
-  combat=configured("combatEngine")?new ethers.Contract(addr("combatEngine"),COMBAT_ABI,signer):null;
-  ranking=configured("rankingEngine")?new ethers.Contract(addr("rankingEngine"),RANK_ABI,signer):null;
   vault=configured("prizeVault")?new ethers.Contract(addr("prizeVault"),VAULT_ABI,signer):null;
   await loadSeasonOptions();
   await loadSeasonToken();
+  await loadSeasonModules();
   wld=new ethers.Contract(await sale.wld(),ERC20_ABI,signer);
   setText("tokenSymbol",tokenSymbol);
   notice("saleNotice","Conectado a contratos de la temporada "+seasonId+".","good");
