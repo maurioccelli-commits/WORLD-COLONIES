@@ -662,6 +662,7 @@ async function selectGlobeLand(id){
  setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","—");setText("targetLandState","—");setText("targetStatus","Consultando");
  notice("targetNotice","Consultando datos de la parcela…");
  $("targetAttackBtn").disabled=true;
+ $("targetBuyBtn").disabled=true;
  if(!land||!provider){
   const own=!wallet&&(id===118||id===119||id===168||id===169);
   const occupied=!wallet&&((id>=118&&id<=125)||(id>=168&&id<=175)||(id>=318&&id<=323));
