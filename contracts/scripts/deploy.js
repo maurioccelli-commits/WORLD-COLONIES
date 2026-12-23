@@ -129,6 +129,7 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
   await (await manager.setSeasonBurner(seasonId, await production.getAddress(), true)).wait();
+  await (await ranking.setProductionEngine(await production.getAddress())).wait();
 
   const forceAllocation = await deployContract("ForceAllocationEngine", [
     deployer.address,
