@@ -67,6 +67,18 @@ El script:
 
 El script imprime todas las direcciones y parámetros utilizados. Guardar el resultado de forma segura en el registro de despliegue del proyecto.
 
+## Verificación de integración en Sepolia
+
+Después de desplegar y guardar las direcciones impresas por el script, completar las variables `SEASON_ID`, `SEASON_MANAGER_ADDRESS`, `PRIZE_VAULT_ADDRESS`, `LAND_NFT_ADDRESS`, `LAND_SALE_ADDRESS`, `AVATAR_NFT_ADDRESS`, `AVATAR_SALE_ADDRESS`, `PRODUCTION_ENGINE_ADDRESS`, `RANKING_ENGINE_ADDRESS` y `COMBAT_ENGINE_ADDRESS` en el archivo `.env` local.
+
+Ejecutar el verificador de solo lectura:
+
+```bash
+npm run verify:sepolia
+```
+
+Comprueba chain ID, temporada y token, enlace SeasonToken/RankingEngine, 30 puestos, calendario de 30 entradas, autorizaciones de ventas, permisos de producción/combate, conexiones de contratos y que ambas ventas sigan detenidas. No envía transacciones ni activa ventas. Es una comprobación estructural previa; no sustituye las pruebas funcionales con varias wallets.
+
 ## Pasos manuales posteriores
 
 Antes de iniciar la venta:
