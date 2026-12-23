@@ -61,13 +61,12 @@ Reglas acordadas:
 - Escala base aprobada: **cada token que cuenta para combate equivale a 1 punto porcentual (1%) de fuerza**, tanto en ataque como en defensa.
 - La fuerza ofensiva por avatar se calcula tomando el saldo total del atacante y distribuyéndolo entre sus avatares de combate; la fuerza defensiva por parcela se calcula tomando el saldo total del defensor y distribuyéndolo entre sus parcelas. Por tanto, 100 tokens equivalen a 100% únicamente con 1 avatar atacante o 1 parcela defensora. Con más avatares o parcelas, se aplica la distribución correspondiente.
 - Se incluyen todos los tokens del saldo total, sin importar su procedencia: comprados, obtenidos jugando, recibidos o transferidos. La elegibilidad para ranking y premios se calcula por separado y no aumenta por compras ni transferencias ordinarias.
-- Si el ataque tiene éxito, el porcentaje de fuerza se aplica a los tokens acumulados y robables de la parcela objetivo. Ejemplo: 100 tokens acumulados y 20% de fuerza equivalen a robar 20 tokens.
-- Si el ataque fracasa, roba cero tokens.
-- La fuerza determina la cantidad robada en caso de éxito; no debe confundirse con la probabilidad de éxito.
+- El botín no se calcula aplicando un porcentaje fijo de la fuerza de ataque. Se determina mediante la comparación directa entre la fuerza atacante y la fuerza defensiva, conforme a la fórmula aprobada en la sección «Regla aprobada: comparación de fuerzas y cálculo del botín».
+- Si la fuerza de ataque es igual o inferior a la defensa, el botín es cero. Si la supera, el botín se calcula con la fórmula aprobada; no hay una tirada aleatoria de éxito.
 - La defensa del jugador atacado se calcula automáticamente a partir de su saldo total de tokens de temporada (`balanceOf`), incluidos tokens comprados y obtenidos jugando, y se distribuye equitativamente entre todas sus parcelas.
 - La distribución de fuerza ofensiva y defensa es automática; los jugadores no asignan puntos manualmente.
 - Los ataques y robos deben liquidarse atómicamente on-chain para impedir doble gasto, carreras y doble contabilización.
-- El azar usado para resolver el éxito debe ser verificable y resistente a manipulación. No usar block.timestamp o variables controladas por el atacante como única fuente de aleatoriedad.
+- La fórmula económica del robo no utiliza aleatoriedad. No se requiere un proveedor RNG para decidir si el botín se produce.
 
 ### Regla de simetría atacante/defensor
 
@@ -97,15 +96,15 @@ La escala base y la distribución por avatares/parcelas quedan aprobadas. La imp
 - No existe una fórmula de probabilidad de éxito para el resultado económico del robo: se aplica la comparación directa de fuerzas aprobada.
 - Si hay protección temporal después de un ataque y cómo se evita el ataque repetido sobre la misma acumulación.
 - Si una parcela sin producción acumulada puede ser atacada (la regla funcional prevista es que no hay botín si no tiene saldo robable).
-- Fuente de aleatoriedad verificable y coste de resolución.
+- No se requiere fuente de aleatoriedad para resolver el robo; cualquier uso futuro de RNG deberá corresponder a otra mecánica aprobada expresamente.
 
 ## 6. Defensa automática
 
 - El saldo total de tokens del defensor determina su capacidad defensiva total.
 - Esa capacidad se divide automáticamente entre la totalidad de sus parcelas.
 - No existe asignación manual ni posibilidad de concentrar defensa en una parcela.
-- Debe definirse cómo se redondean fracciones y qué ocurre cuando el jugador compra o vende parcelas durante un período.
-- La fórmula y unidades de defensa deben calibrarse junto con la fórmula de éxito del ataque; no están cerradas todavía.
+- Debe definirse cómo se redondean fracciones y cómo se actualiza la distribución cuando cambia la cantidad de parcelas del defensor durante un período.
+- La escala base de 1 token = 1% y la distribución entre parcelas están aprobadas; queda implementar y probar su precisión y redondeo.
 
 ## 7. Ranking y cierre de temporada
 
