@@ -68,7 +68,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
   <div class="layout">
     <section class="panel">
       <h3>⚔️ Fuerza ofensiva</h3>
-      <p>Asigná tokens elegibles a tu reserva de ataque. Cada token equivale a 1 punto porcentual de fuerza. Los tokens asignados siguen contando para el ranking, pero quedan bloqueados para transferencias y mejoras.</p>
+      <p>Asigná tokens comprados o elegibles a tu reserva. Ambos tienen la misma fuerza; se bloquean durante seis horas, siguen contando para el ranking si eran elegibles y pueden respaldar todos tus avatares de esa ventana sin gastarse.</p>
       <div class="metrics">
         <div class="metric"><small>Reserva asignada</small><strong id="attackAllocated">—</strong></div>
         <div class="metric"><small>Disponible para comprometer</small><strong id="attackAvailable">—</strong></div>
@@ -76,6 +76,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
       <label class="small muted" for="attackAllocationAmount">Tokens para asignar o retirar</label>
       <input id="attackAllocationAmount" class="field" type="number" min="0" step="0.000001" placeholder="Ej. 25">
       <div class="action"><button id="assignAttackBtn" disabled onclick="assignAttackTokens()">Asignar ataque</button><button class="secondary" id="withdrawAttackBtn" disabled onclick="withdrawAttackTokens()">Retirar reserva</button></div>
+      <div class="metrics" style="margin-top:10px"><div class="metric"><small>Avatares disponibles</small><strong id="avatarCount">—</strong></div><div class="metric"><small>Precio por avatar</small><strong id="avatarPrice">—</strong></div></div><label class="small muted" for="avatarQuantity">Cantidad de avatares</label><input id="avatarQuantity" class="field" type="number" min="1" step="1" value="1"><div class="action"><button id="buyAvatarsBtn" disabled onclick="buyAvatars()">Comprar avatares con WLD</button></div><p class="small muted" id="avatarWindow">El primer ataque inicia la ventana de seis horas. Los avatares no utilizados vencen al finalizarla.</p>
       <div class="divider"></div>
       <h3>🎯 Atacar una parcela rival</h3>
       <label class="small muted" for="targetLand">ID de parcela objetivo</label>
@@ -83,19 +84,19 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
       <label class="small muted" for="attackCommitAmount">Tokens de fuerza para este ataque</label>
       <input id="attackCommitAmount" class="field" type="number" min="0" step="0.000001" placeholder="Ej. 10">
       <div class="metrics" style="margin-top:10px">
-        <div class="metric"><small>Intentos utilizados</small><strong id="attacksUsed">—</strong></div>
-        <div class="metric"><small>Intentos restantes</small><strong id="attacksLeft">—</strong></div>
+        <div class="metric"><small>Avatares listos</small><strong id="attacksUsed">—</strong></div>
+        <div class="metric"><small>Fin de ventana</small><strong id="attacksLeft">—</strong></div>
       </div>
-      <div class="action"><button id="attackBtn" disabled onclick="attackLand()">Solicitar ataque</button></div>
-      <div id="combatNotice" class="notice warn" style="margin-top:12px">El combate solo funciona durante los últimos siete días y requiere aleatoriedad verificable.</div>
+      <label class="small muted"><input id="useBooster" type="checkbox"> Activar una carga del potenciador +25 pp en este ataque (hasta cinco ataques de la ventana)</label><div class="action"><button id="attackBtn" disabled onclick="attackLand()">Ejecutar ataque inmediato</button></div>
+      <div id="combatNotice" class="notice warn" style="margin-top:12px">El combate se habilita durante Conflicto y Guerra total. Cada avatar ejecuta un ataque inmediato.</div>
     </section>
     <section class="panel">
       <h3>🛡️ Defensa por parcela</h3>
       <div class="metrics">
-        <div class="metric"><small>Tokens elegibles libres</small><strong id="freeEligible">—</strong></div>
+        <div class="metric"><small>Saldo libre para asignar</small><strong id="freeEligible">—</strong></div>
         <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
       </div>
-      <p class="small muted">Asigná defensa individualmente en cada parcela desde el panel de tu colonia. Cada token aporta 1 punto porcentual de fuerza defensiva.</p>
+      <p class="small muted">Asigná defensa individualmente en cada parcela desde el panel de tu colonia. La misma escala de fuerza se aplica al ataque y a la defensa según el nivel del objetivo.</p>
       <div class="notice">Mientras una parcela tenga un ataque pendiente, su defensa queda congelada. Al resolverse, podés retirarla o redistribuirla.</div>
     </section>
   </div>
@@ -161,17 +162,19 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 const cfg=window.WORLD_COLONIES_CONFIG||{};
 const zero="0x0000000000000000000000000000000000000000";
 const $=id=>document.getElementById(id);
-const MANAGER_ABI=["function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)","function seasonState(uint256) view returns(uint8)","function nextSeasonForSale() view returns(uint256)"];
+const MANAGER_ABI=["function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)","function seasonState(uint256) view returns(uint8)","function nextSeasonForSale() view returns(uint256)","function gameTimestamp() view returns(uint64)","function isGamePaused() view returns(bool)"];
 const LAND_ABI=["function MAX_LANDS() view returns(uint256)","function totalMinted() view returns(uint256)","function totalMintedForSeason(uint256) view returns(uint256)","function ownerOf(uint256) view returns(address)","function mintedAt(uint256) view returns(uint64)","function landCountOf(address) view returns(uint256)","function landCountOfSeason(address,uint256) view returns(uint256)","function seasonOfLand(uint256) view returns(uint256)","function localLandId(uint256) view returns(uint256)","function tokenIdForSeason(uint256,uint256) view returns(uint256)","event LandMinted(uint256 indexed landId,address indexed owner,uint256 indexed seasonId,uint64 mintedTimestamp)"];
 const SALE_ABI=["function wld() view returns(address)","function landPrice() view returns(uint256)","function saleStarted() view returns(bool)","function paused() view returns(bool)","function buyLand()"];
-const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function lockedEligibleOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
+const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function lockedEligibleOf(address) view returns(uint256)","function lockedNonEligibleOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
 const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function levelOf(uint256) view returns(uint8)","function productionRateOf(uint256) view returns(uint256)","function upgradeCostOf(uint256) view returns(uint256)","function upgradeLand(uint256) returns(uint8)","function claimProduction(uint256[])"];
-const COMBAT_ABI=["function attack(uint256,uint256) returns(uint256)","function attacksUsedInWindow(address) view returns(uint8)","function currentAttackWindow(address) view returns(uint256)","event AttackRequested(uint256 indexed attackId,uint256 indexed requestId,address indexed attacker,address defender,uint256 landId,uint256 escrowedAmount,uint256 attackTokens,uint256 defenseSnapshot,uint16 successChanceBps)","event AttackResolved(uint256 indexed attackId,bool success,uint256 randomValue,uint256 stolenAmount,uint256 returnedAmount)"];
-const ALLOCATION_ABI=["function attackAllocated(address) view returns(uint256)","function attackCommitted(address) view returns(uint256)","function availableAttack(address) view returns(uint256)","function defenseAllocated(uint256) view returns(uint256)","function landHasPendingAttack(uint256) view returns(bool)","function assignAttack(uint256)","function withdrawAttack(uint256)","function assignDefense(uint256,uint256)","function withdrawDefense(uint256,uint256)"];
+const COMBAT_ABI=["function attack(uint256,uint256) returns(uint256)","function attackWithBooster(uint256,uint256) returns(uint256)","event AttackResolved(address indexed attacker,address indexed defender,uint256 indexed landId,uint64 windowStartedAt,uint256 productionBeforeAttack,uint256 attackForceBps,uint256 defenseForceBps,bool success,uint256 stolenAmount)"];
+const ALLOCATION_ABI=["function attackAllocated(address) view returns(uint256)","function attackCommitted(address) view returns(uint256)","function availableAttack(address) view returns(uint256)","function attackWindowEndsAt(address) view returns(uint64)","function defenseAllocated(uint256) view returns(uint256)","function defenseLockUntil(uint256) view returns(uint64)","function landHasPendingAttack(uint256) view returns(bool)","function assignAttack(uint256)","function withdrawAttack(uint256)","function assignDefense(uint256,uint256)","function withdrawDefense(uint256,uint256)"];
 const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
+const AVATAR_ABI=["function avatarPrice() view returns(uint256)","function salesEnabled() view returns(bool)","function buyAvatars(uint256)","function remainingAvatars(address) view returns(uint256)","function windowEndsAt(address) view returns(uint64)"];
+const SHIELD_ABI=["function activateShield(uint256)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,token,production,combat,allocation,ranking,vault,wld,season,ownedIds=[],seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer,currentSeasonState=0;
+let provider,signer,wallet,manager,land,sale,token,production,combat,allocation,ranking,vault,wld,avatarShop,shield,season,ownedIds=[],seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer,currentSeasonState=0;
 
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
@@ -195,7 +198,7 @@ async function loadSeasonOptions(){
  select.innerHTML="";
  for(let id=1;id<=count;id++){
   const state=Number(await manager.seasonState(id));
-  const label=["Inexistente","Programada","Preventa","Producción protegida","Combate","Finalizada"][state]||"—";
+  const label=["Inexistente","Programada","Preventa","Preparación","Conflicto","Guerra total","Finalizada","Pausada"][state]||"—";
   const option=document.createElement("option");
   option.value=String(id);
   option.textContent="Temporada "+id+" · "+label;
@@ -350,7 +353,7 @@ async function renderLands(){
    return {id,localId,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n,level,rate,cost,defense,pendingAttack};
   }));
   for(const item of data){
-   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+' · Nivel '+item.level+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><div class="amount">'+fmt(item.rate,tokenDecimals)+' '+tokenSymbol+'/h</div><small>Producción pendiente: '+fmt(item.amount,tokenDecimals)+' · '+item.hours.toString()+' h completas</small><small>Defensa asignada: '+fmt(item.defense,tokenDecimals)+'%</small><input class="field" id="defenseAmount-'+item.id+'" type="number" min="0" step="0.000001" placeholder="Tokens de defensa" style="margin-top:8px;padding:8px"><button class="secondary" onclick="assignDefenseTokens('+item.id+')" '+(!allocation||!(currentSeasonState===3||currentSeasonState===4)||item.pendingAttack?'disabled':'')+'>Asignar defensa</button><button class="secondary" onclick="withdrawDefenseTokens('+item.id+')" '+(!allocation||item.defense===0n||item.pendingAttack?'disabled':'')+'>Retirar defensa</button><button onclick="upgradeLand('+item.id+')" '+(!production||item.cost===0n||!(currentSeasonState===3||currentSeasonState===4)?'disabled':'')+'>Mejorar · '+(item.cost===0n?'Nivel máximo':fmt(item.cost,tokenDecimals)+' '+tokenSymbol)+'</button></article>');
+   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+' · Nivel '+item.level+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><div class="amount">'+fmt(item.rate,tokenDecimals)+' '+tokenSymbol+'/h</div><small>Producción pendiente: '+fmt(item.amount,tokenDecimals)+' · '+item.hours.toString()+' h completas</small><small>Defensa reservada: '+fmt(item.defense,tokenDecimals)+' tokens · vence '+(Number(item.defenseEnd)>Number(await manager.gameTimestamp())?timeString(Number(item.defenseEnd)-Number(await manager.gameTimestamp())):"—")+'</small><input class="field" id="defenseAmount-'+item.id+'" type="number" min="0" step="0.000001" placeholder="Tokens de defensa" style="margin-top:8px;padding:8px"><button class="secondary" onclick="assignDefenseTokens('+item.id+')" '+(!allocation||!(currentSeasonState===3||currentSeasonState===4)||item.pendingAttack?'disabled':'')+'>Asignar defensa</button><button class="secondary" onclick="activateLandShield('+item.id+')" '+(!shield||!(currentSeasonState===3||currentSeasonState===4)?'disabled':'')+'>Activar escudo (10 tokens)</button><button class="secondary" onclick="withdrawDefenseTokens('+item.id+')" '+(!allocation||item.defense===0n||item.pendingAttack?'disabled':'')+'>Retirar defensa</button><button onclick="upgradeLand('+item.id+')" '+(!production||item.cost===0n||!(currentSeasonState===3||currentSeasonState===4)?'disabled':'')+'>Mejorar · '+(item.cost===0n?'Nivel máximo':fmt(item.cost,tokenDecimals)+' '+tokenSymbol)+'</button></article>');
   }
  }
  host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo procesa todas en lotes de hasta 50.</div>':"");
@@ -417,6 +420,14 @@ async function assignAttackTokens(){
 
 async function withdrawAttackTokens(){
  try{if(!allocation)throw Error("ForceAllocationEngine no configurado.");const raw=$("attackAllocationAmount").value;if(!raw||Number(raw)<=0)throw Error("Ingresá una cantidad de tokens válida.");const amount=ethers.parseUnits(raw,tokenDecimals);if(amount>await allocation.availableAttack(wallet))throw Error("No podés retirar tokens comprometidos en ataques pendientes.");await(await allocation.withdrawAttack(amount)).wait();log("Tokens retirados de la reserva ofensiva.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo retirar ataque.");}
+}
+
+async function buyAvatars(){
+ try{if(!avatarShop||!wld)throw Error("AvatarShop no configurado.");const raw=$("avatarQuantity").value;const quantity=Number(raw);if(!Number.isInteger(quantity)||quantity<=0)throw Error("Ingresá una cantidad entera de avatares.");const price=await avatarShop.avatarPrice();const total=price*BigInt(quantity);const allowance=await wld.allowance(wallet,await avatarShop.getAddress());if(allowance<total){log("Aprobando WLD para comprar avatares…");await(await wld.approve(await avatarShop.getAddress(),total)).wait()}log("Comprando "+quantity+" avatares…");await(await avatarShop.buyAvatars(quantity)).wait();log("Avatares comprados. Cada uno habilita un ataque.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudieron comprar avatares.");}
+}
+
+async function activateLandShield(id){
+ try{if(!shield)throw Error("ShieldEngine no configurado.");await(await shield.activateShield(id)).wait();log("Escudo activado para la parcela #"+id+" durante tres horas.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo activar el escudo.");}
 }
 
 async function attackLand(){
