@@ -70,6 +70,21 @@ Reglas acordadas:
 - Los ataques y robos deben liquidarse atómicamente on-chain para impedir doble gasto, carreras y doble contabilización.
 - El azar usado para resolver el éxito debe ser verificable y resistente a manipulación. No usar block.timestamp o variables controladas por el atacante como única fuente de aleatoriedad.
 
+### Regla de simetría atacante/defensor
+
+Para impedir que un atacante obtenga una ventaja artificial por acumular saldo en una sola wallet, la comparación de combate normaliza el saldo elegible por la cantidad de parcelas de cada jugador:
+
+- Fuerza comparable del atacante: saldo elegible del atacante / parcelas que posee.
+- Defensa comparable del defensor: saldo elegible del defensor / parcelas que posee.
+- Ambos valores se calculan con la misma unidad, precisión y fórmula. La probabilidad compara ambos valores; si son iguales, la probabilidad base es 50%, antes de aplicar los límites configurados.
+- Se usa precisión de cálculo ampliada para evitar que la división entera redondee a cero saldos pequeños.
+- Los tokens comprados en Uniswap, recibidos mediante transferencias ordinarias o de cualquier otro origen no elegible no cuentan para ninguna de las dos fuerzas.
+- Un atacante debe poseer al menos una parcela y tener saldo elegible distinto de cero. Un avatar financiado únicamente con tokens comprados no puede atacar ni generar elegibilidad.
+- La cantidad de tokens robados es una magnitud separada de la probabilidad de éxito. El porcentaje de robo sigue siendo un parámetro independiente del contrato y no se confunde con la fuerza usada para comparar a los jugadores.
+- Un robo válido mueve exactamente la elegibilidad de la cantidad robada del defensor al atacante. No crea tokens ni duplica puntos.
+
+Esta regla es simétrica y evita que un jugador con muchas parcelas compare todo su saldo contra la defensa por parcela de un rival. La tasa de robo, los topes de probabilidad y el balance económico definitivo deben aprobarse antes del despliegue.
+
 ### Límite de ataques acordado
 
 - **5 ataques por jugador cada período de 6 horas**, equivalentes a un máximo de 20 intentos por día.
