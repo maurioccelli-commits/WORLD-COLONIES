@@ -56,7 +56,6 @@ describe("PrizeVault", function () {
     await production.connect(playerA).claimProduction([1]);
     await production.connect(playerB).claimProduction([2, 3]);
 
-    const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
     await vault.finalizeSeason(1);
 
@@ -89,7 +88,9 @@ describe("PrizeVault", function () {
   });
 
   it("finalizes and allocates an arbitrarily large cutoff tie across bounded calls", async function () {
-    const { playerA, token, ranking, manager, vault, wld } = await fixture();
+    const { playerA, ranking, manager, vault, wld } = await fixture();
+    const season = await manager.seasons(1);
+    const token = await ethers.getContractAt("SeasonToken", season.token);
     const tokenAddress = await token.getAddress();
     await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
     await ethers.provider.send("hardhat_setBalance", [tokenAddress, ethers.toBeHex(ethers.parseEther("1"))]);
