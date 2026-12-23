@@ -53,7 +53,7 @@ La contabilidad elegible no puede derivarse del saldo ERC-20 total, porque ese s
 
 Reglas acordadas:
 - La producción propia retirada genera saldo elegible.
-- Un robo exitoso transfiere elegibilidad al atacante por la cantidad robada y descuenta esa misma cantidad al defensor, sin duplicación.
+- Un robo exitoso descuenta la cantidad robada del derecho pendiente de la parcela y acredita esa misma cantidad al atacante como token elegible. El remanente permanece pendiente y puede ser atacado de nuevo por otras wallets; al reclamar o cerrar la temporada se acredita al propietario solo lo que reste.
 - Los tokens comprados en Uniswap no generan saldo elegible.
 - La venta de tokens reduce la cantidad elegible que permanece en la wallet; por tanto, vender tokens ganados puede reducir la puntuación final.
 - Los tokens comprados no se convierten en elegibles mediante transferencias.
