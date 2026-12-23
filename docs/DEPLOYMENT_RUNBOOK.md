@@ -33,16 +33,15 @@ DEPLOYER_PRIVATE_KEY=0x...
 WORLDCHAIN_SEPOLIA_RPC_URL=https://...
 DEVELOPMENT_TREASURY_ADDRESS=0x...
 CREATOR_TREASURY_ADDRESS=0x...
-LAND_PRICE_WLD=10
 SEASON_START_DELAY_SECONDS=522000
 MAX_WINNERS=30
-# Opcional: PRIZE_SCHEDULE_BPS=2500,1500,1000,800,700,600,500,400,300,200,150,150,150,150,150,150,150,150,150,150
+# Opcional: PRIZE_SCHEDULE_BPS=2000,1500,1000,800,700,600,500,400,300,200,150,150,150,150,150,150,150,150,150,150,50,50,50,50,50,50,50,50,50,50
 # Opcional: WLD_TOKEN_ADDRESS=0x... (si no se especifica, se despliega MockWLD)
 ```
 
 El inicio se programa por defecto a cuatro días del despliegue. La preventa abre 72 horas antes del inicio productivo; el margen restante permite revisar y preparar el despliegue. La producción base está fijada en **1 token por parcela/hora** y no se modifica mediante variables de entorno.
 
-El precio de parcela y la tabla de premios siguen siendo parámetros de prueba/propuesta, no decisiones económicas finales. Si no se especifica `WLD_TOKEN_ADDRESS`, el script despliega MockWLD y entrega 1.000.000 mWLD de prueba al deployer.
+El precio fijo de parcela es **1 WLD por unidad**. La distribución de la compra es 70% pozo de premios, 20% desarrollo/operación y 10% creador. La tabla definitiva de 30 posiciones suma el 100% del pozo; solo se reemplaza mediante `PRIZE_SCHEDULE_BPS` si se quiere fijar explícitamente la misma distribución antes del despliegue. Si no se especifica `WLD_TOKEN_ADDRESS`, el script despliega MockWLD y entrega 1.000.000 mWLD de prueba al deployer.
 
 ## Ejecución inicial
 
