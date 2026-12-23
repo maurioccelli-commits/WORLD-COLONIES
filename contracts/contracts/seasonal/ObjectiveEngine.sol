@@ -11,6 +11,7 @@ interface IObjectiveLandNFT {
 
 interface IObjectiveSeasonManager {
     function owner() external view returns (address);
+    function gameTimestamp() external view returns (uint64);
     function isSeasonActive(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
 }
