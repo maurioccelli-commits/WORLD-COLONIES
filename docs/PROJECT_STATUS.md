@@ -23,13 +23,13 @@
 - SeasonManager: temporadas, fases 5/5/5, preventa, pausa global, reloj virtual y registro del timestamp real de cierre.
 - SeasonalLandNFT y SeasonalLandSale: parcelas soulbound y compra con WLD, ventana de venta y reparto 70/20/10.
 - SeasonToken: ERC-20 por temporada, saldo elegible, checkpoints, transferencias sin elegibilidad, bloqueo simétrico y consumo no elegible primero en gastos.
-- ProductionEngine: producción por segundo, niveles, especializaciones, fracciones, reclamo horario independiente y liquidación final por lotes.
+- ProductionEngine: producción por segundo, niveles, especializaciones, fracciones, reclamo horario independiente y liquidación final por lotes. El comando finalize:season procesa los lotes, finaliza premios y verifica el cierre.
 - ForceAllocationEngine: reservas de ataque por wallet y defensa por parcela, locks de seis horas y fuerza bloqueada sin consumo.
 - AvatarShop: avatares comprados con WLD, un ataque por avatar y expiración de derechos no usados seis horas después del primer ataque.
 - CombatEngine: ataque determinista e inmediato, fórmula de botín y actualización de elegibilidad sin oráculo.
 - ShieldEngine, AttackBoostEngine y ObjectiveEngine: escudos, potenciadores y recompensas de objetivos.
 - RankingEngine y PrizeVault: heap de puntuación, liquidación final, distribución de premios y plazo real de reclamación.
-- Cliente web: conexión de wallet, consultas de temporada/parcelas, reclamos, mejoras, asignación de fuerza, compra de avatares, ataques inmediatos y escudos.
+- Cliente web: conexión de wallet, consultas de temporada/parcelas, reclamos, mejoras, asignación de fuerza, compra de avatares, ataques inmediatos, escudos y objetivos.
 
 ## Validación y pendientes
 
