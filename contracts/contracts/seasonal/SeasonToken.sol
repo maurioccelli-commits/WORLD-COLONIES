@@ -52,6 +52,7 @@ contract SeasonToken is ERC20 {
     error LockedTokens();
     error RankingEngineAlreadyConfigured();
     error GamePaused();
+    error SeasonClosed();
 
     event ModuleConfigured(address indexed module, bool canMint, bool canManageForce);
     event BurnControllerConfigured(address indexed burner, bool enabled);
@@ -225,10 +226,15 @@ contract SeasonToken is ERC20 {
             uint256 unlockedBalance = balanceOf(from) - lockedEligibleOf[from] - lockedNonEligibleOf[from];
             if (value > unlockedBalance) revert LockedTokens();
 
-            uint256 nonEligibleAvailable = balanceOf(from) - eligibleBalanceOf[from] - lockedNonEligibleOf[from];
-            eligibleConsumed = value > nonEligibleAvailable ? value - nonEligibleAvailable : 0;
-            if (eligibleConsumed > eligibleBalanceOf[from] - lockedEligibleOf[from]) {
-                revert InsufficientUnlockedEligibleBalance();
+            (, , uint64 seasonEnd) = ISeasonClock(seasonManager).seasons(seasonId);
+            // Eligibility is a season score, not a transferable token attribute.
+            // Once the season ends, ordinary transfers no longer rewrite the final ranking snapshot.
+            if (ISeasonClock(seasonManager).gameTimestamp() < seasonEnd) {
+                uint256 nonEligibleAvailable = balanceOf(from) - eligibleBalanceOf[from] - lockedNonEligibleOf[from];
+                eligibleConsumed = value > nonEligibleAvailable ? value - nonEligibleAvailable : 0;
+                if (eligibleConsumed > eligibleBalanceOf[from] - lockedEligibleOf[from]) {
+                    revert InsufficientUnlockedEligibleBalance();
+                }
             }
         }
         super._update(from, to, value);
@@ -238,23 +244,25 @@ contract SeasonToken is ERC20 {
         }
     }
 
-    function _increaseEligible(address account, uint256 amount) internal {
+    function _increaseEligible(address account, uint256 amount, bool allowPostCloseRankingUpdate) internal {
         uint256 nextBalance = eligibleBalanceOf[account] + amount;
         if (nextBalance > type(uint192).max) revert InvalidAmount();
-        _writeEligible(account, nextBalance);
+        _writeEligible(account, nextBalance, allowPostCloseRankingUpdate);
     }
 
     function _decreaseEligible(address account, uint256 amount) internal {
-        _writeEligible(account, eligibleBalanceOf[account] - amount);
+        _writeEligible(account, eligibleBalanceOf[account] - amount, false);
     }
 
-    function _writeEligible(address account, uint256 nextBalance) internal {
+    function _writeEligible(address account, uint256 nextBalance, bool allowPostCloseRankingUpdate) internal {
         eligibleBalanceOf[account] = nextBalance;
         if (rankingEngine != address(0)) {
             (,, uint64 seasonEnd) = ISeasonClock(seasonManager).seasons(seasonId);
             uint64 nowGame = ISeasonClock(seasonManager).gameTimestamp();
             // Post-close ordinary transfers must not rewrite the season's ranking snapshot.
-            if (nowGame < seasonEnd) IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
+            if (nowGame < seasonEnd || allowPostCloseRankingUpdate) {
+                IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
+            }
         }
         Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
         uint64 now_ = ISeasonClock(seasonManager).gameTimestamp();
