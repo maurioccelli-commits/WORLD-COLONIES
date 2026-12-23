@@ -29,7 +29,8 @@
 - CombatEngine: ataque determinista e inmediato, fórmula de botín y liquidación parcial del derecho de producción; ataques sucesivos no pueden duplicar producción.
 - ShieldEngine, AttackBoostEngine y ObjectiveEngine: escudos, potenciadores y recompensas de objetivos.
 - RankingEngine y PrizeVault: heap de puntuación, liquidación final, distribución de premios y plazo real de reclamación.
-- Cliente web: conexión de wallet, consultas de temporada/parcelas, reclamos, mejoras, asignación de fuerza, compra de avatares, ataques inmediatos, escudos y objetivos.
+- Cliente web: conexión de wallet, consultas de temporada/parcelas, reclamos, mejoras, asignación de fuerza, compra de avatares, ataques inmediatos, escudos y objetivos. No muestra eventos.
+- SeasonEventRegistry: desplegado por temporada, apagado por defecto, sin eventos ni efectos de juego al lanzamiento.
 
 ## Validación y pendientes
 
