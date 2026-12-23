@@ -22,7 +22,7 @@
 
 - SeasonManager: temporadas, fases 5/5/5, preventa, pausa global, reloj virtual y registro del timestamp real de cierre.
 - SeasonalLandNFT y SeasonalLandSale: parcelas soulbound y compra con WLD, ventana de venta y reparto 70/20/10.
-- SeasonToken: ERC-20 por temporada, saldo elegible, checkpoints, transferencias sin elegibilidad, bloqueo simétrico y consumo no elegible primero en gastos.
+- SeasonToken: ERC-20 por temporada, saldo elegible, checkpoints, transferencias sin elegibilidad, bloqueo simétrico y consumo no elegible primero en gastos. Al cierre congela el puntaje; las transferencias posteriores no lo alteran y la liquidación final sí sincroniza producción pendiente antes de cerrar ranking.
 - ProductionEngine: producción por segundo, niveles, especializaciones, fracciones, reclamo horario independiente, botín parcial acumulado por parcela y liquidación final por lotes. El comando finalize:season procesa los lotes, finaliza premios y verifica el cierre.
 - ForceAllocationEngine: reservas de ataque por wallet y defensa por parcela, locks de seis horas y compromiso acumulativo por ataque sin quemar tokens.
 - AvatarShop: avatares comprados con WLD, un ataque por avatar y expiración de derechos no usados seis horas después del primer ataque.
@@ -34,8 +34,8 @@
 
 ## Validación y pendientes
 
-- GitHub Actions compiló y ejecutó correctamente 95 pruebas en el commit b5d4dec (última revisión de código); también pasó `node --check` para deploy.js, create-season.js y finalize-season.js. Cualquier cambio futuro de contratos o scripts debe volver a superar CI.
-- Faltan pruebas amplias de invariantes, fuzzing, concurrencia, gas y estrés hasta 18.000 parcelas; auditoría independiente y despliegue de prueba en Sepolia.
+- Última CI verde: commit `b5d4dec`, 95 pruebas aprobadas, 42 archivos Solidity compilados y validación del JavaScript inline del cliente. Después se añadieron pruebas integrales de objetivos y snapshot de ranking, y se corrigieron la reserva de recompensa y la sincronización final de elegibilidad. Esos cambios posteriores aún requieren una nueva ejecución CI; no se consideran validados por el resultado anterior.
+- Pendiente: CI completo sobre el HEAD actual; después, pruebas amplias de invariantes, fuzzing, concurrencia, gas y estrés hasta 18.000 parcelas; auditoría independiente y despliegue de prueba en Sepolia.
 - Precio comercial de avatar y destinatario de sus ingresos se configuran por variables de entorno; no se habilitan ventas de avatares si faltan. Los eventos guardan solo configuración/registro; la aplicación futura de bonus y recompensas no está conectada al juego y los eventos permanecen deshabilitados.
 - `finalize-season.js` automatiza la liquidación por lotes; falta medir gas y validar el flujo completo con inventario de 18.000 parcelas en una red de prueba.
 - La rotación de claves Safe con espera de 24 horas y cancelación 2-de-3 requiere un módulo externo compatible y auditado. El script de nuevas temporadas todavía opera directamente con owner EOA; bajo Safe, la creación/configuración administrativa se ejecuta mediante Safe UI según el runbook.
