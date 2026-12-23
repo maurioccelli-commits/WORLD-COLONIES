@@ -17,6 +17,8 @@ contract SeasonalLandNFT is ERC721, Ownable {
     error SaleAlreadyConfigured();
     error OnlySale();
     error SoldOut();
+    error InvalidLandId();
+    error ParcelAlreadyMinted();
     error SoulboundNonTransferable();
     error SoulboundApprovalsDisabled();
 
@@ -56,12 +58,18 @@ contract SeasonalLandNFT is ERC721, Ownable {
         return super._update(to, tokenId, auth);
     }
 
+    function exists(uint256 landId) external view returns (bool) {
+        return _ownerOf(landId) != address(0);
+    }
+
     function mintTo(address recipient, uint256 landId) external {
         if (msg.sender != sale) revert OnlySale();
         if (recipient == address(0)) revert ZeroAddress();
-        if (totalMinted >= MAX_LANDS || landId != totalMinted + 1) revert SoldOut();
+        if (totalMinted >= MAX_LANDS) revert SoldOut();
+        if (landId == 0 || landId > MAX_LANDS) revert InvalidLandId();
+        if (_ownerOf(landId) != address(0)) revert ParcelAlreadyMinted();
 
-        totalMinted = landId;
+        totalMinted += 1;
         mintedAt[landId] = uint64(block.timestamp);
         landCountOf[recipient] += 1;
         _safeMint(recipient, landId);
