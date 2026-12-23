@@ -353,10 +353,10 @@ async function claimAllProduction(){
 }
 
 async function refreshCombat(){
- if(!combat){$("attackBtn").disabled=true;setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));setText("defenseLands",String(ownedIds.length));return}
+ if(!combat){$("attackBtn").disabled=true;setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(await token.balanceOf(wallet),tokenDecimals));setText("defenseLands",String(ownedIds.length));return}
  const used=Number(await combat.attacksUsedInWindow(wallet));
  setText("attacksUsed",used+" / 5");setText("attacksLeft",String(Math.max(0,5-used)));
- setText("attackPower",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));
+ setText("attackPower",fmt(await token.balanceOf(wallet),tokenDecimals));
  setText("defenseLands",String(ownedIds.length));
  $("attackBtn").disabled=used>=5||Number(await manager.seasonState(seasonId))!==2;
 }
