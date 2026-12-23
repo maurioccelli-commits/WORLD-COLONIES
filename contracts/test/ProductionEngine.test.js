@@ -198,9 +198,9 @@ describe("ProductionEngine — five land levels", function () {
     await manager.createSeason("Season 2", "S2", start + 21 * 24 * 3600);
     await minter.mintForSeason(playerA.address, 2, 1);
     await moveTo(start + 3600);
-    await expect(engine.pendingProduction(18001))
+    await expect(engine.pendingProduction(1000000001))
       .to.be.revertedWithCustomError(engine, "WrongSeasonLand");
-    await expect(engine.connect(playerA).claimProduction([18001]))
+    await expect(engine.connect(playerA).claimProduction([1000000001]))
       .to.be.revertedWithCustomError(engine, "WrongSeasonLand");
   });
 
