@@ -91,7 +91,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     const expectedLoot = pending / 2n;
     const ownerRevenueBefore = await wld.balanceOf(owner.address);
 
-    await combat.connect(attacker).attack(1, ethers.parseEther("500"));
+    await combat.connect(attacker).attack(1, ethers.parseEther("10"));
 
     expect(await token.eligibleBalanceOf(attacker.address)).to.be.closeTo(ethers.parseEther("500") + expectedLoot, ethers.parseEther("0.001"));
     expect(await token.eligibleBalanceOf(defender.address)).to.be.closeTo(ethers.parseEther("10") + pending - expectedLoot, ethers.parseEther("0.001"));
@@ -133,7 +133,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     await allocation.connect(defender).assignDefense(1, ethers.parseEther("10"));
     await boost.connect(owner).grantBoosters(attacker.address, 1);
 
-    const tx = await combat.connect(attacker).attackWithBooster(1, ethers.parseEther("400"));
+    const tx = await combat.connect(attacker).attackWithBooster(1, ethers.parseEther("8"));
     const receipt = await tx.wait();
     const parsed = receipt.logs
       .map(log => { try { return combat.interface.parseLog(log); } catch { return null; } })
@@ -150,13 +150,13 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     const firstAttack = start + 5 * 24 * 60 * 60 + 3600;
     await moveTo(firstAttack);
     await allocation.connect(attacker).assignAttack(ethers.parseEther("500"));
-    await combat.connect(attacker).attackWithBooster(1, ethers.parseEther("500"));
+    await combat.connect(attacker).attackWithBooster(1, ethers.parseEther("10"));
     const firstWindowEnd = await shop.windowEndsAt(attacker.address);
 
     await moveTo(Number(firstWindowEnd) + 1);
     await shop.connect(attacker).buyAvatars(1);
     await allocation.connect(attacker).assignAttack(ethers.parseEther("500"));
-    await combat.connect(attacker).attackWithBooster(2, ethers.parseEther("500"));
+    await combat.connect(attacker).attackWithBooster(2, ethers.parseEther("10"));
 
     expect(await boost.boosterItems(attacker.address)).to.equal(0);
     expect(await boost.chargesUsedOnCurrentItem(attacker.address)).to.equal(0);
