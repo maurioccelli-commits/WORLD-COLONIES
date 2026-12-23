@@ -144,6 +144,26 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     expect(await boost.chargesUsedOnCurrentItem(attacker.address)).to.equal(1);
   });
 
+  it("uses the second booster charge in the next window and starts the 12-hour cooldown", async function () {
+    const { owner, attacker, allocation, shop, boost, combat, start } = await fixture();
+    await boost.connect(owner).grantBoosters(attacker.address, 1);
+    const firstAttack = start + 5 * 24 * 60 * 60 + 3600;
+    await moveTo(firstAttack);
+    await allocation.connect(attacker).assignAttack(ethers.parseEther("500"));
+    await combat.connect(attacker).attackWithBooster(1, ethers.parseEther("500"));
+    const firstWindowEnd = await shop.windowEndsAt(attacker.address);
+
+    await moveTo(Number(firstWindowEnd) + 1);
+    await shop.connect(attacker).buyAvatars(1);
+    await allocation.connect(attacker).assignAttack(ethers.parseEther("500"));
+    await combat.connect(attacker).attackWithBooster(2, ethers.parseEther("500"));
+
+    expect(await boost.boosterItems(attacker.address)).to.equal(0);
+    expect(await boost.chargesUsedOnCurrentItem(attacker.address)).to.equal(0);
+    const secondWindowStart = await shop.windowStartedAt(attacker.address);
+    expect(await boost.cooldownUntil(attacker.address)).to.equal(secondWindowStart + 18n * 60n * 60n);
+  });
+
   it("rejects attacks against an active shield without consuming an avatar", async function () {
     const { attacker, defender, allocation, shield, shop, combat, start } = await fixture();
     await moveTo(start + 5 * 24 * 60 * 60 + 3600);
