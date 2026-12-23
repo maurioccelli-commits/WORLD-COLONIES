@@ -24,7 +24,7 @@
 - SeasonalLandNFT y SeasonalLandSale: parcelas soulbound y compra con WLD, ventana de venta y reparto 70/20/10.
 - SeasonToken: ERC-20 por temporada, saldo elegible, checkpoints, transferencias sin elegibilidad, bloqueo simétrico y consumo no elegible primero en gastos.
 - ProductionEngine: producción por segundo, niveles, especializaciones, fracciones, reclamo horario independiente, botín parcial acumulado por parcela y liquidación final por lotes. El comando finalize:season procesa los lotes, finaliza premios y verifica el cierre.
-- ForceAllocationEngine: reservas de ataque por wallet y defensa por parcela, locks de seis horas y fuerza bloqueada sin consumo.
+- ForceAllocationEngine: reservas de ataque por wallet y defensa por parcela, locks de seis horas y compromiso acumulativo por ataque sin quemar tokens.
 - AvatarShop: avatares comprados con WLD, un ataque por avatar y expiración de derechos no usados seis horas después del primer ataque.
 - CombatEngine: ataque determinista e inmediato, fórmula de botín y liquidación parcial del derecho de producción; ataques sucesivos no pueden duplicar producción.
 - ShieldEngine, AttackBoostEngine y ObjectiveEngine: escudos, potenciadores y recompensas de objetivos.
