@@ -21,6 +21,7 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 
 - Duración inicial de temporada: 15 días exactos (360 horas), con inicio y cierre fijados on-chain e inmutables una vez creada.
 - Mundo de máximo 18.000 parcelas, no transferibles ni vendibles entre jugadores.
+- Los avatares de combate también son NFT soulbound: se acuñan directamente al comprador, no se pueden transferir, vender, regalar, aprobar, quemar ni reasignar, ni siquiera por administración. Precio 2,50 WLD por avatar, sin límite por wallet; el pago se distribuye 70/20/10. El atacante no necesita parcelas.
 - Compra de parcelas con WLD real; las parcelas son NFT soulbound permanentemente vinculados a la wallet compradora.
 - Un token ERC-20 distinto por temporada.
 - Producción fija por parcela, con tasa por definir.
@@ -51,7 +52,7 @@ La distribución económica 70/20/10 es el criterio vigente del diseño. La tabl
 
 ## Estado de implementación
 
-Hay una primera implementación modular del núcleo estacional: NFT soulbound, venta 70/20/10, temporadas, token con saldo elegible, producción horaria, una primera versión provisional de combate, ranking indexado y PrizeVault. El combate actual no refleja las reglas vigentes y debe reemplazarse por comparación determinista de fuerzas y cálculo aprobado del botín. Falta además el registro on-chain de avatares. Los contratos aún no están desplegados ni auditados.
+Hay una primera implementación modular del núcleo estacional: NFT soulbound, venta 70/20/10, temporadas, token con saldo elegible, producción horaria, una primera versión provisional de combate, ranking indexado y PrizeVault. El combate actual no refleja las reglas vigentes y debe reemplazarse por comparación determinista de fuerzas y cálculo aprobado del botín. Falta además implementar el registro/venta on-chain de avatares soulbound y su consulta `avatarCountOf(wallet)`. Los contratos aún no están desplegados ni auditados.
 
 El código recuperado inicialmente contenía una economía distinta basada en edificios, recursos y CLY común. Se conserva como material técnico reutilizable, no como implementación de las reglas estacionales.
 
