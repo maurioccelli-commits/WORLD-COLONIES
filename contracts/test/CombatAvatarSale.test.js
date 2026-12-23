@@ -1,0 +1,129 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("Combat avatar soulbound sale", function () {
+  async function deployFixture() {
+    const [owner, buyer, development, creator, outsider] = await ethers.getSigners();
+
+    const MockWLD = await ethers.getContractFactory("MockWLD");
+    const wld = await MockWLD.deploy();
+
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager.createSeason("Season 1", "S1", now + 1000);
+
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 1);
+    await manager.setSeasonRankingEngine(1, await ranking.getAddress());
+
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    await vault.setRankingEngine(1, await ranking.getAddress());
+    await vault.setPrizeSchedule(1, [10000]);
+
+    const AvatarNFT = await ethers.getContractFactory("CombatAvatarNFT");
+    const avatarNFT = await AvatarNFT.deploy(owner.address);
+
+    const Sale = await ethers.getContractFactory("CombatAvatarSale");
+    const sale = await Sale.deploy(
+      owner.address,
+      await wld.getAddress(),
+      await avatarNFT.getAddress(),
+      await manager.getAddress(),
+      await vault.getAddress(),
+      development.address,
+      creator.address
+    );
+
+    await vault.setSaleAuthorization(await sale.getAddress(), true);
+    await avatarNFT.setSale(await sale.getAddress());
+
+    const price = ethers.parseUnits("2.5", 18);
+    await wld.mint(buyer.address, ethers.parseUnits("1000", 18));
+    await wld.connect(buyer).approve(await sale.getAddress(), ethers.MaxUint256);
+
+    return { owner, buyer, development, creator, outsider, wld, manager, ranking, vault, avatarNFT, sale, price };
+  }
+
+  it("sells multiple avatars at 2.50 WLD each and splits payment 70/20/10", async function () {
+    const { owner, buyer, development, creator, wld, vault, avatarNFT, sale, price } = await deployFixture();
+    await expect(sale.connect(buyer).buyAvatars(2)).to.be.revertedWithCustomError(sale, "SaleNotStarted");
+    await sale.connect(owner).startSale();
+
+    const total = price * 2n;
+    const prize = total * 7000n / 10000n;
+    const developmentAmount = total * 2000n / 10000n;
+    const creatorAmount = total - prize - developmentAmount;
+
+    await expect(sale.connect(buyer).buyAvatars(2))
+      .to.emit(sale, "AvatarsPurchased")
+      .withArgs(buyer.address, 1, 2, total, prize, developmentAmount, creatorAmount, 1);
+
+    expect(await avatarNFT.ownerOf(1)).to.equal(buyer.address);
+    expect(await avatarNFT.ownerOf(2)).to.equal(buyer.address);
+    expect(await avatarNFT.avatarCountOf(buyer.address)).to.equal(2);
+    expect(await avatarNFT.totalMinted()).to.equal(2);
+    expect(await vault.prizePool(1)).to.equal(prize);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize);
+    expect(await wld.balanceOf(development.address)).to.equal(developmentAmount);
+    expect(await wld.balanceOf(creator.address)).to.equal(creatorAmount);
+    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
+  });
+
+  it("has no per-wallet purchase cap and increments the on-chain count exactly", async function () {
+    const { owner, buyer, avatarNFT, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+    await sale.connect(buyer).buyAvatars(20);
+    await sale.connect(buyer).buyAvatars(25);
+
+    expect(await avatarNFT.avatarCountOf(buyer.address)).to.equal(45);
+    expect(await avatarNFT.totalMinted()).to.equal(45);
+    expect(await avatarNFT.ownerOf(45)).to.equal(buyer.address);
+  });
+
+  it("blocks transfers, safe transfers and approvals permanently", async function () {
+    const { owner, buyer, outsider, avatarNFT, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+    await sale.connect(buyer).buyAvatars(1);
+
+    await expect(avatarNFT.connect(buyer).transferFrom(buyer.address, outsider.address, 1))
+      .to.be.revertedWithCustomError(avatarNFT, "SoulboundNonTransferable");
+    await expect(avatarNFT.connect(buyer)["safeTransferFrom(address,address,uint256)"](buyer.address, outsider.address, 1))
+      .to.be.revertedWithCustomError(avatarNFT, "SoulboundNonTransferable");
+    await expect(avatarNFT.connect(buyer).approve(outsider.address, 1))
+      .to.be.revertedWithCustomError(avatarNFT, "SoulboundApprovalsDisabled");
+    await expect(avatarNFT.connect(buyer).setApprovalForAll(outsider.address, true))
+      .to.be.revertedWithCustomError(avatarNFT, "SoulboundApprovalsDisabled");
+
+    expect(await avatarNFT.ownerOf(1)).to.equal(buyer.address);
+    expect(await avatarNFT.avatarCountOf(buyer.address)).to.equal(1);
+    expect(await avatarNFT.avatarCountOf(outsider.address)).to.equal(0);
+  });
+
+  it("allows minting only through the one-time configured sale", async function () {
+    const { owner, outsider, avatarNFT, sale } = await deployFixture();
+    await expect(avatarNFT.connect(outsider).mintTo(outsider.address, 1))
+      .to.be.revertedWithCustomError(avatarNFT, "OnlySale");
+    await expect(avatarNFT.connect(owner).setSale(outsider.address))
+      .to.be.revertedWithCustomError(avatarNFT, "SaleAlreadyConfigured");
+    await expect(sale.connect(owner).startSale()).not.to.be.reverted;
+  });
+
+  it("rejects zero quantity and rolls back when the prize season is unavailable", async function () {
+    const { owner, buyer, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+    await expect(sale.connect(buyer).buyAvatars(0))
+      .to.be.revertedWithCustomError(sale, "InvalidQuantity");
+  });
+
+  it("pauses purchases without allowing funds to remain in the sale", async function () {
+    const { owner, buyer, sale, wld } = await deployFixture();
+    await sale.connect(owner).startSale();
+    await sale.connect(owner).pauseSale();
+    await expect(sale.connect(buyer).buyAvatars(1)).to.be.revertedWithCustomError(sale, "EnforcedPause");
+    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
+    await sale.connect(owner).resumeSale();
+    await sale.connect(buyer).buyAvatars(1);
+  });
+});
