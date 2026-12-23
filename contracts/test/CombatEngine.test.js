@@ -19,6 +19,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     await land.setSale(await minter.getAddress());
     await minter.mint(defender.address, 1);
     await minter.mint(defender.address, 2);
+    await minter.mint(defender.address, 3);
 
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(
@@ -124,6 +125,27 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     const residual = await production.pendingProduction(1);
     expect(residual[0]).to.equal(0);
     expect(residual[1]).to.be.lessThan(ethers.parseEther("1"));
+  });
+
+  it("uses each unit of the attack reserve at most once per six-hour avatar window", async function () {
+    const { attacker, allocation, combat, start } = await fixture();
+    await moveTo(start + 5 * 24 * 60 * 60 + 3600);
+    await allocation.connect(attacker).assignAttack(ethers.parseEther("20"));
+
+    await combat.connect(attacker).attack(1, ethers.parseEther("10"));
+    await combat.connect(attacker).attack(2, ethers.parseEther("10"));
+
+    expect(await allocation.attackCommitted(attacker.address)).to.equal(ethers.parseEther("20"));
+    expect(await allocation.availableAttack(attacker.address)).to.equal(0);
+    await expect(combat.connect(attacker).attack(3, ethers.parseEther("10")))
+      .to.be.revertedWithCustomError(allocation, "InsufficientAttackReserve");
+
+    // Allocation is a temporary reservation, not a burn; it unlocks in full after the window.
+    expect(await allocation.attackAllocated(attacker.address)).to.equal(ethers.parseEther("20"));
+    const end = await allocation.attackWindowEndsAt(attacker.address);
+    await moveTo(Number(end) + 1);
+    await allocation.releaseExpiredAttack(attacker.address);
+    expect(await allocation.attackAllocated(attacker.address)).to.equal(0);
   });
 
   it("makes a 100% versus 100% tie favor the defender", async function () {
