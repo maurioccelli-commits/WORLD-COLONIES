@@ -216,7 +216,6 @@ describe("ProductionEngine — five land levels", function () {
 
   it("rejects parcels belonging to a different season", async function () {
     const { owner, playerA, land, minter, manager, engine, start } = await fixture();
-    await manager.createSeason("Season 2", "S2", start + 21 * 24 * 3600);
     await minter.mintForSeason(playerA.address, 2, 1);
     await moveTo(start + 3600);
     await expect(engine.pendingProduction(1000000001))
