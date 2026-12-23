@@ -64,6 +64,9 @@ Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldo
 - La primera versión de CombatEngine usa solicitudes asíncronas a un proveedor de aleatoriedad inyectable. La producción pendiente se liquida y bloquea mientras se espera; el bloqueo impide transferir esos tokens sin alterar la elegibilidad histórica. En éxito se mueve la parte configurada; en fallo/timeout se libera todo. Un callback posterior al cierre no cambia el ranking.
 - La implementación actual incluye una fórmula parametrizada provisional: probabilidad proporcional a holding elegible del atacante frente a holding elegible medio por parcela del defensor, limitada por mínimos/máximos configurados. No está aprobada como regla económica definitiva.
 - Se requiere aleatoriedad verificable y resistente a manipulación. La interfaz de proveedor y el mock local están implementados; la página oficial de Chainlink VRF v2.5 consultada el 22-12-2026 no lista World Chain. El mock no es válido para producción. No usar únicamente timestamp, prevrandao aislado, blockhash predecible o valores elegidos por el atacante.
+- La fuerza ofensiva se distribuye entre los avatares de combate del atacante; la defensiva, entre las parcelas del defensor. El atacante no necesita poseer parcelas.
+- El repositorio aún no incluye un contrato de avatares ni una fuente on-chain para consultar su cantidad por wallet. La arquitectura debe incorporar esa fuente verificable antes de integrar el cálculo ofensivo; no se debe sustituir por la cantidad de parcelas ni por un valor administrativo arbitrario.
+- La primera implementación aleatoria y el reparto parametrizado son históricos/provisionales. La regla económica vigente compara directamente las fuerzas y usa la fórmula aprobada de botín; no requiere RNG para decidir el robo.
 - Deben evaluarse ataques coordinados, autocombate entre wallets relacionadas, ataques a una misma acumulación y transacciones concurrentes.
 
 ## Snapshot y ranking de temporada
@@ -143,7 +146,7 @@ La implementación inicial tiene pruebas unitarias escritas, pero su ejecución 
 
 ## Estado de CombatEngine
 
-La primera versión contractual existe en `contracts/contracts/seasonal/CombatEngine.sol`. Tiene límites de cinco solicitudes por wallet cada seis horas UTC, bloqueo de producción elegible pendiente, resolución asíncrona, reparto de botín parametrizado, expiración y cancelación al cierre. `MockRandomnessProvider` solo sirve para pruebas locales. No hay todavía una fuente criptográfica de aleatoriedad confirmada para World Chain; por tanto, el combate no debe habilitarse en testnet pública o mainnet hasta validar un proveedor real y su contrato desplegado.
+La primera versión contractual existe en `contracts/contracts/seasonal/CombatEngine.sol`, pero es una implementación provisional: usa RNG asíncrono y `stealBps`, normaliza también la fuerza atacante por parcelas y exige que el atacante posea una parcela. Esos comportamientos contradicen el diseño vigente y no deben usarse como regla. La regla económica aprobada compara directamente la fuerza ofensiva por avatar con la fuerza defensiva por parcela y calcula el botín con la fórmula determinista; no necesita RNG. Antes de integrar la fuerza ofensiva falta crear una fuente on-chain verificable del número de avatares de combate por wallet. El contrato actual no está listo para despliegue como combate definitivo.
 
 
 ## Estado de RankingEngine
