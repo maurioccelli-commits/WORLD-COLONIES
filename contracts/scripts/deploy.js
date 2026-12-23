@@ -33,8 +33,8 @@ async function main() {
 
   if (chainId === 480) {
     throw new Error(
-      "MAINNET BLOCKED: WORLD COLONIES is not audited, combat has no verified World Chain randomness provider, " +
-      "and economic/tie-break parameters remain provisional. Do not deploy or accept real WLD."
+      "MAINNET BLOCKED: WORLD COLONIES is not audited and economic/tie-break parameters remain provisional. " +
+      "Do not deploy or accept real WLD."
     );
   }
   if (chainId !== 4801) {
@@ -120,6 +120,19 @@ async function main() {
   await (await vault.setSaleAuthorization(await sale.getAddress(), true)).wait();
   await (await land.setSale(await sale.getAddress())).wait();
 
+  const avatarNFT = await deployContract("CombatAvatarNFT", [deployer.address]);
+  const avatarSale = await deployContract("CombatAvatarSale", [
+    deployer.address,
+    wld,
+    await avatarNFT.getAddress(),
+    await manager.getAddress(),
+    await vault.getAddress(),
+    developmentTreasury,
+    creatorTreasury
+  ]);
+  await (await vault.setSaleAuthorization(await avatarSale.getAddress(), true)).wait();
+  await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
+
   const production = await deployContract("ProductionEngine", [
     await land.getAddress(),
     await manager.getAddress(),
@@ -127,6 +140,16 @@ async function main() {
     productionRate
   ]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
+
+  const combat = await deployContract("CombatEngine", [
+    await land.getAddress(),
+    await avatarNFT.getAddress(),
+    await manager.getAddress(),
+    await production.getAddress(),
+    (await manager.seasons(seasonId)).token,
+    seasonId
+  ]);
+  await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
 
   const addresses = {
     network: network.name,
@@ -140,14 +163,18 @@ async function main() {
     deploymentBlock,
     landNFT: await land.getAddress(),
     landSale: await sale.getAddress(),
+    combatAvatarNFT: await avatarNFT.getAddress(),
+    combatAvatarSale: await avatarSale.getAddress(),
+    avatarPriceWld: "2.5",
     seasonManager: await manager.getAddress(),
     seasonToken: (await manager.seasons(seasonId)).token,
     productionEngine: await production.getAddress(),
     rankingEngine: await ranking.getAddress(),
     prizeVault: await vault.getAddress(),
-    combatEngine: null,
-    combatStatus: "NOT DEPLOYED: no verified randomness provider configured for World Chain",
-    saleStatus: "NOT STARTED: startSale() must be called only after configuration review",
+    combatEngine: await combat.getAddress(),
+    combatStatus: "DEPLOYED TO SEPOLIA; deterministic combat is active only during the configured season window",
+    landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
+    avatarSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     provisionalParameters: {
       landPriceWld: process.env.LAND_PRICE_WLD || "10",
       tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
@@ -157,7 +184,7 @@ async function main() {
   };
 
   console.log(JSON.stringify(addresses, null, 2));
-  console.log("Deployment is incomplete by design: no CombatEngine, no sale activation, no mainnet deployment.");
+  console.log("Deployment is incomplete by design: both sales remain paused/not started; no mainnet deployment.");
 }
 
 main().catch(error => {
