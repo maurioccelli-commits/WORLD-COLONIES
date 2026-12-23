@@ -134,7 +134,7 @@ describe("ProductionEngine", function () {
     await moveTo(start + 3600);
 
     const mintGas = await minter.mint.estimateGas(playerA.address, 52);
-    const ids = Array.from({ length: 50 }, (_, i) => i + 1);
+    const ids = [1, 2, ...Array.from({ length: 48 }, (_, i) => i + 4)];
     const claimGas1 = await engine.connect(playerA).claimProduction.estimateGas([ids[0]]);
     const claimGas10 = await engine.connect(playerA).claimProduction.estimateGas(ids.slice(0, 10));
     const claimGas50 = await engine.connect(playerA).claimProduction.estimateGas(ids);
