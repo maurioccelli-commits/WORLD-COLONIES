@@ -141,7 +141,7 @@ La fuerza base se calcula con la misma escala para atacante y defensor, tomando 
 - Los gastos y transferencias ordinarias consumen primero tokens no elegibles disponibles y luego elegibles desbloqueados; la parte elegible gastada o transferida deja de puntuar.
 - En el timestamp final se detienen la producción y los ataques, y se cierran las reclamaciones. La producción pendiente neta se liquida por lotes para cada propietario.
 - El token mantiene checkpoints de saldos elegibles. El ranking no puede finalizar hasta que se hayan liquidado todas las parcelas acuñadas de esa temporada.
-- En caso de empate, se suman los premios de las posiciones ocupadas por el grupo y se dividen por igual; el siguiente jugador ocupa la posición posterior al grupo.
+- En caso de empate, se suman los premios de las posiciones ocupadas por el grupo y se dividen por igual. Si el empate alcanza el límite del top 30, todos los participantes con ese mismo saldo comparten solo los premios de posiciones comprendidas dentro del top 30; no se crean porcentajes adicionales.
 - La instantánea y el cierre deben ser auditables y reproducibles a partir del estado y eventos on-chain.
 
 ## 8. Pozo de premios y distribución de ventas
