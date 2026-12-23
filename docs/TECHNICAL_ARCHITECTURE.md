@@ -9,7 +9,7 @@ Este documento describe la arquitectura y el estado real de implementación del 
 - Lenguaje: Solidity.
 - Framework de contratos: Hardhat, coherente con el proyecto recuperado; Foundry puede añadirse para fuzzing e invariantes si aporta cobertura adicional.
 - Bibliotecas: OpenZeppelin, con versiones fijadas y revisadas.
-- Frontend: TypeScript, viem y wagmi; interfaz responsive priorizando Android.
+- Frontend: cliente web estático HTML/CSS/JavaScript con ethers v6; interfaz responsive priorizando Android.
 - Backend/indexador: auxiliar y reconstruible desde eventos. No decide propiedad, producción, ataques, ranking ni premios.
 
 ## Módulos on-chain propuestos
