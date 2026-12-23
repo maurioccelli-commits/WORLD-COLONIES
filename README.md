@@ -1,47 +1,38 @@
 # WORLD COLONIES
 
-Juego Web3 competitivo por temporadas para World Chain. El diseño vigente contempla un mundo limitado a 18.000 parcelas compradas con WLD real, producción de un token por temporada, ataques para robar producción acumulada, ranking por instantánea al cierre y premios para los mejores jugadores.
+Juego Web3 competitivo por temporadas para World Chain. Cada temporada tiene parcelas soulbound, un token ERC-20 propio, producción, combate inmediato mediante avatares, ranking por saldo elegible y premios en WLD.
 
-## Diseño vigente
+## Reglas principales
 
-- Cada temporada tiene 3 días de preventa y 15 días productivos, divididos en tres fases de 5 días: preparación (producción sin ataques, con reclamaciones), conflicto (producción, ataques y reclamaciones) y guerra total (producción y ataques, sin reclamaciones).
-- La compra de parcelas abre con la preventa y cierra al comenzar la fase de conflicto. Las compras realizadas durante la fase de preparación producen desde su confirmación, sin producción retroactiva.
+- Cada temporada comienza con una preventa de 72 horas y tiene **15 días productivos**, divididos en Preparación (5 días), Conflicto (5 días) y Guerra total (5 días).
+- Las parcelas se compran con WLD durante la preventa y Preparación; la venta cierra al comenzar Conflicto. Precio de diseño: 1 WLD por parcela.
+- Cada temporada tiene un máximo inicial de 18.000 parcelas: 16.500 para venta y 1.500 reservadas para recompensas.
+- Cada parcela comienza en nivel 1 y produce 1, 2, 4, 8 o 16 tokens/hora según su nivel. Las mejoras cuestan 10, 20, 40 y 80 tokens y queman el pago.
+- Cada avatar comprado con WLD concede un ataque individual. No hay límite de compra; la primera ofensiva inicia una ventana de seis horas y los avatares no utilizados expiran al vencer.
+- El combate es determinista e inmediato. Ataque y defensa usan la misma escala de fuerza según el nivel objetivo: 10/20/40/80/160 tokens para 100% base. Los ataques no queman tokens; la reserva ofensiva queda bloqueada durante seis horas y puede respaldar ataques sucesivos.
+- Los tokens elegibles proceden de producción propia y botines válidos. Comprar tokens en el mercado o recibir transferencias normales no genera elegibilidad.
+- Bloquear tokens para ataque o defensa no consume tokens ni reduce el ranking. Los tokens comprados y elegibles tienen la misma fuerza.
+- El botín máximo es 50% de la producción pendiente y se calcula según la diferencia entre fuerza atacante y defensiva. Los empates favorecen al defensor.
+- Las compras de parcelas se distribuyen 70% premios, 20% desarrollo/operación y 10% creador.
+- La pausa de emergencia congela el reloj y los temporizadores del juego; el plazo real de 30 días para reclamar premios no se congela.
 
-- Cada temporada tiene su propio token ERC-20.
-- Cada parcela produce una cantidad fija del token de temporada.
-- Los tokens de temporada pueden negociarse contra WLD en un pool de Uniswap.
-- Comprar tokens en el DEX no concede puntos ni ventajas competitivas.
-- El holding elegible se obtiene mediante producción y robos exitosos; vender o transferir tokens ganados reduce primero la elegibilidad del emisor.
-- **Las transferencias ordinarias no transmiten elegibilidad:** el receptor recibe los tokens, pero estos no suman puntos para su ranking.
-- **Excepción:** un robo exitoso ejecutado por la mecánica autorizada del juego transfiere al atacante la elegibilidad correspondiente y la descuenta al defensor.
-- La fuerza ofensiva y la defensa se calculan automáticamente a partir del holding elegible.
-- La defensa se reparte equitativamente entre las parcelas del jugador.
-- Cada jugador dispone de cinco ataques cada seis horas; los fallidos consumen intento.
-- El ranking se congela mediante una instantánea del saldo elegible en el segundo exacto de cierre.
-- Cada venta de parcela en WLD se distribuye automáticamente: 70% al pozo de premios, 20% a desarrollo y operación y 10% a la participación del creador.
-- Propuesta inicial: el pozo premia a los 20 primeros según una tabla porcentual por posición.
-- Los fondos de premios, desarrollo y liquidez de Uniswap se mantienen separados.
+## Documentación
 
-## Documentación funcional
+- docs/GAME_DESIGN.md: resumen del diseño.
+- docs/SEASONAL_GAMEPLAY_SPEC.md: especificación funcional vigente.
+- docs/PLAYER_RULES.md: reglas públicas para jugadores.
+- docs/PRIZE_POOL_AND_RANKING.md: distribución, ranking y premios.
+- docs/SEASON_PHASES_AND_LAND_LEVELS.md: calendario, fases y niveles.
+- docs/ONCHAIN_CONTRACT_DESIGN.md: contratos, contabilidad e invariantes.
+- docs/TECHNICAL_ARCHITECTURE.md: arquitectura modular.
+- docs/PROJECT_STATUS.md: estado real de implementación.
+- docs/DEPLOYMENT_RUNBOOK.md: despliegue controlado.
+- docs/UNISWAP_LIQUIDITY.md: plan de liquidez por temporada.
 
-- docs/GAME_DESIGN.md: resumen del diseño vigente.
-- docs/SEASONAL_GAMEPLAY_SPEC.md: reglas acordadas, parámetros pendientes y requisitos de integridad.
-- docs/PLAYER_RULES.md: reglas públicas resumidas para jugadores, incluida la elegibilidad de tokens transferidos.
-- docs/PRIZE_POOL_AND_RANKING.md: reparto de ventas, premios por posición, ranking y transparencia.
-- docs/TECHNICAL_ARCHITECTURE.md: arquitectura general de módulos y requisitos técnicos.
-- docs/ONCHAIN_CONTRACT_DESIGN.md: diseño detallado de contratos, flujos, seguridad e invariantes.
-- docs/PROJECT_STATUS.md: estado real de la implementación.
-- docs/DEPLOYMENT_RUNBOOK.md: despliegue controlado en World Chain Sepolia y bloqueo de Mainnet.
-- docs/UNISWAP_LIQUIDITY.md: direcciones oficiales de Uniswap en World Chain y plan de pools por temporada.
+## Estado
 
-## Estado de implementación
+El núcleo modular de contratos y el cliente web están en desarrollo en la rama design/season-phases-and-land-levels, PR #3. La rama aún no se ha integrado en main. No hay contratos estacionales desplegados ni auditados en World Chain Sepolia o Mainnet. La implementación debe superar CI, pruebas de invariantes/estrés, revisión independiente y despliegue de prueba antes de habilitar ventas o aceptar WLD real. Mainnet permanece bloqueada.
 
-**Hay una implementación modular del núcleo estacional en Solidity:** venta 70/20/10, NFT soulbound, temporadas y token independiente, producción horaria con especializaciones, combate determinista e inmediato con avatares y escudos, ranking top 30 y custodia/reclamo de premios.
+El combate no usa oráculos ni aleatoriedad externa. El código de investigación de Witnet fue retirado del flujo activo; el documento de investigación se conserva únicamente como historial de una alternativa descartada.
 
-La implementación todavía no está lista para producción. No hay contratos estacionales desplegados ni auditados. El combate activo no usa oráculos: consume un avatar por ataque y resuelve el resultado inmediatamente. La rama está en desarrollo y los últimos cambios aún deben compilar y superar la suite completa de CI. Siguen pendientes la configuración comercial de precio y destino de ingresos de avatares, pruebas adicionales de integración, fuzzing, pruebas de estrés/gas, revisión del cliente, auditoría y despliegue controlado en World Chain Sepolia. No utilizar WLD real ni desplegar en Mainnet.
-
-El código recuperado de la rama histórica worldchain-colony-v1 implementaba otro modelo, con CLY común, edificios y recursos. Se conserva como material técnico reutilizable, pero no debe confundirse con el diseño vigente ni desplegarse como si implementara las reglas estacionales.
-
-## Procedencia del código recuperado
-
-El código histórico proviene del repositorio maurioccelli-commits/imperio-galactico., rama worldchain-colony-v1, commit 7d2cfb4b1559ae45bb53b87e084f290b1cc06593. Se migraron únicamente los archivos propios de WORLD COLONIES; no se mezclaron el backend ni los sistemas de Imperio Galáctico.
+El código histórico recuperado de worldchain-colony-v1 corresponde a un modelo anterior con edificios y recursos. No debe confundirse con el diseño estacional vigente.
