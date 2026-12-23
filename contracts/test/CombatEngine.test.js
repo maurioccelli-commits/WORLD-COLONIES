@@ -208,6 +208,15 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     expect(parsed.args.success).to.equal(true);
     expect(await boost.boostedAttacksRemaining(attacker.address)).to.equal(4);
     expect(await boost.chargesUsedOnCurrentItem(attacker.address)).to.equal(1);
+
+    // The same activated charge automatically boosts later attacks in the same six-hour window.
+    const secondTx = await combat.connect(attacker).attackWithBooster(2, ethers.parseEther("8"));
+    const secondReceipt = await secondTx.wait();
+    const secondEvent = secondReceipt.logs
+      .map(log => { try { return combat.interface.parseLog(log); } catch { return null; } })
+      .find(log => log && log.name === "AttackResolved");
+    expect(secondEvent.args.attackForceBps).to.equal(10_500);
+    expect(await boost.boostedAttacksRemaining(attacker.address)).to.equal(3);
   });
 
   it("uses the second booster charge in the next window and starts the 12-hour cooldown", async function () {
