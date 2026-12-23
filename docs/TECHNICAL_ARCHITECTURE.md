@@ -15,11 +15,11 @@ Este documento describe la arquitectura y el estado real de implementación del 
 ## Módulos on-chain propuestos
 
 1. **LandNFT**: representa hasta 18.000 parcelas como NFT soulbound; registra la wallet propietaria y el timestamp de acuñación. No permite transferencias, aprobaciones ni burn.
-2. **LandSale**: vende parcelas contra WLD real, controla inventario y registra pagos. El precio y calendario de venta son parámetros pendientes.
+2. **LandSale**: vende parcelas contra WLD real, controla inventario y registra pagos. El precio aprobado es 1 WLD por parcela; la venta abre durante la preventa y los cinco días de Preparación.
 3. **SeasonManager**: crea temporadas, registra token asociado, inicio, cierre y parámetros inmutables o versionados.
 4. **SeasonToken**: despliega un ERC-20 distinto por temporada. Además del saldo comercial, mantiene contabilidad de saldo elegible para competición.
 
-Cada temporada tiene una preventa de 72 horas (`saleOpenTime = startTime - 72 hours`) y una fase productiva de **15 días exactos (360 horas)** (`endTime = startTime + 336 hours`). Preparación: 5 días con producción y reclamos, sin ataques; Conflicto: 5 días con producción, reclamos y ataques; Guerra Total: 5 días con producción y ataques, sin reclamos. El cierre es inmutable. La preventa de la temporada siguiente puede solaparse con los últimos 3 días de la temporada activa.
+Cada temporada tiene una preventa de 72 horas (`saleOpenTime = startTime - 72 hours`) y una fase productiva de **15 días exactos (360 horas)** (`endTime = startTime + 360 hours`). Preparación: 5 días con producción y reclamos, sin ataques; Conflicto: 5 días con producción, reclamos y ataques; Guerra Total: 5 días con producción y ataques, sin reclamos. El cierre es inmutable. La preventa siguiente solo puede comenzar después del cierre completo de la temporada anterior y de la pausa de preparación.
 5. **ProductionEngine**: calcula la producción fija por parcela con checkpoints de tiempo y permite reclamar la producción acumulada con intervalo horario.
 6. **CombatEngine**: consume los intentos de ataque, calcula fuerza y defensa automáticas, resuelve éxito/fallo y liquida el robo en una sola operación.
 7. **EligibilityLedger** (integrado en SeasonToken o separado): registra elegibilidad de tokens obtenidos por producción y robo; no acredita compras de DEX ni transferencias externas.
@@ -56,15 +56,14 @@ Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldo
 
 ## Combate
 
-- La fuerza ofensiva deriva automáticamente del saldo elegible del atacante.
-- La defensa deriva del saldo elegible del defensor y se divide equitativamente entre sus parcelas.
-- El ataque exitoso roba una fracción de los tokens acumulados de la parcela objetivo, usando la fuerza ofensiva acordada; un fallo roba cero.
-- Cinco intentos por jugador en cada período de seis horas; fallos consumen intento y los no utilizados no se acumulan.
-- El contador se mide por tiempo de bloque. La alineación de ventanas (global UTC o período móvil) debe decidirse antes de desplegar.
-- La primera versión de CombatEngine usa solicitudes asíncronas a un proveedor de aleatoriedad inyectable. La producción pendiente se liquida y bloquea mientras se espera; el bloqueo impide transferir esos tokens sin alterar la elegibilidad histórica. En éxito se mueve la parte configurada; en fallo/timeout se libera todo. Un callback posterior al cierre no cambia el ranking.
-- La implementación actual incluye una fórmula parametrizada provisional: probabilidad proporcional a holding elegible del atacante frente a holding elegible medio por parcela del defensor, limitada por mínimos/máximos configurados. No está aprobada como regla económica definitiva.
-- Se requiere aleatoriedad verificable y resistente a manipulación. La interfaz de proveedor y el mock local están implementados; la página oficial de Chainlink VRF v2.5 consultada el 22-12-2026 no lista World Chain. El mock no es válido para producción. No usar únicamente timestamp, prevrandao aislado, blockhash predecible o valores elegidos por el atacante.
-- Deben evaluarse ataques coordinados, autocombate entre wallets relacionadas, ataques a una misma acumulación y transacciones concurrentes.
+- Cada avatar comprado en WLD habilita un ataque y se consume al utilizarlo; no existe límite de compra.
+- La primera ofensiva inicia una ventana móvil de seis horas; los avatares no utilizados expiran al terminarla.
+- El atacante no necesita poseer parcelas. Cada ataque se resuelve inmediatamente y una wallet solo puede atacar una misma parcela una vez por ventana.
+- La fuerza ofensiva se calcula con la reserva de ataque bloqueada durante seis horas; 500 tokens asignados representan 100% de fuerza base. Atacar no consume tokens.
+- La defensa se asigna por parcela y queda bloqueada seis horas; 10/20/40/80/160 tokens respaldan 100% de defensa base según nivel.
+- El combate es determinista: el empate favorece al defensor. El botín es `R = P × 0.50 × (FA − FD) / FA` cuando `FA > FD`; no se crea suministro nuevo.
+- El botín se transfiere desde producción pendiente ya liquidada; la compra de tokens no genera elegibilidad, mientras que el botín válido sí.
+- Deben probarse ataques coordinados, autocombate entre wallets relacionadas, ataques sucesivos a una misma acumulación y transacciones concurrentes.
 
 ## Snapshot y ranking de temporada
 
