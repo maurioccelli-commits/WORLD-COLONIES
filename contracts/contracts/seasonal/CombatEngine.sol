@@ -120,51 +120,77 @@ contract CombatEngine is ReentrancyGuard {
         address defender = landNFT.ownerOf(landId);
         if (defender == msg.sender) revert InvalidTarget();
 
-        uint256 avatarCount = avatarNFT.avatarCountOf(msg.sender);
+        (uint256 attackForce, uint256 defenseForce) = _snapshotForces(msg.sender, defender);
+        _consumeAttempt(msg.sender, landId);
+
+        (uint256 productionAvailable, uint256 stolenAmount) =
+            _settleAndResolve(landId, defender, attackForce, defenseForce);
+
+        Attack memory record = Attack({
+            attacker: msg.sender,
+            defender: defender,
+            landId: landId,
+            attackedAt: uint64(block.timestamp),
+            productionAvailable: productionAvailable,
+            attackForce: attackForce,
+            defenseForce: defenseForce,
+            stolenAmount: stolenAmount
+        });
+        attackId = _recordAttack(record);
+    }
+
+    function _snapshotForces(address attacker, address defender)
+        internal
+        view
+        returns (uint256 attackForce, uint256 defenseForce)
+    {
+        uint256 avatarCount = avatarNFT.avatarCountOf(attacker);
         if (avatarCount == 0) revert AttackerNeedsAvatar();
 
         uint256 defenderParcelCount = landNFT.landCountOf(defender);
         if (defenderParcelCount == 0) revert DefenderNeedsParcel();
 
-        uint256 window = block.timestamp / ATTACK_WINDOW;
-        if (lastAttackWindowPlusOne[msg.sender][landId] == window + 1) {
-            revert TargetAlreadyAttackedThisWindow();
-        }
-        if (attackWindowOf[msg.sender] != window) {
-            attackWindowOf[msg.sender] = window;
-            attacksUsedInWindow[msg.sender] = 0;
-        }
-        if (attacksUsedInWindow[msg.sender] >= MAX_ATTACKS_PER_WINDOW) {
-            revert AttackLimitReached();
-        }
-
-        (, uint256 pendingAmount) = productionEngine.pendingProduction(landId);
-        if (pendingAmount == 0) revert NoPendingProduction();
-
-        // Snapshot both balances before settling target production, so the loot cannot strengthen defense.
-        uint256 attackForce = CombatMath.forcePerUnit(
-            seasonToken.balanceOf(msg.sender),
-            avatarCount
-        );
-        uint256 defenseForce = CombatMath.forcePerUnit(
+        attackForce = CombatMath.forcePerUnit(seasonToken.balanceOf(attacker), avatarCount);
+        defenseForce = CombatMath.forcePerUnit(
             seasonToken.balanceOf(defender),
             defenderParcelCount
         );
+    }
 
-        // The attempt and target lockout are consumed by this valid attack, even when it wins no loot.
-        attacksUsedInWindow[msg.sender] += 1;
-        lastAttackWindowPlusOne[msg.sender][landId] = window + 1;
+    function _consumeAttempt(address attacker, uint256 landId) internal {
+        uint256 window = block.timestamp / ATTACK_WINDOW;
+        if (lastAttackWindowPlusOne[attacker][landId] == window + 1) {
+            revert TargetAlreadyAttackedThisWindow();
+        }
+        if (attackWindowOf[attacker] != window) {
+            attackWindowOf[attacker] = window;
+            attacksUsedInWindow[attacker] = 0;
+        }
+        if (attacksUsedInWindow[attacker] >= MAX_ATTACKS_PER_WINDOW) {
+            revert AttackLimitReached();
+        }
 
-        (address settledOwner, uint256 settledAmount) = productionEngine.settleForCombat(landId);
-        if (settledOwner != defender || settledAmount != pendingAmount) revert NoPendingProduction();
+        attacksUsedInWindow[attacker] += 1;
+        lastAttackWindowPlusOne[attacker][landId] = window + 1;
+    }
 
-        uint256 stolenAmount;
+    function _settleAndResolve(
+        uint256 landId,
+        address defender,
+        uint256 attackForce,
+        uint256 defenseForce
+    ) internal returns (uint256 settledAmount, uint256 stolenAmount) {
+        (, uint256 pendingAmount) = productionEngine.pendingProduction(landId);
+        if (pendingAmount == 0) revert NoPendingProduction();
+
+        (address settledOwner, uint256 amount) = productionEngine.settleForCombat(landId);
+        if (settledOwner != defender || amount != pendingAmount) revert NoPendingProduction();
+        settledAmount = amount;
+
         if (attackForce > defenseForce && attackForce != 0) {
             stolenAmount = CombatMath.calculateLoot(settledAmount, attackForce, defenseForce);
         }
 
-        // Newly settled production is eligible. Locking then moving only the loot preserves the
-        // exact eligible ledger; the defender retains every unit not stolen.
         seasonToken.lockEligible(defender, settledAmount);
         if (stolenAmount != 0) {
             seasonToken.moveLockedEligible(defender, msg.sender, stolenAmount);
@@ -173,28 +199,21 @@ contract CombatEngine is ReentrancyGuard {
         if (returnedAmount != 0) {
             seasonToken.unlockEligible(defender, returnedAmount);
         }
+    }
 
+    function _recordAttack(Attack memory record) internal returns (uint256 attackId) {
         attackId = nextAttackId++;
-        attacks[attackId] = Attack({
-            attacker: msg.sender,
-            defender: defender,
-            landId: landId,
-            attackedAt: uint64(block.timestamp),
-            productionAvailable: settledAmount,
-            attackForce: attackForce,
-            defenseForce: defenseForce,
-            stolenAmount: stolenAmount
-        });
-
+        attacks[attackId] = record;
+        Attack storage stored = attacks[attackId];
         emit AttackResolved(
             attackId,
-            msg.sender,
-            defender,
-            landId,
-            settledAmount,
-            attackForce,
-            defenseForce,
-            stolenAmount
+            stored.attacker,
+            stored.defender,
+            stored.landId,
+            stored.productionAvailable,
+            stored.attackForce,
+            stored.defenseForce,
+            stored.stolenAmount
         );
     }
 
