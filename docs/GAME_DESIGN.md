@@ -51,7 +51,7 @@ La distribución económica 70/20/10 es el criterio vigente del diseño. La tabl
 
 ## Estado de implementación
 
-Hay una primera implementación modular del núcleo estacional: NFT soulbound, venta 70/20/10, temporadas, token con saldo elegible, producción horaria, combate asíncrono parametrizado, ranking indexado y PrizeVault. Los contratos aún no están desplegados ni auditados; la suite completa debe quedar en verde y el combate no puede habilitarse hasta verificar un proveedor criptográfico de aleatoriedad compatible con World Chain.
+Hay una primera implementación modular del núcleo estacional: NFT soulbound, venta 70/20/10, temporadas, token con saldo elegible, producción horaria, una primera versión provisional de combate, ranking indexado y PrizeVault. El combate actual no refleja las reglas vigentes y debe reemplazarse por comparación determinista de fuerzas y cálculo aprobado del botín. Falta además el registro on-chain de avatares. Los contratos aún no están desplegados ni auditados.
 
 El código recuperado inicialmente contenía una economía distinta basada en edificios, recursos y CLY común. Se conserva como material técnico reutilizable, no como implementación de las reglas estacionales.
 
