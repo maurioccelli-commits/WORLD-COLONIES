@@ -19,7 +19,7 @@ interface IPrizeRanking {
     function seasonEnd() external view returns (uint64);
     function maxWinners() external view returns (uint8);
     function finalized() external view returns (bool);
-    function finalize() external;
+    function continueFinalization(uint256 maxEntries) external;
     function winnerCount() external view returns (uint256);
     function winnerAt(uint256 rank) external view returns (address account, uint256 score);
 }
@@ -30,6 +30,19 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
     uint256 public constant BPS = 10_000;
     uint256 public constant MAX_POSITIONS = 30;
+    uint256 public constant MAX_PROCESS_BATCH = 100;
+
+    struct AllocationState {
+        uint256 nextGroupStart;
+        uint256 scanCursor;
+        uint256 groupScore;
+        uint256 groupCount;
+        uint256 groupEnd;
+        uint256 payoutCursor;
+        uint256 perWinner;
+        uint256 allocated;
+        bool groupReady;
+    }
 
     IERC20 public immutable wld;
     IPrizeSeasonManager public immutable seasonManager;
@@ -42,6 +55,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     mapping(uint256 => bool) public seasonFinalized;
     mapping(uint256 => mapping(address => uint256)) public prizeAmount;
     mapping(uint256 => mapping(address => bool)) public prizeClaimed;
+    mapping(uint256 => AllocationState) private _allocation;
     uint256 public totalAccounted;
 
     error ZeroAddress();
@@ -61,12 +75,14 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     error SeasonAlreadyFinalized();
     error NoPrize();
     error AlreadyClaimed();
+    error InvalidBatchSize();
 
     event SaleAuthorizationChanged(address indexed sale, bool authorized);
     event RankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
     event PrizeScheduleConfigured(uint256 indexed seasonId, uint256 positions);
     event PrizeDepositRecorded(uint256 indexed seasonId, address indexed sale, uint256 amount);
     event SeasonPrizesFinalized(uint256 indexed seasonId, uint256 winnerCount, uint256 allocatedAmount);
+    event SeasonFinalizationProgress(uint256 indexed seasonId, uint256 rankingWinnerCount, bool rankingComplete, uint256 allocationCursor, bool complete);
     event PrizeClaimed(uint256 indexed seasonId, address indexed winner, uint256 amount);
 
     constructor(address initialOwner, address wld_, address seasonManager_)
@@ -155,39 +171,121 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         emit PrizeDepositRecorded(seasonId, msg.sender, amount);
     }
 
-    /// @notice Finalizes the configured ranking and fixes each winner's WLD claim.
+    /// @notice Advances ranking finalization and prize allocation by one bounded batch.
+    /// @dev Repeat this call until seasonFinalized(seasonId) becomes true. No wallet-count cap is imposed.
     function finalizeSeason(uint256 seasonId) external {
+        _processSeasonFinalization(seasonId, MAX_PROCESS_BATCH);
+    }
+
+    function processSeasonFinalization(uint256 seasonId, uint256 maxSteps) external {
+        _processSeasonFinalization(seasonId, maxSteps);
+    }
+
+    function _processSeasonFinalization(uint256 seasonId, uint256 maxSteps) internal {
         (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
         if (block.timestamp < endTime) revert SeasonNotEnded();
         if (seasonFinalized[seasonId]) revert SeasonAlreadyFinalized();
+        if (maxSteps == 0 || maxSteps > MAX_PROCESS_BATCH) revert InvalidBatchSize();
 
         address rankingAddress = rankingEngineOf[seasonId];
         if (rankingAddress == address(0) || !scheduleConfigured[seasonId]) revert RankingNotConfigured();
 
         IPrizeRanking ranking = IPrizeRanking(rankingAddress);
-        if (!ranking.finalized()) ranking.finalize();
-
-        uint256 count = ranking.winnerCount();
-        uint256 pool = prizePool[seasonId];
-        uint256 allocated;
-        uint256 i;
-        uint256 scheduleLength = _prizeSchedule[seasonId].length;
-        while (i < count && i < scheduleLength) {
-            (, uint256 groupScore) = ranking.winnerAt(i);
-            uint256 groupEnd = i + 1;
-            while (groupEnd < count) {
-                (, uint256 nextScore) = ranking.winnerAt(groupEnd);
-                if (nextScore != groupScore) break;
-                ++groupEnd;
+        if (!ranking.finalized()) {
+            ranking.continueFinalization(maxSteps);
+            if (!ranking.finalized()) {
+                emit SeasonFinalizationProgress(seasonId, ranking.winnerCount(), false, 0, false);
+                return;
             }
-
-            allocated += _allocateTieGroup(seasonId, pool, ranking, i, groupEnd);
-            i = groupEnd;
         }
 
-        seasonFinalized[seasonId] = true;
-        emit SeasonPrizesFinalized(seasonId, count, allocated);
+        AllocationState storage state = _allocation[seasonId];
+        uint256 count = ranking.winnerCount();
+        uint256 steps;
+
+        while (
+            steps < maxSteps &&
+            state.nextGroupStart < count &&
+            state.nextGroupStart < MAX_POSITIONS
+        ) {
+            if (!state.groupReady) {
+                if (state.groupCount == 0) {
+                    (, state.groupScore) = ranking.winnerAt(state.nextGroupStart);
+                    state.scanCursor = state.nextGroupStart;
+                }
+
+                // Discover the complete score group incrementally. A group may
+                // extend beyond position 30 and is never truncated.
+                while (state.scanCursor < count && steps < maxSteps) {
+                    (, uint256 score) = ranking.winnerAt(state.scanCursor);
+                    if (score != state.groupScore) break;
+                    ++state.groupCount;
+                    ++state.scanCursor;
+                    ++steps;
+                }
+
+                bool groupComplete = state.scanCursor == count;
+                if (!groupComplete) {
+                    (, uint256 nextScore) = ranking.winnerAt(state.scanCursor);
+                    groupComplete = nextScore != state.groupScore;
+                }
+                if (!groupComplete) break;
+
+                state.groupEnd = state.scanCursor;
+                uint256 paidPositionsEnd = state.groupEnd < MAX_POSITIONS
+                    ? state.groupEnd
+                    : MAX_POSITIONS;
+                uint256 pooledShareBps;
+                for (uint256 position = state.nextGroupStart; position < paidPositionsEnd; ++position) {
+                    pooledShareBps += _prizeSchedule[seasonId][position];
+                }
+                state.perWinner = ((prizePool[seasonId] * pooledShareBps) / BPS) / state.groupCount;
+                state.payoutCursor = state.nextGroupStart;
+                state.groupReady = true;
+            }
+
+            while (state.payoutCursor < state.groupEnd && steps < maxSteps) {
+                (address winner,) = ranking.winnerAt(state.payoutCursor);
+                prizeAmount[seasonId][winner] = state.perWinner;
+                state.allocated += state.perWinner;
+                ++state.payoutCursor;
+                ++steps;
+            }
+            if (state.payoutCursor < state.groupEnd) break;
+
+            state.nextGroupStart = state.groupEnd;
+            state.groupCount = 0;
+            state.groupReady = false;
+        }
+
+        bool complete = state.nextGroupStart >= count || state.nextGroupStart >= MAX_POSITIONS;
+        if (complete) {
+            seasonFinalized[seasonId] = true;
+            emit SeasonPrizesFinalized(seasonId, count, state.allocated);
+        }
+        emit SeasonFinalizationProgress(seasonId, count, true, state.nextGroupStart, complete);
+    }
+
+    function allocationProgress(uint256 seasonId)
+        external
+        view
+        returns (
+            uint256 nextGroupStart,
+            uint256 scanCursor,
+            uint256 payoutCursor,
+            bool groupReady,
+            bool complete
+        )
+    {
+        AllocationState storage state = _allocation[seasonId];
+        return (
+            state.nextGroupStart,
+            state.scanCursor,
+            state.payoutCursor,
+            state.groupReady,
+            seasonFinalized[seasonId]
+        );
     }
 
     function claimPrize(uint256 seasonId) external nonReentrant {
@@ -208,30 +306,6 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
     function prizeShareBps(uint256 seasonId, uint256 position) external view returns (uint16) {
         return _prizeSchedule[seasonId][position];
-    }
-
-    function _allocateTieGroup(
-        uint256 seasonId,
-        uint256 pool,
-        IPrizeRanking ranking,
-        uint256 groupStart,
-        uint256 groupEnd
-    ) internal returns (uint256 allocated) {
-        uint256 pooledShareBps;
-        uint256 scheduleLength = _prizeSchedule[seasonId].length;
-        uint256 paidPositionsEnd = groupEnd < scheduleLength ? groupEnd : scheduleLength;
-        for (uint256 position = groupStart; position < paidPositionsEnd; ++position) {
-            pooledShareBps += _prizeSchedule[seasonId][position];
-        }
-
-        // A tie group receives the sum of its occupied position shares, split
-        // equally among every tied player (including a tie extending past #30).
-        uint256 perWinner = ((pool * pooledShareBps) / BPS) / (groupEnd - groupStart);
-        for (uint256 winnerIndex = groupStart; winnerIndex < groupEnd; ++winnerIndex) {
-            (address winner,) = ranking.winnerAt(winnerIndex);
-            prizeAmount[seasonId][winner] = perWinner;
-            allocated += perWinner;
-        }
     }
 
     function _approvedPrizeShareBps(uint256 position) internal pure returns (uint16) {
