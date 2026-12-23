@@ -52,11 +52,9 @@ async function main() {
   if (!(await production.allProductionFinalized())) {
     throw new Error("Production finalization is incomplete; do not finalize ranking yet.");
   }
-  if (!(await ranking.finalized())) {
+  if (!(await vault.seasonFinalized(seasonId))) {
     console.log("Finalizing ranking and prize allocations…");
     await (await vault.finalizeSeason(seasonId)).wait();
-  } else if (!(await vault.seasonFinalized(seasonId))) {
-    throw new Error("Ranking is finalized but PrizeVault is not; inspect the season before proceeding.");
   }
 
   if (!(await manager.seasonCloseVerified(seasonId))) {
