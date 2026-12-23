@@ -29,6 +29,7 @@ describe("RankingEngine", function () {
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, ethers.parseEther("1"));
     await manager.setSeasonModule(1, await production.getAddress(), true, false);
+    await ranking.setProductionEngine(await production.getAddress());
 
     return { owner, playerA, playerB, playerC, outsider, manager, token, ranking, production, start };
   }
@@ -65,6 +66,7 @@ describe("RankingEngine", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
+    await production.finalizeProduction([1, 2, 3, 4]);
     await expect(ranking.finalize()).to.emit(ranking, "RankingFinalized");
     expect(await ranking.finalized()).to.equal(true);
     expect(await ranking.winnerCount()).to.equal(3);
@@ -77,13 +79,27 @@ describe("RankingEngine", function () {
     expect(second.score).to.be.closeTo(ethers.parseEther("1"), ethers.parseEther("0.01"));
   });
 
-  it("does not change ranking scores for claims after season end", async function () {
+  it("includes every parcel's pending production in the final ranking", async function () {
     const { playerA, manager, ranking, production, token, start } = await fixture();
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime) + 1);
-    await production.connect(playerA).claimProduction([1]);
+    await expect(production.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(production, "SeasonNotActive");
+    await production.finalizeProduction([1, 2, 3, 4]);
     expect(await token.eligibleBalanceOf(playerA.address)).to.be.greaterThan(0);
-    expect(await ranking.scores(playerA.address)).to.equal(0);
+    expect(await ranking.scores(playerA.address)).to.equal(await token.eligibleBalanceOf(playerA.address));
+  });
+
+  it("refuses to finalize ranking until all minted parcels are settled", async function () {
+    const { manager, ranking, production } = await fixture();
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await expect(ranking.finalize()).to.be.revertedWithCustomError(ranking, "ProductionNotFinalized");
+    await production.finalizeProduction([1, 2]);
+    await expect(ranking.finalize()).to.be.revertedWithCustomError(ranking, "ProductionNotFinalized");
+    await production.finalizeProduction([3, 4]);
+    await ranking.finalize();
+    expect(await ranking.finalized()).to.equal(true);
   });
 
   it("rejects score updates from callers other than the season token", async function () {
