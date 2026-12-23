@@ -483,17 +483,18 @@ async function attackLand(){
 async function refreshRanking(){
  if(!ranking){setText("myScore",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));setText("rankingState","No configurado");setText("rankingLiveStatus","LIVE · sin conexión");return}
  const rankingFinalized=await ranking.finalized();
- const [score,block]=await Promise.all([ranking.scores(wallet),provider.getBlock("latest")]);
+ const [score,block,seasonFinalized]=await Promise.all([ranking.scores(wallet),provider.getBlock("latest"),vault?vault.seasonFinalized(seasonId):false]);
  const closed=Number(block.timestamp)>=Number(season.endTime);
  setText("myScore",fmt(score,tokenDecimals));
- setText("rankingState",rankingFinalized?"Finalizado":closed?"Cerrado · pendiente de finalización":"En curso");
+ setText("rankingState",seasonFinalized?"Finalizado":rankingFinalized?"Reparto de premios en curso":closed?"Cierre del ranking por lotes":"En curso");
  setText("rankingLiveStatus","LIVE · "+new Date().toLocaleTimeString("es-AR"));
  if(vault){
-  const [seasonFinalized,pool,prize,claimed]=await Promise.all([vault.seasonFinalized(seasonId),vault.prizePool(seasonId),vault.prizeAmount(seasonId,wallet),vault.prizeClaimed(seasonId,wallet)]);
+  const [pool,prize,claimed]=await Promise.all([vault.prizePool(seasonId),vault.prizeAmount(seasonId,wallet),vault.prizeClaimed(seasonId,wallet)]);
   setText("prizePool",fmt(pool,18)+" WLD");setText("myPrize",fmt(prize,18)+" WLD");
   $("claimPrizeBtn").disabled=!seasonFinalized||prize===0n||claimed;
   $("finalizeBtn").disabled=!closed||seasonFinalized;
-  notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":prize>0n?"Tu premio está disponible para reclamar.":"Los premios se fijan después del cierre y la finalización.","good");
+  $("finalizeBtn").textContent=rankingFinalized?"Continuar reparto de premios":"Continuar cierre del ranking";
+  notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":prize>0n?"Tu premio está disponible para reclamar.":seasonFinalized?"La asignación de premios está completa.":"El cierre y la asignación avanzan por lotes después de la temporada.","good");
  }
  let accounts=[],scores=[];
  if(rankingFinalized){
@@ -583,7 +584,14 @@ async function refreshLiveViews(){
 }
 
 async function finalizeSeason(){
- try{if(!vault)throw Error("PrizeVault no configurado.");log("Finalizando ranking y fijando premios…");await(await vault.finalizeSeason(seasonId)).wait();log("Ranking y premios finalizados on-chain.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo finalizar la temporada.");}
+ try{
+  if(!vault)throw Error("PrizeVault no configurado.");
+  log("Procesando un lote del cierre y reparto de premios…");
+  const tx=await vault.finalizeSeason(seasonId);await tx.wait();
+  const [rankingDone,vaultDone]=await Promise.all([ranking.finalized(),vault.seasonFinalized(seasonId)]);
+  log(vaultDone?"Ranking y premios finalizados on-chain.":rankingDone?"Ranking cerrado. El reparto de premios continúa por lotes; volvé a procesar para avanzar.":"Cierre del ranking parcial confirmado; volvé a procesar para continuar.");
+  await refreshAll();
+ }catch(e){log(e.shortMessage||e.message||"No se pudo avanzar la finalización.");}
 }
 
 async function claimPrize(){
