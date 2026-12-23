@@ -129,13 +129,14 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
   });
 
   it("enforces the six-hour post-shield cooldown and two activations per rolling day", async function () {
-    const { defender, shield, start } = await fixture();
+    const { owner, defender, shield, start } = await fixture();
     const first = start + 5 * 24 * 60 * 60 + 3600;
     await moveTo(first);
     await shield.connect(defender).activateShield(1);
     await moveTo(first + 3 * 60 * 60);
     await expect(shield.connect(defender).activateShield(1))
       .to.be.revertedWithCustomError(shield, "ShieldCooldown");
+    await shield.connect(owner).grantShieldCredits(defender.address, 1);
     await moveTo(first + 9 * 60 * 60);
     await shield.connect(defender).activateShield(1);
     expect(await shield.activationsInLast24Hours(1)).to.equal(2);
