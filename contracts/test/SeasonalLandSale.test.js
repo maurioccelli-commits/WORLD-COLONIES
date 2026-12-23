@@ -59,19 +59,19 @@ describe("Seasonal land sale", function () {
     expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
   });
 
-  it("rejects purchases before the presale opens and once the season starts", async function () {
+  it("rejects purchases before the presale and once Conflict begins", async function () {
     const { owner, buyer, sale, manager } = await deployFixture();
     await sale.connect(owner).startSale();
     await expect(sale.connect(buyer).buyLand()).to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
     const season = await manager.seasons(1);
-    await moveTo(Number(season.startTime));
+    await moveTo(Number(season.startTime) + 5 * 24 * 60 * 60);
     await expect(sale.connect(buyer).buyLand()).to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
   });
 
-  it("routes purchases to the next season during its presale, including overlap with the current season", async function () {
+  it("routes purchases to the next season only after the previous season and maintenance interval", async function () {
     const { owner, buyer, manager, vault, land, sale, price } = await deployFixture();
     const firstSeason = await manager.seasons(1);
-    await manager.createSeason("Season 2", "S2", firstSeason.endTime);
+    await manager.createSeason("Season 2", "S2", firstSeason.endTime + 3n * 24n * 60n * 60n);
     const Ranking = await ethers.getContractFactory("RankingEngine");
     const ranking2 = await Ranking.deploy(await manager.getAddress(), 2, 1);
     await manager.setSeasonRankingEngine(2, await ranking2.getAddress());
@@ -83,7 +83,7 @@ describe("Seasonal land sale", function () {
     await sale.connect(buyer).buyLand();
     expect(await vault.prizePool(1)).to.equal(price * 7000n / 10000n);
 
-    await moveTo(Number(firstSeason.endTime) - 3 * 24 * 60 * 60);
+    await moveTo(Number(firstSeason.endTime));
     await sale.connect(buyer).buyLand();
     expect(await vault.prizePool(2)).to.equal(price * 7000n / 10000n);
     expect(await land.ownerOf(18001)).to.equal(buyer.address);
@@ -93,6 +93,19 @@ describe("Seasonal land sale", function () {
     expect(await land.totalMintedForSeason(2)).to.equal(1);
     expect(await land.landCountOfSeason(buyer.address, 1)).to.equal(1);
     expect(await land.landCountOfSeason(buyer.address, 2)).to.equal(1);
+  });
+
+  it("keeps parcel purchases open for all five days of Preparation and closes them at Conflict", async function () {
+    const { owner, buyer, manager, sale, land } = await deployFixture();
+    await sale.connect(owner).startSale();
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.startTime));
+    await sale.connect(buyer).buyLand();
+    expect(await land.seasonOfLand(1)).to.equal(1);
+
+    await moveTo(Number(season.startTime) + 5 * 24 * 60 * 60);
+    await expect(sale.connect(buyer).buyLand())
+      .to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
   });
 
   it("refuses purchases when no season presale is open", async function () {
