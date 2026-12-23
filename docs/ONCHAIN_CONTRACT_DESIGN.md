@@ -119,7 +119,7 @@ La primera implementación está en `contracts/contracts/seasonal/RankingEngine.
 - Se extraen hasta `maxWinners` (máximo 30) en O(20 log N), sin recorrer las 18.000 parcelas.
 - Las direcciones solo ordenan determinísticamente las wallets empatadas en la vista; PrizeVault agrupa los puntajes iguales y divide por igual la suma de los premios de las posiciones ocupadas.
 
-La implementación tiene pruebas escritas para actualizaciones, transferencias entrantes no elegibles, transferencias salientes que consumen elegibilidad y finalización. La suite completa aún debe ejecutarse en CI. No se aceptará una raíz Merkle calculada por backend como única prueba del ranking sin verificación y disputa on-chain.
+La implementación tiene pruebas automatizadas para actualizaciones, transferencias entrantes no elegibles, transferencias salientes que consumen elegibilidad, liquidación parcial de botín, ranking y cierre. La suite de contratos y la validación sintáctica del cliente se ejecutan en GitHub Actions. No se aceptará una raíz Merkle calculada por backend como única prueba del ranking sin verificación y disputa on-chain.
 
 ### 2.8 Límite técnico del cierre exacto
 
@@ -235,7 +235,7 @@ El flujo activo ya no depende de oráculos. Cada avatar comprado en WLD concede 
 
 El heap indexado ya está implementado y conectado a los cambios de elegibilidad del SeasonToken. El observador se configura una sola vez antes del inicio de temporada. El contrato mantiene puntuaciones en O(log N), admite hasta 18.000 wallets y materializa hasta 30 ganadores tras el cierre. Las actualizaciones posteriores al cierre no modifican el ranking.
 
-El desempate por dirección ascendente es provisional y no debe considerarse una decisión de premios aprobada. PrizeVault y la distribución efectiva de premios todavía no están implementados; faltan también pruebas de estrés y medición de gas.
+El ranking conserva el orden por puntuación y aplica el desempate aprobado: las wallets empatadas comparten por igual la suma de los porcentajes de los puestos ocupados; el siguiente participante ocupa la posición posterior al grupo. En el corte del top 30 solo se comparten los porcentajes incluidos en esas 30 posiciones.
 
 
 ## 18. Estado de PrizeVault — primera implementación
@@ -249,7 +249,7 @@ Se incorporó `PrizeVault.sol` y se conectó a `SeasonalLandSale`:
 - Cada ganador reclama una sola vez; no hay retiro administrativo.
 - Los premios de puestos vacantes o no asignados permanecen en el contrato.
 
-La tabla porcentual definitiva, el desempate y los premios no reclamados siguen pendientes. La venta enruta cada 70% al pozo de la temporada actual o a la siguiente programada mientras queden parcelas por vender. Como el inventario está limitado a 18.000, la financiación de temporadas posteriores al agotamiento del inventario requiere una regla adicional.
+La tabla top 30, el desempate y el plazo de 30 días están implementados. Los puestos vacantes no se redistribuyen: permanecen reservados durante el mismo plazo y, vencido este, el administrador puede disponer del remanente mediante sweep. La venta enruta cada 70% al pozo de la temporada que SeasonManager haya declarado abierta y lista; cada temporada tiene su propio inventario de hasta 18.000 parcelas.
 
 ## Pausa global y reloj virtual
 
