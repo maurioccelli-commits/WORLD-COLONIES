@@ -91,18 +91,16 @@ describe("CombatEngine deterministic avatar combat", function () {
   });
 
   it("allows a player with an avatar but no parcels to attack", async function () {
-    const { attacker, outsider, token, production, combat, start, rate } = await fixture();
+    const { attacker, defender, outsider, token, production, combat, start, rate } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
     await token.connect(attacker).transfer(outsider.address, rate);
 
     expect(await token.balanceOf(outsider.address)).to.equal(rate);
     expect(await token.eligibleBalanceOf(outsider.address)).to.equal(0);
-    expect(await (await combat.landNFT()).toString()).not.to.equal(ethers.ZeroAddress);
-
     await expect(combat.connect(outsider).attack(2))
       .to.emit(combat, "AttackResolved")
-      .withArgs(1, outsider.address, (await combat.landNFT()) && (await combat.landNFT()), 2, rate, rate, 0, rate / 2n);
+      .withArgs(1, outsider.address, defender.address, 2, rate, rate, 0, rate / 2n);
 
     expect(await token.eligibleBalanceOf(outsider.address)).to.equal(rate / 2n);
   });
