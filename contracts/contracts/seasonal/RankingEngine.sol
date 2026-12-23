@@ -87,20 +87,30 @@ contract RankingEngine {
     }
 
     /// @notice Materializes the top N once the immutable season end has passed.
-    /// @dev Equal scores are ordered by ascending wallet address for deterministic display.
+    /// @dev Equal scores use wallet address only for stable display; every player tied at the cutoff is included.
     function finalize() external {
         if (block.timestamp < seasonEnd) revert SeasonNotEnded();
         if (finalized) revert AlreadyFinalized();
         finalized = true;
 
         uint256 count = _heap.length < maxWinners ? _heap.length : maxWinners;
+        uint256 cutoffScore;
         for (uint256 i; i < count; ++i) {
             Entry memory best = _popBest();
             _winners.push(best.account);
             _winnerScores.push(best.score);
+            cutoffScore = best.score;
         }
 
-        emit RankingFinalized(count, seasonId);
+        // Include every participant tied at the last paid position. PrizeVault pools
+        // the occupied position shares and divides them equally across this full group.
+        while (_heap.length != 0 && _heap[0].score == cutoffScore && count != 0) {
+            Entry memory tied = _popBest();
+            _winners.push(tied.account);
+            _winnerScores.push(tied.score);
+        }
+
+        emit RankingFinalized(_winners.length, seasonId);
     }
 
     function heapLength() external view returns (uint256) {
@@ -122,7 +132,7 @@ contract RankingEngine {
 
     function _higherPriority(Entry storage a, Entry storage b) internal view returns (bool) {
         if (a.score != b.score) return a.score > b.score;
-        return uint160(a.account) < uint160(b.account);
+        return uint160(a.account) < uint160(b.account); // stable display order only; no prize advantage.
     }
 
     function _swap(uint256 a, uint256 b) internal {
