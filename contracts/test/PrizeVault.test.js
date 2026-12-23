@@ -72,6 +72,22 @@ describe("PrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
   });
 
+  it("rejects a ranking engine bound to a different season manager", async function () {
+    const { owner, wld, manager } = await fixture();
+    const WrongManager = await ethers.getContractFactory("SeasonManager");
+    const wrongManager = await WrongManager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await wrongManager.createSeason("Different Season 1", "DS1", now + 200);
+
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const wrongRanking = await Ranking.deploy(await wrongManager.getAddress(), 1, 30);
+
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    await expect(vault.setRankingEngine(1, await wrongRanking.getAddress()))
+      .to.be.revertedWithCustomError(vault, "InvalidRankingEngine");
+  });
+
   it("rejects deposits from unauthorized accounts", async function () {
     const { vault, outsider } = await fixture();
     await expect(vault.connect(outsider).recordDeposit(1, 1))
