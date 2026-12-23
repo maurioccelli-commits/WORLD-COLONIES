@@ -95,7 +95,7 @@ async function main() {
 
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
   if (!wldAddress || !ethers.isAddress(wldAddress)) throw new Error("WLD_TOKEN_ADDRESS must be a valid WLD contract address.");
-  const avatarShop = await deploy("AvatarShop", [operator.address, wldAddress]);
+  const avatarShop = await deploy("AvatarShop", [operator.address, wldAddress, managerAddress]);
   if (process.env.AVATAR_PRICE_WLD) {
     await (await avatarShop.setAvatarPrice(ethers.parseUnits(process.env.AVATAR_PRICE_WLD, 18))).wait();
   }
