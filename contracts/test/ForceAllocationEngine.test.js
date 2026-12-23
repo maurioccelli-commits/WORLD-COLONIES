@@ -182,6 +182,51 @@ describe("ForceAllocationEngine", function () {
     expect(await token.lockedEligibleOf(playerB.address)).to.equal(0);
   });
 
+  it("releases attack and defense locks in their original token composition when windows expire out of order", async function () {
+    const { playerA, playerB, combatOperator, token, production, allocation, land, start } = await fixture();
+    const minter = await ethers.getContractAt("MockLandMinter", await land.sale());
+    await minter.mint(playerB.address, 3);
+
+    const conflictStart = start + 5 * 24 * 60 * 60;
+    const defenseOneStart = conflictStart + 3600;
+    await moveTo(defenseOneStart);
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2]);
+    await token.connect(playerA).transfer(playerB.address, ethers.parseEther("20"));
+
+    await allocation.connect(playerB).assignDefense(2, ethers.parseEther("20"));
+    expect(await token.lockedNonEligibleOf(playerB.address)).to.equal(ethers.parseEther("20"));
+
+    const attackStart = defenseOneStart + 3600;
+    await moveTo(attackStart);
+    await allocation.connect(playerB).assignAttack(ethers.parseEther("10"));
+    await allocation.connect(combatOperator).beginAttack(playerB.address, 1, ethers.parseEther("10"));
+    await allocation.connect(combatOperator).finishAttack(playerB.address, 1, ethers.parseEther("10"));
+    expect(await token.lockedEligibleOf(playerB.address)).to.equal(ethers.parseEther("10"));
+
+    const defenseTwoStart = attackStart + 3600;
+    await moveTo(defenseTwoStart);
+    await token.connect(playerA).transfer(playerB.address, ethers.parseEther("5"));
+    await allocation.connect(playerB).assignDefense(3, ethers.parseEther("5"));
+
+    await moveTo(defenseOneStart + 6 * 3600);
+    await allocation.releaseExpiredDefense(2);
+    expect(await token.lockedNonEligibleOf(playerB.address)).to.equal(ethers.parseEther("5"));
+    expect(await token.lockedEligibleOf(playerB.address)).to.equal(ethers.parseEther("10"));
+
+    await moveTo(attackStart + 6 * 3600);
+    await allocation.releaseExpiredAttack(playerB.address);
+    expect(await allocation.attackAllocated(playerB.address)).to.equal(0);
+    expect(await token.lockedNonEligibleOf(playerB.address)).to.equal(ethers.parseEther("5"));
+    expect(await token.lockedEligibleOf(playerB.address)).to.equal(0);
+    expect(await allocation.defenseAllocated(3)).to.equal(ethers.parseEther("5"));
+
+    await moveTo(defenseTwoStart + 6 * 3600);
+    await allocation.releaseExpiredDefense(3);
+    expect(await token.lockedNonEligibleOf(playerB.address)).to.equal(0);
+    expect(await token.lockedEligibleOf(playerB.address)).to.equal(0);
+  });
+
   it("does not let an unrelated wallet allocate another player's parcel defense", async function () {
     const { outsider, allocation, start } = await fixture();
     await moveTo(start + 3600);
