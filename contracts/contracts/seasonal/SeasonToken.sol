@@ -25,7 +25,7 @@ contract SeasonToken is ERC20 {
     address public rankingEngine;
 
     mapping(address => bool) public minters;
-    mapping(address => bool) public combatControllers;
+    mapping(address => bool) public forceControllers;
     mapping(address => bool) public burners;
     mapping(address => uint256) public eligibleBalanceOf;
     mapping(address => uint256) public lockedEligibleOf;
@@ -42,7 +42,7 @@ contract SeasonToken is ERC20 {
     error ZeroAddress();
     error OnlySeasonManager();
     error OnlyMinter();
-    error OnlyCombatController();
+    error OnlyForceController();
     error OnlyBurner();
     error SeasonNotActive();
     error SeasonNotStarted();
@@ -53,7 +53,7 @@ contract SeasonToken is ERC20 {
     error RankingEngineAlreadyConfigured();
     error GamePaused();
 
-    event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
+    event ModuleConfigured(address indexed module, bool canMint, bool canManageForce);
     event BurnControllerConfigured(address indexed burner, bool enabled);
     event UpgradeTokensBurned(address indexed account, uint256 amount, uint256 eligibleAmountBurned);
     event EligibleMint(address indexed account, uint256 amount);
