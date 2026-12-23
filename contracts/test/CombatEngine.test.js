@@ -148,7 +148,9 @@ describe("CombatEngine deterministic avatar combat", function () {
 
   it("does not consume an attempt when the target has no settled production yet", async function () {
     const { attacker, combat, start } = await fixture();
-    await moveTo(start + 30);
+    await moveTo(start + 3600);
+    await production.connect(defender).claimProduction([2]);
+    await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("1", 18));
 
     await expect(combat.connect(attacker).attack(2))
@@ -159,6 +161,7 @@ describe("CombatEngine deterministic avatar combat", function () {
   it("returns zero loot when attack force does not exceed defense and still consumes the attempt", async function () {
     const { attacker, defender, token, production, combat, start, rate } = await fixture();
     await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
     await production.connect(defender).claimProduction([4, 6, 8, 10, 12, 14]);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
     await combat.connect(defender).setDefenseReserve(ethers.parseUnits("60", 18));
@@ -174,6 +177,7 @@ describe("CombatEngine deterministic avatar combat", function () {
   it("limits each attacker to one attempt per target and five attempts per six-hour window", async function () {
     const { attacker, combat, start } = await fixture();
     await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
 
     await combat.connect(attacker).attack(2);
@@ -191,6 +195,7 @@ describe("CombatEngine deterministic avatar combat", function () {
   it("does not allow attacking one's own parcel", async function () {
     const { attacker, combat, start } = await fixture();
     await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
     await expect(combat.connect(attacker).attack(1))
       .to.be.revertedWithCustomError(combat, "InvalidTarget");
