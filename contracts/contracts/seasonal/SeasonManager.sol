@@ -4,6 +4,17 @@ pragma solidity ^0.8.24;
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "./SeasonToken.sol";
 
+interface ISeasonCloseProduction {
+    function allProductionFinalized() external view returns (bool);
+}
+interface ISeasonCloseRanking {
+    function finalized() external view returns (bool);
+}
+interface ISeasonClosePrizeVault {
+    function seasonFinalized(uint256 seasonId) external view returns (bool);
+    function isSeasonReady(uint256 seasonId) external view returns (bool);
+}
+
 /// @notice Creates sequential seasons with a 3-day presale and 15-day productive period.
 contract SeasonManager is Ownable {
     uint64 public constant PRESALE_DURATION = 3 days;
@@ -30,9 +41,17 @@ contract SeasonManager is Ownable {
         uint64 endTime;
     }
 
+    struct ClosureModules {
+        address productionEngine;
+        address rankingEngine;
+        address prizeVault;
+    }
+
     uint256 public seasonCount;
     mapping(uint256 => Season) public seasons;
     mapping(uint256 => uint64) public seasonEndRealTimestamp;
+    mapping(uint256 => ClosureModules) public closureModules;
+    mapping(uint256 => bool) public seasonCloseVerified;
     bool public gamePaused;
     uint64 public pausedAt;
     uint64 public totalPausedSeconds;
@@ -43,6 +62,12 @@ contract SeasonManager is Ownable {
     error SeasonOverlap();
     error UnknownSeason();
     error SeasonNotEnded();
+    error PreviousSeasonNotClosed();
+    error ClosureModulesNotConfigured();
+    error ProductionNotFinalized();
+    error RankingNotFinalized();
+    error PrizesNotFinalized();
+    error SeasonNotReady();
     error ConfigurationLocked();
     error RankingEngineAlreadyConfigured();
     error GameAlreadyPaused();
@@ -58,6 +83,8 @@ contract SeasonManager is Ownable {
         uint64 endTime
     );
     event SeasonRankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
+    event SeasonClosureModulesConfigured(uint256 indexed seasonId, address productionEngine, address rankingEngine, address prizeVault);
+    event SeasonCloseVerified(uint256 indexed seasonId, uint64 gameTimestamp, uint64 realTimestamp);
     event GamePaused(address indexed admin, uint64 realTimestamp, uint64 gameTimestamp, string reason);
     event GameResumed(address indexed admin, uint64 realTimestamp, uint64 gameTimestamp, uint64 pausedDuration, string reason);
     event SeasonModuleConfigured(
@@ -133,10 +160,11 @@ contract SeasonManager is Ownable {
         if (gamePaused) revert ConfigurationLocked();
         uint64 nowGame = gameTimestamp();
         if (startTime <= nowGame) revert InvalidStartTime();
-        if (startTime < nowGame + PRESALE_DURATION) revert InsufficientPresaleNotice();
+        if (startTime < nowGame + 2 * PRESALE_DURATION) revert InsufficientPresaleNotice();
 
         if (seasonCount != 0) {
             Season storage previous = seasons[seasonCount];
+            if (!seasonCloseVerified[seasonCount]) revert PreviousSeasonNotClosed();
             if (startTime < previous.endTime + 2 * PRESALE_DURATION) revert SeasonOverlap();
         }
 
@@ -156,6 +184,41 @@ contract SeasonManager is Ownable {
             startTime + PREPARATION_DURATION,
             endTime
         );
+    }
+
+    /// @notice Registers the modules required to prove a season is fully closed and its next sale is safe.
+    function setSeasonClosureModules(
+        uint256 seasonId,
+        address productionEngine,
+        address rankingEngine,
+        address prizeVault
+    ) external onlyOwner {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        if (gameTimestamp() >= season.startTime) revert ConfigurationLocked();
+        if (productionEngine == address(0) || rankingEngine == address(0) || prizeVault == address(0)) revert ZeroAddress();
+        closureModules[seasonId] = ClosureModules(productionEngine, rankingEngine, prizeVault);
+        emit SeasonClosureModulesConfigured(seasonId, productionEngine, rankingEngine, prizeVault);
+    }
+
+    /// @notice Anyone may verify that every parcel, the ranking and the prize vault are fully finalized.
+    function verifySeasonClose(uint256 seasonId) external {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        if (gamePaused) revert ConfigurationLocked();
+        if (gameTimestamp() < season.endTime) revert SeasonNotEnded();
+        if (seasonCloseVerified[seasonId]) revert PreviousSeasonNotClosed();
+
+        ClosureModules storage modules = closureModules[seasonId];
+        if (modules.productionEngine == address(0) || modules.rankingEngine == address(0) || modules.prizeVault == address(0)) {
+            revert ClosureModulesNotConfigured();
+        }
+        if (!ISeasonCloseProduction(modules.productionEngine).allProductionFinalized()) revert ProductionNotFinalized();
+        if (!ISeasonCloseRanking(modules.rankingEngine).finalized()) revert RankingNotFinalized();
+        if (!ISeasonClosePrizeVault(modules.prizeVault).seasonFinalized(seasonId)) revert PrizesNotFinalized();
+
+        seasonCloseVerified[seasonId] = true;
+        emit SeasonCloseVerified(seasonId, gameTimestamp(), uint64(block.timestamp));
     }
 
     /// @notice Configures production/combat modules before the season starts.
@@ -205,13 +268,20 @@ contract SeasonManager is Ownable {
             if (
                 nowGame >= current.startTime &&
                 nowGame < uint256(current.startTime) + PREPARATION_DURATION
-            ) return currentId;
+            ) {
+                ClosureModules storage currentModules = closureModules[currentId];
+                if (currentModules.prizeVault == address(0) || !ISeasonClosePrizeVault(currentModules.prizeVault).isSeasonReady(currentId)) return 0;
+                return currentId;
+            }
         }
 
         if (low > seasonCount) return 0;
+        if (low > 1 && !seasonCloseVerified[low - 1]) return 0;
         Season storage candidate = seasons[low];
         uint256 presaleStart = uint256(candidate.startTime) - PRESALE_DURATION;
         if (nowGame < presaleStart || nowGame >= candidate.startTime) return 0;
+        ClosureModules storage candidateModules = closureModules[low];
+        if (candidateModules.prizeVault == address(0) || !ISeasonClosePrizeVault(candidateModules.prizeVault).isSeasonReady(low)) return 0;
         return low;
     }
 
