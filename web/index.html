@@ -63,6 +63,13 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 .targetStat small{display:block;color:var(--muted);font-size:11px}
 .targetStat strong{display:block;font-size:15px;overflow-wrap:anywhere}
 .globeLegend{display:flex;gap:12px;flex-wrap:wrap;color:#a9bfce;font-size:11px}
+.worldFeed{border:1px solid #2c4c60;background:#071522ef;border-radius:11px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:125px}
+.worldFeedList{display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:190px}
+.feedItem,.feedEmpty{font-size:10px;line-height:1.45;padding:7px 8px;border-radius:8px;background:#0d2030;border:1px solid #254257;overflow-wrap:anywhere;color:#c4d9e5}
+.feedItem.success{border-color:#286b58;color:#b7f1d2}.feedItem.fail{border-color:#67434a;color:#f2c0c0}
+.feedWallet{color:#8fe8dc;font-family:ui-monospace,monospace;font-size:10px;overflow-wrap:anywhere}
+.feedTime{display:block;color:#7893a7;font-size:9px;margin-top:3px}
+
 .globeLegend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
 @media(max-width:850px){.globeLayout{grid-template-columns:1fr}.globeStage{height:clamp(350px,88vw,520px)}}
 @media(max-width:440px){.globeStage{height:360px;min-height:360px}.globeHint{max-width:65%;line-height:1.3}}
@@ -140,6 +147,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
           <div class="targetStat"><small>Estado</small><strong id="targetLandState">—</strong></div>
         </div>
         <div class="notice" id="targetNotice">Seleccioná una parcela para ver sus datos.</div>
+        <section class="worldFeed"><div class="row"><b>⚔️ Ataques LIVE</b><span class="small muted" id="attackFeedStatus">Vista previa</span></div><div id="attackFeedList" class="worldFeedList"><div class="feedEmpty">Ejemplo · atacante: 0xHdjdjdjbdbdjdjdjdjdj atacó a 0xjdjjdjdjdjbdksklkd y robó 0.25 CLY</div><div class="feedEmpty">Ejemplo · atacante: 0xHdjdjdjbdbdjdjdjdjdj atacó a 0xjdjjdjdjdjbdksklkd y falló.</div></div></section>
         <button id="targetBuyBtn" disabled onclick="buySelectedLand()">🪙 Comprar parcela seleccionada</button>
         <button id="targetAttackBtn" disabled onclick="attackSelectedLand()">⚔️ Atacar esta parcela</button>
       </aside>
@@ -158,15 +166,15 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
     </section>
     <section class="panel">
       <h3>🛡️ Reglas de combate</h3>
-      <p>Atacante y defensor se evalúan con el mismo criterio. La producción pendiente de una parcela no altera la defensa mientras se resuelve la aleatoriedad.</p>
-      <div class="notice warn" id="combatNotice">Combate no disponible hasta configurar un proveedor verificable de aleatoriedad.</div>
+      <p>Atacante y defensor se evalúan con el mismo criterio. La fuerza se compara directamente y el resultado se liquida en la misma transacción. Los ataques confirmados se publican con las billeteras involucradas.</p>
+      <div class="notice warn" id="combatNotice">Combate disponible cuando el módulo de esta temporada esté conectado.</div>
     </section>
   </div>
 </section>
 <section id="page-ranking" class="page">
   <div class="layout">
     <section class="panel">
-      <h3>🏆 Clasificación de temporada</h3>
+      <div class="row"><h3>🏆 Clasificación de temporada</h3><span class="pill" id="rankingLiveStatus">LIVE · esperando datos</span></div>
       <div class="metrics">
         <div class="metric"><small>Tu puntuación actual</small><strong id="myScore">—</strong></div>
         <div class="metric"><small>Estado del ranking</small><strong id="rankingState">—</strong></div>
@@ -226,11 +234,11 @@ const LAND_ABI=["function MAX_LANDS() view returns(uint256)","function totalMint
 const SALE_ABI=["function wld() view returns(address)","function landPrice() view returns(uint256)","function saleStarted() view returns(bool)","function paused() view returns(bool)","function buyLand(uint256 landId) returns(uint256)"];
 const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
 const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function claimProduction(uint256[])"];
-const COMBAT_ABI=["function attack(uint256) returns(uint256)","function attacksUsedInWindow(address) view returns(uint8)","function currentAttackWindow(address) view returns(uint256)","event AttackRequested(uint256 indexed attackId,uint256 indexed requestId,address indexed attacker,address defender,uint256 landId,uint256 escrowedAmount,uint16 successChanceBps)","event AttackResolved(uint256 indexed attackId,bool success,uint256 randomValue,uint256 stolenAmount,uint256 returnedAmount)"];
-const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)"];
+const COMBAT_ABI=["function attack(uint256) returns(uint256)","function attacksUsedInWindow(address) view returns(uint8)","function currentAttackWindow(address) view returns(uint256)","event AttackResolved(uint256 indexed attackId,address indexed attacker,address indexed defender,uint256 landId,uint256 productionAvailable,uint256 attackForce,uint256 defenseForce,uint256 stolenAmount)"];
+const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)","function topEntries(uint256) view returns(address[] accounts,uint256[] entryScores)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer,saleAvailable=false;
+let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[];
 
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
@@ -332,11 +340,13 @@ async function connectWallet(){
   wld=new ethers.Contract(await sale.wld(),ERC20_ABI,signer);
   setText("tokenSymbol",tokenSymbol);
   notice("saleNotice","Conectado a contratos de la temporada "+seasonId+".","good");
-  if(!combat)notice("combatNotice","Combate deshabilitado: todavía no hay un proveedor de aleatoriedad verificable configurado.");
-  else notice("combatNotice","Módulo de combate conectado. La resolución depende del proveedor on-chain.","good");
+  if(!combat)notice("combatNotice","Combate no configurado para esta temporada.");
+  else notice("combatNotice","Combate determinista conectado. Cada resultado aparece tras confirmarse on-chain.","good");
   log("Conectada "+wallet+" · temporada "+seasonId);
   await refreshAll();
   clearInterval(refreshTimer);refreshTimer=setInterval(()=>refreshAll().catch(()=>{}),45000);
+  clearInterval(liveRefreshTimer);liveRefreshTimer=setInterval(()=>refreshLiveViews().catch(()=>{}),15000);
+  await refreshLiveViews();
  }catch(e){log(e.shortMessage||e.message||String(e));notice("saleNotice",e.shortMessage||e.message||"No se pudo conectar.");}
 }
 
@@ -463,26 +473,77 @@ async function attackLand(){
  try{
   if(!combat)throw Error("El combate no está habilitado.");
   const id=Number($("targetLand").value);if(!Number.isInteger(id)||id<=0)throw Error("Ingresá un ID de parcela válido.");
-  log("Solicitando ataque a parcela #"+id+"…");const tx=await combat.attack(id);await tx.wait();log("Ataque solicitado. La resolución llegará cuando el proveedor de aleatoriedad responda.");await refreshAll();
+  log("Enviando ataque a parcela #"+id+"…");const tx=await combat.attack(id);const receipt=await tx.wait();log("Ataque confirmado en el bloque "+receipt.blockNumber+".");await refreshAll();await refreshLiveViews();
  }catch(e){log(e.shortMessage||e.message||"Ataque rechazado.");}
 }
 
 async function refreshRanking(){
- if(!ranking||!vault){setText("myScore",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));setText("rankingState","No configurado");return}
- const [score,rankingFinalized,seasonFinalized,pool,prize,claimed,block]=await Promise.all([ranking.scores(wallet),ranking.finalized(),vault.seasonFinalized(seasonId),vault.prizePool(seasonId),vault.prizeAmount(seasonId,wallet),vault.prizeClaimed(seasonId,wallet),provider.getBlock("latest")]);
+ if(!ranking){setText("myScore",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));setText("rankingState","No configurado");setText("rankingLiveStatus","LIVE · sin conexión");return}
+ const rankingFinalized=await ranking.finalized();
+ const [score,block]=await Promise.all([ranking.scores(wallet),provider.getBlock("latest")]);
  const closed=Number(block.timestamp)>=Number(season.endTime);
- setText("myScore",fmt(score,tokenDecimals));setText("rankingState",seasonFinalized?"Finalizado":closed?"Pendiente de cierre":"En curso");setText("prizePool",fmt(pool,18)+" WLD");setText("myPrize",fmt(prize,18)+" WLD");
- $("claimPrizeBtn").disabled=!seasonFinalized||prize===0n||claimed;
- $("finalizeBtn").disabled=!closed||seasonFinalized;
- if(seasonFinalized||rankingFinalized){
-  const count=Number(await ranking.winnerCount());const rows=[];
-  for(let i=0;i<count;i++){const w=await ranking.winnerAt(i);rows.push('<tr><td class="rank">'+(i+1)+'</td><td>'+short(w.account)+'</td><td>'+fmt(w.score,tokenDecimals)+'</td></tr>')}
-  $("rankingList").innerHTML='<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows.join("")+'</tbody></table>';
-  notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":prize>0n?"Tu premio está disponible para reclamar.":"No tenés un premio asignado.","good");
- }else{
-  $("rankingList").innerHTML='<div class="empty">La clasificación definitiva se materializa después del cierre. Tu saldo elegible actual se muestra arriba.</div>';
-  notice("prizeNotice","Los premios se fijan después de finalizar la temporada.");
+ setText("myScore",fmt(score,tokenDecimals));
+ setText("rankingState",rankingFinalized?"Finalizado":closed?"Cerrado · pendiente de finalización":"En curso");
+ setText("rankingLiveStatus","LIVE · "+new Date().toLocaleTimeString("es-AR"));
+ if(vault){
+  const [seasonFinalized,pool,prize,claimed]=await Promise.all([vault.seasonFinalized(seasonId),vault.prizePool(seasonId),vault.prizeAmount(seasonId,wallet),vault.prizeClaimed(seasonId,wallet)]);
+  setText("prizePool",fmt(pool,18)+" WLD");setText("myPrize",fmt(prize,18)+" WLD");
+  $("claimPrizeBtn").disabled=!seasonFinalized||prize===0n||claimed;
+  $("finalizeBtn").disabled=!closed||seasonFinalized;
+  notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":prize>0n?"Tu premio está disponible para reclamar.":"Los premios se fijan después del cierre y la finalización.","good");
  }
+ let accounts=[],scores=[];
+ if(rankingFinalized){
+  const count=Math.min(30,Number(await ranking.winnerCount()));
+  for(let i=0;i<count;i++){const w=await ranking.winnerAt(i);accounts.push(w.account);scores.push(w.score)}
+ }else{
+  const live=await ranking.topEntries(30);accounts=live.accounts;scores=live.entryScores;
+ }
+ const rows=accounts.map((account,i)=>'<tr><td class="rank">'+(i+1)+'</td><td>'+short(account)+'</td><td>'+fmt(scores[i],tokenDecimals)+'</td></tr>');
+ $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows.join("")+'</tbody></table><div class="small muted" style="margin-top:8px">'+(rankingFinalized?"Clasificación final · ":"Top 30 actualizado en vivo · ")+"Consulta on-chain · "+new Date().toLocaleTimeString("es-AR")+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles. El ranking se actualizará automáticamente.</div>';
+}
+async function pollAttackEvents(){
+ if(!combat){setText("attackFeedStatus","Combate no conectado");return}
+ const latest=await provider.getBlockNumber();
+ const key="wc-attacks-"+seasonId+"-"+seasonAddress("combatEngine").toLowerCase();
+ if(!lastAttackBlock){
+  const saved=Number(window.sessionStorage.getItem(key)||0);
+  const start=Number(cfg.combatDeploymentBlock||cfg.deploymentBlock||0);
+  lastAttackBlock=saved||Math.max(start,latest-5000);
+ }
+ const from=lastAttackBlock+1;
+ if(from<=latest){
+  const filter=combat.filters.AttackResolved();
+  for(let cursor=from;cursor<=latest;cursor+=1000){
+   const to=Math.min(latest,cursor+999);
+   const logs=await combat.queryFilter(filter,cursor,to);
+   for(const entry of logs){
+    const a=entry.args;
+    const attacker=String(a.attacker),defender=String(a.defender),stolen=BigInt(a.stolenAmount);
+    attackFeedItems.unshift({attacker,defender,stolen,blockNumber:entry.blockNumber,txHash:entry.transactionHash});
+   }
+  }
+  lastAttackBlock=latest;
+  window.sessionStorage.setItem(key,String(latest));
+  attackFeedItems=attackFeedItems.slice(0,30);
+  renderAttackFeed();
+ }
+ setText("attackFeedStatus","LIVE · bloque "+latest);
+}
+function renderAttackFeed(){
+ const host=$("attackFeedList");host.replaceChildren();
+ if(!attackFeedItems.length){const empty=document.createElement("div");empty.className="feedEmpty";empty.textContent="Todavía no hay ataques confirmados en esta temporada.";host.appendChild(empty);return}
+ for(const item of attackFeedItems){
+  const row=document.createElement("div");row.className="feedItem "+(item.stolen>0n?"success":"fail");
+  const line=document.createElement("div");
+  line.textContent=item.attacker+" atacó a "+item.defender+(item.stolen>0n?" y robó "+fmt(item.stolen,tokenDecimals,4)+" "+tokenSymbol:" y falló.");
+  const time=document.createElement("span");time.className="feedTime";time.textContent="Bloque "+item.blockNumber+" · "+item.txHash.slice(0,10)+"…";
+  row.append(line,time);host.appendChild(row);
+ }
+}
+async function refreshLiveViews(){
+ if(!wallet||!manager)return;
+ await Promise.allSettled([refreshRanking(),pollAttackEvents()]);
 }
 
 async function finalizeSeason(){
