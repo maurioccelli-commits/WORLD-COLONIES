@@ -27,7 +27,7 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 - Retiro de producción por acumulación horaria.
 - Ataques con fuerza calculada automáticamente a partir del holding elegible del atacante.
 - Defensa calculada automáticamente a partir del holding elegible del defensor y distribuida equitativamente entre todas sus parcelas.
-- La comparación de combate es simétrica: el saldo elegible de cada jugador se normaliza por su propia cantidad de parcelas. Los tokens comprados en el mercado o recibidos mediante transferencias ordinarias no aumentan la fuerza ofensiva ni la defensa.
+- La comparación de combate es simétrica: el saldo elegible de cada jugador se normaliza por su propia cantidad de parcelas. Los tokens comprados en el mercado o recibidos mediante transferencias ordinarias no aumentan la fuerza ofensiva ni la defensa. La fuerza se calcula antes de liquidar el botín pendiente de la parcela objetivo, por lo que esa producción no refuerza la defensa.
 - Cinco ataques por jugador cada seis horas. Los ataques fallidos consumen intento; no se acumulan intentos no utilizados.
 - Los ataques exitosos transfieren al atacante tanto el token robado como su atribución competitiva; el defensor pierde esa misma cantidad elegible.
 - **Los tokens de temporada pueden transferirse libremente, pero una transferencia ERC-20 ordinaria consume primero el saldo elegible del emisor. El receptor recibe tokens no elegibles: la transferencia no transmite ni crea puntos para el ranking.**
