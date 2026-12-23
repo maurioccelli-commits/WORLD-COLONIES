@@ -128,7 +128,7 @@ La escala base y la distribución por avatares/parcelas quedan aprobadas. La imp
 - El token debe incorporar checkpoints/snapshots de balances elegibles o un mecanismo equivalente que permita reconstruir el saldo de cada wallet en el bloque de cierre. Una transacción de finalización posterior no puede sustituir el estado del instante final por el estado más reciente.
 - El cierre puede ser ejecutado por cualquier cuenta después de alcanzado el timestamp, pero debe materializar exclusivamente el estado correspondiente al cierre. El diseño exacto de checkpoints y liquidación de producción pendiente debe definirse y probarse antes de implementar.
 - La instantánea debe ser auditable y reproducible a partir del estado y eventos on-chain.
-- En caso de empate, la regla de desempate debe publicarse antes del inicio de la temporada.
+- El empate se resuelve conforme a la regla ya acordada para WORLD COLONIES; su implementación contractual y publicación deben coincidir exactamente con esa regla antes del inicio de la temporada.
 
 ## 8. Pozo de premios y distribución de ventas
 
@@ -136,10 +136,10 @@ La escala base y la distribución por avatares/parcelas quedan aprobadas. La imp
 - El 20% de desarrollo y operación queda bajo administración del proyecto. El desglose de usos y gastos es información interna y no se publica.
 - La participación del creador es una partida separada del fondo de desarrollo; no se presenta como gasto operativo.
 - El pozo se conserva en WLD real y se distribuye según el ranking final.
-- Propuesta inicial: premiar a los 20 primeros puestos con la tabla de porcentajes definida en `PRIZE_POOL_AND_RANKING.md`.
+- El ranking premia 30 puestos conforme a la tabla proporcional acordada para WORLD COLONIES. No usar la tabla histórica de 20 puestos.
 - La custodia, liberación y reparto deben estar definidos en contratos y ser verificables.
 - No se deben confundir los fondos del pozo con las reservas del pool de Uniswap ni con las comisiones de los proveedores de liquidez.
-- El reparto 70/20/10 es la distribución económica definida para el diseño actual. Los 20 puestos, los porcentajes por posición, los empates y los fondos de premios no reclamados requieren aprobación final y deben quedar fijados antes de iniciar cada temporada.
+- El reparto 70/20/10 es la distribución económica definida para el diseño actual. Los 30 puestos y la regla de empates están acordados. La tabla exacta de porcentajes debe trasladarse sin cambios desde el acuerdo funcional al calendario on-chain antes de iniciar cada temporada; la política de premios vacantes/no reclamados también debe quedar fijada.
 
 ## 9. Uniswap y liquidez
 
@@ -254,7 +254,7 @@ El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/rese
 - Verificación de la política de procedencia ya definida: consumo elegible primero en transferencias/salidas ordinarias y transferencia de elegibilidad únicamente en robos exitosos autorizados.
 - Política de recuperación ante pérdida o compromiso de wallet propietaria de parcelas soulbound.
 - Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad. La intransferibilidad evita consolidar parcelas entre wallets después de comprarlas, pero no elimina por sí sola el uso de múltiples wallets controladas por una misma persona.
-- Confirmación contractual del reparto de ventas (70% premios / 20% desarrollo y operación / 10% creador), de las posiciones premiadas y tabla de premios (propuesta top 20), desempates y reclamo de premios.
+- Confirmación contractual del reparto de ventas (70% premios / 20% desarrollo y operación / 10% creador), de las posiciones premiadas y tabla proporcional de premios para 30 puestos, implementación de la regla de empates acordada y reclamo de premios.
 - Arquitectura del snapshot final y cierre atómico de la temporada, incluyendo checkpoints de balances elegibles y tratamiento de producción pendiente al timestamp de cierre.
 - Anclaje temporal de las ventanas de seis horas de ataques.
 - Auditoría y simulaciones económicas antes de mainnet.
