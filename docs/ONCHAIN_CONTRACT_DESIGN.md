@@ -116,7 +116,7 @@ La fórmula del botín y la comparación directa de fuerzas ya están aprobadas 
 La primera implementación está en `contracts/contracts/seasonal/RankingEngine.sol` y utiliza un heap máximo indexado:
 - `SeasonToken` notifica cada cambio de saldo elegible al RankingEngine configurado antes del inicio.
 - La puntuación se actualiza en O(log N), con índice por wallet para impedir duplicados.
-- El máximo de participantes elegibles se acota a 18.000, porque la elegibilidad solo puede proceder de producción/combate y los atacantes deben poseer al menos una parcela.
+- El máximo de parcelas es 18.000. No se debe inferir de ello un máximo de wallets participantes: un atacante puede participar con avatares sin poseer parcelas. La elegibilidad para ranking/premios es independiente del saldo total que determina fuerza de combate.
 - En el cierre, las actualizaciones posteriores se ignoran. Cualquier cuenta puede ejecutar `finalize()` después de `endTime`.
 - Se extraen hasta `maxWinners` (máximo 20) en O(20 log N), sin recorrer las 18.000 parcelas.
 - Para puntuaciones iguales, el prototipo usa dirección ascendente como desempate técnico determinista. Esta regla no está aprobada para el reparto económico y debe confirmarse antes del lanzamiento.
