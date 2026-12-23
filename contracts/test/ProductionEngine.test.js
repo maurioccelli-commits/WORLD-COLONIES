@@ -118,21 +118,38 @@ describe("ProductionEngine — five land levels", function () {
     await engine.connect(playerA).claimProduction([1]);
   });
 
-  it("settles production through the exact season end, even when claimed later", async function () {
+  it("settles production through the exact season end via permissionless finalization", async function () {
     const { playerA, manager, engine, token } = await fixture();
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime) + 3600);
     const pending = await engine.pendingProduction(1);
-    expect(pending[1]).to.equal(ethers.parseEther("336"));
-    await engine.connect(playerA).claimProduction([1]);
-    expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseEther("336"));
+    expect(pending[1]).to.equal(ethers.parseEther("360"));
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "SeasonNotActive");
+    const settled = await engine.settleForCombat.staticCall(1);
+    expect(settled[0]).to.equal(playerA.address);
+    expect(settled[1]).to.equal(ethers.parseEther("360"));
+    await engine.settleForCombat(1);
+    expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseEther("360"));
     expect(await engine.pendingProduction(1)).to.deep.equal([0n, 0n]);
   });
 
 
+  it("closes player claims at the start of Total War while production continues accruing", async function () {
+    const { playerA, engine, manager, start } = await fixture();
+    await moveTo(start + 10 * 24 * 3600);
+    expect(await manager.seasonState(1)).to.equal(5);
+    expect(await manager.isClaimActive(1)).to.equal(false);
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "SeasonNotActive");
+    expect((await engine.pendingProduction(1))[1]).to.be.closeTo(
+      ethers.parseEther("240"), ethers.parseEther("0.01")
+    );
+  });
+
   it("rejects parcels belonging to a different season", async function () {
     const { owner, playerA, land, minter, manager, engine, start } = await fixture();
-    await manager.createSeason("Season 2", "S2", start + 14 * 24 * 3600);
+    await manager.createSeason("Season 2", "S2", start + 15 * 24 * 3600);
     await minter.mintForSeason(playerA.address, 2, 1);
     await expect(engine.pendingProduction(18001))
       .to.be.revertedWithCustomError(engine, "WrongSeasonLand");
