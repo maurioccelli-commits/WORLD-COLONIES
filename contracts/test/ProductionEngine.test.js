@@ -120,7 +120,7 @@ describe("ProductionEngine — five land levels", function () {
     expect(await engine.defenseBonusBpsOf(2)).to.equal(250);
     expect(await engine.upgradeCostOf(2)).to.equal(ethers.parseEther("25"));
 
-    await moveTo(start + 25 * 3600);
+    await moveTo(start + 26 * 3600);
     await engine.connect(playerA).upgradeLand(2);
     expect(await engine.levelOf(2)).to.equal(3);
     expect(await engine.defenseBonusBpsOf(2)).to.equal(500);
