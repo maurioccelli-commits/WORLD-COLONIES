@@ -54,6 +54,7 @@ describe("ObjectiveEngine", function () {
   it("delivers the six approved rewards once, including a level-two special parcel without an extra bonus", async function () {
     const { owner, playerA, playerB, combatOperator, manager, token, land, production, shield, boost, objective, start } = await fixture();
     await moveTo(start + 3600);
+    expect(await land.rewardReserveRemaining(1)).to.equal(1500);
     await token.mintEligible(playerA.address, ethers.parseEther("1000"));
 
     await production.connect(playerA).chooseSpecializationAndUpgrade(1, 0);
