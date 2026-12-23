@@ -157,6 +157,27 @@ describe("ProductionEngine — five land levels", function () {
     expect(afterResume[1]).to.be.greaterThan(duringPause[1]);
   });
 
+  it("enforces one-hour player claim intervals and does not reset them on combat settlement", async function () {
+    const { playerA, outsider, engine, manager, start } = await fixture();
+    await moveTo(start + 30 * 60);
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "ClaimTooSoon");
+
+    await moveTo(start + 3600);
+    await engine.connect(playerA).claimProduction([1]);
+    const lastClaim = await engine.lastPlayerClaimAt(1);
+
+    await moveTo(Number(lastClaim) + 30 * 60);
+    await engine.connect(outsider).settleForCombat(1);
+    expect(await engine.lastPlayerClaimAt(1)).to.equal(lastClaim);
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "ClaimTooSoon");
+
+    await moveTo(Number(lastClaim) + 3600 + 1);
+    await engine.connect(playerA).claimProduction([1]);
+    expect(await engine.lastPlayerClaimAt(1)).to.be.greaterThan(lastClaim);
+  });
+
   it("claims production only for the parcel owner", async function () {
     const { playerA, outsider, engine, start } = await fixture();
     await moveTo(start + 3600);
