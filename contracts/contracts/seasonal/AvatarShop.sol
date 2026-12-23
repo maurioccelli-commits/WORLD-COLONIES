@@ -6,12 +6,18 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
+interface IAvatarGameClock {
+    function gameTimestamp() external view returns (uint64);
+    function isGamePaused() external view returns (bool);
+}
+
 /// @notice WLD-purchased, one-use attack rights. Unused rights expire six hours after the first attack.
 contract AvatarShop is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint64 public constant ATTACK_WINDOW = 6 hours;
     IERC20 public immutable wld;
+    IAvatarGameClock public immutable seasonManager;
     address public combatEngine;
     address public revenueRecipient;
     uint256 public avatarPrice;
@@ -29,6 +35,7 @@ contract AvatarShop is Ownable, ReentrancyGuard {
     error OnlyCombatEngine();
     error NoAvatarsAvailable();
     error ConfigurationLocked();
+    error GamePaused();
 
     event AvatarPriceConfigured(uint256 price);
     event AvatarRevenueRecipientConfigured(address indexed recipient);
@@ -37,9 +44,10 @@ contract AvatarShop is Ownable, ReentrancyGuard {
     event AvatarConsumed(address indexed player, uint256 remaining, uint64 windowEndsAt);
     event UnusedAvatarsExpired(address indexed player, uint256 quantity);
 
-    constructor(address initialOwner, address wld_) Ownable(initialOwner) {
-        if (initialOwner == address(0) || wld_ == address(0)) revert ZeroAddress();
+    constructor(address initialOwner, address wld_, address seasonManager_) Ownable(initialOwner) {
+        if (initialOwner == address(0) || wld_ == address(0) || seasonManager_ == address(0)) revert ZeroAddress();
         wld = IERC20(wld_);
+        seasonManager = IAvatarGameClock(seasonManager_);
     }
 
     function setAvatarPrice(uint256 price) external onlyOwner {
@@ -76,6 +84,7 @@ contract AvatarShop is Ownable, ReentrancyGuard {
     /// @notice Buys any positive quantity. Purchases during an active window expire with that same window.
     function buyAvatars(uint256 quantity) external nonReentrant {
         if (!salesEnabled) revert SalesDisabled();
+        if (seasonManager.isGamePaused()) revert GamePaused();
         if (quantity == 0) revert InvalidQuantity();
         _syncWindow(msg.sender);
         uint256 total = quantity * avatarPrice;
@@ -87,10 +96,11 @@ contract AvatarShop is Ownable, ReentrancyGuard {
     /// @notice Consumes exactly one avatar and starts the six-hour timer on the first attack.
     function consumeAvatar(address player) external returns (uint64 windowStart) {
         if (msg.sender != combatEngine || combatEngine == address(0)) revert OnlyCombatEngine();
+        if (seasonManager.isGamePaused()) revert GamePaused();
         _syncWindow(player);
         if (windowStartedAt[player] == 0) {
-            windowStartedAt[player] = uint64(block.timestamp);
-            windowEndsAt[player] = uint64(block.timestamp + ATTACK_WINDOW);
+            windowStartedAt[player] = seasonManager.gameTimestamp();
+            windowEndsAt[player] = uint64(seasonManager.gameTimestamp() + ATTACK_WINDOW);
         }
         if (block.timestamp >= windowEndsAt[player]) revert NoAvatarsAvailable();
         if (availableAvatars[player] == 0) revert NoAvatarsAvailable();
@@ -101,13 +111,13 @@ contract AvatarShop is Ownable, ReentrancyGuard {
     }
 
     function remainingAvatars(address player) external view returns (uint256) {
-        if (windowEndsAt[player] != 0 && block.timestamp >= windowEndsAt[player]) return 0;
+        if (windowEndsAt[player] != 0 && seasonManager.gameTimestamp() >= windowEndsAt[player]) return 0;
         return availableAvatars[player];
     }
 
     function _syncWindow(address player) internal {
         uint64 endsAt = windowEndsAt[player];
-        if (endsAt == 0 || block.timestamp < endsAt) return;
+        if (endsAt == 0 || seasonManager.gameTimestamp() < endsAt) return;
         uint256 expired = availableAvatars[player];
         availableAvatars[player] = 0;
         delete windowStartedAt[player];
