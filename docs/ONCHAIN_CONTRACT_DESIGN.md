@@ -115,7 +115,7 @@ La primera implementación está en `contracts/contracts/seasonal/RankingEngine.
 - La puntuación se actualiza en O(log N), con índice por wallet para impedir duplicados.
 - El máximo de parcelas es 18.000. No se debe inferir de ello un máximo de wallets participantes: un atacante puede participar con avatares sin poseer parcelas. La elegibilidad para ranking/premios es independiente del saldo total que determina fuerza de combate.
 - En el cierre, las actualizaciones posteriores se ignoran. Cualquier cuenta puede ejecutar `finalize()` después de `endTime`.
-- Se extraen hasta `maxWinners` (máximo 20) en O(20 log N), sin recorrer las 18.000 parcelas.
+- Se extraen hasta `maxWinners` (máximo 30 posiciones) en O(30 log N), sin recorrer las 18.000 parcelas.
 - Para puntuaciones iguales, el prototipo usa dirección ascendente como desempate técnico determinista. Esta regla no está aprobada para el reparto económico y debe confirmarse antes del lanzamiento.
 
 La implementación tiene pruebas escritas para actualizaciones, transferencias entrantes no elegibles, transferencias salientes que consumen elegibilidad y finalización. La suite completa aún debe ejecutarse en CI. No se aceptará una raíz Merkle calculada por backend como única prueba del ranking sin verificación y disputa on-chain.
@@ -218,7 +218,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 - Fuente VRF/aleatoriedad compatible y disponible en World Chain.
 - Fórmulas y ventanas de combate.
 - 
-- Confirmación del top 20, regla de desempate y límites de gas.
+- Validación del ranking de 30 puestos, implementación de la regla de empates acordada y límites de gas.
 - Versión de Uniswap desplegada en World Chain y estrategia de liquidez.
 
 No desplegar ni aceptar WLD real hasta resolver parámetros críticos, completar pruebas y realizar revisión de seguridad.
@@ -240,9 +240,9 @@ Hay pruebas unitarias escritas para éxito, fallo, bloqueo contra transferencias
 
 ## 17. Estado de RankingEngine — primera implementación
 
-El heap indexado ya está implementado y conectado a los cambios de elegibilidad del SeasonToken. El observador se configura una sola vez antes del inicio de temporada. El contrato mantiene puntuaciones en O(log N), no impone un máximo de wallets derivado del inventario de parcelas y materializa hasta 20 ganadores tras el cierre. Los callbacks posteriores al cierre no modifican el ranking.
+El heap indexado ya está implementado y conectado a los cambios de elegibilidad del SeasonToken. El observador se configura una sola vez antes del inicio de temporada. El contrato mantiene puntuaciones en O(log N), no impone un máximo de wallets derivado del inventario de parcelas y está configurado para 30 posiciones; el tratamiento económico de empates debe integrarse con PrizeVault. Los callbacks posteriores al cierre no modifican el ranking.
 
-El desempate por dirección ascendente es provisional y no debe considerarse una decisión de premios aprobada. PrizeVault y la distribución efectiva de premios todavía no están implementados; faltan también pruebas de estrés y medición de gas.
+El orden por dirección ascendente es únicamente técnico. La regla de empates y la tabla proporcional de 30 puestos ya están acordadas funcionalmente, pero todavía no están implementadas en PrizeVault. Faltan pruebas de estrés y medición de gas.
 
 
 ## 18. Estado de PrizeVault — primera implementación
