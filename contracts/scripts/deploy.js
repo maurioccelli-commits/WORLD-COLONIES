@@ -113,6 +113,14 @@ async function main() {
   if (!ethers.isAddress(developmentTreasury) || !ethers.isAddress(creatorTreasury)) {
     throw new Error("Development and creator treasury addresses must be valid EVM addresses.");
   }
+  if (process.env.REQUIRE_ADMIN_SAFE_ADDRESS === "true") {
+    if (developmentTreasury.toLowerCase() !== adminSafeAddress.toLowerCase()) {
+      throw new Error("The 20% development/operations destination must be the configured 2-of-3 ADMIN_SAFE_ADDRESS.");
+    }
+    if (creatorTreasury.toLowerCase() === developmentTreasury.toLowerCase()) {
+      throw new Error("The 10% creator destination must remain separate from the 20% Safe operations treasury.");
+    }
+  }
 
   const price = ethers.parseUnits("1", 18);
   const productionRate = ethers.parseUnits("1", 18);
