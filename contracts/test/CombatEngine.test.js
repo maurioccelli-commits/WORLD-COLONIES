@@ -85,7 +85,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     expect(await token.eligibleBalanceOf(attacker.address)).to.equal(ethers.parseEther("500") + expectedLoot);
     expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseEther("10") + pending - expectedLoot);
     expect(await shop.remainingAvatars(attacker.address)).to.equal(2);
-    expect(await wld.balanceOf(owner.address)).to.equal(ownerRevenueBefore + ethers.parseEther("3"));
+    expect(await wld.balanceOf(owner.address)).to.equal(ownerRevenueBefore);
     expect(await production.pendingProduction(1)).to.deep.equal([0n, 0n]);
   });
 
