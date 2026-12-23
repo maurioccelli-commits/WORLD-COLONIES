@@ -77,7 +77,7 @@ Política simétrica y definitiva de elegibilidad y bloqueos:
 - Los gastos definitivos (mejoras, escudos y otros consumos) consumen primero tokens no elegibles disponibles y después tokens elegibles desbloqueados. Solo la parte elegible efectivamente gastada reduce el ranking.
 - Una transferencia ERC-20 ordinaria consume primero tokens no elegibles disponibles y después elegibles desbloqueados. El emisor pierde elegibilidad únicamente por la parte elegible transferida; el receptor recibe siempre tokens no elegibles.
 - Comprar tokens en DEX o recibir transferencias ordinarias nunca crea elegibilidad. La producción propia y el botín válido sí la crean/acreditan según las reglas del juego.
-- Un robo válido mueve exactamente la elegibilidad correspondiente desde el defensor al atacante. Los tokens robados son elegibles para el atacante; no se crea suministro ni elegibilidad neta.
+- Un robo válido reduce el derecho de producción pendiente de la parcela y emite/acredita únicamente esa misma cantidad al atacante como token elegible. El remanente sigue pendiente y puede ser atacado por otras wallets; cuando el propietario reclama o se liquida el cierre, recibe solo el remanente. La suma de botines y producción finalmente acreditada nunca puede superar la producción bruta acumulada.
 
 La regla es idéntica para atacantes y defensores: la procedencia de los tokens no altera la fuerza obtenida por una misma cantidad bloqueada. La prioridad de bloqueo de saldo no elegible es solo una regla contable uniforme para conservar disponibilidad elegible; no concede fuerza adicional ni puntos de ranking.
 
@@ -104,7 +104,7 @@ El motor activo es determinista e inmediato; no solicita aleatoriedad ni espera 
 - No se exige que el atacante posea parcelas. Cada wallet puede atacar una misma parcela una vez por ventana; otros atacantes pueden hacerlo y cada combate se resuelve en orden on-chain.
 - La reserva ofensiva queda bloqueada durante seis horas desde el primer ataque. La reserva ofensiva no tiene un tope global fijo; está limitada por el saldo libre asignado. Para cada ataque, la fuerza base utiliza la misma escala por nivel que la defensa: 10/20/40/80/160 tokens para 100% en niveles 1 a 5. La cantidad comprometida se libera tras el ataque y no se consume.
 - La defensa se bloquea por parcela durante seis horas y se calcula por nivel: 10/20/40/80/160 tokens para 100% de fuerza base en niveles 1 a 5.
-- Empate favorece al defensor. El botín es `R = P × 0.50 × (FA − FD) / FA`, solo cuando `FA > FD`; se transfiere desde la producción pendiente liquidada, sin crear suministro.
+- Empate favorece al defensor. El botín es `R = P × 0.50 × (FA − FD) / FA`, solo cuando `FA > FD`. ProductionEngine descuenta R de la producción pendiente acumulada y acredita R al atacante; el resto permanece pendiente para ataques posteriores o reclamo del propietario. Cada unidad de producción se liquida una sola vez.
 - Bloquear tokens no altera su elegibilidad. Gastos definitivos consumen primero saldo no elegible y luego elegible; transferencias normales no transmiten elegibilidad.
 
 Escudos y especialización defensiva están integrados en la rama. Antes de producción faltan auditoría, pruebas de estrés/gas y despliegue controlado en Sepolia.
@@ -162,9 +162,9 @@ Producción:
 Wallet propietaria permanente del LandNFT → ProductionEngine → SeasonToken → saldo elegible del jugador.
 
 Robo:
-CombatEngine → verifica ataque → descuenta botín de parcela → elegibilidad del defensor menos R → elegibilidad del atacante más R.
+CombatEngine → verifica ataque → ProductionEngine descuenta R del derecho pendiente → emite/acredita R al atacante como elegible → el remanente continúa pendiente.
 
-La contabilidad del botín debe escoger un modelo único: tokens custodiados en contrato o saldo interno respaldado por emisión/transferencia. No se pueden mezclar modelos sin reconciliación que impida duplicación.
+El modelo de botín es una liquidación parcial del derecho de producción: el atacante recibe tokens elegibles por R y el contador de botín acumulado reduce en R la futura liquidación de la parcela. Los reclamos, mejoras y cierre emiten únicamente el remanente.
 
 ## 4. Seguridad obligatoria
 
@@ -200,7 +200,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 2. MockWLD, LandNFT y LandSale con reparto 70/20/10.
 3. Tests de 18.000 IDs, compras, redondeos, inventario y separación de tesorerías.
 4. SeasonManager y SeasonToken con checkpoints, bloqueos neutrales y consumo no elegible primero.
-5. ProductionEngine sin liquidación por transferencias: las parcelas son soulbound e intransferibles.
+5. ProductionEngine sin liquidación por transferencias: las parcelas son soulbound e intransferibles. Los ataques solo liquidan parcialmente la producción pendiente; el remanente permanece atacable.
 6. RankingEngine y heap indexado; medición de gas a diferentes tamaños.
 7. CombatEngine determinista, AvatarShop y ShieldEngine después de validar precios, destinatarios y pruebas.
 8. PrizeVault implementado con depósitos por temporada, ranking autorizado y reclamos únicos; ejecutar pruebas económicas y aprobar reglas de empate/no reclamados.
@@ -216,7 +216,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 - Regla de empates y premios no reclamados.
 - La financiación de premios de temporadas futuras depende de que cada nueva temporada tenga RankingEngine y calendario de premios configurados antes de aceptar compras.
 - Tasas de producción y suministro de cada temporada.
-- Modelo contable del botín acumulado.
+- Pruebas de estrés y gas del modelo de producción pendiente parcialmente robable.
 - Pruebas de combate determinista, avatares, escudos y límites de gas.
 - Fórmulas y ventanas de combate.
 - 
