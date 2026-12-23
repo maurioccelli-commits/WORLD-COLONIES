@@ -75,14 +75,14 @@ contract SeasonToken is ERC20 {
         _;
     }
 
-    function setModule(address module, bool canMint, bool canMoveEligible)
+    function setModule(address module, bool canMint, bool canManageForce)
         external
         onlySeasonManager
     {
         if (module == address(0)) revert ZeroAddress();
         minters[module] = canMint;
-        combatControllers[module] = canMoveEligible;
-        emit ModuleConfigured(module, canMint, canMoveEligible);
+        forceControllers[module] = canManageForce;
+        emit ModuleConfigured(module, canMint, canManageForce);
     }
 
     function setBurner(address burner, bool enabled) external onlySeasonManager {
