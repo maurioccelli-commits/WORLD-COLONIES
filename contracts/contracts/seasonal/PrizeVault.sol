@@ -20,6 +20,9 @@ interface IPrizeRanking {
     function finalize() external;
     function winnerCount() external view returns (uint256);
     function winnerAt(uint256 rank) external view returns (address account, uint256 score);
+    function cutoffTieStartRank() external view returns (uint256);
+    function cutoffTieCount() external view returns (uint256);
+    function isCutoffTieMember(address account) external view returns (bool);
 }
 
 /// @notice Non-custodial-policy prize vault: deposits are season-tagged and only recorded winners can claim.
@@ -42,6 +45,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     mapping(uint256 => uint256) public claimedPrizeAmount;
     mapping(uint256 => bool) public expiredPrizesSwept;
     mapping(uint256 => mapping(address => uint256)) public prizeAmount;
+    mapping(uint256 => uint256) public cutoffTiePrizePerWinner;
     mapping(uint256 => mapping(address => bool)) public prizeClaimed;
     uint256 public totalAccounted;
 
@@ -172,16 +176,34 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
         uint256 pool = prizePool[seasonId];
         uint256 allocated;
+        uint256 cutoffStart = count == 0 ? 0 : ranking.cutoffTieStartRank();
         uint256 i;
-        while (i < count) {
-            (uint256 groupEnd, uint256 groupShareBps) = _findTiedGroup(seasonId, ranking, i, count);
+        while (i < cutoffStart) {
+            (uint256 groupEnd, uint256 groupShareBps) = _findTiedGroup(seasonId, ranking, i, cutoffStart);
             allocated += _allocateTiedGroup(seasonId, ranking, i, groupEnd, groupShareBps, pool);
             i = groupEnd;
         }
 
+        uint256 eligibleWinnerCount = cutoffStart;
+        if (count != 0) {
+            uint256 cutoffShareBps;
+            for (uint256 j = cutoffStart; j < count; ++j) {
+                cutoffShareBps += _prizeSchedule[seasonId][j];
+            }
+            uint256 tiedCount = ranking.cutoffTieCount();
+            uint256 amountPerTiedWinner = ((pool * cutoffShareBps) / BPS) / tiedCount;
+            cutoffTiePrizePerWinner[seasonId] = amountPerTiedWinner;
+            for (uint256 j = cutoffStart; j < count; ++j) {
+                (address winner,) = ranking.winnerAt(j);
+                prizeAmount[seasonId][winner] = amountPerTiedWinner;
+            }
+            allocated += amountPerTiedWinner * tiedCount;
+            eligibleWinnerCount += tiedCount;
+        }
+
         seasonFinalized[seasonId] = true;
         claimDeadline[seasonId] = uint64(block.timestamp + 30 days);
-        emit SeasonPrizesFinalized(seasonId, count, allocated);
+        emit SeasonPrizesFinalized(seasonId, eligibleWinnerCount, allocated);
     }
 
     function _findTiedGroup(
@@ -223,6 +245,12 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         if (block.timestamp > claimDeadline[seasonId]) revert ClaimPeriodExpired();
         if (prizeClaimed[seasonId][msg.sender]) revert AlreadyClaimed();
         uint256 amount = prizeAmount[seasonId][msg.sender];
+        if (amount == 0) {
+            address rankingAddress = rankingEngineOf[seasonId];
+            if (rankingAddress != address(0) && IPrizeRanking(rankingAddress).isCutoffTieMember(msg.sender)) {
+                amount = cutoffTiePrizePerWinner[seasonId];
+            }
+        }
         if (amount == 0) revert NoPrize();
 
         prizeClaimed[seasonId][msg.sender] = true;
