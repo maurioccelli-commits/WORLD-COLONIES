@@ -48,7 +48,9 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Conectar SeasonalLandSale con PrizeVault para registrar el 70% de cada compra en la temporada configurada.
 - [ ] Definir financiación de premios de temporadas posteriores y aprobar calendario definitivo de premios/desempates.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
-- [x] Aprobar fórmula de cálculo del botín y comparación directa de fuerza de ataque/defensa (documentada en SEASONAL_GAMEPLAY_SPEC.md).\n- [ ] Implementar y probar la escala aprobada de fuerza: 1 token = 1%, distribuida entre avatares atacantes y parcelas defensoras; eliminar la normalización ofensiva por parcelas y permitir atacar sin poseer parcelas. Resolver precisión y redondeo; timeout y alineación UTC de ventanas; tasa de producción, desempate del ranking y parámetros de premios.
+- [x] Aprobar fórmula de cálculo del botín y comparación directa de fuerza de ataque/defensa (documentada en SEASONAL_GAMEPLAY_SPEC.md).\n- [x] Añadir `CombatMath.forcePerUnit`: 1 token = 1% de fuerza, distribuida entre avatares atacantes o parcelas defensoras; conservar precisión de 18 decimales. Pruebas añadidas; CI pendiente.
+- [ ] Crear o definir la fuente on-chain que permita consultar la cantidad de avatares de combate por wallet. El repositorio todavía no contiene ese contrato/registro; no integrar fuerza ofensiva ni usar parcelas como sustituto.
+- [ ] Integrar la fuerza por avatar/parcela en CombatEngine, eliminar la normalización ofensiva por parcelas, permitir atacar sin poseer parcelas y conectar la fórmula aprobada de botín. Resolver precisión, redondeo, límite por objetivo y liquidación atómica.
 - [x] Verificar la suite unitaria inicial en CI.
 - [ ] Añadir fuzzing, invariantes, estrés con 18.000 wallets y medición de gas.
 
@@ -227,3 +229,13 @@ La regla funcional está documentada en `docs/SEASONAL_GAMEPLAY_SPEC.md`, `docs/
 - [ ] Retirar del flujo activo la probabilidad aleatoria y el parámetro fijo `stealBps`; la aleatoriedad no debe decidir el resultado económico de esta regla.
 
 **Estado importante:** CombatMath es por ahora una biblioteca matemática aislada. No está conectada al flujo de ataque y no debe describirse como combate implementado. La escala aprobada es 1 token asignado = 1 punto porcentual de fuerza, distribuida entre avatares atacantes y parcelas defensoras. Todos los tokens del saldo total cuentan para ataque y defensa, mientras que solo el saldo elegible cuenta para ranking y premios. El contrato todavía no refleja correctamente esta regla: actualmente normaliza también el ataque por parcelas y exige que el atacante posea una parcela. La integración y sus pruebas siguen pendientes; no desplegar como combate definitivo.
+
+
+## Escala de fuerza — helper matemático inicial
+
+- [x] Añadir `CombatMath.forcePerUnit(totalTokenBalance, unitCount)`, que distribuye el saldo total entre avatares atacantes o parcelas defensoras.
+- [x] Añadir pruebas: 1 token/1 unidad = 1%; 100 tokens/1 unidad = 100%; 100 tokens/2 unidades = 50%; 100 tokens/4 unidades = 25%; unidad cero rechazada.
+- [ ] Confirmar CI de los commits `c351d55e`, `b4f47fe1` y `aadc2664`.
+- [ ] Definir e implementar el registro on-chain de avatares y su consulta por wallet antes de conectar `forcePerUnit` al CombatEngine.
+
+**Límite actual:** la función es un helper matemático probado en aislamiento; no representa una integración de combate. El `CombatEngine` todavía utiliza la implementación provisional aleatoria y su requisito antiguo de parcela para el atacante. No desplegarlo como combate definitivo.
