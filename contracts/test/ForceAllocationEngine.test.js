@@ -195,6 +195,7 @@ describe("ForceAllocationEngine", function () {
     await token.connect(playerA).transfer(playerB.address, ethers.parseEther("20"));
 
     await allocation.connect(playerB).assignDefense(2, ethers.parseEther("20"));
+    const defenseOneEnd = await allocation.defenseLockUntil(2);
     expect(await token.lockedNonEligibleOf(playerB.address)).to.equal(ethers.parseEther("20"));
 
     const attackStart = defenseOneStart + 3600;
@@ -202,26 +203,28 @@ describe("ForceAllocationEngine", function () {
     await allocation.connect(playerB).assignAttack(ethers.parseEther("10"));
     await allocation.connect(combatOperator).beginAttack(playerB.address, 1, ethers.parseEther("10"));
     await allocation.connect(combatOperator).finishAttack(playerB.address, 1, ethers.parseEther("10"));
+    const attackEnd = await allocation.attackWindowEndsAt(playerB.address);
     expect(await token.lockedEligibleOf(playerB.address)).to.equal(ethers.parseEther("10"));
 
     const defenseTwoStart = attackStart + 3600;
     await moveTo(defenseTwoStart);
     await token.connect(playerA).transfer(playerB.address, ethers.parseEther("5"));
     await allocation.connect(playerB).assignDefense(3, ethers.parseEther("5"));
+    const defenseTwoEnd = await allocation.defenseLockUntil(3);
 
-    await moveTo(defenseOneStart + 6 * 3600);
+    await moveTo(Number(defenseOneEnd));
     await allocation.releaseExpiredDefense(2);
     expect(await token.lockedNonEligibleOf(playerB.address)).to.equal(ethers.parseEther("5"));
     expect(await token.lockedEligibleOf(playerB.address)).to.equal(ethers.parseEther("10"));
 
-    await moveTo(attackStart + 6 * 3600);
+    await moveTo(Number(attackEnd));
     await allocation.releaseExpiredAttack(playerB.address);
     expect(await allocation.attackAllocated(playerB.address)).to.equal(0);
     expect(await token.lockedNonEligibleOf(playerB.address)).to.equal(ethers.parseEther("5"));
     expect(await token.lockedEligibleOf(playerB.address)).to.equal(0);
     expect(await allocation.defenseAllocated(3)).to.equal(ethers.parseEther("5"));
 
-    await moveTo(defenseTwoStart + 6 * 3600);
+    await moveTo(Number(defenseTwoEnd));
     await allocation.releaseExpiredDefense(3);
     expect(await token.lockedNonEligibleOf(playerB.address)).to.equal(0);
     expect(await token.lockedEligibleOf(playerB.address)).to.equal(0);
