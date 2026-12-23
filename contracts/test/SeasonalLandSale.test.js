@@ -1,6 +1,12 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
+const APPROVED_TOP30_BPS = [
+  2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200,
+  150, 150, 150, 150, 150, 150, 150, 150, 150, 150,
+  50, 50, 50, 50, 50, 50, 50, 50, 50, 50
+];
+
 describe("Seasonal land sale", function () {
   async function deployFixture() {
     const [owner, buyer, development, creator, outsider] = await ethers.getSigners();
@@ -12,12 +18,12 @@ describe("Seasonal land sale", function () {
     await manager.createSeason("Season 1", "S1", now + 4 * 24 * 60 * 60);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
-    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 1);
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 30);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
     const Vault = await ethers.getContractFactory("PrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await vault.setRankingEngine(1, await ranking.getAddress());
-    await vault.setPrizeSchedule(1, [10000]);
+    await vault.setPrizeSchedule(1, APPROVED_TOP30_BPS);
     const Closure = await ethers.getContractFactory("MockSeasonClosure");
     const closure = await Closure.deploy();
     await manager.setSeasonClosureModules(1, await closure.getAddress(), await closure.getAddress(), await closure.getAddress());
@@ -131,10 +137,10 @@ describe("Seasonal land sale", function () {
     const nextStart = (await manager.gameTimestamp()) + 6n * 24n * 60n * 60n + 3600n;
     await manager.createSeason("Season 2", "S2", nextStart);
     const Ranking = await ethers.getContractFactory("RankingEngine");
-    const ranking2 = await Ranking.deploy(await manager.getAddress(), 2, 1);
+    const ranking2 = await Ranking.deploy(await manager.getAddress(), 2, 30);
     await manager.setSeasonRankingEngine(2, await ranking2.getAddress());
     await vault.setRankingEngine(2, await ranking2.getAddress());
-    await vault.setPrizeSchedule(2, [10000]);
+    await vault.setPrizeSchedule(2, APPROVED_TOP30_BPS);
     await manager.setSeasonClosureModules(2, await closure.getAddress(), await closure.getAddress(), await vault.getAddress());
 
     await moveTo(Number((await manager.seasons(2)).startTime) - 3 * 24 * 60 * 60);
