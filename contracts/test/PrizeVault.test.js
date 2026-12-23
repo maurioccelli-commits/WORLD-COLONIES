@@ -74,8 +74,8 @@ describe("PrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
   });
 
-  it("starts the 30-day prize claim deadline at real season close, not delayed finalization", async function () {
-    const { manager, vault, production, start } = await fixture();
+  it("finalizes production, ranking and prizes during a post-season pause while the 30-day claim clock keeps running", async function () {
+    const { playerB, manager, vault, production, start, wld } = await fixture();
     const season = await manager.seasons(1);
     const realEnd = Number(season.endTime);
     await moveTo(realEnd + 24 * 3600);
@@ -84,11 +84,15 @@ describe("PrizeVault", function () {
 
     const pausedBlock = await ethers.provider.getBlock("latest");
     await moveTo(pausedBlock.timestamp + 5 * 24 * 3600);
-    await manager.resumeGame("maintenance complete");
-
     await production.finalizeProduction([1, 2, 3]);
     await vault.finalizeSeason(1);
+    await manager.verifySeasonClose(1);
+
+    expect(await manager.gamePaused()).to.equal(true);
+    expect(await manager.seasonCloseVerified(1)).to.equal(true);
     expect(await vault.claimDeadline(1)).to.equal(realEnd + 30 * 24 * 3600);
+    await vault.connect(playerB).claimPrize(1);
+    expect(await wld.balanceOf(playerB.address)).to.be.greaterThan(0);
   });
 
   it("averages prize positions among tied players", async function () {
