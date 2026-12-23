@@ -184,7 +184,7 @@ El combate no usa aleatoriedad ni probabilidad. Ataque y defensa utilizan la mis
 
 El atacante gana solo si `FA > FD`; el empate favorece al defensor. El botín es `R = P × 0.50 × (FA − FD) / FA`. `P` es la producción pendiente exacta al resolver el ataque. La transferencia de elegibilidad es atómica, descuenta al defensor y acredita al atacante sin crear suministro.
 
-## 12. Pendientes antes de completar, auditar y desplegar
+## 12. Pendientes antes de auditar y desplegar
 
 - Configuración operativa del precio fijo aprobado de 1 WLD por parcela y parámetros de inventario.
 
