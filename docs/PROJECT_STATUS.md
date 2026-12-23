@@ -14,7 +14,7 @@
 - Reserva ofensiva por wallet y defensa por parcela. Las cantidades bloqueadas no se queman ni reducen elegibilidad; ataque y defensa usan la misma escala de fuerza por nivel. El compromiso de un ataque se libera al resolverse y la reserva completa permanece bloqueada hasta el vencimiento.
 - Tokens comprados y elegibles tienen igual valor de fuerza. La elegibilidad proviene de producción y robos exitosos; compras/transferencias normales no la crean.
 - Reclamos de producción: una vez por hora por parcela. Liquidaciones de combate o mejoras no reinician el reloj de reclamo.
-- Botín: R = P × 0.50 × (FA − FD) / FA, solo si FA > FD; empate para defensor.
+- Botín: R = P × 0.50 × (FA − FD) / FA, solo si FA > FD; empate para defensor. Cada ataque descuenta solo R del derecho pendiente; el remanente sigue siendo atacable y se liquida al propietario al reclamar o cerrar.
 - Pausa de emergencia: congela calendario, producción, ventanas y cooldowns. El plazo de premios de 30 días sigue corriendo en tiempo real desde el cierre real de temporada.
 - Distribución de ventas de parcelas: 70% premios, 20% operación/desarrollo, 10% creador. Premio top 30.
 
@@ -23,10 +23,10 @@
 - SeasonManager: temporadas, fases 5/5/5, preventa, pausa global, reloj virtual y registro del timestamp real de cierre.
 - SeasonalLandNFT y SeasonalLandSale: parcelas soulbound y compra con WLD, ventana de venta y reparto 70/20/10.
 - SeasonToken: ERC-20 por temporada, saldo elegible, checkpoints, transferencias sin elegibilidad, bloqueo simétrico y consumo no elegible primero en gastos.
-- ProductionEngine: producción por segundo, niveles, especializaciones, fracciones, reclamo horario independiente y liquidación final por lotes. El comando finalize:season procesa los lotes, finaliza premios y verifica el cierre.
+- ProductionEngine: producción por segundo, niveles, especializaciones, fracciones, reclamo horario independiente, botín parcial acumulado por parcela y liquidación final por lotes. El comando finalize:season procesa los lotes, finaliza premios y verifica el cierre.
 - ForceAllocationEngine: reservas de ataque por wallet y defensa por parcela, locks de seis horas y fuerza bloqueada sin consumo.
 - AvatarShop: avatares comprados con WLD, un ataque por avatar y expiración de derechos no usados seis horas después del primer ataque.
-- CombatEngine: ataque determinista e inmediato, fórmula de botín y actualización de elegibilidad sin oráculo.
+- CombatEngine: ataque determinista e inmediato, fórmula de botín y liquidación parcial del derecho de producción; ataques sucesivos no pueden duplicar producción.
 - ShieldEngine, AttackBoostEngine y ObjectiveEngine: escudos, potenciadores y recompensas de objetivos.
 - RankingEngine y PrizeVault: heap de puntuación, liquidación final, distribución de premios y plazo real de reclamación.
 - Cliente web: conexión de wallet, consultas de temporada/parcelas, reclamos, mejoras, asignación de fuerza, compra de avatares, ataques inmediatos, escudos y objetivos.
