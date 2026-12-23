@@ -194,39 +194,6 @@ contract SeasonToken is ERC20 {
         );
     }
 
-    /// @notice Locks tokens for attack/defense force without consuming eligibility or changing ranking.
-    /// @dev Non-eligible tokens are reserved first; eligible tokens are reserved only when needed.
-    function lockBalance(address account, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (account == address(0)) revert ZeroAddress();
-        if (amount == 0) revert InvalidAmount();
-        uint256 balance = balanceOf(account);
-        uint256 eligible = eligibleBalanceOf[account];
-        uint256 nonEligibleAvailable = balance - eligible - lockedNonEligibleOf[account];
-        uint256 eligibleAvailable = eligible - lockedEligibleOf[account];
-        if (amount > nonEligibleAvailable + eligibleAvailable) revert InsufficientUnlockedBalance();
-        uint256 nonEligibleToLock = amount > nonEligibleAvailable ? nonEligibleAvailable : amount;
-        uint256 eligibleToLock = amount - nonEligibleToLock;
-        lockedNonEligibleOf[account] += nonEligibleToLock;
-        lockedEligibleOf[account] += eligibleToLock;
-        emit ForceTokensLocked(account, amount, nonEligibleToLock, eligibleToLock);
-    }
-
-    /// @notice Releases a previously locked force reserve without changing eligibility.
-    function unlockBalance(address account, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (account == address(0)) revert ZeroAddress();
-        if (amount == 0) revert InvalidAmount();
-        uint256 nonEligibleReleased = amount > lockedNonEligibleOf[account]
-            ? lockedNonEligibleOf[account]
-            : amount;
-        uint256 eligibleReleased = amount - nonEligibleReleased;
-        if (eligibleReleased > lockedEligibleOf[account]) revert InsufficientUnlockedBalance();
-        lockedNonEligibleOf[account] -= nonEligibleReleased;
-        lockedEligibleOf[account] -= eligibleReleased;
-        emit ForceTokensUnlocked(account, amount, nonEligibleReleased, eligibleReleased);
-    }
-
     /// @notice Returns the last eligible balance checkpoint strictly before timestamp_.
     function eligibleBalanceAtTime(address account, uint256 timestamp_)
         external
