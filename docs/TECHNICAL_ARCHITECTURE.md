@@ -60,13 +60,13 @@ Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldo
 - La defensa deriva del saldo elegible del defensor y se divide equitativamente entre sus parcelas.
 - El ataque exitoso roba una fracción de los tokens acumulados de la parcela objetivo, usando la fuerza ofensiva acordada; un fallo roba cero.
 - Cinco intentos por jugador en cada período de seis horas; fallos consumen intento y los no utilizados no se acumulan.
-- El contador se mide por tiempo de bloque. La alineación de ventanas (global UTC o período móvil) debe decidirse antes de desplegar.
-- La primera versión de CombatEngine usa solicitudes asíncronas a un proveedor de aleatoriedad inyectable. La producción pendiente se liquida y bloquea mientras se espera; el bloqueo impide transferir esos tokens sin alterar la elegibilidad histórica. En éxito se mueve la parte configurada; en fallo/timeout se libera todo. Un callback posterior al cierre no cambia el ranking.
-- La implementación actual incluye una fórmula parametrizada provisional: probabilidad proporcional a holding elegible del atacante frente a holding elegible medio por parcela del defensor, limitada por mínimos/máximos configurados. No está aprobada como regla económica definitiva.
-- Se requiere aleatoriedad verificable y resistente a manipulación. La interfaz de proveedor y el mock local están implementados; la página oficial de Chainlink VRF v2.5 consultada el 22-12-2026 no lista World Chain. El mock no es válido para producción. No usar únicamente timestamp, prevrandao aislado, blockhash predecible o valores elegidos por el atacante.
-- La fuerza ofensiva se distribuye entre los avatares de combate del atacante; la defensiva, entre las parcelas del defensor. El atacante no necesita poseer parcelas.
-- El repositorio aún no incluye un contrato de avatares ni una fuente on-chain para consultar su cantidad por wallet. La arquitectura debe incorporar esa fuente verificable antes de integrar el cálculo ofensivo; no se debe sustituir por la cantidad de parcelas ni por un valor administrativo arbitrario.
-- La primera implementación aleatoria y el reparto parametrizado son históricos/provisionales. La regla económica vigente compara directamente las fuerzas y usa la fórmula aprobada de botín; no requiere RNG para decidir el robo.
+- El contador usa ventanas alineadas a UTC de seis horas: cinco intentos por wallet y un ataque por objetivo por ventana. Los intentos válidos consumen intento aunque la fuerza no supere la defensa.
+- `CombatEngine` resuelve los ataques de forma síncrona y determinista; no utiliza proveedor RNG, callback, probabilidad ni tasa fija de robo.
+- La fuerza ofensiva usa el saldo total `balanceOf(attacker)` dividido por el número verificable de NFT soulbound de combate de esa wallet. La fuerza defensiva usa `balanceOf(defender)` dividido por sus parcelas soulbound. Los tokens comprados, ganados o recibidos cuentan para fuerza; la elegibilidad se conserva separada para ranking/premios.
+- El atacante necesita al menos un avatar, pero no necesita poseer parcelas. `CombatAvatarNFT.avatarCountOf(wallet)` es la fuente on-chain del divisor ofensivo.
+- Antes de liquidar, el motor toma la instantánea de ambas fuerzas y consulta la producción disponible del objetivo. La producción pendiente se liquida al defensor y se aplica `R = P × 0.50 × ((F_A − F_D) / F_A)` solo si `F_A > F_D`; de lo contrario el botín es cero.
+- La liquidación bloquea la elegibilidad recién acreditada, mueve exactamente el botín al atacante y libera el remanente al defensor dentro de la misma transacción. No hay mint adicional ni duplicación de elegibilidad.
+- Los contratos `CombatAvatarNFT`, `CombatAvatarSale` y el `CombatEngine` determinista ya compilan y tienen pruebas unitarias en CI. Deben completarse pruebas de estrés, revisión de seguridad y auditoría antes de despliegue.
 - Deben evaluarse ataques coordinados, autocombate entre wallets relacionadas, ataques a una misma acumulación y transacciones concurrentes.
 
 ## Snapshot y ranking de temporada
