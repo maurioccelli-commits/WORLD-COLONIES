@@ -41,6 +41,9 @@ async function main() {
   }
 
   const manager = await ethers.getContractAt("SeasonManager", managerAddress);
+  const configuredClock = await land.seasonClock();
+  if (configuredClock === ethers.ZeroAddress) await (await land.setSeasonClock(managerAddress)).wait();
+  else if (configuredClock.toLowerCase() !== managerAddress.toLowerCase()) throw new Error("LAND_NFT is linked to a different season clock.");
   const vault = await ethers.getContractAt("PrizeVault", vaultAddress);
   const managerOwner = await manager.owner();
   const vaultOwner = await vault.owner();
