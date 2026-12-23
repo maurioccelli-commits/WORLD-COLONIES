@@ -192,7 +192,7 @@ La producción objetivo se liquida y bloquea antes de solicitar aleatoriedad. El
 - Verificación de la política de procedencia ya definida: consumo elegible primero en transferencias/salidas ordinarias y transferencia de elegibilidad únicamente en robos exitosos autorizados.
 - Política de recuperación ante pérdida o compromiso de wallet propietaria de parcelas soulbound.
 - Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad. La intransferibilidad evita consolidar parcelas entre wallets después de comprarlas, pero no elimina por sí sola el uso de múltiples wallets controladas por una misma persona.
-- Confirmación contractual del reparto de ventas (70% premios / 20% desarrollo y operación / 10% creador), de las posiciones premiadas y tabla de premios (propuesta top 20), desempates y reclamo de premios.
+- Implementación y validación contractual del reparto de ventas (70% premios / 20% desarrollo y operación / 10% creador), tabla aprobada top 30, desempates y plazo de reclamo de 30 días.
 - Arquitectura del snapshot final y cierre atómico de la temporada, incluyendo checkpoints de balances elegibles y tratamiento de producción pendiente al timestamp de cierre.
 - Anclaje temporal de las ventanas de seis horas de ataques.
 - Auditoría y simulaciones económicas antes de mainnet.
