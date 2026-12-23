@@ -33,7 +33,7 @@ DEPLOYER_PRIVATE_KEY=0x...
 WORLDCHAIN_SEPOLIA_RPC_URL=https://...
 DEVELOPMENT_TREASURY_ADDRESS=0x...
 CREATOR_TREASURY_ADDRESS=0x...
-LAND_PRICE_WLD=10
+LAND_PRICE_WLD=1
 TOKENS_PER_LAND_PER_HOUR=10
 SEASON_START_DELAY_SECONDS=86400
 MAX_WINNERS=30
@@ -102,6 +102,7 @@ El script bloquea intencionalmente chain ID 480. No retirar ese bloqueo hasta qu
 
 - La implementación esté completa.
 - La tabla proporcional de 30 puestos y la regla de empates estén implementadas exactamente y verificadas.
+- La finalización del ranking y el reparto de premios por lotes estén probados con grupos de empate arbitrariamente grandes.
 - La suite completa y pruebas de estrés/gas estén en verde.
 - Los contratos se desplieguen primero en Sepolia y se validen desde varias wallets.
 - Exista revisión independiente/auditoría y autorización explícita del propietario del proyecto.
@@ -111,9 +112,11 @@ No se solicita ni se necesita compartir una clave privada con ChatGPT.
 
 ## Hosting del cliente web
 
-El repositorio incluye un `render.yaml` que define un Static Site llamado `world-colonies-web`, publica la carpeta `web` y despliega solo cuando pasan los checks de CI. No requiere servidor, base de datos ni secretos.
+El cliente web estático ya está publicado en Render:
 
-El Blueprint está preparado en Git, pero todavía no se ha creado ni aplicado en una cuenta Render. Para activarlo, conectar el repositorio en Render, revisar el plan del Blueprint y aprobarlo explícitamente desde el Dashboard. No se ha creado infraestructura ni iniciado un despliegue de hosting.
+https://world-colonies-visual-preview.onrender.com/
+
+Servicio: world-colonies-visual-preview; carpeta publicada: web/. No requiere servidor, base de datos ni secretos. Render publica los commits de la rama main. Esta publicación solo actualiza el sitio estático; no despliega contratos, no activa ventas y no mueve WLD. El ranking y el feed públicos necesitan direcciones de contratos y RPC configuradas para mostrar datos reales; mientras no existan, la página es una vista previa visual.
 
 
 ## Crear y configurar temporadas siguientes
@@ -142,3 +145,16 @@ npm run create:season
 El script exige que la wallet firmante sea owner tanto de SeasonManager como de PrizeVault. Crea el SeasonToken nuevo mediante SeasonManager, despliega RankingEngine y ProductionEngine, configura sus permisos y registra el calendario de premios en PrizeVault. Calcula el inicio para evitar solapamientos y programa la siguiente temporada después de la anterior.
 
 No despliega CombatEngine en temporadas posteriores; la integración de combate para cada temporada debe configurarse y verificarse como tarea separada. Después de la ejecución, agregar las direcciones nuevas bajo `seasonContracts[seasonId]` en `web/config.js`. No cambiar las direcciones globales del manager, venta, NFT ni PrizeVault.
+
+
+## Cierre de temporada y asignación de premios por lotes
+
+La finalización ya no depende de una única transacción que recorra a todos los participantes:
+
+1. Una vez alcanzado el fin inmutable de la temporada, llamar a PrizeVault.finalizeSeason(seasonId).
+2. Repetir la llamada mientras PrizeVault.seasonFinalized(seasonId) sea false. Cada llamada procesa un lote acotado; RankingEngine incluye a todos los empatados en el puesto de corte a través de varias llamadas, sin máximo artificial de wallets.
+3. Cuando RankingEngine.finalized(seasonId) sea true, PrizeVault continúa descubriendo los grupos de puntuación y asignando los importes individuales por lotes.
+4. Los reclamos permanecen bloqueados hasta que PrizeVault.seasonFinalized(seasonId) sea true. El evento SeasonFinalizationProgress permite observar el avance; SeasonPrizesFinalized confirma el cierre completo.
+5. La web ofrece el botón “Continuar cierre del ranking” o “Continuar reparto de premios” y avanza un lote por transacción. No se debe presentar una finalización parcial como ranking final.
+
+La llamada alternativa processSeasonFinalization(seasonId, maxSteps) permite elegir un lote entre 1 y 100. No establece un máximo de wallets; solo limita el trabajo por transacción.
