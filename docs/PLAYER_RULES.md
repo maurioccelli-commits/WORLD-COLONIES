@@ -36,8 +36,8 @@ Por tanto, no es posible aumentar el ranking de una wallet reuniendo tokens gana
 - Cada jugador dispone de cinco intentos de ataque cada seis horas.
 - Los ataques fallidos consumen un intento; los intentos no utilizados no se acumulan.
 - No se puede atacar una parcela propia ni una parcela sin producción pendiente.
-- La fuerza ofensiva depende del saldo elegible del atacante.
-- La defensa se calcula automáticamente a partir del saldo elegible del defensor y se distribuye entre sus parcelas.
+- La fuerza ofensiva depende del saldo total de tokens del atacante, incluidos los comprados y los obtenidos jugando. Los tokens comprados cuentan para combate, pero no para ranking ni premios.
+- La defensa depende del saldo total de tokens del defensor, incluidos los comprados y los obtenidos jugando. La fórmula exacta de cálculo y distribución se publicará antes de habilitar el combate.
 - La producción objetivo queda bloqueada mientras se espera la resolución. Los tokens bloqueados no se pueden transferir.
 - Solo un resultado exitoso puede trasladar elegibilidad mediante robo. En un fallo o expiración, los tokens bloqueados se liberan sin robo.
 
