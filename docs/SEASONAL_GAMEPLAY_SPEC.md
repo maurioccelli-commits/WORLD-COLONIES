@@ -20,7 +20,16 @@ El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, prop
 - La fecha de inicio y el cierre quedan inmutables al crear la temporada; no se pueden extender ni acortar una vez creada. La siguiente temporada puede programarse de forma independiente y no debe solaparse con la anterior.
 - No se presupone paridad de precio entre el token de temporada y WLD.
 
-## 3. Parcelas
+## 3. Avatares de combate
+
+- Cada avatar es un NFT ERC-721 soulbound acuñado directamente a la wallet compradora.
+- No se puede transferir, vender, regalar, aprobar, delegar mediante operador, quemar ni reasignar, tampoco por administración.
+- Precio: 2,50 WLD por avatar; no existe límite de compra por wallet.
+- El pago de cada venta se distribuye 70% a premios, 20% a desarrollo/operación y 10% al creador, en una transacción atómica.
+- El atacante puede participar sin parcelas. La cantidad de avatares soulbound que posee la wallet se consulta on-chain y es el divisor de la fuerza ofensiva.
+- Especificación técnica: `docs/AVATAR_SYSTEM_SPEC.md`. El contrato NFT, la venta y la consulta on-chain siguen pendientes de implementación.
+
+## 4. Parcelas
 
 - El mundo contiene exactamente 18.000 identificadores de parcela como máximo.
 - Las parcelas se adquieren pagando WLD real.
