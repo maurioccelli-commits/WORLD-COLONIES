@@ -62,11 +62,11 @@ describe("AvatarShop", function () {
     await shop.connect(player).buyAvatars(4);
     await shop.connect(combat).consumeAvatar(player.address);
     const endsAt = await shop.windowEndsAt(player.address);
-    const gameBeforePause = await manager.gameTimestamp();
     await manager.pauseGame("test pause");
+    const gameAtPause = await manager.gameTimestamp();
     const block = await ethers.provider.getBlock("latest");
     await moveTo(block.timestamp + 2 * 60 * 60);
-    expect(await manager.gameTimestamp()).to.equal(gameBeforePause);
+    expect(await manager.gameTimestamp()).to.equal(gameAtPause);
     expect(await shop.remainingAvatars(player.address)).to.equal(3);
     await manager.resumeGame("test resume");
     expect(await shop.windowEndsAt(player.address)).to.equal(endsAt);
