@@ -123,8 +123,8 @@ describe("ForceAllocationEngine", function () {
     await expect(allocation.connect(combatOperator).finishAttack(playerA.address, 2, ethers.parseEther("5")))
       .to.be.revertedWithCustomError(allocation, "InvalidAttackCommitment");
     await allocation.connect(combatOperator).finishAttack(playerA.address, 2, ethers.parseEther("6"));
-    expect(await allocation.availableAttack(playerA.address)).to.equal(ethers.parseEther("8"));
-    expect(await allocation.attackCommitted(playerA.address)).to.equal(0);
+    expect(await allocation.availableAttack(playerA.address)).to.equal(ethers.parseEther("2"));
+    expect(await allocation.attackCommitted(playerA.address)).to.equal(ethers.parseEther("6"));
     expect(await allocation.landHasPendingAttack(2)).to.equal(false);
     expect(await allocation.pendingDefenseSnapshot(2)).to.equal(0);
   });
@@ -220,6 +220,7 @@ describe("ForceAllocationEngine", function () {
     await moveTo(Number(attackEnd));
     await allocation.releaseExpiredAttack(playerB.address);
     expect(await allocation.attackAllocated(playerB.address)).to.equal(0);
+    expect(await allocation.attackCommitted(playerB.address)).to.equal(0);
     expect(await token.lockedNonEligibleOf(playerB.address)).to.equal(ethers.parseEther("5"));
     expect(await token.lockedEligibleOf(playerB.address)).to.equal(0);
     expect(await allocation.defenseAllocated(3)).to.equal(ethers.parseEther("5"));
