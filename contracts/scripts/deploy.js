@@ -62,8 +62,11 @@ async function main() {
     mockWldAddress = wld;
   }
 
-  const developmentTreasury = process.env.DEVELOPMENT_TREASURY_ADDRESS || deployer.address;
+  const developmentTreasury = process.env.DEVELOPMENT_TREASURY_ADDRESS || adminSafeAddress || deployer.address;
   const creatorTreasury = process.env.CREATOR_TREASURY_ADDRESS || deployer.address;
+  if (process.env.REQUIRE_ADMIN_SAFE_ADDRESS === "true" && (!wldAddress || !process.env.CREATOR_TREASURY_ADDRESS)) {
+    throw new Error("Production-like Sepolia deployment requires WLD_TOKEN_ADDRESS and CREATOR_TREASURY_ADDRESS; the 20% development share defaults to ADMIN_SAFE_ADDRESS.");
+  }
   if (!ethers.isAddress(developmentTreasury) || !ethers.isAddress(creatorTreasury)) {
     throw new Error("Development and creator treasury addresses must be valid EVM addresses.");
   }
