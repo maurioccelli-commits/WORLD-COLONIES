@@ -2,7 +2,7 @@
 
 Isolated EVM chain for browser/mobile integration and automated gameplay tests.
 
-- Fixed Chain ID 31338; fake ETH gas, unrestricted Mock WLD and seasonal CLY.
+- Fixed Fixed Chain ID 31338; fake ETH gas, unrestricted Mock WLD and seasonal CLY.
 - Eight deterministic test bots. Bot 1 owns three parcels; the others own one.
 - Fake-token land and avatar sales start only on this private-purpose test chain.
 - Simulation advances one game hour every 30 seconds.
