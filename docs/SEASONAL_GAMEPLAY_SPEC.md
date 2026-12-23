@@ -57,7 +57,7 @@ Reglas acordadas:
 ## 5. Ataques
 
 - Un jugador puede atacar parcelas de otros jugadores.
-- Cada ataque tiene una fuerza calculada automáticamente a partir del holding elegible del token de la temporada.
+- Cada ataque tiene una fuerza calculada automáticamente a partir del saldo total de tokens de temporada del atacante (`balanceOf`), incluidos tokens comprados y obtenidos jugando.
 - Ejemplos de escala indicados en el diseño:
   - 100 tokens elegibles: 10% de fuerza.
   - 200 tokens elegibles: 20% de fuerza.
@@ -65,7 +65,7 @@ Reglas acordadas:
 - Si el ataque tiene éxito, el porcentaje de fuerza se aplica a los tokens acumulados y robables de la parcela objetivo. Ejemplo: 100 tokens acumulados y 20% de fuerza equivalen a robar 20 tokens.
 - Si el ataque fracasa, roba cero tokens.
 - La fuerza determina la cantidad robada en caso de éxito; no debe confundirse con la probabilidad de éxito.
-- La defensa del jugador atacado se calcula automáticamente a partir de su holding elegible y se distribuye equitativamente entre todas sus parcelas.
+- La defensa del jugador atacado se calcula automáticamente a partir de su saldo total de tokens de temporada (`balanceOf`), incluidos tokens comprados y obtenidos jugando, y se distribuye equitativamente entre todas sus parcelas.
 - La distribución de fuerza ofensiva y defensa es automática; los jugadores no asignan puntos manualmente.
 - Los ataques y robos deben liquidarse atómicamente on-chain para impedir doble gasto, carreras y doble contabilización.
 - El azar usado para resolver el éxito debe ser verificable y resistente a manipulación. No usar block.timestamp o variables controladas por el atacante como única fuente de aleatoriedad.
@@ -97,7 +97,7 @@ Esta regla es simétrica y evita que un jugador con muchas parcelas compare todo
 
 ### Parámetros de combate aún pendientes
 
-- Fórmula exacta que transforma holding elegible en fuerza y sus límites.
+- Fórmula exacta que transforma el saldo total de tokens en fuerza y sus límites.
 - Fórmula que compara ataque y defensa para determinar probabilidad de éxito.
 - Si hay protección temporal después de un ataque y cómo se evita el ataque repetido sobre la misma acumulación.
 - Si una parcela sin producción acumulada puede ser atacada (la regla funcional prevista es que no hay botín si no tiene saldo robable).
@@ -105,7 +105,7 @@ Esta regla es simétrica y evita que un jugador con muchas parcelas compare todo
 
 ## 6. Defensa automática
 
-- El holding elegible del defensor determina su capacidad defensiva total.
+- El saldo total de tokens del defensor determina su capacidad defensiva total.
 - Esa capacidad se divide automáticamente entre la totalidad de sus parcelas.
 - No existe asignación manual ni posibilidad de concentrar defensa en una parcela.
 - Debe definirse cómo se redondean fracciones y qué ocurre cuando el jugador compra o vende parcelas durante un período.
@@ -164,8 +164,8 @@ Este modelo es una propuesta de balance para probar con simulaciones; **no está
 
 ### Variables
 
-- `Ha`: holding elegible del atacante en su wallet al ejecutar el ataque.
-- `Hd`: holding elegible del defensor en su wallet al ejecutar el ataque.
+- `Ha`: saldo total de tokens del atacante en su wallet al ejecutar el ataque.
+- `Hd`: saldo total de tokens del defensor en su wallet al ejecutar el ataque.
 - `Nd`: cantidad de parcelas que posee el defensor.
 - `B`: tokens acumulados y robables en la parcela objetivo.
 
@@ -232,8 +232,8 @@ El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/rese
 4. Producción fija por parcela en cada temporada.
 5. Retiro de producción por acumulación horaria.
 6. Ataques para robar tokens acumulados de parcelas rivales.
-7. La fuerza ofensiva se calcula automáticamente a partir del holding elegible.
-8. La defensa se calcula automáticamente a partir del holding elegible del defensor y se reparte equitativamente entre sus parcelas.
+7. La fuerza ofensiva se calcula automáticamente a partir del saldo total de tokens, incluidos los comprados.
+8. La defensa se calcula automáticamente a partir del saldo total de tokens del defensor, incluidos los comprados, y se reparte equitativamente entre sus parcelas.
 9. Cinco ataques por jugador cada seis horas; fallos también consumen intento; no hay acumulación.
 10. Ranking mediante instantánea en el segundo exacto de finalización.
 11. Solo cuentan tokens ganados jugando y conservados en la wallet al snapshot; comprar en Uniswap no cuenta y vender tokens ganados reduce el saldo elegible.
