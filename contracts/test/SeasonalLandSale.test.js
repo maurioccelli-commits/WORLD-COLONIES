@@ -121,7 +121,7 @@ describe("Seasonal land sale", function () {
     const Sale = await ethers.getContractFactory("SeasonalLandSale");
     const sale = await Sale.deploy(owner.address, await wld.getAddress(), await land.getAddress(),
       await manager.getAddress(), await vault.getAddress(), development.address, creator.address,
-      ethers.parseUnits("10", 18));
+      ethers.parseUnits("1", 18));
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await land.setSale(await sale.getAddress());
     await sale.connect(owner).startSale();
