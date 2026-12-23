@@ -64,7 +64,7 @@ Cada token mantiene:
 - `eligibleBalanceOf(wallet)`;
 - checkpoints históricos de saldo elegible por timestamp;
 - controladores autorizados para producción y combate;
-- bloqueo temporal de saldo elegible reservado para ataques pendientes, sin alterar la puntuación histórica mientras se espera aleatoriedad;
+- bloqueo transaccional de la producción recién liquidada durante la liquidación síncrona del robo; el remanente se libera al defensor en la misma operación;
 - bloqueo de nuevas emisiones elegibles y movimientos de elegibilidad al cierre.
 
 La implementación inicial usa checkpoints ordenados por `block.timestamp` y una consulta `eligibleBalanceAtTime(wallet, endTime)` que devuelve el último saldo cuyo timestamp sea estrictamente anterior al cierre. Así, una finalización ejecutada después puede consultar el saldo lógico al cierre aunque existan transferencias comerciales posteriores. Las transferencias ERC-20 normales siguen permitidas tras el cierre, pero no pueden alterar el checkpoint histórico anterior a `endTime`.
