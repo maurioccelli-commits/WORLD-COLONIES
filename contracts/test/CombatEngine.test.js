@@ -204,6 +204,41 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
       .to.be.revertedWithCustomError(shield, "ShieldCooldown");
   });
 
+  it("freezes avatar expiry while the global emergency pause is active", async function () {
+    const { attacker, manager, allocation, shop, combat, start } = await fixture();
+    const firstAttack = start + 5 * 24 * 60 * 60 + 3600;
+    await moveTo(firstAttack);
+    await allocation.connect(attacker).assignAttack(ethers.parseEther("500"));
+    await combat.connect(attacker).attack(1, ethers.parseEther("10"));
+    await manager.pauseGame("emergency");
+    const frozen = await manager.gameTimestamp();
+    const pausedBlock = await ethers.provider.getBlock("latest");
+
+    await moveTo(pausedBlock.timestamp + 8 * 60 * 60);
+    expect(await manager.gameTimestamp()).to.equal(frozen);
+    expect(await shop.remainingAvatars(attacker.address)).to.equal(2);
+
+    await manager.resumeGame("resolved");
+    await moveTo(pausedBlock.timestamp + 14 * 60 * 60 + 1);
+    expect(await shop.remainingAvatars(attacker.address)).to.equal(0);
+  });
+
+  it("freezes an active shield and its cooldown clock during the global pause", async function () {
+    const { defender, manager, shield, start } = await fixture();
+    const shieldStart = start + 5 * 24 * 60 * 60 + 3600;
+    await moveTo(shieldStart);
+    await shield.connect(defender).activateShield(1);
+    await manager.pauseGame("security review");
+    const pausedBlock = await ethers.provider.getBlock("latest");
+
+    await moveTo(pausedBlock.timestamp + 5 * 60 * 60);
+    expect(await shield.isShieldActive(1)).to.equal(true);
+
+    await manager.resumeGame("review complete");
+    await moveTo(pausedBlock.timestamp + 8 * 60 * 60 + 1);
+    expect(await shield.isShieldActive(1)).to.equal(false);
+  });
+
   it("expires every unused avatar six hours after the first attack", async function () {
     const { attacker, allocation, shop, combat, start } = await fixture();
     const firstAttack = start + 5 * 24 * 60 * 60 + 3600;
