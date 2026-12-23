@@ -65,9 +65,9 @@ async function main() {
   const tokenName = process.env.SEASON_TOKEN_NAME || ("WORLD COLONIES Season " + seasonId);
   const tokenSymbol = process.env.SEASON_TOKEN_SYMBOL || ("WC-S" + seasonId);
   const schedule = parsePrizeSchedule();
-  const maxWinners = Number(process.env.MAX_WINNERS || schedule.length);
-  if (!Number.isInteger(maxWinners) || maxWinners < 1 || maxWinners > schedule.length) {
-    throw new Error("MAX_WINNERS must be between 1 and the prize schedule length.");
+  const maxWinners = schedule.length;
+  if (maxWinners !== 30 || (process.env.MAX_WINNERS && Number(process.env.MAX_WINNERS) !== 30)) {
+    throw new Error("WORLD COLONIES uses the approved fixed top-30 prize ranking; MAX_WINNERS must be 30.");
   }
   const productionRate = ethers.parseUnits("1", 18);
 
