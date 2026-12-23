@@ -34,7 +34,10 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     address public combatEngine;
     mapping(address => uint256) public attackAllocated;
     mapping(address => uint256) public attackCommitted;
+    mapping(address => uint64) public attackWindowStartedAt;
+    mapping(address => uint64) public attackWindowEndsAt;
     mapping(uint256 => uint256) public defenseAllocated;
+    mapping(uint256 => uint64) public defenseLockUntil;
     mapping(uint256 => bool) public landHasPendingAttack;
     mapping(uint256 => uint256) public pendingDefenseSnapshot;
     mapping(uint256 => address) public pendingAttackerOf;
@@ -53,6 +56,8 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     error NoPendingAttack();
     error InvalidAttackCommitment();
     error CombatEngineAlreadyConfigured();
+    error AttackWindowActive();
+    error DefenseWindowActive();
 
     event AttackAllocationChanged(address indexed player, uint256 newAllocation);
     event DefenseAllocationChanged(address indexed player, uint256 indexed landId, uint256 newAllocation);
@@ -90,6 +95,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
 
     function assignAttack(uint256 amount) external nonReentrant {
         _requireSeasonActive();
+        _syncAttackWindow(msg.sender);
         if (amount == 0) revert InvalidAmount();
         seasonToken.lockBalance(msg.sender, amount);
         attackAllocated[msg.sender] += amount;
@@ -97,12 +103,19 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     }
 
     function withdrawAttack(uint256 amount) external nonReentrant {
-        if (amount == 0) revert InvalidAmount();
-        uint256 available = attackAllocated[msg.sender] - attackCommitted[msg.sender];
-        if (amount > available) revert InsufficientAttackReserve();
+        _syncAttackWindow(msg.sender);
+        if (attackWindowEndsAt[msg.sender] != 0 && block.timestamp < attackWindowEndsAt[msg.sender]) {
+            revert AttackWindowActive();
+        }
+        if (amount == 0 || amount > attackAllocated[msg.sender]) revert InsufficientAttackReserve();
         attackAllocated[msg.sender] -= amount;
         seasonToken.unlockBalance(msg.sender, amount);
         emit AttackAllocationChanged(msg.sender, attackAllocated[msg.sender]);
+    }
+
+    /// @notice Permissionlessly releases the attack reserve after its six-hour window.
+    function releaseExpiredAttack(address player) external nonReentrant {
+        _syncAttackWindow(player);
     }
 
     function assignDefense(uint256 landId, uint256 amount) external nonReentrant {
@@ -110,8 +123,10 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         if (landNFT.ownerOf(landId) != msg.sender) revert OnlyLandOwner();
         if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
         if (landHasPendingAttack[landId]) revert PendingAttack();
+        _syncDefense(landId);
         if (amount == 0) revert InvalidAmount();
         seasonToken.lockBalance(msg.sender, amount);
+        if (defenseLockUntil[landId] == 0) defenseLockUntil[landId] = uint64(block.timestamp + 6 hours);
         defenseAllocated[landId] += amount;
         emit DefenseAllocationChanged(msg.sender, landId, defenseAllocated[landId]);
     }
@@ -120,10 +135,20 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         if (landNFT.ownerOf(landId) != msg.sender) revert OnlyLandOwner();
         if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
         if (landHasPendingAttack[landId]) revert PendingAttack();
+        _syncDefense(landId);
+        if (defenseLockUntil[landId] != 0 && block.timestamp < defenseLockUntil[landId]) {
+            revert DefenseWindowActive();
+        }
         if (amount == 0 || amount > defenseAllocated[landId]) revert InvalidAmount();
         defenseAllocated[landId] -= amount;
         seasonToken.unlockBalance(msg.sender, amount);
+        if (defenseAllocated[landId] == 0) delete defenseLockUntil[landId];
         emit DefenseAllocationChanged(msg.sender, landId, defenseAllocated[landId]);
+    }
+
+    /// @notice Releases a parcel's defensive reserve after six hours.
+    function releaseExpiredDefense(uint256 landId) external nonReentrant {
+        _syncDefense(landId);
     }
 
     /// @notice Commits an attack reserve amount and freezes the target parcel's current defense allocation.
@@ -135,6 +160,13 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         if (msg.sender != combatEngine || combatEngine == address(0)) revert OnlyCombatEngine();
         if (!seasonManager.isCombatActive(seasonId)) revert CombatNotActive();
         if (attackTokens == 0) revert InvalidAmount();
+        _syncAttackWindow(attacker);
+        if (attackWindowStartedAt[attacker] == 0) {
+            attackWindowStartedAt[attacker] = uint64(block.timestamp);
+            attackWindowEndsAt[attacker] = uint64(block.timestamp + 6 hours);
+        }
+        if (block.timestamp >= attackWindowEndsAt[attacker]) revert AttackWindowActive();
+        _syncDefense(landId);
 
         defender = landNFT.ownerOf(landId);
         if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
@@ -170,7 +202,35 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     }
 
     function availableAttack(address player) external view returns (uint256) {
+        if (attackWindowEndsAt[player] != 0 && block.timestamp >= attackWindowEndsAt[player]) return 0;
         return attackAllocated[player] - attackCommitted[player];
+    }
+
+    function _syncAttackWindow(address player) internal {
+        uint64 endsAt = attackWindowEndsAt[player];
+        if (endsAt == 0 || block.timestamp < endsAt) return;
+        uint256 amount = attackAllocated[player];
+        if (amount != 0) {
+            attackAllocated[player] = 0;
+            attackCommitted[player] = 0;
+            seasonToken.unlockBalance(player, amount);
+            emit AttackAllocationChanged(player, 0);
+        }
+        delete attackWindowStartedAt[player];
+        delete attackWindowEndsAt[player];
+    }
+
+    function _syncDefense(uint256 landId) internal {
+        uint64 endsAt = defenseLockUntil[landId];
+        if (endsAt == 0 || block.timestamp < endsAt) return;
+        uint256 amount = defenseAllocated[landId];
+        if (amount != 0) {
+            address player = landNFT.ownerOf(landId);
+            defenseAllocated[landId] = 0;
+            seasonToken.unlockBalance(player, amount);
+            emit DefenseAllocationChanged(player, landId, 0);
+        }
+        delete defenseLockUntil[landId];
     }
 
     function _requireSeasonActive() internal view {
