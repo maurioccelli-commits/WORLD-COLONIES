@@ -123,28 +123,26 @@ La fuerza base se calcula con la misma escala para atacante y defensor, tomando 
 
 ## 6. Reglas de asignación y elegibilidad
 
-- Solo tokens elegibles pueden asignarse a ataque o defensa. Los tokens comprados o recibidos por transferencias normales no generan fuerza.
-- Asignar tokens no crea ni destruye elegibilidad: el saldo sigue contando para el ranking.
-- Los tokens asignados no pueden utilizarse dos veces ni quemarse para mejoras mientras estén bloqueados.
-- Retirar una asignación devuelve los tokens a la reserva libre del jugador, sin cambiar su elegibilidad.
-- Los tokens destinados a una mejora se queman y se descuentan del saldo elegible, por lo que reducen el ranking.
-- El diseño debe garantizar que la suma de tokens libres, asignados a ataque, asignados a defensa y bloqueados en combate nunca supere el saldo elegible real de la wallet.
+- Los tokens comprados y los elegibles tienen la misma fuerza para ataque y defensa. Comprar tokens no genera elegibilidad.
+- Ataque y defensa usan el mismo mecanismo de bloqueo: primero se bloquean tokens no elegibles disponibles y luego tokens elegibles desbloqueados.
+- El bloqueo no consume tokens ni modifica la elegibilidad. Los tokens bloqueados siguen contando para el ranking, pero no pueden transferirse ni gastarse hasta liberarse.
+- Una misma unidad no puede respaldar simultáneamente dos asignaciones o compromisos.
+- Las mejoras, escudos y otros gastos definitivos consumen primero saldo no elegible disponible y después saldo elegible desbloqueado. Solo la parte elegible efectivamente gastada reduce el ranking.
+- Las transferencias ERC-20 ordinarias siguen la misma prioridad: consumen primero saldo no elegible disponible y luego saldo elegible desbloqueado. El receptor recibe tokens no elegibles.
+- La única transferencia que acredita elegibilidad al receptor es un robo válido ejecutado por CombatEngine: descuenta exactamente la misma cantidad elegible al defensor y la acredita al atacante.
 - Al comenzar una nueva temporada, cada parcela vuelve a nivel 1 y las reservas de ataque/defensa comienzan en cero. No se trasladan tokens, niveles, asignaciones ni saldos elegibles desde temporadas anteriores.
 
 ## 7. Ranking y cierre de temporada
 
-- El ranking se determina mediante una **instantánea on-chain en el límite temporal de finalización** de la temporada (15 días / 360 horas después de su inicio).
+- El ranking se determina con el saldo elegible al timestamp exacto de cierre (15 días / 360 horas después del inicio).
 - La clasificación no se basa en el total de tokens ERC-20 de la wallet.
-- Solo cuenta el saldo elegible obtenido mediante producción propia y robos exitosos que permanezca en la wallet del jugador al instante de la instantánea.
-- Las compras en Uniswap no cuentan.
-- Las transferencias ERC-20 ordinarias no transmiten elegibilidad: el emisor pierde primero saldo elegible por el importe transferido y el receptor recibe tokens no elegibles.
-- Vender tokens ganados reduce el saldo elegible conservado y, por tanto, puede reducir la puntuación.
-- La única transferencia de elegibilidad permitida es la ejecutada internamente por el módulo autorizado de combate al liquidar un robo exitoso; el importe acreditado al atacante debe descontarse exactamente al defensor.
-- En el timestamp final se detienen la producción y los ataques, y se cierra la posibilidad de reclamar. La producción pendiente neta se liquida para cada propietario como parte del cierre; ninguna operación posterior puede modificar el estado competitivo de esa temporada.
-- El token debe incorporar checkpoints/snapshots de balances elegibles o un mecanismo equivalente que permita reconstruir el saldo de cada wallet en el bloque de cierre. Una transacción de finalización posterior no puede sustituir el estado del instante final por el estado más reciente.
-- El cierre puede ser ejecutado por cualquier cuenta después de alcanzado el timestamp, pero debe materializar exclusivamente el estado correspondiente al cierre. El diseño exacto de checkpoints y liquidación de producción pendiente debe definirse y probarse antes de implementar.
-- La instantánea debe ser auditable y reproducible a partir del estado y eventos on-chain.
-- En caso de empate, la regla de desempate debe publicarse antes del inicio de la temporada.
+- Solo cuentan producción propia y botines válidos que permanezcan elegibles en la wallet al instante de cierre.
+- La compra de tokens, los avatares y las transferencias ordinarias no generan elegibilidad.
+- Los gastos y transferencias ordinarias consumen primero tokens no elegibles disponibles y luego elegibles desbloqueados; la parte elegible gastada o transferida deja de puntuar.
+- En el timestamp final se detienen la producción y los ataques, y se cierran las reclamaciones. La producción pendiente neta se liquida por lotes para cada propietario.
+- El token mantiene checkpoints de saldos elegibles. El ranking no puede finalizar hasta que se hayan liquidado todas las parcelas acuñadas de esa temporada.
+- En caso de empate, se suman los premios de las posiciones ocupadas por el grupo y se dividen por igual; el siguiente jugador ocupa la posición posterior al grupo.
+- La instantánea y el cierre deben ser auditables y reproducibles a partir del estado y eventos on-chain.
 
 ## 8. Pozo de premios y distribución de ventas
 
