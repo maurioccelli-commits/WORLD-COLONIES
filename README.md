@@ -26,7 +26,7 @@ El feed del mundo publica únicamente eventos de combate confirmados. Identifica
 
 **Entorno aislado:** https://world-colonies-devnet.onrender.com/
 
-- Chain ID 31337, red EVM Hardhat; no es World Chain, Sepolia ni Mainnet.
+- Chain ID 31338, red EVM Hardhat; no es World Chain, Sepolia ni Mainnet.
 - WLD ficticio (Mock WLD / mWLD), CLY ficticio y ETH ficticio para gas.
 - Ocho jugadores bot con billeteras independientes, diez parcelas y avatares soulbound.
 - Simulación acelerada: una hora de juego cada 30 segundos; producción, ataques y robos son transacciones on-chain en la devnet.
