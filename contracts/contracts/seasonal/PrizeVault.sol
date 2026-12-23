@@ -122,7 +122,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function setPrizeSchedule(uint256 seasonId, uint16[] calldata sharesBps) external onlyOwner {
         _requireBeforeSeasonStart(seasonId);
         if (scheduleConfigured[seasonId]) revert ScheduleAlreadyConfigured();
-        if (sharesBps.length == 0 || sharesBps.length > MAX_POSITIONS) revert InvalidSchedule();
+        if (sharesBps.length != MAX_POSITIONS) revert InvalidSchedule();
         address rankingAddress = rankingEngineOf[seasonId];
         if (rankingAddress != address(0) && sharesBps.length < IPrizeRanking(rankingAddress).maxWinners()) {
             revert InvalidSchedule();
@@ -130,11 +130,11 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
         uint256 sum;
         for (uint256 i; i < sharesBps.length; ++i) {
-            if (sharesBps[i] == 0) revert InvalidSchedule();
+            if (sharesBps[i] != _approvedPrizeShareBps(i)) revert InvalidSchedule();
             sum += sharesBps[i];
             _prizeSchedule[seasonId].push(sharesBps[i]);
         }
-        if (sum > BPS) revert InvalidSchedule();
+        if (sum != BPS) revert InvalidSchedule();
 
         scheduleConfigured[seasonId] = true;
         emit PrizeScheduleConfigured(seasonId, sharesBps.length);
@@ -225,6 +225,22 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
     function prizeShareBps(uint256 seasonId, uint256 position) external view returns (uint16) {
         return _prizeSchedule[seasonId][position];
+    }
+
+    function _approvedPrizeShareBps(uint256 position) internal pure returns (uint16) {
+        if (position == 0) return 2000;
+        if (position == 1) return 1500;
+        if (position == 2) return 1000;
+        if (position == 3) return 800;
+        if (position == 4) return 700;
+        if (position == 5) return 600;
+        if (position == 6) return 500;
+        if (position == 7) return 400;
+        if (position == 8) return 300;
+        if (position == 9) return 200;
+        if (position < 20) return 150;
+        if (position < 30) return 50;
+        revert InvalidSchedule();
     }
 
     function _requireBeforeSeasonStart(uint256 seasonId) internal view {
