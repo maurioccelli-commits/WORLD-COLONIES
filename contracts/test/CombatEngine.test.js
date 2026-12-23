@@ -44,6 +44,9 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     const shield = await Shield.deploy(owner.address, await land.getAddress(), await manager.getAddress(), 1);
     await manager.setSeasonBurner(1, await shield.getAddress(), true);
 
+    const Boost = await ethers.getContractFactory("AttackBoostEngine");
+    const boost = await Boost.deploy(owner.address);
+
     const Combat = await ethers.getContractFactory("CombatEngine");
     const combat = await Combat.deploy(
       await land.getAddress(),
@@ -53,11 +56,13 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
       await allocation.getAddress(),
       await shop.getAddress(),
       await shield.getAddress(),
+      await boost.getAddress(),
       1
     );
     await manager.setSeasonModule(1, await combat.getAddress(), false, true);
     await allocation.setCombatEngine(await combat.getAddress());
     await shop.setCombatEngine(await combat.getAddress());
+    await boost.setCombatEngine(await combat.getAddress());
 
     // Owner is a test-only authorized minter to seed balances without changing production rules.
     await manager.setSeasonModule(1, owner.address, true, true);
@@ -69,7 +74,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     await wld.connect(attacker).approve(await shop.getAddress(), ethers.parseEther("10"));
     await shop.connect(attacker).buyAvatars(3);
 
-    return { owner, attacker, defender, outsider, land, manager, token, production, allocation, wld, shop, shield, combat, start };
+    return { owner, attacker, defender, outsider, land, manager, token, production, allocation, wld, shop, shield, boost, combat, start };
   }
 
   async function moveTo(timestamp) {
@@ -119,6 +124,24 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     const before = await token.eligibleBalanceOf(attacker.address);
     await combat.connect(attacker).attack(1, ethers.parseEther("500"));
     expect(await token.eligibleBalanceOf(attacker.address)).to.equal(before);
+  });
+
+  it("adds 25 percentage points for at most five attacks in a boosted window", async function () {
+    const { owner, attacker, defender, allocation, boost, combat, start } = await fixture();
+    await moveTo(start + 5 * 24 * 60 * 60 + 3600);
+    await allocation.connect(attacker).assignAttack(ethers.parseEther("500"));
+    await allocation.connect(defender).assignDefense(1, ethers.parseEther("10"));
+    await boost.connect(owner).grantBoosters(attacker.address, 1);
+
+    const tx = await combat.connect(attacker).attackWithBooster(1, ethers.parseEther("400"));
+    const receipt = await tx.wait();
+    const parsed = receipt.logs
+      .map(log => { try { return combat.interface.parseLog(log); } catch { return null; } })
+      .find(log => log && log.name === "AttackResolved");
+    expect(parsed.args.attackForceBps).to.equal(10_500);
+    expect(parsed.args.success).to.equal(true);
+    expect(await boost.boostedAttacksRemaining(attacker.address)).to.equal(4);
+    expect(await boost.chargesUsedOnCurrentItem(attacker.address)).to.equal(1);
   });
 
   it("rejects attacks against an active shield without consuming an avatar", async function () {
