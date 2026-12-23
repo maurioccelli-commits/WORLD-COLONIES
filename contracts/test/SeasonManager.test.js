@@ -230,7 +230,7 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(80);
   });
 
-  it("blocks production minting and combat eligibility movement after season end", async function () {
+  it("blocks production minting and force locks after season end", async function () {
     const { producer, combat, playerA, playerB, manager, token, start } = await deployFixture();
     await moveTo(start);
     await token.connect(producer).mintEligible(playerA.address, 100);
@@ -238,7 +238,7 @@ describe("SeasonManager and SeasonToken", function () {
     await moveTo(Number(season.endTime));
     await expect(token.connect(producer).mintEligible(playerA.address, 1))
       .to.be.revertedWithCustomError(token, "SeasonNotActive");
-    await expect(token.connect(combat).moveEligible(playerA.address, playerB.address, 1))
+    await expect(token.connect(combat).lockBalance(playerA.address, 1))
       .to.be.revertedWithCustomError(token, "SeasonNotActive");
   });
 });
