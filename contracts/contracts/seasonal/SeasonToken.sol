@@ -30,7 +30,6 @@ contract SeasonToken is ERC20 {
     mapping(address => uint256) public eligibleBalanceOf;
     mapping(address => uint256) public lockedEligibleOf;
     mapping(address => uint256) public lockedNonEligibleOf;
-    mapping(address => uint256) public finalizedProductionAdded;
 
     struct Checkpoint {
         uint64 timestamp;
@@ -137,9 +136,9 @@ contract SeasonToken is ERC20 {
         if (ISeasonClock(seasonManager).isGamePaused() && nowGame < endTime) revert GamePaused();
         _mintEligible(account, amount);
         if (nowGame >= endTime && rankingEngine != address(0)) {
-            finalizedProductionAdded[account] += amount;
-            uint256 closeBalance = _eligibleBalanceAtTime(account, endTime) + finalizedProductionAdded[account];
-            IRankingScoreSink(rankingEngine).updateScore(account, closeBalance);
+            // Post-close transfers do not change eligibleBalanceOf, so this is the
+            // immutable close snapshot plus all final production settled so far.
+            IRankingScoreSink(rankingEngine).updateScore(account, eligibleBalanceOf[account]);
         }
     }
 
