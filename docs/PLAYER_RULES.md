@@ -58,3 +58,18 @@ El ranking final se calcula con los saldos elegibles conservados al cierre de la
 ## 6. Transparencia de reglas
 
 Los contratos inteligentes son la fuente de verdad para titularidad, saldos, elegibilidad, producción, ataques, ranking y premios. Las reglas y parámetros aplicables a una temporada deben estar configurados antes de su inicio y no podrán modificarse durante ella.
+
+
+## 7. Cálculo del botín en los ataques
+
+El botín se calcula sobre la producción acumulada que todavía está disponible en la parcela en el momento del ataque, no sobre la producción original.
+
+`Botín = Producción disponible × 50% × ((Fuerza de ataque − Fuerza defensiva) / Fuerza de ataque)`
+
+- Solo hay botín si la fuerza de ataque es estrictamente superior a la fuerza defensiva.
+- Si el ataque iguala o no supera la defensa, el botín es cero.
+- El máximo posible es el 50% de la producción disponible.
+- Cuanto más ajustada sea la victoria, menor será el botín. Una ventaja mínima puede dar un botín muy pequeño.
+- Las fuerzas se comparan con precisión decimal, sin redondearlas previamente.
+- Cada atacante puede atacar el mismo objetivo una sola vez por período. No existe un tope acumulado global de robos por parcela.
+- El importe se descuenta al defensor y se acredita exactamente al atacante; no se crean tokens adicionales.
