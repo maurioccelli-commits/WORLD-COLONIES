@@ -32,7 +32,8 @@ async function main() {
       "Do not deploy or accept real WLD."
     );
   }
-  if (chainId !== 31338) throw new Error(`DEVNET SAFETY STOP: expected chainId 31338, got ${chainId}.`);
+  const expectedChainId = Number(process.env.WORLD_COLONIES_DEVNET_CHAIN_ID || 31338);
+  if (chainId !== expectedChainId) throw new Error(`DEVNET SAFETY STOP: expected chainId ${expectedChainId}, got ${chainId}.`);
 
   // Validate all local configuration before broadcasting any deployment transaction.
   const schedule = parsePrizeSchedule();
