@@ -159,3 +159,19 @@ Quedan pendientes: implementar la regla de empates ya acordada en la asignación
 ## Regla aprobada de cálculo de botín
 
 El resultado económico del ataque compara directamente fuerza ofensiva y defensiva. Sobre la producción disponible `P` en el instante del ataque, el botín es `R = P × 0.50 × ((F_A − F_D) / F_A)`, únicamente si `F_A > F_D`; en caso contrario `R = 0`. El máximo es 50%. Se conserva precisión decimal/punto fijo durante toda la comparación y el cálculo; solo al final se redondea hacia abajo a la unidad mínima del token. No existe un límite acumulado global por parcela: cada atacante puede atacar cada objetivo una vez por período, además del límite general de intentos. La transferencia de botín debe descontar y acreditar exactamente la misma cantidad. Esta regla prevalece sobre fórmulas provisionales de robo o probabilidad de éxito anteriores; consultar `SEASONAL_GAMEPLAY_SPEC.md`.
+
+
+## Actualización vigente — ranking y actividad LIVE (23-12-2026)
+
+La implementación actual difiere de las secciones históricas que describen ranking únicamente al cierre, combate con RNG o un proveedor asíncrono. Esas referencias son obsoletas.
+
+- RankingEngine mantiene el heap máximo indexado y expone topEntries(limit), una vista de solo lectura que obtiene las mejores entradas mediante una frontera de nodos del heap. Su coste depende de limit (máximo configurado de 30), no del número total de wallets. La lectura no modifica el heap ni finaliza la temporada.
+- El cliente web consulta topEntries(30) cada 15 segundos. El objetivo de frescura es un retraso inferior a aproximadamente un minuto, condicionado por disponibilidad RPC y confirmación de bloques.
+- CombatEngine es síncrono y determinista. Cada ataque válido emite AttackResolved con las direcciones de atacante/defensor, parcela, producción disponible, fuerzas y cantidad robada.
+- La pantalla del mundo consulta eventos AttackResolved confirmados. Presenta direcciones completas de billetera, no nombres de usuario. Si stolenAmount es mayor que cero muestra la cantidad exacta de CLY; si es cero muestra que el ataque falló.
+- El feed no representa solicitudes pendientes ni simula resultados. La fuente de verdad es el evento de la transacción confirmada.
+- La web es un sitio estático de vista previa en Render y no despliega contratos ni activa ventas.
+
+## Riesgo de escalabilidad pendiente antes de producción
+
+La consulta LIVE del top 30 ya es acotada, pero la finalización económica todavía no está paginada: RankingEngine.finalize() extrae a todos los empatados en el corte en una sola transacción y PrizeVault.finalizeSeason() procesa la asignación completa en otra sola transacción. Un empate de tamaño arbitrario puede exceder el gas disponible. Debe diseñarse e implementarse una finalización y asignación por lotes o reclamable por grupo, sin imponer un máximo artificial de wallets. Este bloqueo no afecta a la lectura LIVE, pero sí impide considerar listo para producción el cierre y pago del ranking.
