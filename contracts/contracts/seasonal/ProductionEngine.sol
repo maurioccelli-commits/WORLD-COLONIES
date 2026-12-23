@@ -221,7 +221,11 @@ contract ProductionEngine is ReentrancyGuard {
 
         // Settle the old production rate before selecting or applying the new level.
         (,, uint256 settledAmount) = _settleLand(landId);
-        if (settledAmount != 0) seasonToken.mintEligibleForProduction(msg.sender, settledAmount);
+        if (settledAmount != 0) {
+            seasonToken.mintEligibleForProduction(msg.sender, settledAmount);
+            // An upgrade settles production to the wallet, so it restarts that parcel's one-hour claim interval.
+            lastPlayerClaimAt[landId] = seasonManager.gameTimestamp();
+        }
 
         uint256 baseRate = tokensPerLandPerHour * (uint256(1) << (currentLevel - 1));
         uint256 cost = baseRate * UPGRADE_COST_HOURS;
