@@ -6,6 +6,10 @@ const accounts = process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVAT
 module.exports = {
   solidity: { version: "0.8.24", settings: { optimizer: { enabled: true, runs: 300 } } },
   networks: {
+    hardhat: {
+      chainId: 31338,
+      accounts: { mnemonic: "test test test test test test test test test test test junk", count: 20 }
+    },
     worldchain: {
       url: process.env.WORLDCHAIN_RPC_URL || "https://worldchain-mainnet.g.alchemy.com/public",
       chainId: 480,
