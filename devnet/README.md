@@ -1,0 +1,14 @@
+# WORLD COLONIES Online Devnet
+
+Isolated EVM chain for browser/mobile integration and automated gameplay tests.
+
+- Chain ID 31337; fake ETH gas, unrestricted Mock WLD and seasonal CLY.
+- Eight deterministic test bots. Bot 1 owns three parcels; the others own one.
+- Fake-token land and avatar sales start only on this private-purpose test chain.
+- Simulation advances one game hour every 30 seconds.
+- Structured JSON logs record deploys, transactions, receipts, gas, production, attacks and invariant checks.
+- HTTP: /healthz, /api/status, /config.js; POST / is JSON-RPC.
+
+All mnemonic keys and assets are public test credentials with no value. Never reuse them on any public network. This is not World Chain, Sepolia or Mainnet.
+
+Initial Render free deployment is ephemeral: a restart/redeploy resets chain state, contracts, bot wallets and activity. Logs stream to Render and the latest 500 entries are kept in memory. Persistent chain state and always-on uptime require paid compute and a persistent disk; this setup does not provision paid resources.
