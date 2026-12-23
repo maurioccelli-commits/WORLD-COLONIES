@@ -34,8 +34,8 @@ WORLDCHAIN_SEPOLIA_RPC_URL=https://...
 DEVELOPMENT_TREASURY_ADDRESS=0x...
 CREATOR_TREASURY_ADDRESS=0x...
 LAND_PRICE_WLD=10
-SEASON_START_DELAY_SECONDS=345600
-MAX_WINNERS=20
+SEASON_START_DELAY_SECONDS=522000
+MAX_WINNERS=30
 # Opcional: PRIZE_SCHEDULE_BPS=2500,1500,1000,800,700,600,500,400,300,200,150,150,150,150,150,150,150,150,150,150
 # Opcional: WLD_TOKEN_ADDRESS=0x... (si no se especifica, se despliega MockWLD)
 ```
@@ -63,7 +63,7 @@ El script:
 7. Autoriza la venta para registrar el 70% de cada compra en el pozo de la temporada correspondiente.
 8. Despliega ProductionEngine con tasa base de 1 token/hora y autoriza la quema de mejoras.
 9. Despliega ForceAllocationEngine y autoriza los locks de tokens elegibles.
-10. Deja la venta sin iniciar y no despliega CombatEngine.
+10. Despliega CombatEngine, AvatarShop, ShieldEngine, AttackBoostEngine y ObjectiveEngine; deja la venta y la venta de avatares deshabilitadas hasta configurar parámetros y validar.
 
 El script imprime todas las direcciones y parámetros. Guardar el resultado en el registro de despliegue del proyecto.
 
@@ -91,7 +91,7 @@ La activación requiere llamar a `SeasonalLandSale.startSale()` desde la cuenta 
 
 ## Combate, avatares y escudos
 
-`MockRandomnessProvider` y el adaptador Witnet son componentes heredados, no conectados al flujo activo de combate. El motor activo es determinista e inmediato.
+Los contratos y mocks de aleatoriedad fueron retirados de la rama activa. El motor de combate es determinista e inmediato.
 
 El combate no usa proveedor de aleatoriedad ni callbacks. Cada avatar concede un ataque inmediato; la ventana de seis horas comienza con el primer ataque y los avatares no utilizados expiran al vencer.
 
@@ -118,9 +118,25 @@ Ejecutar:
 npm run create:season
 ```
 
-El script exige que la wallet firmante sea owner de SeasonManager y PrizeVault. Crea el nuevo SeasonToken mediante SeasonManager, despliega RankingEngine, ProductionEngine y ForceAllocationEngine, configura permisos de producción/quema/locks y registra el calendario de premios en PrizeVault. La producción base queda fijada en 1 token/hora. Programa el inicio para evitar solapamientos productivos y preservar las 72 horas de preventa.
+El script solo puede ejecutarse después de que la temporada anterior esté cerrada y verificada on-chain. Exige que la wallet firmante sea owner de SeasonManager y PrizeVault. Crea el nuevo SeasonToken, despliega los módulos, configura permisos y calendario de premios, y registra ProductionEngine, RankingEngine y PrizeVault como módulos de verificación de cierre. Programa al menos tres días de preparación y después 72 horas de preventa.
 
-Despliega CombatEngine y AvatarShop, pero deja las ventas de avatares deshabilitadas si no se configuraron precio y destinatario. Después de la ejecución, agregar las direcciones nuevas bajo `seasonContracts[seasonId]` en `web/config.js`. Las direcciones globales del manager, venta, NFT y PrizeVault permanecen iguales.
+Despliega CombatEngine, AvatarShop, ShieldEngine, AttackBoostEngine y ObjectiveEngine. Las ventas de avatares permanecen deshabilitadas si no se configuraron precio y destinatario. Después de la ejecución, agregar las direcciones nuevas bajo seasonContracts[seasonId] en web/config.js. Las direcciones globales del manager, venta, NFT y PrizeVault permanecen iguales.
+
+## Cierre verificado de una temporada
+
+Después del fin de la temporada, cualquier operador puede liquidar la producción pendiente, finalizar el ranking, fijar los premios y marcar el cierre como verificado. La orden procesa las parcelas en lotes de hasta 50 y espera cada transacción:
+
+```dotenv
+SEASON_MANAGER_ADDRESS=0x...
+LAND_NFT_ADDRESS=0x...
+SEASON_ID=1
+```
+
+```bash
+npm run finalize:season
+```
+
+El script lee las direcciones de los módulos desde SeasonManager, liquida todas las parcelas que falten, ejecuta PrizeVault.finalizeSeason y llama verifySeasonClose. La próxima temporada no puede crearse ni abrir su preventa hasta que esta verificación on-chain haya concluido. El plazo de 30 días de premios se cuenta desde el cierre real, no desde la ejecución de este script.
 
 ## Hosting del cliente web
 
