@@ -52,7 +52,7 @@ La compra es atómica: cualquier fallo revierte pago, distribución y acuñació
 - **Duración productiva: 15 días exactos (360 horas)**, precedidos por una preventa de 72 horas. `saleOpenTime = startTime - 72 hours`; `endTime = startTime + 360 hours`. Preparación: 5 días con producción y reclamos, sin ataques. Conflicto: 5 días con producción, reclamos y ataques. Guerra Total: 5 días con producción y ataques, sin reclamos. Las compras cierran al comenzar Conflicto.
 - El inicio debe ser estrictamente posterior al momento de creación para permitir configurar módulos antes de abrir; la siguiente temporada no puede solaparse con la anterior.
 - Inicio y final quedan inmutables desde la creación. El administrador no puede extender, acortar ni reiniciar una temporada.
-- El estado activo se deriva del tiempo de bloque: `block.timestamp >= startTime && block.timestamp < endTime`.
+- El estado activo se deriva del reloj virtual de SeasonManager: `gameTimestamp() >= startTime && gameTimestamp() < endTime`. El reloj se congela durante pausas globales.
 - La finalización temporal es automática por regla, aunque la materialización del ranking pueda ejecutarse después.
 - Pausas de emergencia no cambian el final ni alteran snapshots.
 
@@ -81,7 +81,7 @@ Política simétrica y definitiva de elegibilidad y bloqueos:
 
 La regla es idéntica para atacantes y defensores: la procedencia de los tokens no altera la fuerza obtenida por una misma cantidad bloqueada. La prioridad de bloqueo de saldo no elegible es solo una regla contable uniforme para conservar disponibilidad elegible; no concede fuerza adicional ni puntos de ranking.
 
-Los checkpoints se escriben cada vez que cambia la elegibilidad. El coste de gas debe medirse. Las compras de DEX y transferencias normales no pueden llamar a funciones de acreditación.
+Los checkpoints se escriben cada vez que cambia la elegibilidad usando el reloj virtual de la temporada. El coste de gas debe medirse. Las compras de DEX y transferencias normales no pueden llamar a funciones de acreditación.
 
 ### 2.5 ProductionEngine
 
@@ -102,7 +102,7 @@ El motor activo es determinista e inmediato; no solicita aleatoriedad ni espera 
 - Cada avatar comprado con WLD representa un ataque, se consume al utilizarlo y no existe límite de compra.
 - La primera ofensiva inicia una ventana móvil de seis horas. Los avatares no utilizados expiran al terminar esa ventana; los adquiridos durante ella comparten el mismo vencimiento.
 - No se exige que el atacante posea parcelas. Cada wallet puede atacar una misma parcela una vez por ventana; otros atacantes pueden hacerlo y cada combate se resuelve en orden on-chain.
-- La reserva ofensiva queda bloqueada durante seis horas desde el primer ataque. El atacante reserva hasta 500 tokens por ventana. Para cada ataque, la fuerza base utiliza la misma escala por nivel que la defensa: 10/20/40/80/160 tokens para 100% en niveles 1 a 5. La cantidad comprometida se libera tras el ataque y no se consume.
+- La reserva ofensiva queda bloqueada durante seis horas desde el primer ataque. La reserva ofensiva no tiene un tope global fijo; está limitada por el saldo libre asignado. Para cada ataque, la fuerza base utiliza la misma escala por nivel que la defensa: 10/20/40/80/160 tokens para 100% en niveles 1 a 5. La cantidad comprometida se libera tras el ataque y no se consume.
 - La defensa se bloquea por parcela durante seis horas y se calcula por nivel: 10/20/40/80/160 tokens para 100% de fuerza base en niveles 1 a 5.
 - Empate favorece al defensor. El botín es `R = P × 0.50 × (FA − FD) / FA`, solo cuando `FA > FD`; se transfiere desde la producción pendiente liquidada, sin crear suministro.
 - Bloquear tokens no altera su elegibilidad. Gastos definitivos consumen primero saldo no elegible y luego elegible; transferencias normales no transmiten elegibilidad.
@@ -125,8 +125,8 @@ La implementación tiene pruebas escritas para actualizaciones, transferencias e
 
 Una blockchain EVM solo observa transacciones incluidas en bloques. No se puede garantizar que exista un bloque con timestamp exactamente igual al segundo civil configurado. La regla implementable será:
 
-- Operaciones competitivas válidas solo si block.timestamp < endTime.
-- En el primer bloque con block.timestamp >= endTime, todas las operaciones competitivas quedan bloqueadas.
+- Operaciones competitivas válidas solo si `gameTimestamp() < endTime` y el juego no está pausado.
+- Cuando `gameTimestamp() >= endTime`, todas las operaciones competitivas quedan bloqueadas.
 - El estado final es el último estado válido de los bloques cuyo timestamp sea anterior a endTime.
 - La finalización posterior usa checkpoints y heap congelados, nunca saldos actuales mutables.
 
@@ -143,7 +143,7 @@ La primera implementación existe en `contracts/contracts/seasonal/PrizeVault.so
 - Cada wallet ganadora puede reclamar una sola vez mediante SafeERC20 y ReentrancyGuard.
 - No existe función administrativa de retiro. Las posiciones vacantes y los importes no asignados permanecen en el contrato.
 
-El calendario se puede fijar por temporada, pero la tabla top 30, desempate y plazo de reclamo de 30 días están aprobados; falta implementar y probar todos los flujos. El prototipo del RankingEngine desempata por dirección ascendente; el reparto por empate no está implementado.
+La tabla top 30, el reparto de premios por posición, los empates que promedian las posiciones afectadas y el plazo de 30 días desde el cierre real están implementados en RankingEngine y PrizeVault. Deben mantenerse pruebas de regresión y validación de gas.
 
 ### 2.10 DevelopmentTreasury y CreatorTreasury
 
@@ -233,7 +233,7 @@ El flujo activo ya no depende de oráculos. Cada avatar comprado en WLD concede 
 
 ## 17. Estado de RankingEngine y liquidación final
 
-El heap indexado ya está implementado y conectado a los cambios de elegibilidad del SeasonToken. El observador se configura una sola vez antes del inicio de temporada. El contrato mantiene puntuaciones en O(log N), admite hasta 18.000 wallets y materializa hasta 20 ganadores tras el cierre. Los callbacks posteriores al cierre no modifican el ranking.
+El heap indexado ya está implementado y conectado a los cambios de elegibilidad del SeasonToken. El observador se configura una sola vez antes del inicio de temporada. El contrato mantiene puntuaciones en O(log N), admite hasta 18.000 wallets y materializa hasta 30 ganadores tras el cierre. Las actualizaciones posteriores al cierre no modifican el ranking.
 
 El desempate por dirección ascendente es provisional y no debe considerarse una decisión de premios aprobada. PrizeVault y la distribución efectiva de premios todavía no están implementados; faltan también pruebas de estrés y medición de gas.
 
@@ -253,4 +253,4 @@ La tabla porcentual definitiva, el desempate y los premios no reclamados siguen 
 
 ## Pausa global y reloj virtual
 
-SeasonManager mantiene `gamePaused`, `pausedAt` y `totalPausedSeconds`. `gameTimestamp()` resta el tiempo acumulado de pausa y se mantiene constante mientras la pausa está activa. Los contratos estacionales usan ese reloj para todos los temporizadores y las operaciones de juego consultan el estado de pausa. Los eventos `GamePaused` y `GameResumed` registran wallet administradora, timestamp real, timestamp virtual, duración y motivo. PrizeVault usa tiempo real solo para el plazo de reclamo de premios de 30 días.
+SeasonManager mantiene `gamePaused`, `pausedAt` y `totalPausedSeconds`. `gameTimestamp()` resta el tiempo acumulado de pausa y se mantiene constante mientras la pausa está activa. Los contratos estacionales usan ese reloj para todos los temporizadores y las operaciones de juego consultan el estado de pausa. Los eventos `GamePaused` y `GameResumed` registran wallet administradora, timestamp real, timestamp virtual, duración y motivo. PrizeVault usa tiempo real para el plazo de 30 días contado desde el cierre real de temporada, no desde la fecha en que se ejecute la liquidación final.
