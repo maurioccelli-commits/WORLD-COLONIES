@@ -99,7 +99,6 @@ contract ProductionEngine is ReentrancyGuard {
         uint256 burnedCost,
         uint256 productionSettled
     );
-    event ProductionSettledForCombat(address indexed landOwner, uint256 indexed landId, uint256 tokensMinted);
     event LandProductionFinalized(address indexed landOwner, uint256 indexed landId, uint256 tokensMinted);
     event ProductionClaimed(
         address indexed owner,
@@ -252,7 +251,7 @@ contract ProductionEngine is ReentrancyGuard {
         if (attacker == address(0) || amount == 0) revert InvalidCombatLoot();
         landOwner = landNFT.ownerOf(landId);
         _requireSeasonLand(landId);
-        (,, pendingBefore) = _pendingProduction(landId);
+        (, pendingBefore) = _pendingProduction(landId);
         if (amount > pendingBefore) revert InvalidCombatLoot();
         combatLootDeducted[landId] += amount;
         seasonToken.mintEligibleForProduction(attacker, amount);
