@@ -7,18 +7,28 @@ import "@openzeppelin/contracts/access/Ownable.sol";
 /// @notice Soulbound land ownership for the seasonal WORLD COLONIES game.
 contract SeasonalLandNFT is ERC721, Ownable {
     uint256 public constant MAX_LANDS = 18_000;
+    uint256 public constant SALE_LANDS = 16_500;
+    uint256 public constant REWARD_RESERVE = 1_500;
 
     address public sale;
+    address public rewardEngine;
     uint256 public totalMinted;
     mapping(uint256 => uint256) public totalMintedForSeason;
+    mapping(uint256 => uint256) public saleMintedForSeason;
+    mapping(uint256 => uint256) public rewardMintedForSeason;
     mapping(uint256 => uint64) public mintedAt;
     mapping(uint256 => uint256) public seasonOfLand;
     mapping(uint256 => uint256) public localLandId;
     mapping(address => uint256) public landCountOf;
     mapping(address => mapping(uint256 => uint256)) public landCountOfSeason;
+    mapping(address => mapping(uint256 => uint256)) public saleLandCountOfSeason;
+    mapping(address => mapping(uint256 => uint256)) public rewardLandCountOfSeason;
 
     error ZeroAddress();
     error SaleAlreadyConfigured();
+    error RewardEngineAlreadyConfigured();
+    error OnlyRewardEngine();
+    error RewardReserveSoldOut();
     error OnlySale();
     error SoldOut();
     error InvalidSeason();
@@ -27,6 +37,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     error SoulboundApprovalsDisabled();
 
     event SaleConfigured(address indexed saleAddress);
+    event RewardEngineConfigured(address indexed rewardEngine);
     event LandMinted(uint256 indexed landId, address indexed owner, uint256 indexed seasonId, uint64 mintedTimestamp);
 
     constructor(address initialOwner)
@@ -41,6 +52,13 @@ contract SeasonalLandNFT is ERC721, Ownable {
         if (sale_ == address(0)) revert ZeroAddress();
         sale = sale_;
         emit SaleConfigured(sale_);
+    }
+
+    function setRewardEngine(address engine) external onlyOwner {
+        if (rewardEngine != address(0)) revert RewardEngineAlreadyConfigured();
+        if (engine == address(0)) revert ZeroAddress();
+        rewardEngine = engine;
+        emit RewardEngineConfigured(engine);
     }
 
     function approve(address, uint256) public pure override {
@@ -76,9 +94,41 @@ contract SeasonalLandNFT is ERC721, Ownable {
         if (recipient == address(0)) revert ZeroAddress();
         if (seasonId == 0) revert InvalidSeason();
         uint256 mintedInSeason = totalMintedForSeason[seasonId];
-        if (mintedInSeason >= MAX_LANDS || landId != mintedInSeason + 1) revert SoldOut();
+        if (
+            mintedInSeason >= MAX_LANDS ||
+            saleMintedForSeason[seasonId] >= SALE_LANDS ||
+            landId != mintedInSeason + 1
+        ) revert SoldOut();
 
-        uint256 tokenId = tokenIdForSeason(seasonId, landId);
+        saleMintedForSeason[seasonId] += 1;
+        saleLandCountOfSeason[recipient][seasonId] += 1;
+        _mintLand(recipient, seasonId, landId);
+    }
+
+    /// @notice Mints one of the 1,500 reserved reward parcels without charging WLD.
+    function mintRewardTo(address recipient, uint256 seasonId)
+        external
+        returns (uint256 tokenId, uint256 landId)
+    {
+        if (msg.sender != rewardEngine || rewardEngine == address(0)) revert OnlyRewardEngine();
+        if (recipient == address(0)) revert ZeroAddress();
+        if (seasonId == 0) revert InvalidSeason();
+        if (
+            totalMintedForSeason[seasonId] >= MAX_LANDS ||
+            rewardMintedForSeason[seasonId] >= REWARD_RESERVE
+        ) revert RewardReserveSoldOut();
+
+        landId = totalMintedForSeason[seasonId] + 1;
+        rewardMintedForSeason[seasonId] += 1;
+        rewardLandCountOfSeason[recipient][seasonId] += 1;
+        tokenId = _mintLand(recipient, seasonId, landId);
+    }
+
+    function _mintLand(address recipient, uint256 seasonId, uint256 landId)
+        internal
+        returns (uint256 tokenId)
+    {
+        tokenId = tokenIdForSeason(seasonId, landId);
         totalMintedForSeason[seasonId] = landId;
         totalMinted += 1;
         mintedAt[tokenId] = uint64(block.timestamp);
