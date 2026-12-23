@@ -7,7 +7,7 @@ Isolated EVM chain for browser/mobile integration and automated gameplay tests.
 - Fake-token land and avatar sales start only on this private-purpose test chain.
 - Simulation advances one game hour every 30 seconds.
 - Structured JSON logs record deploys, transactions, receipts, gas, production, attacks and invariant checks.
-- HTTP: /healthz, /api/status, /config.js; POST / is JSON-RPC.
+- HTTP: /healthz, /api/status, /config.js; POST / is JSON-RPC. The public RPC accepts signed raw transactions, blocks unlocked-account signing and debug/time-control methods, and applies a per-IP request limit. Private test keys are redacted from application logs.
 
 All mnemonic keys and assets are public test credentials with no value. Never reuse them on any public network. This is not World Chain, Sepolia or Mainnet.
 
