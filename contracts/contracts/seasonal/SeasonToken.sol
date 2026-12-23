@@ -133,6 +133,7 @@ contract SeasonToken is ERC20 {
     /// @dev Only the authorized production module can call this. The module must cap accrual at endTime.
     function mintEligibleForProduction(address account, uint256 amount) external {
         if (!minters[msg.sender]) revert OnlyMinter();
+        if (ISeasonClock(seasonManager).isGamePaused()) revert GamePaused();
         (, uint64 startTime, uint64 endTime) = ISeasonClock(seasonManager).seasons(seasonId);
         uint64 nowGame = ISeasonClock(seasonManager).gameTimestamp();
         if (nowGame < startTime) revert SeasonNotStarted();
