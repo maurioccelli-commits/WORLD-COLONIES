@@ -170,8 +170,6 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         if (!ranking.finalized()) ranking.finalize();
 
         uint256 count = ranking.winnerCount();
-        if (count > _prizeSchedule[seasonId].length) revert TooManyWinners();
-
         uint256 pool = prizePool[seasonId];
         uint256 allocated;
         uint256 i;
