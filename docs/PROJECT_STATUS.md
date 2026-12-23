@@ -27,7 +27,7 @@
 - ForceAllocationEngine: reservas de ataque por wallet y defensa por parcela, locks de seis horas y compromiso acumulativo por ataque sin quemar tokens.
 - AvatarShop: avatares comprados con WLD, un ataque por avatar y expiración de derechos no usados seis horas después del primer ataque.
 - CombatEngine: ataque determinista e inmediato, fórmula de botín y liquidación parcial del derecho de producción; ataques sucesivos no pueden duplicar producción.
-- ShieldEngine, AttackBoostEngine y ObjectiveEngine: escudos, potenciadores y recompensas de objetivos.
+- ShieldEngine, AttackBoostEngine y ObjectiveEngine: escudos, potenciadores y recompensas de objetivos. SeasonEventRegistry: calendario, límites, metadatos, registro y toggle administrativo; deshabilitado por defecto y sin efectos sobre producción, combate, emisión, inventario o ranking.
 - RankingEngine y PrizeVault: heap de puntuación, liquidación final, distribución de premios y plazo real de reclamación.
 - Cliente web: conexión de wallet, consultas de temporada/parcelas, reclamos, mejoras, asignación de fuerza, compra de avatares, ataques inmediatos, escudos y objetivos. No muestra eventos.
 - SeasonEventRegistry: desplegado por temporada, apagado por defecto, sin eventos ni efectos de juego al lanzamiento.
@@ -36,7 +36,7 @@
 
 - GitHub Actions compiló y ejecutó correctamente 90 pruebas en el commit 96d7d6d (última revisión de código). Los cambios posteriores son documentales; cualquier cambio futuro de contratos o scripts debe volver a superar CI.
 - Faltan pruebas amplias de invariantes, fuzzing, concurrencia, gas y estrés hasta 18.000 parcelas; auditoría independiente y despliegue de prueba en Sepolia.
-- Precio comercial de avatar y destinatario de sus ingresos se configuran por variables de entorno; no se habilitan ventas de avatares si faltan.
+- Precio comercial de avatar y destinatario de sus ingresos se configuran por variables de entorno; no se habilitan ventas de avatares si faltan. Los eventos guardan solo configuración/registro; la aplicación futura de bonus y recompensas no está conectada al juego y los eventos permanecen deshabilitados.
 - El flujo de cierre/liquidación de hasta 18.000 parcelas requiere automatización operativa por lotes y medición de gas.
 - No crear pool Uniswap ni activar ventas antes de validar contratos, WLD, direcciones y parámetros de temporada.
 - No desplegar ni integrar PR #3 sin autorización expresa.
