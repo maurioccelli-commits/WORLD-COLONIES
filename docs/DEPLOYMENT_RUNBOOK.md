@@ -4,7 +4,7 @@
 
 Este procedimiento despliega el núcleo estacional en **World Chain Sepolia (chain ID 4801)**, incluido el combate determinista y AvatarShop. La venta de avatares queda deshabilitada salvo que se configuren `AVATAR_PRICE_WLD` y `AVATAR_REVENUE_RECIPIENT`. No activa automáticamente la venta de parcelas. Mainnet está bloqueado en el script.
 
-Ningún despliegue debe ejecutarse con WLD real hasta completar pruebas, parámetros económicos, aleatoriedad verificable, revisión independiente y auditoría.
+Ningún despliegue debe ejecutarse con WLD real hasta completar pruebas, parámetros económicos, pruebas completas, revisión independiente y auditoría.
 
 ## Requisitos
 
@@ -89,7 +89,7 @@ Antes de iniciar la venta:
 
 La activación requiere llamar a `SeasonalLandSale.startSale()` desde la cuenta owner. No se ejecuta automáticamente para evitar ventas accidentales.
 
-## Combate y aleatoriedad
+## Combate, avatares y escudos
 
 `MockRandomnessProvider` y el adaptador Witnet son componentes heredados, no conectados al flujo activo de combate. El motor activo es determinista e inmediato.
 
