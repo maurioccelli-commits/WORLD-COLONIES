@@ -36,10 +36,18 @@ La venta debe seguir el mismo reparto atómico aprobado para las parcelas: 70% a
 - El combate usa la cantidad de avatares realmente poseídos por la wallet atacante, no parcelas, datos de frontend/backend ni valores arbitrarios del administrador.
 - La venta ilimitada significa que no hay tope por wallet; el máximo de 18.000 corresponde exclusivamente a parcelas.
 
-## Pendiente antes de implementación
+## Estado de implementación
 
-- Revisar la versión de OpenZeppelin del repositorio y aplicar el bloqueo soulbound en todos los caminos ERC-721.
-- Implementar compra por cantidad con `quantity > 0`, sin límite artificial por wallet.
-- Seguir el patrón de `SeasonalLandSale` para asignar el 70% al PrizeVault de la temporada correspondiente.
-- Añadir pruebas para transferencias, aprobaciones, operadores, burn, contador, compras múltiples, reparto exacto, atomicidad y consulta por CombatEngine.
-- Integrar el recuento en CombatEngine y retirar el requisito actual de que el atacante posea parcelas. La implementación actual de combate sigue siendo provisional y no debe desplegarse como definitiva.
+- [x] `CombatAvatarNFT.sol` creado con OpenZeppelin 5.2.0, ERC-721 soulbound y acuñación exclusiva de la venta.
+- [x] Transferencias y quemado bloqueados mediante `_update`; `approve` y `setApprovalForAll` también revierten. No existe función de burn ni reasignación administrativa.
+- [x] `avatarCountOf(address)` y `totalMinted` reflejan la acuñación permanente; los IDs son secuenciales.
+- [x] `CombatAvatarSale.sol` creado con precio fijo de 2,50 WLD (18 decimales), compras por cantidad sin tope por wallet, reparto 70/20/10 y contabilidad del 70% en PrizeVault.
+- [x] Pruebas de venta, múltiples avatares, contador, transferencias, aprobaciones, autorización de acuñación y pausa añadidas.
+- [x] CI de Contracts y World Colonies contracts aprobadas para el commit `237803c3` (compilación y suite de pruebas correctas).
+
+## Pendiente
+
+- Integrar `avatarCountOf` en `CombatEngine`, permitir ataques sin parcelas y sustituir el combate provisional aleatorio por la fórmula determinista aprobada.
+- Añadir pruebas específicas de integración de `CombatEngine` con `CombatAvatarNFT`.
+- Revisar gas para compras de cantidades grandes; no introducir un límite por wallet, pero recordar que cada transacción está sujeta al límite de gas de la red.
+- No desplegar en mainnet ni aceptar WLD real hasta completar integración, pruebas de seguridad y auditoría.
