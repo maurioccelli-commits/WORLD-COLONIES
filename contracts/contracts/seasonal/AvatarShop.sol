@@ -78,7 +78,6 @@ contract AvatarShop is Ownable, ReentrancyGuard {
     }
 
     function setCombatEngine(address engine) external onlyOwner {
-        if (configurationLocked) revert ConfigurationLocked();
         if (combatEngine != address(0)) revert CombatEngineAlreadyConfigured();
         if (engine == address(0)) revert ZeroAddress();
         combatEngine = engine;
