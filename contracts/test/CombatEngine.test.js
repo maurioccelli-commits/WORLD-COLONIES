@@ -74,6 +74,8 @@ describe("CombatEngine deterministic avatar combat", function () {
     await production.connect(defender).claimProduction([4, 6, 8, 10, 12, 14]);
     await avatarMinter.mint(attacker.address, 1);
 
+    await combat.connect(attacker).assignAttack(ethers.parseUnits("60", 18));
+    await combat.connect(defender).setDefenseReserve(ethers.parseUnits("60", 18));
     const attackForce = ethers.parseUnits("60", 18) / 2n;
     const defenseForce = ethers.parseUnits("60", 18) / 7n;
     const expectedLoot = (rate * (attackForce - defenseForce)) / (attackForce * 2n);
@@ -95,6 +97,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
     await token.connect(attacker).transfer(outsider.address, rate);
+    await combat.connect(outsider).assignAttack(rate);
 
     expect(await token.balanceOf(attacker.address)).to.equal(0);
     expect(await token.eligibleBalanceOf(attacker.address)).to.equal(0);
@@ -122,6 +125,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     const { attacker, defender, token, production, combat, start, rate } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
+    await combat.connect(attacker).assignAttack(rate);
 
     const supplyBefore = await token.totalSupply();
     const attackerBalanceBefore = await token.balanceOf(attacker.address);
@@ -145,6 +149,7 @@ describe("CombatEngine deterministic avatar combat", function () {
   it("does not consume an attempt when the target has no settled production yet", async function () {
     const { attacker, combat, start } = await fixture();
     await moveTo(start + 30);
+    await combat.connect(attacker).assignAttack(ethers.parseUnits("1", 18));
 
     await expect(combat.connect(attacker).attack(2))
       .to.be.revertedWithCustomError(combat, "NoPendingProduction");
@@ -155,6 +160,8 @@ describe("CombatEngine deterministic avatar combat", function () {
     const { attacker, defender, token, production, combat, start, rate } = await fixture();
     await moveTo(start + 3600);
     await production.connect(defender).claimProduction([4, 6, 8, 10, 12, 14]);
+    await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
+    await combat.connect(defender).setDefenseReserve(ethers.parseUnits("60", 18));
 
     await expect(combat.connect(attacker).attack(2))
       .to.emit(combat, "AttackResolved")
@@ -167,6 +174,7 @@ describe("CombatEngine deterministic avatar combat", function () {
   it("limits each attacker to one attempt per target and five attempts per six-hour window", async function () {
     const { attacker, combat, start } = await fixture();
     await moveTo(start + 3600);
+    await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
 
     await combat.connect(attacker).attack(2);
     await expect(combat.connect(attacker).attack(2))
@@ -183,6 +191,7 @@ describe("CombatEngine deterministic avatar combat", function () {
   it("does not allow attacking one's own parcel", async function () {
     const { attacker, combat, start } = await fixture();
     await moveTo(start + 3600);
+    await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
     await expect(combat.connect(attacker).attack(1))
       .to.be.revertedWithCustomError(combat, "InvalidTarget");
   });
@@ -191,12 +200,14 @@ describe("CombatEngine deterministic avatar combat", function () {
     const { attacker, production, combat, start } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
+    await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
     const firstWindow = await combat.currentAttackWindow(attacker.address);
     await combat.connect(attacker).attack(2);
     const nextWindowStart = (Number(firstWindow) + 1) * 6 * 60 * 60;
     // Ensure at least one complete production hour has accrued since the previous settlement.
     await moveTo(Math.max(nextWindowStart + 1, start + 7200));
     expect(await combat.currentAttackWindow(attacker.address)).to.equal(firstWindow + 1n);
+    await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
     await combat.connect(attacker).attack(2);
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
   });
