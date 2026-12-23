@@ -27,6 +27,32 @@ describe("SeasonManager and SeasonToken", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
+  it("freezes ranking eligibility at season end while allowing final production settlement", async function () {
+    const { producer, playerA, playerB, manager, token, start } = await deployFixture();
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 30);
+    await manager.setSeasonRankingEngine(1, await ranking.getAddress());
+
+    await moveTo(start + 3600);
+    await token.connect(producer).mintEligible(playerA.address, ethers.parseEther("100"));
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(ethers.parseEther("100"));
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await token.connect(playerA).transfer(playerB.address, ethers.parseEther("50"));
+    expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseEther("50"));
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(ethers.parseEther("100"));
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(0);
+
+    await token.connect(producer).mintEligibleForProduction(playerA.address, ethers.parseEther("25"));
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(ethers.parseEther("125"));
+    await ranking.finalize();
+    const [winner, score] = await ranking.winnerAt(0);
+    expect(winner).to.equal(playerA.address);
+    expect(score).to.equal(ethers.parseEther("125"));
+    expect(await ranking.winnerCount()).to.equal(1);
+  });
+
   it("creates a unique token and fixes a 15-day season after a 3-day presale", async function () {
     const { manager, token, start } = await deployFixture();
     const season = await manager.seasons(1);
