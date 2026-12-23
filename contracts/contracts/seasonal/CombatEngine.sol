@@ -172,11 +172,11 @@ contract CombatEngine is ReentrancyGuard {
         if (settledOwner != defender || settledAmount != pendingAmount) revert NoPendingProduction();
 
         uint256 attackerParcels = landNFT.landCountOf(msg.sender);
-        uint256 attackerPowerPerParcel = seasonToken.eligibleBalanceOf(msg.sender) / attackerParcels;
+        uint256 attackerPowerPerParcel = Math.mulDiv(seasonToken.eligibleBalanceOf(msg.sender), 1e18, attackerParcels);
         if (attackerPowerPerParcel == 0) revert AttackerNeedsLand();
 
         uint256 defenderParcels = landNFT.landCountOf(defender);
-        uint256 defenderPowerPerParcel = seasonToken.eligibleBalanceOf(defender) / defenderParcels;
+        uint256 defenderPowerPerParcel = Math.mulDiv(seasonToken.eligibleBalanceOf(defender), 1e18, defenderParcels);
 
         // Symmetric comparison: both sides use eligible holdings normalized per owned parcel.
         // Market-bought/non-eligible tokens never affect either side's combat power.
