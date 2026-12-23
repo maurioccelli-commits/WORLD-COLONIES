@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 interface IObjectiveLandNFT {
     function saleLandCountOfSeason(address player, uint256 seasonId) external view returns (uint256);
+    function rewardReserveRemaining(uint256 seasonId) external view returns (uint256);
     function mintRewardTo(address recipient, uint256 seasonId) external returns (uint256 tokenId, uint256 landId);
 }
 
@@ -121,7 +122,7 @@ contract ObjectiveEngine is Ownable, ReentrancyGuard {
         if (objectiveId == 3) return successfulAttacks[player] >= 5;
         if (objectiveId == 4) return successfulDefenses[player] >= 5;
         if (objectiveId == 5) return landNFT.saleLandCountOfSeason(player, seasonId) >= 10;
-        if (objectiveId == 6) return highestLevelReached[player] >= 5;
+        if (objectiveId == 6) return highestLevelReached[player] >= 5 && landNFT.rewardReserveRemaining(seasonId) != 0;
         return false;
     }
 
