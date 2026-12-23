@@ -130,12 +130,14 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         <tr><td>Parcelas</td><td>18.000 parcelas por temporada · NFT soulbound</td></tr>
         <tr><td>Compra de tierras</td><td>WLD real</td></tr>
         <tr><td>Producción</td><td>Niveles 1–5: 1, 2, 4, 8 y 16 tokens/hora</td></tr>
-        <tr><td>Combate</td><td>5 intentos por wallet cada 6 horas, solo en los últimos 7 días</td></tr>
+        <tr><td>Combate</td><td>Un avatar comprado con WLD = un ataque; ventana de 6 horas desde el primero</td></tr>
         <tr><td>Pozo de premios</td><td>70% de las ventas de parcelas</td></tr>
         <tr><td>Desarrollo y operación</td><td>20% de las ventas</td></tr>
         <tr><td>Participación del creador</td><td>10% de las ventas</td></tr>
         <tr><td>Mejoras</td><td>10, 20, 40 y 80 tokens quemados</td></tr>
-        <tr><td>Fuerza</td><td>1 token asignado = 1 punto porcentual</td></tr>
+        <tr><td>Ranking</td><td>Top 30 por saldo elegible al cierre</td></tr>
+        <tr><td>Premios</td><td>30 días corridos desde el cierre real</td></tr>
+        <tr><td>Fuerza</td><td>10/20/40/80/160 tokens = 100% base según nivel objetivo</td></tr>
       </table>
     </section>
     <section class="panel">
@@ -173,8 +175,9 @@ const RANK_ABI=["function scores(address) view returns(uint256)","function final
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const AVATAR_ABI=["function avatarPrice() view returns(uint256)","function salesEnabled() view returns(bool)","function buyAvatars(uint256)","function remainingAvatars(address) view returns(uint256)","function windowEndsAt(address) view returns(uint64)"];
 const SHIELD_ABI=["function activateShield(uint256)"];
+const OBJECTIVE_ABI=["function canClaimObjective(address,uint8) view returns(bool)","function objectiveClaimed(address,uint8) view returns(bool)","function claimObjective(uint8,uint8) returns(uint256)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,token,production,combat,allocation,ranking,vault,wld,avatarShop,shield,season,ownedIds=[],seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer,currentSeasonState=0;
+let provider,signer,wallet,manager,land,sale,token,production,combat,allocation,ranking,vault,wld,avatarShop,shield,objectiveEngine,season,ownedIds=[],seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer,currentSeasonState=0;
 
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
@@ -393,6 +396,36 @@ async function claimAllProduction(){
   for(let i=0;i<ready.length;i+=50){const batch=ready.slice(i,i+50);log("Reclamando producción de "+batch.length+" parcelas…");await(await production.claimProduction(batch)).wait()}
   log("Producción acreditada como saldo elegible.");await refreshAll();
  }catch(e){log(e.shortMessage||e.message||"No se pudo reclamar la producción.");}
+}
+
+async function refreshObjectives(){
+ const container=$("objectivesList");
+ if(!objectiveEngine){container.innerHTML='<div class="empty">ObjectiveEngine no configurado.</div>';return;}
+ const items=[
+  ["Comprar 3 parcelas","Recompensa: 1 escudo de 3 horas."],
+  ["Mejorar una parcela al nivel 3","Recompensa: 2 escudos de 3 horas."],
+  ["Ganar 5 combates","Recompensa: 1 potenciador de ataque con 2 cargas."],
+  ["Defender exitosamente 5 ataques","Recompensa: 3 escudos de 3 horas."],
+  ["Alcanzar 10 parcelas","Recompensa: 3 escudos y 3 potenciadores (2 cargas cada uno)."],
+  ["Mejorar una parcela al nivel 5","Recompensa: 1 parcela especial de nivel 2."]
+ ];
+ const rows=[];
+ for(let id=1;id<=6;id++){
+  const [ready,claimed]=await Promise.all([objectiveEngine.canClaimObjective(wallet,id),objectiveEngine.objectiveClaimed(wallet,id)]);
+  const disabled=!ready||claimed||currentSeasonState===7;
+  rows.push('<article class="land"><b>'+id+'. '+items[id-1][0]+'</b><small>'+items[id-1][1]+'</small><button '+(disabled?'disabled':'')+' onclick="claimObjectiveReward('+id+')">'+(claimed?'Reclamado':ready?'Reclamar recompensa':'Aún no cumplido')+'</button></article>');
+ }
+ container.innerHTML=rows.join("");
+}
+
+async function claimObjectiveReward(id){
+ try{
+  if(!objectiveEngine)throw Error("ObjectiveEngine no configurado.");
+  const specialization=id===6?Number($("objectiveSpecialization").value):0;
+  await(await objectiveEngine.claimObjective(id,specialization)).wait();
+  log("Objetivo "+id+" reclamado. Recompensa entregada on-chain.");
+  await refreshAll();
+ }catch(e){log(e.shortMessage||e.message||"No se pudo reclamar el objetivo.");}
 }
 
 async function refreshCombat(){
