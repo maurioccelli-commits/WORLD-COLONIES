@@ -112,7 +112,7 @@ contract SeasonManager is Ownable {
     function pauseGame(string calldata reason) external onlyOwner {
         if (gamePaused) revert GameAlreadyPaused();
         if (bytes(reason).length == 0) revert EmptyPauseReason();
-        _recordEndedSeasonRealTimestamps();
+        _recordLatestEndedSeasonRealTimestamp();
         pausedAt = uint64(block.timestamp);
         gamePaused = true;
         emit GamePaused(msg.sender, uint64(block.timestamp), gameTimestamp(), reason);
@@ -140,13 +140,16 @@ contract SeasonManager is Ownable {
         return uint64(block.timestamp - (nowGame - season.endTime));
     }
 
-    function _recordEndedSeasonRealTimestamps() internal {
+    /// @dev Only the newest season can still need its real end timestamp: a later season
+    ///      cannot be created until this one is finalized and its timestamp has been recorded.
+    ///      Keeping this O(1) avoids an ever-growing loop in the emergency pause path.
+    function _recordLatestEndedSeasonRealTimestamp() internal {
+        uint256 id = seasonCount;
+        if (id == 0 || seasonEndRealTimestamp[id] != 0) return;
+        Season storage season = seasons[id];
         uint64 nowGame = gameTimestamp();
-        for (uint256 id = 1; id <= seasonCount; ++id) {
-            Season storage season = seasons[id];
-            if (season.token != address(0) && nowGame >= season.endTime && seasonEndRealTimestamp[id] == 0) {
-                seasonEndRealTimestamp[id] = uint64(block.timestamp - (nowGame - season.endTime));
-            }
+        if (nowGame >= season.endTime) {
+            seasonEndRealTimestamp[id] = uint64(block.timestamp - (nowGame - season.endTime));
         }
     }
 
