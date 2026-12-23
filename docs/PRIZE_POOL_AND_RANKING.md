@@ -1,6 +1,32 @@
 # Economía de parcelas, pozo de premios y ranking — WORLD COLONIES
 
-**Estado:** el reparto de ventas 70/20/10 está acordado. El ranking vigente tiene 30 puestos y la tabla proporcional/regla de empates están acordadas funcionalmente; el repositorio todavía debe recibir los porcentajes exactos y la implementación on-chain del empate. La tabla histórica top 20 quedó retirada y no debe utilizarse. Los premios no reclamados y la financiación de temporadas posteriores al agotamiento de las 18.000 parcelas deben verificarse antes de producción. Los contratos no están desplegados ni auditados.
+**Estado:** el reparto de ventas 70/20/10 está acordado. El ranking vigente tiene 30 puestos. La tabla aprobada suma exactamente el 100% del pozo y los empates agrupan los premios de los puestos ocupados y los dividen por igual entre todos los jugadores empatados. La tabla histórica top 20 quedó retirada y no debe utilizarse. Los premios no reclamados y la financiación de temporadas posteriores al agotamiento de las 18.000 parcelas deben verificarse antes de producción. Los contratos no están desplegados ni auditados.
+
+
+
+## Tabla aprobada de premios y regla de empates
+
+La tabla de 30 puestos se expresa en puntos básicos (BPS), sobre un total de 10.000:
+
+| Puesto | Premio por puesto | BPS |
+|---|---:|---:|
+| 1.º | 20% | 2.000 |
+| 2.º | 15% | 1.500 |
+| 3.º | 10% | 1.000 |
+| 4.º | 8% | 800 |
+| 5.º | 7% | 700 |
+| 6.º | 6% | 600 |
+| 7.º | 5% | 500 |
+| 8.º | 4% | 400 |
+| 9.º | 3% | 300 |
+| 10.º | 2% | 200 |
+| 11.º–20.º | 1,5% cada uno | 150 cada uno |
+| 21.º–30.º | 0,5% cada uno | 50 cada uno |
+| **Total** | **100%** | **10.000** |
+
+**Regla de empate:** se suman los porcentajes de todos los puestos que ocuparía el grupo empatado y el total se divide en partes iguales entre todos sus integrantes. Por ejemplo, empate en 2.º–3.º: (15% + 10%) / 2 = 12,5% para cada jugador. No se usa la dirección de wallet ni otro criterio técnico para alterar el premio individual.
+
+Si el empate alcanza el puesto 30, todos los jugadores con esa misma puntuación se incluyen en el grupo, incluso si el número total de ganadores supera 30. El grupo comparte únicamente los porcentajes de las posiciones premiadas que ocupa. Los redondeos se hacen hacia abajo a la unidad mínima de WLD; cualquier residuo indivisible permanece contabilizado en el vault.
 
 ## 1. Origen de los fondos
 
