@@ -14,6 +14,7 @@ contract CombatAvatarNFT is ERC721, Ownable {
     error ZeroAddress();
     error SaleAlreadyConfigured();
     error OnlySale();
+    error InvalidQuantity();
     error SoulboundNonTransferable();
     error SoulboundApprovalsDisabled();
 
@@ -56,7 +57,7 @@ contract CombatAvatarNFT is ERC721, Ownable {
     function mintTo(address recipient, uint256 quantity) external {
         if (msg.sender != sale) revert OnlySale();
         if (recipient == address(0)) revert ZeroAddress();
-        if (quantity == 0) revert SoulboundNonTransferable();
+        if (quantity == 0) revert InvalidQuantity();
 
         for (uint256 i; i < quantity; ++i) {
             uint256 tokenId = ++totalMinted;
