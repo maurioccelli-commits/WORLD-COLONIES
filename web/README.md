@@ -1,43 +1,64 @@
 # Cliente web — WORLD COLONIES
 
-Interfaz ligera HTML/CSS/JavaScript para el juego estacional. Está optimizada para móvil/Android y usa ethers v6 desde CDN.
+Cliente HTML/CSS/JavaScript ligero, optimizado para móvil y Android. Utiliza ethers v6 desde CDN y contratos como fuente de verdad.
+
+## Versión de vista previa
+
+La vista web publicada es:
+
+https://world-colonies-visual-preview.onrender.com/
+
+La vista previa permite revisar la navegación, el globo de 18.000 parcelas, las pantallas de colonia, combate, ranking y reglas. Mientras las direcciones de contratos permanezcan en cero, no conecta operaciones de juego ni simula resultados reales.
+
+## Funciones de la interfaz
+
+- Conectar una billetera y cambiar a World Chain Sepolia (chainId 4801) o a la red configurada.
+- Consultar WLD, token de temporada, saldo elegible y estado de temporada.
+- Comprar parcelas cuando la venta on-chain esté configurada y activada.
+- Explorar el globo de 18.000 parcelas y consultar territorios.
+- Reclamar producción en lotes de hasta 50 parcelas.
+- Ejecutar ataques deterministas mediante CombatEngine cuando esté configurado.
+- Ver el ranking LIVE durante la temporada: el cliente consulta el top 30 on-chain cada 15 segundos. El objetivo operativo es mantener el retraso por debajo de un minuto; depende de la disponibilidad del RPC y de la inclusión/confirmación de los bloques.
+- Ver el feed de ataques confirmados en la pantalla del mundo. Cada línea muestra la dirección completa de la billetera atacante y defensora, nunca el nombre de usuario. Un robo muestra la cantidad exacta de CLY; un ataque sin botín muestra “y falló”.
+- Consultar el pozo WLD y reclamar premios cuando el contrato los haya finalizado.
+
+## Eventos de combate y privacidad
+
+El feed lee el evento AttackResolved directamente del contrato CombatEngine. No presenta intentos pendientes ni resultados no confirmados. El formato visible es:
+
+- `0x... atacante ... atacó a 0x... defensor ... y robó 0.25 CLY`
+- `0x... atacante ... atacó a 0x... defensor ... y falló.`
+
+Solo se muestran direcciones públicas de la cadena y datos del evento. No se consulta ni publica un nombre de usuario.
+
+El ranking en vivo utiliza RankingEngine.topEntries(30), una lectura acotada sobre el heap on-chain. La consulta no altera ni finaliza el ranking.
 
 ## Configuración
 
-Editar `web/config.js` después de desplegar el núcleo en World Chain Sepolia:
+Editar `web/config.js` con las direcciones entregadas por un despliegue verificado en Sepolia:
 
-- `chainId`: 4801 para Sepolia; 480 para Mainnet (no habilitar mientras el proyecto siga bloqueado).
-- `seasonId`: ID de temporada desplegada; usa `0` para seleccionar automáticamente la temporada actual o próxima.
-- `deploymentBlock`: bloque en que se desplegó SeasonalLandNFT; el cliente usa eventos `LandMinted` desde ese bloque para listar las parcelas propias.
-- `seasonTokenPoolUrl` o `seasonTokenPoolUrls[seasonId]`: URL del pool Uniswap del token de la temporada; mientras estén vacíos, el enlace de mercado permanece oculto.
-- `contracts`: direcciones globales de SeasonManager, LandNFT, LandSale y PrizeVault.
-- `seasonContracts[seasonId]`: direcciones de ProductionEngine, CombatEngine y RankingEngine de cada temporada; el cliente cambia los módulos al cambiar la temporada.
-- CombatEngine debe quedar en cero mientras no exista un proveedor de aleatoriedad verificable.
+- `chainId`: 4801 para Sepolia; 480 para Mainnet. Mainnet continúa bloqueada.
+- `seasonId`: ID de temporada desplegada; 0 selecciona automáticamente la temporada disponible.
+- `deploymentBlock`: bloque de despliegue de SeasonalLandNFT, usado para indexar parcelas.
+- `combatDeploymentBlock`: opcional; primer bloque del CombatEngine de esa temporada para iniciar la lectura del feed de ataques.
+- `seasonTokenPoolUrl` o `seasonTokenPoolUrls[seasonId]`: URL del mercado, si existe un pool aprobado.
+- `contracts`: direcciones de SeasonManager, LandNFT, LandSale y PrizeVault.
+- `seasonContracts[seasonId]`: direcciones de ProductionEngine, CombatEngine y RankingEngine.
 
-No se incluyen claves privadas ni secretos en esta configuración. El usuario firma las transacciones desde su propia billetera.
+No se incluyen claves privadas, frases semilla ni secretos. El jugador firma las transacciones desde su propia billetera. Las ventas deben permanecer desactivadas hasta contar con autorización expresa.
 
-## Funciones disponibles en la interfaz
+## Actualización de datos
 
-- Conectar wallet y cambiar a la red configurada.
-- Consultar WLD, token de temporada y saldo elegible.
-- Consultar estado y tiempo restante de la temporada.
-- Comprar la próxima parcela mediante WLD.
-- Listar parcelas propias desde el evento on-chain de acuñación.
-- Consultar producción pendiente y reclamar hasta 50 parcelas por transacción.
-- Solicitar ataques cuando CombatEngine esté configurado.
-- Consultar puntuación, ranking final y reclamar premios.
-- Mostrar las reglas de elegibilidad, soulbound y reparto 70/20/10.
-
-La interfaz no mantiene saldos ni resultados propios. Los contratos son la fuente de verdad. La indexación actual consulta eventos desde `deploymentBlock`; para producción de gran escala se recomienda añadir un indexador reconstruible desde eventos y una API de lectura, sin autoridad sobre las reglas del juego.
+- Ranking y feed de combate: sondeos cada 15 segundos.
+- Datos de cuenta, parcelas y saldos: actualización general cada 45 segundos o después de una acción del jugador.
+- El cliente muestra datos confirmados en la cadena; el retraso real depende del RPC. Si el proveedor está caído o limita las consultas, la etiqueta LIVE no implica disponibilidad garantizada.
 
 ## Ejecutar localmente
 
-Servir la carpeta `web` con cualquier servidor estático. No abrir el HTML directamente como archivo local, porque la billetera y los módulos externos pueden requerir un origen HTTP(S).
-
-Ejemplo:
+Servir la carpeta `web` con cualquier servidor estático; no abrir el HTML directamente como archivo local.
 
 ```bash
 npx serve web
 ```
 
-El cliente permanece en modo sin contratos mientras las direcciones sean cero.
+El cliente permanece en modo de vista previa sin contratos mientras las direcciones sean cero.
