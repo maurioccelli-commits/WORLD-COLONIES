@@ -12,12 +12,17 @@ interface IProductionLand {
 }
 
 interface IProductionSeasonManager {
+    function owner() external view returns (address);
     function isSeasonActive(uint256 seasonId) external view returns (bool);
     function isClaimActive(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId)
         external
         view
         returns (address token, uint64 startTime, uint64 endTime);
+}
+
+interface IProductionObjectiveRecorder {
+    function recordUpgrade(address player, uint256 landId, uint8 newLevel) external;
 }
 
 interface IProductionSeasonToken {
@@ -44,6 +49,7 @@ contract ProductionEngine is ReentrancyGuard {
     IProductionSeasonToken public immutable seasonToken;
     uint256 public immutable seasonId;
     uint256 public immutable tokensPerLandPerHour;
+    address public objectiveEngine;
 
     // Level defaults to 1 for every parcel. Fractional token-seconds carry across claims/upgrades.
     mapping(uint256 => uint8) private _levelOf;
@@ -67,7 +73,10 @@ contract ProductionEngine is ReentrancyGuard {
     error AlreadyFinalized();
     error InvalidSpecialization();
     error SpecializationLocked();
+    error OnlyObjectiveEngine();
+    error ObjectiveEngineAlreadyConfigured();
 
+    event ObjectiveEngineConfigured(address indexed objectiveEngine);
     event LandSpecializationSelected(address indexed owner, uint256 indexed landId, Specialization specialization);
     event LandUpgraded(
         address indexed owner,
@@ -100,6 +109,29 @@ contract ProductionEngine is ReentrancyGuard {
         seasonToken = IProductionSeasonToken(tokenAddress);
         seasonId = seasonId_;
         tokensPerLandPerHour = rate_;
+    }
+
+    function setObjectiveEngine(address engine) external {
+        if (msg.sender != seasonManager.owner()) revert NotLandOwner();
+        if (objectiveEngine != address(0)) revert ObjectiveEngineAlreadyConfigured();
+        if (engine == address(0)) revert ZeroAddress();
+        (, uint64 startTime,) = seasonManager.seasons(seasonId);
+        if (block.timestamp >= startTime) revert SeasonNotActive();
+        objectiveEngine = engine;
+        emit ObjectiveEngineConfigured(engine);
+    }
+
+    /// @notice Initializes the level-two reward parcel after its NFT has been minted from the reserve.
+    function initializeRewardParcel(uint256 landId, Specialization selected) external {
+        if (msg.sender != objectiveEngine || objectiveEngine == address(0)) revert OnlyObjectiveEngine();
+        if (selected > Specialization.Defensive) revert InvalidSpecialization();
+        _requireSeasonLand(landId);
+        if (_level(landId) != 1) revert SpecializationLocked();
+        if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+        _levelOf[landId] = 2;
+        specializationOf[landId] = selected;
+        emit LandSpecializationSelected(landNFT.ownerOf(landId), landId, selected);
+        emit LandUpgraded(landNFT.ownerOf(landId), landId, 1, 2, 0, 0);
     }
 
     /// @notice Claims accrued production for up to 50 parcels owned by the caller.
@@ -167,6 +199,9 @@ contract ProductionEngine is ReentrancyGuard {
         }
         newLevel = currentLevel + 1;
         _levelOf[landId] = newLevel;
+        if (objectiveEngine != address(0)) {
+            IProductionObjectiveRecorder(objectiveEngine).recordUpgrade(msg.sender, landId, newLevel);
+        }
         emit LandUpgraded(msg.sender, landId, currentLevel, newLevel, cost, settledAmount);
     }
 
