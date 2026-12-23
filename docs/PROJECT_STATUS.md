@@ -5,7 +5,7 @@
 ## Reglas funcionales vigentes
 
 - Cada temporada es independiente: token, parcelas, niveles, ranking y pozo propios.
-- Preventa de 72 horas; después, 14 días productivos. Los primeros 7 días son protegidos y los últimos 7 permiten combate.
+- Preventa de 72 horas; después, 15 días productivos: Preparación (5 días), Conflicto (5 días) y Guerra Total (5 días).
 - Cada parcela tiene cinco niveles: producción de 1, 2, 4, 8 y 16 tokens por hora.
 - Mejoras: 10, 20, 40 y 80 tokens, equivalentes a diez horas de producción al nivel actual. El pago se quema.
 - La mejora liquida la producción pendiente al nivel anterior antes de cambiar la tasa.
@@ -15,7 +15,7 @@
 
 ## Implementado en la rama de trabajo
 
-- `SeasonManager`: preventa de 72 horas, temporada productiva de 14 días, 7 días protegidos y 7 días de combate.
+- `SeasonManager`: preventa de 72 horas, temporada productiva de 15 días y fases 5/5/5; los reclamos se cierran al comenzar Guerra Total.
 - `SeasonalLandSale`: solo enruta ventas durante la ventana de preventa válida.
 - `CombatEngine`: bloquea ataques fuera de la fase de combate, exige producción pendiente positiva y consume la reserva ofensiva elegida junto con la instantánea defensiva de la parcela; la asignación impide ataques simultáneos a la misma parcela. La curva de probabilidad y el porcentaje de botín siguen siendo provisionales.
 - `SeasonToken`: quema autorizada de tokens para mejoras; descuenta elegibilidad desbloqueada primero y respeta tokens bloqueados.
@@ -26,13 +26,13 @@
 ## Validación
 
 - GitHub Actions completó con éxito la compilación de 39 archivos Solidity, 60 pruebas unitarias, la validación JavaScript del cliente web y la validación de scripts de despliegue en la revisión `2e8fb02b`.
-- La revisión `93711034` compiló 39 archivos Solidity y aprobó 60 pruebas, incluyendo el adaptador Witnet, requests simultáneos en un mismo bloque y limpieza de solicitudes fallidas; también validó cliente web y scripts de despliegue.
+- La revisión histórica `93711034` compiló 39 archivos Solidity y aprobó 60 pruebas del diseño anterior. Esos resultados no validan la implementación actual.
 - Los tests actuales incluyen niveles/mejoras, quema, asignación manual, reservas, locks, snapshots, expiración de ataques y producción fraccionada. Aún faltan fuzzing, invariantes amplias y pruebas de estrés.
 
 ## Pendientes principales
 
 1. Aprobar la curva definitiva de probabilidad, límites operativos de fuerza y porcentaje de botín.
-2. Validar Witnet Randomness como proveedor directo en World Chain: la matriz oficial incluye Worldchain en Verifiable Randomness. Se añadió `WitnetRandomnessProvider` y mocks/tests; falta confirmar direcciones/SLA/fees con Witnet, validar soporte de Sepolia y completar CI y pruebas reales antes de habilitar combate. Ver `docs/RANDOMNESS_RESEARCH.md`.
+2. El combate ya fue rediseñado para resolución determinista e inmediata; Witnet ya no forma parte del flujo activo. Falta completar integración de escudos/especializaciones, cierre y liquidación final del ranking, y auditoría.
 3. Resolver el NFT/registro de parcelas por temporada: el NFT actual es global y su límite de 18.000 es histórico, lo que no permite reiniciar parcelas por temporada.
 4. Completar invariantes, fuzzing, pruebas de estrés con 18.000 parcelas/wallets, medición de gas y auditoría.
 5. Completar el ciclo de despliegue de combate una vez validado el proveedor de aleatoriedad y confirmar parámetros económicos antes de activar venta.
