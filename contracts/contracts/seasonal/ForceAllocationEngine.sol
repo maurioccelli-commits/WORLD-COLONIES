@@ -21,8 +21,8 @@ interface IForceSeasonManager {
 }
 
 interface IForceSeasonToken {
-    function lockBalance(address account, uint256 amount) external;
-    function unlockBalance(address account, uint256 amount) external;
+    function lockBalance(address account, uint256 amount) external returns (uint256 nonEligibleLocked, uint256 eligibleLocked);
+    function unlockBalance(address account, uint256 nonEligibleAmount, uint256 eligibleAmount) external;
 }
 
 /// @notice Reserves season tokens for manual attack and per-parcel defense allocation.
@@ -36,9 +36,13 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     address public combatEngine;
     mapping(address => uint256) public attackAllocated;
     mapping(address => uint256) public attackCommitted;
+    mapping(address => uint256) public attackNonEligibleLocked;
+    mapping(address => uint256) public attackEligibleLocked;
     mapping(address => uint64) public attackWindowStartedAt;
     mapping(address => uint64) public attackWindowEndsAt;
     mapping(uint256 => uint256) public defenseAllocated;
+    mapping(uint256 => uint256) public defenseNonEligibleLocked;
+    mapping(uint256 => uint256) public defenseEligibleLocked;
     mapping(uint256 => uint64) public defenseLockUntil;
     mapping(uint256 => bool) public landHasPendingAttack;
     mapping(uint256 => uint256) public pendingDefenseSnapshot;
@@ -100,7 +104,9 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         _requireSeasonActive();
         _syncAttackWindow(msg.sender);
         if (amount == 0) revert InvalidAmount();
-        seasonToken.lockBalance(msg.sender, amount);
+        (uint256 nonEligibleLocked, uint256 eligibleLocked) = seasonToken.lockBalance(msg.sender, amount);
+        attackNonEligibleLocked[msg.sender] += nonEligibleLocked;
+        attackEligibleLocked[msg.sender] += eligibleLocked;
         attackAllocated[msg.sender] += amount;
         emit AttackAllocationChanged(msg.sender, attackAllocated[msg.sender]);
     }
@@ -108,12 +114,19 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     function withdrawAttack(uint256 amount) external nonReentrant {
         if (seasonManager.isGamePaused()) revert GamePaused();
         _syncAttackWindow(msg.sender);
+        if (attackAllocated[msg.sender] == 0) return;
         if (attackWindowEndsAt[msg.sender] != 0 && seasonManager.gameTimestamp() < attackWindowEndsAt[msg.sender]) {
             revert AttackWindowActive();
         }
         if (amount == 0 || amount > attackAllocated[msg.sender]) revert InsufficientAttackReserve();
         attackAllocated[msg.sender] -= amount;
-        seasonToken.unlockBalance(msg.sender, amount);
+        uint256 nonEligibleRelease = amount < attackNonEligibleLocked[msg.sender]
+            ? amount
+            : attackNonEligibleLocked[msg.sender];
+        uint256 eligibleRelease = amount - nonEligibleRelease;
+        attackNonEligibleLocked[msg.sender] -= nonEligibleRelease;
+        attackEligibleLocked[msg.sender] -= eligibleRelease;
+        seasonToken.unlockBalance(msg.sender, nonEligibleRelease, eligibleRelease);
         emit AttackAllocationChanged(msg.sender, attackAllocated[msg.sender]);
     }
 
@@ -129,7 +142,9 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         if (landHasPendingAttack[landId]) revert PendingAttack();
         _syncDefense(landId);
         if (amount == 0) revert InvalidAmount();
-        seasonToken.lockBalance(msg.sender, amount);
+        (uint256 nonEligibleLocked, uint256 eligibleLocked) = seasonToken.lockBalance(msg.sender, amount);
+        defenseNonEligibleLocked[landId] += nonEligibleLocked;
+        defenseEligibleLocked[landId] += eligibleLocked;
         if (defenseLockUntil[landId] == 0) defenseLockUntil[landId] = uint64(seasonManager.gameTimestamp() + 6 hours);
         defenseAllocated[landId] += amount;
         emit DefenseAllocationChanged(msg.sender, landId, defenseAllocated[landId]);
@@ -141,12 +156,19 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
         if (landHasPendingAttack[landId]) revert PendingAttack();
         _syncDefense(landId);
+        if (defenseAllocated[landId] == 0) return;
         if (defenseLockUntil[landId] != 0 && seasonManager.gameTimestamp() < defenseLockUntil[landId]) {
             revert DefenseWindowActive();
         }
         if (amount == 0 || amount > defenseAllocated[landId]) revert InvalidAmount();
         defenseAllocated[landId] -= amount;
-        seasonToken.unlockBalance(msg.sender, amount);
+        uint256 nonEligibleRelease = amount < defenseNonEligibleLocked[landId]
+            ? amount
+            : defenseNonEligibleLocked[landId];
+        uint256 eligibleRelease = amount - nonEligibleRelease;
+        defenseNonEligibleLocked[landId] -= nonEligibleRelease;
+        defenseEligibleLocked[landId] -= eligibleRelease;
+        seasonToken.unlockBalance(msg.sender, nonEligibleRelease, eligibleRelease);
         if (defenseAllocated[landId] == 0) delete defenseLockUntil[landId];
         emit DefenseAllocationChanged(msg.sender, landId, defenseAllocated[landId]);
     }
@@ -220,7 +242,11 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         if (amount != 0) {
             attackAllocated[player] = 0;
             attackCommitted[player] = 0;
-            seasonToken.unlockBalance(player, amount);
+            uint256 nonEligibleRelease = attackNonEligibleLocked[player];
+            uint256 eligibleRelease = attackEligibleLocked[player];
+            delete attackNonEligibleLocked[player];
+            delete attackEligibleLocked[player];
+            seasonToken.unlockBalance(player, nonEligibleRelease, eligibleRelease);
             emit AttackAllocationChanged(player, 0);
         }
         delete attackWindowStartedAt[player];
@@ -234,7 +260,11 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         if (amount != 0) {
             address player = landNFT.ownerOf(landId);
             defenseAllocated[landId] = 0;
-            seasonToken.unlockBalance(player, amount);
+            uint256 nonEligibleRelease = defenseNonEligibleLocked[landId];
+            uint256 eligibleRelease = defenseEligibleLocked[landId];
+            delete defenseNonEligibleLocked[landId];
+            delete defenseEligibleLocked[landId];
+            seasonToken.unlockBalance(player, nonEligibleRelease, eligibleRelease);
             emit DefenseAllocationChanged(player, landId, 0);
         }
         delete defenseLockUntil[landId];
