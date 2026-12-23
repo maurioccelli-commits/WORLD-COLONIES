@@ -74,6 +74,23 @@ describe("PrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
   });
 
+  it("starts the 30-day prize claim deadline at real season close, not delayed finalization", async function () {
+    const { manager, vault, production, start } = await fixture();
+    const season = await manager.seasons(1);
+    const realEnd = Number(season.endTime);
+    await moveTo(realEnd + 24 * 3600);
+    await manager.pauseGame("post-season maintenance");
+    expect(await manager.realSeasonEndTimestamp(1)).to.equal(season.endTime);
+
+    const pausedBlock = await ethers.provider.getBlock("latest");
+    await moveTo(pausedBlock.timestamp + 5 * 24 * 3600);
+    await manager.resumeGame("maintenance complete");
+
+    await production.finalizeProduction([1, 2, 3]);
+    await vault.finalizeSeason(1);
+    expect(await vault.claimDeadline(1)).to.equal(realEnd + 30 * 24 * 3600);
+  });
+
   it("averages prize positions among tied players", async function () {
     const { playerA, playerB, manager, vault, production, start } = await fixture(2);
     await moveTo(start + 3600);
