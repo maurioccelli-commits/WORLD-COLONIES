@@ -154,10 +154,10 @@ describe("ProductionEngine — five land levels", function () {
     expect(pending[1]).to.equal(ethers.parseEther("360"));
     await expect(engine.connect(playerA).claimProduction([1]))
       .to.be.revertedWithCustomError(engine, "SeasonNotActive");
-    await engine.finalizeProduction([1]);
-    expect(await engine.finalizedLandCount()).to.equal(1);
+    await engine.finalizeProduction([1, 2, 3]);
+    expect(await engine.finalizedLandCount()).to.equal(3);
     expect(await engine.allProductionFinalized()).to.equal(true);
-    expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseEther("360"));
+    expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseEther("720"));
     expect(await engine.pendingProduction(1)).to.deep.equal([0n, 0n]);
   });
 
@@ -176,7 +176,7 @@ describe("ProductionEngine — five land levels", function () {
 
   it("rejects parcels belonging to a different season", async function () {
     const { owner, playerA, land, minter, manager, engine, start } = await fixture();
-    await manager.createSeason("Season 2", "S2", start + 15 * 24 * 3600);
+    await manager.createSeason("Season 2", "S2", start + 18 * 24 * 3600);
     await minter.mintForSeason(playerA.address, 2, 1);
     await expect(engine.pendingProduction(18001))
       .to.be.revertedWithCustomError(engine, "WrongSeasonLand");
@@ -185,7 +185,8 @@ describe("ProductionEngine — five land levels", function () {
   });
 
   it("enforces the 50-parcel claim batch limit", async function () {
-    const { playerA, engine } = await fixture();
+    const { playerA, engine, start } = await fixture();
+    await moveTo(start + 3600);
     await expect(engine.connect(playerA).claimProduction(Array(51).fill(1)))
       .to.be.revertedWithCustomError(engine, "BatchTooLarge");
   });
