@@ -35,6 +35,7 @@ async function main() {
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   const vaultAddress = process.env.PRIZE_VAULT_ADDRESS;
   const landAddress = process.env.LAND_NFT_ADDRESS;
+  const land = await ethers.getContractAt("SeasonalLandNFT", landAddress);
   for (const [name, address] of [["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["LAND_NFT_ADDRESS", landAddress]]) {
     if (!address || !ethers.isAddress(address)) throw new Error(name + " must be a valid deployed contract address.");
   }
