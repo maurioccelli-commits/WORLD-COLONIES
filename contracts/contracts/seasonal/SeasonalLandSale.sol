@@ -19,6 +19,8 @@ interface IPrizeVaultRecorder {
 interface ISeasonalLandNFT {
     function mintTo(address recipient, uint256 seasonId, uint256 landId) external;
     function totalMintedForSeason(uint256 seasonId) external view returns (uint256);
+    function saleMintedForSeason(uint256 seasonId) external view returns (uint256);
+    function SALE_LANDS() external view returns (uint256);
     function MAX_LANDS() external view returns (uint256);
     function tokenIdForSeason(uint256 seasonId, uint256 landId) external pure returns (uint256);
 }
@@ -114,7 +116,9 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
             revert InvalidPrizeSeason();
         }
         uint256 minted = landNFT.totalMintedForSeason(prizeSeasonId);
-        if (minted >= landNFT.MAX_LANDS()) revert SoldOut();
+        if (minted >= landNFT.MAX_LANDS() || landNFT.saleMintedForSeason(prizeSeasonId) >= landNFT.SALE_LANDS()) {
+            revert SoldOut();
+        }
 
         uint256 amount = landPrice;
         uint256 prizeAmount = (amount * PRIZE_BPS) / BPS_DENOMINATOR;
