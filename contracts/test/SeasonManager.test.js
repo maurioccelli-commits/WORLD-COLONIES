@@ -94,6 +94,36 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.isSeasonActive(1)).to.equal(false);
   });
 
+  it("freezes every season phase on a global emergency pause and resumes the same game time", async function () {
+    const { owner, manager, start } = await deployFixture();
+    await moveTo(start + 6 * 24 * 60 * 60);
+    expect(await manager.isCombatActive(1)).to.equal(true);
+
+    await expect(manager.connect(owner).pauseGame("security incident"))
+      .to.emit(manager, "GamePaused");
+    const frozenGameTime = await manager.gameTimestamp();
+    const pausedBlock = await ethers.provider.getBlock("latest");
+    expect(await manager.gamePaused()).to.equal(true);
+    expect(await manager.seasonState(1)).to.equal(7);
+    expect(await manager.isCombatActive(1)).to.equal(false);
+    expect(await manager.nextSeasonForSale()).to.equal(0);
+
+    await moveTo(pausedBlock.timestamp + 4 * 60 * 60);
+    expect(await manager.gameTimestamp()).to.equal(frozenGameTime);
+    await expect(manager.pauseGame("duplicate")).to.be.revertedWithCustomError(manager, "GameAlreadyPaused");
+
+    await expect(manager.resumeGame("review completed")).to.emit(manager, "GameResumed");
+    expect(await manager.gameTimestamp()).to.equal(frozenGameTime);
+    expect(await manager.gamePaused()).to.equal(false);
+    expect(await manager.isCombatActive(1)).to.equal(true);
+  });
+
+  it("requires a reason for emergency pause and resume", async function () {
+    const { manager } = await deployFixture();
+    await expect(manager.pauseGame("")).to.be.revertedWithCustomError(manager, "EmptyPauseReason");
+    await expect(manager.resumeGame("not paused")).to.be.revertedWithCustomError(manager, "GameNotPaused");
+  });
+
   it("mints eligible tokens only through an authorized production module", async function () {
     const { producer, playerA, outsider, manager, token, start } = await deployFixture();
     await moveTo(start);
