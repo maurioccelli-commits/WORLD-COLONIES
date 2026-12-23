@@ -54,12 +54,13 @@ async function main() {
 
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
   let wld;
+  let mock;
   let mockWldAddress = null;
   if (wldAddress) {
     if (!ethers.isAddress(wldAddress)) throw new Error("WLD_TOKEN_ADDRESS is not a valid address.");
     wld = wldAddress;
   } else {
-    const mock = await deployContract("MockWLD");
+    mock = await deployContract("MockWLD");
     await (await mock.mint(deployer.address, ethers.parseUnits("1000000", 18))).wait();
     wld = await mock.getAddress();
     mockWldAddress = wld;
@@ -80,7 +81,7 @@ async function main() {
   });
 
   const manager = await deployContract("SeasonManager", [deployer.address]);
-  const seasonTx = await manager.createSeason("WORLD COLONIES Season 1", "WC-S1", seasonStart);
+  const seasonTx = await manager.createSeason("WORLD COLONIES Devnet CLY", "CLY", seasonStart);
   await seasonTx.wait();
   const seasonId = await manager.seasonCount();
 
