@@ -10,7 +10,7 @@ async function main() {
   if (!landAddress || !ethers.isAddress(landAddress)) throw new Error("LAND_NFT_ADDRESS is required.");
   if (seasonId <= 0n) throw new Error("SEASON_ID must be a positive integer.");
 
-  const manager = await ethers.getContractAt("SeasonManager", managerAddress);
+  const manager = await ethers.getContractAt("SeasonManager", managerAddress, operator);
   const season = await manager.seasons(seasonId);
   if (season.token === ethers.ZeroAddress) throw new Error("Unknown season.");
   if (await manager.gameTimestamp() < season.endTime) {
@@ -25,10 +25,10 @@ async function main() {
     throw new Error("Season closure modules are not configured.");
   }
 
-  const land = await ethers.getContractAt("SeasonalLandNFT", landAddress);
-  const production = await ethers.getContractAt("ProductionEngine", productionAddress);
-  const ranking = await ethers.getContractAt("RankingEngine", rankingAddress);
-  const vault = await ethers.getContractAt("PrizeVault", vaultAddress);
+  const land = await ethers.getContractAt("SeasonalLandNFT", landAddress, operator);
+  const production = await ethers.getContractAt("ProductionEngine", productionAddress, operator);
+  const ranking = await ethers.getContractAt("RankingEngine", rankingAddress, operator);
+  const vault = await ethers.getContractAt("PrizeVault", vaultAddress, operator);
   const total = Number(await land.totalMintedForSeason(seasonId));
   const batchLimit = Number(await production.MAX_LANDS_PER_CLAIM());
 
