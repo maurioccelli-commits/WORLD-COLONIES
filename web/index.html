@@ -19,7 +19,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 .world-view{overflow:hidden}
 .world-view .wrap{max-width:none;width:100%;height:100dvh;min-height:100vh;margin:0;padding:0}
 .world-view .wrap>.top,.world-view .wrap>.hero,.world-view .wrap>.grid,.world-view .wrap>.tabs{display:none!important}
-.world-view #page-combat.page.active{display:block;position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;margin:0;padding:0;background:#040d17}
+.world-view #page-combat.page.active{display:block;position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;margin:0;padding:0;background:#111820}
 .world-view #page-combat>.panel{position:absolute;inset:0;margin:0!important;padding:0;border:0;border-radius:0;background:transparent;overflow:hidden}
 .world-view #page-combat>.panel>.row{position:absolute;z-index:5;left:16px;top:13px;right:16px;pointer-events:none}
 .world-view #page-combat>.panel>.row>*{pointer-events:auto}
@@ -47,7 +47,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
  .world-view #page-combat .globeHud{left:10px;top:60px;padding-left:0}
  .worldExit{left:10px;top:10px}
 }
-.globeStage{position:relative;height:clamp(360px,52vw,560px);min-height:360px;border:1px solid #275166;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#17485b 0,#0a2032 48%,#06111d 78%);box-shadow:inset 0 0 55px #020b14}
+.globeStage{position:relative;height:clamp(360px,52vw,560px);min-height:360px;border:1px solid #34414b;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#27333c 0,#1b252d 52%,#111820 84%);box-shadow:inset 0 0 35px #080d12}
 #worldGlobe{display:block;width:100%;height:100%;min-height:360px;touch-action:none;cursor:grab}
 #worldGlobe.dragging{cursor:grabbing}
 .globeHud{position:absolute;left:14px;top:13px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}
@@ -555,23 +555,20 @@ function projectGlobe(p){
 function drawGlobe(){
  const {ctx,width,height,points}=globeState;if(!ctx||!width||!height)return;
  ctx.clearRect(0,0,width,height);
- // Deep-space backdrop: subtle nebula, stars and orbital arcs, kept behind the world.
+ // Fondo neutro y discreto: mantiene el foco visual en el mapa de parcelas.
  const bg=ctx.createLinearGradient(0,0,width,height);
- bg.addColorStop(0,"#071a2c");bg.addColorStop(.52,"#102d43");bg.addColorStop(1,"#050c18");
+ bg.addColorStop(0,"#1b252d");bg.addColorStop(.55,"#151e26");bg.addColorStop(1,"#10171e");
  ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
- const nebula=ctx.createRadialGradient(width*.72,height*.27,2,width*.72,height*.27,Math.max(width,height)*.7);
- nebula.addColorStop(0,"#28677a55");nebula.addColorStop(.48,"#173c5b22");nebula.addColorStop(1,"#07111d00");
- ctx.fillStyle=nebula;ctx.fillRect(0,0,width,height);
- for(let i=0;i<115;i++){
+ for(let i=0;i<42;i++){
   const sx=((i*127.1+41)%997)/997*width,sy=((i*311.7+17)%991)/991*height;
-  ctx.fillStyle=i%7===0?"#bcefff99":"#d7eafa55";
-  ctx.beginPath();ctx.arc(sx,sy,i%9===0?1.35:.65,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#dce5eb22";
+  ctx.beginPath();ctx.arc(sx,sy,.55,0,Math.PI*2);ctx.fill();
  }
  const cx=width/2,cy=height/2,r=Math.min(width,height)*.445*globeState.zoom;
- ctx.strokeStyle="#70b8d522";ctx.lineWidth=1;
+ ctx.strokeStyle="#aab7c015";ctx.lineWidth=1;
  for(let k=0;k<3;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*(1.2+k*.16),r*(.25+k*.055),-.22,0,Math.PI*2);ctx.stroke()}
  const glow=ctx.createRadialGradient(cx-r*.3,cy-r*.35,r*.035,cx,cy,r*1.16);
- glow.addColorStop(0,"#39899a");glow.addColorStop(.58,"#16495e");glow.addColorStop(1,"#061321");
+ glow.addColorStop(0,"#53636a");glow.addColorStop(.58,"#35444d");glow.addColorStop(1,"#1a242c");
  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=glow;ctx.fill();
  ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
  // Faint geographic guides beneath the transparent parcel borders.
@@ -611,10 +608,15 @@ function drawGlobe(){
   const v=faceVertices[p.face],i=p.row*(across+1)+p.col;
   const a=v[i],b=v[i+1],c=v[i+across+2],d=v[i+across+1];
   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
-  ctx.globalAlpha=own ? .78 : occupied ? .62 : .42;ctx.fillStyle=color;ctx.fill();
-  ctx.globalAlpha=.94;ctx.strokeStyle="#05080b";
-  ctx.lineWidth=isSelected?2.4:Math.max(.7,1.05*scale);ctx.stroke();
-  if(isSelected){ctx.globalAlpha=.16;ctx.fillStyle="#ffffff";ctx.fill()}
+  ctx.globalAlpha=own ? .86 : occupied ? .72 : .58;ctx.fillStyle=color;ctx.fill();
+  ctx.globalAlpha=.98;ctx.strokeStyle="#05080b";
+  ctx.lineWidth=Math.max(.8,1.05*scale);ctx.stroke();
+  if(isSelected){
+   ctx.save();ctx.globalAlpha=1;ctx.shadowColor="#ffffff";ctx.shadowBlur=13;
+   ctx.strokeStyle="#ffffff";ctx.lineWidth=Math.max(3.2,3.8*scale);ctx.stroke();
+   ctx.shadowBlur=0;ctx.globalAlpha=.48;ctx.fillStyle="#ffffff";ctx.fill();
+   ctx.globalAlpha=1;ctx.strokeStyle="#17232b";ctx.lineWidth=Math.max(1.2,1.5*scale);ctx.stroke();ctx.restore();
+  }
  }
  ctx.restore();ctx.globalAlpha=1;
  ctx.strokeStyle="#a0e9ee99";ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
