@@ -157,7 +157,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     }
 
     /// @notice Commits an attack reserve amount and freezes the target parcel's current defense allocation.
-    /// @dev Called atomically by CombatEngine when it requests randomness.
+    /// @dev Called atomically by CombatEngine; the attack resolves in the same transaction.
     function beginAttack(address attacker, uint256 landId, uint256 attackTokens)
         external
         returns (address defender, uint256 defenseSnapshot)
