@@ -19,7 +19,7 @@
 - Las parcelas generan tokens mientras la temporada está activa.
 - La producción se calcula proporcionalmente por segundo. Las fracciones se conservan entre reclamos y mejoras; al cierre se liquida hasta el timestamp exacto de fin.
 - El propietario puede reclamar la producción de sus parcelas durante preparación y conflicto. Durante guerra total no se puede reclamar producción de ninguna parcela.
-- Una reclamación posterior al cierre solo puede liquidar lo producido hasta el instante exacto de cierre. No genera producción adicional y no modifica el ranking ya cerrado.
+- Al cierre, la producción pendiente neta de cada parcela se liquida automáticamente para su propietario, descontando lo que haya sido robado. No se permiten reclamaciones posteriores ni se genera producción después del cierre.
 
 ## 3. Tokens y ranking: regla fundamental de elegibilidad
 
