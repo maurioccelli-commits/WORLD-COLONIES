@@ -57,46 +57,16 @@ La puntuación de cada jugador es el saldo elegible del token de esa temporada q
 
 El ranking se ordena de mayor a menor saldo elegible. La instantánea y sus reglas deben ser verificables y no modificables por administradores después del cierre.
 
-## 4. Distribución propuesta del pozo por posición
+## 4. Distribución del pozo por posición — 30 puestos
 
-Propuesta inicial: premiar a los **20 primeros puestos**. Los porcentajes se aplican al total del pozo de premios de la temporada, no al total de ventas.
+El acuerdo funcional vigente establece **30 puestos premiados** y una distribución proporcional del pozo entre las posiciones. La tabla anterior de 20 puestos que aparece en el historial de este documento está obsoleta y **no debe utilizarse** para configurar contratos ni temporadas.
 
-| Posición | Porcentaje del pozo |
-|---:|---:|
-| 1.º | 25% |
-| 2.º | 15% |
-| 3.º | 10% |
-| 4.º | 8% |
-| 5.º | 7% |
-| 6.º | 6% |
-| 7.º | 5% |
-| 8.º | 4% |
-| 9.º | 3% |
-| 10.º | 2% |
-| 11.º al 20.º | 1,5% cada uno |
-| **Total** | **100%** |
-
-Si no existen 20 jugadores elegibles, los porcentajes correspondientes a posiciones vacantes permanecen sin reclamar en el contrato del pozo. No se redistribuyen automáticamente hasta que exista una regla expresa aprobada antes de la temporada.
-
-### Ejemplo ilustrativo
-
-Con un pozo de 10.000 WLD:
-- 1.º: 2.500 WLD.
-- 2.º: 1.500 WLD.
-- 3.º: 1.000 WLD.
-- 4.º: 800 WLD.
-- 5.º: 700 WLD.
-- 6.º: 600 WLD.
-- 7.º: 500 WLD.
-- 8.º: 400 WLD.
-- 9.º: 300 WLD.
-- 10.º: 200 WLD.
-- Cada puesto del 11.º al 20.º: 150 WLD.
+La tabla exacta de porcentajes aprobada para los 30 puestos debe transcribirse aquí desde el acuerdo funcional original antes de configurar `PrizeVault`. No se deben estimar porcentajes, extrapolar la antigua tabla de 20 ni sustituirla por una distribución nueva. El calendario on-chain debe sumar como máximo 10.000 puntos básicos y reproducir exactamente los porcentajes aprobados.
 
 ## 5. Empates y elegibilidad
 
 - El saldo elegible se expresa en la unidad mínima del token, sin redondeos visuales para decidir posiciones.
-- El prototipo técnico actual ordena empates por dirección ascendente de wallet para obtener un orden determinista. No está aprobado como regla pública de premios. Debe decidirse si se mantiene ese criterio o si se comparten entre empatados los premios de las posiciones que ocupan.
+- La regla económica de empates ya está acordada para WORLD COLONIES. El orden por dirección ascendente que utiliza el heap es solo técnico y no puede reemplazar la regla económica aprobada. La implementación de PrizeVault debe reflejar exactamente el acuerdo, sin crear un desempate alternativo.
 - Una wallet sin saldo elegible al cierre no participa del ranking.
 - Las reglas de identidad, wallets múltiples, contratos inteligentes y recuperación de acceso deben definirse para evitar duplicación o exclusión arbitraria de jugadores.
 - La elegibilidad para premios debe quedar registrada en el snapshot; no puede alterarse por transferencias posteriores.
@@ -128,10 +98,10 @@ La tesorería puede mantener una posición de liquidez propia, pero no debe reti
 
 - Reparto de ventas definido: 70% premios / 20% desarrollo y operación / 10% participación del creador.
 - Administración y uso del fondo de desarrollo y operación: planificación interna del proyecto; no se publica un desglose de gastos.
-- Número de posiciones premiadas: propuesta 20.
-- Tabla de porcentajes por puesto.
-- Tratamiento de posiciones vacantes.
-- Regla de desempate.
+- Número de posiciones premiadas: 30 (acordado).
+- Tabla proporcional exacta para los 30 puestos: transcribir desde el acuerdo funcional al calendario versionado.
+- Aplicación on-chain de la regla de empates ya acordada.
+- Tratamiento de posiciones vacantes y premios no reclamados: verificar contra el acuerdo funcional antes de activar una temporada.
 - Si se permite reclamar premios durante un plazo y qué ocurre con los no reclamados.
 - Si el precio de las parcelas es fijo, escalonado o variable.
 - Si todas las parcelas cuestan lo mismo y si habrá fases de venta.
@@ -148,4 +118,4 @@ Ningún porcentaje debe modificarse una vez iniciada la venta de una temporada. 
 - `PrizeVault` conserva WLD, configura un ranking y una tabla de porcentajes por temporada, fija los importes tras el cierre y permite un único reclamo por ganador.
 - No hay función administrativa para retirar el pozo. Las posiciones vacantes y montos no asignados permanecen en el contrato.
 
-Antes de habilitar ventas de cada temporada se debe configurar su RankingEngine y calendario de premios. La tabla de premios y la regla de empates deben aprobarse antes de fijar el calendario on-chain.
+Antes de habilitar ventas de cada temporada se debe configurar su RankingEngine y calendario de premios. La tabla de 30 puestos y la regla de empates ya están acordadas funcionalmente; deben transcribirse sin cambios antes de fijar el calendario on-chain.
