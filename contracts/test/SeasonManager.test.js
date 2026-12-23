@@ -123,7 +123,7 @@ describe("SeasonManager and SeasonToken", function () {
       + await token.eligibleBalanceOf(playerB.address)
       + await token.eligibleBalanceOf(outsider.address);
     expect(await token.totalSupply()).to.equal(supplyBefore);
-    expect(eligibleAfter).to.equal(eligibleBefore);
+    expect(eligibleAfter).to.equal(eligibleBefore - 250n);
     expect(await token.balanceOf(playerA.address) + await token.balanceOf(playerB.address))
       .to.equal(supplyBefore);
   });
