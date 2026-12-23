@@ -115,6 +115,12 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
       </div>
       <div class="action"><button id="buyBtn" disabled onclick="switchTab(&quot;combat&quot;)">Elegir parcela en el mapa</button></div>
       <div id="saleNotice" class="notice warn" style="margin-top:12px">La venta requiere contratos desplegados y activados.</div>
+      <div id="approvalPanel" class="notice" style="margin-top:10px;display:none">
+        <b>Autorización de compra</b>
+        <div id="approvalStatus" style="margin-top:4px">Consultando autorización…</div>
+        <div class="small" style="margin-top:5px">Aprobar no compra una parcela ni transfiere WLD. La autorización queda vigente hasta usarla o revocarla; está limitada al precio de una parcela.</div>
+        <button id="revokeApprovalBtn" class="danger" style="margin-top:9px" onclick="revokeLandApproval()">Revocar autorización</button>
+      </div>
       <p class="small muted">Cada NFT es soulbound: queda vinculado permanentemente a la wallet compradora y no puede transferirse ni venderse.</p><div class="notice" id="marketNotice" style="margin-top:10px">Mercado de temporada: pool Uniswap pendiente de creación.</div><a id="marketLink" class="pill hidden" href="#" target="_blank" rel="noopener noreferrer" style="margin-top:9px;text-decoration:none">Abrir mercado en Uniswap</a>
     </section>
   </div>
@@ -402,6 +408,7 @@ async function refreshAll(){
   if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
   if(production){const rate=await production.tokensPerLandPerHour();setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
   saleAvailable=!!saleStarted&&!isPaused&&Number(landTotal)<Number(landMax);
+  await refreshLandApproval().catch(e=>log("No se pudo consultar la autorización: "+(e.shortMessage||e.message||String(e))));
   setDisabled("buyBtn",!saleAvailable);
   updateTargetBuyButton();
   if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
@@ -435,13 +442,76 @@ async function renderLands(){
  host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo procesa todas en lotes de hasta 50.</div>':"");
 }
 
-async function buyLand(landId){
+let landPurchaseInFlight=false;
+function txErrorMessage(e,action){
+ const code=e?.code??e?.info?.error?.code;
+ if(code===4001||code==="ACTION_REJECTED"||e?.action==="sendTransaction"&&e?.reason==="rejected")return action+" cancelada por el usuario en la billetera.";
+ const receipt=e?.receipt||e?.info?.receipt;
+ if(receipt&&Number(receipt.status)===0)return action+" revertida por el contrato. No se ejecutó la operación; la red sí cobró gas. Tx: "+(receipt.hash||e?.transactionHash||"consultá el explorador.");
+ return e?.shortMessage||e?.info?.error?.message||e?.error?.message||e?.message||action+" no completada.";
+}
+async function refreshLandApproval(){
+ if(!wallet||!wld||!sale)return;
+ const allowance=await wld.allowance(wallet,addr("landSale"));
+ const price=await sale.landPrice();
+ const panel=$("approvalPanel"),status=$("approvalStatus"),button=$("revokeApprovalBtn");
+ if(!panel||!status||!button)return;
+ panel.style.display=allowance>0n?"block":"none";
+ if(allowance===0n){status.textContent="No hay autorización activa.";return}
+ status.textContent="Autorizado: "+fmtExact(allowance,18)+" mWLD. "+(allowance>=price?"Alcanza para una parcela.":"No alcanza para el precio actual.");
+ button.disabled=landPurchaseInFlight;
+}
+async function revokeLandApproval(){
+ if(landPurchaseInFlight)return;
+ const button=$("revokeApprovalBtn");if(button)button.disabled=true;
  try{
-  const price=await sale.landPrice();const allowance=await wld.allowance(wallet,addr("landSale"));
-  if(allowance<price){log("Aprobando WLD para la compra…");await(await wld.approve(addr("landSale"),price)).wait()}
-  if(!Number.isInteger(Number(landId))||Number(landId)<1||Number(landId)>globeState.maxLands)throw Error("Seleccioná una parcela válida del globo.");
-  log("Comprando la parcela #"+landId+"…");await(await sale.buyLand(Number(landId))).wait();log("Compra confirmada. NFT soulbound acuñado.");await refreshAll();
- }catch(e){log(e.shortMessage||e.message||"Compra cancelada.");}
+  const tx=await wld.approve(addr("landSale"),0n);
+  log("Revocación enviada · "+tx.hash);
+  const receipt=await tx.wait();
+  if(Number(receipt.status)!==1)throw Object.assign(new Error("Revocación revertida"),{receipt});
+  log("Autorización revocada. El contrato ya no puede usar ese allowance.");
+  await refreshLandApproval();
+ }catch(e){log(txErrorMessage(e,"Revocación"));await refreshLandApproval().catch(()=>{})}
+ finally{if(button)button.disabled=false}
+}
+async function buyLand(landId){
+ if(landPurchaseInFlight)return;
+ if(!Number.isInteger(Number(landId))||Number(landId)<1||Number(landId)>globeState.maxLands){log("Seleccioná una parcela válida del globo.");return}
+ landPurchaseInFlight=true;
+ const buyButton=$("targetBuyBtn"),revokeButton=$("revokeApprovalBtn");
+ if(buyButton)buyButton.disabled=true;if(revokeButton)revokeButton.disabled=true;
+ let action="Compra";
+ try{
+  const price=await sale.landPrice();
+  let allowance=await wld.allowance(wallet,addr("landSale"));
+  if(allowance<price){
+   action="Aprobación";
+   log("Aprobando exactamente el precio de una parcela. Esto todavía no compra ni transfiere WLD…");
+   const approvalTx=await wld.approve(addr("landSale"),price);
+   log("Aprobación enviada · "+approvalTx.hash);
+   const approvalReceipt=await approvalTx.wait();
+   if(Number(approvalReceipt.status)!==1)throw Object.assign(new Error("Aprobación revertida"),{receipt:approvalReceipt});
+   log("Aprobación confirmada. Ahora se enviará la compra como una transacción separada.");
+   await refreshLandApproval();
+  }
+  action="Compra";
+  log("Comprando la parcela #"+landId+"…");
+  const tx=await sale.buyLand(Number(landId));
+  log("Compra enviada · "+tx.hash);
+  const receipt=await tx.wait();
+  if(Number(receipt.status)!==1)throw Object.assign(new Error("Compra revertida"),{receipt});
+  log("Compra confirmada. NFT soulbound acuñado · "+tx.hash);
+  await refreshAll();
+ }catch(e){
+  log(txErrorMessage(e,action));
+  await refreshLandApproval().catch(()=>{});
+ }finally{
+  landPurchaseInFlight=false;
+  if(buyButton)buyButton.disabled=false;
+  if(revokeButton)revokeButton.disabled=false;
+  if(wallet&&sale)await refreshLandApproval().catch(()=>{});
+  updateTargetBuyButton();
+ }
 }
 
 function updateTargetBuyButton(){
