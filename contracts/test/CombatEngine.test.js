@@ -40,6 +40,10 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     await shop.setRevenueRecipient(owner.address);
     await shop.enableSales();
 
+    const Shield = await ethers.getContractFactory("ShieldEngine");
+    const shield = await Shield.deploy(owner.address, await land.getAddress(), await manager.getAddress(), 1);
+    await manager.setSeasonBurner(1, await shield.getAddress(), true);
+
     const Combat = await ethers.getContractFactory("CombatEngine");
     const combat = await Combat.deploy(
       await land.getAddress(),
@@ -48,6 +52,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
       await token.getAddress(),
       await allocation.getAddress(),
       await shop.getAddress(),
+      await shield.getAddress(),
       1
     );
     await manager.setSeasonModule(1, await combat.getAddress(), false, true);
@@ -63,7 +68,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     await wld.connect(attacker).approve(await shop.getAddress(), ethers.parseEther("10"));
     await shop.connect(attacker).buyAvatars(3);
 
-    return { owner, attacker, defender, outsider, land, manager, token, production, allocation, wld, shop, combat, start };
+    return { owner, attacker, defender, outsider, land, manager, token, production, allocation, wld, shop, shield, combat, start };
   }
 
   async function moveTo(timestamp) {
@@ -109,6 +114,34 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     const before = await token.eligibleBalanceOf(attacker.address);
     await combat.connect(attacker).attack(1, ethers.parseEther("500"));
     expect(await token.eligibleBalanceOf(attacker.address)).to.equal(before);
+  });
+
+  it("rejects attacks against an active shield without consuming an avatar", async function () {
+    const { attacker, defender, allocation, shield, shop, combat, start } = await fixture();
+    await moveTo(start + 5 * 24 * 60 * 60 + 3600);
+    await allocation.connect(attacker).assignAttack(ethers.parseEther("500"));
+    await shield.connect(defender).activateShield(1);
+
+    await expect(combat.connect(attacker).attack(1, ethers.parseEther("500")))
+      .to.be.revertedWithCustomError(combat, "ShieldActive");
+    expect(await shop.remainingAvatars(attacker.address)).to.equal(3);
+    expect(await shield.isShieldActive(1)).to.equal(true);
+  });
+
+  it("enforces the six-hour post-shield cooldown and two activations per rolling day", async function () {
+    const { defender, shield, start } = await fixture();
+    const first = start + 5 * 24 * 60 * 60 + 3600;
+    await moveTo(first);
+    await shield.connect(defender).activateShield(1);
+    await moveTo(first + 3 * 60 * 60);
+    await expect(shield.connect(defender).activateShield(1))
+      .to.be.revertedWithCustomError(shield, "ShieldCooldown");
+    await moveTo(first + 9 * 60 * 60);
+    await shield.connect(defender).activateShield(1);
+    expect(await shield.activationsInLast24Hours(1)).to.equal(2);
+    await moveTo(first + 12 * 60 * 60);
+    await expect(shield.connect(defender).activateShield(1))
+      .to.be.revertedWithCustomError(shield, "ShieldCooldown");
   });
 
   it("expires every unused avatar six hours after the first attack", async function () {
