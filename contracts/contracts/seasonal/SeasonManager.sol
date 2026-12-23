@@ -122,15 +122,6 @@ contract SeasonManager is Ownable {
     /// @notice Returns a season only while its exact 72-hour presale window is open.
     /// @dev The next presale starts only after the previous season closes and a three-day inter-season pause ends.
     function nextSeasonForSale() external view returns (uint256) {
-        // The current season remains purchasable throughout its five-day Preparation phase.
-        if (seasonCount != 0) {
-            Season storage current = seasons[seasonCount];
-            if (
-                block.timestamp >= current.startTime &&
-                block.timestamp < uint256(current.startTime) + PREPARATION_DURATION
-            ) return seasonCount;
-        }
-
         uint256 low = 1;
         uint256 high = seasonCount + 1;
         while (low < high) {
@@ -138,8 +129,19 @@ contract SeasonManager is Ownable {
             if (seasons[mid].startTime <= block.timestamp) low = mid + 1;
             else high = mid;
         }
-        if (low > seasonCount) return 0;
 
+        // The most recently started season remains purchasable throughout Preparation,
+        // even when a later season has already been scheduled.
+        if (low > 1) {
+            uint256 currentId = low - 1;
+            Season storage current = seasons[currentId];
+            if (
+                block.timestamp >= current.startTime &&
+                block.timestamp < uint256(current.startTime) + PREPARATION_DURATION
+            ) return currentId;
+        }
+
+        if (low > seasonCount) return 0;
         Season storage candidate = seasons[low];
         uint256 presaleStart = uint256(candidate.startTime) - PRESALE_DURATION;
         if (block.timestamp < presaleStart || block.timestamp >= candidate.startTime) return 0;
