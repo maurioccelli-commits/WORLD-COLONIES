@@ -1,6 +1,12 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
+const APPROVED_TOP30_BPS = [
+  2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200,
+  150, 150, 150, 150, 150, 150, 150, 150, 150, 150,
+  50, 50, 50, 50, 50, 50, 50, 50, 50, 50
+];
+
 describe("PrizeVault", function () {
   async function fixture(landCount = 3, tieThird = false) {
     const [owner, playerA, playerB, sale, outsider, playerC] = await ethers.getSigners();
@@ -15,13 +21,13 @@ describe("PrizeVault", function () {
     await manager.createSeason("Season 1", "S1", start);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
-    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 2);
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 30);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
 
     const Vault = await ethers.getContractFactory("PrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await vault.setRankingEngine(1, await ranking.getAddress());
-    await vault.setPrizeSchedule(1, [7000, 3000]);
+    await vault.setPrizeSchedule(1, APPROVED_TOP30_BPS);
     await vault.setSaleAuthorization(sale.address, true);
 
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
@@ -43,7 +49,7 @@ describe("PrizeVault", function () {
     await wld.connect(sale).transfer(await vault.getAddress(), 1000);
     await vault.connect(sale).recordDeposit(1, 1000);
 
-    return { owner, playerA, playerB, playerC, sale, outsider, wld, manager, ranking, vault, production, start };
+    return { owner, playerA, playerB, playerC, sale, outsider, wld, manager, ranking, vault, production, land, minter, start };
   }
 
   async function moveTo(timestamp) {
@@ -62,14 +68,14 @@ describe("PrizeVault", function () {
     await production.finalizeProduction([1, 2, 3]);
     await vault.finalizeSeason(1);
 
-    expect(await vault.prizeAmount(1, playerB.address)).to.equal(700);
-    expect(await vault.prizeAmount(1, playerA.address)).to.equal(300);
+    expect(await vault.prizeAmount(1, playerB.address)).to.equal(200);
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(150);
 
     await vault.connect(playerB).claimPrize(1);
     await vault.connect(playerA).claimPrize(1);
-    expect(await wld.balanceOf(playerB.address)).to.equal(700);
-    expect(await wld.balanceOf(playerA.address)).to.equal(300);
-    expect(await vault.totalAccounted()).to.equal(0);
+    expect(await wld.balanceOf(playerB.address)).to.equal(200);
+    expect(await wld.balanceOf(playerA.address)).to.equal(150);
+    expect(await vault.totalAccounted()).to.equal(650);
 
     await expect(vault.connect(playerB).claimPrize(1))
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
@@ -107,8 +113,8 @@ describe("PrizeVault", function () {
     await production.finalizeProduction([1, 2]);
     await vault.finalizeSeason(1);
 
-    expect(await vault.prizeAmount(1, playerA.address)).to.equal(500);
-    expect(await vault.prizeAmount(1, playerB.address)).to.equal(500);
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(175);
+    expect(await vault.prizeAmount(1, playerB.address)).to.equal(175);
   });
 
   it("shares the cutoff positions with every tied wallet, including wallets beyond the top-N preview", async function () {
@@ -123,18 +129,24 @@ describe("PrizeVault", function () {
     await production.finalizeProduction([1, 2, 3]);
     await vault.finalizeSeason(1);
 
-    expect(await ranking.winnerCount()).to.equal(2);
-    expect(await ranking.cutoffTieCount()).to.equal(3);
-    expect(await vault.cutoffTiePrizePerWinner(1)).to.equal(333);
-    expect(await vault.prizeAmount(1, playerC.address)).to.equal(0);
+    const { owner, manager, ranking, vault, production, land, minter, start } =
+      await fixture(0);
+    const tiedWallets = Array.from({ length: 31 }, () => ethers.Wallet.createRandom().address);
+    for (let i = 0; i < tiedWallets.length; i++) {
+      await minter.mint(tiedWallets[i], i + 1);
+    }
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await production.finalizeProduction(Array.from({ length: 31 }, (_, i) => i + 1));
+    await vault.finalizeSeason(1);
 
-    await vault.connect(playerA).claimPrize(1);
-    await vault.connect(playerB).claimPrize(1);
-    await vault.connect(playerC).claimPrize(1);
-    expect(await wld.balanceOf(playerA.address)).to.equal(333);
-    expect(await wld.balanceOf(playerB.address)).to.equal(333);
-    expect(await wld.balanceOf(playerC.address)).to.equal(333);
-    expect(await vault.totalAccounted()).to.equal(1);
+    expect(await ranking.winnerCount()).to.equal(30);
+    expect(await ranking.cutoffTieCount()).to.equal(31);
+    expect(await vault.cutoffTiePrizePerWinner(1)).to.equal(32);
+    for (const wallet of tiedWallets) {
+      expect(await vault.prizeAmount(1, wallet)).to.equal(32);
+    }
+    expect(await vault.totalAccounted()).to.equal(1000);
   });
 
   it("closes claims after 30 days and lets the owner sweep only the remaining prize funds", async function () {
@@ -184,10 +196,10 @@ describe("PrizeVault", function () {
     await production.finalizeProduction([1]);
     await vault.finalizeSeason(1);
 
-    expect(await vault.prizeAmount(1, playerA.address)).to.equal(700);
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(200);
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(1000);
     await vault.connect(playerA).claimPrize(1);
-    expect(await wld.balanceOf(await vault.getAddress())).to.equal(300);
-    expect(await vault.totalAccounted()).to.equal(300);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(800);
+    expect(await vault.totalAccounted()).to.equal(800);
   });
 });
