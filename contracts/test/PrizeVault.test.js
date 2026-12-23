@@ -72,6 +72,40 @@ describe("PrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
   });
 
+  it("averages prize positions among tied players", async function () {
+    const { playerA, playerB, manager, vault, production, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2]);
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await vault.finalizeSeason(1);
+
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(500);
+    expect(await vault.prizeAmount(1, playerB.address)).to.equal(500);
+  });
+
+  it("closes claims after 30 days and lets the owner sweep only the remaining prize funds", async function () {
+    const { owner, playerA, manager, vault, production, wld, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(playerA).claimProduction([1]);
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await vault.finalizeSeason(1);
+
+    const deadline = await vault.claimDeadline(1);
+    await moveTo(Number(deadline) + 1);
+    await expect(vault.connect(playerA).claimPrize(1))
+      .to.be.revertedWithCustomError(vault, "ClaimPeriodExpired");
+
+    await vault.sweepExpiredPrizes(1, owner.address);
+    expect(await wld.balanceOf(owner.address)).to.equal(1000);
+    expect(await vault.totalAccounted()).to.equal(0);
+    await expect(vault.sweepExpiredPrizes(1, owner.address))
+      .to.be.revertedWithCustomError(vault, "ExpiredPrizesAlreadySwept");
+  });
+
   it("rejects deposits from unauthorized accounts", async function () {
     const { vault, outsider } = await fixture();
     await expect(vault.connect(outsider).recordDeposit(1, 1))
