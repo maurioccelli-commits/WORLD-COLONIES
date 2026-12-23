@@ -6,7 +6,7 @@
 
 - Red objetivo: World Chain Mainnet (chain ID 480); pruebas en World Chain Sepolia (chain ID 4801).
 - Pago de parcelas: WLD oficial en Mainnet y MockWLD exclusivamente en Sepolia.
-- Máximo global: 18.000 parcelas.
+- Inventario inicial: 18.000 parcelas por temporada (16.500 venta, 1.500 reserva de recompensas). El inventario es configurable por temporada antes de abrir la preventa; no hay un máximo global de 18.000 NFTs.
 - Un ERC-20 independiente por temporada.
 - Propiedad, producción, combate, elegibilidad, ranking y premios se resuelven on-chain.
 - Backend e indexador son auxiliares de lectura; nunca deciden saldos, propiedad ni resultados.
@@ -23,7 +23,7 @@ Estado:
 - WLD, LandNFT, PrizeVault, DevelopmentTreasury y CreatorTreasury.
 - Precio o tabla de precios versionada.
 - Contador de parcelas vendidas y estado de venta.
-- Límite inmutable de 18.000 parcelas.
+- Inventario independiente por temporada: total, cupo de venta y reserva de recompensas. Se configura antes de la preventa y queda bloqueado al abrirla.
 
 Flujo:
 1. Verifica venta activa, parcela disponible y precio exacto.
@@ -38,7 +38,7 @@ La compra es atómica: cualquier fallo revierte pago, distribución y acuñació
 
 ### 2.2 LandNFT
 
-- ERC-721, IDs del 1 al 18.000.
+- ERC-721 con IDs compuestos por temporada y un rango local de hasta 999.999.999; el inventario inicial por temporada es 18.000.
 - Solo LandSale puede acuñar.
 - No se necesita ERC721Enumerable; los eventos permiten indexación sin coste de almacenamiento adicional.
 - No se permite quemar y volver a emitir una parcela.
@@ -116,7 +116,7 @@ La primera implementación está en `contracts/contracts/seasonal/RankingEngine.
 - La puntuación se actualiza en O(log N), con índice por wallet para impedir duplicados.
 - El número de participantes elegibles no se limita por el inventario de parcelas: un combatiente sin parcelas puede obtener elegibilidad mediante botines válidos.
 - En el cierre, las actualizaciones posteriores se ignoran. Cualquier cuenta puede liquidar parcelas en lotes de hasta 50 después de `endTime`; RankingEngine solo permite `finalize()` cuando todas las parcelas acuñadas se han liquidado.
-- Se extraen hasta `maxWinners` (máximo 30) en O(20 log N), sin recorrer las 18.000 parcelas.
+- Se extraen hasta `maxWinners` (máximo 30) en O(20 log N), sin recorrer todas las parcelas.
 - Las direcciones solo ordenan determinísticamente las wallets empatadas en la vista; PrizeVault agrupa los puntajes iguales y divide por igual la suma de los premios de las posiciones ocupadas.
 
 La implementación tiene pruebas automatizadas para actualizaciones, transferencias entrantes no elegibles, transferencias salientes que consumen elegibilidad, liquidación parcial de botín, ranking y cierre. La suite de contratos y la validación sintáctica del cliente se ejecutan en GitHub Actions. No se aceptará una raíz Merkle calculada por backend como única prueba del ranking sin verificación y disputa on-chain.
@@ -182,7 +182,7 @@ El modelo de botín es una liquidación parcial del derecho de producción: el a
 ## 5. Invariantes obligatorias
 
 1. Pago recibido = 70% + 20% + 10%, exacto hasta la unidad mínima.
-2. Nunca existen más de 18.000 NFTs ni se vende dos veces un ID.
+2. El inventario de cada temporada no se reduce por debajo de parcelas ya emitidas/entregadas; un ID usado nunca vuelve a estar disponible.
 3. PrizeVault solo aumenta con su asignación y no puede ser retirado por módulos operativos.
 4. Compras DEX y transferencias entrantes no aumentan elegibilidad.
 5. Toda salida consume primero elegibilidad del emisor.
@@ -198,7 +198,7 @@ El modelo de botín es una liquidación parcial del derecho de producción: el a
 
 1. Proyecto de contratos limpio y versiones fijadas de Solidity, Hardhat y OpenZeppelin.
 2. MockWLD, LandNFT y LandSale con reparto 70/20/10.
-3. Tests de 18.000 IDs, compras, redondeos, inventario y separación de tesorerías.
+3. Tests de IDs compuestos, compras, redondeos, inventario por temporada y separación de tesorerías.
 4. SeasonManager y SeasonToken con checkpoints, bloqueos neutrales y consumo no elegible primero.
 5. ProductionEngine sin liquidación por transferencias: las parcelas son soulbound e intransferibles. Los ataques solo liquidan parcialmente la producción pendiente; el remanente permanece atacable.
 6. RankingEngine y heap indexado; medición de gas a diferentes tamaños.
