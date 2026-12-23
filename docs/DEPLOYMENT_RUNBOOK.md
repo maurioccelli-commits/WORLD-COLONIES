@@ -135,6 +135,10 @@ REQUIRE_ADMIN_SAFE_ADDRESS=true
 
 La Safe y sus tres claves deben crearse y custodiarse fuera del juego; el contrato no almacena claves privadas. La política 2-de-3, el retraso de 24 horas para rotación de claves y su cancelación deben configurarse en la propia Safe o en un módulo de administración auditado antes de mainnet. No incluir claves ni frases semilla en archivos del repositorio.
 
+### Operación de temporadas posteriores con Safe
+
+`create-season.js` actualmente ejecuta las llamadas administrativas con una wallet EOA que sea propietaria directa de SeasonManager y PrizeVault. Una vez transferida la propiedad a Safe 2-de-3, no debe ejecutarse con una EOA que no sea propietaria: las operaciones de creación y configuración deben aprobarse desde la interfaz de Safe. El script lo detecta y se detiene sin cambiar contratos. La automatización de propuestas Safe para temporadas posteriores queda pendiente; no se debe devolver la propiedad a una EOA para sortear la multisig.
+
 ## Cierre verificado de una temporada
 
 Después del fin de la temporada, cualquier operador puede liquidar la producción pendiente, finalizar el ranking, fijar los premios y marcar el cierre como verificado. La orden procesa las parcelas en lotes de hasta 50 y espera cada transacción:
