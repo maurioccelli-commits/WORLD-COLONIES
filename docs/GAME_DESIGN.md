@@ -19,7 +19,8 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 
 ## Reglas centrales acordadas
 
-- Preventa de 3 días; luego temporada productiva de 14 días (7 días de producción protegida + 7 días de producción y combate), con horarios fijados on-chain e inmutables.
+- Preventa de 3 días; luego temporada productiva de 15 días, dividida en tres fases consecutivas de 5 días: preparación (producción, sin ataques y con reclamaciones), conflicto (producción, ataques y reclamaciones) y guerra total (producción y ataques, sin reclamaciones). Los horarios de inicio y cierre se fijan on-chain e inmutables.
+- La compra de parcelas abre al comenzar la preventa y continúa durante los primeros 5 días productivos; se cierra exactamente al comenzar la fase de conflicto. Las parcelas compradas durante la preventa comienzan a producir al inicio productivo; las compradas durante la fase de preparación comienzan a producir al confirmarse la compra, sin producción retroactiva.
 - Máximo de 18.000 parcelas por temporada, no transferibles ni vendibles entre jugadores.
 - Compra de parcelas con WLD real; las parcelas son NFT soulbound permanentemente vinculados a la wallet compradora.
 - Un token ERC-20 distinto por temporada.
