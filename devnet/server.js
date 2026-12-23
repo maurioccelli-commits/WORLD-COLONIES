@@ -4,21 +4,21 @@ app.use((req,res,next)=>{res.setHeader("Access-Control-Allow-Origin","*");res.se
 let ready=false,logs=[],rpc,bot;
 function log(event,data={}){const row={ts:new Date().toISOString(),event,...data};logs.push(row);if(logs.length>500)logs.shift();console.log(JSON.stringify(row));}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function waitRpc(){for(let i=0;i<60;i++){try{const r=await fetch("http://127.0.0.1:8545",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"eth_chainId",params:[]})});if((await r.json()).result==="0x7a69")return;}catch{}await sleep(1000);}throw Error("Hardhat RPC timeout");}
+async function waitRpc(){for(let i=0;i<60;i++){try{const r=await fetch("http://127.0.0.1:8545",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"eth_chainId",params:[]})});if((await r.json()).result==="0x7a6a")return;}catch{}await sleep(1000);}throw Error("Hardhat RPC timeout");}
 async function boot(){
  rpc=spawn("npx",["hardhat","node","--hostname","127.0.0.1","--port","8545"],{cwd:CONTRACTS});
  rpc.stdout.on("data",b=>log("CHAIN",{message:b.toString().replace(/Private Key: 0x[a-fA-F0-9]{64}/g,"Private Key: [REDACTED TEST KEY]").trim().slice(0,900)}));rpc.stderr.on("data",b=>log("CHAIN_WARN",{message:b.toString().trim().slice(0,900)}));
  rpc.on("exit",code=>{ready=false;log("CHAIN_EXIT",{code});process.exit(1);});
- await waitRpc();log("CHAIN_READY",{chainId:31337});
+ await waitRpc();log("CHAIN_READY",{chainId:31338});
  const d=spawnSync("npx",["hardhat","run","scripts/deploy-devnet.js","--network","localhost"],{cwd:CONTRACTS,encoding:"utf8",env:{...process.env,SEASON_START_DELAY_SECONDS:"30",LAND_PRICE_WLD:"1",TOKENS_PER_LAND_PER_HOUR:"10"}});
  if(d.stdout)log("DEPLOY_OUTPUT",{message:d.stdout.slice(-5000)});if(d.stderr)log("DEPLOY_STDERR",{message:d.stderr.slice(-2500)});
  if(d.status!==0||!fs.existsSync(FILE))throw Error("Devnet deployment failed");
  const a=JSON.parse(fs.readFileSync(FILE));log("CONTRACTS_DEPLOYED",{seasonId:a.seasonId,contracts:{wld:a.wld,seasonToken:a.seasonToken,seasonManager:a.seasonManager,landNFT:a.landNFT,landSale:a.landSale,avatarNFT:a.combatAvatarNFT,avatarSale:a.combatAvatarSale,production:a.productionEngine,combat:a.combatEngine,ranking:a.rankingEngine,prizeVault:a.prizeVault},bots:a.botAccounts.length});
  bot=spawn("npx",["hardhat","run","scripts/devnet-bots.js","--network","localhost"],{cwd:CONTRACTS});bot.stdout.on("data",b=>{for(const line of b.toString().trim().split("\n"))if(line)log("BOT",{message:line.slice(0,1400)});});bot.stderr.on("data",b=>log("BOT_ERROR",{message:b.toString().trim().slice(0,1400)}));bot.on("exit",code=>log("BOT_EXIT",{code}));
- ready=true;log("DEVNET_READY",{chainId:31337,botCount:a.botAccounts.length,statePersistence:"ephemeral"});
+ ready=true;log("DEVNET_READY",{chainId:31338,botCount:a.botAccounts.length,statePersistence:"ephemeral"});
 }
-app.get("/healthz",(_q,r)=>r.status(ready?200:503).json({ok:ready,chainId:31337}));
-app.get("/api/status",(_q,r)=>r.json({ready,chainId:31337,logs:logs.slice(-100)}));
+app.get("/healthz",(_q,r)=>r.status(ready?200:503).json({ok:ready,chainId:31338}));
+app.get("/api/status",(_q,r)=>r.json({ready,chainId:31338,logs:logs.slice(-100)}));
 const {ethers}=require(path.join(CONTRACTS,"node_modules/ethers"));
 const faucetCooldown=new Map();
 app.post("/api/faucet",express.json({limit:"10kb"}),async(q,r)=>{
@@ -39,7 +39,7 @@ app.post("/api/faucet",express.json({limit:"10kb"}),async(q,r)=>{
   r.json({ok:true,address,nativeAmount:"100",mockWldAmount:"1000",nativeTx:gasTx.hash,mockWldTx:wldTx.hash});
  }catch(e){log("FAUCET_ERROR",{address,error:e.message});r.status(500).json({error:"faucet_failed",detail:e.shortMessage||e.message});}
 });
-app.get("/config.js",(_q,r)=>{if(!ready||!fs.existsSync(FILE))return r.status(503).send("window.WORLD_COLONIES_CONFIG = {};");const a=JSON.parse(fs.readFileSync(FILE));const c={chainId:31337,rpcUrl:"https://"+(process.env.RENDER_EXTERNAL_HOSTNAME||"localhost"),seasonId:Number(a.seasonId),deploymentBlock:a.deploymentBlock,combatDeploymentBlock:a.deploymentBlock,contracts:{seasonManager:a.seasonManager,landNFT:a.landNFT,landSale:a.landSale,prizeVault:a.prizeVault},seasonContracts:{[a.seasonId]:{productionEngine:a.productionEngine,combatEngine:a.combatEngine,rankingEngine:a.rankingEngine}}};r.type("application/javascript").send("window.WORLD_COLONIES_CONFIG = "+JSON.stringify(c)+";");});
+app.get("/config.js",(_q,r)=>{if(!ready||!fs.existsSync(FILE))return r.status(503).send("window.WORLD_COLONIES_CONFIG = {};");const a=JSON.parse(fs.readFileSync(FILE));const c={chainId:31338,rpcUrl:"https://"+(process.env.RENDER_EXTERNAL_HOSTNAME||"localhost"),seasonId:Number(a.seasonId),deploymentBlock:a.deploymentBlock,combatDeploymentBlock:a.deploymentBlock,contracts:{seasonManager:a.seasonManager,landNFT:a.landNFT,landSale:a.landSale,prizeVault:a.prizeVault},seasonContracts:{[a.seasonId]:{productionEngine:a.productionEngine,combatEngine:a.combatEngine,rankingEngine:a.rankingEngine}}};r.type("application/javascript").send("window.WORLD_COLONIES_CONFIG = "+JSON.stringify(c)+";");});
 const rpcRate=new Map();
 app.post("/",express.raw({type:"*/*",limit:"5mb"}),async(q,r)=>{
  if(!ready)return r.status(503).json({error:"devnet_not_ready"});
