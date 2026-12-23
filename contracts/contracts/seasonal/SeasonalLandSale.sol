@@ -80,7 +80,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
             developmentTreasury_ == address(0) ||
             creatorTreasury_ == address(0)
         ) revert ZeroAddress();
-        if (landPrice_ == 0) revert InvalidPrice();
+        if (landPrice_ != 1 ether) revert InvalidPrice();
 
         wld = IERC20(wld_);
         landNFT = ISeasonalLandNFT(landNFT_);
