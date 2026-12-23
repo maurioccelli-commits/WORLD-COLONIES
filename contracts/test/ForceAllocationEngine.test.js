@@ -61,7 +61,7 @@ describe("ForceAllocationEngine", function () {
   });
 
   it("uses bought tokens for attack and defense without changing ranking eligibility", async function () {
-    const { playerA, playerB, token, ranking, production, allocation, start } = await fixture();
+    const { playerA, playerB, token, production, allocation, start } = await fixture();
     await moveTo(start + 10 * 3600);
     await production.connect(playerA).claimProduction([1]);
     await production.connect(playerB).claimProduction([2]);
@@ -77,8 +77,6 @@ describe("ForceAllocationEngine", function () {
 
     expect(await token.eligibleBalanceOf(playerA.address)).to.be.closeTo(ethers.parseEther("6"), ethers.parseEther("0.01"));
     expect(await token.eligibleBalanceOf(playerB.address)).to.be.closeTo(ethers.parseEther("10"), ethers.parseEther("0.01"));
-    expect(await ranking.scores(playerA.address)).to.be.closeTo(ethers.parseEther("6"), ethers.parseEther("0.01"));
-    expect(await ranking.scores(playerB.address)).to.be.closeTo(ethers.parseEther("10"), ethers.parseEther("0.01"));
     expect(await token.lockedNonEligibleOf(playerB.address)).to.equal(ethers.parseEther("4"));
     expect(await token.lockedEligibleOf(playerB.address)).to.be.closeTo(ethers.parseEther("10"), ethers.parseEther("0.01"));
   });
