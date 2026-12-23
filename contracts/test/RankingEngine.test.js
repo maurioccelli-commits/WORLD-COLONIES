@@ -86,6 +86,76 @@ describe("RankingEngine", function () {
     expect(await ranking.scores(playerA.address)).to.equal(0);
   });
 
+  it("preserves indexed max-heap invariants through many inserts, increases, decreases and removals", async function () {
+    const { manager, token, ranking, start } = await fixture();
+    const tokenAddress = await token.getAddress();
+    await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
+    await ethers.provider.send("hardhat_setBalance", [tokenAddress, ethers.toBeHex(ethers.parseEther("1"))]);
+    const tokenSigner = await ethers.getSigner(tokenAddress);
+
+    const expected = new Map();
+    const accounts = [];
+    for (let i = 0; i < 128; i++) {
+      const digest = ethers.keccak256(ethers.toUtf8Bytes("world-colonies-ranking-player-" + i));
+      const account = ethers.getAddress("0x" + digest.slice(-40));
+      accounts.push(account);
+      const score = BigInt((i * 7919) % 997 + 1);
+      expected.set(account, score);
+      await ranking.connect(tokenSigner).updateScore(account, score);
+    }
+
+    // Exercise score increases, decreases, and complete removals at varied heap positions.
+    for (let i = 0; i < accounts.length; i += 2) {
+      const account = accounts[i];
+      const score = i % 8 === 0 ? 0n : BigInt((i * 3571) % 1201 + 1);
+      expected.set(account, score);
+      await ranking.connect(tokenSigner).updateScore(account, score);
+    }
+
+    const heapLength = Number(await ranking.heapLength());
+    const present = new Set();
+    for (let i = 0; i < heapLength; i++) {
+      const entry = await ranking.heapEntryAt(i);
+      const account = entry.account;
+      expect(entry.score).to.equal(expected.get(account));
+      expect(entry.score).to.be.greaterThan(0n);
+      expect(await ranking.heapIndexPlusOne(account)).to.equal(BigInt(i + 1));
+      present.add(account);
+
+      if (i > 0) {
+        const parent = await ranking.heapEntryAt(Math.floor((i - 1) / 2));
+        const parentWins = parent.score > entry.score
+          || (parent.score === entry.score && BigInt(parent.account) < BigInt(entry.account));
+        expect(parentWins).to.equal(true);
+      }
+    }
+
+    for (const [account, score] of expected.entries()) {
+      expect(await ranking.scores(account)).to.equal(score);
+      expect(present.has(account)).to.equal(score > 0n);
+      if (score === 0n) expect(await ranking.heapIndexPlusOne(account)).to.equal(0);
+    }
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await ranking.finalize();
+    const winners = [];
+    for (let i = 0; i < Number(await ranking.winnerCount()); i++) {
+      const winner = await ranking.winnerAt(i);
+      winners.push({ account: winner.account, score: winner.score });
+    }
+    const expectedWinners = [...expected.entries()]
+      .filter(([, score]) => score > 0n)
+      .map(([account, score]) => ({ account, score }))
+      .sort((a, b) => a.score === b.score
+        ? (BigInt(a.account) < BigInt(b.account) ? -1 : 1)
+        : (a.score > b.score ? -1 : 1))
+      .slice(0, 3);
+    expect(winners).to.deep.equal(expectedWinners);
+
+    await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
+  });
+
   it("rejects score updates from callers other than the season token", async function () {
     const { playerA, ranking } = await fixture();
     await expect(ranking.updateScore(playerA.address, 100))
