@@ -18,10 +18,10 @@ describe("CombatEngine", function () {
     const minter = await Minter.deploy(await land.getAddress());
     await land.setSale(await minter.getAddress());
     await minter.mint(attacker.address, 1);
-    for (let landId = 8; landId <= 12; landId++) {
+    for (let landId = 20; landId <= 25; landId++) {
       await minter.mint(attacker.address, landId);
     }
-    for (let landId = 2; landId <= 7; landId++) {
+    for (let landId = 2; landId <= 8; landId++) {
       await minter.mint(defender.address, landId);
     }
 
@@ -59,9 +59,10 @@ describe("CombatEngine", function () {
     const { attacker, defender, production, combat, start } = await fixture();
     await moveTo(start + 3600);
 
-    // Both players own six parcels and hold 60 eligible tokens after target settlement.
-    await production.connect(attacker).claimProduction([1, 8, 9, 10, 11, 12]);
-    await production.connect(defender).claimProduction([3, 4, 5, 6, 7]);
+    // Both players own seven parcels and hold 60 eligible tokens.
+    // The target parcel's unclaimed production is excluded from defense.
+    await production.connect(attacker).claimProduction([1, 20, 21, 22, 23, 24]);
+    await production.connect(defender).claimProduction([3, 4, 5, 6, 7, 8]);
     await combat.connect(attacker).attack(2);
 
     const attack = await combat.attacks(1);
