@@ -71,11 +71,14 @@ contract CombatEngine is ReentrancyGuard {
     uint256 public immutable seasonId;
 
     struct AttackData {
+        address attacker;
         address defender;
         uint64 windowStart;
         uint256 productionBeforeAttack;
         uint256 attackForceBps;
         uint256 defenseForceBps;
+        bool success;
+        uint256 stolenAmount;
     }
 
     mapping(address => mapping(uint256 => uint64)) public lastTargetWindow;
@@ -171,13 +174,14 @@ contract CombatEngine is ReentrancyGuard {
     /// @dev Attack and defense share the same level-based token cost for 100% base force.
     function _attack(uint256 landId, uint256 attackTokens, bool activateBooster)
         internal
-        returns (uint256 stolenAmount)
+        returns (uint256)
     {
         if (!seasonManager.isCombatActive(seasonId)) revert SeasonNotActive();
         if (attackTokens == 0 || attackTokens > MAX_ATTACK_TOKENS) revert InvalidAttackForce();
         if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
 
         AttackData memory data;
+        data.attacker = msg.sender;
         data.defender = landNFT.ownerOf(landId);
         if (data.defender == msg.sender) revert InvalidTarget();
         if (shieldEngine.isShieldActive(landId)) revert ShieldActive();
@@ -200,24 +204,28 @@ contract CombatEngine is ReentrancyGuard {
         data.attackForceBps = baseForceBps(targetLevel, attackTokens) + boostBps;
         data.defenseForceBps = _defenseForceBps(landId, defenseTokens);
 
-        stolenAmount = _settleAndTransferLoot(msg.sender, landId, data);
-        bool attackerWon = data.attackForceBps > data.defenseForceBps;
+        data.stolenAmount = _settleAndTransferLoot(msg.sender, landId, data);
+        data.success = data.attackForceBps > data.defenseForceBps;
         if (objectiveEngine != address(0)) {
-            ICombatObjective(objectiveEngine).recordCombatResult(msg.sender, data.defender, attackerWon);
+            ICombatObjective(objectiveEngine).recordCombatResult(data.attacker, data.defender, data.success);
         }
-        lastTargetWindow[msg.sender][landId] = data.windowStart;
-        forceAllocation.finishAttack(msg.sender, landId, attackTokens);
+        lastTargetWindow[data.attacker][landId] = data.windowStart;
+        forceAllocation.finishAttack(data.attacker, landId, attackTokens);
+        _emitAttackResolved(landId, data);
+        return data.stolenAmount;
+    }
 
+    function _emitAttackResolved(uint256 landId, AttackData memory data) internal {
         emit AttackResolved(
-            msg.sender,
+            data.attacker,
             data.defender,
             landId,
             data.windowStart,
             data.productionBeforeAttack,
             data.attackForceBps,
             data.defenseForceBps,
-            attackerWon,
-            stolenAmount
+            data.success,
+            data.stolenAmount
         );
     }
 
