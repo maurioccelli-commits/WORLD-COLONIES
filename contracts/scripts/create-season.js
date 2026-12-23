@@ -39,12 +39,12 @@ async function main() {
     if (!address || !ethers.isAddress(address)) throw new Error(name + " must be a valid deployed contract address.");
   }
 
-  const land = await ethers.getContractAt("SeasonalLandNFT", landAddress);
-  const manager = await ethers.getContractAt("SeasonManager", managerAddress);
+  const land = await ethers.getContractAt("SeasonalLandNFT", landAddress, operator);
+  const manager = await ethers.getContractAt("SeasonManager", managerAddress, operator);
   const configuredClock = await land.seasonClock();
   if (configuredClock === ethers.ZeroAddress) await (await land.setSeasonClock(managerAddress)).wait();
   else if (configuredClock.toLowerCase() !== managerAddress.toLowerCase()) throw new Error("LAND_NFT is linked to a different season clock.");
-  const vault = await ethers.getContractAt("PrizeVault", vaultAddress);
+  const vault = await ethers.getContractAt("PrizeVault", vaultAddress, operator);
   const managerOwner = await manager.owner();
   const vaultOwner = await vault.owner();
   if (managerOwner.toLowerCase() !== operator.address.toLowerCase() || vaultOwner.toLowerCase() !== operator.address.toLowerCase()) {
