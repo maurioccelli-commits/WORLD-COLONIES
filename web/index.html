@@ -343,6 +343,7 @@ async function refreshAll(){
   ownedIds=await loadOwnedLands();
   await renderLands();
   await refreshCombat();
+  await refreshObjectives();
   await refreshRanking();
   setText("blockStatus","Bloque #"+block.number);
   $("claimAllBtn").disabled=!production||ownedIds.length===0||!(currentSeasonState===3||currentSeasonState===4);
