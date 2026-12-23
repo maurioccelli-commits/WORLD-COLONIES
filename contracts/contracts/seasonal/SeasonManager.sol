@@ -108,7 +108,7 @@ contract SeasonManager is Ownable {
 
         if (seasonCount != 0) {
             Season storage previous = seasons[seasonCount];
-            if (startTime < previous.endTime + PRESALE_DURATION) revert SeasonOverlap();
+            if (startTime < previous.endTime + 2 * PRESALE_DURATION) revert SeasonOverlap();
         }
 
         seasonId = ++seasonCount;
