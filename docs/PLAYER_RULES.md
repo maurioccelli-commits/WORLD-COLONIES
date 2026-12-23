@@ -46,7 +46,7 @@ Por lo tanto, comprar tokens no da puntos de ranking ni una ventaja de fuerza di
 - La reserva ofensiva no tiene un tope global fijo: queda limitada por el saldo libre que el jugador asigne. Se bloquea al comenzar la ventana de seis horas y permanece bloqueada durante toda ella.
 - La defensa se asigna por parcela y queda bloqueada seis horas; al vencer, se libera. Las mejoras recalculan la fuerza defensiva según el nivel nuevo sin reiniciar el reloj.
 - Bloquear tokens no cambia su elegibilidad ni el ranking. Ataque y defensa usan la misma prioridad: primero tokens no elegibles disponibles y luego elegibles.
-- Un robo exitoso transfiere al atacante elegibilidad correspondiente a producción pendiente real. No se crean tokens por el combate.
+- Un robo exitoso descuenta esa cantidad de la producción pendiente y la acredita al atacante como token elegible. El remanente continúa pendiente y puede recibir ataques de otras wallets. No se genera producción adicional: botines y reclamos comparten el mismo derecho de producción acumulado.
 
 El botín se calcula como `R = P × 0.50 × (FA − FD) / FA`, solo si `FA > FD`.
 
