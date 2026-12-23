@@ -22,6 +22,7 @@ contract AvatarShop is Ownable, ReentrancyGuard {
     address public revenueRecipient;
     uint256 public avatarPrice;
     bool public salesEnabled;
+    bool public configurationLocked;
 
     mapping(address => uint256) public availableAvatars;
     mapping(address => uint64) public windowStartedAt;
@@ -51,7 +52,7 @@ contract AvatarShop is Ownable, ReentrancyGuard {
     }
 
     function setAvatarPrice(uint256 price) external onlyOwner {
-        if (salesEnabled) revert ConfigurationLocked();
+        if (configurationLocked) revert ConfigurationLocked();
         if (price == 0) revert InvalidPrice();
         avatarPrice = price;
         emit AvatarPriceConfigured(price);
@@ -66,6 +67,7 @@ contract AvatarShop is Ownable, ReentrancyGuard {
 
     function enableSales() external onlyOwner {
         if (avatarPrice == 0 || revenueRecipient == address(0)) revert ConfigurationLocked();
+        configurationLocked = true;
         salesEnabled = true;
         emit AvatarSalesEnabled(true);
     }
@@ -76,6 +78,7 @@ contract AvatarShop is Ownable, ReentrancyGuard {
     }
 
     function setCombatEngine(address engine) external onlyOwner {
+        if (configurationLocked) revert ConfigurationLocked();
         if (combatEngine != address(0)) revert CombatEngineAlreadyConfigured();
         if (engine == address(0)) revert ZeroAddress();
         combatEngine = engine;
