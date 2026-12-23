@@ -21,7 +21,7 @@ describe("PrizeVault", function () {
     const Vault = await ethers.getContractFactory("PrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await vault.setRankingEngine(1, await ranking.getAddress());
-    await vault.setPrizeSchedule(1, [7000, 3000]);
+    await vault.setPrizeSchedule(1, [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)]);
     await vault.setSaleAuthorization(sale.address, true);
 
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
@@ -60,14 +60,14 @@ describe("PrizeVault", function () {
     await moveTo(Number(season.endTime));
     await vault.finalizeSeason(1);
 
-    expect(await vault.prizeAmount(1, playerB.address)).to.equal(700);
-    expect(await vault.prizeAmount(1, playerA.address)).to.equal(300);
+    expect(await vault.prizeAmount(1, playerB.address)).to.equal(200);
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(150);
 
     await vault.connect(playerB).claimPrize(1);
     await vault.connect(playerA).claimPrize(1);
-    expect(await wld.balanceOf(playerB.address)).to.equal(700);
-    expect(await wld.balanceOf(playerA.address)).to.equal(300);
-    expect(await vault.totalAccounted()).to.equal(0);
+    expect(await wld.balanceOf(playerB.address)).to.equal(200);
+    expect(await wld.balanceOf(playerA.address)).to.equal(150);
+    expect(await vault.totalAccounted()).to.equal(650);
 
     await expect(vault.connect(playerB).claimPrize(1))
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
@@ -83,9 +83,9 @@ describe("PrizeVault", function () {
     await moveTo(Number(season.endTime));
     await vault.finalizeSeason(1);
 
-    // Both players score 20: (70% + 30%) / 2 = 50% each.
-    expect(await vault.prizeAmount(1, playerA.address)).to.equal(500);
-    expect(await vault.prizeAmount(1, playerB.address)).to.equal(500);
+    // Both players score 20: (20% + 15%) / 2 = 17.5% each.
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(175);
+    expect(await vault.prizeAmount(1, playerB.address)).to.equal(175);
   });
 
   it("rejects a ranking engine bound to a different season manager", async function () {
@@ -109,7 +109,7 @@ describe("PrizeVault", function () {
     const Vault = await ethers.getContractFactory("PrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await vault.setRankingEngine(1, await ranking.getAddress());
-    await vault.setPrizeSchedule(1, Array(30).fill(1));
+    await vault.setPrizeSchedule(1, [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)]);
     expect(await vault.MAX_POSITIONS()).to.equal(30);
     expect(await vault.prizeScheduleLength(1)).to.equal(30);
   });
@@ -147,10 +147,10 @@ describe("PrizeVault", function () {
     await moveTo(Number(season.endTime));
     await vault.finalizeSeason(1);
 
-    expect(await vault.prizeAmount(1, playerA.address)).to.equal(700);
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(200);
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(1000);
     await vault.connect(playerA).claimPrize(1);
-    expect(await wld.balanceOf(await vault.getAddress())).to.equal(300);
-    expect(await vault.totalAccounted()).to.equal(300);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(800);
+    expect(await vault.totalAccounted()).to.equal(800);
   });
 });
