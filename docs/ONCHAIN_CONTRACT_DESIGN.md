@@ -250,3 +250,7 @@ Se incorporó `PrizeVault.sol` y se conectó a `SeasonalLandSale`:
 - Los premios de puestos vacantes o no asignados permanecen en el contrato.
 
 La tabla porcentual definitiva, el desempate y los premios no reclamados siguen pendientes. La venta enruta cada 70% al pozo de la temporada actual o a la siguiente programada mientras queden parcelas por vender. Como el inventario está limitado a 18.000, la financiación de temporadas posteriores al agotamiento del inventario requiere una regla adicional.
+
+## Pausa global y reloj virtual
+
+SeasonManager mantiene `gamePaused`, `pausedAt` y `totalPausedSeconds`. `gameTimestamp()` resta el tiempo acumulado de pausa y se mantiene constante mientras la pausa está activa. Los contratos estacionales usan ese reloj para todos los temporizadores y las operaciones de juego consultan el estado de pausa. Los eventos `GamePaused` y `GameResumed` registran wallet administradora, timestamp real, timestamp virtual, duración y motivo. PrizeVault usa tiempo real solo para el plazo de reclamo de premios de 30 días.
