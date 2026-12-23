@@ -19,6 +19,26 @@ async function boot(){
 }
 app.get("/healthz",(_q,r)=>r.status(ready?200:503).json({ok:ready,chainId:31337}));
 app.get("/api/status",(_q,r)=>r.json({ready,chainId:31337,logs:logs.slice(-100)}));
+const {ethers}=require(path.join(CONTRACTS,"node_modules/ethers"));
+const faucetCooldown=new Map();
+app.post("/api/faucet",express.json({limit:"10kb"}),async(q,r)=>{
+ if(!ready||!fs.existsSync(FILE))return r.status(503).json({error:"devnet_not_ready"});
+ const address=q.body&&q.body.address;
+ if(!ethers.isAddress(address||""))return r.status(400).json({error:"invalid_wallet_address"});
+ const key=address.toLowerCase(),now=Date.now(),last=faucetCooldown.get(key)||0;
+ if(now-last<30*60*1000)return r.status(429).json({error:"faucet_cooldown_30m"});
+ try{
+  const a=JSON.parse(fs.readFileSync(FILE,"utf8"));
+  const provider=new ethers.JsonRpcProvider("http://127.0.0.1:8545");
+  const signer=ethers.HDNodeWallet.fromPhrase("test test test test test test test test test test test junk").connect(provider);
+  const gasTx=await signer.sendTransaction({to:address,value:ethers.parseEther("100")});await gasTx.wait();
+  const wld=new ethers.Contract(a.wld,["function mint(address,uint256)"],signer);
+  const wldTx=await wld.mint(address,ethers.parseUnits("1000",18));await wldTx.wait();
+  faucetCooldown.set(key,now);
+  log("FAUCET_GRANTED",{address,nativeTx:gasTx.hash,mockWldTx:wldTx.hash,nativeAmount:"100",mockWldAmount:"1000"});
+  r.json({ok:true,address,nativeAmount:"100",mockWldAmount:"1000",nativeTx:gasTx.hash,mockWldTx:wldTx.hash});
+ }catch(e){log("FAUCET_ERROR",{address,error:e.message});r.status(500).json({error:"faucet_failed",detail:e.shortMessage||e.message});}
+});
 app.get("/config.js",(_q,r)=>{if(!ready||!fs.existsSync(FILE))return r.status(503).send("window.WORLD_COLONIES_CONFIG = {};");const a=JSON.parse(fs.readFileSync(FILE));const c={chainId:31337,rpcUrl:"https://"+(process.env.RENDER_EXTERNAL_HOSTNAME||"localhost"),seasonId:Number(a.seasonId),deploymentBlock:a.deploymentBlock,combatDeploymentBlock:a.deploymentBlock,contracts:{seasonManager:a.seasonManager,landNFT:a.landNFT,landSale:a.landSale,prizeVault:a.prizeVault},seasonContracts:{[a.seasonId]:{productionEngine:a.productionEngine,combatEngine:a.combatEngine,rankingEngine:a.rankingEngine}}};r.type("application/javascript").send("window.WORLD_COLONIES_CONFIG = "+JSON.stringify(c)+";");});
 const rpcRate=new Map();
 app.post("/",express.raw({type:"*/*",limit:"5mb"}),async(q,r)=>{
