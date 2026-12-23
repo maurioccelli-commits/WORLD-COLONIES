@@ -96,6 +96,36 @@ describe("ProductionEngine", function () {
       .to.be.revertedWithCustomError(engine, "NothingToClaim");
   });
 
+  it("does not double-mint when a parcel is repeated in one claim batch", async function () {
+    const { playerA, engine, token, start } = await fixture();
+    await moveTo(start + 3600);
+
+    await engine.connect(playerA).claimProduction([1, 1, 1]);
+
+    expect(await token.balanceOf(playerA.address)).to.equal(10);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(10);
+    expect(await engine.lastClaimedAt(1)).to.equal(BigInt(start + 3600));
+  });
+
+  it("settles only the unclaimed final fraction after earlier full-hour claims", async function () {
+    const { playerA, manager, engine, token, start } = await fixture();
+    const season = await manager.seasons(1);
+    await moveTo(start + 2 * 3600 + 1200);
+    await engine.connect(playerA).claimProduction([1]);
+
+    const from = start + 2 * 3600;
+    const remaining = BigInt(season.endTime) - BigInt(from);
+    const expected = (remaining / 3600n) * 10n + (10n * (remaining % 3600n)) / 3600n;
+
+    await moveTo(Number(season.endTime) + 1);
+    expect((await engine.pendingProduction(1))[1]).to.equal(expected);
+    await engine.connect(playerA).claimProduction([1]);
+
+    expect(await token.balanceOf(playerA.address)).to.equal(20n + expected);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(20n + expected);
+    expect(await engine.lastClaimedAt(1)).to.equal(season.endTime);
+  });
+
   it("does not allow claims before season start", async function () {
     const { playerA, engine } = await fixture();
     await expect(engine.connect(playerA).claimProduction([1]))
