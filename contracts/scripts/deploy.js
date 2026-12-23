@@ -70,8 +70,7 @@ async function main() {
     throw new Error("MAX_WINNERS must be between 1 and the prize schedule length.");
   }
 
-  const latest = await ethers.provider.getBlock("latest");
-  const seasonStart = BigInt(latest.timestamp) + seasonDelay;
+  const seasonStart = BigInt(await manager.gameTimestamp()) + seasonDelay;
 
   console.log("Deploying WORLD COLONIES seasonal core to World Chain Sepolia", {
     chainId,
