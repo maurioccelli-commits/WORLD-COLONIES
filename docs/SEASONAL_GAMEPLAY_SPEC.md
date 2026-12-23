@@ -57,10 +57,10 @@ Reglas acordadas:
 - Los tokens comprados en Uniswap no generan saldo elegible.
 - La venta de tokens reduce la cantidad elegible que permanece en la wallet; por tanto, vender tokens ganados puede reducir la puntuación final.
 - Los tokens comprados no se convierten en elegibles mediante transferencias.
-- **Transferencias ERC-20 ordinarias:** al transferir tokens a otra wallet, el contrato descuenta primero del saldo elegible del emisor, hasta el importe transferido. El receptor recibe los tokens, pero la transferencia no le acredita elegibilidad. Por tanto, esos tokens recibidos no suman puntos para el ranking ni aumentan su holding competitivo.
+- **Transferencias ERC-20 ordinarias:** al transferir tokens a otra wallet, el contrato consume primero el saldo no elegible disponible del emisor y luego el saldo elegible desbloqueado. El emisor pierde elegibilidad solo por la parte elegible transferida. El receptor recibe los tokens como no elegibles y no suma puntos por recibirlos.
 - **Pérdida de elegibilidad:** la parte elegible consumida por una transferencia ordinaria deja de ser elegible; no puede recuperarse mediante transferencias posteriores, depósitos, compras ni swaps.
 - **Excepción de juego:** un robo exitoso procesado por el módulo autorizado de combate mueve al atacante exactamente la elegibilidad correspondiente al importe robado y descuenta esa misma cantidad al defensor. Ninguna transferencia ordinaria puede invocar esta excepción.
-- Esta política de consumo elegible primero también se aplica cuando los tokens salen de la wallet mediante una venta o un swap.
+- Esta política de consumo no elegible primero también se aplica cuando los tokens salen de la wallet mediante una venta o un swap; solo la parte que exceda el saldo no elegible disponible reduce elegibilidad.
 
 ## 5. Ataque y defensa: fuerza simétrica y avatares
 
