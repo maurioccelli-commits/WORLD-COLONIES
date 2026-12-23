@@ -8,16 +8,14 @@ const APPROVED_TOP30_BPS = [
 
 function parsePrizeSchedule() {
   const raw = process.env.PRIZE_SCHEDULE_BPS;
-  const values = raw
-    ? raw.split(",").map(value => Number(value.trim()))
-    : APPROVED_TOP30_BPS;
-  if (values.length === 0 || values.length > 30 || values.some(v => !Number.isInteger(v) || v <= 0)) {
-    throw new Error("PRIZE_SCHEDULE_BPS must be a comma-separated list of 1..30 positive integers.");
+  if (raw) {
+    const supplied = raw.split(",").map(value => Number(value.trim()));
+    if (supplied.length !== APPROVED_TOP30_BPS.length ||
+        supplied.some((value, index) => value !== APPROVED_TOP30_BPS[index])) {
+      throw new Error("The approved 30-position prize schedule is fixed and cannot be overridden.");
+    }
   }
-  if (values.reduce((sum, value) => sum + value, 0) > 10000) {
-    throw new Error("The prize schedule cannot allocate more than 10000 basis points.");
-  }
-  return values;
+  return [...APPROVED_TOP30_BPS];
 }
 
 async function deployContract(name, args = []) {
