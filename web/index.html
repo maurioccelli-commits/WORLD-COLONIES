@@ -126,7 +126,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
     <section class="panel">
       <h3>📜 Reglas esenciales</h3>
       <table class="table">
-        <tr><td>Temporada</td><td>14 días productivos; preventa de 72 horas</td></tr>
+        <tr><td>Temporada</td><td>15 días productivos (3 fases de 5 días); preventa de 72 horas</td></tr>
         <tr><td>Parcelas</td><td>18.000 parcelas por temporada · NFT soulbound</td></tr>
         <tr><td>Compra de tierras</td><td>WLD real</td></tr>
         <tr><td>Producción</td><td>Niveles 1–5: 1, 2, 4, 8 y 16 tokens/hora</td></tr>
@@ -278,7 +278,7 @@ async function connectWallet(){
   wld=new ethers.Contract(await sale.wld(),ERC20_ABI,signer);
   setText("tokenSymbol",tokenSymbol);
   notice("saleNotice","Conectado a contratos de la temporada "+seasonId+".","good");
-  if(!combat)notice("combatNotice","Asignación manual disponible si el módulo está configurado; los ataques siguen deshabilitados hasta contar con aleatoriedad verificable.");
+  if(!combat)notice("combatNotice","El módulo de combate aún no está configurado.");
   else notice("combatNotice","Combate conectado: cada intento usa tu reserva ofensiva y la defensa de la parcela objetivo.","good");
   log("Conectada "+wallet+" · temporada "+seasonId);
   await refreshAll();
@@ -423,14 +423,6 @@ async function assignAttackTokens(){
 
 async function withdrawAttackTokens(){
  try{if(!allocation)throw Error("ForceAllocationEngine no configurado.");const raw=$("attackAllocationAmount").value;if(!raw||Number(raw)<=0)throw Error("Ingresá una cantidad de tokens válida.");const amount=ethers.parseUnits(raw,tokenDecimals);if(amount>await allocation.availableAttack(wallet))throw Error("No podés retirar tokens comprometidos en ataques pendientes.");await(await allocation.withdrawAttack(amount)).wait();log("Tokens retirados de la reserva ofensiva.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo retirar ataque.");}
-}
-
-async function buyAvatars(){
- try{if(!avatarShop||!wld)throw Error("AvatarShop no configurado.");const raw=$("avatarQuantity").value;const quantity=Number(raw);if(!Number.isInteger(quantity)||quantity<=0)throw Error("Ingresá una cantidad entera de avatares.");const price=await avatarShop.avatarPrice();const total=price*BigInt(quantity);const allowance=await wld.allowance(wallet,await avatarShop.getAddress());if(allowance<total){log("Aprobando WLD para comprar avatares…");await(await wld.approve(await avatarShop.getAddress(),total)).wait()}log("Comprando "+quantity+" avatares…");await(await avatarShop.buyAvatars(quantity)).wait();log("Avatares comprados. Cada uno habilita un ataque.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudieron comprar avatares.");}
-}
-
-async function activateLandShield(id){
- try{if(!shield)throw Error("ShieldEngine no configurado.");await(await shield.activateShield(id)).wait();log("Escudo activado para la parcela #"+id+" durante tres horas.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo activar el escudo.");}
 }
 
 async function buyAvatars(){
