@@ -49,7 +49,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [ ] Definir financiación de premios de temporadas posteriores y aprobar calendario definitivo de premios/desempates.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
 - [x] Aprobar fórmula de cálculo del botín y comparación directa de fuerza de ataque/defensa (documentada en SEASONAL_GAMEPLAY_SPEC.md).\n- [x] Añadir `CombatMath.forcePerUnit`: 1 token = 1% de fuerza, distribuida entre avatares atacantes o parcelas defensoras; conservar precisión de 18 decimales. Pruebas añadidas; CI pendiente.
-- [ ] Crear o definir la fuente on-chain que permita consultar la cantidad de avatares de combate por wallet. El repositorio todavía no contiene ese contrato/registro; no integrar fuerza ofensiva ni usar parcelas como sustituto.
+- [ ] Diseñar e implementar el contrato/registro on-chain de avatares de combate y su consulta por wallet. El diseño económico contempla compra de avatares por 2,50 WLD sin límite por jugador y permite atacar sin parcelas, pero el repositorio aún no define el NFT/registro, sus reglas de transferencia, su flujo de venta ni la consulta segura del recuento. No integrar fuerza ofensiva ni usar parcelas como sustituto.
 - [ ] Integrar la fuerza por avatar/parcela en CombatEngine, eliminar la normalización ofensiva por parcelas, permitir atacar sin poseer parcelas y conectar la fórmula aprobada de botín. Resolver precisión, redondeo, límite por objetivo y liquidación atómica.
 - [x] Verificar la suite unitaria inicial en CI.
 - [ ] Añadir fuzzing, invariantes, estrés con 18.000 wallets y medición de gas.
@@ -239,3 +239,8 @@ La regla funcional está documentada en `docs/SEASONAL_GAMEPLAY_SPEC.md`, `docs/
 - [ ] Definir e implementar el registro on-chain de avatares y su consulta por wallet antes de conectar `forcePerUnit` al CombatEngine.
 
 **Límite actual:** la función es un helper matemático probado en aislamiento; no representa una integración de combate. El `CombatEngine` todavía utiliza la implementación provisional aleatoria y su requisito antiguo de parcela para el atacante. No desplegarlo como combate definitivo.
+
+
+## Dependencia de avatares para el combate
+
+El diseño vigente permite atacar sin poseer parcelas y distribuye la fuerza ofensiva entre los avatares de combate de cada atacante. El precio de referencia aprobado es 2,50 WLD por avatar y no existe un límite de compra por jugador. Sin embargo, aún falta diseñar e implementar el contrato/registro que pruebe on-chain la cantidad de avatares por wallet y definir su relación con la venta y las transferencias. No se debe inventar un recuento administrativo ni reutilizar el contrato histórico `WorldColony.sol`. La fuerza defensiva sí se distribuye entre las parcelas del defensor.
