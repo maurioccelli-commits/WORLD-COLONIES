@@ -215,9 +215,6 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         uint256 shareBps;
         for (uint256 i = cutoffStart; i < count; ++i) {
             shareBps += _prizeSchedule[seasonId][i];
-            (address winner,) = ranking.winnerAt(i);
-            // Store direct lookups for the displayed top-N; other tied wallets claim through the ranking proof.
-            prizeAmount[seasonId][winner] = 0;
         }
         uint256 tiedCount = ranking.cutoffTieCount();
         uint256 amountPerWinner = ((pool * shareBps) / BPS) / tiedCount;
