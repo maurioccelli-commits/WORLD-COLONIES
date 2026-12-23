@@ -52,8 +52,8 @@ async function main() {
   }
   const count = await manager.seasonCount();
   const now = BigInt(await manager.gameTimestamp());
-  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "345600");
-  if (delay < 259200n + 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3 days plus 1 hour, so the full presale can be configured.");
+  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "518400");
+  if (delay < 518400n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 6 days: three days of inter-season preparation followed by a 72-hour presale.");
   let startTime = now + delay;
   if (count > 0n) {
     const previous = await manager.seasons(count);
@@ -146,6 +146,7 @@ async function main() {
   await (await production.setObjectiveEngine(await objectiveEngine.getAddress())).wait();
   await (await shieldEngine.setRewardModule(await objectiveEngine.getAddress(), true)).wait();
   await (await attackBoostEngine.setRewardModule(await objectiveEngine.getAddress(), true)).wait();
+  await (await manager.setSeasonClosureModules(seasonId, await production.getAddress(), await ranking.getAddress(), await vault.getAddress())).wait();
   const avatarSalesConfigured = Boolean(process.env.AVATAR_PRICE_WLD && avatarRevenueRecipient);
   if (avatarSalesConfigured) await (await avatarShop.enableSales()).wait();
 
