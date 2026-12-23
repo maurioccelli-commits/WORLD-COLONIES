@@ -19,7 +19,7 @@ Este documento describe la arquitectura y el estado real de implementación del 
 3. **SeasonManager**: crea temporadas, registra token asociado, inicio, cierre y parámetros inmutables o versionados.
 4. **SeasonToken**: despliega un ERC-20 distinto por temporada. Además del saldo comercial, mantiene contabilidad de saldo elegible para competición.
 
-Cada temporada tiene una preventa de 72 horas (`saleOpenTime = startTime - 72 hours`) y una fase productiva de **14 días exactos (336 horas)** (`endTime = startTime + 336 hours`). Los primeros 7 días son de producción protegida; los últimos 7 días permiten combate sin detener producción. El cierre es inmutable. La preventa de la temporada siguiente puede solaparse con los últimos 3 días de la temporada activa.
+Cada temporada tiene una preventa de 72 horas (`saleOpenTime = startTime - 72 hours`) y una fase productiva de **15 días exactos (360 horas)** (`endTime = startTime + 336 hours`). Preparación: 5 días con producción y reclamos, sin ataques; Conflicto: 5 días con producción, reclamos y ataques; Guerra Total: 5 días con producción y ataques, sin reclamos. El cierre es inmutable. La preventa de la temporada siguiente puede solaparse con los últimos 3 días de la temporada activa.
 5. **ProductionEngine**: calcula la producción fija por parcela con checkpoints de tiempo y permite reclamar la producción acumulada con intervalo horario.
 6. **CombatEngine**: consume los intentos de ataque, calcula fuerza y defensa automáticas, resuelve éxito/fallo y liquida el robo en una sola operación.
 7. **EligibilityLedger** (integrado en SeasonToken o separado): registra elegibilidad de tokens obtenidos por producción y robo; no acredita compras de DEX ni transferencias externas.
@@ -94,11 +94,11 @@ La solución final debe contemplar límites de gas y no asumir que un único buc
 
 ## Diseño detallado de contratos
 
-La especificación de responsabilidades por contrato, flujos de compra, contabilidad elegible, ranking top 20, cierre temporal, tesorerías, seguridad e invariantes se encuentra en [ONCHAIN_CONTRACT_DESIGN.md](ONCHAIN_CONTRACT_DESIGN.md). Ese documento es la referencia para implementar los contratos estacionales.
+La especificación de responsabilidades por contrato, flujos de compra, contabilidad elegible, ranking top 30, cierre temporal, tesorerías, seguridad e invariantes se encuentra en [ONCHAIN_CONTRACT_DESIGN.md](ONCHAIN_CONTRACT_DESIGN.md). Ese documento es la referencia para implementar los contratos estacionales.
 
 ## Parámetros pendientes de balance
 
-- Tasas, inicio programado y parámetros de cada temporada; la duración productiva es fija en 14 días (336 horas), precedida por 72 horas de preventa.
+- Tasas, inicio programado y parámetros de cada temporada; la duración productiva es fija en 15 días (360 horas), precedida por 72 horas de preventa.
 - Precio de parcela, lotes y distribución de las 18.000 parcelas.
 - Producción por parcela, suministro y emisión total de cada token.
 - Intervalo exacto de retiro y límite de acumulación.
@@ -143,7 +143,7 @@ La implementación inicial tiene pruebas unitarias escritas, pero su ejecución 
 
 ## Estado de CombatEngine
 
-La primera versión contractual existe en `contracts/contracts/seasonal/CombatEngine.sol`. Tiene límites de cinco solicitudes por wallet cada seis horas UTC, bloqueo de producción elegible pendiente, resolución asíncrona, reparto de botín parametrizado, expiración y cancelación al cierre. `MockRandomnessProvider` solo sirve para pruebas locales. No hay todavía una fuente criptográfica de aleatoriedad confirmada para World Chain; por tanto, el combate no debe habilitarse en testnet pública o mainnet hasta validar un proveedor real y su contrato desplegado.
+El motor `CombatEngine.sol` resuelve cada ataque de forma determinista e inmediata. `AvatarShop.sol` vende derechos de ataque en WLD sin límite de compra; cada avatar se consume al atacar y los derechos no usados expiran seis horas después del primer ataque. La fuerza se respalda con tokens del juego bloqueados durante la ventana, sin consumirlos. El atacante no necesita poseer parcelas. El botín se transfiere desde producción pendiente ya liquidada, sin emisión adicional.
 
 
 ## Estado de RankingEngine
