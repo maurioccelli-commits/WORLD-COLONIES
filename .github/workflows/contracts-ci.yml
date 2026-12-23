@@ -37,3 +37,25 @@ jobs:
         run: npm run test:web
       - name: Validate deployment scripts
         run: node --check scripts/deploy.js && node --check scripts/create-season.js
+  ranking-stress:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --include=optional --no-audit --no-fund
+      - name: Compile contracts
+        run: npm run compile
+      - name: Stress indexed ranking above the parcel cap
+        env:
+          RANKING_BENCHMARK_PARTICIPANTS: 18050
+          RANKING_BENCHMARK_BATCH_SIZE: 10
+        run: npm run benchmark:ranking
+
