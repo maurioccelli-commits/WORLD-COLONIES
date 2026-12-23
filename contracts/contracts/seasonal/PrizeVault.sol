@@ -15,6 +15,8 @@ interface IPrizeSeasonManager {
 
 interface IPrizeRanking {
     function seasonId() external view returns (uint256);
+    function seasonManager() external view returns (address);
+    function seasonEnd() external view returns (uint64);
     function maxWinners() external view returns (uint8);
     function finalized() external view returns (bool);
     function finalize() external;
@@ -49,6 +51,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     error InsufficientUnaccountedBalance();
     error ConfigurationLocked();
     error RankingAlreadyConfigured();
+    error InvalidRankingEngine();
     error ScheduleAlreadyConfigured();
     error InvalidSchedule();
     error OnlyRankingEngine();
@@ -102,7 +105,13 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         if (rankingEngine == address(0)) revert ZeroAddress();
         if (rankingEngineOf[seasonId] != address(0)) revert RankingAlreadyConfigured();
         IPrizeRanking ranking = IPrizeRanking(rankingEngine);
-        if (ranking.seasonId() != seasonId) revert InvalidSeason();
+        (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
+        if (
+            tokenAddress == address(0)
+                || ranking.seasonId() != seasonId
+                || ranking.seasonManager() != address(seasonManager)
+                || ranking.seasonEnd() != endTime
+        ) revert InvalidRankingEngine();
         if (scheduleConfigured[seasonId] && _prizeSchedule[seasonId].length < ranking.maxWinners()) revert InvalidSchedule();
         rankingEngineOf[seasonId] = rankingEngine;
         emit RankingEngineConfigured(seasonId, rankingEngine);
