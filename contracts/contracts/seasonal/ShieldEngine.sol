@@ -11,6 +11,7 @@ interface IShieldLand {
 
 interface IShieldSeasonManager {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function gameTimestamp() external view returns (uint64);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
 }
 
@@ -86,13 +87,15 @@ contract ShieldEngine is Ownable, ReentrancyGuard {
         if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
 
         uint64 activeUntil = shieldActiveUntil[landId];
-        if (activeUntil != 0 && block.timestamp < activeUntil) revert ShieldAlreadyActive();
-        if (activeUntil != 0 && block.timestamp >= activeUntil) lastShieldEnd[landId] = activeUntil;
-        if (lastShieldEnd[landId] != 0 && block.timestamp < uint256(lastShieldEnd[landId]) + COOLDOWN_AFTER_END) {
+        uint64 nowGame = seasonManager.gameTimestamp();
+        if (activeUntil != 0 && nowGame < activeUntil) revert ShieldAlreadyActive();
+        if (activeUntil != 0 && nowGame >= activeUntil) lastShieldEnd[landId] = activeUntil;
+        if (lastShieldEnd[landId] != 0 && nowGame < uint256(lastShieldEnd[landId]) + COOLDOWN_AFTER_END) {
             revert ShieldCooldown();
         }
 
-        uint64 cutoff = block.timestamp > ROLLING_WINDOW ? uint64(block.timestamp - ROLLING_WINDOW) : 0;
+        uint64 nowGame = seasonManager.gameTimestamp();
+        uint64 cutoff = nowGame > ROLLING_WINDOW ? uint64(nowGame - ROLLING_WINDOW) : 0;
         uint64[2] storage times = _activationTimes[landId];
         uint8 recent;
         if (times[0] > cutoff) recent++;
@@ -107,25 +110,26 @@ contract ShieldEngine is Ownable, ReentrancyGuard {
         }
 
         if (times[0] <= cutoff) {
-            times[0] = uint64(block.timestamp);
+            times[0] = nowGame;
         } else if (times[1] <= cutoff) {
-            times[1] = uint64(block.timestamp);
+            times[1] = nowGame;
         } else {
             times[0] = times[1];
             times[1] = uint64(block.timestamp);
         }
 
-        uint64 endsAt = uint64(block.timestamp + SHIELD_DURATION);
+        uint64 endsAt = uint64(nowGame + SHIELD_DURATION);
         shieldActiveUntil[landId] = endsAt;
         emit ShieldActivated(msg.sender, landId, endsAt, usedRewardCredit);
     }
 
     function isShieldActive(uint256 landId) external view returns (bool) {
-        return block.timestamp < shieldActiveUntil[landId];
+        return seasonManager.gameTimestamp() < shieldActiveUntil[landId];
     }
 
     function activationsInLast24Hours(uint256 landId) external view returns (uint256 count) {
-        uint64 cutoff = block.timestamp > ROLLING_WINDOW ? uint64(block.timestamp - ROLLING_WINDOW) : 0;
+        uint64 nowGame = seasonManager.gameTimestamp();
+        uint64 cutoff = nowGame > ROLLING_WINDOW ? uint64(nowGame - ROLLING_WINDOW) : 0;
         uint64[2] storage times = _activationTimes[landId];
         if (times[0] > cutoff) count++;
         if (times[1] > cutoff) count++;
