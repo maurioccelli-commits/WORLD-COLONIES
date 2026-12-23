@@ -1,54 +1,47 @@
 # Estado del proyecto — WORLD COLONIES
 
-**Estado de trabajo:** rama `design/season-phases-and-land-levels`, PR #3 abierto en borrador. No hay contratos desplegados en World Chain Sepolia ni Mainnet. Mainnet continúa bloqueada y no se debe activar la venta.
+**Rama de trabajo:** design/season-phases-and-land-levels. **PR #3:** abierto en borrador. Los cambios no están integrados en main. No hay contratos estacionales desplegados en Sepolia ni Mainnet; Mainnet permanece bloqueada. Ningún contrato está auditado.
 
-## Reglas funcionales vigentes
+## Diseño funcional vigente
 
-- Cada temporada es independiente: token, parcelas, niveles, ranking y pozo propios.
-- Preventa de 72 horas; después, 15 días productivos: Preparación (5 días), Conflicto (5 días) y Guerra Total (5 días).
-- Cada parcela tiene cinco niveles: producción de 1, 2, 4, 8 y 16 tokens por hora.
-- Mejoras: 10, 20, 40 y 80 tokens, equivalentes a diez horas de producción al nivel actual. El pago se quema.
-- La mejora liquida la producción pendiente al nivel anterior antes de cambiar la tasa.
-- El jugador asigna tokens elegibles a ataque y defensa: 1 token = 1 punto porcentual de fuerza. La propuesta documentada utiliza reserva ofensiva por wallet y defensa por parcela; la granularidad defensiva aún debe confirmarse.
-- Cada avatar comprado representa un ataque; no hay límite de compra. Los avatares no usados expiran seis horas después del primer ataque.
-- La compra de parcelas se distribuye 70% premios de temporada, 20% desarrollo/operación y 10% creador.
+- Temporada: preventa 72 horas; producción 15 días en fases de 5 días (Preparación, Conflicto y Guerra total).
+- Intertemporada: cierre completo, pausa de preparación de 3 días y luego preventa de 72 horas de la temporada siguiente.
+- Compras de parcelas abiertas en preventa y Preparación; cierran al comenzar Conflicto.
+- 18.000 parcelas máximas iniciales: 16.500 venta y 1.500 reserva de recompensas.
+- Parcelas NFT soulbound. Niveles 1–5 producen 1/2/4/8/16 tokens por hora; mejoras cuestan 10/20/40/80 y queman el pago.
+- Especialización elegible al mejorar por primera vez: minera, defensiva o ninguna. Bonos por nivel y recargo especializado según especificación.
+- Ataques inmediatos y deterministas. Cada avatar comprado con WLD permite un ataque; no hay límite de compra. La primera ofensiva inicia una ventana de seis horas y los avatares no usados expiran al vencer.
+- Reserva ofensiva por wallet y defensa por parcela. Las cantidades bloqueadas no se queman ni reducen elegibilidad; ataque y defensa usan la misma escala de fuerza por nivel. El compromiso de un ataque se libera al resolverse y la reserva completa permanece bloqueada hasta el vencimiento.
+- Tokens comprados y elegibles tienen igual valor de fuerza. La elegibilidad proviene de producción y robos exitosos; compras/transferencias normales no la crean.
+- Reclamos de producción: una vez por hora por parcela. Liquidaciones de combate o mejoras no reinician el reloj de reclamo.
+- Botín: R = P × 0.50 × (FA − FD) / FA, solo si FA > FD; empate para defensor.
+- Pausa de emergencia: congela calendario, producción, ventanas y cooldowns. El plazo de premios de 30 días sigue corriendo en tiempo real desde el cierre real de temporada.
+- Distribución de ventas de parcelas: 70% premios, 20% operación/desarrollo, 10% creador. Premio top 30.
 
 ## Implementado en la rama de trabajo
 
-- `SeasonManager`: preventa de 72 horas, temporada productiva de 15 días y fases 5/5/5; los reclamos se cierran al comenzar Guerra Total.
-- `SeasonalLandSale`: solo enruta ventas durante la ventana de preventa válida.
-- `CombatEngine`: bloquea ataques fuera de la fase de combate, exige producción pendiente positiva y consume la reserva ofensiva elegida junto con la instantánea defensiva de la parcela; la asignación impide ataques simultáneos a la misma parcela. La curva de probabilidad y el porcentaje de botín siguen siendo provisionales.
-- `SeasonToken`: quema autorizada de tokens para mejoras; descuenta elegibilidad desbloqueada primero y respeta tokens bloqueados.
-- `ProductionEngine`: niveles efectivos 1–5, tasas 1/2/4/8/16 tokens por hora, costos 10/20/40/80, liquidación por tramos, conservación de fracciones y cambio de nivel atómico con quema.
-- `ForceAllocationEngine`: asignación de tokens elegibles a reserva ofensiva por wallet y defensa por parcela; mantiene reservas bloqueadas, evita comprometer la misma reserva dos veces y congela la defensa de una parcela durante un ataque pendiente.
-- Script de despliegue de Sepolia: fija nivel 1 en 1 token/hora, autoriza al motor de producción como burner y despliega/configura el módulo de asignación.
+- SeasonManager: temporadas, fases 5/5/5, preventa, pausa global, reloj virtual y registro del timestamp real de cierre.
+- SeasonalLandNFT y SeasonalLandSale: parcelas soulbound y compra con WLD, ventana de venta y reparto 70/20/10.
+- SeasonToken: ERC-20 por temporada, saldo elegible, checkpoints, transferencias sin elegibilidad, bloqueo simétrico y consumo no elegible primero en gastos.
+- ProductionEngine: producción por segundo, niveles, especializaciones, fracciones, reclamo horario independiente y liquidación final por lotes.
+- ForceAllocationEngine: reservas de ataque por wallet y defensa por parcela, locks de seis horas y fuerza bloqueada sin consumo.
+- AvatarShop: avatares comprados con WLD, un ataque por avatar y expiración de derechos no usados seis horas después del primer ataque.
+- CombatEngine: ataque determinista e inmediato, fórmula de botín y actualización de elegibilidad sin oráculo.
+- ShieldEngine, AttackBoostEngine y ObjectiveEngine: escudos, potenciadores y recompensas de objetivos.
+- RankingEngine y PrizeVault: heap de puntuación, liquidación final, distribución de premios y plazo real de reclamación.
+- Cliente web: conexión de wallet, consultas de temporada/parcelas, reclamos, mejoras, asignación de fuerza, compra de avatares, ataques inmediatos y escudos.
 
-## Validación
+## Validación y pendientes
 
-- GitHub Actions completó con éxito la compilación de 39 archivos Solidity, 60 pruebas unitarias, la validación JavaScript del cliente web y la validación de scripts de despliegue en la revisión `2e8fb02b`.
-- La revisión histórica `93711034` compiló 39 archivos Solidity y aprobó 60 pruebas del diseño anterior. Esos resultados no validan la implementación actual.
-- Los tests actuales incluyen niveles/mejoras, quema, asignación manual, reservas, locks, snapshots, expiración de ataques y producción fraccionada. Aún faltan fuzzing, invariantes amplias y pruebas de estrés.
+- CI se ejecuta en GitHub Actions al cambiar la rama. Los resultados válidos son únicamente los de la última revisión y deben volver a verificarse tras cada cambio.
+- Faltan pruebas amplias de invariantes, fuzzing, concurrencia, gas y estrés hasta 18.000 parcelas; auditoría independiente y despliegue de prueba en Sepolia.
+- Precio comercial de avatar y destinatario de sus ingresos se configuran por variables de entorno; no se habilitan ventas de avatares si faltan.
+- El flujo de cierre/liquidación de hasta 18.000 parcelas requiere automatización operativa por lotes y medición de gas.
+- No crear pool Uniswap ni activar ventas antes de validar contratos, WLD, direcciones y parámetros de temporada.
+- No desplegar ni integrar PR #3 sin autorización expresa.
 
-## Pendientes principales
-
-1. Aprobar la curva definitiva de probabilidad, límites operativos de fuerza y porcentaje de botín.
-2. El combate determinista, avatares, escudos, especializaciones y liquidación final por lotes están incorporados en la rama; falta superar CI completo, pruebas de integración y auditoría.
-3. Resolver el NFT/registro de parcelas por temporada: el NFT actual es global y su límite de 18.000 es histórico, lo que no permite reiniciar parcelas por temporada.
-4. Completar invariantes, fuzzing, pruebas de estrés con 18.000 parcelas/wallets, medición de gas y auditoría.
-5. Configurar precio y destinatario de ingresos de avatares; completar pruebas, revisión de seguridad y despliegue en Sepolia antes de habilitar ventas.
-
-## Arquitectura y seguridad
-
-- Solidity/EVM es la fuente de verdad para propiedad, temporadas, producción, saldos elegibles, combate, ranking y premios.
-- Rust puede utilizarse para indexación, analítica y simulaciones, nunca para adjudicar unilateralmente resultados económicos.
-- Las parcelas NFT son soulbound; no se pueden transferir, vender ni reasignar. Cada temporada tiene IDs locales independientes 1–18.000 codificados en tokenIds globales compuestos.
-- El token de cada temporada es independiente. Compras y transferencias normales no crean elegibilidad.
-- No se han creado pools Uniswap ni aportado liquidez.
-- El script bloquea Mainnet. No desplegar, activar venta ni combate antes de completar validación y seguridad.
-
-## Repositorio y revisión
+## Repositorio
 
 - Repositorio: https://github.com/maurioccelli-commits/WORLD-COLONIES
-- Rama de trabajo: `design/season-phases-and-land-levels`
-- PR #3: https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/3
-- Rama principal: `main` (sin integrar los cambios del PR).
+- Rama: design/season-phases-and-land-levels
+- PR: https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/3
