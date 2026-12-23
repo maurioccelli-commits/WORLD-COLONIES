@@ -306,3 +306,19 @@ Este apartado refleja el estado vigente del código y sustituye las listas hist�
 - Decisiones funcionales pendientes: financiación de temporadas futuras, premios no reclamados si su política aún no está codificada, y parámetros de liquidez/tasa económica. El número de puestos es 30 y la regla de empates ya está acordada.
 
 **Estado de seguridad:** los contratos no están desplegados ni auditados. Las pruebas verdes no equivalen a auditoría. No se han iniciado ventas ni se ha utilizado WLD real.
+
+
+## Validación técnica ampliada — 23-12-2026
+
+- RankingEngine admite hasta 30 posiciones y mantiene heap máximo indexado con actualizaciones O(log N).
+- PrizeVault admite calendarios de hasta 30 posiciones y ahora verifica que el RankingEngine pertenezca al mismo SeasonManager y tenga el mismo cierre de temporada.
+- Los scripts de despliegue exigen exactamente 30 porcentajes en `PRIZE_SCHEDULE_BPS`; no existe una tabla predeterminada de 20 puestos.
+- La regla económica de empates y la tabla proporcional de 30 puestos están acordadas funcionalmente, pero la distribución efectiva de premios por empate aún debe codificarse en PrizeVault. La dirección de wallet solo es un orden técnico del heap.
+- Fuzz/estrés local Hardhat: 18.050 participantes sintéticos, 1.805 transacciones batch de 10 actualizaciones, heap completo verificado y finalización de 30 posiciones. Gas acumulado de inserción: 3.287.415.345; finalización: 4.406.061; tiempo local medido: 24,84 s. No equivale a una garantía de gas ni rendimiento en World Chain.
+- Estimaciones de gas local Hardhat: acuñación de parcela 95.901; claim de producción para 1 parcela 197.519; 10 parcelas 481.473; 50 parcelas 1.743.417.
+- Invariantes añadidas para conservación de suministro y elegibilidad, consumo elegible en transferencias ordinarias, bloqueo/desbloqueo y movimientos de combate sin mint.
+- PrizeVault: pruebas para evitar contabilizar dos veces el mismo WLD, rechazar un ranking ligado a otro manager y aceptar 30 entradas de calendario.
+- CI: 71 pruebas unitarias aprobadas en Contracts CI; el job de estrés de 18.050 participantes también completó correctamente (run 51397904492). Los avisos de `punycode` proceden del tooling Node y no son advertencias Solidity.
+- Preparación Sepolia: añadido `npm run verify:sepolia`, verificador de solo lectura para revisar conexiones, permisos, 30 puestos y ventas detenidas. Aún no ejecutado porque no hay despliegue Sepolia confirmado ni direcciones desplegadas.
+- Ningún contrato se ha desplegado en Sepolia/Mainnet durante esta tarea. Las ventas siguen sin iniciar. Mainnet permanece bloqueado por auditoría y cierre de la implementación económica del ranking.
+
