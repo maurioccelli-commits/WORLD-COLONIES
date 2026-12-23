@@ -312,6 +312,6 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function _requireBeforeSeasonStart(uint256 seasonId) internal view {
         (address tokenAddress, uint64 startTime,) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
-        if (block.timestamp >= startTime) revert ConfigurationLocked();
+        if (seasonManager.gameTimestamp() >= startTime) revert ConfigurationLocked();
     }
 }
