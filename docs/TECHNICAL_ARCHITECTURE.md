@@ -59,7 +59,7 @@ Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldo
 - Cada avatar comprado en WLD habilita un ataque y se consume al utilizarlo; no existe límite de compra.
 - La primera ofensiva inicia una ventana móvil de seis horas; los avatares no utilizados expiran al terminarla.
 - El atacante no necesita poseer parcelas. Cada ataque se resuelve inmediatamente y una wallet solo puede atacar una misma parcela una vez por ventana.
-- La fuerza ofensiva se calcula con la reserva de ataque bloqueada durante seis horas; 500 tokens asignados representan 100% de fuerza base. Atacar no consume tokens.
+- La fuerza ofensiva se calcula con la reserva de ataque bloqueada durante seis horas; la fuerza por ataque se elige de la reserva y usa la misma escala por nivel que la defensa (10/20/40/80/160 tokens para 100%). Atacar no consume tokens.
 - La defensa se asigna por parcela y queda bloqueada seis horas; 10/20/40/80/160 tokens respaldan 100% de defensa base según nivel.
 - El combate es determinista: el empate favorece al defensor. El botín es `R = P × 0.50 × (FA − FD) / FA` cuando `FA > FD`; no se crea suministro nuevo.
 - El botín se transfiere desde producción pendiente ya liquidada; la compra de tokens no genera elegibilidad, mientras que el botín válido sí.
@@ -69,11 +69,11 @@ Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldo
 
 El requisito funcional es una instantánea en el segundo exacto de finalización. No basta con que un operador ejecute un script y lea los balances más tarde.
 
-La primera versión de RankingEngine ya está implementada con un heap máximo indexado, conectado a los cambios de elegibilidad de SeasonToken. El heap mantiene hasta 18.000 wallets y permite actualizar puntuaciones en O(log N); tras el cierre extrae hasta 20 ganadores en O(20 log N). El observador se configura antes del inicio y deja de actualizarse al alcanzar endTime.
+La primera versión de RankingEngine ya está implementada con un heap máximo indexado, conectado a los cambios de elegibilidad de SeasonToken. El heap mantiene hasta 18.000 wallets y permite actualizar puntuaciones en O(log N); tras el cierre extrae hasta 30 ganadores en O(30 log N). El observador se configura antes del inicio y deja de actualizarse al alcanzar endTime.
 
 Arquitectura:
 - El contrato conoce el timestamp final de antemano.
-- Todas las operaciones competitivas validan que la temporada siga activa según block.timestamp.
+- Todas las operaciones competitivas validan que la temporada siga activa según gameTimestamp() de SeasonManager y el estado de pausa global.
 - SeasonToken mantiene checkpoints históricos de saldo elegible por wallet, o utiliza un mecanismo equivalente de snapshot histórico.
 - Después del timestamp final no se permiten operaciones que modifiquen la elegibilidad de esa temporada.
 - La función de finalización puede ejecutarse después por cualquier cuenta, pero debe consultar/materializar el estado del bloque de cierre, no los balances actuales posteriores.
@@ -118,7 +118,7 @@ La especificación de responsabilidades por contrato, flujos de compra, contabil
 - Invariante de procedencia: compras y transferencias entrantes no aumentan saldo elegible.
 - Invariante de ranking: el snapshot refleja únicamente saldo elegible histórico al cierre.
 - Invariante de producción: una misma unidad no puede reclamarse o robarse dos veces.
-- Invariante de límites: no más de cinco ataques por período de seis horas por jugador.
+- Invariante de límites: cada ataque consume un avatar; no hay límite fijo de avatares ni de número de ataques por ventana, y una wallet solo puede atacar cada parcela una vez por ventana de seis horas.
 - Pruebas de frontera en el segundo exacto de cierre.
 - Pruebas de estrés con 18.000 parcelas y múltiples wallets.
 - Despliegue de prueba en World Chain Sepolia, verificación de contratos y revisión independiente antes de mainnet.
