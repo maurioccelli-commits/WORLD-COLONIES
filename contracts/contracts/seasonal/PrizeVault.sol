@@ -38,6 +38,9 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     mapping(uint256 => uint16[]) private _prizeSchedule;
     mapping(uint256 => uint256) public prizePool;
     mapping(uint256 => bool) public seasonFinalized;
+    mapping(uint256 => uint64) public claimDeadline;
+    mapping(uint256 => uint256) public claimedPrizeAmount;
+    mapping(uint256 => bool) public expiredPrizesSwept;
     mapping(uint256 => mapping(address => uint256)) public prizeAmount;
     mapping(uint256 => mapping(address => bool)) public prizeClaimed;
     uint256 public totalAccounted;
@@ -59,6 +62,9 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     error SeasonAlreadyFinalized();
     error NoPrize();
     error AlreadyClaimed();
+    error ClaimPeriodExpired();
+    error ClaimPeriodNotExpired();
+    error ExpiredPrizesAlreadySwept();
 
     event SaleAuthorizationChanged(address indexed sale, bool authorized);
     event RankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
@@ -66,6 +72,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     event PrizeDepositRecorded(uint256 indexed seasonId, address indexed sale, uint256 amount);
     event SeasonPrizesFinalized(uint256 indexed seasonId, uint256 winnerCount, uint256 allocatedAmount);
     event PrizeClaimed(uint256 indexed seasonId, address indexed winner, uint256 amount);
+    event ExpiredPrizesSwept(uint256 indexed seasonId, address indexed recipient, uint256 amount);
 
     constructor(address initialOwner, address wld_, address seasonManager_)
         Ownable(initialOwner)
@@ -165,27 +172,61 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
         uint256 pool = prizePool[seasonId];
         uint256 allocated;
-        for (uint256 i; i < count; ++i) {
-            (address winner,) = ranking.winnerAt(i);
-            uint256 amount = (pool * _prizeSchedule[seasonId][i]) / BPS;
-            prizeAmount[seasonId][winner] = amount;
-            allocated += amount;
+        uint256 i;
+        while (i < count) {
+            (, uint256 score) = ranking.winnerAt(i);
+            uint256 groupEnd = i + 1;
+            uint256 groupShareBps = _prizeSchedule[seasonId][i];
+
+            while (groupEnd < count) {
+                (, uint256 nextScore) = ranking.winnerAt(groupEnd);
+                if (nextScore != score) break;
+                groupShareBps += _prizeSchedule[seasonId][groupEnd];
+                groupEnd += 1;
+            }
+
+            uint256 groupSize = groupEnd - i;
+            uint256 groupAmount = (pool * groupShareBps) / BPS;
+            uint256 amountPerWinner = groupAmount / groupSize;
+            for (uint256 j = i; j < groupEnd; ++j) {
+                (address winner,) = ranking.winnerAt(j);
+                prizeAmount[seasonId][winner] = amountPerWinner;
+                allocated += amountPerWinner;
+            }
+            i = groupEnd;
         }
 
         seasonFinalized[seasonId] = true;
+        claimDeadline[seasonId] = uint64(block.timestamp + 30 days);
         emit SeasonPrizesFinalized(seasonId, count, allocated);
     }
 
     function claimPrize(uint256 seasonId) external nonReentrant {
         if (!seasonFinalized[seasonId]) revert SeasonNotEnded();
+        if (block.timestamp > claimDeadline[seasonId]) revert ClaimPeriodExpired();
         if (prizeClaimed[seasonId][msg.sender]) revert AlreadyClaimed();
         uint256 amount = prizeAmount[seasonId][msg.sender];
         if (amount == 0) revert NoPrize();
 
         prizeClaimed[seasonId][msg.sender] = true;
+        claimedPrizeAmount[seasonId] += amount;
         totalAccounted -= amount;
         wld.safeTransfer(msg.sender, amount);
         emit PrizeClaimed(seasonId, msg.sender, amount);
+    }
+
+    /// @notice After the 30-day claim window, the owner may dispose of all unclaimed and vacant prize funds.
+    function sweepExpiredPrizes(uint256 seasonId, address recipient) external onlyOwner nonReentrant {
+        if (!seasonFinalized[seasonId]) revert SeasonNotEnded();
+        if (block.timestamp <= claimDeadline[seasonId]) revert ClaimPeriodNotExpired();
+        if (expiredPrizesSwept[seasonId]) revert ExpiredPrizesAlreadySwept();
+        if (recipient == address(0)) revert ZeroAddress();
+
+        uint256 remaining = prizePool[seasonId] - claimedPrizeAmount[seasonId];
+        expiredPrizesSwept[seasonId] = true;
+        totalAccounted -= remaining;
+        if (remaining != 0) wld.safeTransfer(recipient, remaining);
+        emit ExpiredPrizesSwept(seasonId, recipient, remaining);
     }
 
     function prizeScheduleLength(uint256 seasonId) external view returns (uint256) {
