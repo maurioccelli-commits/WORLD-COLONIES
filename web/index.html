@@ -238,7 +238,7 @@ const COMBAT_ABI=["function attack(uint256) returns(uint256)","function attacksU
 const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)","function topEntries(uint256) view returns(address[] accounts,uint256[] entryScores)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[];
+let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[],readProvider,liveCombat,liveRanking,liveToken,liveSeasonId=0,liveTokenDecimals=18,liveTokenSymbol="CLY";
 
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
@@ -297,6 +297,7 @@ async function selectSeason(){
  seasonId=selected;
  lastAttackBlock=0;attackFeedItems=[];renderAttackFeed();
  await loadSeasonToken();
+ await initPublicLive(selected);
  await loadSeasonModules();
  log("Temporada seleccionada: "+seasonId);
  await refreshAll();
@@ -348,7 +349,7 @@ async function connectWallet(){
   await refreshAll();
   clearInterval(refreshTimer);refreshTimer=setInterval(()=>refreshAll().catch(()=>{}),45000);
   clearInterval(liveRefreshTimer);liveRefreshTimer=setInterval(()=>refreshLiveViews().catch(()=>{}),15000);
-  await refreshLiveViews();
+  await initPublicLive(seasonId);
  }catch(e){log(e.shortMessage||e.message||String(e));notice("saleNotice",e.shortMessage||e.message||"No se pudo conectar.");}
 }
 
@@ -504,10 +505,41 @@ async function refreshRanking(){
  const rows=accounts.map((account,i)=>'<tr><td class="rank">'+(i+1)+'</td><td>'+short(account)+'</td><td>'+fmt(scores[i],tokenDecimals)+'</td></tr>');
  $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows.join("")+'</tbody></table><div class="small muted" style="margin-top:8px">'+(rankingFinalized?"Clasificación final · ":"Top 30 actualizado en vivo · ")+"Consulta on-chain · "+new Date().toLocaleTimeString("es-AR")+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles. El ranking se actualizará automáticamente.</div>';
 }
+async function initPublicLive(requestedSeason=Number(cfg.seasonId||0)){
+ if(!configured("seasonManager"))return;
+ if(!readProvider)readProvider=new ethers.JsonRpcProvider(cfg.rpcUrl||"https://worldchain-sepolia.g.alchemy.com/public");
+ const publicManager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,readProvider);
+ const count=Number(await publicManager.seasonCount());
+ if(!count)return;
+ let selected=requestedSeason>0&&requestedSeason<=count?requestedSeason:Number(await publicManager.nextSeasonForSale());
+ if(!selected||selected>count)selected=count;
+ liveSeasonId=selected;
+ const info=await publicManager.seasons(selected);
+ liveToken=new ethers.Contract(info.token,TOKEN_ABI,readProvider);
+ liveTokenDecimals=Number(await liveToken.decimals());liveTokenSymbol=await liveToken.symbol();
+ const modules=cfg.seasonContracts?.[String(selected)]||{};
+ liveRanking=modules.rankingEngine&&ethers.isAddress(modules.rankingEngine)&&modules.rankingEngine.toLowerCase()!==zero.toLowerCase()?new ethers.Contract(modules.rankingEngine,RANK_ABI,readProvider):null;
+ liveCombat=modules.combatEngine&&ethers.isAddress(modules.combatEngine)&&modules.combatEngine.toLowerCase()!==zero.toLowerCase()?new ethers.Contract(modules.combatEngine,COMBAT_ABI,readProvider):null;
+ lastAttackBlock=0;attackFeedItems=[];renderAttackFeed();
+ await refreshPublicLiveViews();
+}
+async function refreshPublicRanking(){
+ if(!liveRanking){setText("rankingLiveStatus","LIVE · esperando contratos");return}
+ const finalized=await liveRanking.finalized();let accounts=[],scores=[];
+ if(finalized){
+  const count=Math.min(30,Number(await liveRanking.winnerCount()));
+  for(let i=0;i<count;i++){const winner=await liveRanking.winnerAt(i);accounts.push(winner.account);scores.push(winner.score)}
+ }else{
+  const live=await liveRanking.topEntries(30);accounts=live.accounts;scores=live.entryScores;
+ }
+ const rows=accounts.map((account,i)=>'<tr><td class="rank">'+(i+1)+'</td><td>'+short(account)+'</td><td>'+fmt(scores[i],liveTokenDecimals)+'</td></tr>');
+ $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows.join("")+'</tbody></table><div class="small muted" style="margin-top:8px">'+(finalized?"Clasificación final · ":"Top 30 actualizado en vivo · ")+"Consulta pública on-chain · "+new Date().toLocaleTimeString("es-AR")+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles. El ranking se actualizará automáticamente.</div>';
+ setText("rankingLiveStatus","LIVE · "+new Date().toLocaleTimeString("es-AR"));
+}
 async function pollAttackEvents(){
- if(!combat){setText("attackFeedStatus","Combate no conectado");return}
- const latest=await provider.getBlockNumber();
- const key="wc-attacks-"+seasonId+"-"+seasonAddress("combatEngine").toLowerCase();
+ if(!liveCombat||!readProvider){setText("attackFeedStatus","Esperando contratos públicos");return}
+ const latest=await readProvider.getBlockNumber();
+ const key="wc-attacks-"+liveSeasonId+"-"+liveCombat.target.toLowerCase();
  if(!lastAttackBlock){
   const saved=Number(window.sessionStorage.getItem(key)||0);
   const start=Number(cfg.combatDeploymentBlock||cfg.deploymentBlock||0);
@@ -515,37 +547,39 @@ async function pollAttackEvents(){
  }
  const from=lastAttackBlock+1;
  if(from<=latest){
-  const filter=combat.filters.AttackResolved();
+  const filter=liveCombat.filters.AttackResolved();
   for(let cursor=from;cursor<=latest;cursor+=1000){
    const to=Math.min(latest,cursor+999);
-   const logs=await combat.queryFilter(filter,cursor,to);
+   const logs=await liveCombat.queryFilter(filter,cursor,to);
    for(const entry of logs){
     const a=entry.args;
-    const attacker=String(a.attacker),defender=String(a.defender),stolen=BigInt(a.stolenAmount);
-    attackFeedItems.unshift({attacker,defender,stolen,blockNumber:entry.blockNumber,txHash:entry.transactionHash});
+    attackFeedItems.unshift({attacker:String(a.attacker),defender:String(a.defender),stolen:BigInt(a.stolenAmount),blockNumber:entry.blockNumber,txHash:entry.transactionHash});
    }
   }
   lastAttackBlock=latest;
   window.sessionStorage.setItem(key,String(latest));
-  attackFeedItems=attackFeedItems.slice(0,30);
-  renderAttackFeed();
+  attackFeedItems=attackFeedItems.slice(0,30);renderAttackFeed();
  }
  setText("attackFeedStatus","LIVE · bloque "+latest);
 }
 function renderAttackFeed(){
  const host=$("attackFeedList");host.replaceChildren();
- if(!attackFeedItems.length){const empty=document.createElement("div");empty.className="feedEmpty";empty.textContent="Todavía no hay ataques confirmados en esta temporada.";host.appendChild(empty);return}
+ if(!attackFeedItems.length){const empty=document.createElement("div");empty.className="feedEmpty";empty.textContent=liveCombat?"Todavía no hay ataques confirmados en esta temporada.":"Vista previa: el feed se conectará a eventos reales al configurar los contratos.";host.appendChild(empty);return}
  for(const item of attackFeedItems){
   const row=document.createElement("div");row.className="feedItem "+(item.stolen>0n?"success":"fail");
   const line=document.createElement("div");
-  line.textContent=item.attacker+" atacó a "+item.defender+(item.stolen>0n?" y robó "+fmtExact(item.stolen,tokenDecimals)+" "+tokenSymbol:" y falló.");
+  line.textContent=item.attacker+" atacó a "+item.defender+(item.stolen>0n?" y robó "+fmtExact(item.stolen,liveTokenDecimals)+" "+liveTokenSymbol:" y falló.");
   const time=document.createElement("span");time.className="feedTime";time.textContent="Bloque "+item.blockNumber+" · "+item.txHash.slice(0,10)+"…";
   row.append(line,time);host.appendChild(row);
  }
 }
+async function refreshPublicLiveViews(){
+ if(!readProvider)return;
+ await Promise.allSettled([refreshPublicRanking(),pollAttackEvents()]);
+}
 async function refreshLiveViews(){
- if(!wallet||!manager)return;
- await Promise.allSettled([refreshRanking(),pollAttackEvents()]);
+ if(liveRanking||liveCombat){await refreshPublicLiveViews();return}
+ if(wallet&&manager)await Promise.allSettled([refreshRanking(),pollAttackEvents()]);
 }
 
 async function finalizeSeason(){
@@ -767,6 +801,8 @@ async function attackSelectedLand(){
 }
 
 initGlobe();
+initPublicLive().catch(()=>{});
+liveRefreshTimer=setInterval(()=>refreshPublicLiveViews().catch(()=>{}),15000);
 if(window.ethereum){window.ethereum.on?.("accountsChanged",()=>location.reload());window.ethereum.on?.("chainChanged",()=>location.reload())}
 </script>
 </body>
