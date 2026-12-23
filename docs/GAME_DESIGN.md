@@ -39,7 +39,7 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 - El ranking usa una instantánea en el segundo exacto del cierre y considera exclusivamente el saldo elegible.
 - El token de cada temporada tendrá un pool contra WLD en Uniswap.
 - Cada venta de parcela en WLD se distribuye en tres destinos separados: 70% al pozo de premios, 20% a desarrollo y operación y 10% a la participación del creador.
-- Propuesta inicial de ranking: premiar a los 20 primeros, con porcentajes por posición documentados en docs/PRIZE_POOL_AND_RANKING.md.
+- El ranking premia a los 30 primeros, con porcentajes por posición documentados en docs/PRIZE_POOL_AND_RANKING.md.
 - Los fondos del pozo de premios, desarrollo y posiciones de liquidez son circuitos separados.
 
 ## Documentos de referencia
@@ -54,8 +54,8 @@ La distribución económica 70/20/10 y la tabla de premios top 30 están aprobad
 
 ## Estado de implementación
 
-Hay una primera implementación modular del núcleo estacional: NFT soulbound, venta 70/20/10, temporadas, token con saldo elegible, motor de producción con cinco niveles y mejoras quemadas, combate asíncrono parametrizado, ranking indexado y PrizeVault. El módulo de asignación manual ya está conectado a CombatEngine: cada ataque compromete la reserva elegida y captura la defensa asignada a la parcela objetivo. La curva de probabilidad y el porcentaje de botín siguen siendo provisionales. Los contratos no están desplegados ni auditados; la suite completa debe quedar en verde y el combate no puede habilitarse hasta verificar aleatoriedad compatible con World Chain.
+Hay una implementación modular del núcleo estacional: NFT soulbound, venta 70/20/10, temporadas, token con saldo elegible, producción con cinco niveles, especializaciones, combate determinista inmediato con avatares, fuerza simétrica por nivel, escudos, potenciadores, ranking top 30 y PrizeVault. La rama de trabajo ha compilado y superado la suite automatizada en CI antes del último ajuste de fuerza; ese ajuste debe volver a superar CI. Los contratos no están desplegados ni auditados.
 
 El código recuperado inicialmente contenía una economía distinta basada en edificios, recursos y CLY común. Se conserva como material técnico reutilizable, no como implementación de las reglas estacionales.
 
-No iniciar un despliegue de mainnet ni aceptar WLD real hasta que se aprueben los parámetros pendientes, se cierre la fuente de aleatoriedad, se complete la suite y la revisión independiente.
+No desplegar en Mainnet ni aceptar WLD real hasta completar la nueva ejecución de CI, configurar el precio y destino de ingresos de avatares, realizar revisión independiente y auditoría.
