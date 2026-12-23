@@ -69,7 +69,7 @@ async function main() {
   const latest = await ethers.provider.getBlock("latest");
   const seasonStart = BigInt(latest.timestamp) + seasonDelay;
 
-  console.log("Deploying WORLD COLONIES seasonal core to World Chain Sepolia", {
+  console.log("Deploying WORLD COLONIES isolated local devnet core", {
     chainId,
     deployer: deployer.address,
     wld,
@@ -186,9 +186,9 @@ async function main() {
     combatEngine: await combat.getAddress(),
     botAccounts,
     botLandIds,
-    combatStatus: "DEPLOYED TO SEPOLIA; deterministic combat is active only during the configured season window",
-    landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
-    avatarSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
+    combatStatus: "DEPLOYED TO ISOLATED DEVNET; fake-token combat is active only during the configured season window",
+    landSaleStatus: "STARTED ON ISOLATED DEVNET WITH MOCK WLD ONLY",
+    avatarSaleStatus: "STARTED ON ISOLATED DEVNET WITH MOCK WLD ONLY",
     provisionalParameters: {
       landPriceWld: process.env.LAND_PRICE_WLD || "10",
       tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
@@ -199,7 +199,7 @@ async function main() {
 
   fs.writeFileSync("/tmp/devnet-deployment.json", JSON.stringify(addresses, null, 2));
   console.log(JSON.stringify(addresses, null, 2));
-  console.log("Deployment is incomplete by design: both sales remain paused/not started; no mainnet deployment.");
+  console.log("Isolated devnet only: mock WLD sales started; no Sepolia or Mainnet transaction was sent.");
 }
 
 main().catch(error => {
