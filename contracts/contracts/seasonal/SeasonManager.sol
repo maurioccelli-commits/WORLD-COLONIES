@@ -42,6 +42,7 @@ contract SeasonManager is Ownable {
     error InsufficientPresaleNotice();
     error SeasonOverlap();
     error UnknownSeason();
+    error SeasonNotEnded();
     error ConfigurationLocked();
     error RankingEngineAlreadyConfigured();
     error GameAlreadyPaused();
@@ -108,7 +109,7 @@ contract SeasonManager is Ownable {
         uint64 recorded = seasonEndRealTimestamp[seasonId];
         if (recorded != 0) return recorded;
         uint64 nowGame = gameTimestamp();
-        if (nowGame < season.endTime) revert InvalidStartTime();
+        if (nowGame < season.endTime) revert SeasonNotEnded();
         return uint64(block.timestamp - (nowGame - season.endTime));
     }
 
