@@ -207,7 +207,7 @@ contract SeasonManager is Ownable {
     function verifySeasonClose(uint256 seasonId) external {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (gamePaused) revert ConfigurationLocked();
+        // Close verification is settlement-only; gameplay remains paused and the next sale stays closed.
         if (gameTimestamp() < season.endTime) revert SeasonNotEnded();
         if (seasonCloseVerified[seasonId]) revert PreviousSeasonNotClosed();
 
