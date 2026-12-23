@@ -75,7 +75,7 @@ El núcleo estacional se implementó por separado y cuenta con 39 pruebas unitar
 
 ## Seguridad y despliegue
 
-Hay una primera implementación modular del núcleo estacional (NFT, venta, temporadas, token, producción, combate parametrizado, ranking y PrizeVault). La suite inicial de CI compila 36 archivos Solidity y aprueba 39 pruebas; también valida la sintaxis del cliente web. El proyecto aún no está desplegado ni auditado. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta cerrar los parámetros, la aleatoriedad, las pruebas de estrés/gas, las pruebas de integración y una revisión independiente.
+Hay una primera implementación modular del núcleo estacional (NFT, venta, temporadas, token, producción, combate parametrizado, ranking y PrizeVault). La suite inicial de CI compila 36 archivos Solidity y aprueba 39 pruebas; también valida la sintaxis del cliente web. El proyecto aún no está desplegado ni auditado. World Chain Sepolia sigue siendo el entorno de prueba previsto. No utilizar WLD real ni desplegar en mainnet hasta cerrar los parámetros pendientes, las pruebas de estrés/gas, las pruebas de integración y una revisión independiente.
 
 
 ## ProductionEngine — primera versión
