@@ -213,3 +213,16 @@ No se ha creado ningún recurso en Render ni se ha desplegado el frontend.
 - [ ] Actualizar CombatEngine y añadir pruebas de frontera, precisión, concurrencia, doble ataque y conservación exacta de elegibilidad.
 
 La regla funcional está documentada en `docs/SEASONAL_GAMEPLAY_SPEC.md`, `docs/PLAYER_RULES.md`, `docs/GAME_DESIGN.md`, `docs/TECHNICAL_ARCHITECTURE.md` y `docs/ONCHAIN_CONTRACT_DESIGN.md`. Documentarla no significa que el contrato ya esté actualizado ni desplegado.
+
+
+## CombatMath — cálculo determinista del botín
+
+- [x] Añadir biblioteca aislada `CombatMath.sol` con la fórmula aprobada: `floor(P × 0.50 × (F_A − F_D) / F_A)`, únicamente si `F_A > F_D`.
+- [x] Usar `Math.mulDiv` de OpenZeppelin para evitar overflow en el producto intermedio.
+- [x] Redondear hacia abajo a la unidad mínima del token; empate, derrota o producción cero devuelven cero.
+- [x] Añadir harness y pruebas para la tabla de referencia, victorias mínimas, empate, derrota, saldo cero, redondeo y magnitudes grandes.
+- [ ] Confirmar CI de los commits `7295c675`, `500f5fad` y `1e8138c0`.
+- [ ] Integrar CombatMath en CombatEngine una vez que las fuentes exactas de `F_A` y `F_D` estén cerradas y aprobadas.
+- [ ] Retirar del flujo activo la probabilidad aleatoria y el parámetro fijo `stealBps`; la aleatoriedad no debe decidir el resultado económico de esta regla.
+
+**Estado importante:** CombatMath es por ahora una biblioteca matemática aislada. No está conectada al flujo de ataque y no debe describirse como combate implementado. La documentación funcional anterior contiene fórmulas de fuerza normalizada por parcela y probabilidad aleatoria que fueron propuestas/provisionales; no deben usarse como parámetros aprobados sin confirmación. Las reglas de generación de fuerza ofensiva y defensiva siguen pendientes de cierre.
