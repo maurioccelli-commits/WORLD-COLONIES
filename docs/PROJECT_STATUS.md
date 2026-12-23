@@ -18,10 +18,10 @@ Reglas ya acordadas:
 - El ranking cuenta únicamente tokens obtenidos jugando y conservados en la wallet; compras en Uniswap no cuentan, transferencias ordinarias no transmiten elegibilidad y vender tokens ganados consume primero el saldo elegible.
 - Cada token de temporada tendrá un pool contra WLD en Uniswap.
 - Cada venta de parcela en WLD se distribuye en tres destinos separados: 70% premios / 20% desarrollo y operación / 10% participación del creador.
-- Propuesta de premios: top 20, con distribución porcentual por posición documentada en docs/PRIZE_POOL_AND_RANKING.md.
+- Ranking premiado: 30 puestos. La tabla proporcional y la regla de empates ya fueron acordadas funcionalmente; falta trasladar sus valores/reglas exactos a la especificación versionada y al cálculo on-chain.
 - El pozo, el fondo de desarrollo y la liquidez del DEX son fondos separados.
 
-La distribución 70/20/10 es el criterio económico vigente del diseño. La tabla del top 20, los empates y el tratamiento de premios no reclamados siguen pendientes de aprobación. También faltan la tasa económica definitiva de producción, parámetros de combate y liquidez.
+La distribución 70/20/10 sigue vigente. El ranking de 30 puestos y la regla de empates están acordados; la implementación de premios debe reproducir la tabla proporcional exacta ya acordada. El repositorio aún conserva documentación histórica incorrecta de 20 puestos y no debe usarse para configurar una temporada.
 
 ## Migración recuperada
 
@@ -33,7 +33,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 
 - [x] Arquitectura general de módulos documentada.
 - [x] Diseño detallado on-chain: venta 70/20/10, NFT de parcelas, temporadas, token con saldo elegible, producción, combate, ranking, snapshot, PrizeVault, tesorerías e invariantes.
-- [x] Documentadas limitaciones técnicas del corte temporal EVM y el ranking top 20 escalable.
+- [x] Documentadas limitaciones técnicas del corte temporal EVM y el ranking top 30 escalable.
 - [x] Implementación inicial de SeasonalLandNFT y SeasonalLandSale con reparto 70/20/10.
 - [x] SeasonalLandNFT convertido a soulbound: transferencias, aprobaciones, burn y reasignaciones administrativas bloqueadas; registra timestamp de acuñación.
 - [x] SeasonManager inicial: temporadas de 15 días, token individual, inicio/cierre inmutables y programación sin solapamientos.
@@ -118,15 +118,15 @@ La tasa usada por las pruebas es únicamente un valor técnico de fixture; no es
 - [x] Mantener puntuaciones mediante heap máximo indexado y actualizaciones O(log N).
 - [x] Eliminar el límite artificial de 18.000 wallets; el número de participantes no se deduce del inventario de parcelas (commit `7800bb55`).
 - [x] Ignorar cambios posteriores al timestamp de cierre.
-- [x] Finalizar hasta 20 posiciones sin recorrer todas las wallets.
+- [x] Admitir 30 posiciones configurables sin recorrer todas las wallets.
 - [x] Añadir pruebas de actualización, transferencias entrantes/salientes y finalización.
 - [x] Ejecutar y verificar pruebas en GitHub Actions (suite completa verde).
 - [ ] Fuzzing del heap, estrés con más de 18.000 wallets y medición de gas.
-- [ ] Aprobar regla de desempate y número final de puestos.
+- [ ] Implementar la regla de empates ya acordada y validar la distribución proporcional de los 30 puestos.
 - [x] Integrar RankingEngine con PrizeVault.
 - [ ] Ejecutar fuzzing ampliado del heap, estrés con más de 18.000 wallets y medición de gas.
 
-El desempate actual por dirección ascendente es un mecanismo técnico provisional, no una regla de premios aprobada.
+El orden por dirección ascendente solo es un orden técnico estable del heap; no sustituye la regla económica de empates acordada, que debe aplicarse en PrizeVault.
 
 
 ## PrizeVault — primera versión
@@ -141,7 +141,7 @@ El desempate actual por dirección ascendente es un mecanismo técnico provision
 - [x] Conectar venta primaria y registro automático del 70% de cada compra.
 - [x] Añadir pruebas iniciales de reparto, depósitos, finalización, reclamo único y fondos no asignados.
 - [x] Ejecutar y verificar suite en CI (suite completa verde).
-- [ ] Aprobar tabla de porcentajes, desempate y regla de premios no reclamados.
+- [ ] Transcribir la tabla proporcional aprobada para 30 puestos y aplicar la regla de empates acordada; verificar además la política ya definida para premios vacantes/no reclamados.
 - [x] Enrutar automáticamente cada 70% de venta a la temporada actual o a la próxima programada mediante búsqueda binaria en SeasonManager.
 - [ ] Configurar RankingEngine y calendario de premios de cada temporada antes de que reciba ventas.
 - [ ] Definir la financiación de premios para temporadas posteriores al agotamiento de las 18.000 parcelas, cuando ya no haya ventas primarias que alimenten el 70%.
@@ -298,11 +298,11 @@ Este apartado refleja el estado vigente del código y sustituye las listas hist�
 - Compilación: sin advertencias Solidity en el último run. Permanecen avisos deprecación de Node/punycode provenientes de herramientas/acciones del pipeline; no son fallos de los contratos.
 
 ### Pendiente técnico real
-- Fuzzing e invariantes automatizadas para el heap de ranking, elegibilidad y conservación de balances.
+- Ampliar fuzzing e invariantes del heap de ranking, elegibilidad y conservación de balances; ya se añadieron casos iniciales de conservación.
 - Pruebas de carga y medición de gas, incluidos escenarios de 18.000 parcelas y grandes cantidades de avatares.
 - Revisión de permisos y configuración de módulos en el despliegue.
 - Despliegue y pruebas de integración en World Chain Sepolia, aún no ejecutados.
 - Auditoría independiente antes de Mainnet.
-- Decisiones funcionales aún abiertas: tabla definitiva de premios, desempates, premios no reclamados, financiación de temporadas futuras y parámetros de liquidez/tasa económica.
+- Decisiones funcionales pendientes: financiación de temporadas futuras, premios no reclamados si su política aún no está codificada, y parámetros de liquidez/tasa económica. El número de puestos es 30 y la regla de empates ya está acordada.
 
 **Estado de seguridad:** los contratos no están desplegados ni auditados. Las pruebas verdes no equivalen a auditoría. No se han iniciado ventas ni se ha utilizado WLD real.
