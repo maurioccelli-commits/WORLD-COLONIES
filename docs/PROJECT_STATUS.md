@@ -33,7 +33,7 @@
 
 ## Validación y pendientes
 
-- CI se ejecuta en GitHub Actions al cambiar la rama. Los resultados válidos son únicamente los de la última revisión y deben volver a verificarse tras cada cambio.
+- GitHub Actions compiló y ejecutó correctamente 90 pruebas en el commit 96d7d6d (última revisión de código). Los cambios posteriores son documentales; cualquier cambio futuro de contratos o scripts debe volver a superar CI.
 - Faltan pruebas amplias de invariantes, fuzzing, concurrencia, gas y estrés hasta 18.000 parcelas; auditoría independiente y despliegue de prueba en Sepolia.
 - Precio comercial de avatar y destinatario de sus ingresos se configuran por variables de entorno; no se habilitan ventas de avatares si faltan.
 - El flujo de cierre/liquidación de hasta 18.000 parcelas requiere automatización operativa por lotes y medición de gas.
