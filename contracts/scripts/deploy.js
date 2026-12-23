@@ -191,6 +191,7 @@ async function main() {
   await (await production.setObjectiveEngine(await objectiveEngine.getAddress())).wait();
   await (await shieldEngine.setRewardModule(await objectiveEngine.getAddress(), true)).wait();
   await (await attackBoostEngine.setRewardModule(await objectiveEngine.getAddress(), true)).wait();
+  await (await manager.setSeasonClosureModules(seasonId, await production.getAddress(), await ranking.getAddress(), await vault.getAddress())).wait();
 
   const avatarSalesConfigured = Boolean(avatarPriceRaw && avatarRevenueRecipient);
   if (avatarSalesConfigured) await (await avatarShop.enableSales()).wait();
