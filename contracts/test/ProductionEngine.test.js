@@ -100,6 +100,34 @@ describe("ProductionEngine — five land levels", function () {
     }
   });
 
+  it("applies miner production bonuses and the 25% specialization upgrade surcharge", async function () {
+    const { playerA, engine, token, start } = await fixture();
+    await moveTo(start + 13 * 3600);
+    await engine.connect(playerA).chooseSpecializationAndUpgrade(1, 1);
+    expect(await engine.levelOf(1)).to.equal(2);
+    expect(await engine.specializationOf(1)).to.equal(1);
+    expect(await engine.productionRateOf(1)).to.equal(ethers.parseEther("2.05"));
+    expect(await engine.upgradeCostOf(1)).to.equal(ethers.parseEther("25.625"));
+    expect(await token.balanceOf(playerA.address)).to.be.closeTo(
+      ethers.parseEther("0.5"), ethers.parseEther("0.01")
+    );
+  });
+
+  it("applies defensive specialization bonuses at each level and prevents changing specialization", async function () {
+    const { playerA, engine, start } = await fixture();
+    await moveTo(start + 13 * 3600);
+    await engine.connect(playerA).chooseSpecializationAndUpgrade(2, 2);
+    expect(await engine.defenseBonusBpsOf(2)).to.equal(250);
+    expect(await engine.upgradeCostOf(2)).to.equal(ethers.parseEther("25"));
+
+    await moveTo(start + 25 * 3600);
+    await engine.connect(playerA).upgradeLand(2);
+    expect(await engine.levelOf(2)).to.equal(3);
+    expect(await engine.defenseBonusBpsOf(2)).to.equal(500);
+    await expect(engine.connect(playerA).chooseSpecializationAndUpgrade(2, 1))
+      .to.be.revertedWithCustomError(engine, "SpecializationLocked");
+  });
+
   it("rejects upgrades by another wallet and rejects a sixth level", async function () {
     const { playerA, outsider, engine, start } = await fixture();
     await expect(engine.connect(outsider).upgradeLand(1))
