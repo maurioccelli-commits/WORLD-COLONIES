@@ -97,15 +97,16 @@ Existe una primera implementación asíncrona en `contracts/contracts/seasonal/C
 
 - Cinco intentos por wallet en ventanas alineadas a UTC de seis horas; una solicitud consume intento y no se devuelve si expira.
 - Solo se puede atacar una parcela rival con producción pendiente.
-- Antes de solicitar aleatoriedad, ProductionEngine liquida la producción pendiente al propietario y SeasonToken bloquea esa cantidad elegible. El bloqueo impide que el defensor la transfiera mientras el ataque está pendiente, pero no reduce su saldo elegible histórico.
-- En éxito, el contrato mueve la porción configurada desde el saldo bloqueado del defensor al atacante; el resto se desbloquea.
-- En fallo, expiración o resolución posterior al cierre, todo el importe se desbloquea y no hay robo.
+- La implementación actual liquida la producción pendiente al propietario y bloquea esa cantidad elegible mientras espera una respuesta del proveedor aleatorio. Este flujo es provisional y no representa todavía la regla económica aprobada.
+- La fuerza de combate debe calcularse con el saldo TOTAL (balanceOf), incluidos tokens comprados; la elegibilidad separada solo determina ranking y premios.
+- La regla aprobada no utiliza una probabilidad aleatoria ni una tasa fija de robo: compara directamente fuerza de ataque y defensa, y calcula R = P × 0.50 × ((F_A − F_D) / F_A) solo cuando F_A > F_D. Si F_A <= F_D, R = 0.
+- El CombatEngine actual todavía conserva randomnessProvider, successChanceBps y stealBps; por tanto, aún NO implementa la regla aprobada. No desplegarlo como combate definitivo.
 - Los bloqueos no cambian el saldo elegible ni los checkpoints. Un movimiento competitivo solo se realiza si la aleatoriedad llega antes del cierre; así un callback tardío no modifica el snapshot histórico.
 - La tasa de robo, límites de probabilidad y timeout se fijan al desplegar cada instancia. La fórmula actualmente codificada es provisional y no constituye una regla económica aprobada.
 
 **Bloqueo de producción:** el contrato de combate usa una interfaz genérica `IRandomnessProvider`. `MockRandomnessProvider` es solo para tests y nunca debe usarse en una red pública. A fecha de 22-12-2026, ni los listados oficiales de Chainlink VRF v2.5, Supra dVRF ni Pyth Entropy incluyen World Chain entre las redes con un servicio RNG disponible. Que exista LINK en World Chain o que un proveedor soporte otras EVM no demuestra que haya un coordinador/verificador desplegado en World Chain. No se debe sustituir por `block.timestamp`, `block.prevrandao` aislado ni una clave de operador. El combate queda deshabilitado en despliegue real hasta verificar una fuente de aleatoriedad con prueba criptográfica y direcciones oficiales en World Chain. Como alternativa técnica, se está evaluando solicitar Chainlink VRF en Ethereum y transportar la solicitud/respuesta mediante Chainlink CCIP. CCIP publica soporte para World Chain y World Chain Sepolia, y el directorio confirma la ruta saliente World Chain Sepolia → Ethereum Sepolia; todavía falta confirmar la ruta inversa Ethereum → World Chain y sus límites antes de implementar el puente. No se considera una solución disponible hasta verificar ambos sentidos y probar la latencia/fees. Referencias: [Chainlink VRF — redes soportadas](https://docs.chain.link/vrf/v2-5/supported-networks), [Supra dVRF — redes y direcciones](https://docs.supra.com/dvrf/learn-supra-dvrf/networks) y [Pyth Entropy — Chainlist y tarifas](https://docs.pyth.network/entropy/chainlist).
 
-La fórmula y parámetros de combate siguen pendientes de aprobación y simulación.
+La fórmula del botín y la comparación directa de fuerzas ya están aprobadas y se especifican en la sección «Regla aprobada para CombatEngine». Lo que sigue pendiente es completar su implementación contractual: fijar/validar el cálculo de F_A y F_D con saldo total, integrar CombatMath, eliminar aleatoriedad y stealBps del resultado económico, y probar la liquidación atómica y la conservación exacta de elegibilidad.
 
 ### 2.7 RankingEngine
 
