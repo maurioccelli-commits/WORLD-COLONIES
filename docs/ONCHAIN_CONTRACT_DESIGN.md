@@ -49,7 +49,7 @@ La compra es atómica: cualquier fallo revierte pago, distribución y acuñació
 
 - Registra temporadas con ID incremental, token, inicio, final, parámetros y módulos.
 - Despliega un token distinto por temporada.
-- **Duración productiva: 14 días exactos (336 horas)**, precedidos por una preventa de 72 horas. `saleOpenTime = startTime - 72 hours`; `endTime = startTime + 336 hours`. Los primeros 7 días son protegidos y los últimos 7 días habilitan combate sin detener producción.
+- **Duración productiva: 15 días exactos (360 horas)**, precedidos por una preventa de 72 horas. `saleOpenTime = startTime - 72 hours`; `endTime = startTime + 360 hours`. Preparación: 5 días con producción y reclamos, sin ataques. Conflicto: 5 días con producción, reclamos y ataques. Guerra Total: 5 días con producción y ataques, sin reclamos. Las compras cierran al comenzar Conflicto.
 - El inicio debe ser estrictamente posterior al momento de creación para permitir configurar módulos antes de abrir; la siguiente temporada no puede solaparse con la anterior.
 - Inicio y final quedan inmutables desde la creación. El administrador no puede extender, acortar ni reiniciar una temporada.
 - El estado activo se deriva del tiempo de bloque: `block.timestamp >= startTime && block.timestamp < endTime`.
@@ -145,7 +145,7 @@ La primera implementación existe en `contracts/contracts/seasonal/PrizeVault.so
 - Cada wallet ganadora puede reclamar una sola vez mediante SafeERC20 y ReentrancyGuard.
 - No existe función administrativa de retiro. Las posiciones vacantes y los importes no asignados permanecen en el contrato.
 
-El calendario se puede fijar por temporada, pero la tabla top 20, el desempate y el tratamiento de fondos no reclamados siguen pendientes de aprobación. El prototipo del RankingEngine desempata por dirección ascendente; el reparto por empate no está implementado.
+El calendario se puede fijar por temporada, pero la tabla top 30, desempate y plazo de reclamo de 30 días están aprobados; falta implementar y probar todos los flujos. El prototipo del RankingEngine desempata por dirección ascendente; el reparto por empate no está implementado.
 
 ### 2.10 DevelopmentTreasury y CreatorTreasury
 
@@ -222,7 +222,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 - Fuente VRF/aleatoriedad compatible y disponible en World Chain.
 - Fórmulas y ventanas de combate.
 - 
-- Confirmación del top 20, regla de desempate y límites de gas.
+- Completar y validar el top 30, reparto por empate, caducidad de premios y límites de gas.
 - Versión de Uniswap desplegada en World Chain y estrategia de liquidez.
 
 No desplegar ni aceptar WLD real hasta resolver parámetros críticos, completar pruebas y realizar revisión de seguridad.
