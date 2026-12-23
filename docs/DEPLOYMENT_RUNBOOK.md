@@ -153,7 +153,7 @@ La finalización ya no depende de una única transacción que recorra a todos lo
 
 1. Una vez alcanzado el fin inmutable de la temporada, llamar a PrizeVault.finalizeSeason(seasonId).
 2. Repetir la llamada mientras PrizeVault.seasonFinalized(seasonId) sea false. Cada llamada procesa un lote acotado; RankingEngine incluye a todos los empatados en el puesto de corte a través de varias llamadas, sin máximo artificial de wallets.
-3. Cuando RankingEngine.finalized(seasonId) sea true, PrizeVault continúa descubriendo los grupos de puntuación y asignando los importes individuales por lotes.
+3. Cuando RankingEngine.finalized() sea true, PrizeVault continúa descubriendo los grupos de puntuación y asignando los importes individuales por lotes.
 4. Los reclamos permanecen bloqueados hasta que PrizeVault.seasonFinalized(seasonId) sea true. El evento SeasonFinalizationProgress permite observar el avance; SeasonPrizesFinalized confirma el cierre completo.
 5. La web ofrece el botón “Continuar cierre del ranking” o “Continuar reparto de premios” y avanza un lote por transacción. No se debe presentar una finalización parcial como ranking final.
 
