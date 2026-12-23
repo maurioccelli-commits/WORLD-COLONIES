@@ -64,18 +64,22 @@ Cada token mantiene:
 - `eligibleBalanceOf(wallet)`;
 - checkpoints históricos de saldo elegible por timestamp;
 - controladores autorizados para producción y combate;
-- bloqueo temporal de saldo elegible reservado para ataques pendientes, sin alterar la puntuación histórica mientras se espera aleatoriedad;
+- bloqueos temporales separados de saldo elegible y no elegible para reservas de ataque/defensa, sin alterar la puntuación mientras los tokens están bloqueados;
 - bloqueo de nuevas emisiones elegibles y movimientos de elegibilidad al cierre.
 
 La implementación inicial usa checkpoints ordenados por `block.timestamp` y una consulta `eligibleBalanceAtTime(wallet, endTime)` que devuelve el último saldo cuyo timestamp sea estrictamente anterior al cierre. Así, una finalización ejecutada después puede consultar el saldo lógico al cierre aunque existan transferencias comerciales posteriores. Las transferencias ERC-20 normales siguen permitidas tras el cierre, pero no pueden alterar el checkpoint histórico anterior a `endTime`.
 
-Política anti-lavado recomendada: **consumo elegible primero**. En cualquier transferencia ERC-20 saliente, se reduce primero el saldo elegible del emisor hasta el mínimo entre importe transferido y elegibilidad disponible. Una transferencia entrante nunca acredita elegibilidad. Por tanto:
-- compras en Uniswap no aumentan elegibilidad;
-- transferencias entrantes no aumentan elegibilidad;
-- ventas y transferencias salientes consumen primero elegibilidad;
-- solo producción reclamada y robos válidos pueden acreditar elegibilidad.
+Política simétrica y definitiva de elegibilidad y bloqueos:
 
-Es una política conservadora: incluso si el jugador pretendía transferir tokens comprados, la salida consume primero su saldo elegible. La interfaz debe advertirlo antes de cada venta o transferencia. El robo no usa una transferencia ERC-20 ordinaria: descuenta exactamente R al defensor y acredita exactamente R al atacante. La suma de elegibilidad no aumenta.
+- **Bloquear no es gastar.** Asignar tokens a ataque o defensa solo los reserva temporalmente. No quema tokens, no cambia su elegibilidad y no altera el ranking.
+- Ataque y defensa usan exactamente la misma función de bloqueo. El contrato reserva primero el saldo no elegible disponible y, si no alcanza, reserva saldo elegible. Ambos tipos siguen perteneciendo al jugador y el saldo elegible bloqueado sigue contando para el ranking.
+- Mientras estén bloqueados, esos tokens no pueden transferirse, quemarse, utilizarse para mejoras ni asignarse simultáneamente a otra función. Al liberar el bloqueo, vuelven a estar disponibles sin cambiar su origen.
+- Los gastos definitivos (mejoras, escudos y otros consumos) consumen primero tokens no elegibles disponibles y después tokens elegibles desbloqueados. Solo la parte elegible efectivamente gastada reduce el ranking.
+- Una transferencia ERC-20 ordinaria consume primero tokens no elegibles disponibles y después elegibles desbloqueados. El emisor pierde elegibilidad únicamente por la parte elegible transferida; el receptor recibe siempre tokens no elegibles.
+- Comprar tokens en DEX o recibir transferencias ordinarias nunca crea elegibilidad. La producción propia y el botín válido sí la crean/acreditan según las reglas del juego.
+- Un robo válido mueve exactamente la elegibilidad correspondiente desde el defensor al atacante. Los tokens robados son elegibles para el atacante; no se crea suministro ni elegibilidad neta.
+
+La regla es idéntica para atacantes y defensores: la procedencia de los tokens no altera la fuerza obtenida por una misma cantidad bloqueada. La prioridad de bloqueo de saldo no elegible es solo una regla contable uniforme para conservar disponibilidad elegible; no concede fuerza adicional ni puntos de ranking.
 
 Los checkpoints se escriben cada vez que cambia la elegibilidad. El coste de gas debe medirse. Las compras de DEX y transferencias normales no pueden llamar a funciones de acreditación.
 
@@ -197,7 +201,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 1. Proyecto de contratos limpio y versiones fijadas de Solidity, Hardhat y OpenZeppelin.
 2. MockWLD, LandNFT y LandSale con reparto 70/20/10.
 3. Tests de 18.000 IDs, compras, redondeos, inventario y separación de tesorerías.
-4. SeasonManager y SeasonToken con checkpoints y consumo elegible primero.
+4. SeasonManager y SeasonToken con checkpoints, bloqueos neutrales y consumo no elegible primero.
 5. ProductionEngine sin liquidación por transferencias: las parcelas son soulbound e intransferibles.
 6. RankingEngine y heap indexado; medición de gas a diferentes tamaños.
 7. CombatEngine después de seleccionar aleatoriedad verificable y cerrar fórmulas.
