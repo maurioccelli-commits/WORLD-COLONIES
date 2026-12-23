@@ -362,7 +362,7 @@ async function connectWallet(){
   clearInterval(refreshTimer);refreshTimer=setInterval(()=>refreshAll().catch(()=>{}),45000);
   clearInterval(liveRefreshTimer);liveRefreshTimer=setInterval(()=>refreshLiveViews().catch(()=>{}),15000);
   await initPublicLive(seasonId);
- }catch(e){log(e.shortMessage||e.message||String(e));notice("saleNotice",e.shortMessage||e.message||"No se pudo conectar.");}
+ }catch(e){const msg=e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e);log("Conexión: "+msg);notice("saleNotice",msg||"No se pudo conectar.");}
 }
 
 async function loadOwnedLands(){
@@ -413,7 +413,7 @@ async function refreshAll(){
   await refreshRanking();
   setText("blockStatus","Bloque #"+block.number);
   $("claimAllBtn").disabled=!production||ownedIds.length===0;
- }catch(e){log("Error al actualizar: "+(e.shortMessage||e.message));}
+ }catch(e){log("Error al actualizar: "+(e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e)));}
 }
 
 async function renderLands(){
@@ -623,7 +623,9 @@ function renderAttackFeed(){
 }
 async function refreshPublicLiveViews(){
  if(!readProvider)return;
- await Promise.allSettled([refreshPublicRanking(),pollAttackEvents()]);
+ const tasks=[["ranking público",refreshPublicRanking],["feed de ataques",pollAttackEvents]];
+ const results=await Promise.allSettled(tasks.map(([,fn])=>fn()));
+ results.forEach((result,i)=>{if(result.status==="rejected"){const e=result.reason||{};log("Error "+tasks[i][0]+": "+(e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e)));}});
 }
 async function refreshLiveViews(){
  if(liveRanking||liveCombat){await refreshPublicLiveViews();return}
