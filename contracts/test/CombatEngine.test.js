@@ -116,6 +116,39 @@ describe("CombatEngine deterministic avatar combat", function () {
     expect(outsider.address).not.to.equal(noAvatar.address);
   });
 
+  it("conserves total supply and eligible balances when production is stolen", async function () {
+    const { attacker, defender, token, production, combat, start, rate } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
+
+    const supplyBefore = await token.totalSupply();
+    const attackerBalanceBefore = await token.balanceOf(attacker.address);
+    const defenderBalanceBefore = await token.balanceOf(defender.address);
+    const attackerEligibleBefore = await token.eligibleBalanceOf(attacker.address);
+    const defenderEligibleBefore = await token.eligibleBalanceOf(defender.address);
+
+    await combat.connect(attacker).attack(2);
+
+    const stolen = rate / 2n;
+    expect(await token.totalSupply()).to.equal(supplyBefore + rate);
+    expect(await token.balanceOf(attacker.address)).to.equal(attackerBalanceBefore + stolen);
+    expect(await token.balanceOf(defender.address)).to.equal(defenderBalanceBefore + rate - stolen);
+    expect(await token.eligibleBalanceOf(attacker.address)).to.equal(attackerEligibleBefore + stolen);
+    expect(await token.eligibleBalanceOf(defender.address)).to.equal(defenderEligibleBefore + rate - stolen);
+    expect(await token.eligibleBalanceOf(attacker.address) + await token.eligibleBalanceOf(defender.address))
+      .to.equal(attackerEligibleBefore + defenderEligibleBefore + rate);
+    expect(await token.lockedEligibleOf(defender.address)).to.equal(0);
+  });
+
+  it("does not consume an attempt when the target has no settled production yet", async function () {
+    const { attacker, combat, start } = await fixture();
+    await moveTo(start + 30);
+
+    await expect(combat.connect(attacker).attack(2))
+      .to.be.revertedWithCustomError(combat, "NoPendingProduction");
+    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(0);
+  });
+
   it("returns zero loot when attack force does not exceed defense and still consumes the attempt", async function () {
     const { attacker, defender, token, production, combat, start, rate } = await fixture();
     await moveTo(start + 3600);
