@@ -25,14 +25,14 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 - Un token ERC-20 distinto por temporada.
 - Producción fija por parcela, con tasa por definir.
 - Retiro de producción por acumulación horaria.
-- Ataques con fuerza calculada automáticamente a partir del holding elegible del atacante.
-- Defensa calculada automáticamente a partir del holding elegible del defensor y distribuida equitativamente entre todas sus parcelas.
-- La comparación de combate es simétrica: el saldo elegible de cada jugador se normaliza por su propia cantidad de parcelas. Los tokens comprados en el mercado o recibidos mediante transferencias ordinarias no aumentan la fuerza ofensiva ni la defensa. La fuerza se calcula antes de liquidar el botín pendiente de la parcela objetivo, por lo que esa producción no refuerza la defensa.
+- Ataques con fuerza calculada a partir del saldo total del atacante, incluidos tokens comprados y obtenidos jugando; la fórmula exacta de conversión a fuerza sigue pendiente.
+- Defensa calculada a partir del saldo total del defensor, incluidos tokens comprados y obtenidos jugando; su fórmula exacta y distribución siguen pendientes de cierre.
+- Los tokens comprados y los obtenidos jugando cuentan por igual para fuerza ofensiva y defensiva porque se utiliza el saldo total. La elegibilidad es independiente y solo se usa para ranking y premios. La fórmula exacta de generación y normalización de fuerzas sigue pendiente.
 - Cinco ataques por jugador cada seis horas. Los ataques fallidos consumen intento; no se acumulan intentos no utilizados.
 - Los ataques exitosos transfieren al atacante tanto el token robado como su atribución competitiva; el defensor pierde esa misma cantidad elegible.
 - **Los tokens de temporada pueden transferirse libremente, pero una transferencia ERC-20 ordinaria consume primero el saldo elegible del emisor. El receptor recibe tokens no elegibles: la transferencia no transmite ni crea puntos para el ranking.**
 - **La única excepción son los movimientos autorizados por las reglas del juego, como un robo exitoso, que transfiere al atacante exactamente la elegibilidad correspondiente y la descuenta al defensor.**
-- Comprar tokens en Uniswap o recibirlos mediante una transferencia ordinaria no genera elegibilidad. Vender o transferir tokens ganados reduce primero el saldo elegible del emisor.
+- Comprar tokens en Uniswap o recibirlos mediante una transferencia ordinaria no genera elegibilidad para ranking ni premios. Esos tokens sí cuentan para fuerza de combate al integrar el saldo total. Vender o transferir tokens ganados reduce primero el saldo elegible del emisor.
 - El ranking usa una instantánea en el segundo exacto del cierre y considera exclusivamente el saldo elegible.
 - El token de cada temporada tendrá un pool contra WLD en Uniswap.
 - Cada venta de parcela en WLD se distribuye en tres destinos separados: 70% al pozo de premios, 20% a desarrollo y operación y 10% a la participación del creador.
