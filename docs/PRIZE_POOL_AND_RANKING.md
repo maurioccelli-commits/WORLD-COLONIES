@@ -86,10 +86,12 @@ El valor robado proviene de stolenAmount del evento. Un ataque sin botín se mue
 
 - RankingEngine mantiene un heap máximo indexado y expone una vista acotada topEntries para el ranking LIVE.
 - PrizeVault fija los premios tras el cierre, aplica la tabla exacta y agrupa por puntuación.
-- La implementación actual de RankingEngine.finalize() todavía puede extraer todos los empatados del corte en una única transacción.
-- PrizeVault.finalizeSeason() todavía recorre y asigna todos los ganadores/grupos en una sola transacción.
+- RankingEngine.finalize() procesa un lote de hasta 100 entradas. continueFinalization(maxEntries) permite avanzar el cierre en llamadas sucesivas, incluyendo a todos los jugadores empatados en el puesto de corte. No existe un máximo de wallets.
+- PrizeVault.finalizeSeason() avanza un lote por llamada. processSeasonFinalization(seasonId, maxSteps) permite seleccionar entre 1 y 100 pasos. El contrato descubre cada grupo de puntuación y asigna los premios a sus integrantes por lotes; no procesa un empate entero en una única transacción.
+- Los reclamos permanecen bloqueados hasta que seasonFinalized(seasonId) sea true. El evento SeasonFinalizationProgress informa el avance y SeasonPrizesFinalized marca el fin del proceso.
+- La suite incluye una prueba con 105 wallets empatadas, más allá de las 30 posiciones premiadas: comprueba el cierre en varias llamadas, el reparto igualitario y la conservación de los fondos no asignados.
 
-**Bloqueo crítico antes de producción:** debe implementarse una finalización paginada y una asignación de premios paginada o reclamable por grupo. No introducir un máximo arbitrario de wallets. Hasta que esto se resuelva y se pruebe con empates masivos, no desplegar contratos de producción ni habilitar ventas.
+**Pendiente antes de producción:** validar límites de gas y rendimiento de estos lotes en World Chain, ampliar pruebas con empates más grandes y completar revisión independiente/auditoría. No introducir un máximo arbitrario de wallets ni desplegar producción antes de esas verificaciones.
 
 ## 8. Transparencia y fondos no reclamados
 
