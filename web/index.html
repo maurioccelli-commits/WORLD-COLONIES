@@ -139,9 +139,9 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         <div class="row" style="margin-top:10px"><div class="globeLegend"><span><i style="background:#58d8c8"></i>Disponible</span><span><i style="background:#f0bd61"></i>Ocupada</span><span><i style="background:#ff817c"></i>Tu colonia</span><span><i style="background:#ffffff"></i>Seleccionada</span></div><span class="small muted" id="globeLegendNote">Cada parcela = 1 territorio · muestra visual sin wallet</span></div>
       </div>
       <aside class="panel targetPanel" style="padding:13px">
-        <div class="row"><h3 style="margin:0">Territorio seleccionado</h3><span class="pill" id="targetStatus">Sin selección</span></div>
-        <div><div class="eyebrow">Parcela</div><div style="font-size:30px;font-weight:900" id="targetTitle">Elegí una parcela</div></div>
-        <div class="targetStats">
+        <div class="row" id="targetHeader"><h3 style="margin:0">Territorio seleccionado</h3><span class="pill" id="targetStatus">Sin selección</span></div>
+        <div id="targetParcelInfo"><div class="eyebrow">Parcela</div><div style="font-size:30px;font-weight:900" id="targetTitle">Elegí una parcela</div></div>
+        <div class="targetStats" id="targetStats">
           <div class="targetStat"><small>Defensa</small><strong id="targetDefense">—</strong></div>
           <div class="targetStat"><small>Token disponible</small><strong id="targetAccumulated">—</strong></div>
           <div class="targetStat"><small>Estado</small><strong id="targetLandState">—</strong></div>
@@ -435,8 +435,16 @@ function updateTargetBuyButton(){
  const btn=$("targetBuyBtn");if(!btn)return;
  const id=Number(globeState.selected||0);
  const available=!!id&&id<=globeState.maxLands&&!globeOccupiedIds.has(id);
- btn.disabled=!wallet||!sale||!saleAvailable||!available;
- btn.title=available?"Comprar la parcela #"+id:"Esta parcela ya está ocupada o no es válida.";
+ const canBuy=available&&!!wallet&&!!sale&&saleAvailable;
+ btn.disabled=!canBuy;
+ btn.style.display=canBuy?"":"none";
+ btn.title=canBuy?"Comprar la parcela #"+id:"La compra no está disponible para esta parcela.";
+ const showDetails=!!id&&!available;
+ $("targetHeader").style.display=showDetails?"":"none";
+ $("targetParcelInfo").style.display=showDetails?"":"none";
+ $("targetStats").style.display=showDetails?"":"none";
+ $("targetNotice").style.display=showDetails?"":"none";
+ $("targetAttackBtn").style.display="none";
 }
 
 async function buySelectedLand(){
@@ -806,21 +814,24 @@ async function selectGlobeLand(id){
   setText("targetLandState",own?"Tuya":occupied?"Ocupada":"Disponible");
   setText("targetStatus",own?"Tuya":occupied?"Ocupada":"Disponible");
   updateTargetBuyButton();
-  setText("targetAccumulated","—");
-  notice("targetNotice","Vista previa visual. Conectá tu billetera para consultar los datos reales.");
+  if(occupied||own){
+   $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
+   setText("targetAccumulated","—");notice("targetNotice","Vista previa visual. Conectá tu billetera para consultar los datos reales.");
+  }
   return;
  }
  try{
    const owner=await land.ownerOf(id).catch(()=>null);
   if(!owner){
    setText("targetLandState","Disponible");setText("targetStatus","Disponible");setText("targetAccumulated","0 "+tokenSymbol);
-   updateTargetBuyButton();notice("targetNotice","Esta parcela está disponible para comprar y no puede ser atacada.");return;
+   updateTargetBuyButton();return;
   }
   const mine=owner.toLowerCase()===wallet.toLowerCase();
   const pending=production?await production.pendingProduction(id):[0n,0n];
   const accumulated=pending[1]??pending.amount??0n;
   setText("targetLandState",mine?"Tuya":"Ocupada");
   setText("targetStatus",mine?"Tuya":"Ocupada");updateTargetBuyButton();
+  $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
   setText("targetAccumulated",fmt(accumulated,tokenDecimals)+" "+tokenSymbol);
   notice("targetNotice",mine?"Esta parcela pertenece a tu colonia.":combat?"Territorio ocupado. Podés iniciar un ataque.":"El combate todavía no está configurado.",mine?"warn":combat?"good":"warn");
   const phase=Number(await manager.seasonState(seasonId));
