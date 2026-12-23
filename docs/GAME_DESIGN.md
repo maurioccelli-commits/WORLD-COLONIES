@@ -57,3 +57,12 @@ El código recuperado inicialmente contenía una economía distinta basada en ed
 
 No iniciar un despliegue de mainnet ni aceptar WLD real hasta que se aprueben los parámetros pendientes, se cierre la fuente de aleatoriedad, se complete la suite y la revisión independiente.
 \n\n### Selección de parcelas\nCada jugador puede comprar cualquier parcela libre del mapa, eligiendo su número entre 1 y 18.000. Una parcela ocupada no puede volver a comprarse. El orden de compra no está ligado al número de parcela.\n
+
+
+## Regla aprobada de combate: comparación de fuerzas y botín
+
+El botín se calcula sobre la producción acumulada que permanece disponible en la parcela al instante del ataque:
+
+`R = P × 0.50 × ((F_A − F_D) / F_A)`
+
+`P` es la producción disponible; `F_A`, la fuerza de ataque; `F_D`, la fuerza defensiva; `R`, el botín. La fórmula se aplica únicamente cuando `F_A > F_D`; si `F_A <= F_D`, el botín es cero. El máximo es 50% de la producción disponible. Una ventaja mínima puede producir un botín muy pequeño. No se redondean las fuerzas antes de compararlas; el cálculo contractual conserva precisión de punto fijo y redondea hacia abajo solo al final, a la unidad mínima del token. Cada atacante puede atacar cada objetivo una vez por período; no hay un límite acumulado global de robos por parcela. El importe descontado al defensor debe ser exactamente el acreditado al atacante. La especificación completa y la tabla de referencia están en `docs/SEASONAL_GAMEPLAY_SPEC.md`.
