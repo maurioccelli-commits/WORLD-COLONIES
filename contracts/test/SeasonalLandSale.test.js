@@ -57,10 +57,9 @@ describe("Seasonal land sale", function () {
     await sale.connect(owner).startSale();
     await moveTo(Number(season.startTime) - 3 * 24 * 60 * 60);
     await sale.connect(buyer).buyLand();
-    await expect(land.configureSeasonInventory(1, 200, 0, 200))
-      .to.be.revertedWithCustomError(land, "InventoryAlreadyUsed");
-    await land.configureSeasonInventory(1, 200, 180, 20);
-    expect(await land.maxLandsForSeason(1)).to.equal(200);
+    await expect(land.configureSeasonInventory(1, 200, 180, 20))
+      .to.be.revertedWithCustomError(land, "InventoryLocked");
+    expect(await land.maxLandsForSeason(1)).to.equal(100);
     expect(await land.ownerOf(1)).to.equal(buyer.address);
   });
 
