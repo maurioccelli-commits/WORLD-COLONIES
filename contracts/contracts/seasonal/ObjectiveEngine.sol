@@ -155,7 +155,7 @@ contract ObjectiveEngine is Ownable, ReentrancyGuard {
             if (specialization > 2) revert InvalidSpecialization();
             uint256 rewardLandId;
             (rewardLandTokenId, rewardLandId) = landNFT.mintRewardTo(msg.sender, seasonId);
-            productionEngine.initializeRewardParcel(rewardLandId, specialization);
+            productionEngine.initializeRewardParcel(rewardLandTokenId, specialization);
             emit ObjectiveClaimed(msg.sender, objectiveId, 1, rewardLandId);
         }
 
