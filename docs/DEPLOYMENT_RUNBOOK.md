@@ -123,7 +123,7 @@ Despliega CombatEngine, AvatarShop, ShieldEngine, AttackBoostEngine y ObjectiveE
 
 ## Administración con Safe 2-de-3
 
-El despliegue de prueba puede ejecutarse con el deployer como propietario inicial. Para dejar la administración bajo la billetera inteligente aprobada, configurar `ADMIN_SAFE_ADDRESS` con la dirección de la Safe 2-de-3 antes del despliegue. El script realiza toda la configuración inicial con el deployer y, al final, transfiere la propiedad de SeasonManager, PrizeVault, SeasonalLandNFT, SeasonalLandSale, ForceAllocationEngine, AvatarShop, ShieldEngine, AttackBoostEngine y ObjectiveEngine a esa Safe. Si no se especifica DEVELOPMENT_TREASURY_ADDRESS, el 20% de operación se envía directamente a la Safe; el 10% del creador requiere CREATOR_TREASURY_ADDRESS en despliegues preproductivos. Al exigir la Safe, también se exige una dirección WLD explícita y no se permite usar MockWLD.
+El despliegue de prueba puede ejecutarse con el deployer como propietario inicial. Para dejar la administración bajo la billetera inteligente aprobada, configurar `ADMIN_SAFE_ADDRESS` con la dirección de la Safe 2-de-3 antes del despliegue. Si se activa `REQUIRE_ADMIN_SAFE_ADDRESS=true`, el script exige que sea un contrato Safe desplegado con exactamente tres propietarios distintos y umbral 2-de-3. El script realiza toda la configuración inicial con el deployer y, al final, transfiere la propiedad de SeasonManager, PrizeVault, SeasonalLandNFT, SeasonalLandSale, ForceAllocationEngine, AvatarShop, ShieldEngine, AttackBoostEngine y ObjectiveEngine a esa Safe. Si no se especifica DEVELOPMENT_TREASURY_ADDRESS, el 20% de operación se envía directamente a la Safe; el 10% del creador requiere CREATOR_TREASURY_ADDRESS en despliegues preproductivos. Al exigir la Safe, también se exige una dirección WLD explícita y no se permite usar MockWLD.
 
 Para exigir la Safe y evitar un despliegue de prueba con el deployer como administrador:
 
@@ -134,7 +134,7 @@ WLD_TOKEN_ADDRESS=0x...
 CREATOR_TREASURY_ADDRESS=0x...
 ```
 
-La Safe y sus tres claves deben crearse y custodiarse fuera del juego; el contrato no almacena claves privadas. La política 2-de-3, el retraso de 24 horas para rotación de claves y su cancelación deben configurarse en la propia Safe o en un módulo de administración auditado antes de mainnet. No incluir claves ni frases semilla en archivos del repositorio.
+La Safe y sus tres claves deben crearse y custodiarse fuera del juego; el contrato no almacena claves privadas. La validación del script comprueba el umbral y el número de propietarios, pero no puede comprobar que las tres claves estén bajo control exclusivo del usuario ni que exista el módulo de seguridad correcto. El retraso de 24 horas para rotación de claves y su cancelación con 2-de-3 siguen siendo un requisito externo: deben configurarse y auditarse en un módulo de administración compatible con Safe antes de mainnet. No incluir claves ni frases semilla en archivos del repositorio.
 
 ### Operación de temporadas posteriores con Safe
 
