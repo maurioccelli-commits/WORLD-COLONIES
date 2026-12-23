@@ -28,6 +28,7 @@ contract SeasonToken is ERC20 {
     mapping(address => uint256) public eligibleBalanceOf;
     mapping(address => uint256) public lockedEligibleOf;
     mapping(address => uint256) public lockedNonEligibleOf;
+    mapping(address => uint256) public finalizedProductionAdded;
 
     struct Checkpoint {
         uint64 timestamp;
@@ -129,9 +130,14 @@ contract SeasonToken is ERC20 {
     /// @dev Only the authorized production module can call this. The module must cap accrual at endTime.
     function mintEligibleForProduction(address account, uint256 amount) external {
         if (!minters[msg.sender]) revert OnlyMinter();
-        (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
+        (, uint64 startTime, uint64 endTime) = ISeasonClock(seasonManager).seasons(seasonId);
         if (block.timestamp < startTime) revert SeasonNotStarted();
         _mintEligible(account, amount);
+        if (block.timestamp >= endTime && rankingEngine != address(0)) {
+            finalizedProductionAdded[account] += amount;
+            uint256 closeBalance = _eligibleBalanceAtTime(account, endTime) + finalizedProductionAdded[account];
+            IRankingScoreSink(rankingEngine).updateScore(account, closeBalance);
+        }
     }
 
     function _mintEligible(address account, uint256 amount) internal {
@@ -234,6 +240,10 @@ contract SeasonToken is ERC20 {
         view
         returns (uint256)
     {
+        return _eligibleBalanceAtTime(account, timestamp_);
+    }
+
+    function _eligibleBalanceAtTime(address account, uint256 timestamp_) internal view returns (uint256) {
         Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
         uint256 low;
         uint256 high = checkpoints.length;
@@ -283,7 +293,9 @@ contract SeasonToken is ERC20 {
     function _writeEligible(address account, uint256 nextBalance) internal {
         eligibleBalanceOf[account] = nextBalance;
         if (rankingEngine != address(0)) {
-            IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
+            (,, uint64 seasonEnd) = ISeasonClock(seasonManager).seasons(seasonId);
+            // Post-close ordinary transfers must not rewrite the season's ranking snapshot.
+            if (block.timestamp < seasonEnd) IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
         }
         Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
         uint64 now_ = uint64(block.timestamp);
