@@ -18,6 +18,7 @@ describe("RankingEngine", function () {
 
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await NFT.deploy(owner.address);
+    await land.setSeasonClock(await manager.getAddress());
     const Minter = await ethers.getContractFactory("MockLandMinter");
     const minter = await Minter.deploy(await land.getAddress());
     await land.setSale(await minter.getAddress());
