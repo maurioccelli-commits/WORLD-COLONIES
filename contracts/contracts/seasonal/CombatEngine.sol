@@ -43,6 +43,11 @@ interface ICombatShield {
     function isShieldActive(uint256 landId) external view returns (bool);
 }
 
+interface IAttackBoost {
+    function activateForWindow(address player, uint64 windowStart) external;
+    function consumeBoostForAttack(address player, uint64 windowStart) external returns (uint256);
+}
+
 /// @notice Immediate, deterministic combat. Each valid attack consumes one purchased avatar.
 contract CombatEngine is ReentrancyGuard {
     uint256 public constant ATTACK_WINDOW = 6 hours;
@@ -56,6 +61,7 @@ contract CombatEngine is ReentrancyGuard {
     ICombatForceAllocation public immutable forceAllocation;
     IAvatarShop public immutable avatarShop;
     ICombatShield public immutable shieldEngine;
+    IAttackBoost public immutable attackBoostEngine;
     uint256 public immutable seasonId;
 
     struct AttackData {
@@ -99,6 +105,7 @@ contract CombatEngine is ReentrancyGuard {
         address forceAllocation_,
         address avatarShop_,
         address shieldEngine_,
+        address attackBoostEngine_,
         uint256 seasonId_
     ) {
         if (
@@ -108,7 +115,8 @@ contract CombatEngine is ReentrancyGuard {
             seasonToken_ == address(0) ||
             forceAllocation_ == address(0) ||
             avatarShop_ == address(0) ||
-            shieldEngine_ == address(0)
+            shieldEngine_ == address(0) ||
+            attackBoostEngine_ == address(0)
         ) revert ZeroAddress();
 
         (address tokenAddress, uint64 startTime, uint64 endTime) =
@@ -122,12 +130,29 @@ contract CombatEngine is ReentrancyGuard {
         forceAllocation = ICombatForceAllocation(forceAllocation_);
         avatarShop = IAvatarShop(avatarShop_);
         shieldEngine = ICombatShield(shieldEngine_);
+        attackBoostEngine = IAttackBoost(attackBoostEngine_);
         seasonId = seasonId_;
     }
 
-    /// @notice Resolves one attack in this transaction; no randomness provider or callback is used.
+    /// @notice Resolves one attack immediately without activating a booster.
+    function attack(uint256 landId, uint256 attackTokens) external nonReentrant returns (uint256) {
+        return _attack(landId, attackTokens, false);
+    }
+
+    /// @notice Resolves one attack immediately and activates one booster charge for this window.
+    function attackWithBooster(uint256 landId, uint256 attackTokens)
+        external
+        nonReentrant
+        returns (uint256)
+    {
+        return _attack(landId, attackTokens, true);
+    }
+
     /// @dev Attack strength is the allocated reserve divided by five, preserving 500 tokens = 100% base force.
-    function attack(uint256 landId, uint256 attackTokens) external nonReentrant returns (uint256 stolenAmount) {
+    function _attack(uint256 landId, uint256 attackTokens, bool activateBooster)
+        internal
+        returns (uint256 stolenAmount)
+    {
         if (!seasonManager.isCombatActive(seasonId)) revert SeasonNotActive();
         if (attackTokens == 0 || attackTokens > MAX_ATTACK_TOKENS) revert InvalidAttackForce();
         if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
@@ -139,6 +164,8 @@ contract CombatEngine is ReentrancyGuard {
 
         data.windowStart = avatarShop.consumeAvatar(msg.sender);
         if (lastTargetWindow[msg.sender][landId] == data.windowStart) revert AttackWindowTargetAlreadyUsed();
+        if (activateBooster) attackBoostEngine.activateForWindow(msg.sender, data.windowStart);
+        uint256 boostBps = attackBoostEngine.consumeBoostForAttack(msg.sender, data.windowStart);
 
         (, data.productionBeforeAttack) = productionEngine.pendingProduction(landId);
         if (data.productionBeforeAttack == 0) revert NoPendingProduction();
@@ -147,7 +174,7 @@ contract CombatEngine is ReentrancyGuard {
             forceAllocation.beginAttack(msg.sender, landId, attackTokens);
         if (allocatedDefender != data.defender) revert InvalidTarget();
 
-        data.attackForceBps = Math.mulDiv(attackTokens, BPS, MAX_ATTACK_TOKENS);
+        data.attackForceBps = Math.mulDiv(attackTokens, BPS, MAX_ATTACK_TOKENS) + boostBps;
         data.defenseForceBps = _defenseForceBps(landId, defenseTokens);
 
         stolenAmount = _settleAndTransferLoot(msg.sender, landId, data);
