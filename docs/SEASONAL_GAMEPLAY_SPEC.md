@@ -58,10 +58,9 @@ Reglas acordadas:
 
 - Un jugador puede atacar parcelas de otros jugadores.
 - Cada ataque tiene una fuerza calculada automáticamente a partir del saldo total de tokens de temporada del atacante (`balanceOf`), incluidos tokens comprados y obtenidos jugando.
-- Ejemplos de escala indicados en el diseño:
-  - 100 tokens elegibles: 10% de fuerza.
-  - 200 tokens elegibles: 20% de fuerza.
-  - 300 tokens elegibles: 30% de fuerza.
+- Escala base aprobada: **cada token que cuenta para combate equivale a 1 punto porcentual (1%) de fuerza**, tanto en ataque como en defensa.
+- La fuerza ofensiva por avatar se calcula tomando el saldo total del atacante y distribuyéndolo entre sus avatares de combate; la fuerza defensiva por parcela se calcula tomando el saldo total del defensor y distribuyéndolo entre sus parcelas. Por tanto, 100 tokens equivalen a 100% únicamente con 1 avatar atacante o 1 parcela defensora. Con más avatares o parcelas, se aplica la distribución correspondiente.
+- Se incluyen todos los tokens del saldo total, sin importar su procedencia: comprados, obtenidos jugando, recibidos o transferidos. La elegibilidad para ranking y premios se calcula por separado y no aumenta por compras ni transferencias ordinarias.
 - Si el ataque tiene éxito, el porcentaje de fuerza se aplica a los tokens acumulados y robables de la parcela objetivo. Ejemplo: 100 tokens acumulados y 20% de fuerza equivalen a robar 20 tokens.
 - Si el ataque fracasa, roba cero tokens.
 - La fuerza determina la cantidad robada en caso de éxito; no debe confundirse con la probabilidad de éxito.
@@ -72,16 +71,16 @@ Reglas acordadas:
 
 ### Regla de simetría atacante/defensor
 
-La fuerza ofensiva y defensiva utiliza el saldo TOTAL de tokens (`balanceOf`), incluidos tokens comprados y obtenidos jugando. El saldo elegible se utiliza exclusivamente para ranking y premios. La fórmula exacta que transforma el saldo total en fuerza, incluida cualquier normalización por número de parcelas, permanece pendiente de aprobación.
-- Ambos valores se calculan con la misma unidad, precisión y fórmula. La probabilidad compara ambos valores; si son iguales, la probabilidad base es 50%, antes de aplicar los límites configurados.
+La fuerza ofensiva y defensiva utiliza el saldo TOTAL de tokens (`balanceOf`), incluidos todos los tokens sin importar su procedencia. El saldo elegible se utiliza exclusivamente para ranking y premios. La escala base aprobada es 1 token asignado = 1 punto porcentual (1%). Para el ataque, el saldo se distribuye entre los avatares de combate del atacante; para la defensa, se distribuye entre las parcelas del defensor. Así, 100 tokens equivalen a 100% solo con un avatar atacante o una parcela defensora. La fórmula contractual debe conservar esta escala y aplicar correctamente los respectivos denominadores.
+- Los valores de ataque y defensa se expresan en la misma unidad y precisión. La regla económica aprobada compara directamente ambas fuerzas para calcular el botín; no se utiliza una probabilidad base del 50% ni límites de probabilidad aleatoria.
 - La fuerza se calcula antes de liquidar la producción pendiente de la parcela objetivo. La producción aún no reclamada de ninguna parcela no aumenta la fuerza ni la defensa; así se evita que el botín que está siendo atacado fortalezca al propio defensor durante el cálculo.
 - Se usa precisión de cálculo ampliada para evitar que la división entera redondee a cero saldos pequeños.
 - Los tokens comprados en Uniswap o recibidos mediante transferencias ordinarias cuentan para la fuerza porque forman parte del saldo total, pero no generan elegibilidad para ranking ni premios.
-- Un atacante debe cumplir los requisitos de propiedad de parcela y disponer de saldo total para tener fuerza. Los tokens comprados pueden aportar fuerza aunque no generen elegibilidad.
+- Un atacante puede participar con su avatar de combate aunque no posea parcelas. La cantidad de avatares del atacante es el divisor para calcular su fuerza por avatar; la cantidad de parcelas del defensor es el divisor para calcular la defensa por parcela.
 - La regla económica aprobada compara directamente F_A y F_D; no utiliza una probabilidad aleatoria de éxito ni una tasa fija de robo.
 - Un robo válido mueve exactamente la elegibilidad de la cantidad robada del defensor al atacante. No crea tokens ni duplica puntos.
 
-Esta regla es simétrica y evita que un jugador con muchas parcelas compare todo su saldo contra la defensa por parcela de un rival. La tasa de robo, los topes de probabilidad y el balance económico definitivo deben aprobarse antes del despliegue.
+La escala base y la distribución por avatares/parcelas quedan aprobadas. La implementación contractual debe respetar esos denominadores y no reutilizar una normalización del atacante por cantidad de parcelas. La fórmula de botín aprobada se especifica más abajo y no depende de probabilidad aleatoria.
 
 ### Límite de ataques acordado
 
@@ -94,8 +93,8 @@ Esta regla es simétrica y evita que un jugador con muchas parcelas compare todo
 
 ### Parámetros de combate aún pendientes
 
-- Fórmula exacta que transforma el saldo total de tokens en fuerza y sus límites.
-- Fórmula que compara ataque y defensa para determinar probabilidad de éxito.
+- Verificar la implementación exacta de la distribución del saldo total entre avatares atacantes y entre parcelas defensoras, incluida la precisión y el redondeo. La escala base de 1 token = 1% está aprobada.
+- No existe una fórmula de probabilidad de éxito para el resultado económico del robo: se aplica la comparación directa de fuerzas aprobada.
 - Si hay protección temporal después de un ataque y cómo se evita el ataque repetido sobre la misma acumulación.
 - Si una parcela sin producción acumulada puede ser atacada (la regla funcional prevista es que no hay botín si no tiene saldo robable).
 - Fuente de aleatoriedad verificable y coste de resolución.
@@ -155,9 +154,9 @@ Esta regla es simétrica y evita que un jugador con muchas parcelas compare todo
 - Los cambios de temporada no pueden alterar balances ni rankings históricos.
 - Los contratos deben emitir eventos suficientes para reconstruir producción, retiros, ataques, robos, compras/ventas relevantes, snapshots y premios.
 
-## Anexo A. Modelo matemático inicial para simulación de combate
+## Anexo A. Modelo matemático inicial obsoleto (referencia histórica)
 
-Este modelo es una propuesta de balance para probar con simulaciones; **no está aprobado como regla definitiva**.
+**Este modelo está sustituido y no debe utilizarse como regla vigente.** En particular, la escala de 100 tokens = 10%, el uso de saldo elegible para calcular fuerza y la probabilidad aleatoria de éxito son incorrectos y quedan descartados. La escala vigente es 1 token = 1% de fuerza base, distribuida entre avatares atacantes o parcelas defensoras según corresponda.
 
 ### Variables
 
@@ -166,7 +165,7 @@ Este modelo es una propuesta de balance para probar con simulaciones; **no está
 - `Nd`: cantidad de parcelas que posee el defensor.
 - `B`: tokens acumulados y robables en la parcela objetivo.
 
-Para este modelo, el holding es el saldo elegible que ya está en la wallet. La producción todavía pendiente dentro de las parcelas no aumenta fuerza ni defensa hasta ser retirada.
+En este modelo histórico se utilizó erróneamente el saldo elegible. La regla vigente utiliza siempre el saldo total para fuerza; la elegibilidad solo sirve para ranking y premios.
 
 ### Fuerza ofensiva
 
@@ -174,7 +173,7 @@ La escala de los ejemplos se expresa como:
 
 `A = Ha / 10`
 
-El resultado se interpreta como porcentaje: 100 tokens equivalen a 10%, 200 a 20% y 300 a 30%. Debe establecerse un límite máximo para que la fuerza no supere el 100%.
+Esta escala de 10% por cada 100 tokens queda expresamente obsoleta. No debe reutilizarse en cálculos, interfaz ni contratos.
 
 ### Defensa por parcela
 
@@ -184,7 +183,7 @@ La defensa total se distribuye automáticamente entre las parcelas:
 
 Ejemplo: el defensor tiene 1.000 tokens elegibles y 5 parcelas. Cada parcela recibe una defensa equivalente a 20% (200 tokens por parcela en la escala de referencia).
 
-### Probabilidad inicial de éxito
+### Probabilidad inicial de éxito (descartada; no vigente)
 
 Una primera fórmula sencilla para simular la relación entre ataque y defensa es:
 
