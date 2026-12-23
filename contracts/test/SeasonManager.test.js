@@ -47,7 +47,7 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
   });
 
-  it("opens each season sale only during its exact 72-hour presale", async function () {
+  it("opens sales during the 72-hour presale and the five-day Preparation phase", async function () {
     const [owner] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
@@ -60,12 +60,12 @@ describe("SeasonManager and SeasonToken", function () {
     await moveTo(Number(first.startTime) - 3 * 24 * 60 * 60);
     expect(await manager.nextSeasonForSale()).to.equal(1);
     await moveTo(Number(first.startTime));
-    expect(await manager.nextSeasonForSale()).to.equal(0);
+    expect(await manager.nextSeasonForSale()).to.equal(1);
     await moveTo(Number(first.endTime));
     expect(await manager.nextSeasonForSale()).to.equal(2);
     const second = await manager.seasons(2);
     await moveTo(Number(second.startTime));
-    expect(await manager.nextSeasonForSale()).to.equal(0);
+    expect(await manager.nextSeasonForSale()).to.equal(2);
   });
 
   it("moves through scheduled, presale, preparation, conflict, total war and ended phases", async function () {
