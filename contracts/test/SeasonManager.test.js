@@ -54,14 +54,14 @@ describe("SeasonManager and SeasonToken", function () {
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await manager.createSeason("Season 1", "S1", now + 4 * 24 * 60 * 60);
     const first = await manager.seasons(1);
-    await manager.createSeason("Season 2", "S2", first.endTime);
+    await manager.createSeason("Season 2", "S2", first.endTime + 3n * 24n * 60n * 60n);
 
     expect(await manager.nextSeasonForSale()).to.equal(0);
     await moveTo(Number(first.startTime) - 3 * 24 * 60 * 60);
     expect(await manager.nextSeasonForSale()).to.equal(1);
     await moveTo(Number(first.startTime));
     expect(await manager.nextSeasonForSale()).to.equal(0);
-    await moveTo(Number(first.endTime) - 3 * 24 * 60 * 60);
+    await moveTo(Number(first.endTime));
     expect(await manager.nextSeasonForSale()).to.equal(2);
     const second = await manager.seasons(2);
     await moveTo(Number(second.startTime));
@@ -79,9 +79,11 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.isSeasonActive(1)).to.equal(true);
     expect(await manager.isCombatActive(1)).to.equal(false);
     expect(await manager.isClaimActive(1)).to.equal(true);
+    expect(await manager.nextSeasonForSale()).to.equal(1);
     await moveTo(start + 5 * 24 * 60 * 60);
     expect(await manager.seasonState(1)).to.equal(4);
     expect(await manager.isCombatActive(1)).to.equal(true);
+    expect(await manager.nextSeasonForSale()).to.equal(0);
     expect(await manager.isClaimActive(1)).to.equal(true);
     await moveTo(start + 10 * 24 * 60 * 60);
     expect(await manager.seasonState(1)).to.equal(5);
