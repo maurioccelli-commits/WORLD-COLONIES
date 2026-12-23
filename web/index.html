@@ -870,7 +870,7 @@ async function attackSelectedLand(){
 initGlobe();
 initPublicLive().catch(()=>{});
 liveRefreshTimer=setInterval(()=>refreshPublicLiveViews().catch(()=>{}),15000);
-if(window.ethereum){window.ethereum.on?.("accountsChanged",()=>location.reload());window.ethereum.on?.("chainChanged",()=>location.reload())}
+// Do not reload the page on wallet events: Zerion emits chainChanged during network switching, and a reload aborts the in-flight connection flow. The user can reconnect manually after changing accounts or networks.
 </script>
 </body>
 </html>
