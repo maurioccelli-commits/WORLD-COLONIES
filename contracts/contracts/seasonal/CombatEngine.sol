@@ -171,19 +171,7 @@ contract CombatEngine is ReentrancyGuard {
         (address settledOwner, uint256 settledAmount) = productionEngine.settleForCombat(landId);
         if (settledOwner != defender || settledAmount != pendingAmount) revert NoPendingProduction();
 
-        uint256 attackerParcels = landNFT.landCountOf(msg.sender);
-        uint256 attackerPowerPerParcel = Math.mulDiv(seasonToken.eligibleBalanceOf(msg.sender), 1e18, attackerParcels);
-        if (attackerPowerPerParcel == 0) revert AttackerNeedsLand();
-
-        uint256 defenderParcels = landNFT.landCountOf(defender);
-        uint256 defenderPowerPerParcel = Math.mulDiv(seasonToken.eligibleBalanceOf(defender), 1e18, defenderParcels);
-
-        // Symmetric comparison: both sides use eligible holdings normalized per owned parcel.
-        // Market-bought/non-eligible tokens never affect either side's combat power.
-        uint256 totalPower = attackerPowerPerParcel + defenderPowerPerParcel;
-        uint256 chance = totalPower == 0 ? BPS / 2 : Math.mulDiv(attackerPowerPerParcel, BPS, totalPower);
-        if (chance < minChanceBps) chance = minChanceBps;
-        if (chance > maxChanceBps) chance = maxChanceBps;
+        uint16 chance = _calculateSuccessChance(msg.sender, defender);
 
         seasonToken.lockEligible(defender, settledAmount);
 
@@ -206,6 +194,27 @@ contract CombatEngine is ReentrancyGuard {
         attacks[attackId].requestId = requestId;
 
         _emitAttackRequested(attackId, requestId);
+    }
+
+    function _calculateSuccessChance(address attacker, address defender) internal view returns (uint16) {
+        uint256 attackerParcels = landNFT.landCountOf(attacker);
+        if (attackerParcels == 0) revert AttackerNeedsLand();
+
+        uint256 attackerPowerPerParcel =
+            Math.mulDiv(seasonToken.eligibleBalanceOf(attacker), 1e18, attackerParcels);
+        if (attackerPowerPerParcel == 0) revert AttackerNeedsLand();
+
+        uint256 defenderParcels = landNFT.landCountOf(defender);
+        uint256 defenderPowerPerParcel =
+            Math.mulDiv(seasonToken.eligibleBalanceOf(defender), 1e18, defenderParcels);
+
+        // Symmetric comparison: both sides use eligible holdings normalized per owned parcel.
+        // Market-bought/non-eligible tokens never affect either side's combat power.
+        uint256 totalPower = attackerPowerPerParcel + defenderPowerPerParcel;
+        uint256 chance = totalPower == 0 ? BPS / 2 : Math.mulDiv(attackerPowerPerParcel, BPS, totalPower);
+        if (chance < minChanceBps) chance = minChanceBps;
+        if (chance > maxChanceBps) chance = maxChanceBps;
+        return uint16(chance);
     }
 
     function _emitAttackRequested(uint256 attackId, uint256 requestId) internal {
