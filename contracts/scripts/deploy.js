@@ -60,7 +60,7 @@ async function main() {
     throw new Error("Development and creator treasury addresses must be valid EVM addresses.");
   }
 
-  const price = ethers.parseUnits(process.env.LAND_PRICE_WLD || "1", 18);
+  const price = ethers.parseUnits("1", 18);
   const productionRate = ethers.parseUnits("1", 18);
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "345600");
   if (seasonDelay < 259200n + 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3 days plus 1 hour, so the full presale can be configured.");
@@ -77,7 +77,7 @@ async function main() {
     chainId,
     deployer: deployer.address,
     wld,
-    landPriceWld: process.env.LAND_PRICE_WLD || "1",
+    landPriceWld: "1",
     productionTokensPerLandPerHour: "1",
     seasonStart: seasonStart.toString(),
     maxWinners,
@@ -224,7 +224,7 @@ async function main() {
     combatStatus: "DEPLOYED: deterministic immediate combat; avatars are consumed per attack",
     saleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     provisionalParameters: {
-      landPriceWld: process.env.LAND_PRICE_WLD || "1",
+      landPriceWld: "1",
       tokensPerLandPerHour: "1",
       prizeScheduleBps: schedule,
       maxWinners
