@@ -20,7 +20,8 @@ contract SeasonManager is Ownable {
         Preparation,
         Conflict,
         TotalWar,
-        Ended
+        Ended,
+        Paused
     }
 
     struct Season {
@@ -31,6 +32,9 @@ contract SeasonManager is Ownable {
 
     uint256 public seasonCount;
     mapping(uint256 => Season) public seasons;
+    bool public gamePaused;
+    uint64 public pausedAt;
+    uint64 public totalPausedSeconds;
 
     error ZeroAddress();
     error InvalidStartTime();
@@ -39,6 +43,9 @@ contract SeasonManager is Ownable {
     error UnknownSeason();
     error ConfigurationLocked();
     error RankingEngineAlreadyConfigured();
+    error GameAlreadyPaused();
+    error GameNotPaused();
+    error EmptyPauseReason();
 
     event SeasonCreated(
         uint256 indexed seasonId,
@@ -49,6 +56,8 @@ contract SeasonManager is Ownable {
         uint64 endTime
     );
     event SeasonRankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
+    event GamePaused(address indexed admin, uint64 realTimestamp, uint64 gameTimestamp, string reason);
+    event GameResumed(address indexed admin, uint64 realTimestamp, uint64 gameTimestamp, uint64 pausedDuration, string reason);
     event SeasonModuleConfigured(
         uint256 indexed seasonId,
         address indexed module,
@@ -60,6 +69,31 @@ contract SeasonManager is Ownable {
         if (initialOwner == address(0)) revert ZeroAddress();
     }
 
+    /// @notice Virtual game clock. All game timers stop while the emergency pause is active.
+    function gameTimestamp() public view returns (uint64) {
+        uint256 elapsedPause = totalPausedSeconds;
+        if (gamePaused) elapsedPause += block.timestamp - pausedAt;
+        return uint64(block.timestamp - elapsedPause);
+    }
+
+    function pauseGame(string calldata reason) external onlyOwner {
+        if (gamePaused) revert GameAlreadyPaused();
+        if (bytes(reason).length == 0) revert EmptyPauseReason();
+        pausedAt = uint64(block.timestamp);
+        gamePaused = true;
+        emit GamePaused(msg.sender, uint64(block.timestamp), gameTimestamp(), reason);
+    }
+
+    function resumeGame(string calldata reason) external onlyOwner {
+        if (!gamePaused) revert GameNotPaused();
+        if (bytes(reason).length == 0) revert EmptyPauseReason();
+        uint64 duration = uint64(block.timestamp) - pausedAt;
+        totalPausedSeconds += duration;
+        gamePaused = false;
+        emit GameResumed(msg.sender, uint64(block.timestamp), gameTimestamp(), duration, reason);
+        delete pausedAt;
+    }
+
     /// @notice Creates a season and its unique ERC-20 token.
     /// @dev A full 72-hour presale must be schedulable before startTime.
     function createSeason(
@@ -67,8 +101,10 @@ contract SeasonManager is Ownable {
         string calldata tokenSymbol,
         uint64 startTime
     ) external onlyOwner returns (uint256 seasonId, address tokenAddress) {
-        if (startTime <= block.timestamp) revert InvalidStartTime();
-        if (startTime < block.timestamp + PRESALE_DURATION) revert InsufficientPresaleNotice();
+        if (gamePaused) revert ConfigurationLocked();
+        uint64 nowGame = gameTimestamp();
+        if (startTime <= nowGame) revert InvalidStartTime();
+        if (startTime < nowGame + PRESALE_DURATION) revert InsufficientPresaleNotice();
 
         if (seasonCount != 0) {
             Season storage previous = seasons[seasonCount];
@@ -122,11 +158,13 @@ contract SeasonManager is Ownable {
     /// @notice Returns a season only while its exact 72-hour presale window is open.
     /// @dev The next presale starts only after the previous season closes and a three-day inter-season pause ends.
     function nextSeasonForSale() external view returns (uint256) {
+        if (gamePaused) return 0;
+        uint256 nowGame = gameTimestamp();
         uint256 low = 1;
         uint256 high = seasonCount + 1;
         while (low < high) {
             uint256 mid = (low + high) / 2;
-            if (seasons[mid].startTime <= block.timestamp) low = mid + 1;
+            if (seasons[mid].startTime <= nowGame) low = mid + 1;
             else high = mid;
         }
 
@@ -136,15 +174,15 @@ contract SeasonManager is Ownable {
             uint256 currentId = low - 1;
             Season storage current = seasons[currentId];
             if (
-                block.timestamp >= current.startTime &&
-                block.timestamp < uint256(current.startTime) + PREPARATION_DURATION
+                nowGame >= current.startTime &&
+                nowGame < uint256(current.startTime) + PREPARATION_DURATION
             ) return currentId;
         }
 
         if (low > seasonCount) return 0;
         Season storage candidate = seasons[low];
         uint256 presaleStart = uint256(candidate.startTime) - PRESALE_DURATION;
-        if (block.timestamp < presaleStart || block.timestamp >= candidate.startTime) return 0;
+        if (nowGame < presaleStart || nowGame >= candidate.startTime) return 0;
         return low;
     }
 
@@ -157,46 +195,56 @@ contract SeasonManager is Ownable {
     }
 
     function isPresaleOpen(uint256 seasonId) public view returns (bool) {
+        if (gamePaused) return false;
+        uint256 nowGame = gameTimestamp();
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) return false;
-        return block.timestamp >= uint256(season.startTime) - PRESALE_DURATION
-            && block.timestamp < season.startTime;
+        return nowGame >= uint256(season.startTime) - PRESALE_DURATION
+            && nowGame < season.startTime;
     }
 
     function isSeasonActive(uint256 seasonId) external view returns (bool) {
+        if (gamePaused) return false;
+        uint256 nowGame = gameTimestamp();
         Season storage season = seasons[seasonId];
         return season.token != address(0)
-            && block.timestamp >= season.startTime
-            && block.timestamp < season.endTime;
+            && nowGame >= season.startTime
+            && nowGame < season.endTime;
     }
 
     function isCombatActive(uint256 seasonId) external view returns (bool) {
+        if (gamePaused) return false;
+        uint256 nowGame = gameTimestamp();
         Season storage season = seasons[seasonId];
         return season.token != address(0)
-            && block.timestamp >= uint256(season.startTime) + PREPARATION_DURATION
-            && block.timestamp < season.endTime;
+            && nowGame >= uint256(season.startTime) + PREPARATION_DURATION
+            && nowGame < season.endTime;
     }
 
     /// @notice Claims are open during Preparation and Conflict, and closed during Total War.
     function isClaimActive(uint256 seasonId) external view returns (bool) {
+        if (gamePaused) return false;
+        uint256 nowGame = gameTimestamp();
         Season storage season = seasons[seasonId];
         return season.token != address(0)
-            && block.timestamp >= season.startTime
-            && block.timestamp < uint256(season.startTime) + PREPARATION_DURATION + CONFLICT_DURATION;
+            && nowGame >= season.startTime
+            && nowGame < uint256(season.startTime) + PREPARATION_DURATION + CONFLICT_DURATION;
     }
 
     function seasonState(uint256 seasonId) external view returns (SeasonState) {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) return SeasonState.None;
-        if (block.timestamp < uint256(season.startTime) - PRESALE_DURATION) return SeasonState.Scheduled;
-        if (block.timestamp < season.startTime) return SeasonState.Presale;
-        if (block.timestamp < uint256(season.startTime) + PREPARATION_DURATION) {
+        if (gamePaused) return SeasonState.Paused;
+        uint256 nowGame = gameTimestamp();
+        if (nowGame < uint256(season.startTime) - PRESALE_DURATION) return SeasonState.Scheduled;
+        if (nowGame < season.startTime) return SeasonState.Presale;
+        if (nowGame < uint256(season.startTime) + PREPARATION_DURATION) {
             return SeasonState.Preparation;
         }
-        if (block.timestamp < uint256(season.startTime) + PREPARATION_DURATION + CONFLICT_DURATION) {
+        if (nowGame < uint256(season.startTime) + PREPARATION_DURATION + CONFLICT_DURATION) {
             return SeasonState.Conflict;
         }
-        if (block.timestamp < season.endTime) return SeasonState.TotalWar;
+        if (nowGame < season.endTime) return SeasonState.TotalWar;
         return SeasonState.Ended;
     }
 }
