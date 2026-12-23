@@ -11,7 +11,7 @@
 - Parcelas NFT soulbound. Niveles 1–5 producen 1/2/4/8/16 tokens por hora; mejoras cuestan 10/20/40/80 y queman el pago.
 - Especialización elegible al mejorar por primera vez: minera, defensiva o ninguna. Bonos por nivel y recargo especializado según especificación.
 - Ataques inmediatos y deterministas. Cada avatar comprado con WLD permite un ataque; no hay límite de compra. La primera ofensiva inicia una ventana de seis horas y los avatares no usados expiran al vencer.
-- Reserva ofensiva por wallet y defensa por parcela. Las cantidades bloqueadas no se queman ni reducen elegibilidad; ataque y defensa usan la misma escala de fuerza por nivel. El compromiso de un ataque se libera al resolverse y la reserva completa permanece bloqueada hasta el vencimiento.
+- Reserva ofensiva por wallet y defensa por parcela. Las cantidades bloqueadas no se queman ni reducen elegibilidad; ataque y defensa usan la misma escala de fuerza por nivel. Cada ataque compromete una parte distinta de la reserva; esa parte no se reutiliza y permanece bloqueada hasta el vencimiento de la ventana. Los tokens no se queman ni se consumen.
 - Tokens comprados y elegibles tienen igual valor de fuerza. La elegibilidad proviene de producción y robos exitosos; compras/transferencias normales no la crean.
 - Reclamos de producción: una vez por hora por parcela. El botín de combate no reinicia el reloj; una mejora que liquida y acredita producción pendiente sí reinicia el intervalo de esa parcela.
 - Botín: R = P × 0.50 × (FA − FD) / FA, solo si FA > FD; empate para defensor. Cada ataque descuenta solo R del derecho pendiente; el remanente sigue siendo atacable y se liquida al propietario al reclamar o cerrar.
