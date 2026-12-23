@@ -57,7 +57,7 @@ async function main() {
   let startTime = now + delay;
   if (count > 0n) {
     const previous = await manager.seasons(count);
-    const earliestStart = BigInt(previous.endTime) + 3n * 24n * 60n * 60n;
+    const earliestStart = BigInt(previous.endTime) + 6n * 24n * 60n * 60n;
     if (startTime < earliestStart) startTime = earliestStart;
   }
 
