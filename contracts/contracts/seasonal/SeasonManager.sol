@@ -91,7 +91,7 @@ contract SeasonManager is Ownable {
         uint256 indexed seasonId,
         address indexed module,
         bool canMint,
-        bool canMoveEligible
+        bool canManageForce
     );
 
     constructor(address initialOwner) Ownable(initialOwner) {
