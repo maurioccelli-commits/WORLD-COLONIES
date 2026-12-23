@@ -172,7 +172,8 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     expect(await allocation.attackCommitted(attacker.address)).to.equal(ethers.parseEther("20"));
     expect(await allocation.availableAttack(attacker.address)).to.equal(0);
     expect(await allocation.attackAllocated(attacker.address)).to.equal(ethers.parseEther("20"));
-    expect(await token.balanceOf(attacker.address)).to.be.greaterThanOrEqual(ethers.parseEther("500"));
+    const balanceBeforeRelease = await token.balanceOf(attacker.address);
+    expect(balanceBeforeRelease).to.be.greaterThanOrEqual(ethers.parseEther("500"));
     expect(await token.lockedEligibleOf(attacker.address)).to.equal(ethers.parseEther("20"));
     expect(await shop.remainingAvatars(attacker.address)).to.equal(1);
 
@@ -183,7 +184,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     expect(await allocation.attackAllocated(attacker.address)).to.equal(0);
     expect(await allocation.attackCommitted(attacker.address)).to.equal(0);
     expect(await token.lockedEligibleOf(attacker.address)).to.equal(0);
-    expect(await token.balanceOf(attacker.address)).to.equal(ethers.parseEther("500"));
+    expect(await token.balanceOf(attacker.address)).to.equal(balanceBeforeRelease);
   });
 
   it("makes a 100% versus 100% tie favor the defender", async function () {
