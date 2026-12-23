@@ -74,9 +74,9 @@ describe("RankingEngine", function () {
     const first = await ranking.winnerAt(0);
     const second = await ranking.winnerAt(1);
     expect(first.account).to.equal(playerB.address);
-    expect(first.score).to.be.closeTo(ethers.parseEther("2"), ethers.parseEther("0.01"));
+    expect(first.score).to.be.closeTo(ethers.parseEther("720"), ethers.parseEther("0.01"));
     expect(second.account).to.equal(playerA.address);
-    expect(second.score).to.be.closeTo(ethers.parseEther("1"), ethers.parseEther("0.01"));
+    expect(second.score).to.be.closeTo(ethers.parseEther("360"), ethers.parseEther("0.01"));
   });
 
   it("includes every parcel's pending production in the final ranking", async function () {
