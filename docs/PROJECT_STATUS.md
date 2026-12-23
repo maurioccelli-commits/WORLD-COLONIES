@@ -270,3 +270,38 @@ La dependencia está implementada: `CombatAvatarNFT.avatarCountOf(wallet)` es la
 - [ ] Auditoría independiente y despliegue en World Chain Sepolia; no desplegar en mainnet todavía.
 - [x] Actualizar `contracts/scripts/deploy.js` para desplegar `CombatAvatarNFT`, `CombatAvatarSale` y el `CombatEngine` determinista en World Chain Sepolia; ambas ventas permanecen sin iniciar y Mainnet sigue bloqueada.
 
+## Estado técnico actualizado — 23-12-2026
+
+Este apartado refleja el estado vigente del código y sustituye las listas históricas anteriores cuando describan tareas como pendientes que ya están implementadas.
+
+### Temporadas y calendario
+- La ventana on-chain de cada token estacional es de 15 días exactos (360 horas): preparación, conflicto y guerra total, cinco días cada fase.
+- La preventa de tres días es previa al inicio on-chain. Por tanto, el ciclo completo de calendario comprende 18 días, pero el token y la producción competitiva operan durante los 15 días posteriores a la preventa.
+- `SeasonManager.SEASON_DURATION = 15 days` coincide con la ventana competitiva de 360 horas.
+
+### Implementación verificada
+- [x] Avatares soulbound ERC-721, compra a 2,50 WLD, sin límite por wallet, reparto 70/20/10 y recuento on-chain.
+- [x] CombatEngine síncrono y determinista, fuerza por avatar/parcela, atacante sin parcelas, fórmula aprobada y límites por ventana/objetivo.
+- [x] Liquidación de producción pendiente y traslado de botín con conservación de tokens y elegibilidad en una única transacción.
+- [x] Producción limitada al cierre, con horas completas y liquidación proporcional de la fracción final.
+- [x] Tests de conservación de oferta/elegibilidad, ausencia de producción pendiente, transferencias ordinarias y consumo elegible primero.
+- [x] Tests de compras de avatares con cantidad excesiva, permisos administrativos y liquidación fraccionaria/duplicada de producción.
+- [x] Corregido `SeasonalLandSale.buyLand`: ahora devuelve el ID de parcela acuñado, en lugar de declarar un retorno sin asignarlo.
+- [x] Conservada la firma ABI de `currentAttackWindow(address)`; documentado que la ventana de seis horas es global.
+
+### CI más reciente
+- Commit: `3bb16daee4e0b876d477db86e24c842381161e23`.
+- Contracts CI: correcto — run [51394831608](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51394831608).
+- World Colonies contracts: correcto — run [51394831742](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51394831742).
+- Suite: 62 pruebas aprobadas.
+- Compilación: sin advertencias Solidity en el último run. Permanecen avisos deprecación de Node/punycode provenientes de herramientas/acciones del pipeline; no son fallos de los contratos.
+
+### Pendiente técnico real
+- Fuzzing e invariantes automatizadas para el heap de ranking, elegibilidad y conservación de balances.
+- Pruebas de carga y medición de gas, incluidos escenarios de 18.000 parcelas y grandes cantidades de avatares.
+- Revisión de permisos y configuración de módulos en el despliegue.
+- Despliegue y pruebas de integración en World Chain Sepolia, aún no ejecutados.
+- Auditoría independiente antes de Mainnet.
+- Decisiones funcionales aún abiertas: tabla definitiva de premios, desempates, premios no reclamados, financiación de temporadas futuras y parámetros de liquidez/tasa económica.
+
+**Estado de seguridad:** los contratos no están desplegados ni auditados. Las pruebas verdes no equivalen a auditoría. No se han iniciado ventas ni se ha utilizado WLD real.
