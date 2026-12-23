@@ -199,6 +199,25 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(100);
   });
 
+  it("locks non-eligible market tokens before eligible production tokens", async function () {
+    const { producer, combat, playerA, playerB, token, start } = await deployFixture();
+    await moveTo(start);
+    await token.connect(producer).mintEligible(playerA.address, 100);
+    await token.connect(playerA).transfer(playerB.address, 40);
+
+    await token.connect(combat).lockBalance(playerB.address, 25);
+    expect(await token.lockedNonEligibleOf(playerB.address)).to.equal(25);
+    expect(await token.lockedEligibleOf(playerB.address)).to.equal(0);
+
+    await token.connect(combat).lockBalance(playerA.address, 60);
+    expect(await token.lockedEligibleOf(playerA.address)).to.equal(60);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
+
+    await token.connect(combat).unlockBalance(playerA.address, 60);
+    expect(await token.lockedEligibleOf(playerA.address)).to.equal(0);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
+  });
+
   it("burns upgrade payments, removes eligible score and protects locked tokens", async function () {
     const { manager, producer, combat, outsider, playerA, token, start } = await deployFixture();
     await manager.setSeasonBurner(1, outsider.address, true);
