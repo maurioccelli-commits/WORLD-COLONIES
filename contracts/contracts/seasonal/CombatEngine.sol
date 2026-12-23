@@ -39,6 +39,10 @@ interface IAvatarShop {
     function consumeAvatar(address player) external returns (uint64 windowStart);
 }
 
+interface ICombatShield {
+    function isShieldActive(uint256 landId) external view returns (bool);
+}
+
 /// @notice Immediate, deterministic combat. Each valid attack consumes one purchased avatar.
 contract CombatEngine is ReentrancyGuard {
     uint256 public constant ATTACK_WINDOW = 6 hours;
@@ -51,6 +55,7 @@ contract CombatEngine is ReentrancyGuard {
     ICombatSeasonToken public immutable seasonToken;
     ICombatForceAllocation public immutable forceAllocation;
     IAvatarShop public immutable avatarShop;
+    ICombatShield public immutable shieldEngine;
     uint256 public immutable seasonId;
 
     struct AttackData {
@@ -71,6 +76,7 @@ contract CombatEngine is ReentrancyGuard {
     error NoPendingProduction();
     error AttackWindowTargetAlreadyUsed();
     error InvalidAttackForce();
+    error ShieldActive();
     error ForceDoesNotWin();
 
     event AttackResolved(
@@ -92,6 +98,7 @@ contract CombatEngine is ReentrancyGuard {
         address seasonToken_,
         address forceAllocation_,
         address avatarShop_,
+        address shieldEngine_,
         uint256 seasonId_
     ) {
         if (
@@ -100,7 +107,8 @@ contract CombatEngine is ReentrancyGuard {
             productionEngine_ == address(0) ||
             seasonToken_ == address(0) ||
             forceAllocation_ == address(0) ||
-            avatarShop_ == address(0)
+            avatarShop_ == address(0) ||
+            shieldEngine_ == address(0)
         ) revert ZeroAddress();
 
         (address tokenAddress, uint64 startTime, uint64 endTime) =
@@ -113,6 +121,7 @@ contract CombatEngine is ReentrancyGuard {
         seasonToken = ICombatSeasonToken(seasonToken_);
         forceAllocation = ICombatForceAllocation(forceAllocation_);
         avatarShop = IAvatarShop(avatarShop_);
+        shieldEngine = ICombatShield(shieldEngine_);
         seasonId = seasonId_;
     }
 
@@ -126,6 +135,7 @@ contract CombatEngine is ReentrancyGuard {
         AttackData memory data;
         data.defender = landNFT.ownerOf(landId);
         if (data.defender == msg.sender) revert InvalidTarget();
+        if (shieldEngine.isShieldActive(landId)) revert ShieldActive();
 
         data.windowStart = avatarShop.consumeAvatar(msg.sender);
         if (lastTargetWindow[msg.sender][landId] == data.windowStart) revert AttackWindowTargetAlreadyUsed();
