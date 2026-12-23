@@ -568,7 +568,7 @@ function drawGlobe(){
  ctx.strokeStyle="#aab7c015";ctx.lineWidth=1;
  for(let k=0;k<3;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*(1.2+k*.16),r*(.25+k*.055),-.22,0,Math.PI*2);ctx.stroke()}
  const glow=ctx.createRadialGradient(cx-r*.3,cy-r*.35,r*.035,cx,cy,r*1.16);
- glow.addColorStop(0,"#f4faff");glow.addColorStop(.58,"#e8f4fc");glow.addColorStop(1,"#d9ebf8");
+ glow.addColorStop(0,"#c9e5f7");glow.addColorStop(.58,"#b5d8f0");glow.addColorStop(1,"#9fc6e5");
  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=glow;ctx.fill();
  ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
  // Faint geographic guides beneath the transparent parcel borders.
@@ -619,7 +619,7 @@ function drawGlobe(){
   }
  }
  ctx.restore();ctx.globalAlpha=1;
- ctx.strokeStyle="#a0e9ee99";ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+ ctx.strokeStyle="#78a9d188";ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
  const atmosphere=ctx.createRadialGradient(cx,cy,r*.88,cx,cy,r*1.08);
  atmosphere.addColorStop(0,"#5ad6d000");atmosphere.addColorStop(1,"#5ad6d044");
  ctx.fillStyle=atmosphere;ctx.beginPath();ctx.arc(cx,cy,r*1.08,0,Math.PI*2);ctx.fill();
