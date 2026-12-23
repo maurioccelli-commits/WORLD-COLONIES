@@ -82,9 +82,9 @@ describe("ObjectiveEngine", function () {
     const rewardLandId = await land.localLandId(rewardTokenId);
     expect(await land.ownerOf(rewardTokenId)).to.equal(playerA.address);
     expect(await land.seasonOfLand(rewardTokenId)).to.equal(1);
-    expect(await production.levelOf(rewardLandId)).to.equal(2);
-    expect(await production.specializationOf(rewardLandId)).to.equal(2);
-    expect(await production.defenseBonusBpsOf(rewardLandId)).to.equal(250);
+    expect(await production.levelOf(rewardTokenId)).to.equal(2);
+    expect(await production.specializationOf(rewardTokenId)).to.equal(2);
+    expect(await production.defenseBonusBpsOf(rewardTokenId)).to.equal(250);
     expect(await land.rewardReserveRemaining(1)).to.equal(1499);
 
     expect(await shield.shieldCredits(playerA.address)).to.equal(9);
