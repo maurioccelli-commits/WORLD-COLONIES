@@ -62,8 +62,6 @@ contract SeasonToken is ERC20 {
     event ForceTokensLocked(address indexed account, uint256 amount, uint256 nonEligibleLocked, uint256 eligibleLocked);
     event ForceTokensUnlocked(address indexed account, uint256 amount, uint256 nonEligibleReleased, uint256 eligibleReleased);
     event RankingEngineConfigured(address indexed rankingEngine);
-    event ForceTokensLocked(address indexed account, uint256 amount, uint256 nonEligibleLocked, uint256 eligibleLocked);
-    event ForceTokensUnlocked(address indexed account, uint256 amount, uint256 nonEligibleReleased, uint256 eligibleReleased);
 
     constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
         ERC20(name_, symbol_)
