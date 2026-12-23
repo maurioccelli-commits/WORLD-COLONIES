@@ -1,17 +1,18 @@
 const { ethers } = require("hardhat");
 
-const PROPOSED_TOP20_BPS = [
-  2500, 1500, 1000, 800, 700, 600, 500, 400, 300, 200,
-  150, 150, 150, 150, 150, 150, 150, 150, 150, 150
+const APPROVED_TOP30_BPS = [
+  2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200,
+  150, 150, 150, 150, 150, 150, 150, 150, 150, 150,
+  50, 50, 50, 50, 50, 50, 50, 50, 50, 50
 ];
 
 function parsePrizeSchedule() {
   const raw = process.env.PRIZE_SCHEDULE_BPS;
   const values = raw
     ? raw.split(",").map(value => Number(value.trim()))
-    : PROPOSED_TOP20_BPS;
-  if (values.length === 0 || values.length > 20 || values.some(v => !Number.isInteger(v) || v <= 0)) {
-    throw new Error("PRIZE_SCHEDULE_BPS must be a comma-separated list of 1..20 positive integers.");
+    : APPROVED_TOP30_BPS;
+  if (values.length === 0 || values.length > 30 || values.some(v => !Number.isInteger(v) || v <= 0)) {
+    throw new Error("PRIZE_SCHEDULE_BPS must be a comma-separated list of 1..30 positive integers.");
   }
   if (values.reduce((sum, value) => sum + value, 0) > 10000) {
     throw new Error("The prize schedule cannot allocate more than 10000 basis points.");
@@ -60,7 +61,7 @@ async function main() {
     throw new Error("Development and creator treasury addresses must be valid EVM addresses.");
   }
 
-  const price = ethers.parseUnits(process.env.LAND_PRICE_WLD || "10", 18);
+  const price = ethers.parseUnits(process.env.LAND_PRICE_WLD || "1", 18);
   const productionRate = ethers.parseUnits("1", 18);
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "345600");
   if (seasonDelay < 259200n + 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3 days plus 1 hour, so the full presale can be configured.");
@@ -77,7 +78,7 @@ async function main() {
     chainId,
     deployer: deployer.address,
     wld,
-    landPriceWld: process.env.LAND_PRICE_WLD || "10",
+    landPriceWld: process.env.LAND_PRICE_WLD || "1",
     productionTokensPerLandPerHour: "1",
     seasonStart: seasonStart.toString(),
     maxWinners,
@@ -145,7 +146,7 @@ async function main() {
     mockWldAddress,
     seasonId: seasonId.toString(),
     seasonStart: seasonStart.toString(),
-    seasonDurationSeconds: 14 * 24 * 60 * 60,
+    seasonDurationSeconds: 15 * 24 * 60 * 60,
     deploymentBlock,
     landNFT: await land.getAddress(),
     landSale: await sale.getAddress(),
