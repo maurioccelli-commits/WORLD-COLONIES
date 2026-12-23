@@ -82,6 +82,21 @@ async function main() {
   let mockWldAddress = null;
   if (wldAddress) {
     if (!ethers.isAddress(wldAddress)) throw new Error("WLD_TOKEN_ADDRESS is not a valid address.");
+    if (await ethers.provider.getCode(wldAddress) === "0x") {
+      throw new Error("WLD_TOKEN_ADDRESS must point to a deployed ERC-20 contract.");
+    }
+    const wldToken = new ethers.Contract(
+      wldAddress,
+      ["function decimals() view returns (uint8)"],
+      ethers.provider
+    );
+    let wldDecimals;
+    try {
+      wldDecimals = await wldToken.decimals();
+    } catch {
+      throw new Error("WLD_TOKEN_ADDRESS does not expose the ERC-20 decimals() interface.");
+    }
+    if (wldDecimals !== 18n) throw new Error("WLD_TOKEN_ADDRESS must use 18 decimals for the configured WLD-denominated prices.");
     wld = wldAddress;
   } else {
     const mock = await deployContract("MockWLD");
