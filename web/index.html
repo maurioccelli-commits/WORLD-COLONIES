@@ -177,7 +177,7 @@ const SALE_ABI=["function wld() view returns(address)","function landPrice() vie
 const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function lockedEligibleOf(address) view returns(uint256)","function lockedNonEligibleOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
 const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function levelOf(uint256) view returns(uint8)","function productionRateOf(uint256) view returns(uint256)","function upgradeCostOf(uint256) view returns(uint256)","function lastPlayerClaimAt(uint256) view returns(uint64)","function upgradeLand(uint256) returns(uint8)","function claimProduction(uint256[])"];
 const COMBAT_ABI=["function attack(uint256,uint256) returns(uint256)","function attackWithBooster(uint256,uint256) returns(uint256)","event AttackResolved(address indexed attacker,address indexed defender,uint256 indexed landId,uint64 windowStartedAt,uint256 productionBeforeAttack,uint256 attackForceBps,uint256 defenseForceBps,bool success,uint256 stolenAmount)"];
-const ALLOCATION_ABI=["function attackAllocated(address) view returns(uint256)","function attackCommitted(address) view returns(uint256)","function availableAttack(address) view returns(uint256)","function attackWindowEndsAt(address) view returns(uint64)","function defenseAllocated(uint256) view returns(uint256)","function defenseLockUntil(uint256) view returns(uint64)","function landHasPendingAttack(uint256) view returns(bool)","function assignAttack(uint256)","function withdrawAttack(uint256)","function releaseExpiredAttack(address)","function assignDefense(uint256,uint256)","function withdrawDefense(uint256,uint256)"];
+const ALLOCATION_ABI=["function attackAllocated(address) view returns(uint256)","function attackCommitted(address) view returns(uint256)","function availableAttack(address) view returns(uint256)","function attackWindowEndsAt(address) view returns(uint64)","function defenseAllocated(uint256) view returns(uint256)","function defenseLockUntil(uint256) view returns(uint64)","function landHasPendingAttack(uint256) view returns(bool)","function assignAttack(uint256)","function withdrawAttack(uint256)","function releaseExpiredAttack(address)","function assignDefense(uint256,uint256)","function withdrawDefense(uint256,uint256)","function releaseExpiredDefense(uint256)"];
 const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const AVATAR_ABI=["function avatarPrice() view returns(uint256)","function salesEnabled() view returns(bool)","function buyAvatars(uint256)","function remainingAvatars(address) view returns(uint256)","function windowEndsAt(address) view returns(uint64)"];
@@ -385,7 +385,19 @@ async function assignDefenseTokens(id){
 }
 
 async function withdrawDefenseTokens(id){
- try{if(!allocation)throw Error("ForceAllocationEngine no configurado.");const raw=$("defenseAmount-"+id).value;if(!raw||Number(raw)<=0)throw Error("Ingresá una cantidad de tokens válida.");const amount=ethers.parseUnits(raw,tokenDecimals);await(await allocation.withdrawDefense(id,amount)).wait();log("Defensa retirada de parcela #"+id+".");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo retirar defensa.");}
+ try{
+  if(!allocation)throw Error("ForceAllocationEngine no configurado.");
+  const lockEnd=Number(await allocation.defenseLockUntil(id)),now=Number(await manager.gameTimestamp());
+  if(lockEnd!==0&&now>=lockEnd){
+   await(await allocation.releaseExpiredDefense(id)).wait();
+   log("La defensa de la parcela #"+id+" venció. Los tokens fueron liberados.");
+  }else{
+   const raw=$("defenseAmount-"+id).value;if(!raw||Number(raw)<=0)throw Error("Ingresá una cantidad de tokens válida.");
+   const amount=ethers.parseUnits(raw,tokenDecimals);
+   await(await allocation.withdrawDefense(id,amount)).wait();log("Defensa retirada de parcela #"+id+".");
+  }
+  await refreshAll();
+ }catch(e){log(e.shortMessage||e.message||"No se pudo retirar o liberar la defensa.");}
 }
 
 async function buyLand(){
