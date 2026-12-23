@@ -211,8 +211,8 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         emit AttackForceCommitted(attacker, landId, attackTokens, defenseSnapshot);
     }
 
-    /// @notice Releases the committed attack amount and unfreezes the target defense allocation.
-    /// @dev The assigned tokens remain locked for the entire window and may back successive avatar attacks.
+    /// @notice Finalizes the immediate attack and unfreezes the target defense allocation.
+    /// @dev The amount committed to this attack remains locked and unavailable until the six-hour window expires.
     function finishAttack(address attacker, uint256 landId, uint256 attackTokens) external {
         if (msg.sender != combatEngine || combatEngine == address(0)) revert OnlyCombatEngine();
         if (!landHasPendingAttack[landId]) revert NoPendingAttack();
