@@ -52,8 +52,8 @@ async function main() {
   }
   const count = await manager.seasonCount();
   const now = BigInt(await manager.gameTimestamp());
-  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "518400");
-  if (delay < 518400n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 6 days: three days of inter-season preparation followed by a 72-hour presale.");
+  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "522000");
+  if (delay < 518400n + 1n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 6 days: three days of inter-season preparation followed by a 72-hour presale.");
   let startTime = now + delay;
   if (count > 0n) {
     const previous = await manager.seasons(count);
