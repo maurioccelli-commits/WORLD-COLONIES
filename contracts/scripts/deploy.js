@@ -127,9 +127,9 @@ async function main() {
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "345600");
   if (seasonDelay < 259200n + 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3 days plus 1 hour, so the full presale can be configured.");
   const schedule = parsePrizeSchedule();
-  const maxWinners = Number(process.env.MAX_WINNERS || schedule.length);
-  if (!Number.isInteger(maxWinners) || maxWinners < 1 || maxWinners > schedule.length) {
-    throw new Error("MAX_WINNERS must be between 1 and the prize schedule length.");
+  const maxWinners = schedule.length;
+  if (maxWinners !== 30 || (process.env.MAX_WINNERS && Number(process.env.MAX_WINNERS) !== 30)) {
+    throw new Error("WORLD COLONIES uses the approved fixed top-30 prize ranking; MAX_WINNERS must be 30.");
   }
 
   const manager = await deployContract("SeasonManager", [deployer.address]);
