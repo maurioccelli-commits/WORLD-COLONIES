@@ -151,7 +151,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         <li>Solo un robo válido del juego puede trasladar elegibilidad al atacante.</li>
         <li>Las parcelas no se pueden transferir ni agrupar en otra wallet.</li>
       </ul>
-      <p class="small muted">La tabla de premios por posición, desempates y reglas de fondos no reclamados deben quedar aprobados y fijados antes del lanzamiento.</p>
+      <p class="small muted">El ranking premia hasta 30 posiciones; los empates comparten los porcentajes de los puestos afectados. Los premios se reclaman durante 30 días corridos desde el cierre real.</p>
     </section>
   </div>
 </section>
@@ -225,9 +225,15 @@ async function loadSeasonModules(){
  const combatAddress=seasonAddress("combatEngine");
  const rankingAddress=seasonAddress("rankingEngine");
  const allocationAddress=seasonAddress("forceAllocationEngine");
+ const avatarAddress=seasonAddress("avatarShop");
+ const shieldAddress=seasonAddress("shieldEngine");
+ const objectiveAddress=seasonAddress("objectiveEngine");
  production=productionAddress!==zero?new ethers.Contract(productionAddress,PRODUCTION_ABI,signer):null;
  combat=combatAddress!==zero?new ethers.Contract(combatAddress,COMBAT_ABI,signer):null;
  allocation=allocationAddress!==zero?new ethers.Contract(allocationAddress,ALLOCATION_ABI,signer):null;
+ avatarShop=avatarAddress!==zero?new ethers.Contract(avatarAddress,AVATAR_ABI,signer):null;
+ shield=shieldAddress!==zero?new ethers.Contract(shieldAddress,SHIELD_ABI,signer):null;
+ objectiveEngine=objectiveAddress!==zero?new ethers.Contract(objectiveAddress,OBJECTIVE_ABI,signer):null;
  ranking=rankingAddress!==zero?new ethers.Contract(rankingAddress,RANK_ABI,signer):null;
 }
 
