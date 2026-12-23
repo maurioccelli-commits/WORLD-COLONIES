@@ -240,7 +240,7 @@ Hay pruebas unitarias escritas para éxito, fallo, bloqueo contra transferencias
 
 ## 17. Estado de RankingEngine — primera implementación
 
-El heap indexado ya está implementado y conectado a los cambios de elegibilidad del SeasonToken. El observador se configura una sola vez antes del inicio de temporada. El contrato mantiene puntuaciones en O(log N), admite hasta 18.000 wallets y materializa hasta 20 ganadores tras el cierre. Los callbacks posteriores al cierre no modifican el ranking.
+El heap indexado ya está implementado y conectado a los cambios de elegibilidad del SeasonToken. El observador se configura una sola vez antes del inicio de temporada. El contrato mantiene puntuaciones en O(log N), no impone un máximo de wallets derivado del inventario de parcelas y materializa hasta 20 ganadores tras el cierre. Los callbacks posteriores al cierre no modifican el ranking.
 
 El desempate por dirección ascendente es provisional y no debe considerarse una decisión de premios aprobada. PrizeVault y la distribución efectiva de premios todavía no están implementados; faltan también pruebas de estrés y medición de gas.
 
