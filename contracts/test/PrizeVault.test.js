@@ -104,6 +104,14 @@ describe("PrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "OnlyAuthorizedSale");
   });
 
+  it("does not allow a sale to account the same WLD balance twice", async function () {
+    const { sale, vault } = await fixture();
+    await expect(vault.connect(sale).recordDeposit(1, 1))
+      .to.be.revertedWithCustomError(vault, "InsufficientUnaccountedBalance");
+    expect(await vault.prizePool(1)).to.equal(1000);
+    expect(await vault.totalAccounted()).to.equal(1000);
+  });
+
   it("rejects deposits after the season closes", async function () {
     const { sale, manager, wld, vault } = await fixture();
     const season = await manager.seasons(1);
