@@ -468,7 +468,7 @@ async function assignAttackTokens(){
 }
 
 async function withdrawAttackTokens(){
- try{if(!allocation)throw Error("ForceAllocationEngine no configurado.");const raw=$("attackAllocationAmount").value;if(!raw||Number(raw)<=0)throw Error("Ingresá una cantidad de tokens válida.");const amount=ethers.parseUnits(raw,tokenDecimals);if(amount>await allocation.availableAttack(wallet))throw Error("No podés retirar tokens comprometidos en ataques pendientes.");await(await allocation.withdrawAttack(amount)).wait();log("Tokens retirados de la reserva ofensiva.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo retirar ataque.");}
+ try{if(!allocation)throw Error("ForceAllocationEngine no configurado.");const raw=$("attackAllocationAmount").value;if(!raw||Number(raw)<=0)throw Error("Ingresá una cantidad de tokens válida.");const amount=ethers.parseUnits(raw,tokenDecimals);const allocated=await allocation.attackAllocated(wallet),windowEnd=Number(await allocation.attackWindowEndsAt(wallet)),now=Number(await manager.gameTimestamp());const withdrawable=windowEnd!==0&&now>=windowEnd?allocated:await allocation.availableAttack(wallet);if(amount>withdrawable)throw Error("No podés retirar tokens mientras la ventana ofensiva siga activa.");await(await allocation.withdrawAttack(amount)).wait();log("Tokens retirados de la reserva ofensiva.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo retirar ataque.");}
 }
 
 async function buyAvatars(){
