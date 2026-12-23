@@ -16,7 +16,7 @@ describe("AvatarShop", function () {
     await shop.setRevenueRecipient(revenue.address);
     await shop.setCombatEngine(combat.address);
     await shop.enableSales();
-    await wld.mint(player.address, ethers.parseUnits("1000", 18));
+    await wld.mint(player.address, ethers.parseUnits("5000", 18));
     await wld.connect(player).approve(await shop.getAddress(), ethers.MaxUint256);
     return { owner, player, combat, revenue, wld, manager, shop };
   }
