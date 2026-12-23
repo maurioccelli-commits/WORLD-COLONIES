@@ -126,7 +126,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     }
 
     /// @notice Fixes the per-position prize schedule before the season starts.
-    /// @dev The sum may be below 100%; vacant positions and the unallocated remainder stay in the vault.
+    /// @dev The approved schedule always sums to 100%; positions without eligible winners remain in the vault until expiry.
     function setPrizeSchedule(uint256 seasonId, uint16[] calldata sharesBps) external onlyOwner {
         _requireBeforeSeasonStart(seasonId);
         if (scheduleConfigured[seasonId]) revert ScheduleAlreadyConfigured();
