@@ -797,7 +797,7 @@ async function selectGlobeLand(id){
  globeState.selected=id;drawGlobe();
  setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","—");setText("targetLandState","—");setText("targetStatus","Consultando");
  notice("targetNotice","Consultando datos de la parcela…");
- $("targetAttackBtn").disabled=true;
+ $("targetAttackBtn").disabled=true;$("targetAttackBtn").style.display="none";
  $("targetBuyBtn").disabled=true;
  if(!land||!provider){
   const own=!wallet&&(id===118||id===119||id===168||id===169);
@@ -822,9 +822,13 @@ async function selectGlobeLand(id){
   setText("targetStatus",mine?"Tuya":"Ocupada");updateTargetBuyButton();
   setText("targetAccumulated",fmt(accumulated,tokenDecimals)+" "+tokenSymbol);
   notice("targetNotice",mine?"Esta parcela pertenece a tu colonia.":combat?"Territorio ocupado. Podés iniciar un ataque.":"El combate todavía no está configurado.",mine?"warn":combat?"good":"warn");
-  $("targetAttackBtn").disabled=mine||!combat||Number(await manager.seasonState(seasonId))!==2||Number(await combat.attacksUsedInWindow(wallet))>=5;
+  const phase=Number(await manager.seasonState(seasonId));
+  const used=combat?Number(await combat.attacksUsedInWindow(wallet)):5;
+  const canAttack=!mine&&!!combat&&phase===2&&used<5&&accumulated>0n;
+  $("targetAttackBtn").disabled=!canAttack;$("targetAttackBtn").style.display=canAttack?"":"none";
+  if(!mine&&combat&&!canAttack)notice("targetNotice",accumulated===0n?"Esta parcela no tiene producción disponible para robar.":phase!==2?"Los ataques no están habilitados en esta fase.":"Ya utilizaste tus cinco ataques de esta ventana.","warn");
  }catch(e){
-  setText("targetLandState","No disponible");setText("targetStatus","Error");updateTargetBuyButton();
+  setText("targetLandState","No disponible");setText("targetStatus","Error");updateTargetBuyButton();$("targetAttackBtn").style.display="none";
   notice("targetNotice","No se pudieron consultar los datos de esta parcela.");
  }
 }
