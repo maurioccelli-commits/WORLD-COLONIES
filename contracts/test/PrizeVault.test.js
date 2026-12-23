@@ -104,7 +104,6 @@ describe("PrizeVault", function () {
       await ranking.connect(tokenSigner).updateScore(account, 100);
     }
 
-    const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
     await vault.finalizeSeason(1);
     expect(await ranking.finalized()).to.equal(false);
