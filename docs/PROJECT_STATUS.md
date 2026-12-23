@@ -69,3 +69,14 @@ Las secciones históricas de versiones anteriores pueden contener referencias a 
 - El feed LIVE de ataques vive en la pantalla general del mundo, fuera del panel de parcela seleccionada, y es visible para todos los visitantes. Muestra wallet atacante, wallet defensora y resultado on-chain (importe robado en CLY o fallo); se actualiza por polling público.
 - El panel lateral de parcela seleccionada solo muestra los datos de esa parcela y el resultado de la acción propia. El botón de ataque aparece únicamente cuando la parcela tiene producción disponible, no pertenece al jugador, el combate está en fase activa y quedan intentos. No se muestra el feed global en ese panel.
 - Al confirmar una transacción, la web lee el evento `AttackResolved` del recibo y muestra en ese panel si el ataque tuvo éxito y cuánto CLY se robó, o si falló. Un rechazo/revertimiento se informa como ataque no ejecutado, no como un resultado on-chain.
+
+
+## Devnet online de pruebas
+
+- Servicio Render: https://world-colonies-devnet.onrender.com/ (plan free, región Ohio, servicio Docker independiente).
+- Red EVM aislada chainId 31337, Mock WLD, token de temporada CLY y ETH ficticio para gas.
+- Ocho bots con billeteras independientes; el primer bot controla tres parcelas y los otros siete una cada uno.
+- Simulación automatizada: una hora de juego cada 30 segundos; los bots reclaman producción, atacan y ejecutan auditorías de conservación de suministro y elegibilidad.
+- RPC público limitado a transacciones firmadas; se bloquean eth_sendTransaction y métodos de control/debug. Faucet de prueba entrega 100 ETH ficticios y 1.000 mWLD con cooldown de 30 minutos por wallet.
+- CI Devnet CI y smoke test de despliegue aislado aprobados.
+- Limitación: plan gratuito efímero, sin disco persistente; cada reinicio/redeploy reinicia la cadena. No equivale a disponibilidad 24/7 ni a una red de producción.
