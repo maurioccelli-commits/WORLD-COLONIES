@@ -34,7 +34,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 .world-view #page-combat .globeLayout>div:first-child>.row{position:absolute;left:18px;bottom:55px;z-index:4}
 .world-view #page-combat .targetPanel{position:absolute;z-index:6;right:16px;top:68px;bottom:16px;width:310px;max-height:calc(100dvh - 84px);overflow:auto;background:#091725ed;border:1px solid #3a6477;box-shadow:0 12px 40px #0009;backdrop-filter:blur(12px)}
 .world-view #page-combat>.layout{display:none}
-.worldExit{position:absolute;z-index:8;left:16px;top:15px;padding:8px 12px!important;background:#102a3b!important;border:1px solid #4a7789!important;color:#eafaff!important}
+.worldExit{position:absolute;z-index:8;left:16px;top:15px;padding:8px 12px!important;background:#102a3b!important;border:1px solid #4a7789!important;color:#eafaff!important}.globeWallet{position:absolute;z-index:9;right:16px;top:15px;max-width:min(48vw,360px);padding:8px 12px;border:1px solid #4a7789;border-radius:999px;background:#071522ed;color:#dff8ff;font:11px/1.3 ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 5px 18px #0008;pointer-events:none}
 @media(max-width:700px){
  .world-view #page-combat .targetPanel{top:auto;left:10px;right:10px;bottom:62px;width:auto;max-height:34dvh;padding:10px!important;gap:7px}
  .world-view #page-combat .targetOrb{display:none}
@@ -45,7 +45,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
  .world-view #page-combat .globeHint{bottom:18px;max-width:48%}
  .world-view #page-combat .globeLayout>div:first-child>.row{display:none}
  .world-view #page-combat .globeHud{left:10px;top:60px;padding-left:0}
- .worldExit{left:10px;top:10px}
+ .worldExit{left:10px;top:10px}.globeWallet{right:10px;top:10px;max-width:calc(100vw - 145px);font-size:10px}
 }
 .globeStage{position:relative;height:clamp(360px,52vw,560px);min-height:360px;border:1px solid #34414b;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#27333c 0,#1b252d 52%,#111820 84%);box-shadow:inset 0 0 35px #080d12}
 #worldGlobe{display:block;width:100%;height:100%;min-height:360px;touch-action:none;cursor:grab}
@@ -132,7 +132,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 
 <section id="page-combat" class="page">
   <section class="panel">
-    <button class="worldExit" onclick="switchTab('colony')">← Salir del mundo</button>
+    <button class="worldExit" onclick="switchTab('colony')">← Salir del mundo</button><div class="globeWallet" id="globeWallet">BILLETERA DESCONECTADA</div>
     <div class="row"><div><div class="eyebrow">Mapa estratégico global</div><h3 style="margin:3px 0 5px">🌐 El mundo de las 18.000 parcelas</h3><p class="small muted" style="margin:0">Explorá el planeta, acercá la vista y elegí el territorio que querés conquistar.</p></div><span class="pill" id="globeCount">18.000 territorios</span></div>
     <div class="globeLayout" style="margin-top:13px">
       <div>
@@ -357,7 +357,7 @@ async function connectWallet(){
   if(Number(net.chainId)!==target)throw Error("La billetera no está conectada a la red configurada.");
   connectStage="signer_access";
   signer=await provider.getSigner();wallet=await signer.getAddress();
-  setText("walletState",short(wallet));$("connectBtn").textContent="Conectada";
+  setText("walletState",short(wallet));updateGlobeWallet();$("connectBtn").textContent="Conectada";
   $("networkPill").textContent=(target>=40000&&target<60000)?`WORLD COLONIES Devnet ${target} · pruebas`:(target===4801?"World Chain Sepolia · testnet":"World Chain · mainnet");
   if($("faucetBtn"))$("faucetBtn").classList.toggle("hidden",!(target>=40000&&target<60000));
   setDisabled("refreshBtn",false);
@@ -602,6 +602,8 @@ async function attackLand(){
  }
 }
 
+function updateGlobeWallet(){const el=$("globeWallet");if(el)el.textContent=wallet?"WALLET · "+wallet:"BILLETERA DESCONECTADA";}
+function rankingRowsHtml(accounts,scores,decimals=tokenDecimals){let rank=1;return accounts.map((account,i)=>{if(i>0&&BigInt(scores[i])!==BigInt(scores[i-1]))rank=i+1;return '<tr><td class="rank">'+rank+'</td><td>'+short(account)+'</td><td>'+fmt(scores[i],decimals)+'</td></tr>';}).join("");}
 async function refreshRanking(){
  if(!ranking){setText("myScore",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));setText("rankingState","No configurado");setText("rankingLiveStatus","LIVE · sin conexión");return}
  const [rankingFinalized,finalizationStarted]=await Promise.all([ranking.finalized(),ranking.finalizationStarted()]);
@@ -625,12 +627,12 @@ async function refreshRanking(){
   return;
  }
  if(rankingFinalized){
-  const count=Math.min(30,Number(await ranking.winnerCount()));
-  for(let i=0;i<count;i++){const w=await ranking.winnerAt(i);accounts.push(w.account);scores.push(w.score)}
+  const count=Number(await ranking.winnerCount());
+  for(let offset=0;offset<count;offset+=100){const end=Math.min(count,offset+100);const batch=await Promise.all(Array.from({length:end-offset},(_,j)=>ranking.winnerAt(offset+j)));for(const w of batch){accounts.push(w.account);scores.push(w.score);}}
  }else{
   const live=await ranking.topEntries(30);accounts=live.accounts;scores=live.entryScores;
  }
- const rows=accounts.map((account,i)=>'<tr><td class="rank">'+(i+1)+'</td><td>'+short(account)+'</td><td>'+fmt(scores[i],tokenDecimals)+'</td></tr>');
+ const rows=rankingRowsHtml(accounts,scores,tokenDecimals);
  $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows.join("")+'</tbody></table><div class="small muted" style="margin-top:8px">'+(rankingFinalized?"Clasificación final · ":"Top 30 actualizado en vivo · ")+"Consulta on-chain · "+new Date().toLocaleTimeString("es-AR")+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles. El ranking se actualizará automáticamente.</div>';
 }
 async function initPublicLive(requestedSeason=Number(cfg.seasonId||0)){
@@ -661,12 +663,12 @@ async function refreshPublicRanking(){
   return;
  }
  if(finalized){
-  const count=Math.min(30,Number(await liveRanking.winnerCount()));
-  for(let i=0;i<count;i++){const winner=await liveRanking.winnerAt(i);accounts.push(winner.account);scores.push(winner.score)}
+  const count=Number(await liveRanking.winnerCount());
+  for(let offset=0;offset<count;offset+=100){const end=Math.min(count,offset+100);const batch=await Promise.all(Array.from({length:end-offset},(_,j)=>liveRanking.winnerAt(offset+j)));for(const winner of batch){accounts.push(winner.account);scores.push(winner.score);}}
  }else{
   const live=await liveRanking.topEntries(30);accounts=live.accounts;scores=live.entryScores;
  }
- const rows=accounts.map((account,i)=>'<tr><td class="rank">'+(i+1)+'</td><td>'+short(account)+'</td><td>'+fmt(scores[i],liveTokenDecimals)+'</td></tr>');
+ const rows=rankingRowsHtml(accounts,scores,liveTokenDecimals);
  $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows.join("")+'</tbody></table><div class="small muted" style="margin-top:8px">'+(finalized?"Clasificación final · ":"Top 30 actualizado en vivo · ")+"Consulta pública on-chain · "+new Date().toLocaleTimeString("es-AR")+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles. El ranking se actualizará automáticamente.</div>';
  setText("rankingLiveStatus","LIVE · "+new Date().toLocaleTimeString("es-AR"));
 }
@@ -736,7 +738,7 @@ async function claimPrize(){
 
 /* Globe renderer: 18,000 parcels on a six-face spherified cube. */
 const GLOBE_TOTAL=18000;
-const globeState={points:[],yaw:-0.48,pitch:0.18,zoom:1,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,canvas:null,ctx:null,width:0,height:0,raf:0};
+const globeState={points:[],yaw:-0.48,pitch:0.18,zoom:1,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,canvas:null,ctx:null,width:0,height:0,raf:0};
 function initGlobe(){
  const canvas=$("worldGlobe");if(!canvas)return;
  globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");
@@ -764,11 +766,26 @@ function initGlobe(){
   canvas.dataset.bound="1";
   canvas.addEventListener("pointerdown",e=>{
    if(e.button!==undefined&&e.button!==0)return;
+   globeState.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   canvas.setPointerCapture(e.pointerId);
+   if(globeState.pointers.size===2){
+    const pts=[...globeState.pointers.values()];
+    globeState.pinchStartDistance=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    globeState.pinchStartZoom=globeState.zoom;globeState.moved=true;globeState.drag=false;
+    canvas.classList.remove("dragging");return;
+   }
+   if(globeState.pointers.size>2)return;
    globeState.drag=true;globeState.moved=false;globeState.downX=e.clientX;globeState.downY=e.clientY;
    globeState.lastX=e.clientX;globeState.lastY=e.clientY;canvas.classList.add("dragging");
-   canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener("pointermove",e=>{
+   if(globeState.pointers.has(e.pointerId))globeState.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(globeState.pointers.size>=2){
+    const pts=[...globeState.pointers.values()];
+    const distance=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    if(globeState.pinchStartDistance>0)setGlobeZoom(globeState.pinchStartZoom*distance/globeState.pinchStartDistance);
+    return;
+   }
    if(!globeState.drag)return;
    const dx=e.clientX-globeState.lastX,dy=e.clientY-globeState.lastY;
    if(Math.hypot(e.clientX-globeState.downX,e.clientY-globeState.downY)>5)globeState.moved=true;
@@ -781,6 +798,8 @@ function initGlobe(){
    }
   });
   const stop=e=>{
+   globeState.pointers.delete(e.pointerId);
+   if(globeState.pointers.size>0){globeState.drag=false;canvas.classList.remove("dragging");return}
    if(!globeState.drag)return;
    const wasClick=!globeState.moved;
    globeState.drag=false;canvas.classList.remove("dragging");
@@ -790,7 +809,7 @@ function initGlobe(){
     if(hit)selectGlobeLand(hit.id);
    }
   };
-  canvas.addEventListener("pointerup",stop);canvas.addEventListener("pointercancel",()=>{globeState.drag=false;canvas.classList.remove("dragging")});
+  canvas.addEventListener("pointerup",stop);canvas.addEventListener("pointercancel",e=>{globeState.pointers.delete(e.pointerId);globeState.drag=false;canvas.classList.remove("dragging")});
   canvas.addEventListener("wheel",e=>{e.preventDefault();setGlobeZoom(globeState.zoom*(e.deltaY<0?1.22:1/1.22))},{passive:false});
   $("globeZoomIn").addEventListener("click",()=>setGlobeZoom(globeState.zoom*1.35));
   $("globeZoomOut").addEventListener("click",()=>setGlobeZoom(globeState.zoom/1.35));
