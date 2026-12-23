@@ -194,7 +194,7 @@ describe("SeasonManager and SeasonToken", function () {
     await expect(token.connect(playerA).transfer(playerB.address, 76))
       .to.be.revertedWithCustomError(token, "LockedTokens");
 
-    await token.connect(combat).unlockBalance(playerA.address, 25);
+    await token.connect(combat).unlockBalance(playerA.address, 0, 25);
     expect(await token.lockedEligibleOf(playerA.address)).to.equal(0);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(100);
   });
@@ -213,7 +213,7 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await token.lockedEligibleOf(playerA.address)).to.equal(60);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
 
-    await token.connect(combat).unlockBalance(playerA.address, 60);
+    await token.connect(combat).unlockBalance(playerA.address, 0, 60);
     expect(await token.lockedEligibleOf(playerA.address)).to.equal(0);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
   });
