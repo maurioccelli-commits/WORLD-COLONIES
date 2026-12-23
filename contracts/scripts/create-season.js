@@ -1,16 +1,15 @@
 const { ethers } = require("hardhat");
 
+const APPROVED_PRIZE_SCHEDULE_BPS = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)];
+
 function parsePrizeSchedule() {
   const raw = process.env.PRIZE_SCHEDULE_BPS;
-  if (!raw) {
-    throw new Error("PRIZE_SCHEDULE_BPS is required: provide the approved 30-position schedule; no default prize table is assumed.");
-  }
-  const values = raw.split(",").map(value => Number(value.trim()));
+  const values = raw ? raw.split(",").map(value => Number(value.trim())) : APPROVED_PRIZE_SCHEDULE_BPS;
   if (values.length !== 30 || values.some(v => !Number.isInteger(v) || v <= 0)) {
     throw new Error("PRIZE_SCHEDULE_BPS must contain exactly 30 positive integer basis-point shares.");
   }
-  if (values.reduce((sum, value) => sum + value, 0) > 10000) {
-    throw new Error("The prize schedule cannot allocate more than 10000 basis points.");
+  if (values.reduce((sum, value) => sum + value, 0) !== 10000 || values.some((value, index) => value !== APPROVED_PRIZE_SCHEDULE_BPS[index])) {
+    throw new Error("PRIZE_SCHEDULE_BPS must exactly match the approved 30-position schedule and total 10000 basis points.");
   }
   return values;
 }
