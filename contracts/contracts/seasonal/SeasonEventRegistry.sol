@@ -5,6 +5,7 @@ import "@openzeppelin/contracts/access/Ownable.sol";
 
 interface ISeasonEventClock {
     function gameTimestamp() external view returns (uint64);
+    function isSeasonActive(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
 }
 
@@ -114,6 +115,7 @@ contract SeasonEventRegistry is Ownable {
 
     function register(uint256 eventId) external {
         if (!eventsEnabled) revert EventsDisabled();
+        if (!seasonManager.isSeasonActive(seasonId)) revert RegistrationClosed();
         EventConfig storage item = events[eventId];
         if (!item.exists) revert UnknownEvent();
         if (!item.active) revert EventInactive();
