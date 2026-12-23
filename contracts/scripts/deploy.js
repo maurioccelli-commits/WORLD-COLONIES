@@ -34,8 +34,7 @@ async function main() {
 
   if (chainId === 480) {
     throw new Error(
-      "MAINNET BLOCKED: WORLD COLONIES is not audited and still requires security review, shield/specialization integration, " +
-      "and end-of-season ranking settlement validation. Do not deploy or accept real WLD."
+      "MAINNET BLOCKED: WORLD COLONIES is not audited. Complete CI, independent security review, stress/gas tests, avatar economics configuration and Sepolia validation before any mainnet deployment."
     );
   }
   if (chainId !== 4801) {
@@ -225,7 +224,7 @@ async function main() {
     combatStatus: "DEPLOYED: deterministic immediate combat; avatars are consumed per attack",
     saleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     provisionalParameters: {
-      landPriceWld: process.env.LAND_PRICE_WLD || "10",
+      landPriceWld: process.env.LAND_PRICE_WLD || "1",
       tokensPerLandPerHour: "1",
       prizeScheduleBps: schedule,
       maxWinners
@@ -233,7 +232,7 @@ async function main() {
   };
 
   console.log(JSON.stringify(addresses, null, 2));
-  console.log("Deployment is incomplete by design: no CombatEngine, no sale activation, no mainnet deployment.");
+  console.log("Deployment is intentionally not production-ready: combat modules are deployed, avatar sales and land sales remain disabled until explicit configuration and review; mainnet is blocked.");
 }
 
 main().catch(error => {
