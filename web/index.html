@@ -129,7 +129,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
           <div class="globeHint">Arrastrá para girar · Tocá una parcela para inspeccionarla</div>
           <div class="globeControls"><button class="secondary" id="globeZoomOut" aria-label="Alejar">−</button><button class="secondary" id="globeZoomIn" aria-label="Acercar">+</button><button class="secondary" id="globeReset" aria-label="Restablecer vista">↺</button></div>
         </div>
-        <div class="row" style="margin-top:10px"><div class="globeLegend"><span><i style="background:#58d8c8"></i>Disponible</span><span><i style="background:#f0bd61"></i>Ocupada</span><span><i style="background:#ff817c"></i>Tu colonia</span><span><i style="background:#ffffff"></i>Seleccionada</span></div><span class="small muted">Cada punto = 1 parcela</span></div>
+        <div class="row" style="margin-top:10px"><div class="globeLegend"><span><i style="background:#58d8c8"></i>Disponible</span><span><i style="background:#f0bd61"></i>Ocupada</span><span><i style="background:#ff817c"></i>Tu colonia</span><span><i style="background:#ffffff"></i>Seleccionada</span></div><span class="small muted" id="globeLegendNote">Cada parcela = 1 territorio · muestra visual sin wallet</span></div>
       </div>
       <aside class="panel targetPanel" style="padding:13px">
         <div class="row"><h3 style="margin:0">📍 Territorio elegido</h3><span class="pill" id="targetStatus">Sin selección</span></div>
@@ -601,14 +601,20 @@ function drawGlobe(){
  dots.sort((a,b)=>a.depth-b.depth);
  const scale=Math.min(2.8,Math.sqrt(globeState.zoom));
  for(const p of dots){
-  const isSelected=p.id===globeState.selected,occupied=p.id<=globeState.totalMinted;
-  let color=occupied?"#f5c76c":"#58dfd0";if(occupied&&wallet&&ownedIds.includes(p.id))color="#ff827d";
+  const isSelected=p.id===globeState.selected;
+  // On-chain status when connected; illustrative samples only in disconnected preview.
+  const previewOwned=!wallet&&(p.id===118||p.id===119||p.id===168||p.id===169);
+  const previewOccupied=!wallet&&((p.id>=118&&p.id<=125)||(p.id>=168&&p.id<=175)||(p.id>=318&&p.id<=323));
+  const occupied=wallet?p.id<=globeState.totalMinted:previewOccupied;
+  const own=wallet?occupied&&ownedIds.includes(p.id):previewOwned;
+  let color=own?"#ff827d":occupied?"#f5c76c":"#58dfd0";
   const v=faceVertices[p.face],i=p.row*(across+1)+p.col;
   const a=v[i],b=v[i+1],c=v[i+across+2],d=v[i+across+1];
   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
-  ctx.globalAlpha=.9;ctx.strokeStyle="#05080b";
+  ctx.globalAlpha=own?.78:occupied?.62:.42;ctx.fillStyle=color;ctx.fill();
+  ctx.globalAlpha=.94;ctx.strokeStyle="#05080b";
   ctx.lineWidth=isSelected?2.4:Math.max(.7,1.05*scale);ctx.stroke();
-  if(isSelected){ctx.globalAlpha=.13;ctx.fillStyle="#ffffff";ctx.fill()}
+  if(isSelected){ctx.globalAlpha=.16;ctx.fillStyle="#ffffff";ctx.fill()}
  }
  ctx.restore();ctx.globalAlpha=1;
  ctx.strokeStyle="#a0e9ee99";ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
