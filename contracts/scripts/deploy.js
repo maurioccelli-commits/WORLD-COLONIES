@@ -159,7 +159,7 @@ async function main() {
   ]);
   await (await manager.setSeasonBurner(seasonId, await shieldEngine.getAddress(), true)).wait();
 
-  const attackBoostEngine = await deployContract("AttackBoostEngine", [deployer.address]);
+  const attackBoostEngine = await deployContract("AttackBoostEngine", [deployer.address, await manager.getAddress()]);
 
   const combat = await deployContract("CombatEngine", [
     await land.getAddress(),
