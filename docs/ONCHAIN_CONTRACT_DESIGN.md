@@ -211,7 +211,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 
 - Precio de parcela, tarifa única o etapas.
 - Direcciones definitivas de las tesorerías.
-- Regla de empates y premios no reclamados.
+- Implementar la regla de empates ya acordada y verificar el tratamiento de premios no reclamados.
 - La financiación de premios de temporadas futuras depende de que cada nueva temporada tenga RankingEngine y calendario de premios configurados antes de aceptar compras.
 - Tasas de producción y suministro de cada temporada.
 - Modelo contable del botín acumulado.
