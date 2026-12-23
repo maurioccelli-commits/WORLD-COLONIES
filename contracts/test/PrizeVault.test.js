@@ -34,6 +34,8 @@ describe("PrizeVault", function () {
     const land = await NFT.deploy(owner.address);
     const Minter = await ethers.getContractFactory("MockLandMinter");
     const minter = await Minter.deploy(await land.getAddress());
+    await land.setSeasonClock(await manager.getAddress());
+    await land.configureSeasonInventory(1, 18000, 16500, 1500);
     await land.setSale(await minter.getAddress());
     await minter.mint(playerA.address, 1);
     if (landCount >= 2) await minter.mint(playerB.address, 2);
