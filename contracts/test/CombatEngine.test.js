@@ -35,7 +35,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     const WLD = await ethers.getContractFactory("MockWLD");
     const wld = await WLD.deploy();
     const Shop = await ethers.getContractFactory("AvatarShop");
-    const shop = await Shop.deploy(owner.address, await wld.getAddress());
+    const shop = await Shop.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await shop.setAvatarPrice(ethers.parseEther("1"));
     await shop.setRevenueRecipient(owner.address);
     await shop.enableSales();
