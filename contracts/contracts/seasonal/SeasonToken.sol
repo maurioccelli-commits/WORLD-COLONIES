@@ -38,7 +38,6 @@ contract SeasonToken is ERC20 {
     }
 
     mapping(address => Checkpoint[]) private _eligibleCheckpoints;
-    bool private _movingEligible;
 
     error ZeroAddress();
     error OnlySeasonManager();
@@ -58,10 +57,7 @@ contract SeasonToken is ERC20 {
     event BurnControllerConfigured(address indexed burner, bool enabled);
     event UpgradeTokensBurned(address indexed account, uint256 amount, uint256 eligibleAmountBurned);
     event EligibleMint(address indexed account, uint256 amount);
-    event EligibleMoved(address indexed from, address indexed to, uint256 amount);
     event EligibilityConsumed(address indexed account, uint256 amount, uint256 remaining);
-    event EligibleLocked(address indexed account, uint256 amount, uint256 totalLocked);
-    event EligibleUnlocked(address indexed account, uint256 amount, uint256 remainingLocked);
     event ForceTokensLocked(address indexed account, uint256 amount, uint256 nonEligibleLocked, uint256 eligibleLocked);
     event ForceTokensUnlocked(address indexed account, uint256 amount, uint256 nonEligibleReleased, uint256 eligibleReleased);
     event RankingEngineConfigured(address indexed rankingEngine);
@@ -154,92 +150,6 @@ contract SeasonToken is ERC20 {
         emit EligibleMint(account, amount);
     }
 
-    function moveEligible(address from, address to, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
-        if (from == address(0) || to == address(0) || from == to) revert ZeroAddress();
-        if (amount == 0) revert InvalidAmount();
-        if (eligibleBalanceOf[from] - lockedEligibleOf[from] < amount) revert InsufficientUnlockedEligibleBalance();
-
-        _movingEligible = true;
-        _transfer(from, to, amount);
-        _movingEligible = false;
-
-        _decreaseEligible(from, amount);
-        _increaseEligible(to, amount);
-        emit EligibleMoved(from, to, amount);
-    }
-
-    /// @notice Locks eligible tokens while an asynchronous attack awaits randomness.
-    function lockEligible(address account, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
-        if (account == address(0)) revert ZeroAddress();
-        if (amount == 0 || eligibleBalanceOf[account] - lockedEligibleOf[account] < amount) revert InsufficientUnlockedEligibleBalance();
-        lockedEligibleOf[account] += amount;
-        emit EligibleLocked(account, amount, lockedEligibleOf[account]);
-    }
-
-    /// @notice Locks fungible force tokens without changing ranking eligibility.
-    /// @dev Both attack and defense use this same path. Non-eligible balance is locked first,
-    ///      then eligible balance; neither category is consumed or removed from ranking.
-    function lockBalance(address account, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
-        if (account == address(0) || amount == 0) revert InvalidAmount();
-
-        uint256 eligible = eligibleBalanceOf[account];
-        uint256 nonEligibleAvailable = balanceOf(account) - eligible - lockedNonEligibleOf[account];
-        uint256 eligibleAvailable = eligible - lockedEligibleOf[account];
-        if (amount > nonEligibleAvailable + eligibleAvailable) revert InsufficientUnlockedEligibleBalance();
-
-        uint256 nonEligibleLocked = amount < nonEligibleAvailable ? amount : nonEligibleAvailable;
-        uint256 eligibleLocked = amount - nonEligibleLocked;
-        lockedNonEligibleOf[account] += nonEligibleLocked;
-        lockedEligibleOf[account] += eligibleLocked;
-        emit ForceTokensLocked(account, amount, nonEligibleLocked, eligibleLocked);
-    }
-
-    /// @notice Releases force-token locks without changing balances or ranking scores.
-    function unlockBalance(address account, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (account == address(0) || amount == 0) revert InvalidAmount();
-        uint256 lockedNonEligible = lockedNonEligibleOf[account];
-        uint256 lockedTotal = lockedNonEligible + lockedEligibleOf[account];
-        if (amount > lockedTotal) revert InsufficientEligibleBalance();
-
-        uint256 nonEligibleReleased = amount < lockedNonEligible ? amount : lockedNonEligible;
-        lockedNonEligibleOf[account] -= nonEligibleReleased;
-        uint256 eligibleReleased = amount - nonEligibleReleased;
-        if (eligibleReleased != 0) lockedEligibleOf[account] -= eligibleReleased;
-        emit ForceTokensUnlocked(account, amount, nonEligibleReleased, eligibleReleased);
-    }
-
-    /// @notice Releases an eligible-only escrow without changing the account's eligible balance.
-    /// @dev May be called after season end to cancel an unfulfilled attack.
-    function unlockEligible(address account, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (account == address(0)) revert ZeroAddress();
-        if (amount == 0 || lockedEligibleOf[account] < amount) revert InsufficientEligibleBalance();
-        lockedEligibleOf[account] -= amount;
-        emit EligibleUnlocked(account, amount, lockedEligibleOf[account]);
-    }
-
-    /// @notice Moves locked eligible tokens after a successful attack during the active season.
-    function moveLockedEligible(address from, address to, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
-        if (from == address(0) || to == address(0) || from == to) revert ZeroAddress();
-        if (amount == 0 || lockedEligibleOf[from] < amount) revert InsufficientEligibleBalance();
-        lockedEligibleOf[from] -= amount;
-        _movingEligible = true;
-        _transfer(from, to, amount);
-        _movingEligible = false;
-        _decreaseEligible(from, amount);
-        _increaseEligible(to, amount);
-        emit EligibleMoved(from, to, amount);
-        emit EligibleUnlocked(from, amount, lockedEligibleOf[from]);
-    }
     /// @notice Returns the last eligible balance checkpoint strictly before timestamp_.
     function eligibleBalanceAtTime(address account, uint256 timestamp_)
         external
@@ -267,7 +177,7 @@ contract SeasonToken is ERC20 {
     }
 
     function _update(address from, address to, uint256 value) internal override {
-        bool ordinaryTransfer = from != address(0) && to != address(0) && from != to && !_movingEligible;
+        bool ordinaryTransfer = from != address(0) && to != address(0) && from != to;
         uint256 eligibleConsumed;
         if (ordinaryTransfer) {
             if (ISeasonClock(seasonManager).isGamePaused()) revert GamePaused();
