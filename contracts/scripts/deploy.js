@@ -34,8 +34,8 @@ async function main() {
 
   if (chainId === 480) {
     throw new Error(
-      "MAINNET BLOCKED: WORLD COLONIES is not audited, combat has no verified World Chain randomness provider, " +
-      "and economic/tie-break parameters remain provisional. Do not deploy or accept real WLD."
+      "MAINNET BLOCKED: WORLD COLONIES is not audited and still requires security review, shield/specialization integration, " +
+      "and end-of-season ranking settlement validation. Do not deploy or accept real WLD."
     );
   }
   if (chainId !== 4801) {
@@ -138,6 +138,34 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await forceAllocation.getAddress(), false, true)).wait();
 
+  const avatarShop = await deployContract("AvatarShop", [deployer.address, wld]);
+  const avatarPriceRaw = process.env.AVATAR_PRICE_WLD;
+  const avatarRevenueRecipient = process.env.AVATAR_REVENUE_RECIPIENT || "";
+  if (avatarPriceRaw) {
+    const avatarPrice = ethers.parseUnits(avatarPriceRaw, 18);
+    await (await avatarShop.setAvatarPrice(avatarPrice)).wait();
+  }
+  if (avatarRevenueRecipient) {
+    if (!ethers.isAddress(avatarRevenueRecipient)) throw new Error("AVATAR_REVENUE_RECIPIENT must be a valid EVM address.");
+    await (await avatarShop.setRevenueRecipient(avatarRevenueRecipient)).wait();
+  }
+
+  const combat = await deployContract("CombatEngine", [
+    await land.getAddress(),
+    await manager.getAddress(),
+    await production.getAddress(),
+    (await manager.seasons(seasonId)).token,
+    await forceAllocation.getAddress(),
+    await avatarShop.getAddress(),
+    seasonId
+  ]);
+  await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
+  await (await forceAllocation.setCombatEngine(await combat.getAddress())).wait();
+  await (await avatarShop.setCombatEngine(await combat.getAddress())).wait();
+
+  const avatarSalesConfigured = Boolean(avatarPriceRaw && avatarRevenueRecipient);
+  if (avatarSalesConfigured) await (await avatarShop.enableSales()).wait();
+
   const addresses = {
     network: network.name,
     chainId,
@@ -156,8 +184,12 @@ async function main() {
     forceAllocationEngine: await forceAllocation.getAddress(),
     rankingEngine: await ranking.getAddress(),
     prizeVault: await vault.getAddress(),
-    combatEngine: null,
-    combatStatus: "NOT DEPLOYED: no verified randomness provider configured for World Chain",
+    avatarShop: await avatarShop.getAddress(),
+    avatarPriceWld: avatarPriceRaw || null,
+    avatarRevenueRecipient: avatarRevenueRecipient || null,
+    avatarSalesStatus: avatarSalesConfigured ? "ENABLED" : "DISABLED: configure AVATAR_PRICE_WLD and AVATAR_REVENUE_RECIPIENT",
+    combatEngine: await combat.getAddress(),
+    combatStatus: "DEPLOYED: deterministic immediate combat; avatars are consumed per attack",
     saleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     provisionalParameters: {
       landPriceWld: process.env.LAND_PRICE_WLD || "10",
