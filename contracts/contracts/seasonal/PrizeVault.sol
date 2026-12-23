@@ -27,7 +27,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 public constant BPS = 10_000;
-    uint256 public constant MAX_POSITIONS = 20;
+    uint256 public constant MAX_POSITIONS = 30;
 
     IERC20 public immutable wld;
     IPrizeSeasonManager public immutable seasonManager;
