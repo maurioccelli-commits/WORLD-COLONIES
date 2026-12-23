@@ -57,7 +57,7 @@ interface IAttackBoost {
 contract CombatEngine is ReentrancyGuard {
     uint256 public constant ATTACK_WINDOW = 6 hours;
     uint256 public constant BPS = 10_000;
-    uint256 public constant MAX_ATTACK_TOKENS = 500 ether;
+    uint256 public constant MAX_ATTACK_TOKENS = 160 ether;
 
     ICombatLand public immutable landNFT;
     ICombatSeasonManager public immutable seasonManager;
@@ -167,7 +167,7 @@ contract CombatEngine is ReentrancyGuard {
         return _attack(landId, attackTokens, true);
     }
 
-    /// @dev Attack strength is the allocated reserve divided by five, preserving 500 tokens = 100% base force.
+    /// @dev Attack and defense share the same level-based token cost for 100% base force.
     function _attack(uint256 landId, uint256 attackTokens, bool activateBooster)
         internal
         returns (uint256 stolenAmount)
@@ -193,7 +193,10 @@ contract CombatEngine is ReentrancyGuard {
             forceAllocation.beginAttack(msg.sender, landId, attackTokens);
         if (allocatedDefender != data.defender) revert InvalidTarget();
 
-        data.attackForceBps = Math.mulDiv(attackTokens, BPS, MAX_ATTACK_TOKENS) + boostBps;
+        uint8 targetLevel = productionEngine.levelOf(landId);
+        uint256 fullForceCost = 10 ether * (uint256(1) << (targetLevel - 1));
+        if (attackTokens > fullForceCost) revert InvalidAttackForce();
+        data.attackForceBps = Math.mulDiv(attackTokens, BPS, fullForceCost) + boostBps;
         data.defenseForceBps = _defenseForceBps(landId, defenseTokens);
 
         stolenAmount = _settleAndTransferLoot(msg.sender, landId, data);
