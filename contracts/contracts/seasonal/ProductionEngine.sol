@@ -240,7 +240,7 @@ contract ProductionEngine is ReentrancyGuard {
     /// @dev Ranking cannot finalize until every minted parcel has been processed.
     function finalizeProduction(uint256[] calldata landIds) external nonReentrant {
         (, , uint64 seasonEnd) = seasonManager.seasons(seasonId);
-        if (seasonManager.isGamePaused()) revert GamePaused();
+        // Final settlement is permitted during an emergency pause only after virtual season end.
         if (seasonManager.gameTimestamp() < seasonEnd) revert SeasonNotEnded();
         uint256 length = landIds.length;
         if (length == 0) revert EmptyBatch();
