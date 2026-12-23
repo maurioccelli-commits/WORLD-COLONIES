@@ -102,7 +102,7 @@ contract AvatarShop is Ownable, ReentrancyGuard {
             windowStartedAt[player] = seasonManager.gameTimestamp();
             windowEndsAt[player] = uint64(seasonManager.gameTimestamp() + ATTACK_WINDOW);
         }
-        if (block.timestamp >= windowEndsAt[player]) revert NoAvatarsAvailable();
+        if (seasonManager.gameTimestamp() >= windowEndsAt[player]) revert NoAvatarsAvailable();
         if (availableAvatars[player] == 0) revert NoAvatarsAvailable();
 
         availableAvatars[player] -= 1;
