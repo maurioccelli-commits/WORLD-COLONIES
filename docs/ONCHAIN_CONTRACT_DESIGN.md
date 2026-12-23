@@ -115,9 +115,9 @@ La primera implementación está en `contracts/contracts/seasonal/RankingEngine.
 - `SeasonToken` notifica cada cambio de saldo elegible al RankingEngine configurado antes del inicio.
 - La puntuación se actualiza en O(log N), con índice por wallet para impedir duplicados.
 - El número de participantes elegibles no se limita por el inventario de parcelas: un combatiente sin parcelas puede obtener elegibilidad mediante botines válidos.
-- En el cierre, las actualizaciones posteriores se ignoran. Cualquier cuenta puede ejecutar `finalize()` después de `endTime`.
+- En el cierre, las actualizaciones posteriores se ignoran. Cualquier cuenta puede liquidar parcelas en lotes de hasta 50 después de `endTime`; RankingEngine solo permite `finalize()` cuando todas las parcelas acuñadas se han liquidado.
 - Se extraen hasta `maxWinners` (máximo 30) en O(20 log N), sin recorrer las 18.000 parcelas.
-- Para puntuaciones iguales, el prototipo usa dirección ascendente como desempate técnico determinista. Esta regla no está aprobada para el reparto económico y debe confirmarse antes del lanzamiento.
+- Las direcciones solo ordenan determinísticamente las wallets empatadas en la vista; PrizeVault agrupa los puntajes iguales y divide por igual la suma de los premios de las posiciones ocupadas.
 
 La implementación tiene pruebas escritas para actualizaciones, transferencias entrantes no elegibles, transferencias salientes que consumen elegibilidad y finalización. La suite completa aún debe ejecutarse en CI. No se aceptará una raíz Merkle calculada por backend como única prueba del ranking sin verificación y disputa on-chain.
 
@@ -217,7 +217,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 - La financiación de premios de temporadas futuras depende de que cada nueva temporada tenga RankingEngine y calendario de premios configurados antes de aceptar compras.
 - Tasas de producción y suministro de cada temporada.
 - Modelo contable del botín acumulado.
-- Fuente VRF/aleatoriedad compatible y disponible en World Chain.
+- Pruebas de combate determinista, avatares, escudos y límites de gas.
 - Fórmulas y ventanas de combate.
 - 
 - Completar y validar el top 30, reparto por empate, caducidad de premios y límites de gas.
@@ -226,21 +226,12 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 No desplegar ni aceptar WLD real hasta resolver parámetros críticos, completar pruebas y realizar revisión de seguridad.
 
 
-## 16. Estado de CombatEngine — primera implementación
+## 16. Estado de combate, avatares y escudos
 
-Se incorporó una máquina de estados asíncrona:
-
-- La solicitud consume uno de los cinco intentos de la wallet en la ventana UTC de seis horas.
-- Se liquida la producción pendiente de la parcela objetivo y se bloquea la cantidad elegible mientras se espera la respuesta.
-- Los tokens bloqueados no se pueden transferir, pero siguen contando en el saldo elegible y en checkpoints históricos.
-- Un resultado exitoso mueve exactamente la fracción configurada al atacante; un fallo devuelve todo al defensor.
-- Timeout y callbacks posteriores al cierre liberan el bloqueo sin modificar el ranking histórico.
-- La tasa de robo y los límites de probabilidad son parámetros inmutables de cada instancia; la fórmula actual es provisional.
-
-Hay pruebas unitarias escritas para éxito, fallo, bloqueo contra transferencias, expiración, límite de intentos y callback posterior al cierre. La ejecución en CI debe verificarse. El mock de aleatoriedad no es apto para testnet pública ni mainnet. La implementación no está lista para producción hasta seleccionar y verificar el proveedor criptográfico.
+El flujo activo ya no depende de oráculos. Cada avatar comprado en WLD concede un ataque y se consume al usarlo; no hay límite de compra. La primera ofensiva inicia la ventana móvil de seis horas y los avatares no usados expiran al vencer. La reserva de ataque se bloquea durante esa misma ventana y no se consume. El combate es inmediato y determinista, con una sola ofensiva por wallet contra cada parcela durante la ventana. Los escudos duran tres horas, cuestan 10 tokens si no se usa un crédito de recompensa, tienen un máximo de dos activaciones por parcela en 24 horas y seis horas de cooldown después de cada activación. Los ataques contra escudo activo se rechazan antes de consumir el avatar.
 
 
-## 17. Estado de RankingEngine — primera implementación
+## 17. Estado de RankingEngine y liquidación final
 
 El heap indexado ya está implementado y conectado a los cambios de elegibilidad del SeasonToken. El observador se configura una sola vez antes del inicio de temporada. El contrato mantiene puntuaciones en O(log N), admite hasta 18.000 wallets y materializa hasta 20 ganadores tras el cierre. Los callbacks posteriores al cierre no modifican el ranking.
 
