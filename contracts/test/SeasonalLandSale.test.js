@@ -129,7 +129,7 @@ describe("Seasonal land sale", function () {
     await expect(sale.connect(buyer).buyLand()).to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
     await manager.verifySeasonClose(1);
 
-    const nextStart = (await manager.gameTimestamp()) + 6n * 24n * 60n * 60n;
+    const nextStart = (await manager.gameTimestamp()) + 6n * 24n * 60n * 60n + 3600n;
     await manager.createSeason("Season 2", "S2", nextStart);
     const Ranking = await ethers.getContractFactory("RankingEngine");
     const ranking2 = await Ranking.deploy(await manager.getAddress(), 2, 1);
