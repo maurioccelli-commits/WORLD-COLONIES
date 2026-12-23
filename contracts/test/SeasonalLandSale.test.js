@@ -88,7 +88,7 @@ describe("Seasonal land sale", function () {
   it("routes purchases to the next season only after the previous season and maintenance interval", async function () {
     const { owner, buyer, manager, vault, land, sale, price } = await deployFixture();
     const firstSeason = await manager.seasons(1);
-    await manager.createSeason("Season 2", "S2", firstSeason.endTime + 3n * 24n * 60n * 60n);
+    await manager.createSeason("Season 2", "S2", firstSeason.endTime + 6n * 24n * 60n * 60n);
     const Ranking = await ethers.getContractFactory("RankingEngine");
     const ranking2 = await Ranking.deploy(await manager.getAddress(), 2, 1);
     await manager.setSeasonRankingEngine(2, await ranking2.getAddress());
@@ -101,6 +101,8 @@ describe("Seasonal land sale", function () {
     expect(await vault.prizePool(1)).to.equal(price * 7000n / 10000n);
 
     await moveTo(Number(firstSeason.endTime));
+    await expect(sale.connect(buyer).buyLand()).to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
+    await moveTo(Number(firstSeason.endTime) + 3 * 24 * 60 * 60);
     await sale.connect(buyer).buyLand();
     expect(await vault.prizePool(2)).to.equal(price * 7000n / 10000n);
     expect(await land.ownerOf(18001)).to.equal(buyer.address);
