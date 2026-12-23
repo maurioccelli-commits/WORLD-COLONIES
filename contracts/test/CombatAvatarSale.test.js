@@ -20,7 +20,7 @@ describe("Combat avatar soulbound sale", function () {
     const Vault = await ethers.getContractFactory("PrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await vault.setRankingEngine(1, await ranking.getAddress());
-    await vault.setPrizeSchedule(1, [10000]);
+    await vault.setPrizeSchedule(1, [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)]);
 
     const AvatarNFT = await ethers.getContractFactory("CombatAvatarNFT");
     const avatarNFT = await AvatarNFT.deploy(owner.address);
