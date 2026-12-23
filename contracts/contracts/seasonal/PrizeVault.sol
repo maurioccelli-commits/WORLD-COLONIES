@@ -210,48 +210,19 @@ contract PrizeVault is Ownable, ReentrancyGuard {
             state.nextGroupStart < MAX_POSITIONS
         ) {
             if (!state.groupReady) {
-                if (state.groupCount == 0) {
-                    (, state.groupScore) = ranking.winnerAt(state.nextGroupStart);
-                    state.scanCursor = state.nextGroupStart;
-                }
-
-                // Discover the complete score group incrementally. A group may
-                // extend beyond position 30 and is never truncated.
-                while (state.scanCursor < count && steps < maxSteps) {
-                    (, uint256 score) = ranking.winnerAt(state.scanCursor);
-                    if (score != state.groupScore) break;
-                    ++state.groupCount;
-                    ++state.scanCursor;
-                    ++steps;
-                }
-
-                bool groupComplete = state.scanCursor == count;
-                if (!groupComplete) {
-                    (, uint256 nextScore) = ranking.winnerAt(state.scanCursor);
-                    groupComplete = nextScore != state.groupScore;
-                }
+                (uint256 scanned, bool groupComplete) = _scanAndPrepareGroup(
+                    seasonId,
+                    ranking,
+                    state,
+                    count,
+                    maxSteps - steps
+                );
+                steps += scanned;
                 if (!groupComplete) break;
-
-                state.groupEnd = state.scanCursor;
-                uint256 paidPositionsEnd = state.groupEnd < MAX_POSITIONS
-                    ? state.groupEnd
-                    : MAX_POSITIONS;
-                uint256 pooledShareBps;
-                for (uint256 position = state.nextGroupStart; position < paidPositionsEnd; ++position) {
-                    pooledShareBps += _prizeSchedule[seasonId][position];
-                }
-                state.perWinner = ((prizePool[seasonId] * pooledShareBps) / BPS) / state.groupCount;
-                state.payoutCursor = state.nextGroupStart;
-                state.groupReady = true;
             }
 
-            while (state.payoutCursor < state.groupEnd && steps < maxSteps) {
-                (address winner,) = ranking.winnerAt(state.payoutCursor);
-                prizeAmount[seasonId][winner] = state.perWinner;
-                state.allocated += state.perWinner;
-                ++state.payoutCursor;
-                ++steps;
-            }
+            uint256 paid = _payPreparedGroup(seasonId, ranking, state, maxSteps - steps);
+            steps += paid;
             if (state.payoutCursor < state.groupEnd) break;
 
             state.nextGroupStart = state.groupEnd;
@@ -265,6 +236,61 @@ contract PrizeVault is Ownable, ReentrancyGuard {
             emit SeasonPrizesFinalized(seasonId, count, state.allocated);
         }
         emit SeasonFinalizationProgress(seasonId, count, true, state.nextGroupStart, complete);
+    }
+
+    function _scanAndPrepareGroup(
+        uint256 seasonId,
+        IPrizeRanking ranking,
+        AllocationState storage state,
+        uint256 count,
+        uint256 maxSteps
+    ) internal returns (uint256 processed, bool groupComplete) {
+        if (state.groupCount == 0) {
+            (, state.groupScore) = ranking.winnerAt(state.nextGroupStart);
+            state.scanCursor = state.nextGroupStart;
+        }
+
+        while (state.scanCursor < count && processed < maxSteps) {
+            (, uint256 score) = ranking.winnerAt(state.scanCursor);
+            if (score != state.groupScore) break;
+            ++state.groupCount;
+            ++state.scanCursor;
+            ++processed;
+        }
+
+        groupComplete = state.scanCursor == count;
+        if (!groupComplete) {
+            (, uint256 nextScore) = ranking.winnerAt(state.scanCursor);
+            groupComplete = nextScore != state.groupScore;
+        }
+        if (!groupComplete) return (processed, false);
+
+        state.groupEnd = state.scanCursor;
+        uint256 paidPositionsEnd = state.groupEnd < MAX_POSITIONS
+            ? state.groupEnd
+            : MAX_POSITIONS;
+        uint256 pooledShareBps;
+        for (uint256 position = state.nextGroupStart; position < paidPositionsEnd; ++position) {
+            pooledShareBps += _prizeSchedule[seasonId][position];
+        }
+        state.perWinner = ((prizePool[seasonId] * pooledShareBps) / BPS) / state.groupCount;
+        state.payoutCursor = state.nextGroupStart;
+        state.groupReady = true;
+    }
+
+    function _payPreparedGroup(
+        uint256 seasonId,
+        IPrizeRanking ranking,
+        AllocationState storage state,
+        uint256 maxSteps
+    ) internal returns (uint256 processed) {
+        while (state.payoutCursor < state.groupEnd && processed < maxSteps) {
+            (address winner,) = ranking.winnerAt(state.payoutCursor);
+            prizeAmount[seasonId][winner] = state.perWinner;
+            state.allocated += state.perWinner;
+            ++state.payoutCursor;
+            ++processed;
+        }
     }
 
     function allocationProgress(uint256 seasonId)
