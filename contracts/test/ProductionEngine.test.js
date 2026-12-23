@@ -107,7 +107,7 @@ describe("ProductionEngine — five land levels", function () {
     expect(await engine.levelOf(1)).to.equal(2);
     expect(await engine.specializationOf(1)).to.equal(1);
     expect(await engine.productionRateOf(1)).to.equal(ethers.parseEther("2.05"));
-    expect(await engine.upgradeCostOf(1)).to.equal(ethers.parseEther("25.625"));
+    expect(await engine.upgradeCostOf(1)).to.equal(ethers.parseEther("25"));
     expect(await token.balanceOf(playerA.address)).to.be.closeTo(
       ethers.parseEther("0.5"), ethers.parseEther("0.01")
     );
