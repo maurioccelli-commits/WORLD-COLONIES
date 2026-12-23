@@ -25,6 +25,7 @@ describe("RankingEngine", function () {
     await minter.mint(playerB.address, 2);
     await minter.mint(playerB.address, 3);
     await minter.mint(playerC.address, 4);
+    await minter.mint(playerC.address, 6);
 
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
@@ -75,6 +76,26 @@ describe("RankingEngine", function () {
     expect(first.score).to.equal(20);
     expect(second.account).to.equal(playerA.address);
     expect(second.score).to.equal(10);
+  });
+
+  it("includes every player tied at the final paid position", async function () {
+    const { playerA, playerB, playerC, manager, ranking, production, start } = await fixture(2);
+    await moveTo(start + 3600);
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2, 3]);
+    await production.connect(playerC).claimProduction([4, 6]);
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await ranking.finalize();
+
+    // Three players tie for the two paid positions. All are included so PrizeVault
+    // can pool both position shares and divide by three.
+    expect(await ranking.winnerCount()).to.equal(3);
+    for (let i = 0; i < 3; i++) {
+      const winner = await ranking.winnerAt(i);
+      expect(winner.score).to.equal(20);
+    }
   });
 
   it("does not change ranking scores for claims after season end", async function () {
@@ -151,6 +172,13 @@ describe("RankingEngine", function () {
         ? (BigInt(a.account) < BigInt(b.account) ? -1 : 1)
         : (a.score > b.score ? -1 : 1))
       .slice(0, 3);
+    if (expectedWinners.length === 3) {
+      const cutoff = expectedWinners[2].score;
+      const tiedBeyondCutoff = [...expected.entries()]
+        .filter(([account, score]) => score === cutoff && !expectedWinners.some(w => w.account === account))
+        .map(([account, score]) => ({ account, score }));
+      expectedWinners.push(...tiedBeyondCutoff);
+    }
     expect(winners).to.deep.equal(expectedWinners);
 
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
