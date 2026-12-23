@@ -52,7 +52,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Implementar `CombatAvatarNFT` y `CombatAvatarSale`, con acuñación directa al comprador, soulbound permanente, precio 2,50 WLD, venta 70/20/10 y consulta on-chain `avatarCountOf(wallet)`.
 - [ ] Integrar la fuerza por avatar/parcela en CombatEngine, eliminar la normalización ofensiva por parcelas, permitir atacar sin poseer parcelas y conectar la fórmula aprobada de botín. Resolver precisión, redondeo, límite por objetivo y liquidación atómica.
 - [x] Verificar la suite unitaria inicial en CI.
-- [ ] Añadir fuzzing, invariantes, estrés con 18.000 wallets y medición de gas.
+- [ ] Añadir fuzzing, invariantes, estrés con más de 18.000 wallets y medición de gas.
 
 ## Estado técnico verificado de la versión recuperada
 
@@ -116,12 +116,12 @@ La tasa usada por las pruebas es únicamente un valor técnico de fixture; no es
 
 - [x] Conectar SeasonToken con un observador de ranking configurado antes de la temporada.
 - [x] Mantener puntuaciones mediante heap máximo indexado y actualizaciones O(log N).
-- [x] Eliminar el límite artificial de 18.000 wallets; el número de participantes no se deduce del inventario de parcelas.
+- [x] Eliminar el límite artificial de 18.000 wallets; el número de participantes no se deduce del inventario de parcelas (commit `7800bb55`).
 - [x] Ignorar cambios posteriores al timestamp de cierre.
 - [x] Finalizar hasta 20 posiciones sin recorrer todas las wallets.
 - [x] Añadir pruebas de actualización, transferencias entrantes/salientes y finalización.
 - [x] Ejecutar y verificar pruebas en GitHub Actions (suite completa verde).
-- [ ] Fuzzing del heap, estrés con 18.000+ wallets y medición de gas.
+- [ ] Fuzzing del heap, estrés con más de 18.000 wallets y medición de gas.
 - [ ] Aprobar regla de desempate y número final de puestos.
 - [x] Integrar RankingEngine con PrizeVault.
 - [ ] Ejecutar fuzzing del heap, estrés con 18.000 wallets y medición de gas.
@@ -286,6 +286,7 @@ Este apartado refleja el estado vigente del código y sustituye las listas hist�
 - [x] Producción limitada al cierre, con horas completas y liquidación proporcional de la fracción final.
 - [x] Tests de conservación de oferta/elegibilidad, ausencia de producción pendiente, transferencias ordinarias y consumo elegible primero.
 - [x] Tests de compras de avatares con cantidad excesiva, permisos administrativos y liquidación fraccionaria/duplicada de producción.
+- [x] Test de heap de ranking con 128 participantes sintéticos y secuencias de inserción, aumento, reducción, eliminación y verificación de top 3.
 - [x] Corregido `SeasonalLandSale.buyLand`: ahora devuelve el ID de parcela acuñado, en lugar de declarar un retorno sin asignarlo.
 - [x] Conservada la firma ABI de `currentAttackWindow(address)`; documentado que la ventana de seis horas es global.
 
@@ -293,7 +294,7 @@ Este apartado refleja el estado vigente del código y sustituye las listas hist�
 - Commit: `3bb16daee4e0b876d477db86e24c842381161e23`.
 - Contracts CI: correcto — run [51394831608](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51394831608).
 - World Colonies contracts: correcto — run [51394831742](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51394831742).
-- Suite: 62 pruebas aprobadas.
+- Suite: 63 pruebas aprobadas.
 - Compilación: sin advertencias Solidity en el último run. Permanecen avisos deprecación de Node/punycode provenientes de herramientas/acciones del pipeline; no son fallos de los contratos.
 
 ### Pendiente técnico real
