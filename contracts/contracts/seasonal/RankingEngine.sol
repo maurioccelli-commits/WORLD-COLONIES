@@ -119,7 +119,7 @@ contract RankingEngine {
     /// @notice Materializes the top N once the immutable season end has passed.
     /// @dev Equal scores are ordered by ascending wallet address for deterministic display.
     function finalize() external {
-        if (IRankingSeasonManager(seasonManager).isGamePaused()) revert SeasonNotEnded();
+        // Final ranking is a close-out operation and may proceed during a pause after season end.
         if (IRankingSeasonManager(seasonManager).gameTimestamp() < seasonEnd) revert SeasonNotEnded();
         if (finalized) revert AlreadyFinalized();
         if (
