@@ -106,7 +106,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         <div class="metric"><small>Producción / hora</small><strong id="productionRate">—</strong></div>
         <div class="metric"><small>Pozo de premios</small><strong id="prizePool">—</strong></div>
       </div>
-      <div class="action"><button id="buyBtn" disabled onclick="buyLand()">Comprar próxima parcela</button></div>
+      <div class="action"><button id="buyBtn" disabled onclick="switchTab(&quot;combat&quot;)">Elegir parcela en el mapa</button></div>
       <div id="saleNotice" class="notice warn" style="margin-top:12px">La venta requiere contratos desplegados y activados.</div>
       <p class="small muted">Cada NFT es soulbound: queda vinculado permanentemente a la wallet compradora y no puede transferirse ni venderse.</p><div class="notice" id="marketNotice" style="margin-top:10px">Mercado de temporada: pool Uniswap pendiente de creación.</div><a id="marketLink" class="pill hidden" href="#" target="_blank" rel="noopener noreferrer" style="margin-top:9px;text-decoration:none">Abrir mercado en Uniswap</a>
     </section>
@@ -235,7 +235,8 @@ let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vau
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
 function fmt(value,decimals=18,max=2){return Number(ethers.formatUnits(value,decimals)).toLocaleString("es-AR",{maximumFractionDigits:max})}
-function log(message){const el=$("activity");el.textContent=new Date().toLocaleTimeString("es-AR")+" · "+message+"\n"+el.textContent}
+function log(message){const el=$("activity");el.textContent=new Date().toLocaleTimeString("es-AR")+" · "+message+"
+"+el.textContent}
 function setText(id,value){$(id).textContent=value}
 function short(addr){return addr?addr.slice(0,6)+"…"+addr.slice(-4):"—"}
 function timeString(seconds){if(seconds<=0)return "00:00:00";const d=Math.floor(seconds/86400),h=Math.floor(seconds%86400/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return d?d+"d "+h+"h "+m+"m":String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
@@ -345,7 +346,8 @@ async function loadOwnedLands(){
  if(!deploymentBlock)throw Error("Falta deploymentBlock en config.js para indexar tus parcelas.");
  const latest=await provider.getBlockNumber();
  const ids=[];
- const filter=land.filters.LandMinted(null,wallet);
+ const filter=land.filters.LandMinted();
+ globeOccupiedIds=new Set();
  const chunk=50000;
  for(let from=deploymentBlock;from<=latest;from+=chunk){
   const to=Math.min(latest,from+chunk-1);
@@ -412,7 +414,8 @@ async function buyLand(landId){
  try{
   const price=await sale.landPrice();const allowance=await wld.allowance(wallet,addr("landSale"));
   if(allowance<price){log("Aprobando WLD para la compra…");await(await wld.approve(addr("landSale"),price)).wait()}
-  if(!Number.isInteger(Number(landId))||Number(landId)<1||Number(landId)>globeState.maxLands)throw Error("Seleccioná una parcela válida del globo.");\n  log("Comprando la parcela #"+landId+"…");await(await sale.buyLand(Number(landId))).wait();log("Compra confirmada. NFT soulbound acuñado.");await refreshAll();
+  if(!Number.isInteger(Number(landId))||Number(landId)<1||Number(landId)>globeState.maxLands)throw Error("Seleccioná una parcela válida del globo.");
+  log("Comprando la parcela #"+landId+"…");await(await sale.buyLand(Number(landId))).wait();log("Compra confirmada. NFT soulbound acuñado.");await refreshAll();
  }catch(e){log(e.shortMessage||e.message||"Compra cancelada.");}
 }
 
@@ -427,8 +430,10 @@ function updateTargetBuyButton(){
 async function buySelectedLand(){
  const id=Number(globeState.selected||0);
  if(!id)return;
- if(id<=globeState.totalMinted){notice("targetNotice","Esta parcela ya está ocupada y no se puede comprar.");updateTargetBuyButton();return;}
- if(id<1||id>globeState.maxLands){notice("targetNotice","Número de parcela inválido.");return;}\n if(globeOccupiedIds.has(id)){notice("targetNotice","Esta parcela ya está ocupada.");updateTargetBuyButton();return;}\n if(!saleAvailable){notice("targetNotice","La venta no está disponible en este momento.");return;}\n await buyLand(id);
+ if(id<1||id>globeState.maxLands){notice("targetNotice","Número de parcela inválido.");return;}
+ if(globeOccupiedIds.has(id)){notice("targetNotice","Esta parcela ya está ocupada.");updateTargetBuyButton();return;}
+ if(!saleAvailable){notice("targetNotice","La venta no está disponible en este momento.");return;}
+ await buyLand(id);
 }
 
 async function claimAllProduction(){
