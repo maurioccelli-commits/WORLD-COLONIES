@@ -11,7 +11,7 @@ interface IRankingSeasonManager {
 /// @notice On-chain indexed max-heap of eligible balances; finalizes only the configured top N.
 /// @dev Score changes are supplied exclusively by the season's immutable ranking observer.
 contract RankingEngine {
-    uint256 public constant MAX_WINNERS = 20;
+    uint256 public constant MAX_WINNERS = 30;
 
     struct Entry {
         address account;
