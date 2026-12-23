@@ -76,6 +76,8 @@ async function main() {
   console.log("Deploying WORLD COLONIES seasonal core to World Chain Sepolia", {
     chainId,
     deployer: deployer.address,
+    adminOwner: adminSafeAddress || deployer.address,
+    adminSafeConfigured: Boolean(adminSafeAddress),
     wld,
     landPriceWld: "1",
     productionTokensPerLandPerHour: "1",
@@ -194,6 +196,20 @@ async function main() {
 
   const avatarSalesConfigured = Boolean(avatarPriceRaw && avatarRevenueRecipient);
   if (avatarSalesConfigured) await (await avatarShop.enableSales()).wait();
+
+  const adminSafeAddress = process.env.ADMIN_SAFE_ADDRESS || "";
+  if (process.env.REQUIRE_ADMIN_SAFE_ADDRESS === "true" && !adminSafeAddress) {
+    throw new Error("ADMIN_SAFE_ADDRESS is required when REQUIRE_ADMIN_SAFE_ADDRESS=true.");
+  }
+  if (adminSafeAddress && !ethers.isAddress(adminSafeAddress)) {
+    throw new Error("ADMIN_SAFE_ADDRESS must be a valid EVM Safe wallet address.");
+  }
+  if (adminSafeAddress && adminSafeAddress.toLowerCase() !== deployer.address.toLowerCase()) {
+    const ownableContracts = [manager, vault, land, sale, forceAllocation, avatarShop, shieldEngine, attackBoostEngine, objectiveEngine];
+    for (const contract of ownableContracts) {
+      await (await contract.transferOwnership(adminSafeAddress)).wait();
+    }
+  }
 
   const addresses = {
     network: network.name,
