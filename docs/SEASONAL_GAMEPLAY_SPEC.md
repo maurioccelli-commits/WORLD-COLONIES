@@ -38,7 +38,7 @@ Cada temporada tendrá un máximo independiente de **18.000 parcelas**. Los IDs 
 - La producción se acumula por tiempo en cada parcela. Durante Preparación y Conflicto el propietario puede reclamarla; durante Guerra total las reclamaciones están bloqueadas y los ataques válidos pueden robar parte de la producción pendiente.
 - La producción se calcula proporcionalmente por segundo. Las fracciones se conservan entre reclamos y mejoras, sin pérdida ni doble conteo. En el cierre se liquida hasta el timestamp exacto de fin.
 - La producción de una parcela comienza en el momento más tardío entre su acuñación y el inicio de la temporada.
-- La producción termina en el timestamp inmutable de cierre. Puede reclamarse después del cierre, pero solo se liquida lo acumulado hasta ese instante.
+- La producción termina en el timestamp inmutable de cierre. En ese instante, la producción pendiente neta de cada parcela se liquida automáticamente para su propietario como parte del cierre; no se habilitan reclamaciones posteriores.
 - El contrato limita cada llamada a 50 parcelas y verifica que todas pertenezcan a la wallet que reclama.
 - La tasa de producción depende del nivel individual de cada parcela y del intervalo temporal. El motor debe liquidar los tramos con el nivel que estaba vigente en cada uno.
 
