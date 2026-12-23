@@ -39,11 +39,11 @@ Por tanto, no es posible aumentar el ranking de una wallet reuniendo tokens gana
 - Todos los tokens del saldo total cuentan para fuerza de ataque y defensa, independientemente de su procedencia. Los tokens comprados o recibidos por transferencias ordinarias no generan elegibilidad para ranking ni premios.
 - La escala base es 1 token asignado = 1 punto porcentual (1%). La fuerza se distribuye entre los avatares del atacante y la defensa entre las parcelas del defensor: 100 tokens equivalen a 100% solo con 1 avatar atacante o 1 parcela defensora.
 - Se puede atacar con un avatar sin poseer parcelas.
-- La defensa depende del saldo total de tokens del defensor, incluidos los comprados y los obtenidos jugando. La fórmula exacta de cálculo y distribución se publicará antes de habilitar el combate.
+- La defensa depende del saldo total de tokens del defensor, incluidos todos los tokens sin importar su procedencia. La escala base es 1 token = 1% de fuerza, distribuida entre las parcelas del defensor.
 - La producción objetivo queda bloqueada mientras se espera la resolución. Los tokens bloqueados no se pueden transferir.
 - Solo un resultado exitoso puede trasladar elegibilidad mediante robo. En un fallo o expiración, los tokens bloqueados se liberan sin robo.
 
-La fórmula definitiva, los límites de probabilidad, el porcentaje robado y el proveedor de aleatoriedad deben estar publicados y fijados antes de habilitar el combate en una temporada.
+La escala de fuerza aprobada es 1 token = 1% y se distribuye entre los avatares del atacante y las parcelas del defensor. El botín se calcula mediante la comparación directa de fuerzas y la fórmula aprobada: si la fuerza atacante no supera la defensa, no hay botín; si la supera, se aplica la fórmula de la especificación. No se utiliza probabilidad aleatoria para resolver el robo. Antes de habilitar el combate deben estar implementados y probados los denominadores, la precisión, el redondeo y la contabilidad exacta del movimiento del botín.
 
 ## 5. Venta y premios
 
