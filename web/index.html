@@ -304,31 +304,32 @@ async function loadOwnedLands(){
 async function refreshAll(){
  if(!wallet||!manager)return;
  try{
-  const [block,seasonInfo,seasonState,wb,tb,eb,landTotal,landMax,landCount,price,saleStarted,isPaused,prizePool,nextSaleSeason]=await Promise.all([
-   provider.getBlock("latest"),manager.seasons(seasonId),manager.seasonState(seasonId),wld.balanceOf(wallet),token.balanceOf(wallet),token.eligibleBalanceOf(wallet),land.totalMintedForSeason(seasonId),land.MAX_LANDS(),land.landCountOfSeason(wallet,seasonId),sale.landPrice(),sale.saleStarted(),sale.paused(),vault?vault.prizePool(seasonId):0n,manager.nextSeasonForSale()
+  const [block,seasonInfo,seasonState,gameNow,globalPaused,wb,tb,eb,landTotal,landMax,landCount,price,saleStarted,salePaused,prizePool,nextSaleSeason]=await Promise.all([
+   provider.getBlock("latest"),manager.seasons(seasonId),manager.seasonState(seasonId),manager.gameTimestamp(),manager.isGamePaused(),wld.balanceOf(wallet),token.balanceOf(wallet),token.eligibleBalanceOf(wallet),land.totalMintedForSeason(seasonId),land.MAX_LANDS(),land.landCountOfSeason(wallet,seasonId),sale.landPrice(),sale.saleStarted(),sale.paused(),vault?vault.prizePool(seasonId):0n,manager.nextSeasonForSale()
   ]);
-  season=seasonInfo;
-  const now=Number(block.timestamp),start=Number(season.startTime),end=Number(season.endTime);
+  season=seasonInfo;currentSeasonState=Number(seasonState);
+  const now=Number(gameNow),start=Number(season.startTime),end=Number(season.endTime);
   setText("seasonClock",timeString(Math.max(0,now<start?start-now:end-now)));
-  setText("seasonStatus",["Inexistente","Programada","Preventa","Producción protegida","Combate","Finalizada"][Number(seasonState)]||"—");
+  setText("seasonStatus",["Inexistente","Programada","Preventa","Preparación","Conflicto","Guerra total","Finalizada","Pausada"][currentSeasonState]||"—");
   setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(eb,tokenDecimals));
   setText("landPrice",fmt(price,18)+" WLD");setText("landSupply",Number(landTotal).toLocaleString("es-AR")+" / "+Number(landMax).toLocaleString("es-AR"));
   setText("ownedCount",Number(landCount)+" parcelas");setText("prizePool",fmt(prizePool,18)+" WLD");
   const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";
   if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
   if(production){const rate=await production.tokensPerLandPerHour();setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
-  const presaleOpen=Number(seasonState)===2&&Number(nextSaleSeason)===seasonId;
-  $("buyBtn").disabled=!saleStarted||isPaused||!presaleOpen||Number(landTotal)>=Number(landMax);
-  if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
-  else if(isPaused)notice("saleNotice","La venta está pausada temporalmente.");
-  else if(!presaleOpen)notice("saleNotice","La compra solo está habilitada durante las 72 horas de preventa de esta temporada.");
-  else notice("saleNotice","Preventa activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
+  const saleWindowOpen=(currentSeasonState===2||currentSeasonState===3)&&Number(nextSaleSeason)===seasonId;
+  $("buyBtn").disabled=!saleStarted||salePaused||globalPaused||!saleWindowOpen||Number(landTotal)>=Number(landMax);
+  if(globalPaused)notice("saleNotice","El juego está en pausa de emergencia.");
+  else if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
+  else if(salePaused)notice("saleNotice","La venta está pausada temporalmente.");
+  else if(!saleWindowOpen)notice("saleNotice","La compra se habilita durante la preventa y continúa en Preparación; cierra al comenzar Conflicto.");
+  else notice("saleNotice","Venta activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
   ownedIds=await loadOwnedLands();
   await renderLands();
   await refreshCombat();
   await refreshRanking();
   setText("blockStatus","Bloque #"+block.number);
-  $("claimAllBtn").disabled=!production||ownedIds.length===0;
+  $("claimAllBtn").disabled=!production||ownedIds.length===0||!(currentSeasonState===3||currentSeasonState===4);
  }catch(e){log("Error al actualizar: "+(e.shortMessage||e.message));}
 }
 
@@ -340,7 +341,7 @@ async function renderLands(){
  for(let offset=0;offset<displayIds.length;offset+=20){
   const batch=displayIds.slice(offset,offset+20);
   const data=await Promise.all(batch.map(async id=>{
-   const [minted,localId,pending,level,rate,cost,defense,pendingAttack]=await Promise.all([
+   const [minted,localId,pending,level,rate,cost,defense,defenseEnd,pendingAttack]=await Promise.all([
     land.mintedAt(id),
     land.localLandId(id),
     production?production.pendingProduction(id):[0n,0n],
@@ -350,7 +351,7 @@ async function renderLands(){
     allocation?allocation.defenseAllocated(id):0n,
     allocation?allocation.landHasPendingAttack(id):false
    ]);
-   return {id,localId,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n,level,rate,cost,defense,pendingAttack};
+   return {id,localId,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n,level,rate,cost,defense,defenseEnd,pendingAttack};
   }));
   for(const item of data){
    cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+' · Nivel '+item.level+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><div class="amount">'+fmt(item.rate,tokenDecimals)+' '+tokenSymbol+'/h</div><small>Producción pendiente: '+fmt(item.amount,tokenDecimals)+' · '+item.hours.toString()+' h completas</small><small>Defensa reservada: '+fmt(item.defense,tokenDecimals)+' tokens · vence '+(Number(item.defenseEnd)>Number(await manager.gameTimestamp())?timeString(Number(item.defenseEnd)-Number(await manager.gameTimestamp())):"—")+'</small><input class="field" id="defenseAmount-'+item.id+'" type="number" min="0" step="0.000001" placeholder="Tokens de defensa" style="margin-top:8px;padding:8px"><button class="secondary" onclick="assignDefenseTokens('+item.id+')" '+(!allocation||!(currentSeasonState===3||currentSeasonState===4)||item.pendingAttack?'disabled':'')+'>Asignar defensa</button><button class="secondary" onclick="activateLandShield('+item.id+')" '+(!shield||!(currentSeasonState===3||currentSeasonState===4)?'disabled':'')+'>Activar escudo (10 tokens)</button><button class="secondary" onclick="withdrawDefenseTokens('+item.id+')" '+(!allocation||item.defense===0n||item.pendingAttack?'disabled':'')+'>Retirar defensa</button><button onclick="upgradeLand('+item.id+')" '+(!production||item.cost===0n||!(currentSeasonState===3||currentSeasonState===4)?'disabled':'')+'>Mejorar · '+(item.cost===0n?'Nivel máximo':fmt(item.cost,tokenDecimals)+' '+tokenSymbol)+'</button></article>');
@@ -395,23 +396,25 @@ async function claimAllProduction(){
 }
 
 async function refreshCombat(){
- const [eligible,locked]=await Promise.all([token.eligibleBalanceOf(wallet),token.lockedEligibleOf(wallet)]);
- setText("freeEligible",fmt(eligible-locked,tokenDecimals));
- setText("defenseLands",String(ownedIds.length));
- if(allocation){
-  const [allocated,available]=await Promise.all([allocation.attackAllocated(wallet),allocation.availableAttack(wallet)]);
-  setText("attackAllocated",fmt(allocated,tokenDecimals));
-  setText("attackAvailable",fmt(available,tokenDecimals));
-  $("assignAttackBtn").disabled=false;
-  $("withdrawAttackBtn").disabled=allocated===0n||available===0n;
- }else{
-  setText("attackAllocated","—");setText("attackAvailable","—");
-  $("assignAttackBtn").disabled=true;$("withdrawAttackBtn").disabled=true;
- }
- if(!combat){$("attackBtn").disabled=true;setText("attacksUsed","—");setText("attacksLeft","—");return}
- const used=Number(await combat.attacksUsedInWindow(wallet));
- setText("attacksUsed",used+" / 5");setText("attacksLeft",String(Math.max(0,5-used)));
- $("attackBtn").disabled=used>=5||Number(await manager.seasonState(seasonId))!==4;
+  const [lockedEligible,lockedNonEligible,balance,gameNow]=await Promise.all([token.lockedEligibleOf(wallet),token.lockedNonEligibleOf(wallet),token.balanceOf(wallet),manager.gameTimestamp()]);
+  setText("freeEligible",fmt(balance-lockedEligible-lockedNonEligible,tokenDecimals));
+  setText("defenseLands",String(ownedIds.length));
+  if(allocation){
+    const [allocated,available]=await Promise.all([allocation.attackAllocated(wallet),allocation.availableAttack(wallet)]);
+    setText("attackAllocated",fmt(allocated,tokenDecimals));setText("attackAvailable",fmt(available,tokenDecimals));
+    $("assignAttackBtn").disabled=currentSeasonState===6||currentSeasonState===7;
+    $("withdrawAttackBtn").disabled=allocated===0n||available===0n||currentSeasonState===7;
+  }else{setText("attackAllocated","—");setText("attackAvailable","—");$("assignAttackBtn").disabled=true;$("withdrawAttackBtn").disabled=true;}
+  if(avatarShop){
+    const [count,price,enabled,windowEnd]=await Promise.all([avatarShop.remainingAvatars(wallet),avatarShop.avatarPrice(),avatarShop.salesEnabled(),avatarShop.windowEndsAt(wallet)]);
+    setText("avatarCount",String(count));setText("avatarPrice",fmt(price,18)+" WLD");
+    setText("avatarWindow",Number(windowEnd)>Number(gameNow)?"Ventana activa: "+timeString(Number(windowEnd)-Number(gameNow))+" restantes.":"La ventana de seis horas comienza con tu primer ataque.");
+    $("buyAvatarsBtn").disabled=!enabled||currentSeasonState===7;
+  }else{setText("avatarCount","—");setText("avatarPrice","—");$("buyAvatarsBtn").disabled=true;}
+  if(!combat||!avatarShop||!allocation){$("attackBtn").disabled=true;setText("attacksUsed","—");setText("attacksLeft","—");return;}
+  const remaining=Number(await avatarShop.remainingAvatars(wallet)),attackEnd=Number(await allocation.attackWindowEndsAt(wallet));
+  setText("attacksUsed",String(remaining));setText("attacksLeft",attackEnd>Number(gameNow)?timeString(attackEnd-Number(gameNow)):"Sin iniciar");
+  $("attackBtn").disabled=remaining===0||!(currentSeasonState===4||currentSeasonState===5);
 }
 
 async function assignAttackTokens(){
@@ -430,21 +433,41 @@ async function activateLandShield(id){
  try{if(!shield)throw Error("ShieldEngine no configurado.");await(await shield.activateShield(id)).wait();log("Escudo activado para la parcela #"+id+" durante tres horas.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo activar el escudo.");}
 }
 
+async function buyAvatars(){
+ try{
+  if(!avatarShop||!wld)throw Error("AvatarShop no configurado.");
+  const quantity=Number($("avatarQuantity").value);if(!Number.isInteger(quantity)||quantity<=0)throw Error("Ingresá una cantidad entera de avatares.");
+  const total=await avatarShop.avatarPrice()*BigInt(quantity),shopAddress=await avatarShop.getAddress();
+  if(await wld.allowance(wallet,shopAddress)<total){log("Aprobando WLD para comprar avatares…");await(await wld.approve(shopAddress,total)).wait()}
+  log("Comprando "+quantity+" avatares…");await(await avatarShop.buyAvatars(quantity)).wait();log("Avatares comprados.");await refreshAll();
+ }catch(e){log(e.shortMessage||e.message||"No se pudieron comprar avatares.");}
+}
+async function activateLandShield(id){
+ try{if(!shield)throw Error("ShieldEngine no configurado.");await(await shield.activateShield(id)).wait();log("Escudo activado para parcela #"+id+" por tres horas.");await refreshAll()}
+ catch(e){log(e.shortMessage||e.message||"No se pudo activar el escudo.");}
+}
 async function attackLand(){
  try{
-  if(!combat)throw Error("El combate no está habilitado.");
-  const id=Number($("targetLand").value);const maxLands=Number(await land.MAX_LANDS());if(!Number.isInteger(id)||id<=0||id>maxLands)throw Error("Ingresá un ID local de parcela válido (1–"+maxLands+").");
-  const raw=$("attackCommitAmount").value;if(!raw||Number(raw)<=0)throw Error("Ingresá la fuerza ofensiva para este ataque.");
+  if(!combat||!avatarShop)throw Error("El combate o AvatarShop no están configurados.");
+  const id=Number($("targetLand").value),maxLands=Number(await land.MAX_LANDS());
+  if(!Number.isInteger(id)||id<=0||id>maxLands)throw Error("Ingresá un ID local válido (1–"+maxLands+").");
+  const raw=$("attackCommitAmount").value;if(!raw||Number(raw)<=0)throw Error("Ingresá la fuerza ofensiva.");
   const amount=ethers.parseUnits(raw,tokenDecimals);
   if(!allocation||amount>await allocation.availableAttack(wallet))throw Error("La reserva ofensiva disponible no alcanza.");
-  const tokenId=await land.tokenIdForSeason(seasonId,id);log("Solicitando ataque a parcela #"+id+"…");const tx=await combat.attack(tokenId,amount);await tx.wait();log("Ataque solicitado a la parcela #"+id+" con "+raw+" tokens de fuerza. La resolución llegará cuando responda la aleatoriedad.");await refreshAll();
+  if(Number(await avatarShop.remainingAvatars(wallet))===0)throw Error("No tenés avatares disponibles.");
+  const tokenId=await land.tokenIdForSeason(seasonId,id);log("Ejecutando ataque inmediato a parcela #"+id+"…");
+  const tx=$("useBooster").checked?await combat.attackWithBooster(tokenId,amount):await combat.attack(tokenId,amount);
+  const receipt=await tx.wait(),event=receipt.logs.map(log=>{try{return combat.interface.parseLog(log)}catch{return null}}).find(x=>x&&x.name==="AttackResolved");
+  if(event){const a=event.args;log((a.success?"Ataque victorioso":"Ataque repelido")+" · fuerza "+(Number(a.attackForceBps)/100)+"% vs "+(Number(a.defenseForceBps)/100)+"% · botín "+fmt(a.stolenAmount,tokenDecimals)+" "+tokenSymbol)}
+  else log("Ataque resuelto on-chain.");
+  await refreshAll();
  }catch(e){log(e.shortMessage||e.message||"Ataque rechazado.");}
 }
 
 async function refreshRanking(){
  if(!ranking||!vault){setText("myScore",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));setText("rankingState","No configurado");return}
  const [score,rankingFinalized,seasonFinalized,pool,prize,claimed,block]=await Promise.all([ranking.scores(wallet),ranking.finalized(),vault.seasonFinalized(seasonId),vault.prizePool(seasonId),vault.prizeAmount(seasonId,wallet),vault.prizeClaimed(seasonId,wallet),provider.getBlock("latest")]);
- const closed=Number(block.timestamp)>=Number(season.endTime);
+ const closed=Number(await manager.gameTimestamp())>=Number(season.endTime);
  setText("myScore",fmt(score,tokenDecimals));setText("rankingState",seasonFinalized?"Finalizado":closed?"Pendiente de cierre":"En curso");setText("prizePool",fmt(pool,18)+" WLD");setText("myPrize",fmt(prize,18)+" WLD");
  $("claimPrizeBtn").disabled=!seasonFinalized||prize===0n||claimed;
  $("finalizeBtn").disabled=!closed||seasonFinalized;
