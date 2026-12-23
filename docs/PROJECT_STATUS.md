@@ -10,8 +10,8 @@ Reglas ya acordadas:
 - Token ERC-20 independiente para cada temporada.
 - Producción fija por parcela y retiro por acumulación horaria.
 - Ataques a parcelas rivales para robar tokens acumulados.
-- Fuerza de ataque basada en el holding elegible del atacante.
-- Defensa basada en el holding elegible del defensor, distribuida automáticamente entre sus parcelas.
+- Fuerza de ataque basada en el saldo total de tokens del atacante (tokens comprados y obtenidos jugando).
+- Defensa basada en el saldo total de tokens del defensor (tokens comprados y obtenidos jugando), distribuida automáticamente entre sus parcelas.
 - Cinco ataques por jugador cada seis horas; los fallidos consumen intento y los intentos no se acumulan.
 - Instantánea on-chain en el segundo exacto de cierre.
 - El ranking cuenta únicamente tokens obtenidos jugando y conservados en la wallet; compras en Uniswap no cuentan, transferencias ordinarias no transmiten elegibilidad y vender tokens ganados consume primero el saldo elegible.
