@@ -12,6 +12,7 @@ interface IRankingSeasonManager {
 /// @dev Score changes are supplied exclusively by the season's immutable ranking observer.
 contract RankingEngine {
     uint256 public constant MAX_WINNERS = 30;
+    uint256 public constant MAX_FINALIZE_BATCH = 100;
 
     struct Entry {
         address account;
@@ -24,6 +25,9 @@ contract RankingEngine {
     uint8 public immutable maxWinners;
     uint64 public immutable seasonEnd;
     bool public finalized;
+    bool public finalizationStarted;
+    uint256 public finalizationTargetCount;
+    uint256 public finalizationCutoffScore;
 
     Entry[] private _heap;
     mapping(address => uint256) public heapIndexPlusOne;
@@ -38,6 +42,7 @@ contract RankingEngine {
     error OnlySeasonToken();
     error SeasonNotEnded();
     error AlreadyFinalized();
+    error InvalidBatchSize();
 
     event ScoreUpdated(address indexed account, uint256 oldScore, uint256 newScore);
     event RankingFinalized(uint256 winnerCount, uint256 seasonId);
@@ -86,31 +91,57 @@ contract RankingEngine {
         emit ScoreUpdated(account, oldScore, newScore);
     }
 
-    /// @notice Materializes the top N once the immutable season end has passed.
-    /// @dev Equal scores use wallet address only for stable display; every player tied at the cutoff is included.
+    /// @notice Processes one bounded batch of the final ranking after the season closes.
+    /// @dev Every wallet tied at the last paid position is included across as many calls as needed.
     function finalize() external {
+        _continueFinalization(MAX_FINALIZE_BATCH);
+    }
+
+    function continueFinalization(uint256 maxEntries) external {
+        _continueFinalization(maxEntries);
+    }
+
+    function _continueFinalization(uint256 maxEntries) internal {
         if (block.timestamp < seasonEnd) revert SeasonNotEnded();
         if (finalized) revert AlreadyFinalized();
-        finalized = true;
+        if (maxEntries == 0 || maxEntries > MAX_FINALIZE_BATCH) revert InvalidBatchSize();
 
-        uint256 count = _heap.length < maxWinners ? _heap.length : maxWinners;
-        uint256 cutoffScore;
-        for (uint256 i; i < count; ++i) {
-            Entry memory best = _popBest();
-            _winners.push(best.account);
-            _winnerScores.push(best.score);
-            cutoffScore = best.score;
+        if (!finalizationStarted) {
+            finalizationStarted = true;
+            finalizationTargetCount = _heap.length < maxWinners ? _heap.length : maxWinners;
         }
 
-        // Include every participant tied at the last paid position. PrizeVault pools
-        // the occupied position shares and divides them equally across this full group.
-        while (_heap.length != 0 && _heap[0].score == cutoffScore && count != 0) {
-            Entry memory tied = _popBest();
-            _winners.push(tied.account);
-            _winnerScores.push(tied.score);
+        uint256 processed;
+        while (processed < maxEntries) {
+            if (_winners.length < finalizationTargetCount) {
+                if (_heap.length == 0) break;
+                Entry memory best = _popBest();
+                _winners.push(best.account);
+                _winnerScores.push(best.score);
+                if (_winners.length == finalizationTargetCount) {
+                    finalizationCutoffScore = best.score;
+                }
+            } else {
+                // The final paid score may have an arbitrarily large tie group.
+                // Drain only this call's bounded number of entries.
+                if (_heap.length == 0 || _heap[0].score != finalizationCutoffScore) break;
+                Entry memory tied = _popBest();
+                _winners.push(tied.account);
+                _winnerScores.push(tied.score);
+            }
+            ++processed;
         }
 
-        emit RankingFinalized(_winners.length, seasonId);
+        if (
+            finalizationTargetCount == 0 ||
+            (
+                _winners.length >= finalizationTargetCount &&
+                (_heap.length == 0 || _heap[0].score != finalizationCutoffScore)
+            )
+        ) {
+            finalized = true;
+            emit RankingFinalized(_winners.length, seasonId);
+        }
     }
 
     function heapLength() external view returns (uint256) {
