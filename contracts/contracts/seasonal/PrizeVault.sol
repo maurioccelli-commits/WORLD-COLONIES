@@ -175,35 +175,59 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         if (count > _prizeSchedule[seasonId].length) revert TooManyWinners();
 
         uint256 pool = prizePool[seasonId];
-        uint256 allocated;
         uint256 cutoffStart = count == 0 ? 0 : ranking.cutoffTieStartRank();
-        uint256 i;
-        while (i < cutoffStart) {
-            (uint256 groupEnd, uint256 groupShareBps) = _findTiedGroup(seasonId, ranking, i, cutoffStart);
-            allocated += _allocateTiedGroup(seasonId, ranking, i, groupEnd, groupShareBps, pool);
-            i = groupEnd;
-        }
-
+        uint256 allocated = _allocatePreCutoffGroups(seasonId, ranking, cutoffStart, pool);
         uint256 eligibleWinnerCount = cutoffStart;
         if (count != 0) {
-            uint256 cutoffShareBps;
-            for (uint256 j = cutoffStart; j < count; ++j) {
-                cutoffShareBps += _prizeSchedule[seasonId][j];
-            }
-            uint256 tiedCount = ranking.cutoffTieCount();
-            uint256 amountPerTiedWinner = ((pool * cutoffShareBps) / BPS) / tiedCount;
-            cutoffTiePrizePerWinner[seasonId] = amountPerTiedWinner;
-            for (uint256 j = cutoffStart; j < count; ++j) {
-                (address winner,) = ranking.winnerAt(j);
-                prizeAmount[seasonId][winner] = amountPerTiedWinner;
-            }
-            allocated += amountPerTiedWinner * tiedCount;
-            eligibleWinnerCount += tiedCount;
+            (uint256 cutoffAllocated, uint256 cutoffWinners) =
+                _allocateCutoffTie(seasonId, ranking, cutoffStart, count, pool);
+            allocated += cutoffAllocated;
+            eligibleWinnerCount += cutoffWinners;
         }
 
         seasonFinalized[seasonId] = true;
         claimDeadline[seasonId] = uint64(block.timestamp + 30 days);
         emit SeasonPrizesFinalized(seasonId, eligibleWinnerCount, allocated);
+    }
+
+    function _allocatePreCutoffGroups(
+        uint256 seasonId,
+        IPrizeRanking ranking,
+        uint256 cutoffStart,
+        uint256 pool
+    ) internal returns (uint256 allocated) {
+        uint256 i;
+        while (i < cutoffStart) {
+            (uint256 groupEnd, uint256 groupShareBps) =
+                _findTiedGroup(seasonId, ranking, i, cutoffStart);
+            allocated += _allocateTiedGroup(seasonId, ranking, i, groupEnd, groupShareBps, pool);
+            i = groupEnd;
+        }
+    }
+
+    function _allocateCutoffTie(
+        uint256 seasonId,
+        IPrizeRanking ranking,
+        uint256 cutoffStart,
+        uint256 count,
+        uint256 pool
+    ) internal returns (uint256 allocated, uint256 winnerCount) {
+        uint256 shareBps;
+        for (uint256 i = cutoffStart; i < count; ++i) {
+            shareBps += _prizeSchedule[seasonId][i];
+            (address winner,) = ranking.winnerAt(i);
+            // Store direct lookups for the displayed top-N; other tied wallets claim through the ranking proof.
+            prizeAmount[seasonId][winner] = 0;
+        }
+        uint256 tiedCount = ranking.cutoffTieCount();
+        uint256 amountPerWinner = ((pool * shareBps) / BPS) / tiedCount;
+        cutoffTiePrizePerWinner[seasonId] = amountPerWinner;
+        for (uint256 i = cutoffStart; i < count; ++i) {
+            (address winner,) = ranking.winnerAt(i);
+            prizeAmount[seasonId][winner] = amountPerWinner;
+        }
+        allocated = amountPerWinner * tiedCount;
+        winnerCount = tiedCount;
     }
 
     function _findTiedGroup(
