@@ -188,8 +188,9 @@ describe("CombatEngine deterministic avatar combat", function () {
   });
 
   it("uses the current six-hour UTC-aligned window", async function () {
-    const { attacker, combat, start } = await fixture();
+    const { attacker, production, combat, start } = await fixture();
     await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
     const firstWindow = await combat.currentAttackWindow(attacker.address);
     await combat.connect(attacker).attack(2);
     await moveTo((Number(firstWindow) + 1) * 6 * 60 * 60 + 1);
