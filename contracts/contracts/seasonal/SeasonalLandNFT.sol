@@ -139,6 +139,10 @@ contract SeasonalLandNFT is ERC721, Ownable {
         return configured.configured ? configured.rewardReserve : REWARD_RESERVE;
     }
 
+    function rewardReserveRemaining(uint256 seasonId) external view returns (uint256) {
+        return rewardReserveForSeason(seasonId) - rewardMintedForSeason[seasonId];
+    }
+
     function setSale(address sale_) external onlyOwner {
         if (sale != address(0)) revert SaleAlreadyConfigured();
         if (sale_ == address(0)) revert ZeroAddress();
