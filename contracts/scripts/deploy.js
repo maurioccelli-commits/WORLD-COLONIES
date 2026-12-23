@@ -247,6 +247,11 @@ async function main() {
     await attackBoostEngine.getAddress(),
     seasonId
   ]);
+  const eventRegistry = await deployContract("SeasonEventRegistry", [
+    deployer.address,
+    await manager.getAddress(),
+    seasonId
+  ]);
   await (await combat.setObjectiveEngine(await objectiveEngine.getAddress())).wait();
   await (await objectiveEngine.setCombatEngine(await combat.getAddress())).wait();
   await (await land.setRewardEngine(await objectiveEngine.getAddress())).wait();
