@@ -568,11 +568,11 @@ function drawGlobe(){
  ctx.strokeStyle="#aab7c015";ctx.lineWidth=1;
  for(let k=0;k<3;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*(1.2+k*.16),r*(.25+k*.055),-.22,0,Math.PI*2);ctx.stroke()}
  const glow=ctx.createRadialGradient(cx-r*.3,cy-r*.35,r*.035,cx,cy,r*1.16);
- glow.addColorStop(0,"#53636a");glow.addColorStop(.58,"#35444d");glow.addColorStop(1,"#1a242c");
+ glow.addColorStop(0,"#f4faff");glow.addColorStop(.58,"#e8f4fc");glow.addColorStop(1,"#d9ebf8");
  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=glow;ctx.fill();
  ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
  // Faint geographic guides beneath the transparent parcel borders.
- ctx.strokeStyle="#8bd9e51b";ctx.lineWidth=1;
+ ctx.strokeStyle="#6c9fbd24";ctx.lineWidth=1;
  for(let lat=-60;lat<=60;lat+=30){
   const yy=cy-Math.sin(lat*Math.PI/180)*r,rx=Math.cos(lat*Math.PI/180)*r;
   ctx.beginPath();ctx.ellipse(cx,yy,rx,r*.105,0,0,Math.PI*2);ctx.stroke();
@@ -608,8 +608,8 @@ function drawGlobe(){
   const v=faceVertices[p.face],i=p.row*(across+1)+p.col;
   const a=v[i],b=v[i+1],c=v[i+across+2],d=v[i+across+1];
   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
-  ctx.globalAlpha=own ? .96 : occupied ? .90 : .30;ctx.fillStyle=color;ctx.fill();
-  ctx.globalAlpha=.98;ctx.strokeStyle="#05080b";
+  ctx.globalAlpha=own ? .96 : occupied ? .90 : .12;ctx.fillStyle=color;ctx.fill();
+  ctx.globalAlpha=1;ctx.strokeStyle="#000000";
   ctx.lineWidth=Math.max(.8,1.05*scale);ctx.stroke();
   if(isSelected){
    ctx.save();ctx.globalAlpha=1;ctx.shadowColor="#ffffff";ctx.shadowBlur=13;
