@@ -5,6 +5,7 @@ window.WORLD_COLONIES_CONFIG = {
   rpcUrl: "https://worldchain-sepolia.g.alchemy.com/public",
   seasonId: 0, // 0 = automatically select the current or next scheduled season.
   deploymentBlock: 0,
+  combatDeploymentBlock: 0, // Optional: first block of the season CombatEngine deployment for attack feed indexing.
   seasonTokenPoolUrl: "",
   seasonTokenPoolUrls: {},
   contracts: {
