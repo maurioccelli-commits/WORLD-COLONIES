@@ -111,7 +111,7 @@ La especificación de responsabilidades por contrato, flujos de compra, contabil
 - Regla de consumo de procedencia en saldos fungibles mezclados.
 - Alineación temporal de períodos de seis horas.
 - Precio inicial, distribución de tokens y liquidez inicial del pool.
-- Porcentajes del pozo, cantidad de ganadores, desempates y reclamos.
+- Codificar y verificar la tabla proporcional aprobada de 30 puestos y la regla de empates acordada; verificar también el plazo y tratamiento de premios no reclamados.
 - Mecanismo de snapshot escalable para el número de participantes.
 - Seguridad, pausas de emergencia acotadas y gobernanza de parámetros entre temporadas.
 
