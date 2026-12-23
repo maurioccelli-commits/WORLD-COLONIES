@@ -32,6 +32,7 @@ describe("PrizeVault", function () {
     await minter.mint(playerA.address, 1);
     await minter.mint(playerB.address, 2);
     await minter.mint(playerB.address, 3);
+    await minter.mint(playerA.address, 4);
 
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
@@ -70,6 +71,21 @@ describe("PrizeVault", function () {
 
     await expect(vault.connect(playerB).claimPrize(1))
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
+  });
+
+  it("splits the combined first and second place prizes equally on a tie", async function () {
+    const { playerA, playerB, manager, vault, production, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(playerA).claimProduction([1, 4]);
+    await production.connect(playerB).claimProduction([2, 3]);
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await vault.finalizeSeason(1);
+
+    // Both players score 20: (70% + 30%) / 2 = 50% each.
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(500);
+    expect(await vault.prizeAmount(1, playerB.address)).to.equal(500);
   });
 
   it("rejects a ranking engine bound to a different season manager", async function () {
