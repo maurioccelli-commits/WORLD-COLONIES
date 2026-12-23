@@ -52,6 +52,14 @@ contract CombatEngine is ReentrancyGuard {
     IAvatarShop public immutable avatarShop;
     uint256 public immutable seasonId;
 
+    struct AttackData {
+        address defender;
+        uint64 windowStart;
+        uint256 productionBeforeAttack;
+        uint256 attackForceBps;
+        uint256 defenseForceBps;
+    }
+
     mapping(address => mapping(uint256 => uint64)) public lastTargetWindow;
 
     error ZeroAddress();
@@ -114,53 +122,64 @@ contract CombatEngine is ReentrancyGuard {
         if (attackTokens == 0 || attackTokens > MAX_ATTACK_TOKENS) revert InvalidAttackForce();
         if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
 
-        address defender = landNFT.ownerOf(landId);
-        if (defender == msg.sender) revert InvalidTarget();
+        AttackData memory data;
+        data.defender = landNFT.ownerOf(landId);
+        if (data.defender == msg.sender) revert InvalidTarget();
 
-        uint64 windowStart = avatarShop.consumeAvatar(msg.sender);
-        if (lastTargetWindow[msg.sender][landId] == windowStart) revert AttackWindowTargetAlreadyUsed();
+        data.windowStart = avatarShop.consumeAvatar(msg.sender);
+        if (lastTargetWindow[msg.sender][landId] == data.windowStart) revert AttackWindowTargetAlreadyUsed();
 
-        (, uint256 productionBeforeAttack) = productionEngine.pendingProduction(landId);
-        if (productionBeforeAttack == 0) revert NoPendingProduction();
+        (, data.productionBeforeAttack) = productionEngine.pendingProduction(landId);
+        if (data.productionBeforeAttack == 0) revert NoPendingProduction();
 
         (address allocatedDefender, uint256 defenseTokens) =
             forceAllocation.beginAttack(msg.sender, landId, attackTokens);
-        if (allocatedDefender != defender) revert InvalidTarget();
+        if (allocatedDefender != data.defender) revert InvalidTarget();
 
-        uint256 attackForceBps = Math.mulDiv(attackTokens, BPS, MAX_ATTACK_TOKENS);
-        uint8 level = productionEngine.levelOf(landId);
-        uint256 defenseCostForFullForce = 10 ether * (uint256(1) << (level - 1));
-        uint256 defenseForceBps = Math.mulDiv(defenseTokens, BPS, defenseCostForFullForce);
-        if (defenseForceBps > BPS) defenseForceBps = BPS;
+        data.attackForceBps = Math.mulDiv(attackTokens, BPS, MAX_ATTACK_TOKENS);
+        data.defenseForceBps = _defenseForceBps(landId, defenseTokens);
 
-        // Settle the parcel's pending production to its owner before transferring any valid loot.
-        (address settledOwner, uint256 settledAmount) = productionEngine.settleForCombat(landId);
-        if (settledOwner != defender || settledAmount != productionBeforeAttack) revert NoPendingProduction();
-
-        bool success = attackForceBps > defenseForceBps;
-        if (success) {
-            // R = P * 0.50 * (FA - FD) / FA. No tokens are created by the transfer.
-            stolenAmount = Math.mulDiv(
-                productionBeforeAttack,
-                attackForceBps - defenseForceBps,
-                2 * attackForceBps
-            );
-            if (stolenAmount != 0) seasonToken.moveEligible(defender, msg.sender, stolenAmount);
-        }
-
-        lastTargetWindow[msg.sender][landId] = windowStart;
+        stolenAmount = _settleAndTransferLoot(msg.sender, landId, data);
+        lastTargetWindow[msg.sender][landId] = data.windowStart;
         forceAllocation.finishAttack(msg.sender, landId, attackTokens);
 
         emit AttackResolved(
             msg.sender,
-            defender,
+            data.defender,
             landId,
-            windowStart,
-            productionBeforeAttack,
-            attackForceBps,
-            defenseForceBps,
-            success,
+            data.windowStart,
+            data.productionBeforeAttack,
+            data.attackForceBps,
+            data.defenseForceBps,
+            data.attackForceBps > data.defenseForceBps,
             stolenAmount
         );
+    }
+
+    function _defenseForceBps(uint256 landId, uint256 defenseTokens) internal view returns (uint256) {
+        uint8 level = productionEngine.levelOf(landId);
+        uint256 defenseCostForFullForce = 10 ether * (uint256(1) << (level - 1));
+        uint256 force = Math.mulDiv(defenseTokens, BPS, defenseCostForFullForce);
+        return force > BPS ? BPS : force;
+    }
+
+    function _settleAndTransferLoot(address attacker, uint256 landId, AttackData memory data)
+        internal
+        returns (uint256 stolenAmount)
+    {
+        (address settledOwner, uint256 settledAmount) = productionEngine.settleForCombat(landId);
+        if (settledOwner != data.defender || settledAmount != data.productionBeforeAttack) {
+            revert NoPendingProduction();
+        }
+        if (data.attackForceBps <= data.defenseForceBps) return 0;
+
+        // R = P * 0.50 * (FA - FD) / FA. No tokens are created by the transfer.
+        stolenAmount = Math.mulDiv(
+            data.productionBeforeAttack,
+            data.attackForceBps - data.defenseForceBps,
+            2 * data.attackForceBps
+        );
+        if (stolenAmount != 0) seasonToken.moveEligible(data.defender, attacker, stolenAmount);
+    }
     }
 }
