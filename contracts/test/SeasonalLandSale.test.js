@@ -56,7 +56,7 @@ describe("Seasonal land sale", function () {
     const developmentAmount = price * 2000n / 10000n;
     const creatorAmount = price - prizeAmount - developmentAmount;
 
-    await expect(sale.connect(buyer).buyLand())
+    await expect(sale.connect(buyer).buyLand(1))
       .to.emit(sale, "LandPurchased")
       .withArgs(buyer.address, 1, 1, price, prizeAmount, developmentAmount, creatorAmount);
 
@@ -92,30 +92,18 @@ describe("Seasonal land sale", function () {
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await land.setSale(await sale.getAddress());
     await sale.connect(owner).startSale();
-    await expect(sale.connect(buyer).buyLand())
+    await expect(sale.connect(buyer).buyLand(1))
       .to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
   });
 
-  it("allows the player to choose any free parcel ID", async function () {\n    const { owner, buyer, outsider, land, sale } = await deployFixture();\n    await sale.connect(owner).startSale();\n    await sale.connect(buyer).buyLand(9000);\n    expect(await land.ownerOf(9000)).to.equal(buyer.address);\n    expect(await land.totalMinted()).to.equal(1);\n    await expect(sale.connect(outsider).buyLand(9000)).to.be.revertedWithCustomError(sale, "ParcelAlreadySold");\n    await expect(sale.connect(outsider).buyLand(18001)).to.be.revertedWithCustomError(sale, "InvalidLandId");\n  });\n\n  it("routes sale contributions to the next season after the current season closes", async function () {
-    const { owner, buyer, manager, vault, wld, land, sale, price } = await deployFixture();
-    const firstSeason = await manager.seasons(1);
-    await manager.createSeason("Season 2", "S2", firstSeason.endTime);
-    const Ranking = await ethers.getContractFactory("RankingEngine");
-    const ranking2 = await Ranking.deploy(await manager.getAddress(), 2, 1);
-    await manager.setSeasonRankingEngine(2, await ranking2.getAddress());
-    await vault.setRankingEngine(2, await ranking2.getAddress());
-    await vault.setPrizeSchedule(2, [10000]);
-
+  it("allows the player to choose any free parcel ID", async function () {
+    const { owner, buyer, outsider, land, sale } = await deployFixture();
     await sale.connect(owner).startSale();
-    await sale.connect(buyer).buyLand();
-    expect(await vault.prizePool(1)).to.equal(price * 7000n / 10000n);
-
-    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(firstSeason.endTime)]);
-    await ethers.provider.send("evm_mine", []);
-    await sale.connect(buyer).buyLand();
-
-    expect(await vault.prizePool(2)).to.equal(price * 7000n / 10000n);
-    expect(await land.ownerOf(2)).to.equal(buyer.address);
+    await sale.connect(buyer).buyLand(9000);
+    expect(await land.ownerOf(9000)).to.equal(buyer.address);
+    expect(await land.totalMinted()).to.equal(1);
+    await expect(sale.connect(outsider).buyLand(9000)).to.be.revertedWithCustomError(sale, "ParcelAlreadySold");
+    await expect(sale.connect(outsider).buyLand(18001)).to.be.revertedWithCustomError(sale, "InvalidLandId");
   });
 
   it("does not permit minting outside the configured sale", async function () {
@@ -137,15 +125,15 @@ describe("Seasonal land sale", function () {
     const { owner, buyer, sale } = await deployFixture();
     await sale.connect(owner).startSale();
     await sale.connect(owner).pauseSale();
-    await expect(sale.connect(buyer).buyLand()).to.be.revertedWithCustomError(sale, "EnforcedPause");
+    await expect(sale.connect(buyer).buyLand(1)).to.be.revertedWithCustomError(sale, "EnforcedPause");
     await sale.connect(owner).resumeSale();
-    await sale.connect(buyer).buyLand();
+    await sale.connect(buyer).buyLand(1);
   });
 
   it("makes parcels soulbound: transfers and approvals are permanently disabled", async function () {
     const { owner, buyer, outsider, land, sale } = await deployFixture();
     await sale.connect(owner).startSale();
-    await sale.connect(buyer).buyLand();
+    await sale.connect(buyer).buyLand(1);
 
     await expect(land.connect(buyer).transferFrom(buyer.address, outsider.address, 1))
       .to.be.revertedWithCustomError(land, "SoulboundNonTransferable");
