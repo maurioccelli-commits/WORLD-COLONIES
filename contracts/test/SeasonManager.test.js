@@ -28,10 +28,11 @@ describe("SeasonManager and SeasonToken", function () {
   }
 
   it("freezes ranking eligibility at season end while allowing final production settlement", async function () {
-    const { producer, playerA, playerB, manager, token, start } = await deployFixture();
+    const { owner, producer, playerA, playerB, manager, token, closure, start } = await deployFixture();
     const Ranking = await ethers.getContractFactory("RankingEngine");
     const ranking = await Ranking.deploy(await manager.getAddress(), 1, 30);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
+    await ranking.setProductionEngine(await closure.getAddress());
 
     await moveTo(start + 3600);
     await token.connect(producer).mintEligible(playerA.address, ethers.parseEther("100"));
