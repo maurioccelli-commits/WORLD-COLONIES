@@ -16,6 +16,37 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 
 /* Interactive 18,000-land globe */
 .globeLayout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.75fr);gap:12px;align-items:stretch}
+.world-view{overflow:hidden}
+.world-view .wrap{max-width:none;width:100%;height:100dvh;min-height:100vh;margin:0;padding:0}
+.world-view .wrap>.top,.world-view .wrap>.hero,.world-view .wrap>.grid,.world-view .wrap>.tabs{display:none!important}
+.world-view #page-combat.page.active{display:block;position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;margin:0;padding:0;background:#040d17}
+.world-view #page-combat>.panel{position:absolute;inset:0;margin:0!important;padding:0;border:0;border-radius:0;background:transparent;overflow:hidden}
+.world-view #page-combat>.panel>.row{position:absolute;z-index:5;left:16px;top:13px;right:16px;pointer-events:none}
+.world-view #page-combat>.panel>.row>*{pointer-events:auto}
+.world-view #page-combat>.panel>.row>div{display:none}
+.world-view #page-combat .globeLayout{display:block;position:absolute;inset:0;margin:0!important}
+.world-view #page-combat .globeLayout>div:first-child{position:absolute;inset:0}
+.world-view #page-combat .globeStage{position:absolute;inset:0;width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none}
+.world-view #page-combat #worldGlobe{width:100%;height:100%;min-height:0}
+.world-view #page-combat .globeHud{left:16px;top:16px;padding-left:116px}
+.world-view #page-combat .globeHint{left:18px;bottom:20px}
+.world-view #page-combat .globeControls{right:18px;bottom:18px}
+.world-view #page-combat .globeLayout>div:first-child>.row{position:absolute;left:18px;bottom:55px;z-index:4}
+.world-view #page-combat .targetPanel{position:absolute;z-index:6;right:16px;top:68px;bottom:16px;width:310px;max-height:calc(100dvh - 84px);overflow:auto;background:#091725ed;border:1px solid #3a6477;box-shadow:0 12px 40px #0009;backdrop-filter:blur(12px)}
+.world-view #page-combat>.layout{display:none}
+.worldExit{position:absolute;z-index:8;left:16px;top:15px;padding:8px 12px!important;background:#102a3b!important;border:1px solid #4a7789!important;color:#eafaff!important}
+@media(max-width:700px){
+ .world-view #page-combat .targetPanel{top:auto;left:10px;right:10px;bottom:62px;width:auto;max-height:34dvh;padding:10px!important;gap:7px}
+ .world-view #page-combat .targetOrb{display:none}
+ .world-view #page-combat .targetStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .world-view #page-combat .targetStat{padding:6px}
+ .world-view #page-combat .targetStat strong{font-size:12px}
+ .world-view #page-combat .targetPanel .small.muted{display:none}
+ .world-view #page-combat .globeHint{bottom:18px;max-width:48%}
+ .world-view #page-combat .globeLayout>div:first-child>.row{display:none}
+ .world-view #page-combat .globeHud{left:10px;top:60px;padding-left:0}
+ .worldExit{left:10px;top:10px}
+}
 .globeStage{position:relative;height:clamp(360px,52vw,560px);min-height:360px;border:1px solid #275166;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#17485b 0,#0a2032 48%,#06111d 78%);box-shadow:inset 0 0 55px #020b14}
 #worldGlobe{display:block;width:100%;height:100%;min-height:360px;touch-action:none;cursor:grab}
 #worldGlobe.dragging{cursor:grabbing}
@@ -88,6 +119,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 
 <section id="page-combat" class="page">
   <section class="panel">
+    <button class="worldExit" onclick="switchTab('colony')">← Salir del mundo</button>
     <div class="row"><div><div class="eyebrow">Mapa estratégico global</div><h3 style="margin:3px 0 5px">🌐 El mundo de las 18.000 parcelas</h3><p class="small muted" style="margin:0">Explorá el planeta, acercá la vista y elegí el territorio que querés conquistar.</p></div><span class="pill" id="globeCount">18.000 territorios</span></div>
     <div class="globeLayout" style="margin-top:13px">
       <div>
@@ -213,7 +245,7 @@ function short(addr){return addr?addr.slice(0,6)+"…"+addr.slice(-4):"—"}
 function timeString(seconds){if(seconds<=0)return "00:00:00";const d=Math.floor(seconds/86400),h=Math.floor(seconds%86400/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return d?d+"d "+h+"h "+m+"m":String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
 function notice(id,msg,kind="warn"){const el=$(id);el.textContent=msg;el.className="notice "+kind}
 function addr(name){return cfg.contracts?.[name]||zero}
-function switchTab(tab){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+tab))}
+function switchTab(tab){document.body.classList.toggle("world-view",tab==="combat");document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+tab))}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 
 async function loadSeasonOptions(){
