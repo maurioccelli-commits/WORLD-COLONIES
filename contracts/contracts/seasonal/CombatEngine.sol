@@ -21,6 +21,7 @@ interface ICombatProduction {
     function pendingProduction(uint256 landId) external view returns (uint256 hoursProduced, uint256 amount);
     function settleForCombat(uint256 landId) external returns (address landOwner, uint256 amount);
     function levelOf(uint256 landId) external view returns (uint8);
+    function defenseBonusBpsOf(uint256 landId) external view returns (uint256);
 }
 
 interface ICombatSeasonToken {
@@ -160,7 +161,8 @@ contract CombatEngine is ReentrancyGuard {
         uint8 level = productionEngine.levelOf(landId);
         uint256 defenseCostForFullForce = 10 ether * (uint256(1) << (level - 1));
         uint256 force = Math.mulDiv(defenseTokens, BPS, defenseCostForFullForce);
-        return force > BPS ? BPS : force;
+        if (force > BPS) force = BPS;
+        return force + productionEngine.defenseBonusBpsOf(landId);
     }
 
     function _settleAndTransferLoot(address attacker, uint256 landId, AttackData memory data)
