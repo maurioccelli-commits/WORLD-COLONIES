@@ -41,8 +41,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Pruebas unitarias escritas para ventanas temporales, permisos, producción elegible, consumo de elegibilidad, robos sin mint y consulta histórica al cierre.
 - [x] GitHub Actions: 36 archivos Solidity compilados, 41 pruebas unitarias aprobadas y validación sintáctica del cliente web y scripts de despliegue aprobada (run 51148843090).
 - [x] Primera versión de ProductionEngine: acumulación horaria, propiedad soulbound, lotes de hasta 50 parcelas y liquidación limitada al cierre.
-- [x] Primera versión de CombatEngine: solicitudes asíncronas, 5 intentos por wallet/ventana UTC de 6h, bloqueo de producción, resolución, timeout y cancelación post-cierre; usa mock solo en pruebas.
-- [ ] Integrar un proveedor criptográfico real de aleatoriedad compatible con World Chain.
+- [x] CombatEngine determinista integrado: consulta `avatarCountOf`, permite atacar sin parcelas, distribuye fuerza por avatares/parcelas, aplica la fórmula de botín y liquida la elegibilidad atómicamente. Sin RNG ni callbacks.
 - [x] Primera versión de RankingEngine: heap indexado O(log N), máximo 18.000 wallets y extracción top-N después del cierre.
 - [x] Primera versión de PrizeVault: depósitos WLD por temporada, ranking configurado antes del inicio, importes fijados tras cierre y reclamos únicos sin retiro administrativo.
 - [x] Conectar SeasonalLandSale con PrizeVault para registrar el 70% de cada compra en la temporada configurada.
@@ -50,7 +49,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
 - [x] Aprobar fórmula de cálculo del botín y comparación directa de fuerza de ataque/defensa (documentada en SEASONAL_GAMEPLAY_SPEC.md).\n- [x] Añadir `CombatMath.forcePerUnit`: 1 token = 1% de fuerza, distribuida entre avatares atacantes o parcelas defensoras; conservar precisión de 18 decimales. Pruebas añadidas; CI pendiente.
 - [x] Aprobar el diseño funcional de avatares como NFT soulbound: no transferibles, no vendibles, no regalables, sin aprobaciones/operadores, burn ni reasignación administrativa; precio 2,50 WLD, compras ilimitadas por wallet y venta 70/20/10. Especificación en `docs/AVATAR_SYSTEM_SPEC.md`.
-- [ ] Implementar `CombatAvatarNFT` y `CombatAvatarSale`, con acuñación directa al comprador y consulta on-chain `avatarCountOf(wallet)`. No integrar fuerza ofensiva ni usar parcelas como sustituto hasta disponer de este recuento verificable.
+- [x] Implementar `CombatAvatarNFT` y `CombatAvatarSale`, con acuñación directa al comprador, soulbound permanente, precio 2,50 WLD, venta 70/20/10 y consulta on-chain `avatarCountOf(wallet)`.
 - [ ] Integrar la fuerza por avatar/parcela en CombatEngine, eliminar la normalización ofensiva por parcelas, permitir atacar sin poseer parcelas y conectar la fórmula aprobada de botín. Resolver precisión, redondeo, límite por objetivo y liquidación atómica.
 - [x] Verificar la suite unitaria inicial en CI.
 - [ ] Añadir fuzzing, invariantes, estrés con 18.000 wallets y medición de gas.
@@ -236,15 +235,14 @@ La regla funcional está documentada en `docs/SEASONAL_GAMEPLAY_SPEC.md`, `docs/
 
 - [x] Añadir `CombatMath.forcePerUnit(totalTokenBalance, unitCount)`, que distribuye el saldo total entre avatares atacantes o parcelas defensoras.
 - [x] Añadir pruebas: 1 token/1 unidad = 1%; 100 tokens/1 unidad = 100%; 100 tokens/2 unidades = 50%; 100 tokens/4 unidades = 25%; unidad cero rechazada.
-- [ ] Confirmar CI de los commits `c351d55e`, `b4f47fe1` y `aadc2664`.
-- [ ] Definir e implementar el registro on-chain de avatares y su consulta por wallet antes de conectar `forcePerUnit` al CombatEngine.
+- [x] Confirmar integración de `CombatMath.forcePerUnit` y `calculateLoot` en CombatEngine; CI aprobada en commit `fb74d2a7`.
 
-**Límite actual:** la función es un helper matemático probado en aislamiento; no representa una integración de combate. El `CombatEngine` todavía utiliza la implementación provisional aleatoria y su requisito antiguo de parcela para el atacante. No desplegarlo como combate definitivo.
+**Estado actual:** CombatEngine ya aplica la fórmula determinista, consulta el NFT soulbound de avatares y permite ataques sin parcelas. No está desplegado ni auditado.
 
 
 ## Dependencia de avatares para el combate
 
-El diseño vigente permite atacar sin poseer parcelas y distribuye la fuerza ofensiva entre los avatares de combate de cada atacante. El precio de referencia aprobado es 2,50 WLD por avatar y no existe un límite de compra por jugador. Sin embargo, aún falta diseñar e implementar el contrato/registro que pruebe on-chain la cantidad de avatares por wallet y definir su relación con la venta y las transferencias. No se debe inventar un recuento administrativo ni reutilizar el contrato histórico `WorldColony.sol`. La fuerza defensiva sí se distribuye entre las parcelas del defensor.
+La dependencia está implementada: `CombatAvatarNFT.avatarCountOf(wallet)` es la fuente verificable on-chain del número de avatares soulbound y `CombatEngine` la consulta directamente. El atacante puede participar sin parcelas. La fuerza defensiva se distribuye entre las parcelas del defensor. El contrato histórico `WorldColony.sol` no se reutiliza para este registro.
 
 
 ## Avatares soulbound — implementación inicial
@@ -257,3 +255,16 @@ El diseño vigente permite atacar sin poseer parcelas y distribuye la fuerza ofe
 - [ ] Integrar el recuento de avatares en CombatEngine y permitir atacar sin parcelas.
 - [ ] Reemplazar el combate aleatorio provisional por la fórmula determinista de botín y la distribución de fuerza aprobadas.
 - [ ] Ejecutar pruebas de integración y revisión de seguridad antes de cualquier despliegue.
+
+
+## Combate determinista — integración actual
+
+- [x] Reemplazar el flujo aleatorio asíncrono de `CombatEngine` por liquidación síncrona determinista.
+- [x] Consultar `avatarCountOf` on-chain y permitir atacar sin parcelas propias.
+- [x] Calcular fuerza atacante por avatar y defensa por parcela a partir de `balanceOf` total.
+- [x] Aplicar el botín aprobado sobre la producción disponible, sin RNG ni porcentaje fijo.
+- [x] Mantener cinco intentos por wallet y período de seis horas, más un intento por objetivo por período.
+- [x] Preservar la elegibilidad: mover al atacante exactamente el botín y liberar el remanente al defensor.
+- [x] CI de Contracts y World Colonies contracts aprobadas en commit `fb74d2a7`; suite de 56 pruebas aprobada.
+- [ ] Añadir fuzzing/invariantes y pruebas de estrés/concurrencia; revisar gas para 18.000 parcelas.
+- [ ] Auditoría independiente y despliegue en World Chain Sepolia; no desplegar en mainnet todavía.
