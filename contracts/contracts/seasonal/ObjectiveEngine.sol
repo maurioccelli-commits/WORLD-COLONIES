@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 interface IObjectiveLandNFT {
     function saleLandCountOfSeason(address player, uint256 seasonId) external view returns (uint256);
@@ -28,7 +29,7 @@ interface IObjectiveBoost {
 }
 
 /// @notice One-time per-wallet seasonal achievements and rewards.
-contract ObjectiveEngine is Ownable {
+contract ObjectiveEngine is Ownable, ReentrancyGuard {
     IObjectiveLandNFT public immutable landNFT;
     IObjectiveSeasonManager public immutable seasonManager;
     IObjectiveProduction public immutable productionEngine;
@@ -125,11 +126,12 @@ contract ObjectiveEngine is Ownable {
 
     /// @param objectiveId 1..6 as documented in PLAYER_RULES.md.
     /// @param specialization 0=None, 1=Miner, 2=Defensive; used only for objective 6.
-    function claimObjective(uint8 objectiveId, uint8 specialization) external returns (uint256 rewardLandTokenId) {
+    function claimObjective(uint8 objectiveId, uint8 specialization) external nonReentrant returns (uint256 rewardLandTokenId) {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (objectiveId < 1 || objectiveId > 6) revert InvalidObjective();
         if (objectiveClaimed[msg.sender][objectiveId]) revert AlreadyClaimed();
         if (!canClaimObjective(msg.sender, objectiveId)) revert ObjectiveNotMet();
+        objectiveClaimed[msg.sender][objectiveId] = true;
 
         if (objectiveId == 1) {
             shieldEngine.grantShieldCredits(msg.sender, 1);
@@ -149,11 +151,11 @@ contract ObjectiveEngine is Ownable {
             emit ObjectiveClaimed(msg.sender, objectiveId, 6, 0);
         } else {
             if (specialization > 2) revert InvalidSpecialization();
-            (rewardLandTokenId, uint256 rewardLandId) = landNFT.mintRewardTo(msg.sender, seasonId);
+            uint256 rewardLandId;
+            (rewardLandTokenId, rewardLandId) = landNFT.mintRewardTo(msg.sender, seasonId);
             productionEngine.initializeRewardParcel(rewardLandId, specialization);
             emit ObjectiveClaimed(msg.sender, objectiveId, 1, rewardLandId);
         }
 
-        objectiveClaimed[msg.sender][objectiveId] = true;
     }
 }
