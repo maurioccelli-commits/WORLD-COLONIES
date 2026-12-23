@@ -137,6 +137,26 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await token.totalSupply()).to.equal(100);
   });
 
+  it("blocks token transfers during the global pause without changing eligibility", async function () {
+    const { producer, playerA, playerB, manager, token, start } = await deployFixture();
+    await moveTo(start);
+    await token.connect(producer).mintEligible(playerA.address, 100);
+    await manager.pauseGame("emergency");
+    const pausedBlock = await ethers.provider.getBlock("latest");
+    const frozenTime = await manager.gameTimestamp();
+
+    await expect(token.connect(playerA).transfer(playerB.address, 10))
+      .to.be.revertedWithCustomError(token, "GamePaused");
+    await moveTo(pausedBlock.timestamp + 3 * 60 * 60);
+    expect(await manager.gameTimestamp()).to.equal(frozenTime);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(100);
+
+    await manager.resumeGame("resolved");
+    await token.connect(playerA).transfer(playerB.address, 10);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(90);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(0);
+  });
+
   it("consumes eligible balance first on ordinary outgoing transfers", async function () {
     const { producer, playerA, playerB, manager, token, start } = await deployFixture();
     await moveTo(start);
