@@ -163,12 +163,12 @@ describe("CombatEngine deterministic avatar combat", function () {
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
     await production.connect(defender).claimProduction([4, 6, 8, 10, 12, 14]);
-    await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
+    await combat.connect(attacker).assignAttack(ethers.parseUnits("8", 18));
     await combat.connect(defender).setDefenseReserve(ethers.parseUnits("60", 18));
 
     await expect(combat.connect(attacker).attack(2))
       .to.emit(combat, "AttackResolved")
-      .withArgs(1, attacker.address, defender.address, 2, rate, 0, ethers.parseUnits("60", 18) / 7n, 0);
+      .withArgs(1, attacker.address, defender.address, 2, rate, ethers.parseUnits("8", 18), ethers.parseUnits("60", 18) / 7n, 0);
 
     expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseUnits("60", 18) + rate);
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
