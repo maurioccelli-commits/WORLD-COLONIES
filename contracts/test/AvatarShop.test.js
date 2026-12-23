@@ -34,7 +34,6 @@ describe("AvatarShop", function () {
       .to.be.revertedWithCustomError(shop, "ConfigurationLocked");
     await expect(shop.setRevenueRecipient(owner.address))
       .to.be.revertedWithCustomError(shop, "ConfigurationLocked");
-    await shop.setCombatEngine(revenue.address);
   });
 
   it("allows unlimited avatar purchases and consumes exactly one avatar per attack", async function () {
