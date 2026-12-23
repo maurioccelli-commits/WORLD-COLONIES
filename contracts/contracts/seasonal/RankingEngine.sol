@@ -3,6 +3,8 @@ pragma solidity ^0.8.24;
 
 interface IRankingSeasonManager {
     function owner() external view returns (address);
+    function gameTimestamp() external view returns (uint64);
+    function isGamePaused() external view returns (bool);
     function seasons(uint256 seasonId)
         external
         view
@@ -77,7 +79,7 @@ contract RankingEngine {
         if (productionEngine != address(0)) revert ProductionEngineAlreadyConfigured();
         if (productionEngine_ == address(0)) revert ZeroAddress();
         (, uint64 startTime,) = IRankingSeasonManager(seasonManager).seasons(seasonId);
-        if (block.timestamp >= startTime) revert SeasonNotEnded();
+        if (IRankingSeasonManager(seasonManager).gameTimestamp() >= startTime) revert SeasonNotEnded();
         if (IRankingProductionFinalizer(productionEngine_).seasonId() != seasonId) revert InvalidSeason();
         productionEngine = productionEngine_;
         emit ProductionEngineConfigured(productionEngine_);
@@ -117,7 +119,8 @@ contract RankingEngine {
     /// @notice Materializes the top N once the immutable season end has passed.
     /// @dev Equal scores are ordered by ascending wallet address for deterministic display.
     function finalize() external {
-        if (block.timestamp < seasonEnd) revert SeasonNotEnded();
+        if (IRankingSeasonManager(seasonManager).isGamePaused()) revert SeasonNotEnded();
+        if (IRankingSeasonManager(seasonManager).gameTimestamp() < seasonEnd) revert SeasonNotEnded();
         if (finalized) revert AlreadyFinalized();
         if (
             productionEngine == address(0) ||
