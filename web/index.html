@@ -245,7 +245,8 @@ function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]
 function fmt(value,decimals=18,max=2){return Number(ethers.formatUnits(value,decimals)).toLocaleString("es-AR",{maximumFractionDigits:max})}
 function fmtExact(value,decimals=18){let exact=ethers.formatUnits(value,decimals);if(exact.includes("."))exact=exact.replace(/0+$/,"").replace(/\.$/,"");return exact}
 function log(message){const el=$("activity");el.textContent=new Date().toLocaleTimeString("es-AR")+" · "+message+"\n"+el.textContent}
-function setText(id,value){$(id).textContent=value}
+function setText(id,value){const el=$(id);if(el)el.textContent=value}
+function setDisabled(id,value){const el=$(id);if(el)el.disabled=!!value}
 function short(addr){return addr?addr.slice(0,6)+"…"+addr.slice(-4):"—"}
 function timeString(seconds){if(seconds<=0)return "00:00:00";const d=Math.floor(seconds/86400),h=Math.floor(seconds%86400/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return d?d+"d "+h+"h "+m+"m":String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
 function notice(id,msg,kind="warn"){const el=$(id);el.textContent=msg;el.className="notice "+kind}
@@ -691,7 +692,7 @@ function initGlobe(){
     const r=Math.min(canvas.clientWidth,canvas.clientHeight)*.43*globeState.zoom;
     globeState.yaw-=dx/Math.max(70,r);
     globeState.pitch=Math.max(-1.35,Math.min(1.35,globeState.pitch+dy/Math.max(70,r)));
-    drawGlobe();
+    scheduleGlobeDraw();
    }
   });
   const stop=e=>{
@@ -715,7 +716,7 @@ function initGlobe(){
 }
 function resizeGlobe(){
  const c=globeState.canvas;if(!c)return;
- const rect=c.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+ const rect=c.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,1.35);
  if(!rect.width||!rect.height)return;
  globeState.width=rect.width;globeState.height=rect.height;
  c.width=Math.round(rect.width*dpr);c.height=Math.round(rect.height*dpr);
@@ -727,6 +728,7 @@ function projectGlobe(p){
  const r=Math.min(globeState.width,globeState.height)*.445*globeState.zoom;
  return {x:globeState.width/2+x*r,y:globeState.height/2-y*r,depth,r};
 }
+function scheduleGlobeDraw(){if(globeState.raf)return;globeState.raf=requestAnimationFrame(()=>{globeState.raf=0;drawGlobe()})}
 function drawGlobe(){
  const {ctx,width,height,points}=globeState;if(!ctx||!width||!height)return;
  ctx.clearRect(0,0,width,height);
@@ -765,7 +767,8 @@ function drawGlobe(){
   }
   faceVertices.push(verts);
  }
- for(const p of points){
+ const stride=globeState.drag?2:1;
+ for(let pointIndex=0;pointIndex<points.length;pointIndex+=stride){const p=points[pointIndex];
   const v=faceVertices[p.face],i=p.row*(across+1)+p.col;
   const depth=(v[i].depth+v[i+1].depth+v[i+across+2].depth+v[i+across+1].depth)/4;
   if(depth>0)dots.push({...p,depth});
