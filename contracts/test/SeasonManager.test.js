@@ -24,12 +24,12 @@ describe("SeasonManager and SeasonToken", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
-  it("creates a unique token and fixes a 14-day season after a 3-day presale", async function () {
+  it("creates a unique token and fixes a 15-day season after a 3-day presale", async function () {
     const { manager, token, start } = await deployFixture();
     const season = await manager.seasons(1);
     expect(season.token).to.equal(await token.getAddress());
     expect(season.startTime).to.equal(BigInt(start));
-    expect(season.endTime - season.startTime).to.equal(14n * 24n * 60n * 60n);
+    expect(season.endTime - season.startTime).to.equal(15n * 24n * 60n * 60n);
     expect(await manager.seasonState(1)).to.equal(1);
     expect(await manager.seasonCount()).to.equal(1);
   });
@@ -68,7 +68,7 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.nextSeasonForSale()).to.equal(0);
   });
 
-  it("moves through scheduled, presale, protected production, combat and ended phases", async function () {
+  it("moves through scheduled, presale, preparation, conflict, total war and ended phases", async function () {
     const { manager, start } = await deployFixture();
     expect(await manager.seasonState(1)).to.equal(1);
     await moveTo(start - 3 * 24 * 60 * 60);
@@ -78,11 +78,17 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.seasonState(1)).to.equal(3);
     expect(await manager.isSeasonActive(1)).to.equal(true);
     expect(await manager.isCombatActive(1)).to.equal(false);
-    await moveTo(start + 7 * 24 * 60 * 60);
+    expect(await manager.isClaimActive(1)).to.equal(true);
+    await moveTo(start + 5 * 24 * 60 * 60);
     expect(await manager.seasonState(1)).to.equal(4);
     expect(await manager.isCombatActive(1)).to.equal(true);
-    await moveTo(start + 14 * 24 * 60 * 60);
+    expect(await manager.isClaimActive(1)).to.equal(true);
+    await moveTo(start + 10 * 24 * 60 * 60);
     expect(await manager.seasonState(1)).to.equal(5);
+    expect(await manager.isCombatActive(1)).to.equal(true);
+    expect(await manager.isClaimActive(1)).to.equal(false);
+    await moveTo(start + 15 * 24 * 60 * 60);
+    expect(await manager.seasonState(1)).to.equal(6);
     expect(await manager.isSeasonActive(1)).to.equal(false);
   });
 
