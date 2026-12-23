@@ -126,7 +126,7 @@ async function main() {
     await attackBoostEngine.getAddress(),
     seasonId
   ]);
-  await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
+  await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, false)).wait();
   await (await production.setCombatEngine(await combat.getAddress())).wait();
   await (await forceAllocation.setCombatEngine(await combat.getAddress())).wait();
   await (await avatarShop.setCombatEngine(await combat.getAddress())).wait();
