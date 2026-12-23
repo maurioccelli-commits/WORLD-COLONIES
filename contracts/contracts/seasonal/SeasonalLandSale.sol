@@ -9,6 +9,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 interface ISaleSeasonRouter {
     function nextSeasonForSale() external view returns (uint256);
+    function isGamePaused() external view returns (bool);
 }
 
 interface IPrizeVaultRecorder {
@@ -49,6 +50,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     error SaleNotStarted();
     error SoldOut();
     error InvalidPrizeSeason();
+    error GamePaused();
 
     event SaleStarted(uint256 indexed landPrice);
     event LandPurchased(
@@ -110,6 +112,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     /// @notice Buys the next available parcel and routes the prize share to the current/next season.
     function buyLand() external nonReentrant whenNotPaused returns (uint256 landId) {
         if (!saleStarted) revert SaleNotStarted();
+        if (seasonManager.isGamePaused()) revert GamePaused();
 
         uint256 prizeSeasonId = seasonManager.nextSeasonForSale();
         if (prizeSeasonId == 0 || !IPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) {
