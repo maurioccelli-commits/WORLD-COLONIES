@@ -9,7 +9,7 @@ Juego Web3 competitivo por temporadas para World Chain. Cada temporada tiene par
 - Cada temporada tiene un máximo inicial de 18.000 parcelas: 16.500 para venta y 1.500 reservadas para recompensas.
 - Cada parcela comienza en nivel 1 y produce 1, 2, 4, 8 o 16 tokens/hora según su nivel. Las mejoras cuestan 10, 20, 40 y 80 tokens y queman el pago.
 - Cada avatar comprado con WLD concede un ataque individual. No hay límite de compra; la primera ofensiva inicia una ventana de seis horas y los avatares no utilizados expiran al vencer.
-- El combate es determinista e inmediato. Ataque y defensa usan la misma escala de fuerza según el nivel objetivo: 10/20/40/80/160 tokens para 100% base. Los ataques no queman tokens; la reserva ofensiva queda bloqueada durante seis horas y puede respaldar ataques sucesivos.
+- El combate es determinista e inmediato. Ataque y defensa usan la misma escala de fuerza según el nivel objetivo: 10/20/40/80/160 tokens para 100% base. Los ataques no queman tokens; cada avatar compromete una cantidad distinta de la reserva ofensiva y esa cantidad queda bloqueada, sin reutilizarse, hasta vencer la ventana de seis horas.
 - Los tokens elegibles proceden de producción propia y botines válidos. Comprar tokens en el mercado o recibir transferencias normales no genera elegibilidad.
 - Bloquear tokens para ataque o defensa no consume tokens ni reduce el ranking. Los tokens comprados y elegibles tienen la misma fuerza.
 - El botín máximo es 50% de la producción pendiente y se calcula según la diferencia entre fuerza atacante y defensiva. Los empates favorecen al defensor.
