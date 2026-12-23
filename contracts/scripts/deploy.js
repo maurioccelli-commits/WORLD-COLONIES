@@ -139,7 +139,7 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await forceAllocation.getAddress(), false, true)).wait();
 
-  const avatarShop = await deployContract("AvatarShop", [deployer.address, wld]);
+  const avatarShop = await deployContract("AvatarShop", [deployer.address, wld, await manager.getAddress()]);
   const avatarPriceRaw = process.env.AVATAR_PRICE_WLD;
   const avatarRevenueRecipient = process.env.AVATAR_REVENUE_RECIPIENT || "";
   if (avatarPriceRaw) {
