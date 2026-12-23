@@ -243,3 +243,8 @@ La implementación debe superar CI tras los últimos cambios, revisión de segur
 ## Pausa global de emergencia
 
 SeasonManager expone un reloj virtual único. El administrador puede detenerlo y reanudarlo con motivo obligatorio y eventos auditables. Todos los temporizadores del juego usan ese reloj: preventa, fases de temporada, producción, reclamos, ventanas de avatares, reservas ofensivas/defensivas, escudos, cooldowns y potenciadores. Mientras la pausa está activa, las acciones de juego y transferencias del token de temporada se rechazan. Al reanudar, el reloj continúa desde el instante congelado. Los reclamos de premios WLD y su vencimiento de 30 días usan tiempo real y no se congelan. Si la temporada ya terminó, las operaciones exclusivas de cierre (liquidación final, ranking, fijación de premios y verificación de cierre) pueden ejecutarse durante la pausa para no privar a los ganadores de su plazo real de reclamo. Las operaciones de juego siguen bloqueadas.
+
+## Eventos futuros (infraestructura oculta)
+
+Cada temporada despliega un `SeasonEventRegistry`, desactivado por defecto y sin eventos creados al lanzamiento. El registro puede almacenar fechas dentro de la temporada, límite de participantes, metadatos de bonificación/recompensa y registro de participantes. No aplica bonificaciones, no emite tokens, no entrega premios y no modifica producción, combate, inventario, ranking, pozo ni duración de temporada. No se muestra ninguna sección de eventos en el cliente inicial. Cualquier efecto jugable futuro requiere una especificación y aprobación separadas, y nunca puede alterar retroactivamente resultados ni exceder los límites de temporada.
+
