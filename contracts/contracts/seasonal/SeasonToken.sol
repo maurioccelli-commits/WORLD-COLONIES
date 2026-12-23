@@ -150,6 +150,40 @@ contract SeasonToken is ERC20 {
         emit EligibleMint(account, amount);
     }
 
+    /// @notice Locks fungible force tokens without changing balances or ranking eligibility.
+    /// @dev Non-eligible balance is locked first, then eligible balance; both remain ranking-neutral.
+    function lockBalance(address account, uint256 amount) external {
+        if (!forceControllers[msg.sender]) revert OnlyForceController();
+        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (account == address(0) || amount == 0) revert InvalidAmount();
+
+        uint256 eligible = eligibleBalanceOf[account];
+        uint256 nonEligibleAvailable = balanceOf(account) - eligible - lockedNonEligibleOf[account];
+        uint256 eligibleAvailable = eligible - lockedEligibleOf[account];
+        if (amount > nonEligibleAvailable + eligibleAvailable) revert InsufficientUnlockedEligibleBalance();
+
+        uint256 nonEligibleLocked = amount < nonEligibleAvailable ? amount : nonEligibleAvailable;
+        uint256 eligibleLocked = amount - nonEligibleLocked;
+        lockedNonEligibleOf[account] += nonEligibleLocked;
+        lockedEligibleOf[account] += eligibleLocked;
+        emit ForceTokensLocked(account, amount, nonEligibleLocked, eligibleLocked);
+    }
+
+    /// @notice Releases force-token locks without changing balances or ranking scores.
+    function unlockBalance(address account, uint256 amount) external {
+        if (!forceControllers[msg.sender]) revert OnlyForceController();
+        if (account == address(0) || amount == 0) revert InvalidAmount();
+        uint256 lockedNonEligible = lockedNonEligibleOf[account];
+        uint256 lockedTotal = lockedNonEligible + lockedEligibleOf[account];
+        if (amount > lockedTotal) revert InsufficientEligibleBalance();
+
+        uint256 nonEligibleReleased = amount < lockedNonEligible ? amount : lockedNonEligible;
+        lockedNonEligibleOf[account] -= nonEligibleReleased;
+        uint256 eligibleReleased = amount - nonEligibleReleased;
+        if (eligibleReleased != 0) lockedEligibleOf[account] -= eligibleReleased;
+        emit ForceTokensUnlocked(account, amount, nonEligibleReleased, eligibleReleased);
+    }
+
     /// @notice Returns the last eligible balance checkpoint strictly before timestamp_.
     function eligibleBalanceAtTime(address account, uint256 timestamp_)
         external
