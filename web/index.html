@@ -606,8 +606,8 @@ function drawGlobe(){
   const v=faceVertices[p.face],i=p.row*(across+1)+p.col;
   const a=v[i],b=v[i+1],c=v[i+across+2],d=v[i+across+1];
   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
-  ctx.globalAlpha=.72+p.depth*.27;ctx.strokeStyle=isSelected?"#ffffff":color;
-  ctx.lineWidth=isSelected?2.2:Math.max(.65,.9*scale);ctx.stroke();
+  ctx.globalAlpha=.9;ctx.strokeStyle="#05080b";
+  ctx.lineWidth=isSelected?2.4:Math.max(.7,1.05*scale);ctx.stroke();
   if(isSelected){ctx.globalAlpha=.13;ctx.fillStyle="#ffffff";ctx.fill()}
  }
  ctx.restore();ctx.globalAlpha=1;
