@@ -100,6 +100,21 @@ describe("ProductionEngine — five land levels", function () {
     }
   });
 
+  it("restarts the one-hour claim interval when an upgrade settles production to the owner", async function () {
+    const { playerA, engine, start } = await fixture();
+    await moveTo(start + 10 * 3600);
+    await engine.connect(playerA).upgradeLand(1);
+    const settledAt = await engine.lastPlayerClaimAt(1);
+    expect(settledAt).to.be.greaterThan(0);
+
+    await moveTo(Number(settledAt) + 30 * 60);
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "ClaimTooSoon");
+
+    await moveTo(Number(settledAt) + 3600 + 1);
+    await engine.connect(playerA).claimProduction([1]);
+  });
+
   it("applies miner production bonuses and the 25% specialization upgrade surcharge", async function () {
     const { playerA, engine, token, start } = await fixture();
     await moveTo(start + 13 * 3600);
