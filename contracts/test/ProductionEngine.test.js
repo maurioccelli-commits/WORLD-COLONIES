@@ -126,10 +126,9 @@ describe("ProductionEngine — five land levels", function () {
     expect(pending[1]).to.equal(ethers.parseEther("360"));
     await expect(engine.connect(playerA).claimProduction([1]))
       .to.be.revertedWithCustomError(engine, "SeasonNotActive");
-    const settled = await engine.settleForCombat.staticCall(1);
-    expect(settled[0]).to.equal(playerA.address);
-    expect(settled[1]).to.equal(ethers.parseEther("360"));
-    await engine.settleForCombat(1);
+    await engine.finalizeProduction([1]);
+    expect(await engine.finalizedLandCount()).to.equal(1);
+    expect(await engine.allProductionFinalized()).to.equal(true);
     expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseEther("360"));
     expect(await engine.pendingProduction(1)).to.deep.equal([0n, 0n]);
   });
