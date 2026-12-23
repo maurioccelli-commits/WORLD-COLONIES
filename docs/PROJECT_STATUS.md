@@ -42,7 +42,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] GitHub Actions: 36 archivos Solidity compilados, 41 pruebas unitarias aprobadas y validación sintáctica del cliente web y scripts de despliegue aprobada (run 51148843090).
 - [x] Primera versión de ProductionEngine: acumulación horaria, propiedad soulbound, lotes de hasta 50 parcelas y liquidación limitada al cierre.
 - [x] CombatEngine determinista integrado: consulta `avatarCountOf`, permite atacar sin parcelas, distribuye fuerza por avatares/parcelas, aplica la fórmula de botín y liquida la elegibilidad atómicamente. Sin RNG ni callbacks.
-- [x] Primera versión de RankingEngine: heap indexado O(log N), máximo 18.000 wallets y extracción top-N después del cierre.
+- [x] Primera versión de RankingEngine: heap indexado O(log N), sin máximo artificial de wallets y extracción top-N después del cierre.
 - [x] Primera versión de PrizeVault: depósitos WLD por temporada, ranking configurado antes del inicio, importes fijados tras cierre y reclamos únicos sin retiro administrativo.
 - [x] Conectar SeasonalLandSale con PrizeVault para registrar el 70% de cada compra en la temporada configurada.
 - [ ] Definir financiación de premios de temporadas posteriores y aprobar calendario definitivo de premios/desempates.
@@ -116,12 +116,12 @@ La tasa usada por las pruebas es únicamente un valor técnico de fixture; no es
 
 - [x] Conectar SeasonToken con un observador de ranking configurado antes de la temporada.
 - [x] Mantener puntuaciones mediante heap máximo indexado y actualizaciones O(log N).
-- [x] Limitar el registro a 18.000 wallets elegibles.
+- [x] Eliminar el límite artificial de 18.000 wallets; el número de participantes no se deduce del inventario de parcelas.
 - [x] Ignorar cambios posteriores al timestamp de cierre.
 - [x] Finalizar hasta 20 posiciones sin recorrer todas las wallets.
 - [x] Añadir pruebas de actualización, transferencias entrantes/salientes y finalización.
 - [x] Ejecutar y verificar pruebas en GitHub Actions (suite completa verde).
-- [ ] Fuzzing del heap, estrés con 18.000 wallets y medición de gas.
+- [ ] Fuzzing del heap, estrés con 18.000+ wallets y medición de gas.
 - [ ] Aprobar regla de desempate y número final de puestos.
 - [x] Integrar RankingEngine con PrizeVault.
 - [ ] Ejecutar fuzzing del heap, estrés con 18.000 wallets y medición de gas.
