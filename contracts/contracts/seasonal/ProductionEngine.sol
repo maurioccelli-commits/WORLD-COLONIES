@@ -31,6 +31,13 @@ contract ProductionEngine is ReentrancyGuard {
     uint256 public constant MAX_LANDS_PER_CLAIM = 50;
     uint8 public constant MAX_LEVEL = 5;
     uint256 public constant UPGRADE_COST_HOURS = 10;
+    uint256 public constant SPECIALIZATION_COST_BPS = 12_500;
+
+    enum Specialization {
+        None,
+        Miner,
+        Defensive
+    }
 
     IProductionLand public immutable landNFT;
     IProductionSeasonManager public immutable seasonManager;
@@ -40,6 +47,7 @@ contract ProductionEngine is ReentrancyGuard {
 
     // Level defaults to 1 for every parcel. Fractional token-seconds carry across claims/upgrades.
     mapping(uint256 => uint8) private _levelOf;
+    mapping(uint256 => Specialization) public specializationOf;
     mapping(uint256 => uint64) public lastClaimedAt;
     mapping(uint256 => uint256) public fractionalRemainder;
     mapping(uint256 => bool) public finalizedAtSeasonEnd;
@@ -57,7 +65,10 @@ contract ProductionEngine is ReentrancyGuard {
     error WrongSeasonLand();
     error SeasonNotEnded();
     error AlreadyFinalized();
+    error InvalidSpecialization();
+    error SpecializationLocked();
 
+    event LandSpecializationSelected(address indexed owner, uint256 indexed landId, Specialization specialization);
     event LandUpgraded(
         address indexed owner,
         uint256 indexed landId,
@@ -119,22 +130,41 @@ contract ProductionEngine is ReentrancyGuard {
     /// @notice Upgrades one parcel, settling old-rate production before burning its cost.
     /// @dev Cost is 10 hours of the current level's production; burn and level change are atomic.
     function upgradeLand(uint256 landId) external nonReentrant returns (uint8 newLevel) {
+        return _upgradeLand(landId, specializationOf[landId]);
+    }
+
+    /// @notice Selects Miner, Defensive or None on the first upgrade from level 1 to 2.
+    function chooseSpecializationAndUpgrade(uint256 landId, Specialization selected)
+        external
+        nonReentrant
+        returns (uint8 newLevel)
+    {
+        if (selected > Specialization.Defensive) revert InvalidSpecialization();
+        if (_level(landId) != 1) revert SpecializationLocked();
+        return _upgradeLand(landId, selected);
+    }
+
+    function _upgradeLand(uint256 landId, Specialization selected) internal returns (uint8 newLevel) {
         if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
         _requireSeasonLand(landId);
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
 
         uint8 currentLevel = _level(landId);
         if (currentLevel >= MAX_LEVEL) revert MaximumLevelReached();
+        if (currentLevel > 1 && selected != specializationOf[landId]) revert SpecializationLocked();
 
+        // Settle the old production rate before selecting or applying the new level.
         (,, uint256 settledAmount) = _settleLand(landId);
-        if (settledAmount != 0) {
-            seasonToken.mintEligibleForProduction(msg.sender, settledAmount);
-        }
+        if (settledAmount != 0) seasonToken.mintEligibleForProduction(msg.sender, settledAmount);
 
-        uint256 currentRate = tokensPerLandPerHour * (uint256(1) << (currentLevel - 1));
-        uint256 cost = currentRate * UPGRADE_COST_HOURS;
+        uint256 cost = _productionRate(landId) * UPGRADE_COST_HOURS;
+        if (selected != Specialization.None) cost = Math.mulDiv(cost, SPECIALIZATION_COST_BPS, 10_000);
         seasonToken.burnForUpgrade(msg.sender, cost);
 
+        if (currentLevel == 1) {
+            specializationOf[landId] = selected;
+            emit LandSpecializationSelected(msg.sender, landId, selected);
+        }
         newLevel = currentLevel + 1;
         _levelOf[landId] = newLevel;
         emit LandUpgraded(msg.sender, landId, currentLevel, newLevel, cost, settledAmount);
@@ -204,7 +234,7 @@ contract ProductionEngine is ReentrancyGuard {
 
         elapsedSeconds = cutoff - from;
         completeHours = elapsedSeconds / SECONDS_PER_HOUR;
-        uint256 rate = tokensPerLandPerHour * (uint256(1) << (_level(landId) - 1));
+        uint256 rate = _productionRate(landId);
         uint256 numerator = elapsedSeconds * rate + fractionalRemainder[landId];
         amount = numerator / SECONDS_PER_HOUR;
         fractionalRemainder[landId] = numerator % SECONDS_PER_HOUR;
@@ -231,7 +261,7 @@ contract ProductionEngine is ReentrancyGuard {
         if (cutoff > from) {
             uint256 elapsedSeconds = cutoff - from;
             completeHours = elapsedSeconds / SECONDS_PER_HOUR;
-            uint256 rate = tokensPerLandPerHour * (uint256(1) << (_level(landId) - 1));
+            uint256 rate = _productionRate(landId);
             amount = (elapsedSeconds * rate + fractionalRemainder[landId]) / SECONDS_PER_HOUR;
         }
     }
@@ -245,7 +275,26 @@ contract ProductionEngine is ReentrancyGuard {
     function productionRateOf(uint256 landId) external view returns (uint256) {
         landNFT.ownerOf(landId);
         _requireSeasonLand(landId);
-        return tokensPerLandPerHour * (uint256(1) << (_level(landId) - 1));
+        return _productionRate(landId);
+    }
+
+    function defenseBonusBpsOf(uint256 landId) external view returns (uint256) {
+        landNFT.ownerOf(landId);
+        _requireSeasonLand(landId);
+        return specializationOf[landId] == Specialization.Defensive ? _specializationBonusBps(_level(landId)) : 0;
+    }
+
+    function _productionRate(uint256 landId) internal view returns (uint256) {
+        uint256 baseRate = tokensPerLandPerHour * (uint256(1) << (_level(landId) - 1));
+        if (specializationOf[landId] == Specialization.Miner) {
+            return Math.mulDiv(baseRate, 10_000 + _specializationBonusBps(_level(landId)), 10_000);
+        }
+        return baseRate;
+    }
+
+    function _specializationBonusBps(uint8 level) internal pure returns (uint256) {
+        if (level == 1) return 0;
+        return uint256(level - 1) * 250;
     }
 
     function upgradeCostOf(uint256 landId) external view returns (uint256) {
@@ -253,6 +302,10 @@ contract ProductionEngine is ReentrancyGuard {
         _requireSeasonLand(landId);
         uint8 currentLevel = _level(landId);
         if (currentLevel >= MAX_LEVEL) return 0;
-        return tokensPerLandPerHour * (uint256(1) << (currentLevel - 1)) * UPGRADE_COST_HOURS;
+        uint256 cost = _productionRate(landId) * UPGRADE_COST_HOURS;
+        if (specializationOf[landId] != Specialization.None) {
+            cost = Math.mulDiv(cost, SPECIALIZATION_COST_BPS, 10_000);
+        }
+        return cost;
     }
 }
