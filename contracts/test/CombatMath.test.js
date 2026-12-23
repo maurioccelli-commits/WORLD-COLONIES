@@ -9,12 +9,12 @@ describe("CombatMath", function () {
 
   it("matches the approved 100% attack reference table", async function () {
     const math = await deployHarness();
-    const production = 1000n;
+    const production = ethers.parseUnits("1000", 18);
     const cases = [
-      [0n, 500n],
-      [25n, 375n],
-      [50n, 250n],
-      [75n, 125n],
+      [0n, ethers.parseUnits("500", 18)],
+      [25n, ethers.parseUnits("375", 18)],
+      [50n, ethers.parseUnits("250", 18)],
+      [75n, ethers.parseUnits("125", 18)],
       [100n, 0n],
     ];
 
@@ -25,18 +25,18 @@ describe("CombatMath", function () {
 
   it("calculates very narrow wins proportionally, not as a fixed reward", async function () {
     const math = await deployHarness();
-    const production = 1000n;
+    const production = ethers.parseUnits("1000", 18);
 
-    expect(await math.calculateLoot(production, 1000n, 999n)).to.equal(0n);
-    expect(await math.calculateLoot(production, 1000n, 990n)).to.equal(5n);
-    expect(await math.calculateLoot(production, 1000n, 980n)).to.equal(10n);
+    expect(await math.calculateLoot(production, 1000n, 999n)).to.equal(ethers.parseUnits("0.5", 18));
+    expect(await math.calculateLoot(production, 1000n, 990n)).to.equal(ethers.parseUnits("5", 18));
+    expect(await math.calculateLoot(production, 1000n, 980n)).to.equal(ethers.parseUnits("10", 18));
   });
 
   it("returns zero on a tie or when defense is greater", async function () {
     const math = await deployHarness();
 
-    expect(await math.calculateLoot(1000n, 100n, 100n)).to.equal(0n);
-    expect(await math.calculateLoot(1000n, 99n, 100n)).to.equal(0n);
+    expect(await math.calculateLoot(ethers.parseUnits("1000", 18), 100n, 100n)).to.equal(0n);
+    expect(await math.calculateLoot(ethers.parseUnits("1000", 18), 99n, 100n)).to.equal(0n);
   });
 
   it("returns zero when no production is available", async function () {
@@ -48,10 +48,11 @@ describe("CombatMath", function () {
   it("rounds down to the smallest token unit and never rounds up", async function () {
     const math = await deployHarness();
 
-    // P=1, FA=3, FD=0 => floor(1 * 50% * 3/3) = 0.
-    expect(await math.calculateLoot(1n, 3n, 0n)).to.equal(0n);
-    // P=5, FA=3, FD=1 => floor(5 * 50% * 2/3) = 1.
-    expect(await math.calculateLoot(5n, 3n, 1n)).to.equal(1n);
+    // Values are in 18-decimal token base units; only the final smallest unit is discarded.
+    const oneToken = ethers.parseUnits("1", 18);
+    const fiveTokens = ethers.parseUnits("5", 18);
+    expect(await math.calculateLoot(oneToken, 3n, 0n)).to.equal(oneToken / 2n);
+    expect(await math.calculateLoot(fiveTokens, 3n, 1n)).to.equal(ethers.parseUnits("1.666666666666666666", 18));
   });
 
   it("uses full-precision multiplication for large balances", async function () {
