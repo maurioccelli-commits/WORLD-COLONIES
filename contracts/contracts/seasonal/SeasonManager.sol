@@ -148,7 +148,7 @@ contract SeasonManager is Ownable {
     function setSeasonRankingEngine(uint256 seasonId, address rankingEngine) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (gameTimestamp() >= season.startTime) revert ConfigurationLocked();
         if (rankingEngine == address(0)) revert ZeroAddress();
         if (SeasonToken(season.token).rankingEngine() != address(0)) revert RankingEngineAlreadyConfigured();
         SeasonToken(season.token).setRankingEngine(rankingEngine);
