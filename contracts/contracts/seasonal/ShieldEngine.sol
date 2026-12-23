@@ -94,7 +94,6 @@ contract ShieldEngine is Ownable, ReentrancyGuard {
             revert ShieldCooldown();
         }
 
-        uint64 nowGame = seasonManager.gameTimestamp();
         uint64 cutoff = nowGame > ROLLING_WINDOW ? uint64(nowGame - ROLLING_WINDOW) : 0;
         uint64[2] storage times = _activationTimes[landId];
         uint8 recent;
@@ -115,7 +114,7 @@ contract ShieldEngine is Ownable, ReentrancyGuard {
             times[1] = nowGame;
         } else {
             times[0] = times[1];
-            times[1] = uint64(block.timestamp);
+            times[1] = nowGame;
         }
 
         uint64 endsAt = uint64(nowGame + SHIELD_DURATION);
