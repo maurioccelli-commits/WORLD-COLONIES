@@ -1,22 +1,19 @@
 const { ethers } = require("hardhat");
 
-const PROPOSED_TOP20_BPS = [
-  2500, 1500, 1000, 800, 700, 600, 500, 400, 300, 200,
-  150, 150, 150, 150, 150, 150, 150, 150, 150, 150
-];
-
 function parsePrizeSchedule() {
   const raw = process.env.PRIZE_SCHEDULE_BPS;
-  const values = raw ? raw.split(",").map(value => Number(value.trim())) : PROPOSED_TOP20_BPS;
-  if (values.length === 0 || values.length > 20 || values.some(v => !Number.isInteger(v) || v <= 0)) {
-    throw new Error("PRIZE_SCHEDULE_BPS must contain 1..20 positive integers.");
+  if (!raw) {
+    throw new Error("PRIZE_SCHEDULE_BPS is required: provide the approved 30-position schedule; no default prize table is assumed.");
+  }
+  const values = raw.split(",").map(value => Number(value.trim()));
+  if (values.length !== 30 || values.some(v => !Number.isInteger(v) || v <= 0)) {
+    throw new Error("PRIZE_SCHEDULE_BPS must contain exactly 30 positive integer basis-point shares.");
   }
   if (values.reduce((sum, value) => sum + value, 0) > 10000) {
-    throw new Error("Prize shares cannot exceed 10000 basis points.");
+    throw new Error("The prize schedule cannot allocate more than 10000 basis points.");
   }
   return values;
 }
-
 async function deploy(name, args) {
   const Factory = await ethers.getContractFactory(name);
   const contract = await Factory.deploy(...args);
@@ -59,9 +56,9 @@ async function main() {
   const tokenName = process.env.SEASON_TOKEN_NAME || ("WORLD COLONIES Season " + seasonId);
   const tokenSymbol = process.env.SEASON_TOKEN_SYMBOL || ("WC-S" + seasonId);
   const schedule = parsePrizeSchedule();
-  const maxWinners = Number(process.env.MAX_WINNERS || schedule.length);
-  if (!Number.isInteger(maxWinners) || maxWinners < 1 || maxWinners > schedule.length) {
-    throw new Error("MAX_WINNERS must be between 1 and the prize schedule length.");
+  const maxWinners = Number(process.env.MAX_WINNERS || 30);
+  if (!Number.isInteger(maxWinners) || maxWinners < 1 || maxWinners !== 30 || schedule.length !== 30) {
+    throw new Error("MAX_WINNERS must be 30 and the prize schedule must contain exactly 30 positions.");
   }
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
 
