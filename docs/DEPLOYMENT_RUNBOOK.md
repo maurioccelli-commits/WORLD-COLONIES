@@ -2,9 +2,9 @@
 
 ## Estado
 
-Este procedimiento despliega únicamente el núcleo estacional en **World Chain Sepolia (chain ID 4801)**. No despliega combate porque todavía no se ha verificado un proveedor criptográfico de aleatoriedad compatible con World Chain. No activa automáticamente la venta. Mainnet está bloqueado en el script.
+Este procedimiento prepara el despliegue del núcleo estacional en **World Chain Sepolia (chain ID 4801)**, incluidos el ranking de 30 puestos, PrizeVault, avatares soulbound y CombatEngine determinista. El combate económico no usa RNG. El script no inicia automáticamente las ventas. Mainnet permanece bloqueado por auditoría y parámetros económicos pendientes.
 
-Ningún despliegue debe ejecutarse con WLD real hasta completar pruebas, parámetros económicos, proveedor de aleatoriedad, revisión independiente y auditoría.
+Ningún despliegue debe ejecutarse con WLD real hasta completar pruebas, parámetros económicos, reglas de premios de 30 puestos y empates implementadas exactamente, revisión independiente y auditoría.
 
 ## Requisitos
 
@@ -36,11 +36,12 @@ CREATOR_TREASURY_ADDRESS=0x...
 LAND_PRICE_WLD=10
 TOKENS_PER_LAND_PER_HOUR=10
 SEASON_START_DELAY_SECONDS=86400
-MAX_WINNERS=20
-# Opcional: PRIZE_SCHEDULE_BPS=2500,1500,1000,800,700,600,500,400,300,200,150,150,150,150,150,150,150,150,150,150
+MAX_WINNERS=30
+# Obligatorio: exactamente 30 porcentajes enteros en puntos básicos, según la tabla aprobada.
+PRIZE_SCHEDULE_BPS=<30 valores separados por comas>
 ```
 
-Los valores 10 WLD por parcela, 10 tokens por parcela/hora y la tabla de premios de ejemplo son parámetros de prueba/propuesta, no decisiones económicas finales. La tasa de producción se convierte a 18 decimales. Si no se especifica `WLD_TOKEN_ADDRESS`, el script despliega MockWLD y entrega 1.000.000 mWLD de prueba al deployer.
+Los valores 10 WLD por parcela y 10 tokens por parcela/hora son parámetros de prueba/propuesta, no decisiones económicas finales. No existe tabla predeterminada: el script exige la tabla aprobada de 30 puestos y se detiene si falta o no contiene exactamente 30 valores. La tasa de producción se convierte a 18 decimales. Si no se especifica `WLD_TOKEN_ADDRESS`, el script despliega MockWLD y entrega 1.000.000 mWLD de prueba al deployer.
 
 ## Ejecución
 
@@ -56,11 +57,13 @@ El script:
 2. Despliega MockWLD si no se proporcionó un token de prueba.
 3. Crea SeasonManager y una temporada futura de 15 días.
 4. Despliega y conecta RankingEngine antes del inicio.
-5. Despliega PrizeVault, fija ranking y calendario de premios.
-6. Despliega el NFT soulbound y la venta primaria.
+5. Despliega PrizeVault, fija ranking y calendario de 30 posiciones.
+6. Despliega el NFT soulbound de parcelas y la venta primaria.
 7. Autoriza la venta para registrar el 70% de cada compra en el pozo configurado.
-8. Despliega ProductionEngine y autoriza su emisión.
-9. Deja la venta sin iniciar y no despliega CombatEngine.
+8. Despliega los avatares soulbound y su venta, con reparto 70/20/10.
+9. Despliega ProductionEngine y autoriza su emisión.
+10. Despliega CombatEngine determinista y lo registra en SeasonManager.
+11. Deja ambas ventas sin iniciar.
 
 El script imprime todas las direcciones y parámetros utilizados. Guardar el resultado de forma segura en el registro de despliegue del proyecto.
 
@@ -70,18 +73,16 @@ Antes de iniciar la venta:
 
 - Verificar el código fuente de cada contrato en el explorador.
 - Confirmar que el WLD usado es MockWLD de Sepolia y no un token desconocido.
-- Confirmar las tesorerías, precio, tasa de producción, fecha de inicio, cantidad de ganadores y tabla de premios.
-- Probar compra, reparto 70/20/10, acuñación soulbound, producción, transferencias y elegibilidad.
+- Confirmar las tesorerías, precio, tasa de producción, fecha de inicio, los 30 puestos y la tabla proporcional exacta aprobada.
+- Probar compra de parcela y avatar, reparto 70/20/10, acuñación soulbound, producción, transferencias, elegibilidad, fuerza y liquidación determinista de combate.
 - Revisar que el ranking refleje los saldos elegibles y que transferencias entrantes no acrediten puntos.
 - No activar la venta mientras falten comprobaciones.
 
 La activación requiere llamar a `SeasonalLandSale.startSale()` desde la cuenta owner. No se ejecuta automáticamente para evitar ventas accidentales.
 
-## Combate y aleatoriedad
+## Combate determinista
 
-`MockRandomnessProvider` solo se utiliza en pruebas locales. No es seguro ni está autorizado para testnet pública o mainnet.
-
-Los listados oficiales de Chainlink VRF v2.5, Supra dVRF y Pyth Entropy consultados el 22-12-2026 no listan World Chain entre las redes con un servicio de aleatoriedad disponible. La disponibilidad de LINK o el soporte EVM genérico no demuestran que exista un coordinador/verificador desplegado en World Chain. Referencias: https://docs.chain.link/vrf/v2-5/supported-networks y https://docs.supra.com/dvrf/learn-supra-dvrf/networks y https://docs.pyth.network/entropy/chainlist. El CombatEngine no debe desplegarse ni habilitarse hasta verificar una fuente de aleatoriedad criptográfica, sus contratos oficiales y su disponibilidad en World Chain.
+El CombatEngine vigente compara fuerza ofensiva y defensiva y calcula el botín mediante la fórmula aprobada. No usa RNG, callbacks ni proveedor externo de aleatoriedad. Las pruebas de Sepolia deben verificar la propiedad soulbound de avatares, el divisor por cantidad de avatares/parcelas, los límites de ataques y la conservación exacta de tokens/elegibilidad.
 
 ## Mainnet
 
@@ -89,7 +90,7 @@ El script bloquea intencionalmente chain ID 480. No retirar ese bloqueo hasta qu
 
 - La implementación esté completa.
 - La aleatoriedad verificable esté disponible y probada.
-- Los parámetros económicos y reglas de desempate estén aprobados.
+- La tabla proporcional de 30 puestos y la regla de empates estén implementadas y verificadas.
 - La suite completa y pruebas de estrés/gas estén en verde.
 - Los contratos se desplieguen primero en Sepolia y se validen desde varias wallets.
 - Exista revisión independiente/auditoría y autorización explícita del propietario del proyecto.
@@ -116,8 +117,9 @@ PRIZE_VAULT_ADDRESS=0x...
 LAND_NFT_ADDRESS=0x...
 SEASON_START_DELAY_SECONDS=86400
 TOKENS_PER_LAND_PER_HOUR=10
-MAX_WINNERS=20
-# Opcional: SEASON_TOKEN_NAME, SEASON_TOKEN_SYMBOL, PRIZE_SCHEDULE_BPS
+MAX_WINNERS=30
+PRIZE_SCHEDULE_BPS=<30 valores separados por comas>
+# Opcional: SEASON_TOKEN_NAME, SEASON_TOKEN_SYMBOL
 ```
 
 Ejecutar:
@@ -128,4 +130,4 @@ npm run create:season
 
 El script exige que la wallet firmante sea owner tanto de SeasonManager como de PrizeVault. Crea el SeasonToken nuevo mediante SeasonManager, despliega RankingEngine y ProductionEngine, configura sus permisos y registra el calendario de premios en PrizeVault. Calcula el inicio para evitar solapamientos y programa la siguiente temporada después de la anterior.
 
-No despliega CombatEngine porque sigue faltando una fuente de aleatoriedad verificable en World Chain. Después de la ejecución, agregar las direcciones nuevas bajo `seasonContracts[seasonId]` en `web/config.js`. No cambiar las direcciones globales del manager, venta, NFT ni PrizeVault.
+No despliega CombatEngine en temporadas posteriores; la integración de combate para cada temporada debe configurarse y verificarse como tarea separada. Después de la ejecución, agregar las direcciones nuevas bajo `seasonContracts[seasonId]` en `web/config.js`. No cambiar las direcciones globales del manager, venta, NFT ni PrizeVault.
