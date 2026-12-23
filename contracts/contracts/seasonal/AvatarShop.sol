@@ -59,7 +59,7 @@ contract AvatarShop is Ownable, ReentrancyGuard {
     }
 
     function setRevenueRecipient(address recipient) external onlyOwner {
-        if (salesEnabled) revert ConfigurationLocked();
+        if (configurationLocked) revert ConfigurationLocked();
         if (recipient == address(0)) revert ZeroAddress();
         revenueRecipient = recipient;
         emit AvatarRevenueRecipientConfigured(recipient);
