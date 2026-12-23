@@ -167,6 +167,7 @@ async function main() {
     shieldEngine: await shieldEngine.getAddress(),
     attackBoostEngine: await attackBoostEngine.getAddress(),
     objectiveEngine: await objectiveEngine.getAddress(),
+    eventRegistry: await eventRegistry.getAddress(),
     avatarPriceWld: process.env.AVATAR_PRICE_WLD || null,
     avatarRevenueRecipient: avatarRevenueRecipient || null,
     avatarSalesStatus: avatarSalesConfigured ? "ENABLED" : "DISABLED: configure AVATAR_PRICE_WLD and AVATAR_REVENUE_RECIPIENT",
