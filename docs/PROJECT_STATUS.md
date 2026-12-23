@@ -6,7 +6,7 @@ El diseño vigente es un juego competitivo de temporadas, no el modelo anterior 
 
 Reglas ya acordadas:
 - Duración inicial de cada temporada: 15 días exactos (360 horas), con inicio y cierre inmutables on-chain.
-- Mundo limitado a 18.000 parcelas, compradas con WLD real y acuñadas como NFT soulbound no transferibles.
+- Mundo limitado a 18.000 parcelas, compradas con WLD real y acuñadas como NFT soulbound no transferibles. Los avatares de combate también son NFT soulbound: precio 2,50 WLD, sin límite por wallet, no transferibles ni reasignables.
 - Token ERC-20 independiente para cada temporada.
 - Producción fija por parcela y retiro por acumulación horaria.
 - Ataques a parcelas rivales para robar tokens acumulados.
@@ -49,7 +49,8 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [ ] Definir financiación de premios de temporadas posteriores y aprobar calendario definitivo de premios/desempates.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
 - [x] Aprobar fórmula de cálculo del botín y comparación directa de fuerza de ataque/defensa (documentada en SEASONAL_GAMEPLAY_SPEC.md).\n- [x] Añadir `CombatMath.forcePerUnit`: 1 token = 1% de fuerza, distribuida entre avatares atacantes o parcelas defensoras; conservar precisión de 18 decimales. Pruebas añadidas; CI pendiente.
-- [ ] Diseñar e implementar el contrato/registro on-chain de avatares de combate y su consulta por wallet. El diseño económico contempla compra de avatares por 2,50 WLD sin límite por jugador y permite atacar sin parcelas, pero el repositorio aún no define el NFT/registro, sus reglas de transferencia, su flujo de venta ni la consulta segura del recuento. No integrar fuerza ofensiva ni usar parcelas como sustituto.
+- [x] Aprobar el diseño funcional de avatares como NFT soulbound: no transferibles, no vendibles, no regalables, sin aprobaciones/operadores, burn ni reasignación administrativa; precio 2,50 WLD, compras ilimitadas por wallet y venta 70/20/10. Especificación en `docs/AVATAR_SYSTEM_SPEC.md`.
+- [ ] Implementar `CombatAvatarNFT` y `CombatAvatarSale`, con acuñación directa al comprador y consulta on-chain `avatarCountOf(wallet)`. No integrar fuerza ofensiva ni usar parcelas como sustituto hasta disponer de este recuento verificable.
 - [ ] Integrar la fuerza por avatar/parcela en CombatEngine, eliminar la normalización ofensiva por parcelas, permitir atacar sin poseer parcelas y conectar la fórmula aprobada de botín. Resolver precisión, redondeo, límite por objetivo y liquidación atómica.
 - [x] Verificar la suite unitaria inicial en CI.
 - [ ] Añadir fuzzing, invariantes, estrés con 18.000 wallets y medición de gas.
