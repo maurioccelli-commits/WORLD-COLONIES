@@ -102,12 +102,12 @@ El motor activo es determinista e inmediato; no solicita aleatoriedad ni espera 
 - Cada avatar comprado con WLD representa un ataque, se consume al utilizarlo y no existe límite de compra.
 - La primera ofensiva inicia una ventana móvil de seis horas. Los avatares no utilizados expiran al terminar esa ventana; los adquiridos durante ella comparten el mismo vencimiento.
 - No se exige que el atacante posea parcelas. Cada wallet puede atacar una misma parcela una vez por ventana; otros atacantes pueden hacerlo y cada combate se resuelve en orden on-chain.
-- La reserva ofensiva queda bloqueada durante seis horas desde el primer ataque. 500 tokens representan 100% de fuerza base; los ataques no consumen tokens.
+- La reserva ofensiva queda bloqueada durante seis horas desde el primer ataque. El atacante reserva hasta 500 tokens por ventana. Para cada ataque, la fuerza base utiliza la misma escala por nivel que la defensa: 10/20/40/80/160 tokens para 100% en niveles 1 a 5. La cantidad comprometida se libera tras el ataque y no se consume.
 - La defensa se bloquea por parcela durante seis horas y se calcula por nivel: 10/20/40/80/160 tokens para 100% de fuerza base en niveles 1 a 5.
 - Empate favorece al defensor. El botín es `R = P × 0.50 × (FA − FD) / FA`, solo cuando `FA > FD`; se transfiere desde la producción pendiente liquidada, sin crear suministro.
 - Bloquear tokens no altera su elegibilidad. Gastos definitivos consumen primero saldo no elegible y luego elegible; transferencias normales no transmiten elegibilidad.
 
-La implementación debe completar integración de escudos y especialización defensiva, y pasar las pruebas de cierre, gas y seguridad antes de producción.
+Escudos y especialización defensiva están integrados en la rama. Antes de producción faltan auditoría, pruebas de estrés/gas y despliegue controlado en Sepolia.
 
 ### 2.7 RankingEngine
 
