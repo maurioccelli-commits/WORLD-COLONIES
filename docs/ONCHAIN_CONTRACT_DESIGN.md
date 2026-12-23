@@ -125,7 +125,7 @@ La primera implementación está en `contracts/contracts/seasonal/RankingEngine.
 
 La implementación tiene pruebas automatizadas para actualizaciones, transferencias entrantes no elegibles, transferencias salientes que consumen elegibilidad, liquidación parcial de botín, ranking y cierre. La suite de contratos y la validación sintáctica del cliente se ejecutan en GitHub Actions. No se aceptará una raíz Merkle calculada por backend como única prueba del ranking sin verificación y disputa on-chain.
 
-### 2.8 Límite técnico del cierre exacto
+### 2.9 Límite técnico del cierre exacto
 
 Una blockchain EVM solo observa transacciones incluidas en bloques. No se puede garantizar que exista un bloque con timestamp exactamente igual al segundo civil configurado. La regla implementable será:
 
@@ -136,7 +136,7 @@ Una blockchain EVM solo observa transacciones incluidas en bloques. No se puede 
 
 Esto implementa el segundo de corte como límite lógico, aunque no garantiza un bloque físico en ese segundo. Ninguna transacción posterior puede alterar el ranking.
 
-### 2.9 PrizeVault
+### 2.10 PrizeVault
 
 La primera implementación existe en `contracts/contracts/seasonal/PrizeVault.sol`:
 - Recibe exclusivamente WLD ya transferido por ventas autorizadas y registra el depósito por temporada.
@@ -149,7 +149,7 @@ La primera implementación existe en `contracts/contracts/seasonal/PrizeVault.so
 
 La tabla top 30, el reparto de premios por posición, los empates que promedian las posiciones afectadas y el plazo de 30 días desde el cierre real están implementados en RankingEngine y PrizeVault. Deben mantenerse pruebas de regresión y validación de gas.
 
-### 2.10 DevelopmentTreasury y CreatorTreasury
+### 2.11 DevelopmentTreasury y CreatorTreasury
 
 - Reciben 20% y 10% respectivamente.
 - Son destinos separados de PrizeVault.
