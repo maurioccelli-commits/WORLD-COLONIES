@@ -201,7 +201,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 4. SeasonManager y SeasonToken con checkpoints y consumo elegible primero.
 5. ProductionEngine sin liquidación por transferencias: las parcelas son soulbound e intransferibles.
 6. RankingEngine y heap indexado; medición de gas a diferentes tamaños.
-7. CombatEngine después de seleccionar aleatoriedad verificable y cerrar fórmulas.
+7. CombatEngine determinista con fórmulas y fuerza por avatar/parcela ya implementadas.
 8. PrizeVault implementado con depósitos por temporada, ranking autorizado y reclamos únicos; ejecutar pruebas económicas y aprobar reglas de empate/no reclamados.
 9. Uniswap en módulo separado, tras validar versión y despliegues oficiales en World Chain.
 10. Suite completa, fuzzing, invariantes y despliegue de prueba en Sepolia.
@@ -215,7 +215,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 - La financiación de premios de temporadas futuras depende de que cada nueva temporada tenga RankingEngine y calendario de premios configurados antes de aceptar compras.
 - Tasas de producción y suministro de cada temporada.
 - Modelo contable del botín acumulado.
-- Fuente VRF/aleatoriedad compatible y disponible en World Chain.
+- No se requiere VRF para el resultado económico del combate vigente; cualquier RNG futuro requiere una mecánica aprobada por separado.
 - Fórmulas y ventanas de combate.
 - 
 - Validación del ranking de 30 puestos, implementación de la regla de empates acordada y límites de gas.
