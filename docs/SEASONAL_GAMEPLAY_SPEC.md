@@ -212,8 +212,10 @@ La primera implementación contractual de ProductionEngine ya existe, pero todav
 
 - El NFT soulbound registra el timestamp de acuñación de cada parcela.
 - La producción comienza en max(mintedAt, seasonStart).
-- Cada parcela conserva su propio checkpoint de último reclamo.
-- Se acreditan únicamente horas completas; las fracciones de hora permanecen acumuladas.
+- Cada parcela conserva su propio checkpoint de producción y su propio timestamp del último reclamo del jugador.
+- La producción se acumula proporcionalmente por segundo con precisión de 18 decimales; no se descartan fracciones de hora.
+- Cada parcela puede reclamarse como máximo una vez por hora. El primer reclamo se habilita una hora después de su acuñación (o del inicio productivo, si fuera posterior); cada reclamo exitoso reinicia el intervalo de una hora.
+- Si una mejora liquida y acredita producción pendiente, reinicia también el intervalo de reclamo de esa parcela. Un robo de producción no lo reinicia.
 - El propietario puede reclamar varias parcelas propias en una llamada, con un máximo de 50.
 - Los reclamos posteriores al cierre liquidan únicamente hasta seasonEnd; nunca generan tokens por tiempo posterior.
 - La acreditación se realiza como saldo elegible del token de esa temporada.
