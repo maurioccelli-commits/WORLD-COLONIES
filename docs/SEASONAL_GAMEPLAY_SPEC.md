@@ -1,5 +1,19 @@
 # Especificación de juego por temporadas — WORLD COLONIES
 
+> **ACTUALIZACIÓN VIGENTE — reservas explícitas de combate (23-12-2026)**
+>
+> Esta actualización sustituye cualquier párrafo anterior de este documento que indique que la fuerza se calcula automáticamente con el saldo total de la wallet o que la distribución es automática sin asignación del jugador.
+>
+> - **Fuerza de ataque:** el jugador asigna expresamente tokens CLY a una reserva de ataque. Esa reserva queda bloqueada durante 6 horas y se distribuye equitativamente entre todos los avatares soulbound que haya comprado. Solo los tokens de esa reserva generan fuerza ofensiva durante el período de bloqueo. Al cumplirse las 6 horas, la reserva se libera y deja de aportar fuerza hasta que el jugador vuelva a asignar tokens.
+> - **Fuerza de defensa:** el jugador asigna expresamente tokens CLY a una reserva general de defensa. La reserva se distribuye equitativamente entre todas las parcelas que posea. Permanece bloqueada mientras esté asignada; al retirarla, los tokens vuelven a estar disponibles.
+> - **Exclusividad:** un mismo token no puede estar simultáneamente en las reservas de ataque y defensa, ni puede gastarse o transferirse mientras esté bloqueado en cualquiera de ellas. Los tokens sin asignar no aportan fuerza a ninguno de los dos lados. La reserva de ataque y la de defensa son independientes de la elegibilidad para ranking y premios.
+> - **Escala:** 1 CLY asignado equivale a 1 punto porcentual de fuerza antes de distribuir la reserva entre las unidades correspondientes. Se conserva precisión de 18 decimales; no se redondea la fuerza antes de compararla.
+> - **Topes defensivos por parcela:** una parcela básica, minera o sin especialización tiene un máximo de 100% de defensa. Una parcela que haya elegido especialización defensiva al mejorar de nivel 1 a nivel 2 puede alcanzar un máximo de 110%. El tope se aplica individualmente a cada parcela; nunca puede mostrarse ni utilizarse una defensa superior al 110%.
+> - **Especialización:** todas las parcelas se adquieren básicas. Al mejorar del nivel 1 al 2, el jugador elige minera, defensiva o ninguna. La especialización defensiva es la única que habilita el tope de 110%.
+> - **Cálculo por unidad:** fuerza ofensiva = reserva de ataque activa / cantidad de avatares; fuerza defensiva = reserva general de defensa / cantidad de parcelas, con el tope individual correspondiente.
+> - **Sin doble contabilización:** reservar tokens para ataque los excluye de defensa y del saldo libre; reservarlos para defensa los excluye de ataque y del saldo libre. La expiración de la reserva de ataque libera los tokens automáticamente al terminar las 6 horas.
+>
+
 **Estado:** diseño funcional en definición. Esta especificación distingue reglas acordadas, parámetros pendientes y componentes ya implementados en contratos aún no desplegados ni auditados.
 
 ## 1. Concepto
