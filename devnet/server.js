@@ -1,6 +1,6 @@
 const express=require("express"),{spawn,spawnSync}=require("child_process"),fs=require("fs"),path=require("path"),crypto=require("crypto");
 const app=express(),PORT=Number(process.env.PORT||10000),CONTRACTS=path.resolve(__dirname,"../contracts"),WEB=path.resolve(__dirname,"../web"),FILE="/tmp/devnet-deployment.json";
-const CHAIN_ID=40000+crypto.randomInt(0,20000);
+const CHAIN_ID=31338;
 process.env.WORLD_COLONIES_DEVNET_CHAIN_ID=String(CHAIN_ID);
 app.use((req,res,next)=>{res.setHeader("Access-Control-Allow-Origin","*");res.setHeader("Access-Control-Allow-Methods","GET,POST,OPTIONS");res.setHeader("Access-Control-Allow-Headers","Content-Type");if(req.method==="OPTIONS")return res.sendStatus(204);next();});
 let ready=false,logs=[],rpc,bot;
@@ -17,7 +17,7 @@ async function boot(){
  if(d.status!==0||!fs.existsSync(FILE))throw Error("Devnet deployment failed");
  const a=JSON.parse(fs.readFileSync(FILE));log("CONTRACTS_DEPLOYED",{seasonId:a.seasonId,contracts:{wld:a.wld,seasonToken:a.seasonToken,seasonManager:a.seasonManager,landNFT:a.landNFT,landSale:a.landSale,avatarNFT:a.combatAvatarNFT,avatarSale:a.combatAvatarSale,production:a.productionEngine,combat:a.combatEngine,ranking:a.rankingEngine,prizeVault:a.prizeVault},bots:a.botAccounts.length});
  bot=spawn("npx",["hardhat","run","scripts/devnet-bots.js","--network","localhost"],{cwd:CONTRACTS});bot.stdout.on("data",b=>{for(const line of b.toString().trim().split("\n"))if(line)log("BOT",{message:line.slice(0,1400)});});bot.stderr.on("data",b=>log("BOT_ERROR",{message:b.toString().trim().slice(0,1400)}));bot.on("exit",code=>log("BOT_EXIT",{code}));
- ready=true;log("DEVNET_READY",{chainId:CHAIN_ID,botCount:a.botAccounts.length,statePersistence:"ephemeral",chainIdRotatesOnRestart:true});
+ ready=true;log("DEVNET_READY",{chainId:CHAIN_ID,botCount:a.botAccounts.length,statePersistence:"ephemeral",chainIdRotatesOnRestart:false});
 }
 app.get("/healthz",(_q,r)=>r.status(ready?200:503).json({ok:ready,chainId:CHAIN_ID}));
 app.get("/api/status",(_q,r)=>r.json({ready,chainId:CHAIN_ID,logs:logs.slice(-100)}));
