@@ -30,7 +30,7 @@ Los tokens pueden ser elegibles o no elegibles. La elegibilidad no se transmite 
 - Comprar tokens en Uniswap o recibir tokens mediante una transferencia ordinaria no acredita elegibilidad.
 - Los tokens elegibles cuentan para el ranking mientras permanezcan en la wallet, incluso si están temporalmente bloqueados para ataque o defensa.
 - Asignar tokens a ataque o defensa no los consume, no cambia su elegibilidad y no reduce el ranking. Ataque y defensa aplican exactamente la misma regla: se bloquea primero saldo no elegible disponible y, si no alcanza, saldo elegible.
-- Mientras estén bloqueados, los tokens no pueden transferirse, gastarse ni utilizarse en otra asignación. Al vencer o retirarse el bloqueo, vuelven a estar disponibles sin cambios en su elegibilidad.
+- Mientras estén bloqueados, los tokens no pueden transferirse, gastarse ni utilizarse en otra asignación. Al vencer el bloqueo, vuelven a estar disponibles sin cambios en su elegibilidad.
 - En gastos definitivos (mejoras, escudos u otros consumos), el contrato utiliza primero tokens no elegibles disponibles y luego tokens elegibles desbloqueados. Solo los tokens elegibles realmente gastados reducen el ranking.
 - En una transferencia ordinaria, el emisor pierde elegibilidad solo por la parte elegible transferida; el receptor recibe tokens no elegibles.
 - Un robo válido es la única excepción a la regla de transferencias: el atacante recibe como elegible exactamente el botín sustraído de la producción pendiente y el defensor pierde esa misma cantidad.
