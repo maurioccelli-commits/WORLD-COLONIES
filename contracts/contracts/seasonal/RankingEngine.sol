@@ -130,6 +130,72 @@ contract RankingEngine {
         return (entry.account, entry.score);
     }
 
+    /// @notice Returns the current live top entries without mutating the heap.
+    /// @dev Uses a bounded frontier over heap nodes: O(limit log limit), independent of wallet count.
+    function topEntries(uint256 limit)
+        external
+        view
+        returns (address[] memory accounts, uint256[] memory entryScores)
+    {
+        if (limit > maxWinners) revert InvalidWinnerCount();
+        uint256 count = limit < _heap.length ? limit : _heap.length;
+        accounts = new address[](count);
+        entryScores = new uint256[](count);
+        if (count == 0) return (accounts, entryScores);
+
+        uint256[] memory frontier = new uint256[](count + 1);
+        uint256 frontierLength = 1;
+        frontier[0] = 0;
+
+        for (uint256 resultIndex; resultIndex < count; ++resultIndex) {
+            uint256 bestIndex = frontier[0];
+            Entry storage best = _heap[bestIndex];
+            accounts[resultIndex] = best.account;
+            entryScores[resultIndex] = best.score;
+
+            --frontierLength;
+            if (frontierLength != 0) {
+                frontier[0] = frontier[frontierLength];
+                uint256 cursor;
+                while (true) {
+                    uint256 left = cursor * 2 + 1;
+                    if (left >= frontierLength) break;
+                    uint256 right = left + 1;
+                    uint256 child = left;
+                    if (
+                        right < frontierLength &&
+                        _higherPriority(_heap[frontier[right]], _heap[frontier[left]])
+                    ) child = right;
+                    if (!_higherPriority(_heap[frontier[child]], _heap[frontier[cursor]])) break;
+                    (frontier[cursor], frontier[child]) = (frontier[child], frontier[cursor]);
+                    cursor = child;
+                }
+            }
+
+            uint256 leftChild = bestIndex * 2 + 1;
+            uint256 rightChild = leftChild + 1;
+            if (leftChild < _heap.length) {
+                frontier[frontierLength] = leftChild;
+                _siftFrontierUp(frontier, frontierLength);
+                ++frontierLength;
+            }
+            if (rightChild < _heap.length) {
+                frontier[frontierLength] = rightChild;
+                _siftFrontierUp(frontier, frontierLength);
+                ++frontierLength;
+            }
+        }
+    }
+
+    function _siftFrontierUp(uint256[] memory frontier, uint256 index) private view {
+        while (index != 0) {
+            uint256 parent = (index - 1) / 2;
+            if (!_higherPriority(_heap[frontier[index]], _heap[frontier[parent]])) break;
+            (frontier[index], frontier[parent]) = (frontier[parent], frontier[index]);
+            index = parent;
+        }
+    }
+
     function _higherPriority(Entry storage a, Entry storage b) internal view returns (bool) {
         if (a.score != b.score) return a.score > b.score;
         return uint160(a.account) < uint160(b.account); // stable display order only; no prize advantage.
