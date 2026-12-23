@@ -473,22 +473,29 @@ async function claimPrize(){
 }
 
 
-/* Globe renderer: 18,000 contiguous spherical parcels in a 120 × 150 grid. */
+/* Globe renderer: 18,000 parcels on a six-face spherified cube. */
 const GLOBE_TOTAL=18000;
 const globeState={points:[],yaw:-0.48,pitch:0.18,zoom:1,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,canvas:null,ctx:null,width:0,height:0,raf:0};
 function initGlobe(){
  const canvas=$("worldGlobe");if(!canvas)return;
  globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");
  if(!globeState.points.length){
-  // 18,000 contiguous parcels: 120 latitude bands × 150 longitude columns.
-  const rows=120,cols=150;
-  for(let row=0;row<rows;row++){
-   const lat=Math.PI/2-(row+.5)*Math.PI/rows;
-   const radius=Math.cos(lat),y=Math.sin(lat);
-   for(let col=0;col<cols;col++){
-    const lon=(col+.5)*Math.PI*2/cols;
-    globeState.points.push({x:Math.sin(lon)*radius,y,z:Math.cos(lon)*radius,id:row*cols+col+1,row,col});
-   }
+  const across=50,down=60;
+  const cubeSphere=(x,y,z)=>{
+   const xx=x*Math.sqrt(Math.max(0,1-y*y/2-z*z/2+y*y*z*z/3));
+   const yy=y*Math.sqrt(Math.max(0,1-z*z/2-x*x/2+z*z*x*x/3));
+   const zz=z*Math.sqrt(Math.max(0,1-x*x/2-y*y/2+x*x*y*y/3));
+   const len=Math.hypot(xx,yy,zz)||1;return {x:xx/len,y:yy/len,z:zz/len};
+  };
+  const faces=[
+   (u,v)=>cubeSphere(1,v,-u),(u,v)=>cubeSphere(-1,v,u),
+   (u,v)=>cubeSphere(u,1,-v),(u,v)=>cubeSphere(u,-1,v),
+   (u,v)=>cubeSphere(u,v,1),(u,v)=>cubeSphere(-u,v,-1)
+  ];
+  globeState.cubeFaces=faces;globeState.cubeAcross=across;globeState.cubeDown=down;
+  for(let face=0;face<6;face++)for(let row=0;row<down;row++)for(let col=0;col<across;col++){
+   const p=faces[face](-1+(col+.5)*2/across,1-(row+.5)*2/down);
+   globeState.points.push({...p,id:face*across*down+row*across+col+1,face,row,col});
   }
  }
  resizeGlobe();
@@ -574,41 +581,33 @@ function drawGlobe(){
   ctx.beginPath();ctx.ellipse(cx,yy,rx,r*.105,0,0,Math.PI*2);ctx.stroke();
  }
  for(let k=0;k<6;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*Math.abs(Math.cos(k*Math.PI/6)),r,0,0,Math.PI*2);ctx.stroke()}
- const dots=[];
- const rows=120,cols=150;
- const cyaw=Math.cos(globeState.yaw),syaw=Math.sin(globeState.yaw);
- const cp=Math.cos(globeState.pitch),sp=Math.sin(globeState.pitch);
- // Project each shared grid vertex once per frame instead of recalculating curved edges per parcel.
- const vertices=new Array((rows+1)*(cols+1));
- for(let row=0;row<=rows;row++){
-  const lat=Math.PI/2-row*Math.PI/rows,cl=Math.cos(lat),sl=Math.sin(lat);
-  for(let col=0;col<=cols;col++){
-   const lon=col*Math.PI*2/cols;
-   const vx=Math.sin(lon)*cl,vz=Math.cos(lon)*cl;
-   const xx=vx*cyaw-vz*syaw,zz=vx*syaw+vz*cyaw;
-   const yy=sl*cp-zz*sp,depth=sl*sp+zz*cp;
-   vertices[row*(cols+1)+col]={x:cx+xx*r,y:cy-yy*r,depth};
+ const dots=[],across=globeState.cubeAcross,down=globeState.cubeDown;
+ const cyaw=Math.cos(globeState.yaw),syaw=Math.sin(globeState.yaw),cp=Math.cos(globeState.pitch),sp=Math.sin(globeState.pitch);
+ const faceVertices=[];
+ for(let face=0;face<6;face++){
+  const verts=new Array((down+1)*(across+1)),fn=globeState.cubeFaces[face];
+  for(let row=0;row<=down;row++)for(let col=0;col<=across;col++){
+   const p=fn(-1+col*2/across,1-row*2/down);
+   const xx=p.x*cyaw-p.z*syaw,zz=p.x*syaw+p.z*cyaw,yy=p.y*cp-zz*sp,depth=p.y*sp+zz*cp;
+   verts[row*(across+1)+col]={x:cx+xx*r,y:cy-yy*r,depth};
   }
+  faceVertices.push(verts);
  }
  for(const p of points){
-  const i=p.row*(cols+1)+p.col;
-  const depth=(vertices[i].depth+vertices[i+1].depth+vertices[i+cols+2].depth+vertices[i+cols+1].depth)/4;
-  if(depth>0)dots.push({id:p.id,row:p.row,col:p.col,depth});
+  const v=faceVertices[p.face],i=p.row*(across+1)+p.col;
+  const depth=(v[i].depth+v[i+1].depth+v[i+across+2].depth+v[i+across+1].depth)/4;
+  if(depth>0)dots.push({...p,depth});
  }
  dots.sort((a,b)=>a.depth-b.depth);
  const scale=Math.min(2.8,Math.sqrt(globeState.zoom));
  for(const p of dots){
   const isSelected=p.id===globeState.selected,occupied=p.id<=globeState.totalMinted;
-  let color=occupied?"#f5c76c":"#58dfd0";
-  if(occupied&&wallet&&ownedIds.includes(p.id))color="#ff827d";
-  const i=p.row*(cols+1)+p.col;
-  const v0=vertices[i],v1=vertices[i+1],v2=vertices[i+cols+2],v3=vertices[i+cols+1];
-  ctx.beginPath();ctx.moveTo(v0.x,v0.y);ctx.lineTo(v1.x,v1.y);
-  ctx.lineTo(v2.x,v2.y);ctx.lineTo(v3.x,v3.y);ctx.closePath();
-  ctx.globalAlpha=.68+p.depth*.3;
-  ctx.strokeStyle=isSelected?"#ffffff":color;
-  ctx.lineWidth=isSelected?2.2:Math.max(.65,.9*scale);
-  ctx.stroke();
+  let color=occupied?"#f5c76c":"#58dfd0";if(occupied&&wallet&&ownedIds.includes(p.id))color="#ff827d";
+  const v=faceVertices[p.face],i=p.row*(across+1)+p.col;
+  const a=v[i],b=v[i+1],c=v[i+across+2],d=v[i+across+1];
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
+  ctx.globalAlpha=.72+p.depth*.27;ctx.strokeStyle=isSelected?"#ffffff":color;
+  ctx.lineWidth=isSelected?2.2:Math.max(.65,.9*scale);ctx.stroke();
   if(isSelected){ctx.globalAlpha=.13;ctx.fillStyle="#ffffff";ctx.fill()}
  }
  ctx.restore();ctx.globalAlpha=1;
