@@ -11,6 +11,7 @@ interface ICombatLand {
 
 interface ICombatSeasonManager {
     function owner() external view returns (address);
+    function gameTimestamp() external view returns (uint64);
     function isCombatActive(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId)
         external
