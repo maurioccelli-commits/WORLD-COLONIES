@@ -212,7 +212,8 @@ contract ProductionEngine is ReentrancyGuard {
     function _upgradeLand(uint256 landId, Specialization selected) internal returns (uint8 newLevel) {
         if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
         _requireSeasonLand(landId);
-        if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+        // Upgrades settle old-rate production, so they are closed with claims during Total War.
+        if (!seasonManager.isClaimActive(seasonId)) revert SeasonNotActive();
 
         uint8 currentLevel = _level(landId);
         if (currentLevel >= MAX_LEVEL) revert MaximumLevelReached();
