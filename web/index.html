@@ -19,7 +19,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 .world-view{overflow:hidden}
 .world-view .wrap{max-width:none;width:100%;height:100dvh;min-height:100vh;margin:0;padding:0}
 .world-view .wrap>.top,.world-view .wrap>.hero,.world-view .wrap>.grid,.world-view .wrap>.tabs{display:none!important}
-.world-view #page-combat.page.active{display:block;position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;margin:0;padding:0;background:#111820}
+.world-view #page-combat.page.active{display:block;position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;margin:0;padding:0;background:#cbd1d5}
 .world-view #page-combat>.panel{position:absolute;inset:0;margin:0!important;padding:0;border:0;border-radius:0;background:transparent;overflow:hidden}
 .world-view #page-combat>.panel>.row{position:absolute;z-index:5;left:16px;top:13px;right:16px;pointer-events:none}
 .world-view #page-combat>.panel>.row>*{pointer-events:auto}
@@ -47,7 +47,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
  .world-view #page-combat .globeHud{left:10px;top:60px;padding-left:0}
  .worldExit{left:10px;top:10px}
 }
-.globeStage{position:relative;height:clamp(360px,52vw,560px);min-height:360px;border:1px solid #34414b;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#27333c 0,#1b252d 52%,#111820 84%);box-shadow:inset 0 0 35px #080d12}
+.globeStage{position:relative;height:clamp(360px,52vw,560px);min-height:360px;border:1px solid #aeb8be;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#dce1e4 0,#cbd2d6 58%,#b9c2c8 100%);box-shadow:inset 0 0 24px #77838a44}
 #worldGlobe{display:block;width:100%;height:100%;min-height:360px;touch-action:none;cursor:grab}
 #worldGlobe.dragging{cursor:grabbing}
 .globeHud{position:absolute;left:14px;top:13px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}
@@ -514,7 +514,7 @@ function initGlobe(){
    globeState.lastX=e.clientX;globeState.lastY=e.clientY;
    if(globeState.moved){
     const r=Math.min(canvas.clientWidth,canvas.clientHeight)*.43*globeState.zoom;
-    globeState.yaw+=dx/Math.max(70,r);
+    globeState.yaw-=dx/Math.max(70,r);
     globeState.pitch=Math.max(-1.35,Math.min(1.35,globeState.pitch+dy/Math.max(70,r)));
     drawGlobe();
    }
@@ -557,18 +557,18 @@ function drawGlobe(){
  ctx.clearRect(0,0,width,height);
  // Fondo neutro y discreto: mantiene el foco visual en el mapa de parcelas.
  const bg=ctx.createLinearGradient(0,0,width,height);
- bg.addColorStop(0,"#1b252d");bg.addColorStop(.55,"#151e26");bg.addColorStop(1,"#10171e");
+ bg.addColorStop(0,"#d8dde0");bg.addColorStop(.55,"#cbd1d5");bg.addColorStop(1,"#bec7cc");
  ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
  for(let i=0;i<42;i++){
   const sx=((i*127.1+41)%997)/997*width,sy=((i*311.7+17)%991)/991*height;
-  ctx.fillStyle="#dce5eb22";
+  ctx.fillStyle="#58656d20";
   ctx.beginPath();ctx.arc(sx,sy,.55,0,Math.PI*2);ctx.fill();
  }
  const cx=width/2,cy=height/2,r=Math.min(width,height)*.445*globeState.zoom;
  ctx.strokeStyle="#aab7c015";ctx.lineWidth=1;
  for(let k=0;k<3;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*(1.2+k*.16),r*(.25+k*.055),-.22,0,Math.PI*2);ctx.stroke()}
  const glow=ctx.createRadialGradient(cx-r*.3,cy-r*.35,r*.035,cx,cy,r*1.16);
- glow.addColorStop(0,"#53636a");glow.addColorStop(.58,"#35444d");glow.addColorStop(1,"#1a242c");
+ glow.addColorStop(0,"#8c9aa1");glow.addColorStop(.58,"#65747d");glow.addColorStop(1,"#35434c");
  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=glow;ctx.fill();
  ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
  // Faint geographic guides beneath the transparent parcel borders.
