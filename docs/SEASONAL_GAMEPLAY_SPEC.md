@@ -87,8 +87,8 @@ La fuerza base se calcula con la misma escala para atacante y defensor, tomando 
 - Los avatares no utilizados al vencer las seis horas expiran. Los avatares comprados durante una ventana activa comparten ese vencimiento.
 - No se puede atacar la misma parcela más de una vez con la misma wallet durante una ventana. Otros jugadores sí pueden atacarla.
 - La reserva ofensiva no tiene un límite global fijo; está limitada por el saldo libre que el jugador asigne. Comienza con el primer ataque y queda bloqueada durante las seis horas completas.
-- Para cada ataque, el jugador elige una parte de la reserva hasta el coste de 100% correspondiente al nivel objetivo. Esa cantidad se compromete mientras se resuelve la transacción y vuelve a estar disponible inmediatamente al finalizarla; la reserva global sigue bloqueada hasta que vence la ventana. No se queman ni se consumen tokens por atacar.
-- No se pueden comprometer simultáneamente los mismos tokens en dos ataques pendientes.
+- Para cada ataque, el jugador elige una parte de la reserva hasta el coste de 100% correspondiente al nivel objetivo. Esa cantidad queda comprometida para ese ataque y permanece bloqueada hasta que vence la ventana; no puede reutilizarse para otro avatar durante las mismas seis horas. No se queman ni se consumen tokens por atacar.
+- No se pueden comprometer simultáneamente los mismos tokens en dos ataques ni reutilizarlos después de resolver un ataque antes de que venza la ventana.
 
 ### Defensa por parcela
 
@@ -230,7 +230,7 @@ La rama contiene el flujo contractual determinista e inmediato, aún no desplega
 
 - Cada avatar comprado con WLD concede un ataque, se consume al usarlo y no hay límite de compra.
 - El primer ataque inicia la ventana de seis horas; los avatares no usados expiran al vencerla.
-- No existe un máximo global fijo de reserva ofensiva; el límite es el saldo libre asignado. Los tokens se bloquean desde el primer ataque, pueden respaldar ataques sucesivos y se liberan al vencer las seis horas. Ningún ataque quema tokens.
+- No existe un máximo global fijo de reserva ofensiva; el límite es el saldo libre asignado. Los tokens se bloquean desde el primer ataque; cada ataque compromete una parte distinta de la reserva y las cantidades usadas no se reutilizan durante esa ventana. Todo se libera al vencer las seis horas. Ningún ataque quema tokens.
 - Ataque y defensa usan la misma curva de fuerza base por nivel objetivo: 10/20/40/80/160 tokens para 100% en niveles 1 a 5. La fuerza base se limita a 100%.
 - La especialización defensiva y el potenciador ofensivo se suman en puntos porcentuales.
 - El empate favorece al defensor. El botín se calcula con la fórmula aprobada y se descuenta de producción pendiente real.
