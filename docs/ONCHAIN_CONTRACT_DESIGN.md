@@ -256,3 +256,37 @@ Se incorporó `PrizeVault.sol` y se conectó a `SeasonalLandSale`:
 - Los premios de puestos vacantes o no asignados permanecen en el contrato.
 
 La tabla porcentual definitiva, el desempate y los premios no reclamados siguen pendientes. La venta enruta cada 70% al pozo de la temporada actual o a la siguiente programada mientras queden parcelas por vender. Como el inventario está limitado a 18.000, la financiación de temporadas posteriores al agotamiento del inventario requiere una regla adicional.
+
+
+## Regla aprobada para CombatEngine: comparación de fuerzas y liquidación del botín
+
+Esta regla prevalece sobre las menciones anteriores a tasa de robo parametrizada, fórmula provisional o probabilidad aleatoria de éxito cuando se trate del cálculo del resultado económico del combate.
+
+En el instante de resolver el ataque, `P` representa exclusivamente la producción acumulada que sigue disponible para robo en la parcela objetivo, después de retiros y robos anteriores. No se utiliza la producción original ni el acumulado histórico bruto.
+
+- `F_A`: fuerza de ataque calculada para el atacante.
+- `F_D`: fuerza defensiva calculada para la parcela objetivo.
+- `P`: producción disponible al instante del ataque.
+- `R`: importe del botín.
+
+`R = P × 0.50 × ((F_A − F_D) / F_A)`, solo si `F_A > F_D`. Si `F_A <= F_D`, `R = 0`. El porcentaje máximo es 50% de P.
+
+La comparación es directa: una ventaja mínima puede ganar y generar un botín mínimo; empate o desventaja no generan robo. No se debe aplicar una probabilidad aleatoria para cambiar este resultado económico. Las fuerzas no se redondean antes de compararse. La implementación debe usar punto fijo con precisión suficiente y redondear hacia abajo únicamente el importe final a la unidad mínima del token. No se permite redondeo hacia arriba.
+
+No hay límite acumulado global de robos por parcela. Cada atacante puede atacar cada objetivo una sola vez por período, además del límite general de intentos por jugador. Los intentos fallidos consumen el intento conforme a la regla general.
+
+La liquidación debe ser atómica: reducir exactamente R de la cantidad robable/elegible del defensor y acreditar exactamente R al atacante, sin aumentar el suministro ni duplicar elegibilidad. Si el ataque no supera la defensa, no se transfiere botín. La misma producción disponible no puede quedar reservada o ser liquidada por dos ataques simultáneos.
+
+Tabla de referencia con fuerza de ataque 100%:
+
+| Fuerza de ataque | Fuerza defensiva | Botín sobre P |
+|---:|---:|---:|
+| 100% | 0% | 50% |
+| 100% | 25% | 37,5% |
+| 100% | 50% | 25% |
+| 100% | 75% | 12,5% |
+| 100% | 100% | 0% |
+
+Ejemplos con P = 1.000: defensa 99,9% produce 0,5 tokens de botín; defensa 99% produce 5; defensa 98% produce 10. La fórmula completa y sus reglas funcionales se encuentran también en `docs/SEASONAL_GAMEPLAY_SPEC.md`.
+
+Esta especificación define el cálculo del botín. No declara que el CombatEngine actual ya lo implemente: el código debe revisarse y actualizarse, y sus pruebas deben cubrir precisión, límites, concurrencia, doble ataque al mismo objetivo y conservación exacta de elegibilidad.
