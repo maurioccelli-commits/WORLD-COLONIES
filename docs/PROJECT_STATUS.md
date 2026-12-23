@@ -201,7 +201,15 @@ No se ha creado ningún recurso en Render ni se ha desplegado el frontend.
 
 
 La investigación de CCIP/VRF dejó de ser un requisito para el combate económico vigente, que es determinista.
-\n\n## Selección libre de parcela\n- [x] El comprador elige cualquier ID libre entre 1 y 18.000.\n- [x] El NFT permite acuñación de IDs fuera de orden y evita duplicados.\n- [x] La venta recibe el ID elegido y mantiene el reparto de pago 70/20/10.\n- [x] El cliente indexa eventos de acuñación para representar ocupación real aunque existan huecos en los IDs.\n- [ ] Ejecutar CI completo y desplegar una nueva versión de contratos en Sepolia antes de usar esta función con una wallet real.\n
+
+
+## Selección libre de parcela
+- [x] El comprador elige cualquier ID libre entre 1 y 18.000.
+- [x] El NFT permite acuñación de IDs fuera de orden y evita duplicados.
+- [x] La venta recibe el ID elegido y mantiene el reparto de pago 70/20/10.
+- [x] El cliente indexa eventos de acuñación para representar ocupación real aunque existan huecos en los IDs.
+- [ ] Ejecutar CI completo y desplegar una nueva versión de contratos en Sepolia antes de usar esta función con una wallet real.
+
 
 ## Regla aprobada de botín — documentación completada
 
