@@ -82,6 +82,17 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
+  it("uses an identical capped base-force curve for attacker and defender at every level", async function () {
+    const { combat } = await fixture();
+    const costs = [10, 20, 40, 80, 160];
+    for (let level = 1; level <= 5; level++) {
+      const fullCost = ethers.parseEther(String(costs[level - 1]));
+      expect(await combat.baseForceBps(level, fullCost)).to.equal(10_000);
+      expect(await combat.baseForceBps(level, fullCost / 2n)).to.equal(5_000);
+      expect(await combat.baseForceBps(level, fullCost * 2n)).to.equal(10_000);
+    }
+  });
+
   it("allows a combat-only wallet to attack immediately and transfers only the formula-based loot", async function () {
     const { owner, attacker, defender, token, production, allocation, shop, combat, start, wld } = await fixture();
     await moveTo(start + 5 * 24 * 60 * 60 + 3600);
