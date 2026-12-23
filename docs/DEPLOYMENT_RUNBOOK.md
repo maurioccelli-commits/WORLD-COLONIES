@@ -101,8 +101,7 @@ El CombatEngine vigente compara fuerza ofensiva y defensiva y calcula el botín 
 El script bloquea intencionalmente chain ID 480. No retirar ese bloqueo hasta que:
 
 - La implementación esté completa.
-- La regla de empates y el calendario proporcional de 30 puestos estén implementados exactamente.
-- La tabla proporcional de 30 puestos y la regla de empates estén implementadas y verificadas.
+- La tabla proporcional de 30 puestos y la regla de empates estén implementadas exactamente y verificadas.
 - La suite completa y pruebas de estrés/gas estén en verde.
 - Los contratos se desplieguen primero en Sepolia y se validen desde varias wallets.
 - Exista revisión independiente/auditoría y autorización explícita del propietario del proyecto.
