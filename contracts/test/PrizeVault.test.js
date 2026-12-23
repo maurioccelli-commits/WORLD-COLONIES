@@ -88,6 +88,49 @@ describe("PrizeVault", function () {
     expect(await vault.prizeAmount(1, playerB.address)).to.equal(175);
   });
 
+  it("finalizes and allocates an arbitrarily large cutoff tie across bounded calls", async function () {
+    const { playerA, token, ranking, manager, vault, wld } = await fixture();
+    const tokenAddress = await token.getAddress();
+    await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
+    await ethers.provider.send("hardhat_setBalance", [tokenAddress, ethers.toBeHex(ethers.parseEther("1"))]);
+    const tokenSigner = await ethers.getSigner(tokenAddress);
+    const players = [];
+
+    for (let i = 0; i < 105; i++) {
+      const digest = ethers.keccak256(ethers.toUtf8Bytes("prize-cutoff-tie-" + i));
+      const account = ethers.getAddress("0x" + digest.slice(-40));
+      players.push(account);
+      await ranking.connect(tokenSigner).updateScore(account, 100);
+    }
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await vault.finalizeSeason(1);
+    expect(await ranking.finalized()).to.equal(false);
+    expect(await vault.seasonFinalized(1)).to.equal(false);
+    await expect(vault.connect(playerA).claimPrize(1))
+      .to.be.revertedWithCustomError(vault, "SeasonNotEnded");
+
+    for (let i = 0; i < 10 && !(await vault.seasonFinalized(1)); i++) {
+      await vault.finalizeSeason(1);
+    }
+
+    expect(await ranking.finalized()).to.equal(true);
+    expect(await ranking.winnerCount()).to.equal(105);
+    expect(await vault.seasonFinalized(1)).to.equal(true);
+    let allocated = 0n;
+    for (const account of players) {
+      const amount = await vault.prizeAmount(1, account);
+      expect(amount).to.equal(3);
+      allocated += amount;
+    }
+    expect(allocated).to.equal(315);
+    expect(await vault.totalAccounted()).to.equal(1000);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(1000);
+
+    await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
+  });
+
   it("rejects a ranking engine bound to a different season manager", async function () {
     const { owner, wld, manager } = await fixture();
     const WrongManager = await ethers.getContractFactory("SeasonManager");
