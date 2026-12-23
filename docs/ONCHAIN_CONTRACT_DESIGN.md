@@ -188,7 +188,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 5. Toda salida consume primero elegibilidad del emisor.
 6. Cada intervalo de producción se reclama como máximo una vez.
 7. El defensor pierde exactamente lo que el atacante recibe; el suministro no aumenta.
-8. No más de cinco intentos por jugador y ventana.
+8. No más de un ataque por wallet contra la misma parcela en cada ventana móvil de seis horas; la cantidad de ataques disponibles depende de los avatares adquiridos.
 9. No hay cambios de elegibilidad después del límite de temporada.
 10. El heap coincide con el orden real de puntuaciones en simulaciones aleatorias.
 11. Ninguna posición cobra dos veces ni un administrador puede cambiar ganadores.
@@ -202,7 +202,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 4. SeasonManager y SeasonToken con checkpoints, bloqueos neutrales y consumo no elegible primero.
 5. ProductionEngine sin liquidación por transferencias: las parcelas son soulbound e intransferibles.
 6. RankingEngine y heap indexado; medición de gas a diferentes tamaños.
-7. CombatEngine después de seleccionar aleatoriedad verificable y cerrar fórmulas.
+7. CombatEngine determinista, AvatarShop y ShieldEngine después de validar precios, destinatarios y pruebas.
 8. PrizeVault implementado con depósitos por temporada, ranking autorizado y reclamos únicos; ejecutar pruebas económicas y aprobar reglas de empate/no reclamados.
 9. Uniswap en módulo separado, tras validar versión y despliegues oficiales en World Chain.
 10. Suite completa, fuzzing, invariantes y despliegue de prueba en Sepolia.
