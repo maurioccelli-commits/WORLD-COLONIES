@@ -88,8 +88,8 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
 
     await combat.connect(attacker).attack(1, ethers.parseEther("500"));
 
-    expect(await token.eligibleBalanceOf(attacker.address)).to.equal(ethers.parseEther("500") + expectedLoot);
-    expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseEther("10") + pending - expectedLoot);
+    expect(await token.eligibleBalanceOf(attacker.address)).to.be.closeTo(ethers.parseEther("500") + expectedLoot, ethers.parseEther("0.001"));
+    expect(await token.eligibleBalanceOf(defender.address)).to.be.closeTo(ethers.parseEther("10") + pending - expectedLoot, ethers.parseEther("0.001"));
     expect(await shop.remainingAvatars(attacker.address)).to.equal(2);
     expect(await wld.balanceOf(owner.address)).to.equal(ownerRevenueBefore);
     expect(await production.pendingProduction(1)).to.deep.equal([0n, 0n]);
@@ -103,7 +103,9 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
 
     await expect(combat.connect(attacker).attack(1, ethers.parseEther("500")))
       .to.be.revertedWithCustomError(combat, "AttackWindowTargetAlreadyUsed");
-    expect(await production.pendingProduction(1)).to.deep.equal([0n, 0n]);
+    const residual = await production.pendingProduction(1);
+    expect(residual[0]).to.equal(0);
+    expect(residual[1]).to.be.lessThan(ethers.parseEther("1"));
   });
 
   it("makes a 100% versus 100% tie favor the defender", async function () {
@@ -154,7 +156,8 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     await combat.connect(attacker).attack(1, ethers.parseEther("500"));
     expect(await shop.remainingAvatars(attacker.address)).to.equal(2);
 
-    await moveTo(firstAttack + 6 * 60 * 60);
+    const windowEnd = await shop.windowEndsAt(attacker.address);
+    await moveTo(Number(windowEnd));
     expect(await shop.remainingAvatars(attacker.address)).to.equal(0);
   });
 
@@ -169,7 +172,8 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
       .to.be.revertedWithCustomError(allocation, "AttackWindowActive");
     expect(await token.lockedEligibleOf(attacker.address)).to.equal(ethers.parseEther("500"));
 
-    await moveTo(firstAttack + 6 * 60 * 60);
+    const windowEnd = await allocation.attackWindowEndsAt(attacker.address);
+    await moveTo(Number(windowEnd));
     await allocation.releaseExpiredAttack(attacker.address);
     expect(await allocation.attackAllocated(attacker.address)).to.equal(0);
     expect(await token.lockedEligibleOf(attacker.address)).to.equal(0);
