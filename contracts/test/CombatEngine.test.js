@@ -61,6 +61,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
       1
     );
     await manager.setSeasonModule(1, await combat.getAddress(), false, true);
+    await production.setCombatEngine(await combat.getAddress());
     await allocation.setCombatEngine(await combat.getAddress());
     await shop.setCombatEngine(await combat.getAddress());
     await boost.setCombatEngine(await combat.getAddress());
@@ -106,12 +107,37 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     await combat.connect(attacker).attack(1, ethers.parseEther("10"));
 
     expect(await token.eligibleBalanceOf(attacker.address)).to.be.closeTo(ethers.parseEther("500") + expectedLoot, ethers.parseEther("0.001"));
-    expect(await token.eligibleBalanceOf(defender.address)).to.be.closeTo(ethers.parseEther("10") + pending - expectedLoot, ethers.parseEther("0.001"));
+    expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseEther("10"));
     expect(await shop.remainingAvatars(attacker.address)).to.equal(2);
     expect(await wld.balanceOf(owner.address)).to.equal(ownerRevenueBefore);
     const residualProduction = await production.pendingProduction(1);
-    expect(residualProduction[0]).to.equal(0);
-    expect(residualProduction[1]).to.be.lessThan(ethers.parseEther("1"));
+    expect(residualProduction[1]).to.be.closeTo(pending - expectedLoot, ethers.parseEther("0.001"));
+  });
+
+  it("lets different attackers steal successive fractions of the same parcel's remaining pending production", async function () {
+    const { owner, attacker, outsider, defender, token, production, allocation, shop, combat, start, wld } = await fixture();
+    await token.connect(owner).mintEligible(outsider.address, ethers.parseEther("500"));
+    await wld.mint(outsider.address, ethers.parseEther("1"));
+    await wld.connect(outsider).approve(await shop.getAddress(), ethers.parseEther("1"));
+    await shop.connect(outsider).buyAvatars(1);
+
+    await moveTo(start + 5 * 24 * 60 * 60 + 3600);
+    await allocation.connect(attacker).assignAttack(ethers.parseEther("10"));
+    await allocation.connect(outsider).assignAttack(ethers.parseEther("10"));
+    const initialPending = (await production.pendingProduction(1))[1];
+
+    await combat.connect(attacker).attack(1, ethers.parseEther("10"));
+    const afterFirst = (await production.pendingProduction(1))[1];
+    const firstLoot = initialPending - afterFirst;
+    expect(afterFirst).to.be.closeTo(initialPending / 2n, ethers.parseEther("0.001"));
+
+    await combat.connect(outsider).attack(1, ethers.parseEther("10"));
+    const afterSecond = (await production.pendingProduction(1))[1];
+    const secondLoot = afterFirst - afterSecond;
+    expect(afterSecond).to.be.closeTo(afterFirst / 2n, ethers.parseEther("0.001"));
+    expect(await token.eligibleBalanceOf(attacker.address)).to.be.closeTo(ethers.parseEther("500") + firstLoot, ethers.parseEther("0.001"));
+    expect(await token.eligibleBalanceOf(outsider.address)).to.be.closeTo(ethers.parseEther("500") + secondLoot, ethers.parseEther("0.001"));
+    expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseEther("10"));
   });
 
   it("uses one avatar per attack and prevents the same wallet attacking one parcel twice in its window", async function () {
@@ -123,8 +149,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     await expect(combat.connect(attacker).attack(1, ethers.parseEther("10")))
       .to.be.revertedWithCustomError(combat, "AttackWindowTargetAlreadyUsed");
     const residual = await production.pendingProduction(1);
-    expect(residual[0]).to.equal(0);
-    expect(residual[1]).to.be.lessThan(ethers.parseEther("1"));
+    expect(residual[1]).to.be.greaterThan(0);
   });
 
   it("reuses the same locked attack reserve across successive avatars without spending tokens", async function () {
