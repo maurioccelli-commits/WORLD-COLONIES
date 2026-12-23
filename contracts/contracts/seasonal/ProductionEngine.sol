@@ -35,6 +35,7 @@ interface IProductionSeasonToken {
 /// @notice Per-parcel five-level production engine with segmented, lossless accrual.
 contract ProductionEngine is ReentrancyGuard {
     uint256 public constant SECONDS_PER_HOUR = 1 hours;
+    uint64 public constant MIN_CLAIM_INTERVAL = 1 hours;
     uint256 public constant MAX_LANDS_PER_CLAIM = 50;
     uint8 public constant MAX_LEVEL = 5;
     uint256 public constant UPGRADE_COST_HOURS = 10;
@@ -57,6 +58,7 @@ contract ProductionEngine is ReentrancyGuard {
     mapping(uint256 => uint8) private _levelOf;
     mapping(uint256 => Specialization) public specializationOf;
     mapping(uint256 => uint64) public lastClaimedAt;
+    mapping(uint256 => uint64) public lastPlayerClaimAt;
     mapping(uint256 => uint256) public fractionalRemainder;
     mapping(uint256 => bool) public finalizedAtSeasonEnd;
     uint256 public finalizedLandCount;
@@ -68,6 +70,7 @@ contract ProductionEngine is ReentrancyGuard {
     error BatchTooLarge();
     error NotLandOwner();
     error NothingToClaim();
+    error ClaimTooSoon();
     error SeasonNotActive();
     error MaximumLevelReached();
     error WrongSeasonLand();
@@ -147,11 +150,22 @@ contract ProductionEngine is ReentrancyGuard {
 
         uint256 totalTokens;
         uint256 totalHours;
+        uint64 nowGame = seasonManager.gameTimestamp();
+        (, uint64 seasonStart,) = seasonManager.seasons(seasonId);
         uint256 totalElapsedSeconds;
         for (uint256 i; i < length; ++i) {
             uint256 landId = landIds[i];
             if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
+            uint64 lastPlayerClaim = lastPlayerClaimAt[landId];
+            if (lastPlayerClaim == 0) {
+                uint64 firstEligibleClaim = landNFT.mintedAt(landId);
+                if (firstEligibleClaim < seasonStart) firstEligibleClaim = seasonStart;
+                if (nowGame < uint256(firstEligibleClaim) + MIN_CLAIM_INTERVAL) revert ClaimTooSoon();
+            } else if (nowGame < uint256(lastPlayerClaim) + MIN_CLAIM_INTERVAL) {
+                revert ClaimTooSoon();
+            }
             (uint256 hoursProduced, uint256 elapsedSeconds, uint256 amount) = _settleLand(landId);
+            lastPlayerClaimAt[landId] = nowGame;
             totalHours += hoursProduced;
             totalElapsedSeconds += elapsedSeconds;
             totalTokens += amount;
