@@ -1,6 +1,6 @@
 # Economía de parcelas, pozo de premios y ranking — WORLD COLONIES
 
-**Estado:** el reparto de ventas 70/20/10 es el criterio acordado del diseño. La tabla top 20, empates y premios no reclamados siguen pendientes. La venta enruta el 70% a la temporada actual o próxima mientras queden parcelas; el fondo de premios de temporadas posteriores al agotamiento de las 18.000 parcelas todavía requiere una fuente de financiación aprobada. Los contratos iniciales existen, pero no están desplegados ni auditados.
+**Estado:** el reparto de ventas 70/20/10 está acordado. El ranking vigente tiene 30 puestos y la tabla proporcional/regla de empates están acordadas funcionalmente; el repositorio todavía debe recibir los porcentajes exactos y la implementación on-chain del empate. La tabla histórica top 20 quedó retirada y no debe utilizarse. Los premios no reclamados y la financiación de temporadas posteriores al agotamiento de las 18.000 parcelas deben verificarse antes de producción. Los contratos no están desplegados ni auditados.
 
 ## 1. Origen de los fondos
 
