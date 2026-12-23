@@ -39,6 +39,30 @@ describe("Seasonal land sale", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
+  it("configures each season's total, sale allocation and reward reserve before presale", async function () {
+    const { owner, manager, land } = await deployFixture();
+    await land.setSeasonClock(await manager.getAddress());
+    await expect(land.configureSeasonInventory(1, 100, 90, 10))
+      .to.emit(land, "SeasonInventoryConfigured")
+      .withArgs(1, 100, 90, 10);
+    expect(await land.inventoryForSeason(1)).to.deep.equal([100n, 90n, 10n]);
+    expect(await land.maxLandsForSeason(1)).to.equal(100);
+    expect(await land.saleLandsForSeason(1)).to.equal(90);
+    expect(await land.rewardReserveForSeason(1)).to.equal(10);
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.startTime) - 3 * 24 * 60 * 60);
+    await expect(land.configureSeasonInventory(1, 200, 180, 20))
+      .to.be.revertedWithCustomError(land, "InventoryLocked");
+  });
+
+  it("rejects inventory splits that do not account for the full total", async function () {
+    const { manager, land } = await deployFixture();
+    await land.setSeasonClock(await manager.getAddress());
+    await expect(land.configureSeasonInventory(1, 100, 80, 10))
+      .to.be.revertedWithCustomError(land, "InvalidInventory");
+  });
+
   it("rejects any parcel price other than the fixed 1 WLD", async function () {
     const [owner, development, creator] = await ethers.getSigners();
     const WLD = await ethers.getContractFactory("MockWLD");
