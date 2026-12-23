@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("RankingEngine", function () {
-  async function fixture() {
+  async function fixture(maxWinners = 3) {
     const [owner, playerA, playerB, playerC, outsider] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
@@ -13,7 +13,7 @@ describe("RankingEngine", function () {
     const token = await ethers.getContractAt("SeasonToken", season.token);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
-    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 3);
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, maxWinners);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
 
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
@@ -154,6 +154,16 @@ describe("RankingEngine", function () {
     expect(winners).to.deep.equal(expectedWinners);
 
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
+  });
+
+  it("supports the approved 30-position ranking capacity", async function () {
+    const { ranking, manager } = await fixture(30);
+    expect(await ranking.maxWinners()).to.equal(30);
+    expect(await ranking.MAX_WINNERS()).to.equal(30);
+
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    await expect(Ranking.deploy(await manager.getAddress(), 1, 31))
+      .to.be.revertedWithCustomError(ranking, "InvalidWinnerCount");
   });
 
   it("rejects score updates from callers other than the season token", async function () {
