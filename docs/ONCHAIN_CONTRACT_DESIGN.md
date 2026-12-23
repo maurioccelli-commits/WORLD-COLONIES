@@ -209,7 +209,6 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 ## 7. Decisiones pendientes antes de producción
 
 - Precio de parcela, tarifa única o etapas.
-- ID elegido libremente por comprador.
 - Direcciones definitivas de las tesorerías.
 - Regla de empates y premios no reclamados.
 - La financiación de premios de temporadas futuras depende de que cada nueva temporada tenga RankingEngine y calendario de premios configurados antes de aceptar compras.
