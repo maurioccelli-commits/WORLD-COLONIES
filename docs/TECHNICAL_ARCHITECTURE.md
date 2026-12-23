@@ -150,3 +150,5 @@ El motor `CombatEngine.sol` resuelve cada ataque de forma determinista e inmedia
 El contrato `RankingEngine.sol` y las pruebas unitarias iniciales están incorporados. La conexión de SeasonToken notifica cambios de saldo elegible; los saldos recibidos por transferencias ordinarias no elevan puntuación. La finalización extrae hasta 20 wallets del heap sin recorrer el universo completo.
 
 Quedan pendientes: aprobar el desempate, confirmar el número final de puestos, probar con 18.000 wallets simuladas, medir gas, y conectar el ranking con PrizeVault. No está desplegado ni auditado.
+
+La pausa de emergencia está centralizada en SeasonManager mediante `gameTimestamp()`. Los contratos de producción, fuerza, avatares, combate, escudos, potenciadores, objetivos, NFT, ranking y venta consultan ese reloj virtual. Las transferencias de token de temporada se bloquean mientras está pausado. PrizeVault conserva `block.timestamp` únicamente para el plazo real de 30 días de reclamo y barrido de premios.
