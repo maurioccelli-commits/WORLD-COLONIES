@@ -62,56 +62,64 @@ Reglas acordadas:
 - **Excepción de juego:** un robo exitoso procesado por el módulo autorizado de combate mueve al atacante exactamente la elegibilidad correspondiente al importe robado y descuenta esa misma cantidad al defensor. Ninguna transferencia ordinaria puede invocar esta excepción.
 - Esta política de consumo elegible primero también se aplica cuando los tokens salen de la wallet mediante una venta o un swap.
 
-## 5. Ataque y defensa asignados por el jugador
+## 5. Ataque y defensa: fuerza simétrica y avatares
 
-La fuerza ya no se deriva automáticamente de todo el saldo elegible. El jugador decide cómo distribuir sus tokens elegibles entre ataque y defensa.
+La fuerza base se calcula con la misma escala para atacante y defensor, tomando el nivel actual de la parcela objetivo. Así, la misma cantidad de tokens produce la misma fuerza base para ambos roles.
 
-### Equivalencia de fuerza
+| Nivel de la parcela objetivo | Tokens para 100% de fuerza base |
+|---|---:|
+| 1 | 10 |
+| 2 | 20 |
+| 3 | 40 |
+| 4 | 80 |
+| 5 | 160 |
 
-- 1 token asignado equivale a 1 punto porcentual de fuerza.
-- 100 tokens equivalen a 100% de fuerza.
-- 200 tokens equivalen a 200% de fuerza.
-- La cifra representa fuerza, no una probabilidad automática de victoria. La fórmula que convierte la relación entre ataque y defensa en probabilidad y botín todavía debe definirse y probarse.
+- La fuerza base se limita a 100%. La especialización defensiva añade sus puntos porcentuales aprobados; el potenciador ofensivo añade +25 puntos porcentuales por carga.
+- El empate favorece al defensor. El atacante gana únicamente si su fuerza total supera la defensa.
+- El botín es `R = P × 0.50 × (FA − FD) / FA`, solo cuando `FA > FD`. `P` es la producción pendiente real en el momento del ataque. La producción robada se descuenta del defensor y se acredita al atacante como elegible; no se crea suministro.
+- No se roba producción ya reclamada. Cada ataque es inmediato y se liquida en la misma transacción.
 
-### Reserva de ataque
+### Avatares y ventana ofensiva
 
-- Cada wallet mantiene una reserva de tokens asignados a ataque.
-- Al iniciar un ataque, el jugador elige cuántos tokens de esa reserva compromete.
-- Cada token comprometido aporta 1% de fuerza de ataque para ese intento.
-- Los tokens comprometidos quedan bloqueados hasta resolver el combate. Luego se liberan y vuelven a estar disponibles en la reserva de ataque; no se queman por atacar.
-- Un mismo token no puede respaldar simultáneamente dos ataques pendientes.
+- Cada avatar comprado con WLD representa un ataque individual y se consume al utilizarlo.
+- No existe límite de compra de avatares.
+- El primer ataque inicia la ventana de seis horas. Todos los avatares disponibles para esa ventana pueden utilizarse individualmente hasta su vencimiento.
+- Los avatares no utilizados al vencer las seis horas expiran. Los avatares comprados durante una ventana activa comparten ese vencimiento.
+- No se puede atacar la misma parcela más de una vez con la misma wallet durante una ventana. Otros jugadores sí pueden atacarla.
+- La reserva ofensiva es de hasta 500 tokens por wallet y ventana. Se bloquea desde el primer ataque; no se quema ni se consume por atacar.
+- Para cada ataque, el jugador elige una parte de la reserva hasta el coste de 100% correspondiente al nivel objetivo. La cantidad comprometida se libera tras la resolución y puede respaldar otro avatar de la misma ventana.
+- No se pueden comprometer simultáneamente los mismos tokens en dos ataques pendientes.
 
 ### Defensa por parcela
 
-- El jugador asigna tokens elegibles a la defensa de cada parcela individual.
-- Cada token asignado aporta 1% de fuerza defensiva a esa parcela.
-- La defensa de una parcela no se comparte automáticamente con las demás parcelas de la wallet.
-- Si el jugador retira tokens de defensa para trasladarlos a ataque, la parcela pierde exactamente esos puntos de defensa.
-- Los tokens asignados a defensa no pueden gastarse en mejoras ni transferirse mientras sigan asignados. El jugador puede retirarlos y reasignarlos, salvo que la parcela tenga un ataque pendiente: en ese caso, la instantánea defensiva queda bloqueada hasta resolver el combate.
-- Una parcela sin tokens asignados a defensa tiene 0% de fuerza defensiva asignada. Esto no significa que el atacante gane automáticamente: la probabilidad y el botín se determinan con la fórmula de combate pendiente.
+- La defensa se asigna individualmente a cada parcela con la misma escala de coste por nivel indicada arriba.
+- Cada asignación inicia un bloqueo de seis horas. Se pueden añadir tokens durante el bloqueo, pero el vencimiento original no se extiende.
+- No se pueden retirar tokens antes del vencimiento. Al vencer, la reserva se libera y el jugador decide manualmente si renueva, aumenta, reduce o retira defensa.
+- Si la parcela sube de nivel durante el bloqueo, la fuerza defensiva se recalcula inmediatamente con el coste del nuevo nivel; el reloj no se reinicia.
+- Una parcela con escudo activo no puede ser atacada. El ataque rechazado no consume avatar.
 
-### Resolución y límites
+### Igualdad contable
 
-- Los tokens elegibles asignados a ataque o defensa siguen perteneciendo al jugador y siguen contando para el ranking, pero quedan bloqueados para impedir doble uso.
-- Un ataque compromete una cantidad explícita de la reserva ofensiva y toma una instantánea de la defensa asignada a la parcela objetivo. Los tokens ofensivos comprometidos y la defensa de esa parcela quedan bloqueados hasta la resolución. No se permiten ataques simultáneos contra una parcela que ya tenga un combate pendiente.
-- Al finalizar el intento, se liberan los tokens comprometidos, independientemente de que el ataque tenga éxito o fracase.
-- Un ataque exitoso roba producción acumulada no reclamada, según el porcentaje de botín que se apruebe. No roba tokens ya reclamados de la wallet.
-- Se mantienen cinco ataques por jugador cada seis horas. Los intentos fallidos también consumen un uso y los intentos no utilizados no se acumulan.
-- No se permite atacar parcelas propias ni parcelas sin producción robable.
-- La resolución debe ser atómica y utilizar aleatoriedad verificable. No usar block.timestamp ni datos controlados por el atacante como fuente única de azar.
+- Los tokens comprados en el mercado y los tokens elegibles tienen el mismo valor para calcular fuerza.
+- Ataque y defensa utilizan el mismo mecanismo: primero se bloquean tokens no elegibles disponibles y luego tokens elegibles.
+- El bloqueo no consume tokens ni modifica el saldo elegible que cuenta para el ranking. Los tokens bloqueados no se pueden transferir ni gastar hasta su liberación.
+- Las mejoras, escudos y demás gastos definitivos consumen primero saldo no elegible disponible y luego elegible desbloqueado. Solo la parte elegible efectivamente gastada reduce el ranking.
+- Comprar tokens o avatares no concede elegibilidad. Solo producción propia y botines válidos pueden acreditarla.
 
-### Ejemplo estratégico
+### Potenciador ofensivo
 
-Un jugador tiene 150 tokens elegibles disponibles para asignar. Puede dejar 100 tokens defendiendo una parcela y 50 en la reserva de ataque. Si decide mover 40 tokens de esa defensa a ataque, la parcela queda con 60% de defensa y la reserva ofensiva sube a 90%. Gana capacidad ofensiva, pero expone esa parcela.
+- Cada ítem contiene dos cargas de +25 puntos porcentuales.
+- Una carga puede potenciar hasta cinco ataques de una ventana de seis horas.
+- La segunda carga se habilita en la ventana consecutiva, seis horas después de comenzar la primera.
+- Tras consumir la segunda carga, el ítem desaparece y comienza un cooldown de 12 horas desde el fin de esa segunda ventana antes de poder activar otro ítem.
+- No se puede activar más de un potenciador por ventana. Perder un combate no devuelve una carga.
 
-### Parámetros aún pendientes
+### Escudos
 
-- Fórmula exacta de probabilidad de éxito a partir de fuerza atacante y defensa objetivo.
-- Porcentaje de producción robada en un ataque exitoso y límites.
-- Si se permite asignar más de 100% de fuerza (la equivalencia lo permite; falta fijar límites operativos).
-- La regla de bloqueo impide ataques simultáneos a la misma parcela; el contrato mantiene una sola instantánea defensiva pendiente por objetivo.
-- Fuente de aleatoriedad verificable, timeout y coste de resolución.
-- Límites máximos operativos para tokens asignados y fuerza por wallet/parcela.
+- Un escudo protege una parcela durante tres horas y cuesta 10 tokens, salvo que se use un crédito de recompensa.
+- Máximo dos activaciones por parcela en cualquier ventana móvil de 24 horas.
+- Después de finalizar cada escudo hay seis horas de cooldown antes de reactivarlo.
+- Un escudo activo rechaza ataques antes de consumir el avatar del atacante. El botín ya obtenido antes de activar el escudo no se revierte.
 
 ## 6. Reglas de asignación y elegibilidad
 
