@@ -68,7 +68,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     event DefenseAllocationChanged(address indexed player, uint256 indexed landId, uint256 newAllocation);
     event CombatEngineConfigured(address indexed combatEngine);
     event AttackForceCommitted(address indexed attacker, uint256 indexed landId, uint256 attackTokens, uint256 defenseSnapshot);
-    event AttackForceReleased(address indexed attacker, uint256 indexed landId, uint256 attackTokens);
+    event AttackForceResolved(address indexed attacker, uint256 indexed landId, uint256 attackTokens, uint256 remainingWindowReserve);
 
     constructor(
         address initialOwner,
@@ -193,7 +193,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     }
 
     /// @notice Releases the committed attack amount and unfreezes the target defense allocation.
-    /// @dev The assigned tokens remain reserved after resolution and can be committed again.
+    /// @dev The assigned tokens remain locked and the amount used by this attack cannot be reused in this window.
     function finishAttack(address attacker, uint256 landId, uint256 attackTokens) external {
         if (msg.sender != combatEngine || combatEngine == address(0)) revert OnlyCombatEngine();
         if (!landHasPendingAttack[landId]) revert NoPendingAttack();
@@ -201,12 +201,13 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
             revert InvalidAttackCommitment();
         }
 
-        attackCommitted[attacker] -= attackTokens;
+        // Keep attackCommitted cumulative for the entire six-hour window. Tokens are not burned;
+        // this prevents the same locked reserve from powering unlimited avatar attacks.
         landHasPendingAttack[landId] = false;
         delete pendingDefenseSnapshot[landId];
         delete pendingAttackerOf[landId];
         delete pendingAttackTokens[landId];
-        emit AttackForceReleased(attacker, landId, attackTokens);
+        emit AttackForceResolved(attacker, landId, attackTokens, attackAllocated[attacker] - attackCommitted[attacker]);
     }
 
     function availableAttack(address player) external view returns (uint256) {
