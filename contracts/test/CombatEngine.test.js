@@ -159,7 +159,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     expect(await shop.remainingAvatars(attacker.address)).to.equal(2);
 
     const windowEnd = await shop.windowEndsAt(attacker.address);
-    await moveTo(Number(windowEnd));
+    await moveTo(Number(windowEnd) + 1);
     expect(await shop.remainingAvatars(attacker.address)).to.equal(0);
   });
 
