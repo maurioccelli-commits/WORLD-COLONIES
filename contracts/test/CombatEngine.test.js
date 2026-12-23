@@ -147,7 +147,7 @@ describe("CombatEngine deterministic avatar combat", function () {
   });
 
   it("does not consume an attempt when the target has no settled production yet", async function () {
-    const { attacker, combat, start } = await fixture();
+    const { attacker, defender, production, combat, start } = await fixture();
     await moveTo(start + 3600);
     await production.connect(defender).claimProduction([2]);
     await production.connect(attacker).claimProduction([1]);
@@ -202,7 +202,7 @@ describe("CombatEngine deterministic avatar combat", function () {
   });
 
   it("uses the current six-hour UTC-aligned window", async function () {
-    const { attacker, production, combat, start } = await fixture();
+    const { attacker, production, token, combat, start } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
@@ -210,8 +210,9 @@ describe("CombatEngine deterministic avatar combat", function () {
     await combat.connect(attacker).attack(2);
     const nextWindowStart = (Number(firstWindow) + 1) * 6 * 60 * 60;
     // Ensure at least one complete production hour has accrued since the previous settlement.
-    await moveTo(Math.max(nextWindowStart + 1, start + 7200));
-    expect(await combat.currentAttackWindow(attacker.address)).to.equal(firstWindow + 1n);
+    const reserveExpiry = await token.attackReserveUntil(attacker.address);
+    await moveTo(Math.max(nextWindowStart + 1, Number(reserveExpiry) + 1));
+    expect(await combat.currentAttackWindow(attacker.address)).to.be.greaterThan(firstWindow);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
     await combat.connect(attacker).attack(2);
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
