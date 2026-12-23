@@ -168,10 +168,12 @@ contract CombatEngine is ReentrancyGuard {
         (, uint256 pendingAmount) = productionEngine.pendingProduction(landId);
         if (pendingAmount == 0) revert NoPendingProduction();
 
+        // Snapshot combat power before settling the target's unclaimed production.
+        // Otherwise the target's pending loot would temporarily strengthen its own defense.
+        uint16 chance = _calculateSuccessChance(msg.sender, defender);
+
         (address settledOwner, uint256 settledAmount) = productionEngine.settleForCombat(landId);
         if (settledOwner != defender || settledAmount != pendingAmount) revert NoPendingProduction();
-
-        uint16 chance = _calculateSuccessChance(msg.sender, defender);
 
         seasonToken.lockEligible(defender, settledAmount);
 
