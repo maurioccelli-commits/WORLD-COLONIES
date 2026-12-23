@@ -26,16 +26,16 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 - Un token ERC-20 distinto por temporada.
 - Cada parcela tiene cinco niveles: nivel 1 produce 1 token/hora; cada nivel duplica la producción hasta nivel 5 (1, 2, 4, 8 y 16 tokens/hora). Cada temporada reinicia las parcelas en nivel 1 y no hereda mejoras ni reservas anteriores.
 - Las mejoras cuestan 10, 20, 40 y 80 tokens respectivamente; el costo equivale a diez horas de producción al nivel actual. El pago se quema y no puede recuperarse.
-- Los tokens elegibles se asignan estratégicamente a ataque o defensa. 1 token asignado equivale a 1 punto porcentual de fuerza. El ataque se asigna a una reserva de la wallet y la defensa a parcelas individuales.
+- Los tokens de temporada, sean comprados o elegibles, pueden asignarse a ataque o defensa bajo la misma regla de fuerza. Asignarlos solo los bloquea temporalmente; no se consumen ni cambia su elegibilidad.
 - Producción proporcional por segundo, con fracciones conservadas entre reclamos y mejoras.
 - Ataque y defensa no se calculan automáticamente desde todo el holding: el jugador decide cuánto token elegible asigna a cada función. 1 token = 1% de fuerza.
 - La fuerza de ataque se reserva en la wallet y se compromete para cada intento; la defensa se asigna a cada parcela. Los tokens comprometidos quedan bloqueados mientras se resuelve el combate y luego se liberan, sin quemarse.
 - Mover tokens desde defensa a ataque aumenta la ofensiva pero reduce la protección de la parcela de la que se retiran.
 - Cinco ataques por jugador cada seis horas. Los ataques fallidos consumen intento; no se acumulan intentos no utilizados.
 - Los ataques exitosos transfieren al atacante tanto el token robado como su atribución competitiva; el defensor pierde esa misma cantidad elegible.
-- **Los tokens de temporada pueden transferirse libremente, pero una transferencia ERC-20 ordinaria consume primero el saldo elegible del emisor. El receptor recibe tokens no elegibles: la transferencia no transmite ni crea puntos para el ranking.**
+- **Los tokens de temporada pueden transferirse libremente. Una transferencia ordinaria consume primero saldo no elegible disponible y luego elegible desbloqueado. El emisor pierde elegibilidad solo por la parte elegible transferida; el receptor recibe siempre tokens no elegibles.**
 - **La única excepción son los movimientos autorizados por las reglas del juego, como un robo exitoso, que transfiere al atacante exactamente la elegibilidad correspondiente y la descuenta al defensor.**
-- Comprar tokens en Uniswap o recibirlos mediante una transferencia ordinaria no genera elegibilidad. Vender o transferir tokens ganados reduce primero el saldo elegible del emisor.
+- Comprar tokens en Uniswap o recibirlos mediante una transferencia ordinaria no genera elegibilidad. Los gastos definitivos consumen primero saldo no elegible disponible y después elegible; bloquear tokens para ataque o defensa no reduce ranking. Los robos válidos acreditan elegibilidad al atacante.
 - El ranking usa una instantánea en el segundo exacto del cierre y considera exclusivamente el saldo elegible.
 - El token de cada temporada tendrá un pool contra WLD en Uniswap.
 - Cada venta de parcela en WLD se distribuye en tres destinos separados: 70% al pozo de premios, 20% a desarrollo y operación y 10% a la participación del creador.
