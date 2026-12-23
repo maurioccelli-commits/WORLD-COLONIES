@@ -138,7 +138,7 @@ contract SeasonManager is Ownable {
     ) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (gameTimestamp() >= season.startTime) revert ConfigurationLocked();
 
         SeasonToken(season.token).setModule(module, canMint, canMoveEligible);
         emit SeasonModuleConfigured(seasonId, module, canMint, canMoveEligible);
