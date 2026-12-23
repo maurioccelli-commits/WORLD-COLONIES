@@ -96,6 +96,8 @@ describe("CombatEngine deterministic avatar combat", function () {
     await production.connect(attacker).claimProduction([1]);
     await token.connect(attacker).transfer(outsider.address, rate);
 
+    expect(await token.balanceOf(attacker.address)).to.equal(0);
+    expect(await token.eligibleBalanceOf(attacker.address)).to.equal(0);
     expect(await token.balanceOf(outsider.address)).to.equal(rate);
     expect(await token.eligibleBalanceOf(outsider.address)).to.equal(0);
     await expect(combat.connect(outsider).attack(2))
