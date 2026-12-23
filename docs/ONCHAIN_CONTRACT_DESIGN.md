@@ -45,7 +45,11 @@ La compra es atómica: cualquier fallo revierte pago, distribución y acuñació
 - **NFT soulbound e intransferible de forma permanente**: solo se permite acuñarlo al comprador original; no se permiten transferencias, ventas secundarias, aprobaciones ni transferencias administrativas.
 - El NFT no puede quemarse ni reasignarse. La propiedad permanece vinculada a la wallet que lo compró.
 
-### 2.3 SeasonManager
+### 2.3 SeasonEventRegistry
+
+Registro oculto por temporada, desactivado por defecto. Guarda ventanas de fechas limitadas a la temporada, cupos, hashes de metadatos y registros de participación. No ejecuta bonificaciones ni recompensas y no tiene permisos para modificar token, producción, combate, ranking, inventario o premios.
+
+### 2.4 SeasonManager
 
 - Registra temporadas con ID incremental, token, inicio, final, parámetros y módulos.
 - Despliega un token distinto por temporada.
@@ -56,7 +60,7 @@ La compra es atómica: cualquier fallo revierte pago, distribución y acuñació
 - La finalización temporal es automática por regla, aunque la materialización del ranking pueda ejecutarse después.
 - Pausas de emergencia no cambian el final ni alteran snapshots.
 
-### 2.4 SeasonToken y EligibilityLedger
+### 2.5 SeasonToken y EligibilityLedger
 
 El ERC-20 es fungible y negociable; el saldo comercial no es puntuación.
 
@@ -83,7 +87,7 @@ La regla es idéntica para atacantes y defensores: la procedencia de los tokens 
 
 Los checkpoints se escriben cada vez que cambia la elegibilidad usando el reloj virtual de la temporada. El coste de gas debe medirse. Las compras de DEX y transferencias normales no pueden llamar a funciones de acreditación.
 
-### 2.5 ProductionEngine
+### 2.6 ProductionEngine
 
 - Producción calculada por tasa fija y tiempo de bloque; no necesita cron central.
 - Solo el dueño actual reclama la producción de su parcela.
@@ -95,7 +99,7 @@ Los checkpoints se escriben cada vez que cambia la elegibilidad usando el reloj 
 
 La tasa base es 1 token/hora en nivel 1 y se duplica por nivel. Los reclamos se limitan a uno por parcela cada hora y se cierran al comenzar Guerra Total. Las compras durante Preparación empiezan a producir desde su confirmación.
 
-### 2.6 CombatEngine
+### 2.7 CombatEngine
 
 El motor activo es determinista e inmediato; no solicita aleatoriedad ni espera callbacks.
 
@@ -109,7 +113,7 @@ El motor activo es determinista e inmediato; no solicita aleatoriedad ni espera 
 
 Escudos y especialización defensiva están integrados en la rama. Antes de producción faltan auditoría, pruebas de estrés/gas y despliegue controlado en Sepolia.
 
-### 2.7 RankingEngine
+### 2.8 RankingEngine
 
 La primera implementación está en `contracts/contracts/seasonal/RankingEngine.sol` y utiliza un heap máximo indexado:
 - `SeasonToken` notifica cada cambio de saldo elegible al RankingEngine configurado antes del inicio.
