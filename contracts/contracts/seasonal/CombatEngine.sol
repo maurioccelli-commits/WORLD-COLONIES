@@ -27,7 +27,10 @@ interface ICombatProduction {
 }
 
 interface ICombatSeasonToken {
-    function balanceOf(address account) external view returns (uint256);
+    function activeAttackReserveOf(address account) external view returns (uint256);
+    function defenseReserveOf(address account) external view returns (uint256);
+    function reserveAttack(address account, uint256 amount, uint64 expiresAt) external;
+    function setDefenseReserve(address account, uint256 amount) external;
     function lockEligible(address account, uint256 amount) external;
     function unlockEligible(address account, uint256 amount) external;
     function moveLockedEligible(address from, address to, uint256 amount) external;
@@ -67,6 +70,7 @@ contract CombatEngine is ReentrancyGuard {
     error SeasonNotActive();
     error InvalidTarget();
     error AttackerNeedsAvatar();
+    error AttackerNeedsAttackReserve();
     error DefenderNeedsParcel();
     error NoPendingProduction();
     error AttackLimitReached();
@@ -111,6 +115,40 @@ contract CombatEngine is ReentrancyGuard {
         seasonId = seasonId_;
     }
 
+    /// @notice Assigns CLY to attack and locks it for exactly six hours.
+    /// @dev The reserve is divided equally across every soulbound avatar owned by the player.
+    function assignAttack(uint256 amount) external {
+        if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (avatarNFT.avatarCountOf(msg.sender) == 0) revert AttackerNeedsAvatar();
+        seasonToken.reserveAttack(msg.sender, amount, uint64(block.timestamp + ATTACK_WINDOW));
+    }
+
+    /// @notice Sets the player's general defense reserve; zero releases all defensive CLY.
+    /// @dev The reserve is divided equally across every parcel owned by the player.
+    function setDefenseReserve(uint256 amount) external {
+        if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+        seasonToken.setDefenseReserve(msg.sender, amount);
+    }
+
+    function combatReservesOf(address player)
+        external
+        view
+        returns (uint256 activeAttack, uint256 defense, uint64 attackExpiresAt, uint256 freeBalance)
+    {
+        activeAttack = seasonToken.activeAttackReserveOf(player);
+        defense = seasonToken.defenseReserveOf(player);
+        attackExpiresAt = seasonToken.attackReserveUntil(player);
+        freeBalance = _freeBalance(player);
+    }
+
+    function _freeBalance(address player) internal view returns (uint256) {
+        // Exposed by SeasonToken so the UI can show the spendable balance separately.
+        (bool ok, bytes memory data) = address(seasonToken).staticcall(
+            abi.encodeWithSignature("freeBalanceOf(address)", player)
+        );
+        return ok && data.length >= 32 ? abi.decode(data, (uint256)) : 0;
+    }
+
     /// @notice Resolves an attack immediately against production currently available on a target parcel.
     /// @dev A player needs a soulbound avatar, but does not need to own any parcels.
     ///      All valid attempts consume one of five attempts in the UTC-aligned six-hour window.
@@ -147,12 +185,15 @@ contract CombatEngine is ReentrancyGuard {
         uint256 avatarCount = avatarNFT.avatarCountOf(attacker);
         if (avatarCount == 0) revert AttackerNeedsAvatar();
 
+        uint256 assignedAttack = seasonToken.activeAttackReserveOf(attacker);
+        if (assignedAttack == 0) revert AttackerNeedsAttackReserve();
+
         uint256 defenderParcelCount = landNFT.landCountOf(defender);
         if (defenderParcelCount == 0) revert DefenderNeedsParcel();
 
-        attackForce = CombatMath.forcePerUnit(seasonToken.balanceOf(attacker), avatarCount);
+        attackForce = CombatMath.forcePerUnit(assignedAttack, avatarCount);
         defenseForce = CombatMath.forcePerUnit(
-            seasonToken.balanceOf(defender),
+            seasonToken.defenseReserveOf(defender),
             defenderParcelCount
         );
     }
