@@ -117,6 +117,26 @@ describe("Combat avatar soulbound sale", function () {
       .to.be.revertedWithCustomError(sale, "InvalidQuantity");
   });
 
+  it("reverts oversized quantities atomically before taking payment or minting", async function () {
+    const { owner, buyer, wld, avatarNFT, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+
+    const buyerBalanceBefore = await wld.balanceOf(buyer.address);
+    await expect(sale.connect(buyer).buyAvatars(ethers.MaxUint256)).to.be.reverted;
+
+    expect(await wld.balanceOf(buyer.address)).to.equal(buyerBalanceBefore);
+    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
+    expect(await avatarNFT.totalMinted()).to.equal(0);
+    expect(await avatarNFT.avatarCountOf(buyer.address)).to.equal(0);
+  });
+
+  it("restricts sale administration to the owner", async function () {
+    const { outsider, sale } = await deployFixture();
+    await expect(sale.connect(outsider).startSale()).to.be.reverted;
+    await expect(sale.connect(outsider).pauseSale()).to.be.reverted;
+    await expect(sale.connect(outsider).resumeSale()).to.be.reverted;
+  });
+
   it("pauses purchases without allowing funds to remain in the sale", async function () {
     const { owner, buyer, sale, wld } = await deployFixture();
     await sale.connect(owner).startSale();
