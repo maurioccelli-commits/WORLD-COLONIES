@@ -1,6 +1,6 @@
 # Sistema de avatares de combate — WORLD COLONIES
 
-**Estado:** reglas funcionales aprobadas; contrato y venta pendientes de implementación y pruebas. No desplegado ni auditado.
+**Estado:** primera implementación de NFT y venta completada; integración de combate y pruebas unitarias aprobadas en CI. No desplegado ni auditado.
 
 ## Reglas aprobadas
 
@@ -45,9 +45,11 @@ La venta debe seguir el mismo reparto atómico aprobado para las parcelas: 70% a
 - [x] Pruebas de venta, múltiples avatares, contador, transferencias, aprobaciones, autorización de acuñación y pausa añadidas.
 - [x] CI de Contracts y World Colonies contracts aprobadas para el commit `237803c3` (compilación y suite de pruebas correctas).
 
-## Pendiente
+## Estado de implementación y pendientes
 
-- Integrar `avatarCountOf` en `CombatEngine`, permitir ataques sin parcelas y sustituir el combate provisional aleatorio por la fórmula determinista aprobada.
-- Añadir pruebas específicas de integración de `CombatEngine` con `CombatAvatarNFT`.
-- Revisar gas para compras de cantidades grandes; no introducir un límite por wallet, pero recordar que cada transacción está sujeta al límite de gas de la red.
-- No desplegar en mainnet ni aceptar WLD real hasta completar integración, pruebas de seguridad y auditoría.
+- [x] `CombatEngine` consulta `avatarCountOf`, permite atacar sin parcelas y aplica fuerza por avatar/parcelas con el saldo total.
+- [x] La fórmula de botín determinista está integrada; no se usa RNG.
+- [x] Pruebas de integración de combate y avatares aprobadas en CI.
+- [ ] Revisar gas para compras de cantidades grandes; no introducir un límite por wallet, pero cada transacción está sujeta al límite de gas de la red.
+- [ ] Añadir fuzzing, invariantes, pruebas de estrés/concurrencia y auditoría independiente.
+- No desplegar en mainnet ni aceptar WLD real hasta completar las revisiones y el despliegue de prueba.
