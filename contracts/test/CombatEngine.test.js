@@ -60,7 +60,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
       await boost.getAddress(),
       1
     );
-    await manager.setSeasonModule(1, await combat.getAddress(), false, true);
+    await manager.setSeasonModule(1, await combat.getAddress(), false, false);
     await production.setCombatEngine(await combat.getAddress());
     await allocation.setCombatEngine(await combat.getAddress());
     await shop.setCombatEngine(await combat.getAddress());
