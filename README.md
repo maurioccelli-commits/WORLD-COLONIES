@@ -34,7 +34,7 @@ El feed del mundo publica únicamente eventos de combate confirmados. Identifica
 
 El núcleo contractual tiene pruebas automatizadas y CI reciente verde para los cambios de ranking en vivo. El cliente web aún debe completar validación funcional contra contratos desplegados. No hay contratos de juego desplegados en Sepolia ni Mainnet; las ventas no están activadas y no se ha utilizado WLD real.
 
-**Pendiente antes de producción:** finalización y reparto paginados para empates masivos sin límite artificial de wallets, completar pruebas de seguridad/fuzzing/gas, integración real en Sepolia, revisión independiente/auditoría y cerrar los parámetros económicos pendientes (incluida liquidez y financiación de temporadas posteriores al agotamiento del inventario). No se debe considerar auditado ni habilitar Mainnet hasta cerrar esos puntos.
+**Pendiente antes de producción:** validar gas de la finalización/reparto paginados en World Chain, ampliar pruebas de seguridad/fuzzing, integración real en Sepolia, revisión independiente/auditoría y cerrar los parámetros económicos pendientes (incluida liquidez y financiación de temporadas posteriores al agotamiento del inventario). La finalización paginada está implementada y probada con un empate de 105 wallets sin límite artificial de participantes. No se debe considerar auditado ni habilitar Mainnet hasta cerrar los puntos pendientes.
 
 ## Documentación
 
