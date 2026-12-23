@@ -2,8 +2,8 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("PrizeVault", function () {
-  async function fixture(landCount = 3) {
-    const [owner, playerA, playerB, sale, outsider] = await ethers.getSigners();
+  async function fixture(landCount = 3, tieThird = false) {
+    const [owner, playerA, playerB, sale, outsider, playerC] = await ethers.getSigners();
 
     const MockWLD = await ethers.getContractFactory("MockWLD");
     const wld = await MockWLD.deploy();
@@ -31,7 +31,7 @@ describe("PrizeVault", function () {
     await land.setSale(await minter.getAddress());
     await minter.mint(playerA.address, 1);
     if (landCount >= 2) await minter.mint(playerB.address, 2);
-    if (landCount >= 3) await minter.mint(playerB.address, 3);
+    if (landCount >= 3) await minter.mint(tieThird ? playerC.address : playerB.address, 3);
 
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, ethers.parseEther("1"));
@@ -42,7 +42,7 @@ describe("PrizeVault", function () {
     await wld.connect(sale).transfer(await vault.getAddress(), 1000);
     await vault.connect(sale).recordDeposit(1, 1000);
 
-    return { owner, playerA, playerB, sale, outsider, wld, manager, ranking, vault, production, start };
+    return { owner, playerA, playerB, playerC, sale, outsider, wld, manager, ranking, vault, production, start };
   }
 
   async function moveTo(timestamp) {
@@ -87,6 +87,32 @@ describe("PrizeVault", function () {
 
     expect(await vault.prizeAmount(1, playerA.address)).to.equal(500);
     expect(await vault.prizeAmount(1, playerB.address)).to.equal(500);
+  });
+
+  it("shares the cutoff positions with every tied wallet, including wallets beyond the top-N preview", async function () {
+    const { playerA, playerB, playerC, manager, ranking, vault, production, start, wld } = await fixture(3, true);
+    await moveTo(start + 3600);
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2]);
+    await production.connect(playerC).claimProduction([3]);
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await production.finalizeProduction([1, 2, 3]);
+    await vault.finalizeSeason(1);
+
+    expect(await ranking.winnerCount()).to.equal(2);
+    expect(await ranking.cutoffTieCount()).to.equal(3);
+    expect(await vault.cutoffTiePrizePerWinner(1)).to.equal(333);
+    expect(await vault.prizeAmount(1, playerC.address)).to.equal(0);
+
+    await vault.connect(playerA).claimPrize(1);
+    await vault.connect(playerB).claimPrize(1);
+    await vault.connect(playerC).claimPrize(1);
+    expect(await wld.balanceOf(playerA.address)).to.equal(333);
+    expect(await wld.balanceOf(playerB.address)).to.equal(333);
+    expect(await wld.balanceOf(playerC.address)).to.equal(333);
+    expect(await vault.totalAccounted()).to.equal(1);
   });
 
   it("closes claims after 30 days and lets the owner sweep only the remaining prize funds", async function () {
