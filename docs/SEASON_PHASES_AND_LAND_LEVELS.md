@@ -1,140 +1,136 @@
-# Fases de temporada y niveles de parcelas — WORLD COLONIES
+# Fases de temporada y niveles — WORLD COLONIES
 
-**Estado:** reglas funcionales de niveles y costos fijadas e implementadas en la rama del PR #3. El modelo de defensa por parcela está documentado como provisional. Documento de diseño; no autoriza despliegue.
+**Referencia vigente de diseño.** Esta versión reemplaza los calendarios anteriores de 14 días y cualquier referencia a siete días de combate.
 
-## 1. Calendario de temporada
+## 1. Ciclo de temporada
 
-Cada temporada tiene una preventa de 72 horas y una fase productiva de 336 horas. El ciclo completo desde apertura de preventa hasta cierre dura 408 horas (17 días).
+- Preventa: 72 horas.
+- Temporada productiva: 15 días exactos (360 horas).
+- Fase 1 — Preparación: días 1–5. Producción activa, compras y reclamos habilitados; ataques deshabilitados.
+- Fase 2 — Conflicto: días 6–10. Producción, compras ya cerradas, reclamos y ataques habilitados.
+- Fase 3 — Guerra total: días 11–15. Producción y ataques habilitados; reclamos cerrados para todos.
+- La venta de parcelas abre con la preventa y cierra exactamente al comenzar Conflicto.
+- Parcelas compradas en preventa producen desde el inicio productivo. Parcelas compradas durante Preparación producen desde la confirmación on-chain, sin retroactividad.
+- En Guerra total la producción sigue acumulándose y queda expuesta a ataques.
+- Al cierre se detiene la producción. La producción pendiente neta, descontando botines, se liquida para el propietario. No hay reclamos ni ataques posteriores.
+- No se extiende la temporada por actividad o compras.
 
-| Fase | Duración | Compras | Producción | Ataques |
-|---|---:|---|---|---|
-| Preventa | 72 h antes del inicio | Sí, solo para esa temporada | No | No |
-| Producción protegida | Primeras 168 h | No | Sí | No |
-| Producción + combate | Siguientes 168 h | No | Sí | Sí |
-| Cierre | Desde endTime | No | No | No |
+## 2. Transición entre temporadas
 
-- La temporada comienza exactamente en `startTime` y termina en `endTime = startTime + 14 days`.
-- La preventa abre exactamente en `saleOpenTime = startTime - 3 days` y cierra en `startTime`.
-- No se produce token durante la preventa.
-- Toda parcela de la temporada produce desde `startTime`, aunque haya sido comprada antes.
-- La producción continúa durante los 14 días completos, incluidos los siete días de combate.
-- Los ataques solo se aceptan cuando `startTime + 7 days <= block.timestamp < endTime`.
-- Al cierre se detienen producción y combate. La producción acumulada hasta el instante exacto de cierre se puede liquidar posteriormente, sin alterar el ranking histórico.
-- El frontend no controla las fases: los contratos validan cada operación según el reloj de bloque.
+1. Finaliza la temporada activa.
+2. Se detienen las operaciones y se liquida la producción pendiente de todas las parcelas en lotes.
+3. Se consolida el ranking y se fijan los premios.
+4. Se verifica que el cierre esté completo.
+5. Se reserva una pausa de preparación intertemporada de 3 días.
+6. Solo después de esa pausa comienza la preventa de 72 horas de la siguiente temporada.
+7. La siguiente fase productiva comienza al finalizar su preventa.
 
-### Calendario de temporadas consecutivas
+Por tanto, el inicio productivo de la temporada siguiente no puede ser anterior a seis días después del cierre productivo anterior: tres días de preparación y tres días de preventa. No se solapan temporadas ni preventas. Si la siguiente temporada no está preparada, la venta permanece cerrada.
 
-La temporada siguiente puede abrir su preventa durante los últimos tres días de la temporada activa. Esa preventa no habilita producción ni ataques de la nueva temporada. Cada compra debe registrar inequívocamente el `seasonId` cuyo pozo recibe el 70%.
+## 3. Parcelas y niveles
 
-## 2. Economía independiente por temporada
+Cada temporada tiene un inventario independiente inicial de 18.000 parcelas:
+- 16.500 destinadas a venta.
+- 1.500 reservadas para recompensas especiales.
+- La reserva es un máximo de entregas especiales, no un límite de jugadores.
 
-Cada temporada es un universo económico separado. Al iniciar una nueva:
+Todas las parcelas se compran en nivel 1, sin especialidad. Al mejorar por primera vez (nivel 1→2), el jugador puede elegir minera, defensiva o ninguna.
 
-- Se crea un ERC-20 nuevo.
-- Se crea un ranking nuevo y vacío.
-- El pozo de premios empieza en cero.
-- Las parcelas de esa temporada comienzan en nivel 1.
-- Producción, saldos elegibles, locks, ataques, defensas, estadísticas y mejoras comienzan en cero.
-- No se trasladan tokens, niveles, botines, fuerza, defensa, posiciones ni recursos de temporadas anteriores.
-- El historial anterior puede consultarse, pero no concede ventajas en la temporada nueva.
-- El pozo se financia únicamente con el 70% de las compras de parcelas asignadas a esa temporada. Al distribuirse los premios, el pozo queda en cero; no se arrastra remanente a la siguiente temporada.
+| Nivel | Producción por hora | Costo de mejora al siguiente nivel |
+|---:|---:|---:|
+| 1 | 1 token | 10 tokens |
+| 2 | 2 tokens | 20 tokens |
+| 3 | 4 tokens | 40 tokens |
+| 4 | 8 tokens | 80 tokens |
+| 5 | 16 tokens | — |
 
-El reparto de cada compra continúa siendo 70% premios de la temporada correspondiente, 20% desarrollo/operación y 10% creador.
+- Cada mejora duplica la producción.
+- El costo es diez horas de producción del nivel actual y se quema.
+- La producción pendiente se liquida al nivel anterior antes de subir.
+- El nuevo nivel rige desde la confirmación de la mejora.
+- La especialización minera aumenta la producción; la defensiva aumenta la fuerza defensiva. Los bonos se suman en puntos porcentuales según el nivel.
+- Las mejoras especializadas tienen un recargo del 25% sobre el costo normal.
+- Las fracciones de producción se conservan con precisión de 18 decimales.
 
-## 3. Parcelas por temporada: IDs compuestos implementados
+## 4. Producción y reclamos
 
-Se mantiene un único contrato ERC-721 soulbound, pero cada temporada dispone de un rango independiente de 18.000 IDs locales. El tokenId global se calcula como:
+- La producción se calcula por segundo entre la hora de inicio aplicable y el cierre inmutable.
+- El primer reclamo de cada parcela requiere que haya transcurrido una hora desde el inicio de producción de esa parcela.
+- Después, cada parcela puede reclamarse una vez por cada intervalo mínimo de una hora desde su último reclamo exitoso.
+- Liquidar producción por ataque o mejora no reinicia ni modifica el reloj de reclamo del jugador.
+- Los reclamos están abiertos durante Preparación y Conflicto, y cerrados durante Guerra total.
+- El cierre final liquida la producción pendiente hasta el segundo exacto de cierre, aunque la materialización se ejecute posteriormente en lotes.
 
-`tokenId = (seasonId - 1) × 18.000 + localLandId`
+## 5. Fuerza, avatares y combate
 
-Cada temporada reinicia `localLandId` desde 1. El contrato registra `seasonOfLand`, `localLandId`, `totalMintedForSeason` y `landCountOfSeason`. El máximo de 18.000 se aplica por temporada, no al total histórico del ERC-721.
+Cada avatar comprado con WLD representa un ataque individual:
+- No hay límite de compra de avatares.
+- El avatar se consume al ejecutar el ataque.
+- El primer ataque inicia una ventana de seis horas.
+- Los avatares no usados al terminar esa ventana expiran; los comprados durante ella comparten el mismo vencimiento.
+- Una wallet puede atacar una misma parcela una sola vez por ventana. Otras wallets sí pueden atacarla.
+- Cada ataque se resuelve inmediatamente y de forma determinista en la misma transacción; no hay oráculo, aleatoriedad externa ni callback.
 
-La venta obtiene el `seasonId` de la preventa abierta, acuña el ID compuesto correspondiente y acredita el 70% al pozo de esa misma temporada. ProductionEngine, ForceAllocationEngine y CombatEngine verifican la temporada del NFT antes de operar; un motor de temporada no puede producir, defender ni atacar parcelas de otra temporada.
+La fuerza base de ataque y defensa usa exactamente la misma escala, basada en el nivel de la parcela objetivo:
 
-No se reutiliza, quema ni reasigna un NFT soulbound antiguo. El historial de temporadas anteriores permanece intacto.
+| Nivel objetivo | Tokens para 100% de fuerza base |
+|---:|---:|
+| 1 | 10 |
+| 2 | 20 |
+| 3 | 40 |
+| 4 | 80 |
+| 5 | 160 |
 
-## 4. Niveles de parcelas
+- La fuerza base tiene un máximo de 100%.
+- El empate favorece al defensor.
+- La especialización defensiva suma sus puntos porcentuales.
+- El único potenciador ofensivo adicional es +25 puntos porcentuales por carga; cada ítem tiene dos cargas y cada carga potencia hasta cinco ataques de una ventana.
+- No existe especialización ofensiva permanente.
 
-Cada parcela tiene nivel individual. En el ejemplo inicial:
+### Reserva ofensiva
 
-| Nivel | Producción |
-|---|---:|
-| 1 | 1 token por hora |
-| 2 | 2 tokens por hora |
-| 3 | 4 tokens por hora |
-| 4 | 8 tokens por hora |
-| 5 | 16 tokens por hora |
+- La reserva ofensiva se asigna por wallet y se bloquea durante las seis horas completas desde el primer ataque.
+- No tiene un tope global fijo: el límite es el saldo libre que el jugador decida asignar.
+- El jugador selecciona la fuerza para cada avatar hasta el costo de 100% del nivel objetivo.
+- El compromiso individual se libera al resolverse el ataque; la misma reserva puede respaldar avatares sucesivos durante esa ventana.
+- Los tokens no se queman ni se consumen por atacar. La reserva completa se desbloquea al vencer las seis horas.
 
-- Todas las parcelas nacen en nivel 1 al acuñarse durante la preventa.
-- Los niveles solo existen dentro de su temporada y no se heredan.
-- Cada mejora se paga con el token ERC-20 de esa misma temporada.
-- Los tokens pagados por mejoras se queman permanentemente: disminuyen el saldo ERC-20 y el total supply.
-- Los costos de las transiciones 1→2, 2→3, 3→4 y 4→5 son 10, 20, 40 y 80 tokens respectivamente.
-- La fórmula es costo = 10 × producción horaria del nivel actual. El nivel máximo es 5.
+### Defensa por parcela
 
-## 5. Contabilidad de mejora y producción
+- La defensa se asigna individualmente a cada parcela y se bloquea durante seis horas.
+- Se pueden añadir tokens durante el bloqueo, sin extender el vencimiento original.
+- No se pueden retirar antes de vencer.
+- Al vencer, se libera la reserva y el jugador decide si renueva, aumenta, reduce o retira la defensa.
+- Si la parcela sube de nivel durante el bloqueo, la fuerza se recalcula inmediatamente según el nuevo nivel; el reloj no se reinicia.
+- Una parcela con escudo activo rechaza ataques sin consumir el avatar atacante.
 
-La mejora debe ser atómica y no puede recalcular producción pasada a la nueva tasa.
+### Botín
 
-Flujo obligatorio de una mejora:
-1. Validar que la temporada esté activa y que la parcela pertenezca a la wallet que ejecuta la operación.
-2. Liquidar hasta el timestamp de la transacción la producción pendiente de esa parcela usando el nivel/tasa anterior.
-3. Validar que el jugador tenga suficientes tokens disponibles y elegibles para el costo, excluyendo tokens bloqueados por ataques.
-4. Quemar el costo desde el saldo del jugador y descontarlo también de su saldo elegible.
-5. Incrementar el nivel de la parcela.
-6. La nueva tasa se aplica únicamente desde el timestamp efectivo de la mejora.
+El botín se calcula solo si la fuerza atacante supera la defensiva:
 
-Si cualquiera de los pasos falla, toda la transacción revierte: no se quema token ni cambia el nivel.
+R = P × 0.50 × (FA − FD) / FA
 
-La producción debe calcularse por segmentos temporales entre mejoras. Ejemplo: si una parcela produce 1 token/hora y se mejora a nivel 2 a mitad de la temporada, el tiempo anterior se liquida a 1 token/hora y el tiempo posterior a 2 tokens/hora. Nunca se aplica retroactivamente el nivel nuevo.
+P es la producción pendiente real al instante del ataque. El máximo es 50% cuando el ataque tiene 100% y la defensa 0%. El botín se descuenta del derecho de producción pendiente y se acredita al atacante como elegible. No se crea suministro.
 
-Las fracciones horarias deben conservarse entre reclamos y cambios de nivel sin pérdida ni doble conteo. El cierre liquida proporcionalmente hasta `endTime`.
+## 6. Elegibilidad y equilibrio
 
-## 6. Elegibilidad, ranking y combate
+- Producción propia y botines válidos generan saldo elegible.
+- Comprar tokens en DEX o recibir una transferencia ordinaria no genera elegibilidad.
+- Tokens comprados y elegibles tienen idéntico valor para ataque y defensa.
+- Asignar fuerza bloquea tokens, pero no los quema, no reduce elegibilidad ni altera ranking.
+- Ataque y defensa usan la misma regla de bloqueo: primero saldo no elegible disponible y después saldo elegible.
+- Los tokens bloqueados no pueden transferirse ni gastarse hasta liberarse.
+- Gastos definitivos consumen primero tokens no elegibles disponibles y luego elegibles desbloqueados.
+- Transferencias ordinarias descuentan elegibilidad al emisor y no la acreditan al receptor.
+- Un robo válido mueve elegibilidad exactamente por la cantidad robada.
 
-- El saldo elegible es el holding competitivo utilizado por ranking, ataque y defensa, conforme a las fórmulas de combate que se aprueben.
-- Una mejora consume tokens elegibles y tokens comerciales en la misma cantidad, pero nunca puede consumir tokens bloqueados.
-- El consumo elegible debe reducir el checkpoint de ranking y actualizar el RankingEngine.
-- Quemar tokens de mejora no concede puntos, no transfiere elegibilidad y no permite recuperar elegibilidad por otra vía.
-- La quema reduce la fuerza de ataque/defensa basada en holding elegible y el puntaje de ranking del jugador.
-- Los tokens de temporadas anteriores no tienen utilidad ni elegibilidad en la temporada actual.
-- La mejora de nivel no debe alterar directamente el saldo elegible; aumenta únicamente la producción futura.
+## 7. Premios y pausa
 
-## 7. Distribución de responsabilidades técnicas
+- El 70% de cada compra de parcela alimenta el pozo de premios; 20% corresponde a desarrollo/operación y 10% al creador.
+- El ranking final utiliza el saldo elegible al cierre, incluyendo producción pendiente neta y botines.
+- Los premios pueden reclamarse durante 30 días corridos desde el instante real de cierre de la temporada. Ese plazo no se congela durante pausas ni depende de cuándo termine la liquidación por lotes.
+- La pausa de emergencia detiene el reloj virtual, la producción, las ventanas de avatares, las reservas de ataque/defensa, los escudos y los cooldowns. Al reanudar, todos continúan con el tiempo restante. El plazo de 30 días de premios sigue en tiempo real.
 
-- Solidity/EVM: autoridad final para propiedad, fases, compras, niveles, liquidación de producción, quema, saldos elegibles, combate, ranking y premios.
-- Rust: servicio auxiliar opcional para indexación, simulaciones, analítica, cálculos de presentación y monitoreo. No puede decidir unilateralmente un ataque, cambiar balances ni adjudicar premios.
-- El frontend muestra el estado, pero no es fuente de verdad.
-- Los resultados económicos deben ser verificables y ejecutados/validados on-chain.
+## 8. Estado técnico
 
-## 8. Estado de implementación y trabajo pendiente
-
-Ya incorporado en la rama del PR #3:
-1. `SeasonManager`: preventa de 72 horas, producción protegida durante 7 días y combate durante los 7 días finales.
-2. `SeasonalLandSale`: enrutamiento de compra limitado a la preventa.
-3. `SeasonToken`: quema autorizada para mejoras, con reducción de saldo elegible desbloqueado y respeto de locks.
-4. `ProductionEngine`: niveles 1–5, tasas 1/2/4/8/16, costos 10/20/40/80, liquidación segmentada, fracciones conservadas y actualización atómica del nivel.
-5. `ForceAllocationEngine`: reserva ofensiva por wallet, defensa por parcela, bloqueos, límites de compromiso y snapshots defensivos.
-6. `CombatEngine`: consume fuerza manual, captura defensa de la parcela y libera reservas al resolver o expirar; la curva de probabilidad y el botín siguen pendientes de aprobación.
-7. Cliente web: muestra niveles, mejoras, costos, asignación de ataque/defensa y respeta la preventa/fases.
-8. Script de despliegue: tasa base fijada en 1 token/hora, burner autorizado y módulo de asignación desplegado.
-
-Pendiente:
-1. Confirmar y probar el límite operativo de 18.000 parcelas por temporada; la implementación actual utiliza IDs compuestos dentro de un ERC-721 global.
-2. Fórmula definitiva de probabilidad, límites de fuerza y porcentaje de botín.
-3. Proveedor de aleatoriedad verificable.
-4. Completar invariantes, fuzzing, estrés, medición de gas y auditoría.
-5. Pruebas de integración con proveedor real, despliegue de CombatEngine y configuración final de temporada.
-
-## 9. Parámetros todavía pendientes
-
-- Precio WLD de una parcela.
-- Confirmación final del límite de 18.000 parcelas por temporada.
-- Confirmación final de que la defensa se asigna individualmente por parcela y no se comparte por wallet.
-- Fórmulas definitivas de ataque, defensa y robo.
-- Fuente verificable de aleatoriedad en World Chain.
-- Tabla final de premios y reglas de desempate.
-- Fuente de premios después de agotarse las parcelas disponibles.
-- Parámetros de pool y liquidez del token.
-
-Ninguno de estos parámetros debe inventarse durante la implementación. Los contratos pueden recibir tablas y límites configurables antes de iniciar la temporada, pero deben quedar bloqueados al comenzar.
+Los contratos y el cliente están en desarrollo en la rama design/season-phases-and-land-levels y PR #3. No están desplegados ni auditados. Las pruebas de CI deben volver a ejecutarse tras cada cambio. Faltan revisión de seguridad, fuzzing, pruebas de estrés/gas y despliegue controlado en Sepolia. Mainnet permanece bloqueada.
