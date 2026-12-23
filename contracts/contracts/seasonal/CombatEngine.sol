@@ -28,7 +28,9 @@ interface ICombatProduction {
 
 interface ICombatSeasonToken {
     function activeAttackReserveOf(address account) external view returns (uint256);
+    function attackReserveUntil(address account) external view returns (uint64);
     function defenseReserveOf(address account) external view returns (uint256);
+    function freeBalanceOf(address account) external view returns (uint256);
     function reserveAttack(address account, uint256 amount, uint64 expiresAt) external;
     function setDefenseReserve(address account, uint256 amount) external;
     function lockEligible(address account, uint256 amount) external;
@@ -138,15 +140,7 @@ contract CombatEngine is ReentrancyGuard {
         activeAttack = seasonToken.activeAttackReserveOf(player);
         defense = seasonToken.defenseReserveOf(player);
         attackExpiresAt = seasonToken.attackReserveUntil(player);
-        freeBalance = _freeBalance(player);
-    }
-
-    function _freeBalance(address player) internal view returns (uint256) {
-        // Exposed by SeasonToken so the UI can show the spendable balance separately.
-        (bool ok, bytes memory data) = address(seasonToken).staticcall(
-            abi.encodeWithSignature("freeBalanceOf(address)", player)
-        );
-        return ok && data.length >= 32 ? abi.decode(data, (uint256)) : 0;
+        freeBalance = seasonToken.freeBalanceOf(player);
     }
 
     /// @notice Resolves an attack immediately against production currently available on a target parcel.
