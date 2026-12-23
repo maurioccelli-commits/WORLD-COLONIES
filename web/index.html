@@ -140,6 +140,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
           <div class="targetStat"><small>Estado</small><strong id="targetLandState">—</strong></div>
         </div>
         <div class="notice" id="targetNotice">Seleccioná una parcela para ver sus datos.</div>
+        <button id="targetBuyBtn" disabled onclick="buySelectedLand()">🪙 Comprar parcela seleccionada</button>
         <button id="targetAttackBtn" disabled onclick="attackSelectedLand()">⚔️ Atacar esta parcela</button>
       </aside>
     </div>
@@ -229,7 +230,7 @@ const COMBAT_ABI=["function attack(uint256) returns(uint256)","function attacksU
 const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer;
+let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer,saleAvailable=false;
 
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
@@ -370,7 +371,9 @@ async function refreshAll(){
   const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";
   if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
   if(production){const rate=await production.tokensPerLandPerHour();setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
-  $("buyBtn").disabled=!saleStarted||isPaused||Number(landTotal)>=Number(landMax);
+  saleAvailable=!!saleStarted&&!isPaused&&Number(landTotal)<Number(landMax);
+  $("buyBtn").disabled=!saleAvailable;
+  updateTargetBuyButton();
   if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
   else if(isPaused)notice("saleNotice","La venta está pausada temporalmente.");
   else notice("saleNotice","Venta activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
@@ -407,6 +410,24 @@ async function buyLand(){
   if(allowance<price){log("Aprobando WLD para la compra…");await(await wld.approve(addr("landSale"),price)).wait()}
   log("Comprando la próxima parcela…");await(await sale.buyLand()).wait();log("Compra confirmada. NFT soulbound acuñado.");await refreshAll();
  }catch(e){log(e.shortMessage||e.message||"Compra cancelada.");}
+}
+
+function updateTargetBuyButton(){
+ const btn=$("targetBuyBtn");if(!btn)return;
+ const id=Number(globeState.selected||0);
+ const available=!!id&&id>globeState.totalMinted;
+ const nextSequential=available&&id===globeState.totalMinted+1;
+ btn.disabled=!wallet||!sale||!saleAvailable||!nextSequential;
+ btn.title=available&&!nextSequential?"La venta actual acuña parcelas en orden secuencial.":"";
+}
+
+async function buySelectedLand(){
+ const id=Number(globeState.selected||0);
+ if(!id)return;
+ if(id<=globeState.totalMinted){notice("targetNotice","Esta parcela ya está ocupada y no se puede comprar.");updateTargetBuyButton();return;}
+ if(id!==globeState.totalMinted+1){notice("targetNotice","La venta actual acuña parcelas en orden secuencial. Por ahora solo se puede comprar la parcela libre #"+(globeState.totalMinted+1)+".");return;}
+ if(!saleAvailable){notice("targetNotice","La venta no está disponible en este momento.");return;}
+ await buyLand();
 }
 
 async function claimAllProduction(){
@@ -646,13 +667,14 @@ async function selectGlobeLand(id){
   const occupied=!wallet&&((id>=118&&id<=125)||(id>=168&&id<=175)||(id>=318&&id<=323));
   setText("targetLandState",own?"Tuya":occupied?"Ocupada":"Disponible");
   setText("targetStatus",own?"Tuya":occupied?"Ocupada":"Disponible");
+  updateTargetBuyButton();
   setText("targetAccumulated","—");
   notice("targetNotice","Vista previa visual. Conectá tu billetera para consultar los datos reales.");
   return;
  }
  try{
   if(id>globeState.totalMinted){
-   setText("targetLandState","Disponible");setText("targetStatus","Disponible");
+   setText("targetLandState","Disponible");setText("targetStatus","Disponible");updateTargetBuyButton();
    setText("targetAccumulated","0 "+tokenSymbol);
    notice("targetNotice","Esta parcela está disponible y no puede ser atacada.");
    return;
@@ -662,12 +684,12 @@ async function selectGlobeLand(id){
   const pending=production?await production.pendingProduction(id):[0n,0n];
   const accumulated=pending[1]??pending.amount??0n;
   setText("targetLandState",mine?"Tuya":"Ocupada");
-  setText("targetStatus",mine?"Tuya":"Ocupada");
+  setText("targetStatus",mine?"Tuya":"Ocupada");updateTargetBuyButton();
   setText("targetAccumulated",fmt(accumulated,tokenDecimals)+" "+tokenSymbol);
   notice("targetNotice",mine?"Esta parcela pertenece a tu colonia.":combat?"Territorio ocupado. Podés iniciar un ataque.":"El combate todavía no está configurado.",mine?"warn":combat?"good":"warn");
   $("targetAttackBtn").disabled=mine||!combat||Number(await manager.seasonState(seasonId))!==2||Number(await combat.attacksUsedInWindow(wallet))>=5;
  }catch(e){
-  setText("targetLandState","No disponible");setText("targetStatus","Error");
+  setText("targetLandState","No disponible");setText("targetStatus","Error");updateTargetBuyButton();
   notice("targetNotice","No se pudieron consultar los datos de esta parcela.");
  }
 }
