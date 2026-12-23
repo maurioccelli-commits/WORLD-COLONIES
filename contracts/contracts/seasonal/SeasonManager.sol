@@ -295,12 +295,9 @@ contract SeasonManager is Ownable {
     }
 
     function isPresaleOpen(uint256 seasonId) public view returns (bool) {
-        if (gamePaused) return false;
-        uint256 nowGame = gameTimestamp();
+        if (gamePaused || this.nextSeasonForSale() != seasonId) return false;
         Season storage season = seasons[seasonId];
-        if (season.token == address(0)) return false;
-        return nowGame >= uint256(season.startTime) - PRESALE_DURATION
-            && nowGame < season.startTime;
+        return gameTimestamp() < season.startTime;
     }
 
     function isSeasonActive(uint256 seasonId) external view returns (bool) {
