@@ -68,9 +68,9 @@ El script imprime todas las direcciones y parámetros. Guardar el resultado en e
 
 ## IDs de parcelas por temporada
 
-Se utiliza un ERC-721 global con rangos de IDs locales independientes de hasta 18.000 parcelas por temporada:
+Se utiliza un ERC-721 global con rangos locales independientes por temporada (inventario inicial 18.000; máximo técnico de ID local 999.999.999):
 
-`tokenId = (seasonId - 1) × 18.000 + localLandId`
+`tokenId = seasonId × 1.000.000.000 + localLandId`
 
 El NFT registra `seasonOfLand`, `localLandId`, conteo y total acuñado por temporada. ProductionEngine, ForceAllocationEngine y CombatEngine verifican que cada parcela pertenezca a su temporada. El cliente web filtra los eventos `LandMinted` por wallet y temporada.
 
