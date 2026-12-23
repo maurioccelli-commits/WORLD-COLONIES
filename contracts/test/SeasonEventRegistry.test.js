@@ -62,6 +62,20 @@ describe("SeasonEventRegistry", function () {
       .to.be.revertedWithCustomError(registry, "EventsDisabled");
   });
 
+  it("freezes event registration during a global pause", async function () {
+    const { owner, playerA, manager, registry, start } = await fixture();
+    const hash = ethers.keccak256(ethers.toUtf8Bytes("pause test"));
+    await registry.createEvent(start + 3600, start + 7200, 10, 0, hash, ethers.ZeroHash);
+    await registry.setEventActive(1, true);
+    await registry.setEventsEnabled(true);
+    await moveTo(start + 3600);
+    await manager.pauseGame("pause event registration");
+    await expect(registry.connect(playerA).register(1))
+      .to.be.revertedWithCustomError(registry, "RegistrationClosed");
+    await manager.resumeGame("resume event registration");
+    await registry.connect(playerA).register(1);
+  });
+
   it("rejects events outside the season and prevents retroactive activation", async function () {
     const { registry, start, end } = await fixture();
     const hash = ethers.keccak256(ethers.toUtf8Bytes("metadata"));
