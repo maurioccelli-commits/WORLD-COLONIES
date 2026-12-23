@@ -34,14 +34,12 @@ WORLDCHAIN_SEPOLIA_RPC_URL=https://...
 DEVELOPMENT_TREASURY_ADDRESS=0x...
 CREATOR_TREASURY_ADDRESS=0x...
 SEASON_START_DELAY_SECONDS=522000
-MAX_WINNERS=30
-# Opcional: PRIZE_SCHEDULE_BPS=2000,1500,1000,800,700,600,500,400,300,200,150,150,150,150,150,150,150,150,150,150,50,50,50,50,50,50,50,50,50,50
 # Opcional: WLD_TOKEN_ADDRESS=0x... (si no se especifica, se despliega MockWLD)
 ```
 
 El inicio se programa por defecto a cuatro días del despliegue. La preventa abre 72 horas antes del inicio productivo; el margen restante permite revisar y preparar el despliegue. La producción base está fijada en **1 token por parcela/hora** y no se modifica mediante variables de entorno.
 
-El precio fijo de parcela es **1 WLD por unidad**. La distribución de la compra es 70% pozo de premios, 20% desarrollo/operación y 10% creador. La tabla definitiva de 30 posiciones suma el 100% del pozo; solo se reemplaza mediante `PRIZE_SCHEDULE_BPS` si se quiere fijar explícitamente la misma distribución antes del despliegue. Si no se especifica `WLD_TOKEN_ADDRESS`, el script despliega MockWLD y entrega 1.000.000 mWLD de prueba al deployer.
+El precio fijo de parcela es **1 WLD por unidad**. La distribución de la compra es 70% pozo de premios, 20% desarrollo/operación y 10% creador. La tabla aprobada de 30 posiciones es fija e inmutable en los scripts de despliegue: 20%, 15%, 10%, 8%, 7%, 6%, 5%, 4%, 3%, 2%, 1,5% para los puestos 11–20 y 0,5% para los puestos 21–30. No se admite cambiar el número de ganadores ni los porcentajes por variables de entorno. Si no se especifica `WLD_TOKEN_ADDRESS`, el script despliega MockWLD y entrega 1.000.000 mWLD de prueba al deployer.
 
 ## Ejecución inicial
 
@@ -80,7 +78,7 @@ Antes de iniciar la venta:
 
 - Verificar el código fuente de cada contrato en el explorador.
 - Confirmar que el token WLD usado es MockWLD de Sepolia y no un token desconocido.
-- Confirmar tesorerías, precio, fecha de inicio, cantidad de ganadores y tabla de premios.
+- Confirmar tesorerías, precio fijo de 1 WLD, fecha de inicio y tabla top 30 fija.
 - Probar compra, reparto 70/20/10, acuñación soulbound, IDs compuestos, producción, mejoras, quema, locks y elegibilidad.
 - Verificar que transferencias entrantes no acrediten puntos.
 - Confirmar que las parcelas de una temporada no produzcan ni participen en combate de otra temporada.
@@ -107,8 +105,7 @@ SEASON_MANAGER_ADDRESS=0x...
 PRIZE_VAULT_ADDRESS=0x...
 LAND_NFT_ADDRESS=0x...
 SEASON_START_DELAY_SECONDS=345600
-MAX_WINNERS=20
-# Opcional: SEASON_TOKEN_NAME, SEASON_TOKEN_SYMBOL, PRIZE_SCHEDULE_BPS
+# Opcional: SEASON_TOKEN_NAME, SEASON_TOKEN_SYMBOL
 ```
 
 Ejecutar:
