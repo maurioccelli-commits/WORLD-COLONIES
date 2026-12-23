@@ -205,6 +205,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
         returns (uint256 tokenId, uint256 landId)
     {
         if (msg.sender != rewardEngineForSeason[seasonId] || rewardEngineForSeason[seasonId] == address(0)) revert OnlyRewardEngine();
+        if (seasonClock == address(0)) revert InvalidSeason();
         if (recipient == address(0)) revert ZeroAddress();
         if (seasonId == 0) revert InvalidSeason();
         if (
