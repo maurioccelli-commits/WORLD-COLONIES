@@ -19,12 +19,12 @@ interface IForceSeasonManager {
 }
 
 interface IForceSeasonToken {
-    function lockEligible(address account, uint256 amount) external;
-    function unlockEligible(address account, uint256 amount) external;
+    function lockBalance(address account, uint256 amount) external;
+    function unlockBalance(address account, uint256 amount) external;
 }
 
-/// @notice Reserves eligible tokens for manual attack and per-parcel defense allocation.
-/// @dev Allocated tokens remain eligible for ranking but are locked against transfers and upgrades.
+/// @notice Reserves season tokens for manual attack and per-parcel defense allocation.
+/// @dev Allocated tokens retain their original ranking status and are locked against transfers and upgrades.
 contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     IForceLand public immutable landNFT;
     IForceSeasonManager public immutable seasonManager;
@@ -91,7 +91,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     function assignAttack(uint256 amount) external nonReentrant {
         _requireSeasonActive();
         if (amount == 0) revert InvalidAmount();
-        seasonToken.lockEligible(msg.sender, amount);
+        seasonToken.lockBalance(msg.sender, amount);
         attackAllocated[msg.sender] += amount;
         emit AttackAllocationChanged(msg.sender, attackAllocated[msg.sender]);
     }
@@ -101,7 +101,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         uint256 available = attackAllocated[msg.sender] - attackCommitted[msg.sender];
         if (amount > available) revert InsufficientAttackReserve();
         attackAllocated[msg.sender] -= amount;
-        seasonToken.unlockEligible(msg.sender, amount);
+        seasonToken.unlockBalance(msg.sender, amount);
         emit AttackAllocationChanged(msg.sender, attackAllocated[msg.sender]);
     }
 
