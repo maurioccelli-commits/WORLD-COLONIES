@@ -133,7 +133,7 @@ El Blueprint está preparado en Git, pero todavía no se ha creado ni aplicado e
 El script bloquea intencionalmente chain ID 480. No retirar ese bloqueo hasta que:
 
 - La implementación y el aislamiento entre temporadas estén completos.
-- La aleatoriedad verificable esté disponible y probada.
+- El combate determinista e inmediato, los avatares, las reservas de fuerza y la pausa global estén validados con la suite completa.
 - Los parámetros económicos, desempates y premios estén aprobados.
 - La suite completa, invariantes, pruebas de estrés y gas estén validados.
 - Los contratos se desplieguen primero en Sepolia y se validen desde varias wallets.
