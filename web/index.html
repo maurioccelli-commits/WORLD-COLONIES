@@ -245,7 +245,7 @@ function short(addr){return addr?addr.slice(0,6)+"…"+addr.slice(-4):"—"}
 function timeString(seconds){if(seconds<=0)return "00:00:00";const d=Math.floor(seconds/86400),h=Math.floor(seconds%86400/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return d?d+"d "+h+"h "+m+"m":String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
 function notice(id,msg,kind="warn"){const el=$(id);el.textContent=msg;el.className="notice "+kind}
 function addr(name){return cfg.contracts?.[name]||zero}
-function switchTab(tab){document.body.classList.toggle("world-view",tab==="combat");document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+tab))}
+function switchTab(tab){document.body.classList.toggle("world-view",tab==="combat");document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+tab));if(tab==="combat"){requestAnimationFrame(()=>{resizeGlobe();drawGlobe()})}}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 
 async function loadSeasonOptions(){
@@ -479,11 +479,13 @@ const globeState={points:[],yaw:-0.48,pitch:0.18,zoom:1,selected:0,totalMinted:0
 function initGlobe(){
  const canvas=$("worldGlobe");if(!canvas)return;
  globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");
- const golden=Math.PI*(3-Math.sqrt(5));
- for(let i=0;i<GLOBE_TOTAL;i++){
-  const y=1-(i/(GLOBE_TOTAL-1))*2;
-  const radius=Math.sqrt(1-y*y),theta=golden*i;
-  globeState.points.push({x:Math.cos(theta)*radius,y,z:Math.sin(theta)*radius,id:i+1});
+ if(!globeState.points.length){
+  const golden=Math.PI*(3-Math.sqrt(5));
+  for(let i=0;i<GLOBE_TOTAL;i++){
+   const y=1-(i/(GLOBE_TOTAL-1))*2;
+   const radius=Math.sqrt(1-y*y),theta=golden*i;
+   globeState.points.push({x:Math.cos(theta)*radius,y,z:Math.sin(theta)*radius,id:i+1});
+  }
  }
  resizeGlobe();
  if(!canvas.dataset.bound){
