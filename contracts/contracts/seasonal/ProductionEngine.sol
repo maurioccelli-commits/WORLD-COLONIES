@@ -189,7 +189,8 @@ contract ProductionEngine is ReentrancyGuard {
         (,, uint256 settledAmount) = _settleLand(landId);
         if (settledAmount != 0) seasonToken.mintEligibleForProduction(msg.sender, settledAmount);
 
-        uint256 cost = _productionRate(landId) * UPGRADE_COST_HOURS;
+        uint256 baseRate = tokensPerLandPerHour * (uint256(1) << (currentLevel - 1));
+        uint256 cost = baseRate * UPGRADE_COST_HOURS;
         if (selected != Specialization.None) cost = Math.mulDiv(cost, SPECIALIZATION_COST_BPS, 10_000);
         seasonToken.burnForUpgrade(msg.sender, cost);
 
@@ -337,7 +338,8 @@ contract ProductionEngine is ReentrancyGuard {
         _requireSeasonLand(landId);
         uint8 currentLevel = _level(landId);
         if (currentLevel >= MAX_LEVEL) return 0;
-        uint256 cost = _productionRate(landId) * UPGRADE_COST_HOURS;
+        uint256 baseRate = tokensPerLandPerHour * (uint256(1) << (currentLevel - 1));
+        uint256 cost = baseRate * UPGRADE_COST_HOURS;
         if (specializationOf[landId] != Specialization.None) {
             cost = Math.mulDiv(cost, SPECIALIZATION_COST_BPS, 10_000);
         }
