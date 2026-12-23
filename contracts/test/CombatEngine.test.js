@@ -193,7 +193,9 @@ describe("CombatEngine deterministic avatar combat", function () {
     await production.connect(attacker).claimProduction([1]);
     const firstWindow = await combat.currentAttackWindow(attacker.address);
     await combat.connect(attacker).attack(2);
-    await moveTo((Number(firstWindow) + 1) * 6 * 60 * 60 + 1);
+    const nextWindowStart = (Number(firstWindow) + 1) * 6 * 60 * 60;
+    // Ensure at least one complete production hour has accrued since the previous settlement.
+    await moveTo(Math.max(nextWindowStart + 1, start + 7200));
     expect(await combat.currentAttackWindow(attacker.address)).to.equal(firstWindow + 1n);
     await combat.connect(attacker).attack(2);
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
