@@ -138,6 +138,13 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     expect(await token.eligibleBalanceOf(attacker.address)).to.be.closeTo(ethers.parseEther("500") + firstLoot, ethers.parseEther("0.001"));
     expect(await token.eligibleBalanceOf(outsider.address)).to.be.closeTo(ethers.parseEther("500") + secondLoot, ethers.parseEther("0.001"));
     expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseEther("10"));
+
+    await production.connect(defender).claimProduction([1]);
+    expect(await token.eligibleBalanceOf(defender.address)).to.be.closeTo(
+      ethers.parseEther("10") + afterSecond,
+      ethers.parseEther("0.001")
+    );
+    expect((await production.pendingProduction(1))[1]).to.equal(0);
   });
 
   it("uses one avatar per attack and prevents the same wallet attacking one parcel twice in its window", async function () {
