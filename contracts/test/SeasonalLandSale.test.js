@@ -39,6 +39,23 @@ describe("Seasonal land sale", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
+  it("rejects any parcel price other than the fixed 1 WLD", async function () {
+    const [owner, development, creator] = await ethers.getSigners();
+    const WLD = await ethers.getContractFactory("MockWLD");
+    const wld = await WLD.deploy();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await LandNFT.deploy(owner.address);
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    const Sale = await ethers.getContractFactory("SeasonalLandSale");
+    await expect(Sale.deploy(
+      owner.address, await wld.getAddress(), await land.getAddress(), await manager.getAddress(),
+      await vault.getAddress(), development.address, creator.address, ethers.parseEther("2")
+    )).to.be.revertedWithCustomError(Sale, "InvalidPrice");
+  });
+
   it("splits each presale purchase 70/20/10 and credits the correct season pool", async function () {
     const { owner, buyer, development, creator, wld, vault, land, sale, manager, price } = await deployFixture();
     await expect(sale.connect(buyer).buyLand()).to.be.revertedWithCustomError(sale, "SaleNotStarted");
