@@ -13,7 +13,7 @@ El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, prop
 - Cada temporada emite un token ERC-20 distinto.
 - Los tokens de temporadas diferentes no se mezclan ni se convierten automáticamente entre sí.
 - Cada token de temporada puede negociarse contra WLD real en un pool de Uniswap en World Chain.
-- La compra de tokens en Uniswap no concede puntos, méritos, fuerza ofensiva ni defensa.
+- La compra de tokens en Uniswap no concede elegibilidad para ranking ni premios. Sí aumenta el saldo total y, por tanto, cuenta para la fuerza de combate ofensiva y defensiva.
 - La venta de tokens obtenidos jugando reduce la cantidad elegible que el jugador conserva para la clasificación y para los cálculos de holding.
 - **Duración inicial acordada: 15 días exactos (360 horas)** por temporada.
 - Cada temporada debe tener fecha/hora de inicio y finalización fijadas on-chain, además de parámetros publicados. El cierre se calcula como `endTime = startTime + 360 hours`.
@@ -72,16 +72,13 @@ Reglas acordadas:
 
 ### Regla de simetría atacante/defensor
 
-Para impedir que un atacante obtenga una ventaja artificial por acumular saldo en una sola wallet, la comparación de combate normaliza el saldo elegible por la cantidad de parcelas de cada jugador:
-
-- Fuerza comparable del atacante: saldo elegible del atacante / parcelas que posee.
-- Defensa comparable del defensor: saldo elegible del defensor / parcelas que posee.
+La fuerza ofensiva y defensiva utiliza el saldo TOTAL de tokens (`balanceOf`), incluidos tokens comprados y obtenidos jugando. El saldo elegible se utiliza exclusivamente para ranking y premios. La fórmula exacta que transforma el saldo total en fuerza, incluida cualquier normalización por número de parcelas, permanece pendiente de aprobación.
 - Ambos valores se calculan con la misma unidad, precisión y fórmula. La probabilidad compara ambos valores; si son iguales, la probabilidad base es 50%, antes de aplicar los límites configurados.
 - La fuerza se calcula antes de liquidar la producción pendiente de la parcela objetivo. La producción aún no reclamada de ninguna parcela no aumenta la fuerza ni la defensa; así se evita que el botín que está siendo atacado fortalezca al propio defensor durante el cálculo.
 - Se usa precisión de cálculo ampliada para evitar que la división entera redondee a cero saldos pequeños.
-- Los tokens comprados en Uniswap, recibidos mediante transferencias ordinarias o de cualquier otro origen no elegible no cuentan para ninguna de las dos fuerzas.
-- Un atacante debe poseer al menos una parcela y tener saldo elegible distinto de cero. Un avatar financiado únicamente con tokens comprados no puede atacar ni generar elegibilidad.
-- La cantidad de tokens robados es una magnitud separada de la probabilidad de éxito. El porcentaje de robo sigue siendo un parámetro independiente del contrato y no se confunde con la fuerza usada para comparar a los jugadores.
+- Los tokens comprados en Uniswap o recibidos mediante transferencias ordinarias cuentan para la fuerza porque forman parte del saldo total, pero no generan elegibilidad para ranking ni premios.
+- Un atacante debe cumplir los requisitos de propiedad de parcela y disponer de saldo total para tener fuerza. Los tokens comprados pueden aportar fuerza aunque no generen elegibilidad.
+- La regla económica aprobada compara directamente F_A y F_D; no utiliza una probabilidad aleatoria de éxito ni una tasa fija de robo.
 - Un robo válido mueve exactamente la elegibilidad de la cantidad robada del defensor al atacante. No crea tokens ni duplica puntos.
 
 Esta regla es simétrica y evita que un jugador con muchas parcelas compare todo su saldo contra la defensa por parcela de un rival. La tasa de robo, los topes de probabilidad y el balance económico definitivo deben aprobarse antes del despliegue.
