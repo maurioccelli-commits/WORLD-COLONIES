@@ -124,7 +124,7 @@ La tasa usada por las pruebas es únicamente un valor técnico de fixture; no es
 - [ ] Fuzzing del heap, estrés con más de 18.000 wallets y medición de gas.
 - [ ] Aprobar regla de desempate y número final de puestos.
 - [x] Integrar RankingEngine con PrizeVault.
-- [ ] Ejecutar fuzzing del heap, estrés con 18.000 wallets y medición de gas.
+- [ ] Ejecutar fuzzing ampliado del heap, estrés con más de 18.000 wallets y medición de gas.
 
 El desempate actual por dirección ascendente es un mecanismo técnico provisional, no una regla de premios aprobada.
 
