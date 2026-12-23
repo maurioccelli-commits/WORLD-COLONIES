@@ -4,19 +4,22 @@ pragma solidity ^0.8.24;
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "./SeasonToken.sol";
 
-/// @notice Creates sequential seasons with a 3-day presale and 14-day productive period.
+/// @notice Creates sequential seasons with a 3-day presale and 15-day productive period.
 contract SeasonManager is Ownable {
     uint64 public constant PRESALE_DURATION = 3 days;
-    uint64 public constant PROTECTED_PRODUCTION_DURATION = 7 days;
-    uint64 public constant SEASON_DURATION = 14 days;
-    uint64 public constant COMBAT_DURATION = 7 days;
+    uint64 public constant PREPARATION_DURATION = 5 days;
+    uint64 public constant CONFLICT_DURATION = 5 days;
+    uint64 public constant TOTAL_WAR_DURATION = 5 days;
+    uint64 public constant SEASON_DURATION = 15 days;
+    uint64 public constant COMBAT_DURATION = CONFLICT_DURATION + TOTAL_WAR_DURATION;
 
     enum SeasonState {
         None,
         Scheduled,
         Presale,
-        ProtectedProduction,
-        Combat,
+        Preparation,
+        Conflict,
+        TotalWar,
         Ended
     }
 
@@ -85,7 +88,7 @@ contract SeasonManager is Ownable {
             tokenAddress,
             startTime - PRESALE_DURATION,
             startTime,
-            startTime + PROTECTED_PRODUCTION_DURATION,
+            startTime + PREPARATION_DURATION,
             endTime
         );
     }
@@ -159,8 +162,16 @@ contract SeasonManager is Ownable {
     function isCombatActive(uint256 seasonId) external view returns (bool) {
         Season storage season = seasons[seasonId];
         return season.token != address(0)
-            && block.timestamp >= uint256(season.startTime) + PROTECTED_PRODUCTION_DURATION
+            && block.timestamp >= uint256(season.startTime) + PREPARATION_DURATION
             && block.timestamp < season.endTime;
+    }
+
+    /// @notice Claims are open during Preparation and Conflict, and closed during Total War.
+    function isClaimActive(uint256 seasonId) external view returns (bool) {
+        Season storage season = seasons[seasonId];
+        return season.token != address(0)
+            && block.timestamp >= season.startTime
+            && block.timestamp < uint256(season.startTime) + PREPARATION_DURATION + CONFLICT_DURATION;
     }
 
     function seasonState(uint256 seasonId) external view returns (SeasonState) {
@@ -168,10 +179,13 @@ contract SeasonManager is Ownable {
         if (season.token == address(0)) return SeasonState.None;
         if (block.timestamp < uint256(season.startTime) - PRESALE_DURATION) return SeasonState.Scheduled;
         if (block.timestamp < season.startTime) return SeasonState.Presale;
-        if (block.timestamp < uint256(season.startTime) + PROTECTED_PRODUCTION_DURATION) {
-            return SeasonState.ProtectedProduction;
+        if (block.timestamp < uint256(season.startTime) + PREPARATION_DURATION) {
+            return SeasonState.Preparation;
         }
-        if (block.timestamp < season.endTime) return SeasonState.Combat;
+        if (block.timestamp < uint256(season.startTime) + PREPARATION_DURATION + CONFLICT_DURATION) {
+            return SeasonState.Conflict;
+        }
+        if (block.timestamp < season.endTime) return SeasonState.TotalWar;
         return SeasonState.Ended;
     }
 }
