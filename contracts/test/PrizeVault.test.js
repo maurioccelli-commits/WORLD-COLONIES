@@ -159,6 +159,30 @@ describe("PrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "ExpiredPrizesAlreadySwept");
   });
 
+  it("enforces the immutable approved top-30 schedule and a 30-winner ranking engine", async function () {
+    const [owner] = await ethers.getSigners();
+    const WLD = await ethers.getContractFactory("MockWLD");
+    const wld = await WLD.deploy();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager.createSeason("Fixed Top 30", "TOP30", now + 4 * 24 * 60 * 60);
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+
+    const alteredSchedule = [...APPROVED_TOP30_BPS];
+    alteredSchedule[0] = 1999;
+    await expect(vault.setPrizeSchedule(1, alteredSchedule))
+      .to.be.revertedWithCustomError(vault, "InvalidSchedule");
+    await expect(vault.setPrizeSchedule(1, APPROVED_TOP30_BPS.slice(0, 20)))
+      .to.be.revertedWithCustomError(vault, "InvalidSchedule");
+
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const ranking20 = await Ranking.deploy(await manager.getAddress(), 1, 20);
+    await expect(vault.setRankingEngine(1, await ranking20.getAddress()))
+      .to.be.revertedWithCustomError(vault, "InvalidSchedule");
+  });
+
   it("rejects deposits from unauthorized accounts", async function () {
     const { vault, outsider } = await fixture();
     await expect(vault.connect(outsider).recordDeposit(1, 1))
