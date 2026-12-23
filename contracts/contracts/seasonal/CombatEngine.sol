@@ -10,6 +10,7 @@ interface ICombatLand {
 }
 
 interface ICombatSeasonManager {
+    function owner() external view returns (address);
     function isCombatActive(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId)
         external
@@ -43,6 +44,10 @@ interface ICombatShield {
     function isShieldActive(uint256 landId) external view returns (bool);
 }
 
+interface ICombatObjective {
+    function recordCombatResult(address attacker, address defender, bool attackerWon) external;
+}
+
 interface IAttackBoost {
     function activateForWindow(address player, uint64 windowStart) external;
     function consumeBoostForAttack(address player, uint64 windowStart) external returns (uint256);
@@ -62,6 +67,7 @@ contract CombatEngine is ReentrancyGuard {
     IAvatarShop public immutable avatarShop;
     ICombatShield public immutable shieldEngine;
     IAttackBoost public immutable attackBoostEngine;
+    address public objectiveEngine;
     uint256 public immutable seasonId;
 
     struct AttackData {
@@ -83,8 +89,11 @@ contract CombatEngine is ReentrancyGuard {
     error AttackWindowTargetAlreadyUsed();
     error InvalidAttackForce();
     error ShieldActive();
+    error OnlySeasonOwner();
+    error ObjectiveEngineAlreadyConfigured();
     error ForceDoesNotWin();
 
+    event ObjectiveEngineConfigured(address indexed objectiveEngine);
     event AttackResolved(
         address indexed attacker,
         address indexed defender,
@@ -134,6 +143,16 @@ contract CombatEngine is ReentrancyGuard {
         seasonId = seasonId_;
     }
 
+    function setObjectiveEngine(address engine) external {
+        if (msg.sender != seasonManager.owner()) revert OnlySeasonOwner();
+        if (objectiveEngine != address(0)) revert ObjectiveEngineAlreadyConfigured();
+        if (engine == address(0)) revert ZeroAddress();
+        (, uint64 startTime,) = seasonManager.seasons(seasonId);
+        if (block.timestamp >= startTime) revert SeasonNotActive();
+        objectiveEngine = engine;
+        emit ObjectiveEngineConfigured(engine);
+    }
+
     /// @notice Resolves one attack immediately without activating a booster.
     function attack(uint256 landId, uint256 attackTokens) external nonReentrant returns (uint256) {
         return _attack(landId, attackTokens, false);
@@ -178,6 +197,10 @@ contract CombatEngine is ReentrancyGuard {
         data.defenseForceBps = _defenseForceBps(landId, defenseTokens);
 
         stolenAmount = _settleAndTransferLoot(msg.sender, landId, data);
+        bool attackerWon = data.attackForceBps > data.defenseForceBps;
+        if (objectiveEngine != address(0)) {
+            ICombatObjective(objectiveEngine).recordCombatResult(msg.sender, data.defender, attackerWon);
+        }
         lastTargetWindow[msg.sender][landId] = data.windowStart;
         forceAllocation.finishAttack(msg.sender, landId, attackTokens);
 
@@ -189,7 +212,7 @@ contract CombatEngine is ReentrancyGuard {
             data.productionBeforeAttack,
             data.attackForceBps,
             data.defenseForceBps,
-            data.attackForceBps > data.defenseForceBps,
+            attackerWon,
             stolenAmount
         );
     }
