@@ -166,8 +166,8 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         <div class="row" id="targetHeader"><h3 style="margin:0">Territorio seleccionado</h3><span class="pill" id="targetStatus">Sin selección</span></div>
         <div id="targetParcelInfo"><div class="eyebrow">Parcela</div><div style="font-size:30px;font-weight:900" id="targetTitle">Elegí una parcela</div></div>
         <div class="targetStats" id="targetStats">
-          <div class="targetStat"><small>Defensa</small><strong id="targetDefense">—</strong></div>
-          <div class="targetStat"><small>Token disponible</small><strong id="targetAccumulated">—</strong></div>
+          <div class="targetStat"><small>Defensa disponible</small><strong id="targetDefense">—</strong></div>
+          <div class="targetStat"><small>Producción disponible</small><strong id="targetAccumulated">—</strong></div>
           <div class="targetStat"><small>Estado</small><strong id="targetLandState">—</strong></div>
         </div>
         <div class="notice" id="targetNotice">Seleccioná una parcela para ver sus datos.</div>
@@ -473,6 +473,8 @@ async function renderLands(){
  const host=$("landList");
  if(!ownedIds.length){host.innerHTML='<div class="empty">Todavía no tenés parcelas. Comprá la próxima parcela cuando la venta esté activa.</div>';return}
  const cards=[];
+ const ownerBalance=token&&wallet?await token.balanceOf(wallet):0n;
+ const defensePerLand=ownedIds.length?ownerBalance/BigInt(ownedIds.length):0n;
  const displayIds=ownedIds.slice(0,60);
  for(let offset=0;offset<displayIds.length;offset+=20){
   const batch=displayIds.slice(offset,offset+20);
@@ -481,7 +483,7 @@ async function renderLands(){
    return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n};
   }));
   for(const item of data){
-   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>'+item.hours.toString()+' horas listas para reclamar</small></article>');
+   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><small>Producción disponible</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>Defensa disponible</small><div class="amount">'+fmt(defensePerLand,tokenDecimals)+'%</div><small>'+item.hours.toString()+' horas listas para reclamar</small></article>');
   }
  }
  host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo procesa todas en lotes de hasta 50.</div>':"");
@@ -969,24 +971,39 @@ function scheduleGlobeDraw(){if(globeState.raf)return;globeState.raf=requestAnim
 function drawGlobe(){
  const {ctx,width,height,points}=globeState;if(!ctx||!width||!height)return;
  ctx.clearRect(0,0,width,height);
- // Fondo neutro y discreto: mantiene el foco visual en el mapa de parcelas.
+ // Espacio profundo con nebulosa violeta y magenta, como la referencia visual de Colony.
  const bg=ctx.createLinearGradient(0,0,width,height);
- bg.addColorStop(0,"#1b252d");bg.addColorStop(.55,"#151e26");bg.addColorStop(1,"#10171e");
+ bg.addColorStop(0,"#090713");bg.addColorStop(.48,"#100b20");bg.addColorStop(1,"#050710");
  ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
  for(let i=0;i<42;i++){
   const sx=((i*127.1+41)%997)/997*width,sy=((i*311.7+17)%991)/991*height;
-  ctx.fillStyle="#dce5eb22";
+  ctx.fillStyle=i%3===0?"#e7c8ff33":"#dce5eb22";
   ctx.beginPath();ctx.arc(sx,sy,.55,0,Math.PI*2);ctx.fill();
  }
  const cx=width/2,cy=height/2,r=Math.min(width,height)*.445*globeState.zoom;
  ctx.strokeStyle="#aab7c015";ctx.lineWidth=1;
  for(let k=0;k<3;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*(1.2+k*.16),r*(.25+k*.055),-.22,0,Math.PI*2);ctx.stroke()}
- const glow=ctx.createRadialGradient(cx-r*.3,cy-r*.35,r*.035,cx,cy,r*1.16);
- glow.addColorStop(0,"#91cdf0c9");glow.addColorStop(.58,"#70b5e6b8");glow.addColorStop(1,"#579bd69e");
+ const glow=ctx.createRadialGradient(cx-r*.32,cy-r*.38,r*.025,cx,cy,r*1.12);
+ glow.addColorStop(0,"#f2c4e9");glow.addColorStop(.18,"#c66b9e");glow.addColorStop(.48,"#85406f");glow.addColorStop(.78,"#49284f");glow.addColorStop(1,"#160f2b");
  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=glow;ctx.fill();
  ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
- // Faint geographic guides beneath the transparent parcel borders.
- ctx.strokeStyle="#6c9fbd24";ctx.lineWidth=1;
+ // Textura planetaria: mares oscuros, relieve mineral, cráteres y vetas bajo la cuadrícula.
+ const terrainSeed=(n)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
+ for(let n=0;n<190;n++){
+  const a=terrainSeed(n+4)*Math.PI*2,rad=Math.sqrt(terrainSeed(n+91))*.94*r;
+  const tx=cx+Math.cos(a)*rad,ty=cy+Math.sin(a)*rad*.82,sz=2+terrainSeed(n+207)*Math.max(3,r*.055);
+  ctx.beginPath();ctx.ellipse(tx,ty,sz*1.45,sz*.72,a,0,Math.PI*2);
+  ctx.fillStyle=n%4===0?"#f2a4cb18":n%4===1?"#160d241c":"#e7c3df12";ctx.fill();
+  ctx.strokeStyle="#f7c4df12";ctx.lineWidth=.7;ctx.stroke();
+ }
+ for(let n=0;n<26;n++){
+  const a=terrainSeed(n+601)*Math.PI*2,rad=Math.sqrt(terrainSeed(n+809))*.9*r;
+  const tx=cx+Math.cos(a)*rad,ty=cy+Math.sin(a)*rad*.86,sz=4+terrainSeed(n+997)*r*.035;
+  ctx.beginPath();ctx.arc(tx,ty,sz,0,Math.PI*2);ctx.strokeStyle="#f7c8e52b";ctx.lineWidth=1;ctx.stroke();
+  ctx.beginPath();ctx.arc(tx-sz*.2,ty-sz*.2,sz*.58,0,Math.PI*2);ctx.strokeStyle="#140d252b";ctx.stroke();
+ }
+ // Guías geográficas muy sutiles bajo los límites de las parcelas.
+ ctx.strokeStyle="#e6a9d51c";ctx.lineWidth=1;
  for(let lat=-60;lat<=60;lat+=30){
   const yy=cy-Math.sin(lat*Math.PI/180)*r,rx=Math.cos(lat*Math.PI/180)*r;
   ctx.beginPath();ctx.ellipse(cx,yy,rx,r*.105,0,0,Math.PI*2);ctx.stroke();
@@ -1034,9 +1051,9 @@ function drawGlobe(){
   }
  }
  ctx.restore();ctx.globalAlpha=1;
- ctx.strokeStyle="#78a9d188";ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
- const atmosphere=ctx.createRadialGradient(cx,cy,r*.88,cx,cy,r*1.08);
- atmosphere.addColorStop(0,"#5ad6d000");atmosphere.addColorStop(1,"#5ad6d044");
+ ctx.strokeStyle="#f6b5dcaa";ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+ const atmosphere=ctx.createRadialGradient(cx,cy,r*.92,cx,cy,r*1.16);
+ atmosphere.addColorStop(0,"#f16bb500");atmosphere.addColorStop(.72,"#e55aa522");atmosphere.addColorStop(1,"#c84bce77");
  ctx.fillStyle=atmosphere;ctx.beginPath();ctx.arc(cx,cy,r*1.08,0,Math.PI*2);ctx.fill();
  $("globeZoomLabel").textContent="Zoom "+globeState.zoom.toFixed(1)+"×";
  $("globeSelectionLabel").textContent=globeState.selected?"Parcela #"+globeState.selected:"Ninguna parcela seleccionada";
@@ -1081,12 +1098,14 @@ async function selectGlobeLand(id){
    updateTargetBuyButton();return;
   }
   const mine=owner.toLowerCase()===wallet.toLowerCase();
-  const pending=production?await production.pendingProduction(id):[0n,0n];
+  const [pending,ownerBalance,ownerParcelCount]=await Promise.all([production?production.pendingProduction(id):[0n,0n],token.balanceOf(owner),land.landCountOf(owner)]);
   const accumulated=pending[1]??pending.amount??0n;
+  const defenseAvailable=ownerParcelCount>0n?ownerBalance/ownerParcelCount:0n;
   setText("targetLandState",mine?"Tuya":"Ocupada");
   setText("targetStatus",mine?"Tuya":"Ocupada");updateTargetBuyButton();
   $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
   setText("targetAccumulated",fmt(accumulated,tokenDecimals)+" "+tokenSymbol);
+  setText("targetDefense",fmt(defenseAvailable,tokenDecimals)+"%");
   notice("targetNotice",mine?"Esta parcela pertenece a tu colonia.":combat?"Territorio ocupado. Podés iniciar un ataque.":"El combate todavía no está configurado.",mine?"warn":combat?"good":"warn");
   const phase=Number(await manager.seasonState(seasonId));
   const used=combat?Number(await combat.attacksUsedInWindow(wallet)):5;
