@@ -129,6 +129,31 @@ describe("ForceAllocationEngine", function () {
     expect(await allocation.pendingDefenseSnapshot(2)).to.equal(0);
   });
 
+  it("allows force top-ups during the original attack window without reusing committed tokens or extending the timer", async function () {
+    const { playerA, playerB, combatOperator, land, token, production, allocation, start } = await fixture();
+    const minter = await ethers.getContractAt("MockLandMinter", await land.sale());
+    await minter.mint(playerB.address, 3);
+    const conflictStart = start + 5 * 24 * 60 * 60;
+
+    await moveTo(conflictStart + 3600);
+    await production.connect(playerA).claimProduction([1]);
+    await allocation.connect(playerA).assignAttack(ethers.parseEther("10"));
+    await allocation.connect(combatOperator).beginAttack(playerA.address, 2, ethers.parseEther("5"));
+    await allocation.connect(combatOperator).finishAttack(playerA.address, 2, ethers.parseEther("5"));
+    const originalEnd = await allocation.attackWindowEndsAt(playerA.address);
+    expect(await allocation.attackCommitted(playerA.address)).to.equal(ethers.parseEther("5"));
+
+    await moveTo(conflictStart + 2 * 3600);
+    await allocation.connect(playerA).assignAttack(ethers.parseEther("5"));
+    expect(await allocation.attackWindowEndsAt(playerA.address)).to.equal(originalEnd);
+    expect(await allocation.availableAttack(playerA.address)).to.equal(ethers.parseEther("10"));
+
+    await allocation.connect(combatOperator).beginAttack(playerA.address, 3, ethers.parseEther("10"));
+    await allocation.connect(combatOperator).finishAttack(playerA.address, 3, ethers.parseEther("10"));
+    expect(await allocation.attackCommitted(playerA.address)).to.equal(ethers.parseEther("15"));
+    expect(await allocation.availableAttack(playerA.address)).to.equal(0);
+  });
+
   it("prevents one attack reserve from backing simultaneous pending attacks", async function () {
     const { playerA, playerB, combatOperator, allocation, land, start, production, owner } = await fixture();
     const minter = await ethers.getContractAt("MockLandMinter", await land.sale());
