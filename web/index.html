@@ -148,7 +148,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         </div>
         <div class="notice" id="targetNotice">Seleccioná una parcela para ver sus datos.</div>
         <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar parcela seleccionada</button>
-        <button id="targetAttackBtn" disabled onclick="attackSelectedLand()">⚔️ Atacar esta parcela</button>
+        <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar esta parcela</button>
       </aside>
     </div>
     <section class="worldFeed"><div class="row"><b>⚔️ Ataques LIVE</b><span class="small muted" id="attackFeedStatus">Vista previa</span></div><div id="attackFeedList" class="worldFeedList"><div class="feedEmpty">Ejemplo · atacante: 0xHdjdjdjbdbdjdjdjdjdj atacó a 0xjdjjdjdjdjbdksklkd y robó 0.25 CLY</div><div class="feedEmpty">Ejemplo · atacante: 0xHdjdjdjbdbdjdjdjdjdj atacó a 0xjdjjdjdjdjbdksklkd y falló.</div></div></section>
@@ -476,6 +476,7 @@ async function attackLand(){
  try{
   if(!combat)throw Error("El combate no está habilitado.");
   const id=Number($("targetLand").value);if(!Number.isInteger(id)||id<=0)throw Error("Ingresá un ID de parcela válido.");
+  $("targetAttackBtn").disabled=true;$("targetAttackBtn").style.display="none";
   notice("targetNotice","Ataque enviado. Esperando confirmación de la red…","warn");
   const tx=await combat.attack(id);const receipt=await tx.wait();
   let resolved=null;
