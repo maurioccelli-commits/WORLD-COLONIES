@@ -16,8 +16,8 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 
 /* Interactive 18,000-land globe */
 .globeLayout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.75fr);gap:12px;align-items:stretch}
-.globeStage{position:relative;min-height:420px;border:1px solid #275166;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#12384a 0,#091b2b 47%,#06111d 76%)}
-#worldGlobe{display:block;width:100%;height:100%;min-height:420px;touch-action:none;cursor:grab}
+.globeStage{position:relative;height:clamp(360px,52vw,560px);min-height:360px;border:1px solid #275166;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#17485b 0,#0a2032 48%,#06111d 78%);box-shadow:inset 0 0 55px #020b14}
+#worldGlobe{display:block;width:100%;height:100%;min-height:360px;touch-action:none;cursor:grab}
 #worldGlobe.dragging{cursor:grabbing}
 .globeHud{position:absolute;left:14px;top:13px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}
 .globeHud span{background:#071522d9;border:1px solid #2a586b;border-radius:99px;padding:5px 9px;font-size:11px;color:#bce6ee}
@@ -33,8 +33,8 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 .targetStat strong{display:block;font-size:15px;overflow-wrap:anywhere}
 .globeLegend{display:flex;gap:12px;flex-wrap:wrap;color:#a9bfce;font-size:11px}
 .globeLegend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
-@media(max-width:850px){.globeLayout{grid-template-columns:1fr}.globeStage,#worldGlobe{min-height:360px}}
-@media(max-width:440px){.globeStage,#worldGlobe{min-height:315px}.globeHint{max-width:65%;line-height:1.3}}
+@media(max-width:850px){.globeLayout{grid-template-columns:1fr}.globeStage{height:clamp(350px,88vw,520px)}}
+@media(max-width:440px){.globeStage{height:360px;min-height:360px}.globeHint{max-width:65%;line-height:1.3}}
 </style>
 </head>
 <body>
@@ -456,13 +456,36 @@ function initGlobe(){
  resizeGlobe();
  if(!canvas.dataset.bound){
   canvas.dataset.bound="1";
-  canvas.addEventListener("pointerdown",e=>{globeState.drag=true;globeState.lastX=e.clientX;globeState.lastY=e.clientY;canvas.classList.add("dragging");canvas.setPointerCapture(e.pointerId)});
-  canvas.addEventListener("pointermove",e=>{if(!globeState.drag)return;const dx=e.clientX-globeState.lastX,dy=e.clientY-globeState.lastY;globeState.lastX=e.clientX;globeState.lastY=e.clientY;const r=Math.min(canvas.clientWidth,canvas.clientHeight)*.39*globeState.zoom;globeState.yaw+=dx/Math.max(80,r);globeState.pitch=Math.max(-1.35,Math.min(1.35,globeState.pitch+dy/Math.max(80,r)));drawGlobe()});
-  const stop=()=>{globeState.drag=false;canvas.classList.remove("dragging")};
-  canvas.addEventListener("pointerup",stop);canvas.addEventListener("pointercancel",stop);
-  canvas.addEventListener("click",e=>{if(canvas._moved){canvas._moved=false;return}const rect=canvas.getBoundingClientRect();const x=e.clientX-rect.left,y=e.clientY-rect.top;const hit=hitGlobe(x,y);if(hit)selectGlobeLand(hit.id)});
-  canvas.addEventListener("wheel",e=>{e.preventDefault();setGlobeZoom(globeState.zoom*(e.deltaY<0?1.18:1/1.18))},{passive:false});
-  canvas.addEventListener("pointermove",e=>{if(globeState.drag)canvas._moved=true});
+  canvas.addEventListener("pointerdown",e=>{
+   if(e.button!==undefined&&e.button!==0)return;
+   globeState.drag=true;globeState.moved=false;globeState.downX=e.clientX;globeState.downY=e.clientY;
+   globeState.lastX=e.clientX;globeState.lastY=e.clientY;canvas.classList.add("dragging");
+   canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove",e=>{
+   if(!globeState.drag)return;
+   const dx=e.clientX-globeState.lastX,dy=e.clientY-globeState.lastY;
+   if(Math.hypot(e.clientX-globeState.downX,e.clientY-globeState.downY)>5)globeState.moved=true;
+   globeState.lastX=e.clientX;globeState.lastY=e.clientY;
+   if(globeState.moved){
+    const r=Math.min(canvas.clientWidth,canvas.clientHeight)*.43*globeState.zoom;
+    globeState.yaw+=dx/Math.max(70,r);
+    globeState.pitch=Math.max(-1.35,Math.min(1.35,globeState.pitch+dy/Math.max(70,r)));
+    drawGlobe();
+   }
+  });
+  const stop=e=>{
+   if(!globeState.drag)return;
+   const wasClick=!globeState.moved;
+   globeState.drag=false;canvas.classList.remove("dragging");
+   if(wasClick){
+    const rect=canvas.getBoundingClientRect();
+    const hit=hitGlobe(e.clientX-rect.left,e.clientY-rect.top);
+    if(hit)selectGlobeLand(hit.id);
+   }
+  };
+  canvas.addEventListener("pointerup",stop);canvas.addEventListener("pointercancel",()=>{globeState.drag=false;canvas.classList.remove("dragging")});
+  canvas.addEventListener("wheel",e=>{e.preventDefault();setGlobeZoom(globeState.zoom*(e.deltaY<0?1.22:1/1.22))},{passive:false});
   $("globeZoomIn").addEventListener("click",()=>setGlobeZoom(globeState.zoom*1.35));
   $("globeZoomOut").addEventListener("click",()=>setGlobeZoom(globeState.zoom/1.35));
   $("globeReset").addEventListener("click",()=>{globeState.yaw=-.48;globeState.pitch=.18;globeState.zoom=1;drawGlobe()});
@@ -471,47 +494,74 @@ function initGlobe(){
  drawGlobe();
 }
 function resizeGlobe(){
- const c=globeState.canvas;if(!c)return;const rect=c.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
- globeState.width=rect.width;globeState.height=rect.height;c.width=Math.round(rect.width*dpr);c.height=Math.round(rect.height*dpr);globeState.ctx.setTransform(dpr,0,0,dpr,0,0);drawGlobe();
+ const c=globeState.canvas;if(!c)return;
+ const rect=c.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+ if(!rect.width||!rect.height)return;
+ globeState.width=rect.width;globeState.height=rect.height;
+ c.width=Math.round(rect.width*dpr);c.height=Math.round(rect.height*dpr);
+ globeState.ctx.setTransform(dpr,0,0,dpr,0,0);drawGlobe();
 }
 function projectGlobe(p){
  const cy=Math.cos(globeState.yaw),sy=Math.sin(globeState.yaw),cp=Math.cos(globeState.pitch),sp=Math.sin(globeState.pitch);
  const x=p.x*cy-p.z*sy,z=p.x*sy+p.z*cy,y=p.y*cp-z*sp,depth=p.y*sp+z*cp;
- const r=Math.min(globeState.width,globeState.height)*.385*globeState.zoom;
+ const r=Math.min(globeState.width,globeState.height)*.445*globeState.zoom;
  return {x:globeState.width/2+x*r,y:globeState.height/2-y*r,depth,r};
 }
 function drawGlobe(){
  const {ctx,width,height,points}=globeState;if(!ctx||!width||!height)return;
  ctx.clearRect(0,0,width,height);
- const cx=width/2,cy=height/2,r=Math.min(width,height)*.385*globeState.zoom;
- const glow=ctx.createRadialGradient(cx-r*.28,cy-r*.34,r*.04,cx,cy,r*1.2);
- glow.addColorStop(0,"#276b7b");glow.addColorStop(.62,"#12394f");glow.addColorStop(1,"#061321");
+ const cx=width/2,cy=height/2,r=Math.min(width,height)*.445*globeState.zoom;
+ const glow=ctx.createRadialGradient(cx-r*.3,cy-r*.35,r*.035,cx,cy,r*1.16);
+ glow.addColorStop(0,"#39899a");glow.addColorStop(.58,"#16495e");glow.addColorStop(1,"#061321");
  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=glow;ctx.fill();
  ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
+ // Subtle latitude/longitude guides give the globe a readable geographic structure.
+ ctx.strokeStyle="#8bd9e51b";ctx.lineWidth=1;
+ for(let lat=-60;lat<=60;lat+=30){
+  const yy=cy-Math.sin(lat*Math.PI/180)*r,rx=Math.cos(lat*Math.PI/180)*r;
+  ctx.beginPath();ctx.ellipse(cx,yy,rx,r*.105,0,0,Math.PI*2);ctx.stroke();
+ }
+ for(let k=0;k<6;k++){
+  ctx.beginPath();ctx.ellipse(cx,cy,r*Math.abs(Math.cos(k*Math.PI/6)),r,0,0,Math.PI*2);ctx.stroke();
+ }
  const dots=[];
  for(const p of points){const q=projectGlobe(p);if(q.depth>0)dots.push({id:p.id,x:q.x,y:q.y,depth:q.depth})}
  dots.sort((a,b)=>a.depth-b.depth);
+ const scale=Math.min(2.6,Math.sqrt(globeState.zoom));
  for(const p of dots){
   const isSelected=p.id===globeState.selected,occupied=p.id<=globeState.totalMinted;
-  let color=occupied?"#e9b95d":"#54d5c5";
-  if(occupied&&wallet&&ownedIds.includes(p.id))color="#ff817c";
-  const size=(.72+Math.max(0,p.depth)*.8)*Math.min(1.65,globeState.zoom*.78);
-  ctx.globalAlpha=.38+p.depth*.58;ctx.fillStyle=color;
-  ctx.beginPath();ctx.arc(p.x,p.y,isSelected?Math.max(3.8,size*2.3):size,0,Math.PI*2);ctx.fill();
-  if(isSelected){ctx.globalAlpha=1;ctx.strokeStyle="#fff";ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(p.x,p.y,Math.max(6,size*3),0,Math.PI*2);ctx.stroke()}
+  let color=occupied?"#f5c76c":"#58dfd0";
+  if(occupied&&wallet&&ownedIds.includes(p.id))color="#ff827d";
+  const radius=(1.05+Math.max(0,p.depth)*.48)*scale;
+  // Each parcel is rendered as a small outlined tile, not an indistinguishable pixel.
+  ctx.globalAlpha=.58+p.depth*.4;
+  ctx.fillStyle=color;ctx.strokeStyle=occupied?"#fff0c455":"#c5fff044";ctx.lineWidth=.65;
+  ctx.beginPath();ctx.arc(p.x,p.y,isSelected?radius*2.1:radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+  if(isSelected){ctx.globalAlpha=1;ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,Math.max(5,radius*2.8),0,Math.PI*2);ctx.stroke()}
  }
  ctx.restore();ctx.globalAlpha=1;
- ctx.strokeStyle="#8ce7dc55";ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
- const atmosphere=ctx.createRadialGradient(cx,cy,r*.83,cx,cy,r*1.06);atmosphere.addColorStop(0,"#5ad6d000");atmosphere.addColorStop(1,"#5ad6d033");ctx.fillStyle=atmosphere;ctx.beginPath();ctx.arc(cx,cy,r*1.06,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle="#a0e9ee88";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+ const atmosphere=ctx.createRadialGradient(cx,cy,r*.88,cx,cy,r*1.08);
+ atmosphere.addColorStop(0,"#5ad6d000");atmosphere.addColorStop(1,"#5ad6d044");
+ ctx.fillStyle=atmosphere;ctx.beginPath();ctx.arc(cx,cy,r*1.08,0,Math.PI*2);ctx.fill();
  $("globeZoomLabel").textContent="Zoom "+globeState.zoom.toFixed(1)+"×";
  $("globeSelectionLabel").textContent=globeState.selected?"Parcela #"+globeState.selected:"Ninguna parcela seleccionada";
 }
 function hitGlobe(x,y){
- let best=null,bestD=Infinity;const limit=Math.max(10,13*Math.min(1.4,globeState.zoom));
- for(const p of globeState.points){const q=projectGlobe(p);if(q.depth<=0)continue;const d=Math.hypot(q.x-x,q.y-y);if(d<bestD&&d<limit){bestD=d;best=p}}
+ let best=null,bestD=Infinity;
+ const limit=Math.max(8,10*Math.min(2.2,Math.sqrt(globeState.zoom)));
+ for(const p of globeState.points){
+  const q=projectGlobe(p);if(q.depth<=0)continue;
+  const d=Math.hypot(q.x-x,q.y-y);
+  if(d<bestD&&d<limit){bestD=d;best=p}
+ }
  return best;
 }
-function setGlobeZoom(z){globeState.zoom=Math.max(1,Math.min(7,z));drawGlobe()}
+function setGlobeZoom(z){
+ const next=Math.max(.85,Math.min(5.5,z));
+ if(Math.abs(next-globeState.zoom)<.001)return;
+ globeState.zoom=next;drawGlobe();
+}
 async function selectGlobeLand(id){
  globeState.selected=id;drawGlobe();
  setText("targetTitle","Parcela #"+id);setText("targetSubtitle","Consultando datos de la blockchain…");setText("targetOwner","Cargando…");setText("targetOwnerLands","—");setText("targetLandState","—");setText("targetDefense","—");setText("targetAccumulated","—");setText("targetMintedAt","—");setText("targetStatus","Consultando");
