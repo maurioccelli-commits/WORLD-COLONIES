@@ -114,6 +114,21 @@ describe("PrizeVault", function () {
     expect(await vault.prizeScheduleLength(1)).to.equal(30);
   });
 
+  it("rejects a non-approved schedule even when its percentages sum to 100%", async function () {
+    const { owner, wld, manager, ranking } = await fixture();
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    await vault.setRankingEngine(1, await ranking.getAddress());
+
+    await expect(vault.setPrizeSchedule(1, [10000]))
+      .to.be.revertedWithCustomError(vault, "InvalidSchedule");
+
+    const altered = [1999, 1501, 1000, 800, 700, 600, 500, 400, 300, 200,
+      ...Array(10).fill(150), ...Array(10).fill(50)];
+    await expect(vault.setPrizeSchedule(1, altered))
+      .to.be.revertedWithCustomError(vault, "InvalidSchedule");
+  });
+
   it("rejects deposits from unauthorized accounts", async function () {
     const { vault, outsider } = await fixture();
     await expect(vault.connect(outsider).recordDeposit(1, 1))
