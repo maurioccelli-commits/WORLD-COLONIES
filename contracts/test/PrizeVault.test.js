@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("PrizeVault", function () {
-  async function fixture(withExtraParcel = true) {
+  async function fixture(landCount = 3) {
     const [owner, playerA, playerB, sale, outsider] = await ethers.getSigners();
 
     const MockWLD = await ethers.getContractFactory("MockWLD");
@@ -30,8 +30,8 @@ describe("PrizeVault", function () {
     const minter = await Minter.deploy(await land.getAddress());
     await land.setSale(await minter.getAddress());
     await minter.mint(playerA.address, 1);
-    await minter.mint(playerB.address, 2);
-    if (withExtraParcel) await minter.mint(playerB.address, 3);
+    if (landCount >= 2) await minter.mint(playerB.address, 2);
+    if (landCount >= 3) await minter.mint(playerB.address, 3);
 
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, ethers.parseEther("1"));
@@ -75,7 +75,7 @@ describe("PrizeVault", function () {
   });
 
   it("averages prize positions among tied players", async function () {
-    const { playerA, playerB, manager, vault, production, start } = await fixture(false);
+    const { playerA, playerB, manager, vault, production, start } = await fixture(2);
     await moveTo(start + 3600);
     await production.connect(playerA).claimProduction([1]);
     await production.connect(playerB).claimProduction([2]);
@@ -127,13 +127,13 @@ describe("PrizeVault", function () {
   });
 
   it("keeps the unallocated pool in the vault when fewer winners exist than paid positions", async function () {
-    const { playerA, manager, wld, vault, production, start } = await fixture();
+    const { playerA, manager, wld, vault, production, start } = await fixture(1);
     await moveTo(start + 3600);
     await production.connect(playerA).claimProduction([1]);
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
-    await production.finalizeProduction([1, 2, 3]);
+    await production.finalizeProduction([1]);
     await vault.finalizeSeason(1);
 
     expect(await vault.prizeAmount(1, playerA.address)).to.equal(700);
