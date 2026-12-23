@@ -93,7 +93,7 @@ contract ObjectiveEngine is Ownable, ReentrancyGuard {
         if (combatEngine != address(0)) revert CombatEngineAlreadyConfigured();
         if (engine == address(0)) revert ZeroAddress();
         (, uint64 startTime,) = seasonManager.seasons(seasonId);
-        if (block.timestamp >= startTime) revert SeasonNotActive();
+        if (seasonManager.gameTimestamp() >= startTime) revert SeasonNotActive();
         combatEngine = engine;
         emit CombatEngineConfigured(engine);
     }
