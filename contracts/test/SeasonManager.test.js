@@ -180,17 +180,23 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await token.eligibleBalanceOf(playerB.address)).to.equal(0);
   });
 
-  it("moves eligibility without minting when combat succeeds", async function () {
-    const { producer, combat, playerA, playerB, manager, token, start } = await deployFixture();
+  it("locks force neutrally without changing token balances, eligibility or supply", async function () {
+    const { producer, combat, playerA, playerB, token, start } = await deployFixture();
     await moveTo(start);
     await token.connect(producer).mintEligible(playerA.address, 100);
     const supplyBefore = await token.totalSupply();
-    await token.connect(combat).moveEligible(playerA.address, playerB.address, 25);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(75);
-    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(25);
-    expect(await token.balanceOf(playerA.address)).to.equal(75);
-    expect(await token.balanceOf(playerB.address)).to.equal(25);
+
+    await token.connect(combat).lockBalance(playerA.address, 25);
+    expect(await token.balanceOf(playerA.address)).to.equal(100);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(100);
+    expect(await token.lockedEligibleOf(playerA.address)).to.equal(25);
     expect(await token.totalSupply()).to.equal(supplyBefore);
+    await expect(token.connect(playerA).transfer(playerB.address, 76))
+      .to.be.revertedWithCustomError(token, "LockedTokens");
+
+    await token.connect(combat).unlockBalance(playerA.address, 25);
+    expect(await token.lockedEligibleOf(playerA.address)).to.equal(0);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(100);
   });
 
   it("burns upgrade payments, removes eligible score and protects locked tokens", async function () {
@@ -198,7 +204,7 @@ describe("SeasonManager and SeasonToken", function () {
     await manager.setSeasonBurner(1, outsider.address, true);
     await moveTo(start);
     await token.connect(producer).mintEligible(playerA.address, 100);
-    await token.connect(combat).lockEligible(playerA.address, 60);
+    await token.connect(combat).lockBalance(playerA.address, 60);
 
     await expect(token.connect(outsider).burnForUpgrade(playerA.address, 41))
       .to.be.revertedWithCustomError(token, "InsufficientUnlockedEligibleBalance");
