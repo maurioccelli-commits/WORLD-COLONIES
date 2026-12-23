@@ -13,7 +13,7 @@
 - Ataques inmediatos y deterministas. Cada avatar comprado con WLD permite un ataque; no hay límite de compra. La primera ofensiva inicia una ventana de seis horas y los avatares no usados expiran al vencer.
 - Reserva ofensiva por wallet y defensa por parcela. Las cantidades bloqueadas no se queman ni reducen elegibilidad; ataque y defensa usan la misma escala de fuerza por nivel. El compromiso de un ataque se libera al resolverse y la reserva completa permanece bloqueada hasta el vencimiento.
 - Tokens comprados y elegibles tienen igual valor de fuerza. La elegibilidad proviene de producción y robos exitosos; compras/transferencias normales no la crean.
-- Reclamos de producción: una vez por hora por parcela. Liquidaciones de combate o mejoras no reinician el reloj de reclamo.
+- Reclamos de producción: una vez por hora por parcela. El botín de combate no reinicia el reloj; una mejora que liquida y acredita producción pendiente sí reinicia el intervalo de esa parcela.
 - Botín: R = P × 0.50 × (FA − FD) / FA, solo si FA > FD; empate para defensor. Cada ataque descuenta solo R del derecho pendiente; el remanente sigue siendo atacable y se liquida al propietario al reclamar o cerrar.
 - Pausa de emergencia: congela calendario, producción, ventanas y cooldowns. El plazo de premios de 30 días sigue corriendo en tiempo real desde el cierre real de temporada.
 - Distribución de ventas de parcelas: 70% premios, 20% operación/desarrollo, 10% creador. Premio top 30.
