@@ -120,10 +120,10 @@ describe("PrizeVault", function () {
   });
 
   it("shares only the approved top-30 prize positions across a tie extending beyond rank 30", async function () {
-    const { manager, ranking, vault, production, minter } = await fixture(0);
-    const tiedWallets = Array.from({ length: 31 }, () => ethers.Wallet.createRandom().address);
+    const { owner, manager, ranking, vault, production, minter, wld } = await fixture(0);
+    const tiedWallets = Array.from({ length: 31 }, () => ethers.Wallet.createRandom());
     for (let i = 0; i < tiedWallets.length; i++) {
-      await minter.mint(tiedWallets[i], i + 1);
+      await minter.mint(tiedWallets[i].address, i + 1);
     }
 
     const season = await manager.seasons(1);
@@ -135,9 +135,19 @@ describe("PrizeVault", function () {
     expect(await ranking.cutoffTieCount()).to.equal(31);
     expect(await vault.cutoffTiePrizePerWinner(1)).to.equal(32);
     for (const wallet of tiedWallets) {
-      expect(await vault.prizeAmount(1, wallet)).to.equal(32);
+      expect(await ranking.isCutoffTieMember(wallet.address)).to.equal(true);
     }
-    expect(await vault.totalAccounted()).to.equal(1000);
+
+    const topPreview = new Set();
+    for (let rank = 0; rank < 30; rank++) {
+      topPreview.add((await ranking.winnerAt(rank)).account.toLowerCase());
+    }
+    const beyondTop30 = tiedWallets.find(wallet => !topPreview.has(wallet.address.toLowerCase()));
+    expect(beyondTop30).to.not.equal(undefined);
+    await owner.sendTransaction({ to: beyondTop30.address, value: ethers.parseEther("1") });
+    await vault.connect(beyondTop30.connect(ethers.provider)).claimPrize(1);
+    expect(await wld.balanceOf(beyondTop30.address)).to.equal(32);
+    expect(await vault.totalAccounted()).to.equal(968);
   });
 
   it("closes claims after 30 days and lets the owner sweep only the remaining prize funds", async function () {
