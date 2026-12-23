@@ -11,7 +11,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     uint256 public constant REWARD_RESERVE = 1_500;
 
     address public sale;
-    address public rewardEngine;
+    mapping(uint256 => address) public rewardEngineForSeason;
     uint256 public totalMinted;
     mapping(uint256 => uint256) public totalMintedForSeason;
     mapping(uint256 => uint256) public saleMintedForSeason;
@@ -37,7 +37,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     error SoulboundApprovalsDisabled();
 
     event SaleConfigured(address indexed saleAddress);
-    event RewardEngineConfigured(address indexed rewardEngine);
+    event RewardEngineConfigured(uint256 indexed seasonId, address indexed rewardEngine);
     event LandMinted(uint256 indexed landId, address indexed owner, uint256 indexed seasonId, uint64 mintedTimestamp);
 
     constructor(address initialOwner)
@@ -54,11 +54,12 @@ contract SeasonalLandNFT is ERC721, Ownable {
         emit SaleConfigured(sale_);
     }
 
-    function setRewardEngine(address engine) external onlyOwner {
-        if (rewardEngine != address(0)) revert RewardEngineAlreadyConfigured();
+    function setRewardEngine(uint256 seasonId, address engine) external onlyOwner {
+        if (seasonId == 0) revert InvalidSeason();
+        if (rewardEngineForSeason[seasonId] != address(0)) revert RewardEngineAlreadyConfigured();
         if (engine == address(0)) revert ZeroAddress();
-        rewardEngine = engine;
-        emit RewardEngineConfigured(engine);
+        rewardEngineForSeason[seasonId] = engine;
+        emit RewardEngineConfigured(seasonId, engine);
     }
 
     function approve(address, uint256) public pure override {
@@ -110,7 +111,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
         external
         returns (uint256 tokenId, uint256 landId)
     {
-        if (msg.sender != rewardEngine || rewardEngine == address(0)) revert OnlyRewardEngine();
+        if (msg.sender != rewardEngineForSeason[seasonId] || rewardEngineForSeason[seasonId] == address(0)) revert OnlyRewardEngine();
         if (recipient == address(0)) revert ZeroAddress();
         if (seasonId == 0) revert InvalidSeason();
         if (
