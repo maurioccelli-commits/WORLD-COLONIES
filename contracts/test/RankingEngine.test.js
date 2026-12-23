@@ -26,6 +26,7 @@ describe("RankingEngine", function () {
     await minter.mint(playerB.address, 3);
     await minter.mint(playerC.address, 4);
     await minter.mint(playerC.address, 6);
+    await minter.mint(playerA.address, 5);
 
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
@@ -81,7 +82,7 @@ describe("RankingEngine", function () {
   it("includes every player tied at the final paid position", async function () {
     const { playerA, playerB, playerC, manager, ranking, production, start } = await fixture(2);
     await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerA).claimProduction([1, 5]);
     await production.connect(playerB).claimProduction([2, 3]);
     await production.connect(playerC).claimProduction([4, 6]);
 
