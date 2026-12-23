@@ -122,6 +122,19 @@ El script solo puede ejecutarse después de que la temporada anterior esté cerr
 
 Despliega CombatEngine, AvatarShop, ShieldEngine, AttackBoostEngine y ObjectiveEngine. Las ventas de avatares permanecen deshabilitadas si no se configuraron precio y destinatario. Después de la ejecución, agregar las direcciones nuevas bajo seasonContracts[seasonId] en web/config.js. Las direcciones globales del manager, venta, NFT y PrizeVault permanecen iguales.
 
+## Administración con Safe 2-de-3
+
+El despliegue de prueba puede ejecutarse con el deployer como propietario inicial. Para dejar la administración bajo la billetera inteligente aprobada, configurar `ADMIN_SAFE_ADDRESS` con la dirección de la Safe 2-de-3 antes del despliegue. El script realiza toda la configuración inicial con el deployer y, al final, transfiere la propiedad de SeasonManager, PrizeVault, SeasonalLandNFT, SeasonalLandSale, ForceAllocationEngine, AvatarShop, ShieldEngine, AttackBoostEngine y ObjectiveEngine a esa Safe.
+
+Para exigir la Safe y evitar un despliegue de prueba con el deployer como administrador:
+
+```dotenv
+ADMIN_SAFE_ADDRESS=0x...
+REQUIRE_ADMIN_SAFE_ADDRESS=true
+```
+
+La Safe y sus tres claves deben crearse y custodiarse fuera del juego; el contrato no almacena claves privadas. La política 2-de-3, el retraso de 24 horas para rotación de claves y su cancelación deben configurarse en la propia Safe o en un módulo de administración auditado antes de mainnet. No incluir claves ni frases semilla en archivos del repositorio.
+
 ## Cierre verificado de una temporada
 
 Después del fin de la temporada, cualquier operador puede liquidar la producción pendiente, finalizar el ranking, fijar los premios y marcar el cierre como verificado. La orden procesa las parcelas en lotes de hasta 50 y espera cada transacción:
