@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("PrizeVault", function () {
-  async function fixture() {
+  async function fixture(maxWinners = 2) {
     const [owner, playerA, playerB, sale, outsider] = await ethers.getSigners();
 
     const MockWLD = await ethers.getContractFactory("MockWLD");
@@ -15,7 +15,7 @@ describe("PrizeVault", function () {
     await manager.createSeason("Season 1", "S1", start);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
-    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 2);
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, maxWinners);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
 
     const Vault = await ethers.getContractFactory("PrizeVault");
@@ -56,6 +56,7 @@ describe("PrizeVault", function () {
     await production.connect(playerA).claimProduction([1]);
     await production.connect(playerB).claimProduction([2, 3]);
 
+    const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
     await vault.finalizeSeason(1);
 
@@ -88,7 +89,7 @@ describe("PrizeVault", function () {
   });
 
   it("finalizes and allocates an arbitrarily large cutoff tie across bounded calls", async function () {
-    const { playerA, ranking, manager, vault, wld } = await fixture();
+    const { playerA, ranking, manager, vault, wld } = await fixture(30);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
     const tokenAddress = await token.getAddress();
@@ -121,10 +122,10 @@ describe("PrizeVault", function () {
     let allocated = 0n;
     for (const account of players) {
       const amount = await vault.prizeAmount(1, account);
-      expect(amount).to.equal(3);
+      expect(amount).to.equal(9);
       allocated += amount;
     }
-    expect(allocated).to.equal(315);
+    expect(allocated).to.equal(945);
     expect(await vault.totalAccounted()).to.equal(1000);
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(1000);
 
