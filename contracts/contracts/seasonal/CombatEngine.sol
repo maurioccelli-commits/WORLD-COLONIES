@@ -21,13 +21,9 @@ interface ICombatSeasonManager {
 
 interface ICombatProduction {
     function pendingProduction(uint256 landId) external view returns (uint256 hoursProduced, uint256 amount);
-    function settleForCombat(uint256 landId) external returns (address landOwner, uint256 amount);
+    function recordCombatLoot(uint256 landId, address attacker, uint256 amount) external returns (address landOwner, uint256 pendingBefore);
     function levelOf(uint256 landId) external view returns (uint8);
     function defenseBonusBpsOf(uint256 landId) external view returns (uint256);
-}
-
-interface ICombatSeasonToken {
-    function moveEligible(address from, address to, uint256 amount) external;
 }
 
 interface ICombatForceAllocation {
@@ -63,7 +59,6 @@ contract CombatEngine is ReentrancyGuard {
     ICombatLand public immutable landNFT;
     ICombatSeasonManager public immutable seasonManager;
     ICombatProduction public immutable productionEngine;
-    ICombatSeasonToken public immutable seasonToken;
     ICombatForceAllocation public immutable forceAllocation;
     IAvatarShop public immutable avatarShop;
     ICombatShield public immutable shieldEngine;
@@ -140,7 +135,6 @@ contract CombatEngine is ReentrancyGuard {
         landNFT = ICombatLand(landNFT_);
         seasonManager = ICombatSeasonManager(seasonManager_);
         productionEngine = ICombatProduction(productionEngine_);
-        seasonToken = ICombatSeasonToken(seasonToken_);
         forceAllocation = ICombatForceAllocation(forceAllocation_);
         avatarShop = IAvatarShop(avatarShop_);
         shieldEngine = ICombatShield(shieldEngine_);
@@ -248,18 +242,21 @@ contract CombatEngine is ReentrancyGuard {
         internal
         returns (uint256 stolenAmount)
     {
-        (address settledOwner, uint256 settledAmount) = productionEngine.settleForCombat(landId);
-        if (settledOwner != data.defender || settledAmount != data.productionBeforeAttack) {
-            revert NoPendingProduction();
-        }
         if (data.attackForceBps <= data.defenseForceBps) return 0;
 
-        // R = P * 0.50 * (FA - FD) / FA. No tokens are created by the transfer.
+        // R = P * 0.50 * (FA - FD) / FA. Only the stolen entitlement is minted;
+        // the remainder stays pending on the parcel for subsequent attacks or its owner's claim.
         stolenAmount = Math.mulDiv(
             data.productionBeforeAttack,
             data.attackForceBps - data.defenseForceBps,
             2 * data.attackForceBps
         );
-        if (stolenAmount != 0) seasonToken.moveEligible(data.defender, attacker, stolenAmount);
+        if (stolenAmount != 0) {
+            (address landOwner, uint256 pendingBefore) =
+                productionEngine.recordCombatLoot(landId, attacker, stolenAmount);
+            if (landOwner != data.defender || pendingBefore != data.productionBeforeAttack) {
+                revert NoPendingProduction();
+            }
+        }
     }
 }
