@@ -151,3 +151,8 @@ La primera versión contractual existe en `contracts/contracts/seasonal/CombatEn
 El contrato `RankingEngine.sol` y las pruebas unitarias iniciales están incorporados. La conexión de SeasonToken notifica cambios de saldo elegible; los saldos recibidos por transferencias ordinarias no elevan puntuación. La finalización extrae hasta 20 wallets del heap sin recorrer el universo completo.
 
 Quedan pendientes: aprobar el desempate, confirmar el número final de puestos, probar con 18.000 wallets simuladas, medir gas, y conectar el ranking con PrizeVault. No está desplegado ni auditado.
+
+
+## Regla aprobada de cálculo de botín
+
+El resultado económico del ataque compara directamente fuerza ofensiva y defensiva. Sobre la producción disponible `P` en el instante del ataque, el botín es `R = P × 0.50 × ((F_A − F_D) / F_A)`, únicamente si `F_A > F_D`; en caso contrario `R = 0`. El máximo es 50%. Se conserva precisión decimal/punto fijo durante toda la comparación y el cálculo; solo al final se redondea hacia abajo a la unidad mínima del token. No existe un límite acumulado global por parcela: cada atacante puede atacar cada objetivo una vez por período, además del límite general de intentos. La transferencia de botín debe descontar y acreditar exactamente la misma cantidad. Esta regla prevalece sobre fórmulas provisionales de robo o probabilidad de éxito anteriores; consultar `SEASONAL_GAMEPLAY_SPEC.md`.
