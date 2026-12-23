@@ -126,6 +126,22 @@ async function main() {
   await (await forceAllocation.setCombatEngine(await combat.getAddress())).wait();
   await (await avatarShop.setCombatEngine(await combat.getAddress())).wait();
   await (await attackBoostEngine.setCombatEngine(await combat.getAddress())).wait();
+
+  const objectiveEngine = await deploy("ObjectiveEngine", [
+    operator.address,
+    landAddress,
+    managerAddress,
+    await production.getAddress(),
+    await shieldEngine.getAddress(),
+    await attackBoostEngine.getAddress(),
+    seasonId
+  ]);
+  await (await combat.setObjectiveEngine(await objectiveEngine.getAddress())).wait();
+  await (await objectiveEngine.setCombatEngine(await combat.getAddress())).wait();
+  await (await land.setRewardEngine(await objectiveEngine.getAddress())).wait();
+  await (await production.setObjectiveEngine(await objectiveEngine.getAddress())).wait();
+  await (await shieldEngine.setRewardModule(await objectiveEngine.getAddress(), true)).wait();
+  await (await attackBoostEngine.setRewardModule(await objectiveEngine.getAddress(), true)).wait();
   const avatarSalesConfigured = Boolean(process.env.AVATAR_PRICE_WLD && avatarRevenueRecipient);
   if (avatarSalesConfigured) await (await avatarShop.enableSales()).wait();
 
@@ -144,6 +160,7 @@ async function main() {
     avatarShop: await avatarShop.getAddress(),
     shieldEngine: await shieldEngine.getAddress(),
     attackBoostEngine: await attackBoostEngine.getAddress(),
+    objectiveEngine: await objectiveEngine.getAddress(),
     avatarPriceWld: process.env.AVATAR_PRICE_WLD || null,
     avatarRevenueRecipient: avatarRevenueRecipient || null,
     avatarSalesStatus: avatarSalesConfigured ? "ENABLED" : "DISABLED: configure AVATAR_PRICE_WLD and AVATAR_REVENUE_RECIPIENT",
