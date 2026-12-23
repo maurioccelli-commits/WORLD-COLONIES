@@ -92,6 +92,7 @@ contract CombatEngine is ReentrancyGuard {
     error OnlySeasonOwner();
     error ObjectiveEngineAlreadyConfigured();
     error ForceDoesNotWin();
+    error InvalidTargetLevel();
 
     event ObjectiveEngineConfigured(address indexed objectiveEngine);
     event AttackResolved(
@@ -196,7 +197,7 @@ contract CombatEngine is ReentrancyGuard {
         uint8 targetLevel = productionEngine.levelOf(landId);
         uint256 fullForceCost = 10 ether * (uint256(1) << (targetLevel - 1));
         if (attackTokens > fullForceCost) revert InvalidAttackForce();
-        data.attackForceBps = Math.mulDiv(attackTokens, BPS, fullForceCost) + boostBps;
+        data.attackForceBps = baseForceBps(targetLevel, attackTokens) + boostBps;
         data.defenseForceBps = _defenseForceBps(landId, defenseTokens);
 
         stolenAmount = _settleAndTransferLoot(msg.sender, landId, data);
@@ -220,12 +221,18 @@ contract CombatEngine is ReentrancyGuard {
         );
     }
 
+    /// @notice Shared base-force curve used by both attack and defense.
+    /// @dev 10/20/40/80/160 tokens produce 100% at levels 1..5; force is capped at 100%.
+    function baseForceBps(uint8 targetLevel, uint256 tokens) public pure returns (uint256) {
+        if (targetLevel == 0 || targetLevel > 5) revert InvalidTargetLevel();
+        uint256 fullForceCost = 10 ether * (uint256(1) << (targetLevel - 1));
+        uint256 force = Math.mulDiv(tokens, BPS, fullForceCost);
+        return force > BPS ? BPS : force;
+    }
+
     function _defenseForceBps(uint256 landId, uint256 defenseTokens) internal view returns (uint256) {
         uint8 level = productionEngine.levelOf(landId);
-        uint256 defenseCostForFullForce = 10 ether * (uint256(1) << (level - 1));
-        uint256 force = Math.mulDiv(defenseTokens, BPS, defenseCostForFullForce);
-        if (force > BPS) force = BPS;
-        return force + productionEngine.defenseBonusBpsOf(landId);
+        return baseForceBps(level, defenseTokens) + productionEngine.defenseBonusBpsOf(landId);
     }
 
     function _settleAndTransferLoot(address attacker, uint256 landId, AttackData memory data)
