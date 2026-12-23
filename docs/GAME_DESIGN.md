@@ -54,7 +54,7 @@ La distribución económica 70/20/10 y la tabla de premios top 30 están aprobad
 
 ## Estado de implementación
 
-Hay una implementación modular del núcleo estacional: NFT soulbound, venta 70/20/10, temporadas, token con saldo elegible, producción con cinco niveles, especializaciones, combate determinista inmediato con avatares, fuerza simétrica por nivel, escudos, potenciadores, ranking top 30 y PrizeVault. La rama de trabajo ha compilado y superado la suite automatizada en CI antes del último ajuste de fuerza; ese ajuste debe volver a superar CI. Los contratos no están desplegados ni auditados.
+Hay una implementación modular del núcleo estacional: NFT soulbound, venta 70/20/10, temporadas, token con saldo elegible, producción con cinco niveles, especializaciones, combate determinista inmediato con avatares, fuerza simétrica por nivel, escudos, potenciadores, ranking top 30 y PrizeVault. La rama de trabajo compiló y superó CI con 90 pruebas automatizadas después del ajuste de fuerza ofensiva no reutilizable. Los contratos no están desplegados ni auditados; siguen pendientes fuzzing, estrés, revisión independiente y auditoría.
 
 El código recuperado inicialmente contenía una economía distinta basada en edificios, recursos y CLY común. Se conserva como material técnico reutilizable, no como implementación de las reglas estacionales.
 
