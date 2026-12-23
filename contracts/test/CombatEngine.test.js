@@ -18,11 +18,8 @@ describe("CombatEngine", function () {
     const minter = await Minter.deploy(await land.getAddress());
     await land.setSale(await minter.getAddress());
     await minter.mint(attacker.address, 1);
-    for (let landId = 20; landId <= 25; landId++) {
-      await minter.mint(attacker.address, landId);
-    }
-    for (let landId = 2; landId <= 8; landId++) {
-      await minter.mint(defender.address, landId);
+    for (let landId = 2; landId <= 14; landId++) {
+      await minter.mint(landId % 2 === 0 ? defender.address : attacker.address, landId);
     }
 
     const Production = await ethers.getContractFactory("ProductionEngine");
@@ -61,12 +58,24 @@ describe("CombatEngine", function () {
 
     // Both players own seven parcels and hold 60 eligible tokens.
     // The target parcel's unclaimed production is excluded from defense.
-    await production.connect(attacker).claimProduction([1, 20, 21, 22, 23, 24]);
-    await production.connect(defender).claimProduction([3, 4, 5, 6, 7, 8]);
+    await production.connect(attacker).claimProduction([1, 3, 5, 7, 9, 11]);
+    await production.connect(defender).claimProduction([4, 6, 8, 10, 12, 14]);
     await combat.connect(attacker).attack(2);
 
     const attack = await combat.attacks(1);
     expect(attack.successChanceBps).to.equal(5000);
+  });
+
+  it("does not allow a landless wallet holding ordinary market-like tokens to attack", async function () {
+    const { attacker, outsider, token, production, combat, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
+    await token.connect(attacker).transfer(outsider.address, 10);
+
+    expect(await token.balanceOf(outsider.address)).to.equal(10);
+    expect(await token.eligibleBalanceOf(outsider.address)).to.equal(0);
+    await expect(combat.connect(outsider).attack(2))
+      .to.be.revertedWithCustomError(combat, "AttackerNeedsLand");
   });
 
   it("locks target production until randomness and transfers only the configured share on success", async function () {
@@ -114,11 +123,11 @@ describe("CombatEngine", function () {
     const { attacker, production, combat, start } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
-    for (let landId = 2; landId <= 6; landId++) {
+    for (const landId of [2, 4, 6, 8, 10]) {
       await combat.connect(attacker).attack(landId);
     }
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(5);
-    await expect(combat.connect(attacker).attack(7))
+    await expect(combat.connect(attacker).attack(12))
       .to.be.revertedWithCustomError(combat, "AttackLimitReached");
   });
 
