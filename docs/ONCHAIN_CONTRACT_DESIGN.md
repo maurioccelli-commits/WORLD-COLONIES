@@ -224,23 +224,23 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 No desplegar ni aceptar WLD real hasta resolver parámetros críticos, completar pruebas y realizar revisión de seguridad.
 
 
-## 16. Estado de CombatEngine — primera implementación
+## 16. Estado vigente de CombatEngine
 
-Se incorporó una máquina de estados asíncrona:
+La implementación vigente es síncrona y determinista. La documentación histórica sobre callbacks, timeout, bloqueo asíncrono y proveedor mock corresponde a una versión anterior y no describe el contrato actual.
 
-- La solicitud consume uno de los cinco intentos de la wallet en la ventana UTC de seis horas.
-- Se liquida la producción pendiente de la parcela objetivo y se bloquea la cantidad elegible mientras se espera la respuesta.
-- Los tokens bloqueados no se pueden transferir, pero siguen contando en el saldo elegible y en checkpoints históricos.
-- Un resultado exitoso mueve exactamente la fracción configurada al atacante; un fallo devuelve todo al defensor.
-- Timeout y callbacks posteriores al cierre liberan el bloqueo sin modificar el ranking histórico.
-- La tasa de robo y los límites de probabilidad son parámetros inmutables de cada instancia; la fórmula actual es provisional.
+- Cinco ataques por wallet en ventanas UTC de seis horas; fallidos consumen intento.
+- Un atacante necesita avatar soulbound, pero no parcelas.
+- Fuerza ofensiva: saldo total dividido por cantidad de avatares.
+- Fuerza defensiva: saldo total del defensor dividido por cantidad de parcelas.
+- El snapshot de fuerza se toma antes de liquidar la producción pendiente.
+- El botín usa la fórmula determinista aprobada; no hay RNG ni porcentaje fijo.
+- La liquidación del botín conserva tokens y elegibilidad en una sola transacción.
 
-Hay pruebas unitarias escritas para éxito, fallo, bloqueo contra transferencias, expiración, límite de intentos y callback posterior al cierre. La ejecución en CI debe verificarse. El mock de aleatoriedad no es apto para testnet pública ni mainnet. La implementación no está lista para producción hasta seleccionar y verificar el proveedor criptográfico.
-
+El contrato y sus pruebas unitarias están en CI, pero aún no están desplegados ni auditados. Faltan integración real en Sepolia, estrés/gas específico del combate y revisión independiente.
 
 ## 17. Estado de RankingEngine — primera implementación
 
-El heap indexado ya está implementado y conectado a los cambios de elegibilidad del SeasonToken. El observador se configura una sola vez antes del inicio de temporada. El contrato mantiene puntuaciones en O(log N), no impone un máximo de wallets derivado del inventario de parcelas y está configurado para 30 posiciones; el tratamiento económico de empates debe integrarse con PrizeVault. Los callbacks posteriores al cierre no modifican el ranking.
+El heap indexado ya está implementado y conectado a los cambios de elegibilidad del SeasonToken. El observador se configura una sola vez antes del inicio de temporada. El contrato mantiene puntuaciones en O(log N), no impone un máximo de wallets derivado del inventario de parcelas y está configurado para 30 posiciones; el tratamiento económico de empates debe integrarse con PrizeVault. Las actualizaciones posteriores al cierre no modifican el ranking.
 
 El orden por dirección ascendente es únicamente técnico. La regla de empates y la tabla proporcional de 30 puestos ya están acordadas funcionalmente, pero todavía no están implementadas en PrizeVault. Faltan pruebas de estrés y medición de gas.
 
