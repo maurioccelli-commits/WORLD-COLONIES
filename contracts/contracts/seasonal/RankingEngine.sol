@@ -35,6 +35,10 @@ contract RankingEngine {
     Entry[] private _heap;
     mapping(address => uint256) public heapIndexPlusOne;
     mapping(address => uint256) public scores;
+    mapping(uint256 => uint256) public scoreCounts;
+    uint256 public cutoffTieScore;
+    uint256 public cutoffTieStartRank;
+    uint256 public cutoffTieCount;
 
     address[] private _winners;
     uint256[] private _winnerScores;
@@ -89,6 +93,8 @@ contract RankingEngine {
         if (oldScore == newScore) return;
 
         scores[account] = newScore;
+        if (oldScore != 0) scoreCounts[oldScore] -= 1;
+        if (newScore != 0) scoreCounts[newScore] += 1;
         uint256 indexPlusOne = heapIndexPlusOne[account];
 
         if (newScore == 0) {
@@ -125,8 +131,22 @@ contract RankingEngine {
             _winners.push(best.account);
             _winnerScores.push(best.score);
         }
+        if (count != 0) {
+            cutoffTieScore = _winnerScores[count - 1];
+            uint256 firstTieRank = count - 1;
+            while (firstTieRank != 0 && _winnerScores[firstTieRank - 1] == cutoffTieScore) {
+                firstTieRank -= 1;
+            }
+            cutoffTieStartRank = firstTieRank;
+            cutoffTieCount = scoreCounts[cutoffTieScore];
+        }
 
         emit RankingFinalized(count, seasonId);
+    }
+
+    /// @notice True for every wallet tied at the prize cutoff, including tied wallets beyond the top-N preview.
+    function isCutoffTieMember(address account) external view returns (bool) {
+        return finalized && cutoffTieCount != 0 && scores[account] == cutoffTieScore;
     }
 
     function heapLength() external view returns (uint256) {
