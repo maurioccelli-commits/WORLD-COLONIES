@@ -28,7 +28,7 @@ async function main() {
 
   if (chainId === 480) {
     throw new Error(
-      "MAINNET BLOCKED: WORLD COLONIES is not audited and economic/tie-break parameters remain provisional. " +
+      "MAINNET BLOCKED: WORLD COLONIES is not audited; the approved 30-place prize schedule and tie allocation are not yet fully implemented and verified. " +
       "Do not deploy or accept real WLD."
     );
   }
