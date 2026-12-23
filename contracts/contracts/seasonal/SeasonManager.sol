@@ -228,14 +228,14 @@ contract SeasonManager is Ownable {
         uint256 seasonId,
         address module,
         bool canMint,
-        bool canMoveEligible
+        bool canManageForce
     ) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
         if (gameTimestamp() >= season.startTime) revert ConfigurationLocked();
 
-        SeasonToken(season.token).setModule(module, canMint, canMoveEligible);
-        emit SeasonModuleConfigured(seasonId, module, canMint, canMoveEligible);
+        SeasonToken(season.token).setModule(module, canMint, canManageForce);
+        emit SeasonModuleConfigured(seasonId, module, canMint, canManageForce);
     }
 
     /// @notice Configures the ranking observer before the season starts.
