@@ -315,7 +315,7 @@ Este apartado refleja el estado vigente del código y sustituye las listas hist�
 - Estimaciones de gas local Hardhat: acuñación de parcela 95.901; claim de producción para 1 parcela 197.519; 10 parcelas 481.473; 50 parcelas 1.743.417.
 - Invariantes añadidas para conservación de suministro y elegibilidad, consumo elegible en transferencias ordinarias, bloqueo/desbloqueo y movimientos de combate sin mint.
 - PrizeVault: pruebas para evitar contabilizar dos veces el mismo WLD, rechazar un ranking ligado a otro manager y aceptar 30 entradas de calendario.
-- CI: 71 pruebas unitarias aprobadas en Contracts CI; el job de estrés de 18.050 participantes también completó correctamente (run 51397904492). Los avisos de `punycode` proceden del tooling Node y no son advertencias Solidity.
+- CI: 71 pruebas unitarias aprobadas y job de estrés de 18.050 participantes aprobado en Contracts CI [run 51398685624](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51398685624); workflow World Colonies contracts también aprobado [run 51398685481](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51398685481). Los avisos de `punycode` proceden del tooling Node y no son advertencias Solidity.
 - Preparación Sepolia: añadido `npm run verify:sepolia`, verificador de solo lectura para revisar conexiones, permisos, 30 puestos y ventas detenidas. Aún no ejecutado porque no hay despliegue Sepolia confirmado ni direcciones desplegadas.
 - Ningún contrato se ha desplegado en Sepolia/Mainnet durante esta tarea. Las ventas siguen sin iniciar. Mainnet permanece bloqueado por auditoría y cierre de la implementación económica del ranking.
 
