@@ -58,6 +58,8 @@ contract SeasonToken is ERC20 {
     event EligibilityConsumed(address indexed account, uint256 amount, uint256 remaining);
     event EligibleLocked(address indexed account, uint256 amount, uint256 totalLocked);
     event EligibleUnlocked(address indexed account, uint256 amount, uint256 remainingLocked);
+    event ForceTokensLocked(address indexed account, uint256 amount, uint256 nonEligibleLocked, uint256 eligibleLocked);
+    event ForceTokensUnlocked(address indexed account, uint256 amount, uint256 nonEligibleReleased, uint256 eligibleReleased);
     event RankingEngineConfigured(address indexed rankingEngine);
 
     constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
@@ -89,7 +91,7 @@ contract SeasonToken is ERC20 {
         emit BurnControllerConfigured(burner, enabled);
     }
 
-    /// @notice Burns season tokens paid for parcel upgrades and removes eligible score first.
+    /// @notice Burns upgrade costs, consuming non-eligible tokens before eligible tokens.
     /// @dev Locked eligible tokens cannot be burned. Non-eligible tokens may also pay the same token-denominated cost.
     function burnForUpgrade(address account, uint256 amount) external {
         if (!burners[msg.sender]) revert OnlyBurner();
@@ -183,7 +185,7 @@ contract SeasonToken is ERC20 {
         uint256 eligibleLocked = amount - nonEligibleLocked;
         lockedNonEligibleOf[account] += nonEligibleLocked;
         lockedEligibleOf[account] += eligibleLocked;
-        emit EligibleLocked(account, eligibleLocked, lockedEligibleOf[account]);
+        emit ForceTokensLocked(account, amount, nonEligibleLocked, eligibleLocked);
     }
 
     /// @notice Releases force-token locks without changing balances or ranking scores.
@@ -198,7 +200,7 @@ contract SeasonToken is ERC20 {
         lockedNonEligibleOf[account] -= nonEligibleReleased;
         uint256 eligibleReleased = amount - nonEligibleReleased;
         if (eligibleReleased != 0) lockedEligibleOf[account] -= eligibleReleased;
-        emit EligibleUnlocked(account, eligibleReleased, lockedEligibleOf[account]);
+        emit ForceTokensUnlocked(account, amount, nonEligibleReleased, eligibleReleased);
     }
 
     /// @notice Releases an eligible-only escrow without changing the account's eligible balance.
