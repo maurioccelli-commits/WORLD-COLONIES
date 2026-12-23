@@ -174,11 +174,33 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
         uint256 pool = prizePool[seasonId];
         uint256 allocated;
-        for (uint256 i; i < count; ++i) {
-            (address winner,) = ranking.winnerAt(i);
-            uint256 amount = (pool * _prizeSchedule[seasonId][i]) / BPS;
-            prizeAmount[seasonId][winner] = amount;
-            allocated += amount;
+        uint256 i;
+        uint256 scheduleLength = _prizeSchedule[seasonId].length;
+        while (i < count && i < scheduleLength) {
+            (, uint256 groupScore) = ranking.winnerAt(i);
+            uint256 groupEnd = i + 1;
+            while (groupEnd < count) {
+                (, uint256 nextScore) = ranking.winnerAt(groupEnd);
+                if (nextScore != groupScore) break;
+                ++groupEnd;
+            }
+
+            uint256 pooledShareBps;
+            uint256 paidPositionsEnd = groupEnd < scheduleLength ? groupEnd : scheduleLength;
+            for (uint256 position = i; position < paidPositionsEnd; ++position) {
+                pooledShareBps += _prizeSchedule[seasonId][position];
+            }
+
+            // A tie group receives the sum of its occupied position shares, split
+            // equally among every tied player (including a tie extending past #30).
+            uint256 groupPrize = (pool * pooledShareBps) / BPS;
+            uint256 perWinner = groupPrize / (groupEnd - i);
+            for (uint256 winnerIndex = i; winnerIndex < groupEnd; ++winnerIndex) {
+                (address winner,) = ranking.winnerAt(winnerIndex);
+                prizeAmount[seasonId][winner] = perWinner;
+                allocated += perWinner;
+            }
+            i = groupEnd;
         }
 
         seasonFinalized[seasonId] = true;
