@@ -11,7 +11,6 @@ interface IRankingSeasonManager {
 /// @notice On-chain indexed max-heap of eligible balances; finalizes only the configured top N.
 /// @dev Score changes are supplied exclusively by the season's immutable ranking observer.
 contract RankingEngine {
-    uint256 public constant MAX_PLAYERS = 18_000;
     uint256 public constant MAX_WINNERS = 20;
 
     struct Entry {
@@ -39,7 +38,6 @@ contract RankingEngine {
     error OnlySeasonToken();
     error SeasonNotEnded();
     error AlreadyFinalized();
-    error TooManyPlayers();
 
     event ScoreUpdated(address indexed account, uint256 oldScore, uint256 newScore);
     event RankingFinalized(uint256 winnerCount, uint256 seasonId);
@@ -73,7 +71,7 @@ contract RankingEngine {
         if (newScore == 0) {
             if (indexPlusOne != 0) _removeAt(indexPlusOne - 1);
         } else if (indexPlusOne == 0) {
-            if (_heap.length >= MAX_PLAYERS) revert TooManyPlayers();
+            // Participants are not capped by the number of parcels; avatar-only players also rank.
             _heap.push(Entry({account: account, score: newScore}));
             uint256 newIndex = _heap.length - 1;
             heapIndexPlusOne[account] = newIndex + 1;
