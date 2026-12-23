@@ -153,7 +153,7 @@ La primera versión contractual existe en `contracts/contracts/seasonal/CombatEn
 
 El contrato `RankingEngine.sol` y las pruebas unitarias iniciales están incorporados. La conexión de SeasonToken notifica cambios de saldo elegible; los saldos recibidos por transferencias ordinarias no elevan puntuación. La finalización extrae hasta 20 wallets del heap sin recorrer el universo completo.
 
-Quedan pendientes: aprobar el desempate, confirmar el número final de puestos, probar con 18.000 wallets simuladas, medir gas, y conectar el ranking con PrizeVault. No está desplegado ni auditado.
+Quedan pendientes: aprobar el desempate, confirmar el número final de puestos, probar con más de 18.000 wallets simuladas, medir gas y completar pruebas integrales de PrizeVault. No está desplegado ni auditado.
 
 
 ## Regla aprobada de cálculo de botín
