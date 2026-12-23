@@ -109,6 +109,8 @@ async function main() {
   ]);
   await (await manager.setSeasonBurner(seasonId, await shieldEngine.getAddress(), true)).wait();
 
+  const attackBoostEngine = await deploy("AttackBoostEngine", [operator.address]);
+
   const combat = await deploy("CombatEngine", [
     landAddress,
     managerAddress,
@@ -117,11 +119,13 @@ async function main() {
     await forceAllocation.getAddress(),
     await avatarShop.getAddress(),
     await shieldEngine.getAddress(),
+    await attackBoostEngine.getAddress(),
     seasonId
   ]);
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
   await (await forceAllocation.setCombatEngine(await combat.getAddress())).wait();
   await (await avatarShop.setCombatEngine(await combat.getAddress())).wait();
+  await (await attackBoostEngine.setCombatEngine(await combat.getAddress())).wait();
   const avatarSalesConfigured = Boolean(process.env.AVATAR_PRICE_WLD && avatarRevenueRecipient);
   if (avatarSalesConfigured) await (await avatarShop.enableSales()).wait();
 
@@ -139,6 +143,7 @@ async function main() {
     configuredBy: operator.address,
     avatarShop: await avatarShop.getAddress(),
     shieldEngine: await shieldEngine.getAddress(),
+    attackBoostEngine: await attackBoostEngine.getAddress(),
     avatarPriceWld: process.env.AVATAR_PRICE_WLD || null,
     avatarRevenueRecipient: avatarRevenueRecipient || null,
     avatarSalesStatus: avatarSalesConfigured ? "ENABLED" : "DISABLED: configure AVATAR_PRICE_WLD and AVATAR_REVENUE_RECIPIENT",
