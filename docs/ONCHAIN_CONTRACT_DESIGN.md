@@ -93,32 +93,30 @@ Los checkpoints se escriben cada vez que cambia la elegibilidad. El coste de gas
 - No existe liquidación por transferencia porque las parcelas son soulbound e intransferibles. La producción siempre pertenece a la wallet propietaria original.
 - Al cierre, la producción se calcula solo hasta el límite de temporada.
 
-Tasa, fracciones, límite de acumulación y tratamiento de compras a mitad de temporada siguen pendientes.
+La tasa base es 1 token/hora en nivel 1 y se duplica por nivel. Los reclamos se limitan a uno por parcela cada hora y se cierran al comenzar Guerra Total. Las compras durante Preparación empiezan a producir desde su confirmación.
 
 ### 2.6 CombatEngine
 
-Existe una primera implementación asíncrona en `contracts/contracts/seasonal/CombatEngine.sol`, con proveedor de aleatoriedad inyectable y un mock exclusivo para pruebas locales.
+El motor activo es determinista e inmediato; no solicita aleatoriedad ni espera callbacks.
 
-- Cinco intentos por wallet en ventanas alineadas a UTC de seis horas; una solicitud consume intento y no se devuelve si expira.
-- Solo se puede atacar una parcela rival con producción pendiente.
-- Antes de solicitar aleatoriedad, ProductionEngine liquida la producción pendiente al propietario y SeasonToken bloquea esa cantidad elegible. El bloqueo impide que el defensor la transfiera mientras el ataque está pendiente, pero no reduce su saldo elegible histórico.
-- En éxito, el contrato mueve la porción configurada desde el saldo bloqueado del defensor al atacante; el resto se desbloquea.
-- En fallo, expiración o resolución posterior al cierre, todo el importe se desbloquea y no hay robo.
-- Los bloqueos no cambian el saldo elegible ni los checkpoints. Un movimiento competitivo solo se realiza si la aleatoriedad llega antes del cierre; así un callback tardío no modifica el snapshot histórico.
-- La tasa de robo, límites de probabilidad y timeout se fijan al desplegar cada instancia. La fórmula actualmente codificada es provisional y no constituye una regla económica aprobada.
+- Cada avatar comprado con WLD representa un ataque, se consume al utilizarlo y no existe límite de compra.
+- La primera ofensiva inicia una ventana móvil de seis horas. Los avatares no utilizados expiran al terminar esa ventana; los adquiridos durante ella comparten el mismo vencimiento.
+- No se exige que el atacante posea parcelas. Cada wallet puede atacar una misma parcela una vez por ventana; otros atacantes pueden hacerlo y cada combate se resuelve en orden on-chain.
+- La reserva ofensiva queda bloqueada durante seis horas desde el primer ataque. 500 tokens representan 100% de fuerza base; los ataques no consumen tokens.
+- La defensa se bloquea por parcela durante seis horas y se calcula por nivel: 10/20/40/80/160 tokens para 100% de fuerza base en niveles 1 a 5.
+- Empate favorece al defensor. El botín es `R = P × 0.50 × (FA − FD) / FA`, solo cuando `FA > FD`; se transfiere desde la producción pendiente liquidada, sin crear suministro.
+- Bloquear tokens no altera su elegibilidad. Gastos definitivos consumen primero saldo no elegible y luego elegible; transferencias normales no transmiten elegibilidad.
 
-**Bloqueo de producción:** el contrato de combate usa una interfaz genérica `IRandomnessProvider`. `MockRandomnessProvider` es solo para tests y nunca debe usarse en una red pública. A fecha de 22-12-2026, ni los listados oficiales de Chainlink VRF v2.5, Supra dVRF ni Pyth Entropy incluyen World Chain entre las redes con un servicio RNG disponible. Que exista LINK en World Chain o que un proveedor soporte otras EVM no demuestra que haya un coordinador/verificador desplegado en World Chain. No se debe sustituir por `block.timestamp`, `block.prevrandao` aislado ni una clave de operador. El combate queda deshabilitado en despliegue real hasta verificar una fuente de aleatoriedad con prueba criptográfica y direcciones oficiales en World Chain. Como alternativa técnica, se está evaluando solicitar Chainlink VRF en Ethereum y transportar la solicitud/respuesta mediante Chainlink CCIP. CCIP publica soporte para World Chain y World Chain Sepolia, y el directorio confirma la ruta saliente World Chain Sepolia → Ethereum Sepolia; todavía falta confirmar la ruta inversa Ethereum → World Chain y sus límites antes de implementar el puente. No se considera una solución disponible hasta verificar ambos sentidos y probar la latencia/fees. Referencias: [Chainlink VRF — redes soportadas](https://docs.chain.link/vrf/v2-5/supported-networks), [Supra dVRF — redes y direcciones](https://docs.supra.com/dvrf/learn-supra-dvrf/networks) y [Pyth Entropy — Chainlist y tarifas](https://docs.pyth.network/entropy/chainlist).
-
-La fórmula y parámetros de combate siguen pendientes de aprobación y simulación.
+La implementación debe completar integración de escudos y especialización defensiva, y pasar las pruebas de cierre, gas y seguridad antes de producción.
 
 ### 2.7 RankingEngine
 
 La primera implementación está en `contracts/contracts/seasonal/RankingEngine.sol` y utiliza un heap máximo indexado:
 - `SeasonToken` notifica cada cambio de saldo elegible al RankingEngine configurado antes del inicio.
 - La puntuación se actualiza en O(log N), con índice por wallet para impedir duplicados.
-- El máximo de participantes elegibles se acota a 18.000, porque la elegibilidad solo puede proceder de producción/combate y los atacantes deben poseer al menos una parcela.
+- El número de participantes elegibles no se limita por el inventario de parcelas: un combatiente sin parcelas puede obtener elegibilidad mediante botines válidos.
 - En el cierre, las actualizaciones posteriores se ignoran. Cualquier cuenta puede ejecutar `finalize()` después de `endTime`.
-- Se extraen hasta `maxWinners` (máximo 20) en O(20 log N), sin recorrer las 18.000 parcelas.
+- Se extraen hasta `maxWinners` (máximo 30) en O(20 log N), sin recorrer las 18.000 parcelas.
 - Para puntuaciones iguales, el prototipo usa dirección ascendente como desempate técnico determinista. Esta regla no está aprobada para el reparto económico y debe confirmarse antes del lanzamiento.
 
 La implementación tiene pruebas escritas para actualizaciones, transferencias entrantes no elegibles, transferencias salientes que consumen elegibilidad y finalización. La suite completa aún debe ejecutarse en CI. No se aceptará una raíz Merkle calculada por backend como única prueba del ranking sin verificación y disputa on-chain.
