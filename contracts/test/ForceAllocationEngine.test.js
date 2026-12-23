@@ -123,7 +123,8 @@ describe("ForceAllocationEngine", function () {
     await expect(allocation.connect(combatOperator).finishAttack(playerA.address, 2, ethers.parseEther("5")))
       .to.be.revertedWithCustomError(allocation, "InvalidAttackCommitment");
     await allocation.connect(combatOperator).finishAttack(playerA.address, 2, ethers.parseEther("6"));
-    expect(await allocation.availableAttack(playerA.address)).to.equal(ethers.parseEther("8"));
+    expect(await allocation.availableAttack(playerA.address)).to.equal(ethers.parseEther("2"));
+    expect(await allocation.attackCommitted(playerA.address)).to.equal(ethers.parseEther("6"));
     expect(await allocation.landHasPendingAttack(2)).to.equal(false);
     expect(await allocation.pendingDefenseSnapshot(2)).to.equal(0);
   });
