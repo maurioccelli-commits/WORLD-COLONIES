@@ -126,6 +126,31 @@ describe("ProductionEngine", function () {
     expect(await engine.lastClaimedAt(1)).to.equal(season.endTime);
   });
 
+  it("records gas estimates for parcel minting and production claims of 1, 10 and 50 lands", async function () {
+    const { playerA, minter, engine, start } = await fixture();
+    for (let landId = 4; landId <= 51; landId++) {
+      await minter.mint(playerA.address, landId);
+    }
+    await moveTo(start + 3600);
+
+    const mintGas = await minter.mint.estimateGas(playerA.address, 52);
+    const ids = Array.from({ length: 50 }, (_, i) => i + 1);
+    const claimGas1 = await engine.connect(playerA).claimProduction.estimateGas([ids[0]]);
+    const claimGas10 = await engine.connect(playerA).claimProduction.estimateGas(ids.slice(0, 10));
+    const claimGas50 = await engine.connect(playerA).claimProduction.estimateGas(ids);
+
+    console.log("WORLD COLONIES gas benchmark", {
+      landMint: mintGas.toString(),
+      productionClaim1: claimGas1.toString(),
+      productionClaim10: claimGas10.toString(),
+      productionClaim50: claimGas50.toString()
+    });
+    expect(mintGas).to.be.greaterThan(0n);
+    expect(claimGas1).to.be.greaterThan(0n);
+    expect(claimGas10).to.be.greaterThan(claimGas1);
+    expect(claimGas50).to.be.greaterThan(claimGas10);
+  });
+
   it("does not allow claims before season start", async function () {
     const { playerA, engine } = await fixture();
     await expect(engine.connect(playerA).claimProduction([1]))
