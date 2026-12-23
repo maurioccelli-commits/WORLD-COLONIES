@@ -53,6 +53,7 @@ contract ProductionEngine is ReentrancyGuard {
     uint256 public immutable seasonId;
     uint256 public immutable tokensPerLandPerHour;
     address public objectiveEngine;
+    address public combatEngine;
 
     // Level defaults to 1 for every parcel. Fractional token-seconds carry across claims/upgrades.
     mapping(uint256 => uint8) private _levelOf;
@@ -60,6 +61,7 @@ contract ProductionEngine is ReentrancyGuard {
     mapping(uint256 => uint64) public lastClaimedAt;
     mapping(uint256 => uint64) public lastPlayerClaimAt;
     mapping(uint256 => uint256) public fractionalRemainder;
+    mapping(uint256 => uint256) public combatLootDeducted;
     mapping(uint256 => bool) public finalizedAtSeasonEnd;
     uint256 public finalizedLandCount;
 
@@ -80,9 +82,14 @@ contract ProductionEngine is ReentrancyGuard {
     error SpecializationLocked();
     error OnlyObjectiveEngine();
     error ObjectiveEngineAlreadyConfigured();
+    error CombatEngineAlreadyConfigured();
+    error OnlyCombatEngine();
+    error InvalidCombatLoot();
     error GamePaused();
 
     event ObjectiveEngineConfigured(address indexed objectiveEngine);
+    event CombatEngineConfigured(address indexed combatEngine);
+    event ProductionLootTransferred(address indexed attacker, address indexed landOwner, uint256 indexed landId, uint256 amount, uint256 pendingBefore, uint256 pendingAfter);
     event LandSpecializationSelected(address indexed owner, uint256 indexed landId, Specialization specialization);
     event LandUpgraded(
         address indexed owner,
@@ -125,6 +132,16 @@ contract ProductionEngine is ReentrancyGuard {
         if (seasonManager.gameTimestamp() >= startTime) revert SeasonNotActive();
         objectiveEngine = engine;
         emit ObjectiveEngineConfigured(engine);
+    }
+
+    function setCombatEngine(address engine) external {
+        if (msg.sender != seasonManager.owner()) revert NotLandOwner();
+        if (combatEngine != address(0)) revert CombatEngineAlreadyConfigured();
+        if (engine == address(0)) revert ZeroAddress();
+        (, uint64 startTime,) = seasonManager.seasons(seasonId);
+        if (seasonManager.gameTimestamp() >= startTime) revert SeasonNotActive();
+        combatEngine = engine;
+        emit CombatEngineConfigured(engine);
     }
 
     /// @notice Initializes the level-two reward parcel after its NFT has been minted from the reserve.
@@ -223,17 +240,23 @@ contract ProductionEngine is ReentrancyGuard {
         emit LandUpgraded(msg.sender, landId, currentLevel, newLevel, cost, settledAmount);
     }
 
-    /// @notice Public settlement used by CombatEngine before locking a parcel's newly accrued production.
-    /// @dev Anyone may trigger it, but the newly minted eligible tokens always go to the permanent land owner.
-    function settleForCombat(uint256 landId) external nonReentrant returns (address landOwner, uint256 amount) {
+    /// @notice Converts only the stolen part of still-pending production into eligible tokens for the attacker.
+    /// @dev The un-stolen remainder stays pending and can be attacked by another wallet before it is claimed.
+    function recordCombatLoot(uint256 landId, address attacker, uint256 amount)
+        external
+        nonReentrant
+        returns (address landOwner, uint256 pendingBefore)
+    {
+        if (msg.sender != combatEngine || combatEngine == address(0)) revert OnlyCombatEngine();
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (attacker == address(0) || amount == 0) revert InvalidCombatLoot();
         landOwner = landNFT.ownerOf(landId);
         _requireSeasonLand(landId);
-        (,, amount) = _settleLand(landId);
-        if (amount != 0) {
-            seasonToken.mintEligibleForProduction(landOwner, amount);
-            emit ProductionSettledForCombat(landOwner, landId, amount);
-        }
+        (,, pendingBefore) = _pendingProduction(landId);
+        if (amount > pendingBefore) revert InvalidCombatLoot();
+        combatLootDeducted[landId] += amount;
+        seasonToken.mintEligibleForProduction(attacker, amount);
+        emit ProductionLootTransferred(attacker, landOwner, landId, amount, pendingBefore, pendingBefore - amount);
     }
 
     /// @notice Permissionless final settlement in batches after the season closes.
@@ -291,7 +314,11 @@ contract ProductionEngine is ReentrancyGuard {
         completeHours = elapsedSeconds / SECONDS_PER_HOUR;
         uint256 rate = _productionRate(landId);
         uint256 numerator = elapsedSeconds * rate + fractionalRemainder[landId];
-        amount = numerator / SECONDS_PER_HOUR;
+        uint256 grossAmount = numerator / SECONDS_PER_HOUR;
+        uint256 looted = combatLootDeducted[landId];
+        if (looted > grossAmount) revert InvalidCombatLoot();
+        amount = grossAmount - looted;
+        delete combatLootDeducted[landId];
         fractionalRemainder[landId] = numerator % SECONDS_PER_HOUR;
         lastClaimedAt[landId] = uint64(cutoff);
 
@@ -301,6 +328,14 @@ contract ProductionEngine is ReentrancyGuard {
 
     function pendingProduction(uint256 landId)
         external
+        view
+        returns (uint256 completeHours, uint256 amount)
+    {
+        return _pendingProduction(landId);
+    }
+
+    function _pendingProduction(uint256 landId)
+        internal
         view
         returns (uint256 completeHours, uint256 amount)
     {
@@ -318,7 +353,10 @@ contract ProductionEngine is ReentrancyGuard {
             uint256 elapsedSeconds = cutoff - from;
             completeHours = elapsedSeconds / SECONDS_PER_HOUR;
             uint256 rate = _productionRate(landId);
-            amount = (elapsedSeconds * rate + fractionalRemainder[landId]) / SECONDS_PER_HOUR;
+            uint256 grossAmount = (elapsedSeconds * rate + fractionalRemainder[landId]) / SECONDS_PER_HOUR;
+            uint256 looted = combatLootDeducted[landId];
+            if (looted > grossAmount) revert InvalidCombatLoot();
+            amount = grossAmount - looted;
         }
     }
 
