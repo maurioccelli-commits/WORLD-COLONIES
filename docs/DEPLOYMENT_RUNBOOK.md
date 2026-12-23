@@ -60,7 +60,7 @@ El script:
 7. Autoriza la venta para registrar el 70% de cada compra en el pozo de la temporada correspondiente.
 8. Despliega ProductionEngine con tasa base de 1 token/hora y autoriza la quema de mejoras.
 9. Despliega ForceAllocationEngine y autoriza los locks de tokens elegibles.
-10. Despliega CombatEngine, AvatarShop, ShieldEngine, AttackBoostEngine y ObjectiveEngine; deja la venta y la venta de avatares deshabilitadas hasta configurar parámetros y validar.
+10. Despliega CombatEngine, AvatarShop, ShieldEngine, AttackBoostEngine, ObjectiveEngine y SeasonEventRegistry (desactivado, sin eventos creados); deja la venta y la venta de avatares deshabilitadas hasta configurar parámetros y validar.
 
 El script imprime todas las direcciones y parámetros. Guardar el resultado en el registro de despliegue del proyecto.
 
@@ -116,11 +116,11 @@ npm run create:season
 
 El script solo puede ejecutarse después de que la temporada anterior esté cerrada y verificada on-chain. Exige que la wallet firmante sea owner de SeasonManager y PrizeVault. Crea el nuevo SeasonToken, despliega los módulos, configura permisos y calendario de premios, y registra ProductionEngine, RankingEngine y PrizeVault como módulos de verificación de cierre. Programa al menos tres días de preparación y después 72 horas de preventa.
 
-Despliega CombatEngine, AvatarShop, ShieldEngine, AttackBoostEngine y ObjectiveEngine. Las ventas de avatares permanecen deshabilitadas si no se configuraron precio y destinatario. Después de la ejecución, agregar las direcciones nuevas bajo seasonContracts[seasonId] en web/config.js. Las direcciones globales del manager, venta, NFT y PrizeVault permanecen iguales.
+Despliega CombatEngine, AvatarShop, ShieldEngine, AttackBoostEngine, ObjectiveEngine y SeasonEventRegistry (apagado, sin eventos creados). Las ventas de avatares permanecen deshabilitadas si no se configuraron precio y destinatario. Después de la ejecución, agregar los módulos jugables bajo seasonContracts[seasonId] en web/config.js. SeasonEventRegistry no se agrega al cliente: permanece oculto y sin efectos al lanzamiento. Las direcciones globales del manager, venta, NFT y PrizeVault permanecen iguales.
 
 ## Administración con Safe 2-de-3
 
-El despliegue de prueba puede ejecutarse con el deployer como propietario inicial. Para dejar la administración bajo la billetera inteligente aprobada, configurar `ADMIN_SAFE_ADDRESS` con la dirección de la Safe 2-de-3 antes del despliegue. Si se activa `REQUIRE_ADMIN_SAFE_ADDRESS=true`, el script exige que sea un contrato Safe desplegado con exactamente tres propietarios distintos y umbral 2-de-3. El script realiza toda la configuración inicial con el deployer y, al final, transfiere la propiedad de SeasonManager, PrizeVault, SeasonalLandNFT, SeasonalLandSale, ForceAllocationEngine, AvatarShop, ShieldEngine, AttackBoostEngine y ObjectiveEngine a esa Safe. Si no se especifica DEVELOPMENT_TREASURY_ADDRESS, el 20% de operación se envía directamente a la Safe; el 10% del creador requiere CREATOR_TREASURY_ADDRESS en despliegues preproductivos. Al exigir la Safe, también se exige una dirección WLD explícita y no se permite usar MockWLD.
+El despliegue de prueba puede ejecutarse con el deployer como propietario inicial. Para dejar la administración bajo la billetera inteligente aprobada, configurar `ADMIN_SAFE_ADDRESS` con la dirección de la Safe 2-de-3 antes del despliegue. Si se activa `REQUIRE_ADMIN_SAFE_ADDRESS=true`, el script exige que sea un contrato Safe desplegado con exactamente tres propietarios distintos y umbral 2-de-3. El script realiza toda la configuración inicial con el deployer y, al final, transfiere la propiedad de SeasonManager, PrizeVault, SeasonalLandNFT, SeasonalLandSale, ForceAllocationEngine, AvatarShop, ShieldEngine, AttackBoostEngine, ObjectiveEngine y SeasonEventRegistry a esa Safe. Si no se especifica DEVELOPMENT_TREASURY_ADDRESS, el 20% de operación se envía directamente a la Safe; el 10% del creador requiere CREATOR_TREASURY_ADDRESS en despliegues preproductivos. Al exigir la Safe, también se exige una dirección WLD explícita y no se permite usar MockWLD.
 
 Para exigir la Safe y evitar un despliegue de prueba con el deployer como administrador:
 
