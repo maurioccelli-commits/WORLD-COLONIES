@@ -484,18 +484,18 @@ async function claimAllProduction(){
 }
 
 async function refreshCombat(){
- if(!combat){$("attackBtn").disabled=true;setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(await token.balanceOf(wallet),tokenDecimals));setText("defenseLands",String(ownedIds.length));return}
+ if(!combat){if($("attackBtn"))$("attackBtn").disabled=true;setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(await token.balanceOf(wallet),tokenDecimals));setText("defenseLands",String(ownedIds.length));return}
  const used=Number(await combat.attacksUsedInWindow(wallet));
  setText("attacksUsed",used+" / 5");setText("attacksLeft",String(Math.max(0,5-used)));
  setText("attackPower",fmt(await token.balanceOf(wallet),tokenDecimals));
  setText("defenseLands",String(ownedIds.length));
- $("attackBtn").disabled=used>=5||Number(await manager.seasonState(seasonId))!==2;
+ if($("attackBtn"))$("attackBtn").disabled=used>=5||Number(await manager.seasonState(seasonId))!==2;
 }
 
 async function attackLand(){
  try{
   if(!combat)throw Error("El combate no está habilitado.");
-  const id=Number($("targetLand").value);if(!Number.isInteger(id)||id<=0)throw Error("Ingresá un ID de parcela válido.");
+  const targetInput=$("targetLand");if(!targetInput)throw Error("Seleccioná una parcela desde el globo para iniciar el ataque.");const id=Number(targetInput.value);if(!Number.isInteger(id)||id<=0)throw Error("Ingresá un ID de parcela válido.");
   $("targetAttackBtn").disabled=true;$("targetAttackBtn").style.display="none";
   notice("targetNotice","Ataque enviado. Esperando confirmación de la red…","warn");
   const tx=await combat.attack(id);const receipt=await tx.wait();
