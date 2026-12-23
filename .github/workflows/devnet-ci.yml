@@ -1,0 +1,32 @@
+name: Devnet CI
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "contracts/**"
+      - "devnet/**"
+      - "web/**"
+      - ".github/workflows/devnet-ci.yml"
+  push:
+    branches: [devnet-online]
+    paths:
+      - "contracts/**"
+      - "devnet/**"
+      - "web/**"
+      - ".github/workflows/devnet-ci.yml"
+jobs:
+  devnet:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --include=optional --no-audit --no-fund
+      - run: npm run compile
+      - run: npm test
+      - run: node --check scripts/deploy-devnet.js && node --check scripts/devnet-bots.js
+      - run: node --check ../devnet/server.js
