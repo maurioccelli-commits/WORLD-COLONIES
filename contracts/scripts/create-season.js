@@ -1,15 +1,16 @@
 const { ethers } = require("hardhat");
 
-const PROPOSED_TOP20_BPS = [
-  2500, 1500, 1000, 800, 700, 600, 500, 400, 300, 200,
-  150, 150, 150, 150, 150, 150, 150, 150, 150, 150
+const APPROVED_TOP30_BPS = [
+  2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200,
+  150, 150, 150, 150, 150, 150, 150, 150, 150, 150,
+  50, 50, 50, 50, 50, 50, 50, 50, 50, 50
 ];
 
 function parsePrizeSchedule() {
   const raw = process.env.PRIZE_SCHEDULE_BPS;
-  const values = raw ? raw.split(",").map(value => Number(value.trim())) : PROPOSED_TOP20_BPS;
-  if (values.length === 0 || values.length > 20 || values.some(v => !Number.isInteger(v) || v <= 0)) {
-    throw new Error("PRIZE_SCHEDULE_BPS must contain 1..20 positive integers.");
+  const values = raw ? raw.split(",").map(value => Number(value.trim())) : APPROVED_TOP30_BPS;
+  if (values.length === 0 || values.length > 30 || values.some(v => !Number.isInteger(v) || v <= 0)) {
+    throw new Error("PRIZE_SCHEDULE_BPS must contain 1..30 positive integers.");
   }
   if (values.reduce((sum, value) => sum + value, 0) > 10000) {
     throw new Error("Prize shares cannot exceed 10000 basis points.");
@@ -52,7 +53,8 @@ async function main() {
   let startTime = now + delay;
   if (count > 0n) {
     const previous = await manager.seasons(count);
-    if (BigInt(previous.endTime) > startTime) startTime = BigInt(previous.endTime);
+    const earliestStart = BigInt(previous.endTime) + 3n * 24n * 60n * 60n;
+    if (startTime < earliestStart) startTime = earliestStart;
   }
 
   const seasonId = count + 1n;
@@ -77,6 +79,7 @@ async function main() {
   const production = await deploy("ProductionEngine", [landAddress, managerAddress, seasonId, productionRate]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
   await (await manager.setSeasonBurner(seasonId, await production.getAddress(), true)).wait();
+  await (await ranking.setProductionEngine(await production.getAddress())).wait();
 
   const forceAllocation = await deploy("ForceAllocationEngine", [
     operator.address,
@@ -85,6 +88,33 @@ async function main() {
     seasonId
   ]);
   await (await manager.setSeasonModule(seasonId, await forceAllocation.getAddress(), false, true)).wait();
+
+  const wldAddress = process.env.WLD_TOKEN_ADDRESS;
+  if (!wldAddress || !ethers.isAddress(wldAddress)) throw new Error("WLD_TOKEN_ADDRESS must be a valid WLD contract address.");
+  const avatarShop = await deploy("AvatarShop", [operator.address, wldAddress]);
+  if (process.env.AVATAR_PRICE_WLD) {
+    await (await avatarShop.setAvatarPrice(ethers.parseUnits(process.env.AVATAR_PRICE_WLD, 18))).wait();
+  }
+  const avatarRevenueRecipient = process.env.AVATAR_REVENUE_RECIPIENT || "";
+  if (avatarRevenueRecipient) {
+    if (!ethers.isAddress(avatarRevenueRecipient)) throw new Error("AVATAR_REVENUE_RECIPIENT must be a valid EVM address.");
+    await (await avatarShop.setRevenueRecipient(avatarRevenueRecipient)).wait();
+  }
+
+  const combat = await deploy("CombatEngine", [
+    landAddress,
+    managerAddress,
+    await production.getAddress(),
+    season.token,
+    await forceAllocation.getAddress(),
+    await avatarShop.getAddress(),
+    seasonId
+  ]);
+  await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
+  await (await forceAllocation.setCombatEngine(await combat.getAddress())).wait();
+  await (await avatarShop.setCombatEngine(await combat.getAddress())).wait();
+  const avatarSalesConfigured = Boolean(process.env.AVATAR_PRICE_WLD && avatarRevenueRecipient);
+  if (avatarSalesConfigured) await (await avatarShop.enableSales()).wait();
 
   const result = {
     chainId,
@@ -98,8 +128,12 @@ async function main() {
     prizeVault: vaultAddress,
     landNFT: landAddress,
     configuredBy: operator.address,
-    combatEngine: null,
-    combatStatus: "NOT CONFIGURED: a verified World Chain randomness provider is still required.",
+    avatarShop: await avatarShop.getAddress(),
+    avatarPriceWld: process.env.AVATAR_PRICE_WLD || null,
+    avatarRevenueRecipient: avatarRevenueRecipient || null,
+    avatarSalesStatus: avatarSalesConfigured ? "ENABLED" : "DISABLED: configure AVATAR_PRICE_WLD and AVATAR_REVENUE_RECIPIENT",
+    combatEngine: await combat.getAddress(),
+    combatStatus: "DEPLOYED: deterministic immediate combat",
     provisionalParameters: {
       tokensPerLandPerHour: "1",
       prizeScheduleBps: schedule.slice(0, maxWinners),
