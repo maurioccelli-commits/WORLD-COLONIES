@@ -7,6 +7,19 @@ describe("CombatMath", function () {
     return Factory.deploy();
   }
 
+  it("applies one percentage point per token and distributes force by avatar or parcel count", async function () {
+    const math = await deployHarness();
+    const one = ethers.parseUnits("1", 18);
+    const oneHundred = ethers.parseUnits("100", 18);
+
+    expect(await math.forcePerUnit(one, 1)).to.equal(one);
+    expect(await math.forcePerUnit(oneHundred, 1)).to.equal(ethers.parseUnits("100", 18));
+    expect(await math.forcePerUnit(oneHundred, 2)).to.equal(ethers.parseUnits("50", 18));
+    expect(await math.forcePerUnit(oneHundred, 4)).to.equal(ethers.parseUnits("25", 18));
+    expect(await math.forcePerUnit(ethers.parseUnits("1", 18), 2)).to.equal(ethers.parseUnits("0.5", 18));
+    await expect(math.forcePerUnit(one, 0)).to.be.revertedWithCustomError(math, "ZeroForceUnits");
+  });
+
   it("matches the approved 100% attack reference table", async function () {
     const math = await deployHarness();
     const production = ethers.parseUnits("1000", 18);
