@@ -181,5 +181,4 @@ contract CombatEngine is ReentrancyGuard {
         );
         if (stolenAmount != 0) seasonToken.moveEligible(data.defender, attacker, stolenAmount);
     }
-    }
 }
