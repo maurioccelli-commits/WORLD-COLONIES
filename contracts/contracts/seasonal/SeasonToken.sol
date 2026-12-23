@@ -9,6 +9,8 @@ interface IRankingScoreSink {
 
 interface ISeasonClock {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function gameTimestamp() external view returns (uint64);
+    function isGamePaused() external view returns (bool);
     function seasons(uint256 seasonId)
         external
         view
@@ -50,6 +52,7 @@ contract SeasonToken is ERC20 {
     error InsufficientUnlockedEligibleBalance();
     error LockedTokens();
     error RankingEngineAlreadyConfigured();
+    error GamePaused();
 
     event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
     event BurnControllerConfigured(address indexed burner, bool enabled);
@@ -131,9 +134,10 @@ contract SeasonToken is ERC20 {
     function mintEligibleForProduction(address account, uint256 amount) external {
         if (!minters[msg.sender]) revert OnlyMinter();
         (, uint64 startTime, uint64 endTime) = ISeasonClock(seasonManager).seasons(seasonId);
-        if (block.timestamp < startTime) revert SeasonNotStarted();
+        uint64 nowGame = ISeasonClock(seasonManager).gameTimestamp();
+        if (nowGame < startTime) revert SeasonNotStarted();
         _mintEligible(account, amount);
-        if (block.timestamp >= endTime && rankingEngine != address(0)) {
+        if (nowGame >= endTime && rankingEngine != address(0)) {
             finalizedProductionAdded[account] += amount;
             uint256 closeBalance = _eligibleBalanceAtTime(account, endTime) + finalizedProductionAdded[account];
             IRankingScoreSink(rankingEngine).updateScore(account, closeBalance);
@@ -264,6 +268,7 @@ contract SeasonToken is ERC20 {
         bool ordinaryTransfer = from != address(0) && to != address(0) && from != to && !_movingEligible;
         uint256 eligibleConsumed;
         if (ordinaryTransfer) {
+            if (ISeasonClock(seasonManager).isGamePaused()) revert GamePaused();
             uint256 unlockedBalance = balanceOf(from) - lockedEligibleOf[from] - lockedNonEligibleOf[from];
             if (value > unlockedBalance) revert LockedTokens();
 
@@ -294,8 +299,9 @@ contract SeasonToken is ERC20 {
         eligibleBalanceOf[account] = nextBalance;
         if (rankingEngine != address(0)) {
             (,, uint64 seasonEnd) = ISeasonClock(seasonManager).seasons(seasonId);
+            uint64 nowGame = ISeasonClock(seasonManager).gameTimestamp();
             // Post-close ordinary transfers must not rewrite the season's ranking snapshot.
-            if (block.timestamp < seasonEnd) IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
+            if (nowGame < seasonEnd) IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
         }
         Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
         uint64 now_ = uint64(block.timestamp);
