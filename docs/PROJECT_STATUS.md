@@ -95,22 +95,19 @@ Hay una primera implementación modular del núcleo estacional (NFT, venta, temp
 La tasa usada por las pruebas es únicamente un valor técnico de fixture; no es una decisión económica aprobada. No hay despliegue en Sepolia/Mainnet ni auditoría de este motor.
 
 
-## CombatEngine — primera versión
+## CombatEngine — implementación determinista vigente
 
-- [x] Crear interfaz de proveedor asíncrono de aleatoriedad.
-- [x] Añadir mock local de aleatoriedad exclusivamente para pruebas.
-- [x] Aplicar límite de cinco solicitudes por wallet en ventanas UTC de seis horas.
-- [x] Liquidar y bloquear la producción pendiente de la parcela objetivo mientras se espera aleatoriedad.
-- [x] Impedir que transferencias ERC-20 normales gasten tokens bloqueados.
-- [x] Mover solo el porcentaje de botín configurado en caso de éxito.
-- [x] Liberar el bloqueo en fallo, timeout o callback posterior al cierre.
-- [x] Añadir pruebas unitarias de flujo exitoso, fallido, límites, locks y cierre.
-- [x] Ejecutar y verificar la suite en GitHub Actions (suite completa verde).
-- [ ] Confirmar proveedor criptográfico real y desplegado en World Chain.
-- [x] Documentar la fórmula aprobada de botín: máximo 50% de la producción disponible, proporcional a la diferencia entre ataque y defensa; sin robo si ataque <= defensa.\n- [ ] Implementar y probar esta fórmula en CombatEngine, incluyendo precisión decimal, redondeo hacia abajo a unidad mínima, un ataque por atacante/objetivo/período y protección frente a concurrencia.
+- [x] CombatEngine síncrono y determinista; no usa RNG, callback, timeout ni proveedor externo de aleatoriedad.
+- [x] Cinco ataques por wallet en ventanas UTC de seis horas; los fallidos consumen intento y cada objetivo puede atacarse una vez por atacante y ventana.
+- [x] Ataque permitido con avatar soulbound aunque el atacante no posea parcelas.
+- [x] Fuerza ofensiva basada en saldo total dividido por avatares; defensa basada en saldo total del defensor dividido por sus parcelas.
+- [x] Snapshot de fuerzas antes de liquidar producción pendiente.
+- [x] Liquidación atómica: bloqueo de elegibilidad recién liquidada, movimiento exacto del botín y desbloqueo del remanente.
+- [x] Fórmula determinista de botín con precisión de 18 decimales y redondeo final hacia abajo.
+- [x] Pruebas de fuerza por avatar/parcela, atacante sin parcelas, ausencia de avatar, empate/defensa superior, límites de ataques y conservación de suministro/elegibilidad.
+- [ ] Completar pruebas de carga/gas del combate y revisión independiente antes de despliegue público.
 
-**Bloqueo de producción:** los listados oficiales de Chainlink VRF v2.5, Supra dVRF y Pyth Entropy consultados el 22-12-2026 no incluyen World Chain. La disponibilidad de LINK o el soporte EVM genérico no equivalen a un coordinador/verificador VRF desplegado en la red. El mock de pruebas no puede usarse en ninguna red pública. El combate permanece no habilitable hasta resolver este punto.
-
+La dependencia de VRF que aparece en documentación histórica correspondía a una implementación anterior y queda retirada: el resultado económico vigente no utiliza aleatoriedad.
 
 ## RankingEngine — primera versión
 
@@ -150,7 +147,7 @@ El orden por dirección ascendente solo es un orden técnico estable del heap; n
 ## Despliegue controlado
 
 - [x] Reemplazar el script heredado de despliegue CLY/edificios por un script del núcleo estacional.
-- [x] Bloquear chain ID 480 en el script de despliegue mientras no haya auditoría y proveedor verificable de aleatoriedad.
+- [x] Bloquear chain ID 480 en el script de despliegue mientras no haya auditoría y parámetros económicos/prize distribution verificados.
 - [x] Limitar el script actual a World Chain Sepolia (4801).
 - [x] Preparar script de despliegue del core modular, con temporada futura, ranking, PrizeVault, venta y ProductionEngine.
 - [ ] Ejecutar el despliegue real de prueba en Sepolia.
@@ -165,7 +162,7 @@ El orden por dirección ascendente solo es un orden técnico estable del heap; n
 - Run Contracts CI: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51148843090
 - Run workflow histórico/compatibilidad: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51146597346
 - Resultado: compilación de 36 archivos Solidity, 41 pruebas unitarias aprobadas y validación sintáctica del JavaScript del cliente web y de los scripts de despliegue aprobada.
-- Esto valida compilación y pruebas unitarias, pero no sustituye fuzzing, pruebas de estrés/gas, auditoría, despliegue Sepolia ni pruebas de integración con un proveedor real de aleatoriedad.
+- Esto valida compilación y pruebas unitarias, pero no sustituye fuzzing, pruebas de estrés/gas, auditoría ni despliegue y pruebas de integración en Sepolia.
 
 
 ## Uniswap y liquidez de temporada
@@ -200,10 +197,10 @@ No se ha creado ningún recurso en Render ni se ha desplegado el frontend.
 - [x] Añadir prueba de transición entre temporadas y bloqueo si no existe una temporada lista.
 - [x] Añadir `create-season.js` y `npm run create:season` para desplegar token, ranking y producción de cada temporada posterior.
 - [ ] Ejecutar el script de segunda temporada en Sepolia y validar el cambio automático de destino de premios.
-- [ ] Configurar módulos de combate únicamente cuando exista aleatoriedad verificable.
+- [x] El despliegue principal configura CombatEngine determinista; falta ejecutar y verificar la integración real en Sepolia.
 
 
-**Alternativa en investigación para aleatoriedad:** Chainlink publica soporte CCIP para World Chain y World Chain Sepolia. Está confirmada la ruta saliente World Chain Sepolia → Ethereum Sepolia; falta confirmar la ruta inversa y probar el round-trip para solicitar VRF en Ethereum y devolver el resultado a World Chain. No se habilita combate hasta verificar ambas rutas, costes, latencia y autenticidad de mensajes.
+La investigación de CCIP/VRF dejó de ser un requisito para el combate económico vigente, que es determinista.
 \n\n## Selección libre de parcela\n- [x] El comprador elige cualquier ID libre entre 1 y 18.000.\n- [x] El NFT permite acuñación de IDs fuera de orden y evita duplicados.\n- [x] La venta recibe el ID elegido y mantiene el reparto de pago 70/20/10.\n- [x] El cliente indexa eventos de acuñación para representar ocupación real aunque existan huecos en los IDs.\n- [ ] Ejecutar CI completo y desplegar una nueva versión de contratos en Sepolia antes de usar esta función con una wallet real.\n
 
 ## Regla aprobada de botín — documentación completada
@@ -225,10 +222,10 @@ La regla funcional está documentada en `docs/SEASONAL_GAMEPLAY_SPEC.md`, `docs/
 - [x] Redondear hacia abajo a la unidad mínima del token; empate, derrota o producción cero devuelven cero.
 - [x] Añadir harness y pruebas para la tabla de referencia, victorias mínimas, empate, derrota, saldo cero, redondeo y magnitudes grandes.
 - [ ] Confirmar CI de los commits `7295c675`, `500f5fad` y `1e8138c0`.
-- [ ] Integrar CombatMath en CombatEngine una vez que las fuentes exactas de `F_A` y `F_D` estén cerradas y aprobadas.
-- [ ] Retirar del flujo activo la probabilidad aleatoria y el parámetro fijo `stealBps`; la aleatoriedad no debe decidir el resultado económico de esta regla.
+- [x] Integrar CombatMath en CombatEngine con fuerza por avatar/parcela y snapshot previo a liquidación.
+- [x] Retirar del flujo activo la probabilidad aleatoria y el parámetro fijo `stealBps`.
 
-**Estado importante:** CombatMath es por ahora una biblioteca matemática aislada. No está conectada al flujo de ataque y no debe describirse como combate implementado. La escala aprobada es 1 token asignado = 1 punto porcentual de fuerza, distribuida entre avatares atacantes y parcelas defensoras. Todos los tokens del saldo total cuentan para ataque y defensa, mientras que solo el saldo elegible cuenta para ranking y premios. El contrato todavía no refleja correctamente esta regla: actualmente normaliza también el ataque por parcelas y exige que el atacante posea una parcela. La integración y sus pruebas siguen pendientes; no desplegar como combate definitivo.
+**Estado importante:** CombatMath está integrada en CombatEngine. La fuerza ofensiva usa saldo total dividido por avatares; la defensa usa saldo total dividido por parcelas. Todos los tokens cuentan para fuerza, mientras que solo el saldo elegible cuenta para ranking y premios. El combate determinista está probado en CI, pero aún no desplegado ni auditado.
 
 
 ## Escala de fuerza — helper matemático inicial
