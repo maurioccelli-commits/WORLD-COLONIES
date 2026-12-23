@@ -3,6 +3,10 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/access/Ownable.sol";
 
+interface IBoostGameClock {
+    function gameTimestamp() external view returns (uint64);
+}
+
 /// @notice Two-charge +25 percentage-point attack boosters; each charge boosts at most five attacks.
 contract AttackBoostEngine is Ownable {
     uint64 public constant ATTACK_WINDOW = 6 hours;
@@ -11,6 +15,7 @@ contract AttackBoostEngine is Ownable {
     uint256 public constant BOOST_BPS = 2_500;
 
     address public combatEngine;
+    IBoostGameClock public immutable seasonManager;
     mapping(address => uint256) public boosterItems;
     mapping(address => uint8) public chargesUsedOnCurrentItem;
     mapping(address => uint64) public nextChargeAvailableAt;
@@ -34,8 +39,9 @@ contract AttackBoostEngine is Ownable {
     event BoosterActivated(address indexed player, uint64 windowStart, uint8 remainingCharges, uint8 boostedAttacks);
     event BoostedAttackConsumed(address indexed player, uint64 windowStart, uint8 remainingAttacks);
 
-    constructor(address initialOwner) Ownable(initialOwner) {
-        if (initialOwner == address(0)) revert ZeroAddress();
+    constructor(address initialOwner, address seasonManager_) Ownable(initialOwner) {
+        if (initialOwner == address(0) || seasonManager_ == address(0)) revert ZeroAddress();
+        seasonManager = IBoostGameClock(seasonManager_);
     }
 
     function setCombatEngine(address engine) external onlyOwner {
@@ -68,7 +74,7 @@ contract AttackBoostEngine is Ownable {
         if (boosterItems[player] == 0) revert NoBoosterAvailable();
 
         if (chargesUsedOnCurrentItem[player] == 0) {
-            if (block.timestamp < cooldownUntil[player]) revert BoosterCooldown();
+            if (seasonManager.gameTimestamp() < cooldownUntil[player]) revert BoosterCooldown();
             chargesUsedOnCurrentItem[player] = 1;
             nextChargeAvailableAt[player] = windowStart + ATTACK_WINDOW;
         } else {
