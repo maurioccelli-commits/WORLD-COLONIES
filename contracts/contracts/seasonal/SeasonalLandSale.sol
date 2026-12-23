@@ -108,7 +108,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     }
 
     /// @notice Buys the exact parcel selected by the player and routes the prize share to the current/next season.
-    function buyLand(uint256 landId) external nonReentrant whenNotPaused returns (uint256) {
+    function buyLand(uint256 landId) external nonReentrant whenNotPaused returns (uint256 mintedLandId) {
         if (!saleStarted) revert SaleNotStarted();
         if (landNFT.totalMinted() >= landNFT.MAX_LANDS()) revert SoldOut();
         if (landId == 0 || landId > landNFT.MAX_LANDS()) revert InvalidLandId();
@@ -132,6 +132,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         wld.safeTransfer(creatorTreasury, creatorAmount);
 
         landNFT.mintTo(msg.sender, landId);
+        mintedLandId = landId;
 
         emit LandPurchased(
             msg.sender,
