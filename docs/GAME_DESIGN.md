@@ -28,13 +28,13 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 - Las mejoras cuestan 10, 20, 40 y 80 tokens respectivamente; el costo equivale a diez horas de producción al nivel actual. El pago se quema y no puede recuperarse.
 - Los tokens de temporada, sean comprados o elegibles, pueden asignarse a ataque o defensa bajo la misma regla de fuerza. Asignarlos solo los bloquea temporalmente; no se consumen ni cambia su elegibilidad.
 - Producción proporcional por segundo, con fracciones conservadas entre reclamos y mejoras.
-- Ataque y defensa no se calculan automáticamente desde todo el holding: el jugador decide cuánto token elegible asigna a cada función. 1 token = 1% de fuerza.
-- La fuerza de ataque se reserva en la wallet y se compromete para cada intento; la defensa se asigna a cada parcela. Los tokens comprometidos quedan bloqueados mientras se resuelve el combate y luego se liberan, sin quemarse.
+- Ataque y defensa no se calculan automáticamente desde todo el holding: el jugador asigna tokens disponibles a cada función. Ambos roles usan la misma escala según el nivel de la parcela objetivo: 10/20/40/80/160 tokens para alcanzar 100% de fuerza base en niveles 1 a 5; la fuerza base se limita a 100%.
+- La reserva ofensiva queda bloqueada durante seis horas desde el primer ataque. Cada avatar habilita un ataque individual; para resolverlo se compromete temporalmente la cantidad elegida y se libera al terminar la transacción. No se queman tokens por atacar. La defensa se bloquea por parcela durante seis horas.
 - Mover tokens desde defensa a ataque aumenta la ofensiva pero reduce la protección de la parcela de la que se retiran.
-- Cinco ataques por jugador cada seis horas. Los ataques fallidos consumen intento; no se acumulan intentos no utilizados.
-- Los ataques exitosos transfieren al atacante tanto el token robado como su atribución competitiva; el defensor pierde esa misma cantidad elegible.
-- **Los tokens de temporada pueden transferirse libremente. Una transferencia ordinaria consume primero saldo no elegible disponible y luego elegible desbloqueado. El emisor pierde elegibilidad solo por la parte elegible transferida; el receptor recibe siempre tokens no elegibles.**
-- **La única excepción son los movimientos autorizados por las reglas del juego, como un robo exitoso, que transfiere al atacante exactamente la elegibilidad correspondiente y la descuenta al defensor.**
+- No existe un límite fijo de cinco ataques: cada avatar comprado con WLD habilita un ataque. El primer ataque inicia la ventana de seis horas; los avatares no utilizados vencen al terminarla. Los ataques fallidos consumen el avatar utilizado.
+- Un ataque exitoso descuenta el botín de la producción pendiente de la parcela y acredita esa cantidad al atacante como elegible. No se roba saldo ya reclamado ni se crean derechos adicionales; el remanente pendiente puede ser atacado por otras wallets.
+- **Las transferencias ordinarias consumen primero saldo no elegible disponible y después saldo elegible desbloqueado. El emisor pierde elegibilidad solo por la parte elegible transferida; el receptor recibe siempre tokens no elegibles.**
+- **Un robo exitoso es una acreditación especial de elegibilidad: el contrato descuenta el botín del derecho de producción pendiente y acredita exactamente esa cantidad al atacante. No mueve elegibilidad mediante una transferencia ERC-20 ordinaria.**
 - Comprar tokens en Uniswap o recibirlos mediante una transferencia ordinaria no genera elegibilidad. Los gastos definitivos consumen primero saldo no elegible disponible y después elegible; bloquear tokens para ataque o defensa no reduce ranking. Los robos válidos acreditan elegibilidad al atacante.
 - El ranking usa una instantánea en el segundo exacto del cierre y considera exclusivamente el saldo elegible.
 - El token de cada temporada tendrá un pool contra WLD en Uniswap.
