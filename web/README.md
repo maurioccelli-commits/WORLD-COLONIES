@@ -18,8 +18,8 @@ La vista previa permite revisar la navegación, el globo de 18.000 parcelas, las
 - Explorar el globo de 18.000 parcelas y consultar territorios.
 - Reclamar producción en lotes de hasta 50 parcelas.
 - Ejecutar ataques deterministas mediante CombatEngine cuando esté configurado.
-- Ver el ranking LIVE durante la temporada: el cliente consulta el top 30 on-chain cada 15 segundos. El objetivo operativo es mantener el retraso por debajo de un minuto; depende de la disponibilidad del RPC y de la inclusión/confirmación de los bloques.
-- Ver el feed de ataques confirmados en la pantalla del mundo. Cada línea muestra la dirección completa de la billetera atacante y defensora, nunca el nombre de usuario. Un robo muestra la cantidad exacta de CLY; un ataque sin botín muestra “y falló”.
+- Ver el ranking LIVE durante la temporada sin conectar billetera: el cliente consulta el top 30 on-chain cada 15 segundos mediante un proveedor RPC de solo lectura. El objetivo operativo es mantener el retraso por debajo de un minuto; depende de la disponibilidad del RPC y de la inclusión/confirmación de los bloques.
+- Ver el feed de ataques confirmados en la pantalla del mundo sin conectar billetera. Cada línea muestra la dirección completa de la billetera atacante y defensora, nunca el nombre de usuario. Un robo muestra la cantidad exacta de CLY; un ataque sin botín muestra “y falló”.
 - Consultar el pozo WLD y reclamar premios cuando el contrato los haya finalizado.
 
 ## Eventos de combate y privacidad
