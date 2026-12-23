@@ -250,19 +250,21 @@ contract SeasonToken is ERC20 {
 
     function _update(address from, address to, uint256 value) internal override {
         bool ordinaryTransfer = from != address(0) && to != address(0) && from != to && !_movingEligible;
-        if (ordinaryTransfer && value > balanceOf(from) - lockedEligibleOf[from] - lockedNonEligibleOf[from]) {
-            revert LockedTokens();
+        uint256 eligibleConsumed;
+        if (ordinaryTransfer) {
+            uint256 unlockedBalance = balanceOf(from) - lockedEligibleOf[from] - lockedNonEligibleOf[from];
+            if (value > unlockedBalance) revert LockedTokens();
+
+            uint256 nonEligibleAvailable = balanceOf(from) - eligibleBalanceOf[from] - lockedNonEligibleOf[from];
+            eligibleConsumed = value > nonEligibleAvailable ? value - nonEligibleAvailable : 0;
+            if (eligibleConsumed > eligibleBalanceOf[from] - lockedEligibleOf[from]) {
+                revert InsufficientUnlockedEligibleBalance();
+            }
         }
         super._update(from, to, value);
-        if (ordinaryTransfer) {
-            uint256 eligible = eligibleBalanceOf[from] - lockedEligibleOf[from];
-            uint256 nonEligibleAvailable = balanceOf(from) - eligibleBalanceOf[from] - lockedNonEligibleOf[from];
-            uint256 consumed = value > nonEligibleAvailable ? value - nonEligibleAvailable : 0;
-            if (consumed > eligible) revert InsufficientUnlockedEligibleBalance();
-            if (consumed != 0) {
-                _decreaseEligible(from, consumed);
-                emit EligibilityConsumed(from, consumed, eligibleBalanceOf[from]);
-            }
+        if (eligibleConsumed != 0) {
+            _decreaseEligible(from, eligibleConsumed);
+            emit EligibilityConsumed(from, eligibleConsumed, eligibleBalanceOf[from]);
         }
     }
 
