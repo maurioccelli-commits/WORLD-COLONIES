@@ -38,7 +38,7 @@
 - Commit 3f6c53491d431167f86dd757b14b8cfc6639a549: Contracts CI run 51411649337 y World Colonies contracts run 51411649330, ambos success.
 - Commit e5eb93f8628169e92bb17215306ef94ebf123404: Contracts CI run 51412624673 y World Colonies contracts run 51412624722, ambos success.
 - Commit 7557b583fcaeff931b8c76d0a96a6d3faa5ba9b8: Contracts CI run 51412650818 y World Colonies contracts run 51412650913, ambos success. Incluye prueba de ranking LIVE.
-- Commit 5cdce1689538950e5ad480d0a96a6d3faa5ba9b8: World Colonies contracts run 51414371280 success; Contracts CI run 51414371082 estaba terminando el benchmark de estrés al actualizar esta nota. El flujo Hardhat completó compilación, 76 pruebas, validación JavaScript web y scripts de despliegue.
+- Commit 5cdce1689538950e5ad480d511e2c0a2715a7123: World Colonies contracts run 51414371280 y Contracts CI run 51414371082, ambos success. Hardhat: 77 pruebas passing; benchmark ranking-stress success; validación JavaScript web y scripts de despliegue success.
 - La publicación estática de Render se verificó en estado live; no despliega contratos ni habilita ventas.
 
 ## Pendientes que bloquean producción
