@@ -237,3 +237,7 @@ La rama contiene el flujo contractual determinista e inmediato, aún no desplega
 - Las reservas ofensivas y defensivas son bloqueos neutrales para el ranking; los tokens comprados y elegibles tienen idéntica fuerza.
 
 La implementación debe superar CI tras los últimos cambios, revisión de seguridad, pruebas de estrés y auditoría antes de desplegarse. No depende de oráculos ni de aleatoriedad externa.
+
+## Pausa global de emergencia
+
+SeasonManager expone un reloj virtual único. El administrador puede detenerlo y reanudarlo con motivo obligatorio y eventos auditables. Todos los temporizadores del juego usan ese reloj: preventa, fases de temporada, producción, reclamos, ventanas de avatares, reservas ofensivas/defensivas, escudos, cooldowns y potenciadores. Mientras la pausa está activa, las acciones de juego y transferencias del token de temporada se rechazan. Al reanudar, el reloj continúa desde el instante congelado. Los reclamos de premios WLD y su vencimiento de 30 días usan tiempo real y no se congelan.
