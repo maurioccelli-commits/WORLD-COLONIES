@@ -14,10 +14,11 @@ async function main() {
   if ((await manager.owner()).toLowerCase() !== operator.address.toLowerCase()) {
     throw new Error("The signer must own SeasonManager to run the season-close procedure.");
   }
-  if (await manager.isGamePaused()) throw new Error("Resume the game before finalizing a season.");
   const season = await manager.seasons(seasonId);
   if (season.token === ethers.ZeroAddress) throw new Error("Unknown season.");
-  if (await manager.gameTimestamp() < season.endTime) throw new Error("The season has not reached its end.");
+  if (await manager.gameTimestamp() < season.endTime) {
+    throw new Error("The season has not reached its virtual end. A pause before season end freezes the calendar; resume the game before finalizing.");
+  }
 
   const modules = await manager.closureModules(seasonId);
   const productionAddress = modules.productionEngine;
