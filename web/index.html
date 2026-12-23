@@ -578,15 +578,17 @@ function drawGlobe(){
   const isSelected=p.id===globeState.selected,occupied=p.id<=globeState.totalMinted;
   let color=occupied?"#f5c76c":"#58dfd0";
   if(occupied&&wallet&&ownedIds.includes(p.id))color="#ff827d";
-  const size=(2.15+Math.max(0,p.depth)*.48)*scale*(isSelected?1.65:1);
-  // Rectangular parcels: transparent interiors, visible colored borders only.
-  ctx.globalAlpha=.5+p.depth*.42;
-  ctx.strokeStyle=occupied?(color+"dd"):(color+"bb");
-  ctx.lineWidth=isSelected?1.9:Math.max(.65,.85*scale);
-  ctx.strokeRect(p.x-size*.78,p.y-size*.55,size*1.56,size*1.1);
+  // Larger rectangular lots overlap slightly so the surface reads as a continuous packed territory.
+  // Depth sorting lets nearer parcels visually stack over parcels behind them.
+  const size=(3.65+Math.max(0,p.depth)*.62)*scale*(isSelected?1.55:1);
+  const tileW=size*1.9,tileH=size*1.34;
+  ctx.globalAlpha=.58+p.depth*.38;
+  ctx.strokeStyle=occupied?(color+"ee"):(color+"dd");
+  ctx.lineWidth=isSelected?2.1:Math.max(.8,1.05*scale);
+  ctx.strokeRect(p.x-tileW/2,p.y-tileH/2,tileW,tileH);
   if(isSelected){
-   ctx.globalAlpha=1;ctx.strokeStyle="#ffffff";ctx.lineWidth=2.2;
-   ctx.strokeRect(p.x-size*1.08,p.y-size*.82,size*2.16,size*1.64);
+   ctx.globalAlpha=1;ctx.strokeStyle="#ffffff";ctx.lineWidth=2.6;
+   ctx.strokeRect(p.x-tileW*.62,p.y-tileH*.68,tileW*1.24,tileH*1.36);
   }
  }
  ctx.restore();ctx.globalAlpha=1;
