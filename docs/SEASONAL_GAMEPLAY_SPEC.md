@@ -92,7 +92,7 @@ La escala base y la distribución por avatares/parcelas quedan aprobadas. La imp
 
 ### Parámetros de combate aún pendientes
 
-- Verificar la implementación exacta de la distribución del saldo total entre avatares atacantes y entre parcelas defensoras, incluida la precisión y el redondeo. La escala base de 1 token = 1% está aprobada.
+- Integrar la distribución ya aprobada: saldo total dividido entre cantidad de avatares atacantes y entre parcelas defensoras, conservando precisión de 18 decimales y redondeando hacia abajo solo el botín final. Falta implementar y probar la fuente on-chain verificable del número de avatares por wallet.
 - No existe una fórmula de probabilidad de éxito para el resultado económico del robo: se aplica la comparación directa de fuerzas aprobada.
 - Si hay protección temporal después de un ataque y cómo se evita el ataque repetido sobre la misma acumulación.
 - Si una parcela sin producción acumulada puede ser atacada (la regla funcional prevista es que no hay botín si no tiene saldo robable).
