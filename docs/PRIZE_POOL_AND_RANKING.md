@@ -28,6 +28,8 @@ La tabla de 30 puestos se expresa en puntos básicos (BPS), sobre un total de 10
 
 Si el empate alcanza el puesto 30, todos los jugadores con esa misma puntuación se incluyen en el grupo, incluso si el número total de ganadores supera 30. El grupo comparte únicamente los porcentajes de las posiciones premiadas que ocupa. Los redondeos se hacen hacia abajo a la unidad mínima de WLD; cualquier residuo indivisible permanece contabilizado en el vault.
 
+**Consideración de escalabilidad pendiente antes de producción:** la implementación actual materializa todos los integrantes del empate del corte en una única finalización y PrizeVault procesa los grupos en esa misma transacción. Como no existe un máximo de wallets, un empate masivo podría superar el límite de gas de una transacción. Antes de desplegar se debe convertir esta fase en finalización/reparto paginado o en cálculo de premios reclamable por grupo, sin imponer un máximo arbitrario de jugadores.
+
 ## 1. Origen de los fondos
 
 Las parcelas se venden por WLD real en World Chain. Cada pago confirmado se contabiliza en el contrato de venta y se distribuye entre tres destinos separados:
