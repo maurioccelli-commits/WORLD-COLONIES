@@ -2,7 +2,11 @@
 
 ## 1. Temporadas y territorio
 
-- Cada temporada comienza con una preventa de 3 días. Luego dura 14 días productivos: 7 días iniciales sin ataques y 7 días finales con producción y combate. Las parcelas producen durante los 14 días completos.
+- Cada temporada comienza con una preventa de 3 días y luego tiene 15 días productivos divididos en tres fases iguales de 5 días:
+  - **Preparación:** producción activa, sin ataques y con reclamaciones habilitadas.
+  - **Conflicto:** producción, ataques y reclamaciones habilitados.
+  - **Guerra total:** producción y ataques habilitados; las reclamaciones quedan cerradas para todos.
+- Las compras abren con la preventa y cierran al comenzar la fase de conflicto. Una parcela comprada en preventa comienza a producir al inicio productivo; una comprada durante preparación produce desde la confirmación de compra, sin retroactividad.
 - Cada temporada tiene un máximo independiente de 18.000 parcelas.
 - Las parcelas se compran con WLD.
 - Cada parcela se acuña como NFT soulbound: queda vinculada permanentemente a la wallet compradora.
@@ -14,7 +18,7 @@
 - Cada temporada tiene su propio token ERC-20.
 - Las parcelas generan tokens mientras la temporada está activa.
 - La producción se calcula proporcionalmente por segundo. Las fracciones se conservan entre reclamos y mejoras; al cierre se liquida hasta el timestamp exacto de fin.
-- El propietario puede reclamar la producción de sus parcelas.
+- El propietario puede reclamar la producción de sus parcelas durante preparación y conflicto. Durante guerra total no se puede reclamar producción de ninguna parcela.
 - Una reclamación posterior al cierre solo puede liquidar lo producido hasta el instante exacto de cierre. No genera producción adicional y no modifica el ranking ya cerrado.
 
 ## 3. Tokens y ranking: regla fundamental de elegibilidad
