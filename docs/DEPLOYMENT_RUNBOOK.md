@@ -2,7 +2,7 @@
 
 ## Estado
 
-Este procedimiento despliega el núcleo estacional en **World Chain Sepolia (chain ID 4801)**. No despliega CombatEngine todavía: Witnet figura como proveedor de aleatoriedad verificable para World Chain, pero el contrato oficial, la tarifa y la ruta de pruebas aún deben verificarse. No activa automáticamente la venta. Mainnet está bloqueado en el script.
+Este procedimiento despliega el núcleo estacional en **World Chain Sepolia (chain ID 4801)**, incluido el combate determinista y AvatarShop. La venta de avatares queda deshabilitada salvo que se configuren `AVATAR_PRICE_WLD` y `AVATAR_REVENUE_RECIPIENT`. No activa automáticamente la venta de parcelas. Mainnet está bloqueado en el script.
 
 Ningún despliegue debe ejecutarse con WLD real hasta completar pruebas, parámetros económicos, aleatoriedad verificable, revisión independiente y auditoría.
 
@@ -56,7 +56,7 @@ El script:
 
 1. Rechaza cualquier red distinta de World Chain Sepolia.
 2. Despliega MockWLD si no se proporcionó un token de prueba.
-3. Crea SeasonManager y una primera temporada futura de 14 días productivos.
+3. Crea SeasonManager y una primera temporada futura de 15 días productivos.
 4. Despliega RankingEngine y lo conecta a la temporada.
 5. Despliega PrizeVault, fija ranking y calendario de premios.
 6. Despliega el ERC-721 soulbound y la venta primaria global.
@@ -91,11 +91,11 @@ La activación requiere llamar a `SeasonalLandSale.startSale()` desde la cuenta 
 
 ## Combate y aleatoriedad
 
-`MockRandomnessProvider` solo se utiliza en pruebas locales. No es seguro ni está autorizado para testnet pública o mainnet.
+`MockRandomnessProvider` y el adaptador Witnet son componentes heredados, no conectados al flujo activo de combate. El motor activo es determinista e inmediato.
 
-La matriz oficial de Witnet incluye World Chain para Verifiable Randomness. La rama incorpora `WitnetRandomnessProvider`, que solicita aleatoriedad a `IWitnetRandomness`, registra el bloque de solicitud y permite que cualquier cuenta entregue el resultado una vez disponible. La tarifa se estima dinámicamente y se paga desde el saldo prefondado del adaptador. La resolución típica documentada es 5–10 minutos. Antes de desplegar, confirmar con Witnet la dirección oficial en World Chain, su `witnet()`/SLA y si World Chain Sepolia está habilitada. Ver `docs/RANDOMNESS_RESEARCH.md`.
+El combate no usa proveedor de aleatoriedad ni callbacks. Cada avatar concede un ataque inmediato; la ventana de seis horas comienza con el primer ataque y los avatares no utilizados expiran al vencer.
 
-CombatEngine no debe desplegarse ni habilitarse hasta verificar la instancia oficial Witnet, ejecutar solicitudes reales de prueba, medir latencia/fees y revisar el adaptador. No usar `block.timestamp`, `blockhash` ni `prevrandao` como sustituto.
+Antes de habilitar operaciones con WLD real, revisar la integración determinista, la economía y el contrato de avatares; no desplegar en mainnet sin auditoría.
 
 ## Crear y configurar temporadas siguientes
 
@@ -120,7 +120,7 @@ npm run create:season
 
 El script exige que la wallet firmante sea owner de SeasonManager y PrizeVault. Crea el nuevo SeasonToken mediante SeasonManager, despliega RankingEngine, ProductionEngine y ForceAllocationEngine, configura permisos de producción/quema/locks y registra el calendario de premios en PrizeVault. La producción base queda fijada en 1 token/hora. Programa el inicio para evitar solapamientos productivos y preservar las 72 horas de preventa.
 
-No despliega CombatEngine hasta verificar el contrato Witnet y completar las pruebas de aleatoriedad en la red objetivo. Después de la ejecución, agregar las direcciones nuevas bajo `seasonContracts[seasonId]` en `web/config.js`. Las direcciones globales del manager, venta, NFT y PrizeVault permanecen iguales.
+Despliega CombatEngine y AvatarShop, pero deja las ventas de avatares deshabilitadas si no se configuraron precio y destinatario. Después de la ejecución, agregar las direcciones nuevas bajo `seasonContracts[seasonId]` en `web/config.js`. Las direcciones globales del manager, venta, NFT y PrizeVault permanecen iguales.
 
 ## Hosting del cliente web
 
