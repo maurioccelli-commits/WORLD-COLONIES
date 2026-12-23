@@ -47,7 +47,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Conectar SeasonalLandSale con PrizeVault para registrar el 70% de cada compra en la temporada configurada.
 - [ ] Definir financiación de premios de temporadas posteriores y aprobar calendario definitivo de premios/desempates.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
-- [ ] Aprobar fórmula, probabilidad, porcentaje de robo, timeout y alineación UTC de ventanas de combate; tasa de producción, desempate del ranking y parámetros de premios.
+- [x] Aprobar fórmula de cálculo del botín y comparación directa de fuerza de ataque/defensa (documentada en SEASONAL_GAMEPLAY_SPEC.md).\n- [ ] Cerrar fórmula de generación de fuerza ofensiva/defensiva, timeout y alineación UTC de ventanas; tasa de producción, desempate del ranking y parámetros de premios.
 - [x] Verificar la suite unitaria inicial en CI.
 - [ ] Añadir fuzzing, invariantes, estrés con 18.000 wallets y medición de gas.
 
@@ -104,7 +104,7 @@ La tasa usada por las pruebas es únicamente un valor técnico de fixture; no es
 - [x] Añadir pruebas unitarias de flujo exitoso, fallido, límites, locks y cierre.
 - [x] Ejecutar y verificar la suite en GitHub Actions (suite completa verde).
 - [ ] Confirmar proveedor criptográfico real y desplegado en World Chain.
-- [ ] Aprobar fórmula y parámetros económicos antes de desplegar.
+- [x] Documentar la fórmula aprobada de botín: máximo 50% de la producción disponible, proporcional a la diferencia entre ataque y defensa; sin robo si ataque <= defensa.\n- [ ] Implementar y probar esta fórmula en CombatEngine, incluyendo precisión decimal, redondeo hacia abajo a unidad mínima, un ataque por atacante/objetivo/período y protección frente a concurrencia.
 
 **Bloqueo de producción:** los listados oficiales de Chainlink VRF v2.5, Supra dVRF y Pyth Entropy consultados el 22-12-2026 no incluyen World Chain. La disponibilidad de LINK o el soporte EVM genérico no equivalen a un coordinador/verificador VRF desplegado en la red. El mock de pruebas no puede usarse en ninguna red pública. El combate permanece no habilitable hasta resolver este punto.
 
@@ -202,3 +202,14 @@ No se ha creado ningún recurso en Render ni se ha desplegado el frontend.
 
 **Alternativa en investigación para aleatoriedad:** Chainlink publica soporte CCIP para World Chain y World Chain Sepolia. Está confirmada la ruta saliente World Chain Sepolia → Ethereum Sepolia; falta confirmar la ruta inversa y probar el round-trip para solicitar VRF en Ethereum y devolver el resultado a World Chain. No se habilita combate hasta verificar ambas rutas, costes, latencia y autenticidad de mensajes.
 \n\n## Selección libre de parcela\n- [x] El comprador elige cualquier ID libre entre 1 y 18.000.\n- [x] El NFT permite acuñación de IDs fuera de orden y evita duplicados.\n- [x] La venta recibe el ID elegido y mantiene el reparto de pago 70/20/10.\n- [x] El cliente indexa eventos de acuñación para representar ocupación real aunque existan huecos en los IDs.\n- [ ] Ejecutar CI completo y desplegar una nueva versión de contratos en Sepolia antes de usar esta función con una wallet real.\n
+
+## Regla aprobada de botín — documentación completada
+
+- [x] Fórmula: `R = P × 0.50 × ((F_A − F_D) / F_A)`, solo si `F_A > F_D`; en caso contrario `R = 0`.
+- [x] Base de cálculo: producción acumulada disponible en la parcela en el instante del ataque.
+- [x] Máximo: 50%; una ventaja mínima puede generar un botín mínimo.
+- [x] Precisión: no redondear fuerzas antes de comparar; redondear hacia abajo solo el resultado final a la unidad mínima del token.
+- [x] Sin límite global acumulado por parcela; cada atacante puede atacar cada objetivo una vez por período, además del límite general de intentos.
+- [ ] Actualizar CombatEngine y añadir pruebas de frontera, precisión, concurrencia, doble ataque y conservación exacta de elegibilidad.
+
+La regla funcional está documentada en `docs/SEASONAL_GAMEPLAY_SPEC.md`, `docs/PLAYER_RULES.md`, `docs/GAME_DESIGN.md`, `docs/TECHNICAL_ARCHITECTURE.md` y `docs/ONCHAIN_CONTRACT_DESIGN.md`. Documentarla no significa que el contrato ya esté actualizado ni desplegado.
