@@ -119,7 +119,7 @@ La dependencia de VRF que aparece en documentación histórica correspondía a u
 - [x] Añadir pruebas de actualización, transferencias entrantes/salientes y finalización.
 - [x] Ejecutar y verificar pruebas en GitHub Actions (suite completa verde).
 - [ ] Fuzzing del heap, estrés con más de 18.000 wallets y medición de gas.
-- [ ] Implementar la regla de empates ya acordada y validar la distribución proporcional de los 30 puestos.
+- [x] Implementar la regla de empates y la tabla aprobada de 30 puestos; pendiente validar en CI y pruebas adicionales.
 - [x] Integrar RankingEngine con PrizeVault.
 - [ ] Ejecutar fuzzing ampliado del heap, estrés con más de 18.000 wallets y medición de gas.
 
@@ -138,7 +138,7 @@ El orden por dirección ascendente solo es un orden técnico estable del heap; n
 - [x] Conectar venta primaria y registro automático del 70% de cada compra.
 - [x] Añadir pruebas iniciales de reparto, depósitos, finalización, reclamo único y fondos no asignados.
 - [x] Ejecutar y verificar suite en CI (suite completa verde).
-- [ ] Transcribir la tabla proporcional aprobada para 30 puestos y aplicar la regla de empates acordada; verificar además la política ya definida para premios vacantes/no reclamados.
+- [x] Transcribir la tabla proporcional aprobada para 30 puestos y aplicar la regla de empates acordada. La política de premios vacantes/no reclamados continúa pendiente de verificación antes de producción.
 - [x] Enrutar automáticamente cada 70% de venta a la temporada actual o a la próxima programada mediante búsqueda binaria en SeasonManager.
 - [ ] Configurar RankingEngine y calendario de premios de cada temporada antes de que reciba ventas.
 - [ ] Definir la financiación de premios para temporadas posteriores al agotamiento de las 18.000 parcelas, cuando ya no haya ventas primarias que alimenten el 70%.
@@ -318,7 +318,7 @@ Este apartado refleja el estado vigente del código y sustituye las listas hist�
 - RankingEngine admite hasta 30 posiciones y mantiene heap máximo indexado con actualizaciones O(log N).
 - PrizeVault admite calendarios de hasta 30 posiciones y ahora verifica que el RankingEngine pertenezca al mismo SeasonManager y tenga el mismo cierre de temporada.
 - Los scripts de despliegue exigen exactamente 30 porcentajes en `PRIZE_SCHEDULE_BPS`; no existe una tabla predeterminada de 20 puestos.
-- La regla económica de empates y la tabla proporcional de 30 puestos están acordadas funcionalmente, pero la distribución efectiva de premios por empate aún debe codificarse en PrizeVault. La dirección de wallet solo es un orden técnico del heap.
+- La tabla aprobada de 30 puestos está codificada en los scripts de despliegue: 2.000, 1.500, 1.000, 800, 700, 600, 500, 400, 300, 200, diez posiciones de 150 y diez de 50 BPS (total 10.000). Los empates agrupan los premios de las posiciones ocupadas y los dividen por igual. RankingEngine incluye a todos los empatados en el corte del puesto 30; PrizeVault reparte el pozo por grupos de puntuación. La dirección de wallet solo ordena visualmente dentro del empate.
 - Fuzz/estrés local Hardhat: 18.050 participantes sintéticos, 1.805 transacciones batch de 10 actualizaciones, heap completo verificado y finalización de 30 posiciones. Gas acumulado de inserción: 3.287.415.345; finalización: 4.406.061; tiempo local medido en la última ejecución: 23,48 s. No equivale a una garantía de gas ni rendimiento en World Chain.
 - Estimaciones de gas local Hardhat: acuñación de parcela 95.901; claim de producción para 1 parcela 197.519; 10 parcelas 481.473; 50 parcelas 1.743.417.
 - Invariantes añadidas para conservación de suministro y elegibilidad, consumo elegible en transferencias ordinarias, bloqueo/desbloqueo y movimientos de combate sin mint.
