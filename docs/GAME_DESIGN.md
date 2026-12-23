@@ -56,3 +56,4 @@ Hay una primera implementación modular del núcleo estacional: NFT soulbound, v
 El código recuperado inicialmente contenía una economía distinta basada en edificios, recursos y CLY común. Se conserva como material técnico reutilizable, no como implementación de las reglas estacionales.
 
 No iniciar un despliegue de mainnet ni aceptar WLD real hasta que se aprueben los parámetros pendientes, se cierre la fuente de aleatoriedad, se complete la suite y la revisión independiente.
+\n\n### Selección de parcelas\nCada jugador puede comprar cualquier parcela libre del mapa, eligiendo su número entre 1 y 18.000. Una parcela ocupada no puede volver a comprarse. El orden de compra no está ligado al número de parcela.\n
