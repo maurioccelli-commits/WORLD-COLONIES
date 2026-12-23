@@ -322,17 +322,23 @@ async function requestDevnetFaucet(){
  finally{const button=$("faucetBtn");if(button)button.disabled=false;}
 }
 async function connectWallet(){
+ let connectStage="provider_detection";
  try{
   if(!window.ethereum)throw Error("Abrí WORLD COLONIES desde una billetera compatible con World Chain.");
+  connectStage="provider_initialization";
   provider=new ethers.BrowserProvider(window.ethereum);
+  connectStage="account_request";
   await provider.send("eth_requestAccounts",[]);
+  connectStage="network_detection";
   let net=await provider.getNetwork();
   const target=Number(cfg.chainId||4801);
   if(Number(net.chainId)!==target){
+   connectStage="network_switch";
    try{
     await provider.send("wallet_switchEthereumChain",[{chainId:"0x"+target.toString(16)}]);
    }catch(switchError){
     if(switchError.code!==4902)throw switchError;
+    connectStage="network_add";
     const isSepolia=target===4801;
     await provider.send("wallet_addEthereumChain",[{
      chainId:"0x"+target.toString(16),
@@ -340,12 +346,16 @@ async function connectWallet(){
      nativeCurrency:{name:"Ether",symbol:"ETH",decimals:18},
      rpcUrls:[cfg.rpcUrl||(isSepolia?"https://worldchain-sepolia.g.alchemy.com/public":"https://worldchain-mainnet.g.alchemy.com/public")]
     }]);
+    connectStage="network_switch_retry";
     await provider.send("wallet_switchEthereumChain",[{chainId:"0x"+target.toString(16)}]);
    }
+   connectStage="provider_refresh";
    provider=new ethers.BrowserProvider(window.ethereum);
+   connectStage="network_verification";
    net=await provider.getNetwork();
   }
   if(Number(net.chainId)!==target)throw Error("La billetera no está conectada a la red configurada.");
+  connectStage="signer_access";
   signer=await provider.getSigner();wallet=await signer.getAddress();
   setText("walletState",short(wallet));$("connectBtn").textContent="Conectada";
   $("networkPill").textContent=(target>=40000&&target<60000)?`WORLD COLONIES Devnet ${target} · pruebas`:(target===4801?"World Chain Sepolia · testnet":"World Chain · mainnet");
@@ -369,7 +379,12 @@ async function connectWallet(){
   clearInterval(refreshTimer);refreshTimer=setInterval(()=>refreshAll().catch(()=>{}),45000);
   clearInterval(liveRefreshTimer);liveRefreshTimer=setInterval(()=>refreshLiveViews().catch(()=>{}),15000);
   await initPublicLive(seasonId);
- }catch(e){const msg=e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e);log("Conexión: "+msg);notice("saleNotice",msg||"No se pudo conectar.");}
+ }catch(e){
+  const details={stage:connectStage,message:e?.message||String(e),shortMessage:e?.shortMessage,code:e?.code,info:e?.info?.error?.message,providerError:e?.error?.message,data:e?.data};
+  const msg=e?.shortMessage||e?.info?.error?.message||e?.error?.message||e?.message||String(e);
+  log("Conexión: "+msg+" · etapa="+connectStage+" · detalle="+JSON.stringify(details));
+  notice("saleNotice",msg||"No se pudo conectar.");
+ }
 }
 
 async function loadOwnedLands(){
