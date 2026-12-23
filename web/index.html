@@ -107,11 +107,13 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
           <div class="targetStat"><small>Propietario</small><strong id="targetOwner">—</strong></div>
           <div class="targetStat"><small>Parcelas del dueño</small><strong id="targetOwnerLands">—</strong></div>
           <div class="targetStat"><small>Estado</small><strong id="targetLandState">—</strong></div>
+          <div class="targetStat"><small>Defensa de parcela</small><strong id="targetDefense">—</strong></div>
+          <div class="targetStat"><small>Tokens acumulados</small><strong id="targetAccumulated">—</strong></div>
           <div class="targetStat"><small>Adquirida</small><strong id="targetMintedAt">—</strong></div>
         </div>
         <div class="notice" id="targetNotice">Seleccioná una parcela ocupada para consultar sus estadísticas.</div>
         <button id="targetAttackBtn" disabled onclick="attackSelectedLand()">⚔️ Atacar esta parcela</button>
-        <div class="small muted">El ataque se inicia desde la ficha del territorio. La defensa se calcula con las mismas reglas que el ataque.</div>
+        <div class="small muted">La defensa mostrada es el poder elegible del propietario dividido entre sus parcelas, según el contrato desplegado. Los tokens acumulados son la producción pendiente de esta parcela.</div>
       </aside>
     </div>
   </section>
@@ -512,17 +514,25 @@ function hitGlobe(x,y){
 function setGlobeZoom(z){globeState.zoom=Math.max(1,Math.min(7,z));drawGlobe()}
 async function selectGlobeLand(id){
  globeState.selected=id;drawGlobe();
- setText("targetTitle","Parcela #"+id);setText("targetSubtitle","Consultando datos de la blockchain…");setText("targetOwner","Cargando…");setText("targetOwnerLands","—");setText("targetLandState","—");setText("targetMintedAt","—");setText("targetStatus","Consultando");
+ setText("targetTitle","Parcela #"+id);setText("targetSubtitle","Consultando datos de la blockchain…");setText("targetOwner","Cargando…");setText("targetOwnerLands","—");setText("targetLandState","—");setText("targetDefense","—");setText("targetAccumulated","—");setText("targetMintedAt","—");setText("targetStatus","Consultando");
  notice("targetNotice","Leyendo propietario y estadísticas on-chain…");
  $("targetAttackBtn").disabled=true;
- if(!land||!provider){setText("targetSubtitle","Vista previa visual · conectá tu billetera para consultar datos reales.");setText("targetOwner","No conectado");setText("targetLandState",id<=globeState.totalMinted?"Ocupada":"Disponible");setText("targetStatus","Vista previa");notice("targetNotice","La selección visual funciona sin conexión. Las estadísticas reales requieren conectar la wallet.");return}
+ if(!land||!provider){setText("targetSubtitle","Vista previa visual · conectá tu billetera para consultar datos reales.");setText("targetOwner","No conectado");setText("targetLandState",id<=globeState.totalMinted?"Ocupada":"Disponible");setText("targetDefense","Conectá wallet");setText("targetAccumulated","Conectá wallet");setText("targetStatus","Vista previa");notice("targetNotice","La selección visual funciona sin conexión. Las estadísticas reales requieren conectar la wallet.");return}
  try{
-  if(id>globeState.totalMinted){setText("targetSubtitle","Esta parcela todavía no fue acuñada.");setText("targetOwner","—");setText("targetLandState","Disponible");setText("targetMintedAt","—");setText("targetStatus","Disponible");notice("targetNotice","Este territorio aún está libre y no puede ser atacado.");return}
+  if(id>globeState.totalMinted){setText("targetSubtitle","Esta parcela todavía no fue acuñada.");setText("targetOwner","—");setText("targetLandState","Disponible");setText("targetDefense","—");setText("targetAccumulated","0 "+tokenSymbol);setText("targetMintedAt","—");setText("targetStatus","Disponible");notice("targetNotice","Este territorio aún está libre y no puede ser atacado.");return}
   const owner=await land.ownerOf(id);
-  const [count,minted]=await Promise.all([land.landCountOf(owner),land.mintedAt(id)]);
+  const [count,minted,eligible,pending]=await Promise.all([
+   land.landCountOf(owner),land.mintedAt(id),token.eligibleBalanceOf(owner),
+   production?production.pendingProduction(id):[0n,0n]
+  ]);
   const mine=owner.toLowerCase()===wallet.toLowerCase();
+  const accumulated=pending[1]??pending.amount??0n;
+  const defensePerParcel=BigInt(count)>0n?eligible/BigInt(count):0n;
   setText("targetSubtitle",mine?"Esta parcela pertenece a tu colonia.":"Territorio ocupado · datos verificados en World Chain.");
-  setText("targetOwner",short(owner));setText("targetOwnerLands",String(count));setText("targetLandState",mine?"Tu parcela":"Ocupada");setText("targetMintedAt",new Date(Number(minted)*1000).toLocaleDateString("es-AR"));setText("targetStatus",mine?"Propia":"Ocupada");
+  setText("targetOwner",short(owner));setText("targetOwnerLands",String(count));setText("targetLandState",mine?"Tu parcela":"Ocupada");
+  setText("targetDefense",fmt(defensePerParcel,tokenDecimals)+" "+tokenSymbol);
+  setText("targetAccumulated",fmt(accumulated,tokenDecimals)+" "+tokenSymbol);
+  setText("targetMintedAt",new Date(Number(minted)*1000).toLocaleDateString("es-AR"));setText("targetStatus",mine?"Propia":"Ocupada");
   notice("targetNotice",mine?"No podés atacar una parcela de tu propia colonia.":combat?"Territorio seleccionado. Podés iniciar el ataque desde aquí.":"Estadísticas disponibles. El combate todavía no está configurado.",mine?"warn":combat?"good":"warn");
   $("targetAttackBtn").disabled=mine||!combat||Number(await manager.seasonState(seasonId))!==2||Number(await combat.attacksUsedInWindow(wallet))>=5;
  }catch(e){setText("targetOwner","No disponible");setText("targetLandState","Error de lectura");setText("targetSubtitle",e.shortMessage||e.message);setText("targetStatus","Error");notice("targetNotice","No se pudieron leer las estadísticas de esta parcela.");}
