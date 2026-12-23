@@ -244,23 +244,23 @@ contract SeasonToken is ERC20 {
         }
     }
 
-    function _increaseEligible(address account, uint256 amount, bool allowPostCloseRankingUpdate) internal {
+    function _increaseEligible(address account, uint256 amount) internal {
         uint256 nextBalance = eligibleBalanceOf[account] + amount;
         if (nextBalance > type(uint192).max) revert InvalidAmount();
-        _writeEligible(account, nextBalance, allowPostCloseRankingUpdate);
+        _writeEligible(account, nextBalance);
     }
 
     function _decreaseEligible(address account, uint256 amount) internal {
-        _writeEligible(account, eligibleBalanceOf[account] - amount, false);
+        _writeEligible(account, eligibleBalanceOf[account] - amount);
     }
 
-    function _writeEligible(address account, uint256 nextBalance, bool allowPostCloseRankingUpdate) internal {
+    function _writeEligible(address account, uint256 nextBalance) internal {
         eligibleBalanceOf[account] = nextBalance;
         if (rankingEngine != address(0)) {
             (,, uint64 seasonEnd) = ISeasonClock(seasonManager).seasons(seasonId);
             uint64 nowGame = ISeasonClock(seasonManager).gameTimestamp();
             // Post-close ordinary transfers must not rewrite the season's ranking snapshot.
-            if (nowGame < seasonEnd || allowPostCloseRankingUpdate) {
+            if (nowGame < seasonEnd) {
                 IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
             }
         }
