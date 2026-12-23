@@ -16,7 +16,7 @@ interface ISeasonClock {
 }
 
 /// @notice Tradable season ERC-20 with a separate, non-transferable eligibility ledger.
-/// @dev Ordinary outgoing transfers consume the sender's eligible balance first.
+/// @dev Transfers and definitive costs consume non-eligible balance first; force locks are ranking-neutral.
 contract SeasonToken is ERC20 {
     uint256 public immutable seasonId;
     address public immutable seasonManager;
