@@ -268,3 +268,5 @@ La dependencia está implementada: `CombatAvatarNFT.avatarCountOf(wallet)` es la
 - [x] CI de Contracts y World Colonies contracts aprobadas en commit `fb74d2a7`; suite de 56 pruebas aprobada.
 - [ ] Añadir fuzzing/invariantes y pruebas de estrés/concurrencia; revisar gas para 18.000 parcelas.
 - [ ] Auditoría independiente y despliegue en World Chain Sepolia; no desplegar en mainnet todavía.
+- [x] Actualizar `contracts/scripts/deploy.js` para desplegar `CombatAvatarNFT`, `CombatAvatarSale` y el `CombatEngine` determinista en World Chain Sepolia; ambas ventas permanecen sin iniciar y Mainnet sigue bloqueada.
+
