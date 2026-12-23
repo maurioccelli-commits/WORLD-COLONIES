@@ -223,14 +223,14 @@ const zero="0x0000000000000000000000000000000000000000";
 const $=id=>document.getElementById(id);
 const MANAGER_ABI=["function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)","function seasonState(uint256) view returns(uint8)","function nextSeasonForSale() view returns(uint256)"];
 const LAND_ABI=["function MAX_LANDS() view returns(uint256)","function totalMinted() view returns(uint256)","function ownerOf(uint256) view returns(address)","function mintedAt(uint256) view returns(uint64)","function landCountOf(address) view returns(uint256)","event LandMinted(uint256 indexed landId,address indexed owner,uint64 mintedTimestamp)"];
-const SALE_ABI=["function wld() view returns(address)","function landPrice() view returns(uint256)","function saleStarted() view returns(bool)","function paused() view returns(bool)","function buyLand()"];
+const SALE_ABI=["function wld() view returns(address)","function landPrice() view returns(uint256)","function saleStarted() view returns(bool)","function paused() view returns(bool)","function buyLand(uint256 landId) returns(uint256)"];
 const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
 const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function claimProduction(uint256[])"];
 const COMBAT_ABI=["function attack(uint256) returns(uint256)","function attacksUsedInWindow(address) view returns(uint8)","function currentAttackWindow(address) view returns(uint256)","event AttackRequested(uint256 indexed attackId,uint256 indexed requestId,address indexed attacker,address defender,uint256 landId,uint256 escrowedAmount,uint16 successChanceBps)","event AttackResolved(uint256 indexed attackId,bool success,uint256 randomValue,uint256 stolenAmount,uint256 returnedAmount)"];
 const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer,saleAvailable=false;
+let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="SEASON",refreshTimer,saleAvailable=false;
 
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
@@ -350,7 +350,10 @@ async function loadOwnedLands(){
  for(let from=deploymentBlock;from<=latest;from+=chunk){
   const to=Math.min(latest,from+chunk-1);
   const logs=await land.queryFilter(filter,from,to);
-  for(const entry of logs)ids.push(Number(entry.args.landId));
+  for(const entry of logs){
+   const id=Number(entry.args.landId);globeOccupiedIds.add(id);
+   if(entry.args.owner.toLowerCase()===wallet.toLowerCase())ids.push(id);
+  }
  }
  return [...new Set(ids)].sort((a,b)=>a-b);
 }
@@ -378,6 +381,7 @@ async function refreshAll(){
   else if(isPaused)notice("saleNotice","La venta está pausada temporalmente.");
   else notice("saleNotice","Venta activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
   ownedIds=await loadOwnedLands();
+  drawGlobe();updateTargetBuyButton();
   await renderLands();
   await refreshCombat();
   await refreshRanking();
@@ -404,30 +408,27 @@ async function renderLands(){
  host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo procesa todas en lotes de hasta 50.</div>':"");
 }
 
-async function buyLand(){
+async function buyLand(landId){
  try{
   const price=await sale.landPrice();const allowance=await wld.allowance(wallet,addr("landSale"));
   if(allowance<price){log("Aprobando WLD para la compra…");await(await wld.approve(addr("landSale"),price)).wait()}
-  log("Comprando la próxima parcela…");await(await sale.buyLand()).wait();log("Compra confirmada. NFT soulbound acuñado.");await refreshAll();
+  if(!Number.isInteger(Number(landId))||Number(landId)<1||Number(landId)>globeState.maxLands)throw Error("Seleccioná una parcela válida del globo.");\n  log("Comprando la parcela #"+landId+"…");await(await sale.buyLand(Number(landId))).wait();log("Compra confirmada. NFT soulbound acuñado.");await refreshAll();
  }catch(e){log(e.shortMessage||e.message||"Compra cancelada.");}
 }
 
 function updateTargetBuyButton(){
  const btn=$("targetBuyBtn");if(!btn)return;
  const id=Number(globeState.selected||0);
- const available=!!id&&id>globeState.totalMinted;
- const nextSequential=available&&id===globeState.totalMinted+1;
- btn.disabled=!wallet||!sale||!saleAvailable||!nextSequential;
- btn.title=available&&!nextSequential?"La venta actual acuña parcelas en orden secuencial.":"";
+ const available=!!id&&id<=globeState.maxLands&&!globeOccupiedIds.has(id);
+ btn.disabled=!wallet||!sale||!saleAvailable||!available;
+ btn.title=available?"Comprar la parcela #"+id:"Esta parcela ya está ocupada o no es válida.";
 }
 
 async function buySelectedLand(){
  const id=Number(globeState.selected||0);
  if(!id)return;
  if(id<=globeState.totalMinted){notice("targetNotice","Esta parcela ya está ocupada y no se puede comprar.");updateTargetBuyButton();return;}
- if(id!==globeState.totalMinted+1){notice("targetNotice","La venta actual acuña parcelas en orden secuencial. Por ahora solo se puede comprar la parcela libre #"+(globeState.totalMinted+1)+".");return;}
- if(!saleAvailable){notice("targetNotice","La venta no está disponible en este momento.");return;}
- await buyLand();
+ if(id<1||id>globeState.maxLands){notice("targetNotice","Número de parcela inválido.");return;}\n if(globeOccupiedIds.has(id)){notice("targetNotice","Esta parcela ya está ocupada.");updateTargetBuyButton();return;}\n if(!saleAvailable){notice("targetNotice","La venta no está disponible en este momento.");return;}\n await buyLand(id);
 }
 
 async function claimAllProduction(){
@@ -618,7 +619,7 @@ function drawGlobe(){
   // On-chain status when connected; illustrative samples only in disconnected preview.
   const previewOwned=!wallet&&(p.id===118||p.id===119||p.id===168||p.id===169);
   const previewOccupied=!wallet&&((p.id>=118&&p.id<=125)||(p.id>=168&&p.id<=175)||(p.id>=318&&p.id<=323));
-  const occupied=wallet?p.id<=globeState.totalMinted:previewOccupied;
+  const occupied=wallet?globeOccupiedIds.has(p.id):previewOccupied;
   const own=wallet?occupied&&ownedIds.includes(p.id):previewOwned;
   let color=own?"#ff2424":occupied?"#ffb000":"#dcecff";
   const v=faceVertices[p.face],i=p.row*(across+1)+p.col;
@@ -674,13 +675,11 @@ async function selectGlobeLand(id){
   return;
  }
  try{
-  if(id>globeState.totalMinted){
-   setText("targetLandState","Disponible");setText("targetStatus","Disponible");updateTargetBuyButton();
-   setText("targetAccumulated","0 "+tokenSymbol);
-   notice("targetNotice","Esta parcela está disponible y no puede ser atacada.");
-   return;
+   const owner=await land.ownerOf(id).catch(()=>null);
+  if(!owner){
+   setText("targetLandState","Disponible");setText("targetStatus","Disponible");setText("targetAccumulated","0 "+tokenSymbol);
+   updateTargetBuyButton();notice("targetNotice","Esta parcela está disponible para comprar y no puede ser atacada.");return;
   }
-  const owner=await land.ownerOf(id);
   const mine=owner.toLowerCase()===wallet.toLowerCase();
   const pending=production?await production.pendingProduction(id):[0n,0n];
   const accumulated=pending[1]??pending.amount??0n;
