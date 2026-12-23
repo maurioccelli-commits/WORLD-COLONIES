@@ -59,6 +59,13 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
     </section>
   </div>
   <section class="panel" style="margin-top:12px">
+    <div class="row"><h3>🎖️ Objetivos de temporada</h3><span class="small muted">Recompensas por logros</span></div>
+    <p class="small muted">Reclamá cada objetivo una sola vez durante la temporada. El objetivo 6 entrega una parcela especial de nivel 2.</p>
+    <label class="small muted" for="objectiveSpecialization">Especialidad de la parcela especial</label>
+    <select id="objectiveSpecialization" class="field"><option value="0">Básica</option><option value="1">Minera</option><option value="2">Defensiva</option></select>
+    <div id="objectivesList" class="lands" style="margin-top:10px"><div class="empty">Conectá tu wallet para consultar tus objetivos.</div></div>
+  </section>
+  <section class="panel" style="margin-top:12px">
     <div class="row"><h3>📡 Actividad on-chain</h3><span class="small muted" id="blockStatus">Sin conexión</span></div>
     <div id="activity" class="log">Esperando conexión con World Chain…</div>
   </section>
