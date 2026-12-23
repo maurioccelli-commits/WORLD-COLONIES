@@ -159,6 +159,7 @@ describe("ProductionEngine — five land levels", function () {
 
   it("enforces one-hour player claim intervals and does not reset them on combat settlement", async function () {
     const { playerA, outsider, engine, manager, start } = await fixture();
+    await engine.setCombatEngine(outsider.address);
     await moveTo(start + 30 * 60);
     await expect(engine.connect(playerA).claimProduction([1]))
       .to.be.revertedWithCustomError(engine, "ClaimTooSoon");
@@ -168,7 +169,8 @@ describe("ProductionEngine — five land levels", function () {
     const lastClaim = await engine.lastPlayerClaimAt(1);
 
     await moveTo(Number(lastClaim) + 30 * 60);
-    await engine.connect(outsider).settleForCombat(1);
+    const pendingBeforeLoot = (await engine.pendingProduction(1))[1];
+    await engine.connect(outsider).recordCombatLoot(1, outsider.address, pendingBeforeLoot / 2n);
     expect(await engine.lastPlayerClaimAt(1)).to.equal(lastClaim);
     await expect(engine.connect(playerA).claimProduction([1]))
       .to.be.revertedWithCustomError(engine, "ClaimTooSoon");
