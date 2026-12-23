@@ -10,8 +10,9 @@ Reglas ya acordadas:
 - Token ERC-20 independiente para cada temporada.
 - Producción fija por parcela y retiro por acumulación horaria.
 - Ataques a parcelas rivales para robar tokens acumulados.
-- Fuerza de ataque basada en el saldo total de tokens del atacante (tokens comprados y obtenidos jugando).
-- Defensa basada en el saldo total de tokens del defensor (tokens comprados y obtenidos jugando), distribuida automáticamente entre sus parcelas.
+- Todos los tokens del saldo total, sin importar su procedencia, aportan fuerza de ataque y defensa; el saldo elegible solo determina ranking y premios.
+- Escala base aprobada: 1 token asignado = 1 punto porcentual (1%). La fuerza atacante se distribuye entre avatares y la defensa entre parcelas del defensor; 100 tokens = 100% únicamente con 1 avatar atacante o 1 parcela defensora.
+- El atacante puede participar con avatar sin poseer parcelas.
 - Cinco ataques por jugador cada seis horas; los fallidos consumen intento y los intentos no se acumulan.
 - Instantánea on-chain en el segundo exacto de cierre.
 - El ranking cuenta únicamente tokens obtenidos jugando y conservados en la wallet; compras en Uniswap no cuentan, transferencias ordinarias no transmiten elegibilidad y vender tokens ganados consume primero el saldo elegible.
@@ -47,7 +48,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Conectar SeasonalLandSale con PrizeVault para registrar el 70% de cada compra en la temporada configurada.
 - [ ] Definir financiación de premios de temporadas posteriores y aprobar calendario definitivo de premios/desempates.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
-- [x] Aprobar fórmula de cálculo del botín y comparación directa de fuerza de ataque/defensa (documentada en SEASONAL_GAMEPLAY_SPEC.md).\n- [ ] Cerrar fórmula de generación de fuerza ofensiva/defensiva (basada en saldo total, incluidos tokens comprados), timeout y alineación UTC de ventanas; tasa de producción, desempate del ranking y parámetros de premios.
+- [x] Aprobar fórmula de cálculo del botín y comparación directa de fuerza de ataque/defensa (documentada en SEASONAL_GAMEPLAY_SPEC.md).\n- [ ] Implementar y probar la escala aprobada de fuerza: 1 token = 1%, distribuida entre avatares atacantes y parcelas defensoras; eliminar la normalización ofensiva por parcelas y permitir atacar sin poseer parcelas. Resolver precisión y redondeo; timeout y alineación UTC de ventanas; tasa de producción, desempate del ranking y parámetros de premios.
 - [x] Verificar la suite unitaria inicial en CI.
 - [ ] Añadir fuzzing, invariantes, estrés con 18.000 wallets y medición de gas.
 
@@ -225,4 +226,4 @@ La regla funcional está documentada en `docs/SEASONAL_GAMEPLAY_SPEC.md`, `docs/
 - [ ] Integrar CombatMath en CombatEngine una vez que las fuentes exactas de `F_A` y `F_D` estén cerradas y aprobadas.
 - [ ] Retirar del flujo activo la probabilidad aleatoria y el parámetro fijo `stealBps`; la aleatoriedad no debe decidir el resultado económico de esta regla.
 
-**Estado importante:** CombatMath es por ahora una biblioteca matemática aislada. No está conectada al flujo de ataque y no debe describirse como combate implementado. Las fórmulas históricas de fuerza normalizada por parcela y probabilidad aleatoria son propuestas/provisionales; no deben usarse como parámetros aprobados sin confirmación. La regla ya aprobada es que el saldo total, incluidos tokens comprados, cuenta para combate, mientras que solo el saldo elegible cuenta para ranking y premios. Las reglas de generación de fuerza ofensiva y defensiva siguen pendientes de cierre.
+**Estado importante:** CombatMath es por ahora una biblioteca matemática aislada. No está conectada al flujo de ataque y no debe describirse como combate implementado. La escala aprobada es 1 token asignado = 1 punto porcentual de fuerza, distribuida entre avatares atacantes y parcelas defensoras. Todos los tokens del saldo total cuentan para ataque y defensa, mientras que solo el saldo elegible cuenta para ranking y premios. El contrato todavía no refleja correctamente esta regla: actualmente normaliza también el ataque por parcelas y exige que el atacante posea una parcela. La integración y sus pruebas siguen pendientes; no desplegar como combate definitivo.
