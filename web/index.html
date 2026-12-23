@@ -555,7 +555,7 @@ async function pollAttackEvents(){
  if(!lastAttackBlock){
   const saved=Number(window.sessionStorage.getItem(key)||0);
   const start=Number(cfg.combatDeploymentBlock||cfg.deploymentBlock||0);
-  lastAttackBlock=saved||Math.max(start,latest-5000);
+  lastAttackBlock=saved||(start>0?start-1:Math.max(0,latest-5000));
  }
  const from=lastAttackBlock+1;
  if(from<=latest){
