@@ -454,7 +454,7 @@ async function claimObjectiveReward(id){
  }catch(e){log(e.shortMessage||e.message||"No se pudo reclamar el objetivo.");}
 }
 
-async async function refreshCombat(){
+async function refreshCombat(){
   const [lockedEligible,lockedNonEligible,balance,gameNow]=await Promise.all([token.lockedEligibleOf(wallet),token.lockedNonEligibleOf(wallet),token.balanceOf(wallet),manager.gameTimestamp()]);
   setText("freeEligible",fmt(balance-lockedEligible-lockedNonEligible,tokenDecimals));
   setText("defenseLands",String(ownedIds.length));
