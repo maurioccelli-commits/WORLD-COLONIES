@@ -154,6 +154,31 @@ describe("ForceAllocationEngine", function () {
     expect(await token.lockedEligibleOf(playerA.address)).to.equal(ethers.parseEther("1"));
   });
 
+  it("caps the attack reserve at 500 tokens", async function () {
+    const { playerA, allocation, start } = await fixture();
+    await moveTo(start + 3600);
+    await expect(allocation.connect(playerA).assignAttack(ethers.parseEther("500.000000000000000001")))
+      .to.be.revertedWithCustomError(allocation, "AttackReserveTooLarge");
+  });
+
+  it("keeps defensive top-ups inside the original six-hour lock and releases them together", async function () {
+    const { playerB, token, production, allocation, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(playerB).claimProduction([2]);
+    await allocation.connect(playerB).assignDefense(2, ethers.parseEther("1"));
+    const originalEnd = await allocation.defenseLockUntil(2);
+
+    await moveTo(start + 2 * 3600);
+    await production.connect(playerB).claimProduction([2]);
+    await allocation.connect(playerB).assignDefense(2, ethers.parseEther("1"));
+    expect(await allocation.defenseLockUntil(2)).to.equal(originalEnd);
+
+    await moveTo(Number(originalEnd));
+    await allocation.releaseExpiredDefense(2);
+    expect(await allocation.defenseAllocated(2)).to.equal(0);
+    expect(await token.lockedEligibleOf(playerB.address)).to.equal(0);
+  });
+
   it("does not let an unrelated wallet allocate another player's parcel defense", async function () {
     const { outsider, allocation, start } = await fixture();
     await moveTo(start + 3600);
