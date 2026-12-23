@@ -12,6 +12,8 @@ interface IForceLand {
 interface IForceSeasonManager {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
     function isCombatActive(uint256 seasonId) external view returns (bool);
+    function gameTimestamp() external view returns (uint64);
+    function isGamePaused() external view returns (bool);
     function seasons(uint256 seasonId)
         external
         view
@@ -60,6 +62,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     error AttackWindowActive();
     error DefenseWindowActive();
     error AttackReserveTooLarge();
+    error GamePaused();
 
     event AttackAllocationChanged(address indexed player, uint256 newAllocation);
     event DefenseAllocationChanged(address indexed player, uint256 indexed landId, uint256 newAllocation);
@@ -106,6 +109,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     }
 
     function withdrawAttack(uint256 amount) external nonReentrant {
+        if (seasonManager.isGamePaused()) revert GamePaused();
         _syncAttackWindow(msg.sender);
         if (attackWindowEndsAt[msg.sender] != 0 && block.timestamp < attackWindowEndsAt[msg.sender]) {
             revert AttackWindowActive();
@@ -129,12 +133,13 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         _syncDefense(landId);
         if (amount == 0) revert InvalidAmount();
         seasonToken.lockBalance(msg.sender, amount);
-        if (defenseLockUntil[landId] == 0) defenseLockUntil[landId] = uint64(block.timestamp + 6 hours);
+        if (defenseLockUntil[landId] == 0) defenseLockUntil[landId] = uint64(seasonManager.gameTimestamp() + 6 hours);
         defenseAllocated[landId] += amount;
         emit DefenseAllocationChanged(msg.sender, landId, defenseAllocated[landId]);
     }
 
     function withdrawDefense(uint256 landId, uint256 amount) external nonReentrant {
+        if (seasonManager.isGamePaused()) revert GamePaused();
         if (landNFT.ownerOf(landId) != msg.sender) revert OnlyLandOwner();
         if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
         if (landHasPendingAttack[landId]) revert PendingAttack();
@@ -165,10 +170,10 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         if (attackTokens == 0) revert InvalidAmount();
         _syncAttackWindow(attacker);
         if (attackWindowStartedAt[attacker] == 0) {
-            attackWindowStartedAt[attacker] = uint64(block.timestamp);
-            attackWindowEndsAt[attacker] = uint64(block.timestamp + 6 hours);
+            attackWindowStartedAt[attacker] = seasonManager.gameTimestamp();
+            attackWindowEndsAt[attacker] = uint64(seasonManager.gameTimestamp() + 6 hours);
         }
-        if (block.timestamp >= attackWindowEndsAt[attacker]) revert AttackWindowActive();
+        if (seasonManager.gameTimestamp() >= attackWindowEndsAt[attacker]) revert AttackWindowActive();
         _syncDefense(landId);
 
         defender = landNFT.ownerOf(landId);
@@ -205,13 +210,13 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     }
 
     function availableAttack(address player) external view returns (uint256) {
-        if (attackWindowEndsAt[player] != 0 && block.timestamp >= attackWindowEndsAt[player]) return 0;
+        if (attackWindowEndsAt[player] != 0 && seasonManager.gameTimestamp() >= attackWindowEndsAt[player]) return 0;
         return attackAllocated[player] - attackCommitted[player];
     }
 
     function _syncAttackWindow(address player) internal {
         uint64 endsAt = attackWindowEndsAt[player];
-        if (endsAt == 0 || block.timestamp < endsAt) return;
+        if (endsAt == 0 || seasonManager.gameTimestamp() < endsAt) return;
         uint256 amount = attackAllocated[player];
         if (amount != 0) {
             attackAllocated[player] = 0;
@@ -225,7 +230,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
 
     function _syncDefense(uint256 landId) internal {
         uint64 endsAt = defenseLockUntil[landId];
-        if (endsAt == 0 || block.timestamp < endsAt) return;
+        if (endsAt == 0 || seasonManager.gameTimestamp() < endsAt) return;
         uint256 amount = defenseAllocated[landId];
         if (amount != 0) {
             address player = landNFT.ownerOf(landId);
