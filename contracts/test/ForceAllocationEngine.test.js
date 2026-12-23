@@ -32,6 +32,7 @@ describe("ForceAllocationEngine", function () {
       owner.address, await land.getAddress(), await manager.getAddress(), 1
     );
     await manager.setSeasonModule(1, await allocation.getAddress(), false, true);
+    await manager.setSeasonModule(1, owner.address, true, true);
     await allocation.setCombatEngine(combatOperator.address);
 
     return { owner, playerA, playerB, combatOperator, outsider, land, manager, token, production, allocation, start };
@@ -154,11 +155,12 @@ describe("ForceAllocationEngine", function () {
     expect(await token.lockedEligibleOf(playerA.address)).to.equal(ethers.parseEther("1"));
   });
 
-  it("caps the attack reserve at 500 tokens", async function () {
-    const { playerA, allocation, start } = await fixture();
+  it("has no obsolete global 500-token attack cap; available balance is the limit", async function () {
+    const { owner, playerA, token, allocation, start } = await fixture();
     await moveTo(start + 3600);
-    await expect(allocation.connect(playerA).assignAttack(ethers.parseEther("500.000000000000000001")))
-      .to.be.revertedWithCustomError(allocation, "AttackReserveTooLarge");
+    await token.connect(owner).mintEligible(playerA.address, ethers.parseEther("1000"));
+    await allocation.connect(playerA).assignAttack(ethers.parseEther("1000"));
+    expect(await allocation.attackAllocated(playerA.address)).to.equal(ethers.parseEther("1000"));
   });
 
   it("keeps defensive top-ups inside the original six-hour lock and releases them together", async function () {
