@@ -183,21 +183,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
                 ++groupEnd;
             }
 
-            uint256 pooledShareBps;
-            uint256 paidPositionsEnd = groupEnd < scheduleLength ? groupEnd : scheduleLength;
-            for (uint256 position = i; position < paidPositionsEnd; ++position) {
-                pooledShareBps += _prizeSchedule[seasonId][position];
-            }
-
-            // A tie group receives the sum of its occupied position shares, split
-            // equally among every tied player (including a tie extending past #30).
-            uint256 groupPrize = (pool * pooledShareBps) / BPS;
-            uint256 perWinner = groupPrize / (groupEnd - i);
-            for (uint256 winnerIndex = i; winnerIndex < groupEnd; ++winnerIndex) {
-                (address winner,) = ranking.winnerAt(winnerIndex);
-                prizeAmount[seasonId][winner] = perWinner;
-                allocated += perWinner;
-            }
+            allocated += _allocateTieGroup(seasonId, pool, ranking, i, groupEnd);
             i = groupEnd;
         }
 
@@ -223,6 +209,30 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
     function prizeShareBps(uint256 seasonId, uint256 position) external view returns (uint16) {
         return _prizeSchedule[seasonId][position];
+    }
+
+    function _allocateTieGroup(
+        uint256 seasonId,
+        uint256 pool,
+        IPrizeRanking ranking,
+        uint256 groupStart,
+        uint256 groupEnd
+    ) internal returns (uint256 allocated) {
+        uint256 pooledShareBps;
+        uint256 scheduleLength = _prizeSchedule[seasonId].length;
+        uint256 paidPositionsEnd = groupEnd < scheduleLength ? groupEnd : scheduleLength;
+        for (uint256 position = groupStart; position < paidPositionsEnd; ++position) {
+            pooledShareBps += _prizeSchedule[seasonId][position];
+        }
+
+        // A tie group receives the sum of its occupied position shares, split
+        // equally among every tied player (including a tie extending past #30).
+        uint256 perWinner = ((pool * pooledShareBps) / BPS) / (groupEnd - groupStart);
+        for (uint256 winnerIndex = groupStart; winnerIndex < groupEnd; ++winnerIndex) {
+            (address winner,) = ranking.winnerAt(winnerIndex);
+            prizeAmount[seasonId][winner] = perWinner;
+            allocated += perWinner;
+        }
     }
 
     function _approvedPrizeShareBps(uint256 position) internal pure returns (uint16) {
