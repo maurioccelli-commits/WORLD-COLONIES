@@ -1,5 +1,16 @@
 # Reglas para jugadores — WORLD COLONIES
 
+> **Regla vigente de asignación de fuerza**
+>
+> La fuerza no se calcula automáticamente con todos los tokens de la wallet. El jugador asigna los CLY expresamente:
+> - **Ataque:** los CLY asignados quedan bloqueados durante 6 horas y se reparten por igual entre todos los avatares comprados. Al terminar el período se liberan y dejan de aportar fuerza hasta una nueva asignación.
+> - **Defensa:** los CLY asignados a la reserva general quedan bloqueados mientras permanezcan asignados y se reparten por igual entre todas las parcelas del jugador.
+> - Un token no puede estar asignado a ataque y defensa al mismo tiempo. Los tokens bloqueados no se pueden gastar ni transferir; los tokens sin asignar no dan fuerza.
+> - Cada token asignado aporta 1 punto porcentual antes de dividir la reserva entre avatares o parcelas.
+> - Defensa máxima por parcela: 100%; solo una parcela con especialización defensiva elegida al mejorar de nivel 1 a 2 puede llegar al 110%. Nunca se admite más del 110%.
+> - Las parcelas empiezan básicas. En la mejora de nivel 1 a 2 se elige especialización minera, defensiva o ninguna.
+>
+
 ## 1. Temporadas y territorio
 
 - Cada temporada dura 15 días exactos (360 horas).
