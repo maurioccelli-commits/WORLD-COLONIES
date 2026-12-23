@@ -219,17 +219,21 @@ La primera implementación contractual de ProductionEngine ya existe, pero todav
 - La acreditación se realiza como saldo elegible del token de esa temporada.
 - El permiso de minter del motor debe configurarse antes del inicio de temporada.
 
-La tasa numérica, el límite de acumulación y la economía total de emisión siguen pendientes. El ejemplo de pruebas usa una tasa ficticia y no constituye un parámetro aprobado del juego.
+La tasa aprobada es 1 token por hora en nivel 1, duplicándose en cada nivel. La emisión depende de la producción real acumulada y liquidada; no hay premint de tokens.
 
 
-## 16. Estado de la primera implementación de combate
+## 16. Estado de la implementación de combate
 
-Existe una primera versión contractual, aún no desplegada ni auditada:
+La rama contiene el flujo contractual determinista e inmediato, aún no desplegado ni auditado:
 
-- Cada ataque consume un intento de la wallet; máximo cinco por ventana UTC de seis horas en esta implementación provisional.
-- La producción pendiente de la parcela se liquida al defensor y queda bloqueada mientras se espera aleatoriedad.
-- El bloqueo impide transferir esos tokens, pero no reduce el saldo elegible histórico.
-- En éxito se mueve al atacante el porcentaje configurado; el resto se desbloquea.
-- En fallo, timeout o respuesta posterior al cierre, se desbloquea todo y no se modifica el ranking histórico.
-- La fórmula, límites de probabilidad, porcentaje robado y timeout son parámetros de despliegue provisionales; no deben considerarse aprobados hasta simularlos.
-- El proveedor mock solo se utiliza en tests. El combate no se puede habilitar en una red pública hasta verificar un proveedor criptográfico real y sus direcciones oficiales en World Chain.
+- Cada avatar comprado con WLD concede un ataque, se consume al usarlo y no hay límite de compra.
+- El primer ataque inicia la ventana de seis horas; los avatares no usados expiran al vencerla.
+- La reserva ofensiva máxima es 500 tokens por ventana. Los tokens se bloquean desde el primer ataque, no se consumen y se liberan al vencer.
+- Ataque y defensa usan la misma curva de fuerza base por nivel objetivo: 10/20/40/80/160 tokens para 100% en niveles 1 a 5. La fuerza base se limita a 100%.
+- La especialización defensiva y el potenciador ofensivo se suman en puntos porcentuales.
+- El empate favorece al defensor. El botín se calcula con la fórmula aprobada y se descuenta de producción pendiente real.
+- Los escudos, potenciadores, objetivos y sus créditos de recompensa están conectados.
+- Los ataques contra escudo activo se rechazan antes de consumir el avatar.
+- Las reservas ofensivas y defensivas son bloqueos neutrales para el ranking; los tokens comprados y elegibles tienen idéntica fuerza.
+
+La implementación debe superar CI tras los últimos cambios, revisión de seguridad, pruebas de estrés y auditoría antes de desplegarse. No depende de oráculos ni de aleatoriedad externa.
