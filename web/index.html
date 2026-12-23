@@ -318,7 +318,7 @@ async function connectWallet(){
     const isSepolia=target===4801;
     await provider.send("wallet_addEthereumChain",[{
      chainId:"0x"+target.toString(16),
-     chainName:isSepolia?"World Chain Sepolia":"World Chain",
+     chainName:target===31337?"WORLD COLONIES Devnet":(isSepolia?"World Chain Sepolia":"World Chain"),
      nativeCurrency:{name:"Ether",symbol:"ETH",decimals:18},
      rpcUrls:[cfg.rpcUrl||(isSepolia?"https://worldchain-sepolia.g.alchemy.com/public":"https://worldchain-mainnet.g.alchemy.com/public")]
     }]);
@@ -330,7 +330,7 @@ async function connectWallet(){
   if(Number(net.chainId)!==target)throw Error("La billetera no está conectada a la red configurada.");
   signer=await provider.getSigner();wallet=await signer.getAddress();
   setText("walletState",short(wallet));$("connectBtn").textContent="Conectada";
-  $("networkPill").textContent=target===4801?"World Chain Sepolia · testnet":"World Chain · mainnet";
+  $("networkPill").textContent=target===31337?"WORLD COLONIES Devnet · pruebas":(target===4801?"World Chain Sepolia · testnet":"World Chain · mainnet");
   $("refreshBtn").disabled=false;
   if(!configured("seasonManager")||!configured("landNFT")||!configured("landSale")){notice("saleNotice","Contratos aún no configurados. Desplegá el núcleo en Sepolia y completá web/config.js.");log("Wallet conectada, pero faltan direcciones de contratos.");return}
   manager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,signer);
