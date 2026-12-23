@@ -13,6 +13,7 @@ describe("ProductionEngine — five land levels", function () {
     await manager.createSeason("Season 1", "S1", start);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
+    await land.setSeasonClock(await manager.getAddress());
 
     const Minter = await ethers.getContractFactory("MockLandMinter");
     const minter = await Minter.deploy(await land.getAddress());
