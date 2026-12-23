@@ -103,7 +103,7 @@ La especificación de responsabilidades por contrato, flujos de compra, contabil
 - Intervalo exacto de retiro y límite de acumulación.
 - Fórmula de fuerza ofensiva y límites.
 - Fórmula de defensa por parcela y tratamiento de redondeos.
-- Probabilidad de éxito, aleatoriedad y protecciones.
+- Fuerza de ataque, fuerza defensiva, escudos, especializaciones y límites de ventana.
 - Regla de consumo de procedencia en saldos fungibles mezclados.
 - Alineación temporal de períodos de seis horas.
 - Precio inicial, distribución de tokens y liquidez inicial del pool.
