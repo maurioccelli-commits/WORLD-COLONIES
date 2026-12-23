@@ -43,7 +43,7 @@ Por lo tanto, comprar tokens no da puntos de ranking ni una ventaja de fuerza di
 - Cada wallet puede atacar una misma parcela una vez por ventana. Otros jugadores pueden atacar esa parcela; cada ataque se resuelve inmediatamente.
 - No se puede atacar una parcela propia, una parcela con escudo activo ni una parcela sin producción pendiente. Un ataque rechazado por escudo no consume avatar.
 - La fuerza base de ataque y defensa usa la misma escala según el nivel objetivo: 10, 20, 40, 80 o 160 tokens para alcanzar 100% en niveles 1 a 5. Empates favorecen al defensor.
-- La reserva ofensiva es de hasta 500 tokens por ventana; los tokens elegidos para cada ataque se bloquean y se liberan al resolverlo. No se consumen por atacar.
+- La reserva ofensiva no tiene un tope global fijo: queda limitada por el saldo libre que el jugador asigne. Se bloquea al comenzar la ventana de seis horas y permanece bloqueada durante toda ella.
 - La defensa se asigna por parcela y queda bloqueada seis horas; al vencer, se libera. Las mejoras recalculan la fuerza defensiva según el nivel nuevo sin reiniciar el reloj.
 - Bloquear tokens no cambia su elegibilidad ni el ranking. Ataque y defensa usan la misma prioridad: primero tokens no elegibles disponibles y luego elegibles.
 - Un robo exitoso transfiere al atacante elegibilidad correspondiente a producción pendiente real. No se crean tokens por el combate.
@@ -71,7 +71,7 @@ Los contratos inteligentes son la fuente de verdad para titularidad, saldos, ele
 
 Cada parcela tiene cinco niveles. El nivel 1 produce 1 token por hora; los siguientes producen 2, 4, 8 y 16 tokens por hora. Mejorar cuesta 10, 20, 40 y 80 tokens respectivamente (diez horas de producción al nivel actual). La producción anterior se liquida antes de subir; los tokens pagados se queman.
 
-El jugador puede usar tokens comprados o elegibles tanto para atacar como para defender. Para ambos roles, la fuerza base usa idéntica escala: 10/20/40/80/160 tokens para 100% en parcelas de nivel 1/2/3/4/5. El atacante reserva hasta 500 tokens por ventana de seis horas y compromete una parte por ataque; la misma reserva puede respaldar ataques sucesivos, pero no dos ataques pendientes simultáneos. Los avatares determinan cuántos ataques puede ejecutar. Los tokens bloqueados siguen contando para el ranking y no se consumen.
+El jugador puede usar tokens comprados o elegibles tanto para atacar como para defender. Para ambos roles, la fuerza base usa idéntica escala: 10/20/40/80/160 tokens para 100% en parcelas de nivel 1/2/3/4/5. El atacante puede asignar cualquier cantidad disponible a una reserva global de seis horas. Cada ataque compromete temporalmente la cantidad elegida; al resolverse, esa cantidad vuelve a estar disponible dentro de la misma reserva. Los tokens nunca se queman ni se gastan por atacar, y no pueden respaldar dos ataques pendientes simultáneos. Los avatares determinan cuántos ataques puede ejecutar. Los tokens bloqueados siguen contando para el ranking y no se consumen.
 
 ## Pausa de emergencia
 
