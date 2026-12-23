@@ -304,7 +304,7 @@ contract SeasonToken is ERC20 {
             if (nowGame < seasonEnd) IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
         }
         Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
-        uint64 now_ = uint64(block.timestamp);
+        uint64 now_ = ISeasonClock(seasonManager).gameTimestamp();
         uint192 value_ = uint192(nextBalance);
         if (checkpoints.length != 0 && checkpoints[checkpoints.length - 1].timestamp == now_) {
             checkpoints[checkpoints.length - 1].balance = value_;
