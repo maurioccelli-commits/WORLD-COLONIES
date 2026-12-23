@@ -93,7 +93,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         if (combatEngine != address(0)) revert CombatEngineAlreadyConfigured();
         if (combatEngine_ == address(0)) revert ZeroAddress();
         (, uint64 startTime,) = seasonManager.seasons(seasonId);
-        if (block.timestamp >= startTime) revert SeasonNotActive();
+        if (seasonManager.gameTimestamp() >= startTime) revert SeasonNotActive();
         combatEngine = combatEngine_;
         emit CombatEngineConfigured(combatEngine_);
     }
@@ -111,7 +111,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     function withdrawAttack(uint256 amount) external nonReentrant {
         if (seasonManager.isGamePaused()) revert GamePaused();
         _syncAttackWindow(msg.sender);
-        if (attackWindowEndsAt[msg.sender] != 0 && block.timestamp < attackWindowEndsAt[msg.sender]) {
+        if (attackWindowEndsAt[msg.sender] != 0 && seasonManager.gameTimestamp() < attackWindowEndsAt[msg.sender]) {
             revert AttackWindowActive();
         }
         if (amount == 0 || amount > attackAllocated[msg.sender]) revert InsufficientAttackReserve();
@@ -144,7 +144,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
         if (landHasPendingAttack[landId]) revert PendingAttack();
         _syncDefense(landId);
-        if (defenseLockUntil[landId] != 0 && block.timestamp < defenseLockUntil[landId]) {
+        if (defenseLockUntil[landId] != 0 && seasonManager.gameTimestamp() < defenseLockUntil[landId]) {
             revert DefenseWindowActive();
         }
         if (amount == 0 || amount > defenseAllocated[landId]) revert InvalidAmount();
