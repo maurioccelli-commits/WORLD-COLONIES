@@ -79,6 +79,7 @@ contract SeasonEventRegistry is Ownable {
         (, uint64 seasonStart, uint64 seasonEnd) = seasonManager.seasons(seasonId);
         if (
             startTime < seasonStart ||
+            startTime <= seasonManager.gameTimestamp() ||
             endTime > seasonEnd ||
             endTime <= startTime ||
             maxParticipants == 0 ||
@@ -106,6 +107,7 @@ contract SeasonEventRegistry is Ownable {
     function setEventActive(uint256 eventId, bool active) external onlyOwner {
         EventConfig storage item = events[eventId];
         if (!item.exists) revert UnknownEvent();
+        if (active && seasonManager.gameTimestamp() >= item.startTime) revert RegistrationClosed();
         item.active = active;
         emit EventStatusUpdated(eventId, active);
     }
