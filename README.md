@@ -4,6 +4,9 @@ Juego Web3 competitivo por temporadas para World Chain. El diseño vigente conte
 
 ## Diseño vigente
 
+- Cada temporada tiene 3 días de preventa y 15 días productivos, divididos en tres fases de 5 días: preparación (producción sin ataques, con reclamaciones), conflicto (producción, ataques y reclamaciones) y guerra total (producción y ataques, sin reclamaciones).
+- La compra de parcelas abre con la preventa y cierra al comenzar la fase de conflicto. Las compras realizadas durante la fase de preparación producen desde su confirmación, sin producción retroactiva.
+
 - Cada temporada tiene su propio token ERC-20.
 - Cada parcela produce una cantidad fija del token de temporada.
 - Los tokens de temporada pueden negociarse contra WLD en un pool de Uniswap.
