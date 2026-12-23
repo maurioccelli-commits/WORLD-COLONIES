@@ -70,6 +70,7 @@ async function main() {
     throw new Error("MAX_WINNERS must be between 1 and the prize schedule length.");
   }
 
+  const manager = await deployContract("SeasonManager", [deployer.address]);
   const seasonStart = BigInt(await manager.gameTimestamp()) + seasonDelay;
 
   console.log("Deploying WORLD COLONIES seasonal core to World Chain Sepolia", {
@@ -82,8 +83,6 @@ async function main() {
     maxWinners,
     prizeScheduleBps: schedule
   });
-
-  const manager = await deployContract("SeasonManager", [deployer.address]);
   const seasonTx = await manager.createSeason("WORLD COLONIES Season 1", "WC-S1", seasonStart);
   await seasonTx.wait();
   const seasonId = await manager.seasonCount();
