@@ -60,7 +60,15 @@ contract SeasonalLandNFT is ERC721, Ownable {
     event SeasonClockConfigured(address indexed clock);
     event RewardEngineConfigured(uint256 indexed seasonId, address indexed rewardEngine);
     event LandMinted(uint256 indexed landId, address indexed owner, uint256 indexed seasonId, uint64 mintedTimestamp);
-    event SeasonInventoryConfigured(uint256 indexed seasonId, uint32 total, uint32 forSale, uint32 rewardReserve);
+    event SeasonInventoryConfigured(
+        uint256 indexed seasonId,
+        uint32 previousTotal,
+        uint32 previousForSale,
+        uint32 previousRewardReserve,
+        uint32 newTotal,
+        uint32 newForSale,
+        uint32 newRewardReserve
+    );
 
     constructor(address initialOwner)
         ERC721("WORLD COLONIES Land", "WCLAND")
@@ -88,15 +96,20 @@ contract SeasonalLandNFT is ERC721, Ownable {
         uint32 rewardReserve
     ) external onlyOwner {
         if (seasonClock == address(0)) revert InvalidSeason();
-        (address tokenAddress, uint64 startTime,) = ILandGameClock(seasonClock).seasons(seasonId);
+        (address tokenAddress,, uint64 endTime) = ILandGameClock(seasonClock).seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
-        if (ILandGameClock(seasonClock).gameTimestamp() >= startTime - 3 days) revert InventoryLocked();
+        if (ILandGameClock(seasonClock).gameTimestamp() >= endTime) revert InventoryLocked();
         if (total == 0 || total > MAX_LOCAL_LAND_ID || uint256(forSale) + rewardReserve != total) {
             revert InvalidInventory();
         }
-        if (totalMintedForSeason[seasonId] != 0) revert InventoryAlreadyUsed();
+        if (
+            total < totalMintedForSeason[seasonId] ||
+            forSale < saleMintedForSeason[seasonId] ||
+            rewardReserve < rewardMintedForSeason[seasonId]
+        ) revert InventoryAlreadyUsed();
+        (uint32 oldTotal, uint32 oldForSale, uint32 oldReserve) = this.inventoryForSeason(seasonId);
         _inventoryForSeason[seasonId] = Inventory(total, forSale, rewardReserve, true);
-        emit SeasonInventoryConfigured(seasonId, total, forSale, rewardReserve);
+        emit SeasonInventoryConfigured(seasonId, oldTotal, oldForSale, oldReserve, total, forSale, rewardReserve);
     }
 
     function inventoryForSeason(uint256 seasonId)
