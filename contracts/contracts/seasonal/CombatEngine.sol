@@ -46,6 +46,7 @@ interface ICombatObjective {
 }
 
 interface IAttackBoost {
+    function lastBoostWindow(address player) external view returns (uint64);
     function activateForWindow(address player, uint64 windowStart) external;
     function consumeBoostForAttack(address player, uint64 windowStart) external returns (uint256);
 }
@@ -183,7 +184,9 @@ contract CombatEngine is ReentrancyGuard {
 
         data.windowStart = avatarShop.consumeAvatar(msg.sender);
         if (lastTargetWindow[msg.sender][landId] == data.windowStart) revert AttackWindowTargetAlreadyUsed();
-        if (activateBooster) attackBoostEngine.activateForWindow(msg.sender, data.windowStart);
+        if (activateBooster && attackBoostEngine.lastBoostWindow(msg.sender) != data.windowStart) {
+            attackBoostEngine.activateForWindow(msg.sender, data.windowStart);
+        }
         uint256 boostBps = attackBoostEngine.consumeBoostForAttack(msg.sender, data.windowStart);
 
         (, data.productionBeforeAttack) = productionEngine.pendingProduction(landId);
