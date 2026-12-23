@@ -40,20 +40,25 @@ describe("Seasonal land sale", function () {
   }
 
   it("configures each season's total, sale allocation and reward reserve before presale", async function () {
-    const { owner, manager, land } = await deployFixture();
+    const { owner, buyer, manager, land, sale } = await deployFixture();
     await land.setSeasonClock(await manager.getAddress());
     await expect(land.configureSeasonInventory(1, 100, 90, 10))
       .to.emit(land, "SeasonInventoryConfigured")
-      .withArgs(1, 100, 90, 10);
+      .withArgs(1, 18000, 16500, 1500, 100, 90, 10);
     expect(await land.inventoryForSeason(1)).to.deep.equal([100n, 90n, 10n]);
     expect(await land.maxLandsForSeason(1)).to.equal(100);
     expect(await land.saleLandsForSeason(1)).to.equal(90);
     expect(await land.rewardReserveForSeason(1)).to.equal(10);
 
     const season = await manager.seasons(1);
+    await sale.connect(owner).startSale();
     await moveTo(Number(season.startTime) - 3 * 24 * 60 * 60);
-    await expect(land.configureSeasonInventory(1, 200, 180, 20))
-      .to.be.revertedWithCustomError(land, "InventoryLocked");
+    await sale.connect(buyer).buyLand();
+    await expect(land.configureSeasonInventory(1, 200, 0, 200))
+      .to.be.revertedWithCustomError(land, "InventoryAlreadyUsed");
+    await land.configureSeasonInventory(1, 200, 180, 20);
+    expect(await land.maxLandsForSeason(1)).to.equal(200);
+    expect(await land.ownerOf(1)).to.equal(buyer.address);
   });
 
   it("rejects inventory splits that do not account for the full total", async function () {
