@@ -5,6 +5,10 @@ import "../seasonal/CombatMath.sol";
 
 /// @dev Test-only harness exposing the internal CombatMath library function.
 contract CombatMathHarness {
+    function forcePerUnit(uint256 totalTokenBalance, uint256 unitCount) external pure returns (uint256) {
+        return CombatMath.forcePerUnit(totalTokenBalance, unitCount);
+    }
+
     function calculateLoot(uint256 production, uint256 attackForce, uint256 defenseForce)
         external
         pure
