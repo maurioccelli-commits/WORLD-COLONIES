@@ -18,6 +18,7 @@
 - Cada temporada tiene su propio token ERC-20.
 - Las parcelas generan tokens mientras la temporada está activa.
 - La producción se calcula proporcionalmente por segundo. Las fracciones se conservan entre reclamos y mejoras; al cierre se liquida hasta el timestamp exacto de fin.
+- Cada parcela puede reclamar producción una vez por hora. Una mejora que acredita producción pendiente también reinicia ese intervalo; los ataques no lo reinician.
 - El propietario puede reclamar la producción de sus parcelas durante preparación y conflicto. Durante guerra total no se puede reclamar producción de ninguna parcela.
 - Al cierre, la producción pendiente neta de cada parcela se liquida automáticamente para su propietario, descontando lo que haya sido robado. No se permiten reclamaciones posteriores ni se genera producción después del cierre.
 
