@@ -8,6 +8,21 @@ import "@openzeppelin/contracts/utils/math/Math.sol";
 ///      The caller is responsible for deriving those forces from approved game rules.
 library CombatMath {
     error ZeroAttackForce();
+    error ZeroForceUnits();
+
+    /// @notice Converts total ERC-20 balance into force per attacking avatar or defending parcel.
+    /// @dev Token balances use 18 decimals. One whole token contributes one percentage point;
+    ///      the returned value is percentage points scaled by 1e18. Dividing by unitCount
+    ///      distributes the wallet's total force evenly across avatars or parcels without
+    ///      reducing precision to whole percentages.
+    function forcePerUnit(uint256 totalTokenBalance, uint256 unitCount)
+        internal
+        pure
+        returns (uint256)
+    {
+        if (unitCount == 0) revert ZeroForceUnits();
+        return totalTokenBalance / unitCount;
+    }
 
     /// @notice Calculates loot from the production still available at attack time.
     /// @param availableProduction P: currently available, robbable production.
