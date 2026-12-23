@@ -22,13 +22,13 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
   <div class="wallet"><span id="walletState" class="status">Billetera desconectada</span><select id="seasonSelect" class="field hidden" style="width:auto;max-width:180px;padding:9px" onchange="selectSeason()"></select><button id="connectBtn" onclick="connectWallet()">Conectar billetera</button></div>
 </header>
 <section class="hero">
-  <div class="heroText"><div class="eyebrow" id="seasonLabel">Frontera estacional</div><h2>Conquistá territorio.<br>Defendé tu colonia.</h2><p>Comprá parcelas con WLD, generá tokens de temporada, atacá territorios rivales y competí por el pozo de premios.</p><span class="pill" id="networkPill">World Chain · esperando conexión</span></div>
+  <div class="heroText"><div class="eyebrow" id="seasonLabel">Frontera estacional</div><h2>Conquistá territorio.<br>Defendé tu colonia.</h2><p>Comprá parcelas con WLD, generá tokens de temporada, atacá territorios rivales y competí por el pozo de premios.</p><span class="pill" id="networkPill">Vista previa visual · contratos aún no activos</span></div>
 </section>
 <section class="grid">
   <div class="stat"><small>Temporada · inicio / cierre</small><strong id="seasonClock">—</strong><em id="seasonStatus">Conectá tu wallet</em></div>
   <div class="stat"><small>WLD disponible</small><strong id="wldBalance">—</strong><em>Compra de parcelas</em></div>
   <div class="stat"><small>Token de temporada</small><strong id="tokenBalance">—</strong><em id="tokenSymbol">—</em></div>
-  <div class="stat"><small>Saldo elegible · ranking</small><strong id="eligibleBalance">—</strong><em>No incluye compras ni transferencias recibidas</em></div>
+  <div class="stat"><small>Saldo elegible · ranking</small><strong id="eligibleBalance">—</strong><em>Elegibilidad de ranking separada</em></div>
 </section>
 <nav class="tabs">
   <button class="tab active" data-tab="colony">Mi colonia</button>
@@ -68,7 +68,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
   <div class="layout">
     <section class="panel">
       <h3>⚔️ Atacar una parcela rival</h3>
-      <p>La fuerza ofensiva y la defensa se calculan automáticamente con los saldos elegibles. La producción pendiente queda bloqueada mientras se espera la aleatoriedad.</p>
+      <p>La fuerza de combate considera los tokens disponibles, incluidos los comprados en el mercado. El ranking mantiene una elegibilidad separada. La producción pendiente queda bloqueada mientras se espera la aleatoriedad.</p>
       <label class="small muted" for="targetLand">ID de parcela objetivo</label>
       <input id="targetLand" class="field" type="number" min="1" step="1" placeholder="Ej. 284">
       <div class="metrics" style="margin-top:10px">
@@ -81,10 +81,10 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
     <section class="panel">
       <h3>🛡️ Defensa automática</h3>
       <div class="metrics">
-        <div class="metric"><small>Tu fuerza elegible</small><strong id="attackPower">—</strong></div>
+        <div class="metric"><small>Tokens disponibles para combate</small><strong id="attackPower">—</strong></div>
         <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
       </div>
-      <p class="small muted">La defensa total de cada jugador se distribuye automáticamente entre todas sus parcelas. No se asignan puntos manualmente.</p>
+      <p class="small muted">La defensa se calcula con la misma regla que el ataque: los tokens comprados en el mercado también pueden cargar el avatar. La elegibilidad para el ranking se contabiliza por separado.</p>
       <div class="notice">Los tokens bloqueados por un ataque pendiente siguen contando en el saldo elegible, pero no pueden transferirse hasta que se resuelva o expire el ataque.</div>
     </section>
   </div>
@@ -129,9 +129,9 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
       <div class="notice good"><b>Los tokens son transferibles; la elegibilidad competitiva no.</b></div>
       <ul class="small">
         <li>La producción reclamada acredita elegibilidad.</li>
-        <li>Comprar tokens en Uniswap no suma puntos.</li>
+        <li>Los tokens comprados en Uniswap pueden utilizarse para cargar avatares y combatir, pero no generan elegibilidad de ranking.</li>
         <li>Recibir tokens por transferencia no suma elegibilidad.</li>
-        <li>Al transferir tokens, se consume primero el saldo elegible del emisor; esa elegibilidad se pierde.</li>
+        <li>La elegibilidad no se transmite con transferencias ordinarias; se mantiene separada del saldo utilizable en combate.</li>
         <li>Solo un robo válido del juego puede trasladar elegibilidad al atacante.</li>
         <li>Las parcelas no se pueden transferir ni agrupar en otra wallet.</li>
       </ul>
