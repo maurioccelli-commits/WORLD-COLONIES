@@ -152,7 +152,7 @@ contract CombatEngine is ReentrancyGuard {
         if (objectiveEngine != address(0)) revert ObjectiveEngineAlreadyConfigured();
         if (engine == address(0)) revert ZeroAddress();
         (, uint64 startTime,) = seasonManager.seasons(seasonId);
-        if (block.timestamp >= startTime) revert SeasonNotActive();
+        if (seasonManager.gameTimestamp() >= startTime) revert SeasonNotActive();
         objectiveEngine = engine;
         emit ObjectiveEngineConfigured(engine);
     }
