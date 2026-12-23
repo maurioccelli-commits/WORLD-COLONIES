@@ -18,6 +18,9 @@ describe("CombatEngine", function () {
     const minter = await Minter.deploy(await land.getAddress());
     await land.setSale(await minter.getAddress());
     await minter.mint(attacker.address, 1);
+    for (let landId = 8; landId <= 12; landId++) {
+      await minter.mint(attacker.address, landId);
+    }
     for (let landId = 2; landId <= 7; landId++) {
       await minter.mint(defender.address, landId);
     }
@@ -51,6 +54,19 @@ describe("CombatEngine", function () {
     await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
     await ethers.provider.send("evm_mine", []);
   }
+
+  it("compares attacker and defender eligible holdings per parcel symmetrically", async function () {
+    const { attacker, defender, production, combat, start } = await fixture();
+    await moveTo(start + 3600);
+
+    // Both players own six parcels and hold 60 eligible tokens after target settlement.
+    await production.connect(attacker).claimProduction([1, 8, 9, 10, 11, 12]);
+    await production.connect(defender).claimProduction([3, 4, 5, 6, 7]);
+    await combat.connect(attacker).attack(2);
+
+    const attack = await combat.attacks(1);
+    expect(attack.successChanceBps).to.equal(5000);
+  });
 
   it("locks target production until randomness and transfers only the configured share on success", async function () {
     const { attacker, defender, token, production, random, combat, start } = await fixture();
