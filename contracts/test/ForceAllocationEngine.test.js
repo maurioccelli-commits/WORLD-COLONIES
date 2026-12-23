@@ -81,6 +81,23 @@ describe("ForceAllocationEngine", function () {
     expect(await token.lockedEligibleOf(playerB.address)).to.be.closeTo(ethers.parseEther("10"), ethers.parseEther("0.01"));
   });
 
+  it("spends non-eligible market balance before eligible ranking balance", async function () {
+    const { playerA, playerB, token, production, start } = await fixture();
+    await moveTo(start + 10 * 3600);
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2]);
+
+    await token.connect(playerB).transfer(playerA.address, ethers.parseEther("5"));
+    const eligibleBefore = await token.eligibleBalanceOf(playerA.address);
+    expect(await token.balanceOf(playerA.address)).to.be.greaterThan(eligibleBefore);
+
+    await production.connect(playerA).upgradeLand(1);
+    const eligibleAfter = await token.eligibleBalanceOf(playerA.address);
+    const eligibleBurned = eligibleBefore - eligibleAfter;
+    // The five transferred (non-eligible) tokens are consumed before any eligible score.
+    expect(eligibleBurned).to.be.closeTo(ethers.parseEther("5"), ethers.parseEther("0.02"));
+  });
+
   it("commits only available attack reserve and snapshots parcel defense", async function () {
     const { playerA, playerB, combatOperator, allocation, production, start } = await fixture();
     await moveTo(start + 7 * 24 * 3600 + 3600);
