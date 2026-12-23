@@ -97,7 +97,7 @@ La solución final debe contemplar límites de gas y no asumir que un único buc
 
 ## Diseño detallado de contratos
 
-La especificación de responsabilidades por contrato, flujos de compra, contabilidad elegible, ranking top 20, cierre temporal, tesorerías, seguridad e invariantes se encuentra en [ONCHAIN_CONTRACT_DESIGN.md](ONCHAIN_CONTRACT_DESIGN.md). Ese documento es la referencia para implementar los contratos estacionales.
+La especificación de responsabilidades por contrato, flujos de compra, contabilidad elegible, ranking top 30, cierre temporal, tesorerías, seguridad e invariantes se encuentra en [ONCHAIN_CONTRACT_DESIGN.md](ONCHAIN_CONTRACT_DESIGN.md). Ese documento es la referencia para implementar los contratos estacionales.
 
 ## Parámetros pendientes de balance
 
@@ -151,9 +151,9 @@ La primera versión contractual existe en `contracts/contracts/seasonal/CombatEn
 
 ## Estado de RankingEngine
 
-El contrato `RankingEngine.sol` y las pruebas unitarias iniciales están incorporados. La conexión de SeasonToken notifica cambios de saldo elegible; los saldos recibidos por transferencias ordinarias no elevan puntuación. La finalización extrae hasta 20 wallets del heap sin recorrer el universo completo.
+El contrato `RankingEngine.sol` y las pruebas unitarias iniciales están incorporados. La conexión de SeasonToken notifica cambios de saldo elegible; los saldos recibidos por transferencias ordinarias no elevan puntuación. La finalización está configurada para 30 posiciones; la extracción del heap no recorre el universo completo. La aplicación económica de los empates y la tabla de reparto proporcional deben integrarse en PrizeVault.
 
-Quedan pendientes: aprobar el desempate, confirmar el número final de puestos, probar con más de 18.000 wallets simuladas, medir gas y completar pruebas integrales de PrizeVault. No está desplegado ni auditado.
+Quedan pendientes: implementar la regla de empates ya acordada en la asignación de premios, transcribir la tabla proporcional exacta de 30 puestos, probar con más de 18.000 wallets simuladas, medir gas y completar pruebas integrales de PrizeVault. No está desplegado ni auditado.
 
 
 ## Regla aprobada de cálculo de botín
