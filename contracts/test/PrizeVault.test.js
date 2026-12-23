@@ -22,9 +22,6 @@ describe("PrizeVault", function () {
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await vault.setRankingEngine(1, await ranking.getAddress());
     await vault.setPrizeSchedule(1, [7000, 3000]);
-    const Closure = await ethers.getContractFactory("MockSeasonClosure");
-    const closure = await Closure.deploy();
-    await manager.setSeasonClosureModules(1, await closure.getAddress(), await closure.getAddress(), await vault.getAddress());
     await vault.setSaleAuthorization(sale.address, true);
 
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
@@ -40,12 +37,13 @@ describe("PrizeVault", function () {
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, ethers.parseEther("1"));
     await manager.setSeasonModule(1, await production.getAddress(), true, false);
     await ranking.setProductionEngine(await production.getAddress());
+    await manager.setSeasonClosureModules(1, await production.getAddress(), await ranking.getAddress(), await vault.getAddress());
 
     await wld.mint(sale.address, 1000);
     await wld.connect(sale).transfer(await vault.getAddress(), 1000);
     await vault.connect(sale).recordDeposit(1, 1000);
 
-    return { owner, playerA, playerB, playerC, sale, outsider, wld, manager, ranking, vault, production, closure, start };
+    return { owner, playerA, playerB, playerC, sale, outsider, wld, manager, ranking, vault, production, start };
   }
 
   async function moveTo(timestamp) {
