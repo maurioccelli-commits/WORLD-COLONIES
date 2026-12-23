@@ -41,6 +41,14 @@ async function main() {
     throw new Error(`Unsupported chain ID ${chainId}. This script only deploys to World Chain Sepolia (4801).`);
   }
 
+  const adminSafeAddress = process.env.ADMIN_SAFE_ADDRESS || "";
+  if (process.env.REQUIRE_ADMIN_SAFE_ADDRESS === "true" && !adminSafeAddress) {
+    throw new Error("ADMIN_SAFE_ADDRESS is required when REQUIRE_ADMIN_SAFE_ADDRESS=true.");
+  }
+  if (adminSafeAddress && !ethers.isAddress(adminSafeAddress)) {
+    throw new Error("ADMIN_SAFE_ADDRESS must be a valid EVM Safe wallet address.");
+  }
+
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
   let wld;
   let mockWldAddress = null;
@@ -198,13 +206,6 @@ async function main() {
   const avatarSalesConfigured = Boolean(avatarPriceRaw && avatarRevenueRecipient);
   if (avatarSalesConfigured) await (await avatarShop.enableSales()).wait();
 
-  const adminSafeAddress = process.env.ADMIN_SAFE_ADDRESS || "";
-  if (process.env.REQUIRE_ADMIN_SAFE_ADDRESS === "true" && !adminSafeAddress) {
-    throw new Error("ADMIN_SAFE_ADDRESS is required when REQUIRE_ADMIN_SAFE_ADDRESS=true.");
-  }
-  if (adminSafeAddress && !ethers.isAddress(adminSafeAddress)) {
-    throw new Error("ADMIN_SAFE_ADDRESS must be a valid EVM Safe wallet address.");
-  }
   if (adminSafeAddress && adminSafeAddress.toLowerCase() !== deployer.address.toLowerCase()) {
     const ownableContracts = [manager, vault, land, sale, forceAllocation, avatarShop, shieldEngine, attackBoostEngine, objectiveEngine];
     for (const contract of ownableContracts) {
