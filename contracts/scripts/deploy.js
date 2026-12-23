@@ -151,6 +151,14 @@ async function main() {
     await (await avatarShop.setRevenueRecipient(avatarRevenueRecipient)).wait();
   }
 
+  const shieldEngine = await deployContract("ShieldEngine", [
+    deployer.address,
+    await land.getAddress(),
+    await manager.getAddress(),
+    seasonId
+  ]);
+  await (await manager.setSeasonBurner(seasonId, await shieldEngine.getAddress(), true)).wait();
+
   const combat = await deployContract("CombatEngine", [
     await land.getAddress(),
     await manager.getAddress(),
@@ -158,6 +166,7 @@ async function main() {
     (await manager.seasons(seasonId)).token,
     await forceAllocation.getAddress(),
     await avatarShop.getAddress(),
+    await shieldEngine.getAddress(),
     seasonId
   ]);
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
@@ -186,6 +195,7 @@ async function main() {
     rankingEngine: await ranking.getAddress(),
     prizeVault: await vault.getAddress(),
     avatarShop: await avatarShop.getAddress(),
+    shieldEngine: await shieldEngine.getAddress(),
     avatarPriceWld: avatarPriceRaw || null,
     avatarRevenueRecipient: avatarRevenueRecipient || null,
     avatarSalesStatus: avatarSalesConfigured ? "ENABLED" : "DISABLED: configure AVATAR_PRICE_WLD and AVATAR_REVENUE_RECIPIENT",
