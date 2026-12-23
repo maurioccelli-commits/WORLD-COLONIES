@@ -7,6 +7,8 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 interface IPrizeSeasonManager {
+    function gameTimestamp() external view returns (uint64);
+    function isGamePaused() external view returns (bool);
     function seasons(uint256 seasonId)
         external
         view
@@ -69,6 +71,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     error ClaimPeriodExpired();
     error ClaimPeriodNotExpired();
     error ExpiredPrizesAlreadySwept();
+    error GamePaused();
 
     event SaleAuthorizationChanged(address indexed sale, bool authorized);
     event RankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
@@ -95,8 +98,9 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
     function isSeasonReady(uint256 seasonId) external view returns (bool) {
         (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
-        return tokenAddress != address(0)
-            && block.timestamp < endTime
+        return !seasonManager.isGamePaused()
+            && tokenAddress != address(0)
+            && seasonManager.gameTimestamp() < endTime
             && rankingEngineOf[seasonId] != address(0)
             && scheduleConfigured[seasonId]
             && !seasonFinalized[seasonId];
@@ -146,9 +150,10 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function recordDeposit(uint256 seasonId, uint256 amount) external {
         if (!authorizedSales[msg.sender]) revert OnlyAuthorizedSale();
         if (amount == 0) revert InvalidAmount();
+        if (seasonManager.isGamePaused()) revert GamePaused();
         (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
-        if (block.timestamp >= endTime || seasonFinalized[seasonId]) revert SeasonAlreadyEnded();
+        if (seasonManager.gameTimestamp() >= endTime || seasonFinalized[seasonId]) revert SeasonAlreadyEnded();
         if (!this.isSeasonReady(seasonId)) revert RankingNotConfigured();
         if (wld.balanceOf(address(this)) < totalAccounted + amount) {
             revert InsufficientUnaccountedBalance();
@@ -162,7 +167,8 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function finalizeSeason(uint256 seasonId) external {
         (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
-        if (block.timestamp < endTime) revert SeasonNotEnded();
+        if (seasonManager.isGamePaused()) revert GamePaused();
+        if (seasonManager.gameTimestamp() < endTime) revert SeasonNotEnded();
         if (seasonFinalized[seasonId]) revert SeasonAlreadyFinalized();
 
         address rankingAddress = rankingEngineOf[seasonId];
