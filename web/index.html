@@ -235,7 +235,7 @@ const SALE_ABI=["function wld() view returns(address)","function landPrice() vie
 const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
 const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function claimProduction(uint256[])"];
 const COMBAT_ABI=["function attack(uint256) returns(uint256)","function attacksUsedInWindow(address) view returns(uint8)","function currentAttackWindow(address) view returns(uint256)","event AttackResolved(uint256 indexed attackId,address indexed attacker,address indexed defender,uint256 landId,uint256 productionAvailable,uint256 attackForce,uint256 defenseForce,uint256 stolenAmount)"];
-const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)","function topEntries(uint256) view returns(address[] accounts,uint256[] entryScores)"];
+const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function finalizationStarted() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)","function topEntries(uint256) view returns(address[] accounts,uint256[] entryScores)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
 let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[],readProvider,liveCombat,liveRanking,liveToken,liveSeasonId=0,liveTokenDecimals=18,liveTokenSymbol="CLY";
@@ -482,7 +482,7 @@ async function attackLand(){
 
 async function refreshRanking(){
  if(!ranking){setText("myScore",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));setText("rankingState","No configurado");setText("rankingLiveStatus","LIVE · sin conexión");return}
- const rankingFinalized=await ranking.finalized();
+ const [rankingFinalized,finalizationStarted]=await Promise.all([ranking.finalized(),ranking.finalizationStarted()]);
  const [score,block,seasonFinalized]=await Promise.all([ranking.scores(wallet),provider.getBlock("latest"),vault?vault.seasonFinalized(seasonId):false]);
  const closed=Number(block.timestamp)>=Number(season.endTime);
  setText("myScore",fmt(score,tokenDecimals));
@@ -497,6 +497,11 @@ async function refreshRanking(){
   notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":prize>0n?"Tu premio está disponible para reclamar.":seasonFinalized?"La asignación de premios está completa.":"El cierre y la asignación avanzan por lotes después de la temporada.","good");
  }
  let accounts=[],scores=[];
+ if(finalizationStarted&&!rankingFinalized){
+  $("rankingList").innerHTML='<div class="empty">El ranking quedó congelado y se está consolidando por lotes. Las posiciones finales aparecerán cuando termine el proceso.</div>';
+  setText("rankingLiveStatus","CIERRE · procesando");
+  return;
+ }
  if(rankingFinalized){
   const count=Math.min(30,Number(await ranking.winnerCount()));
   for(let i=0;i<count;i++){const w=await ranking.winnerAt(i);accounts.push(w.account);scores.push(w.score)}
@@ -526,7 +531,13 @@ async function initPublicLive(requestedSeason=Number(cfg.seasonId||0)){
 }
 async function refreshPublicRanking(){
  if(!liveRanking){setText("rankingLiveStatus","LIVE · esperando contratos");return}
- const finalized=await liveRanking.finalized();let accounts=[],scores=[];
+ const [finalized,finalizationStarted]=await Promise.all([liveRanking.finalized(),liveRanking.finalizationStarted()]);
+ let accounts=[],scores=[];
+ if(finalizationStarted&&!finalized){
+  $("rankingList").innerHTML='<div class="empty">El ranking quedó congelado y se está consolidando por lotes. Las posiciones finales aparecerán cuando termine el proceso.</div>';
+  setText("rankingLiveStatus","CIERRE · procesando");
+  return;
+ }
  if(finalized){
   const count=Math.min(30,Number(await liveRanking.winnerCount()));
   for(let i=0;i<count;i++){const winner=await liveRanking.winnerAt(i);accounts.push(winner.account);scores.push(winner.score)}
