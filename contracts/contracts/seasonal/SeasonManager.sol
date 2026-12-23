@@ -120,7 +120,7 @@ contract SeasonManager is Ownable {
     }
 
     /// @notice Returns a season only while its exact 72-hour presale window is open.
-    /// @dev The next season's presale may overlap the final three days of the current season.
+    /// @dev The next presale starts only after the previous season closes and a three-day inter-season pause ends.
     function nextSeasonForSale() external view returns (uint256) {
         // The current season remains purchasable throughout its five-day Preparation phase.
         if (seasonCount != 0) {
