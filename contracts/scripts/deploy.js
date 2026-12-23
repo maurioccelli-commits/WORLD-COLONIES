@@ -259,7 +259,7 @@ async function main() {
   if (avatarSalesConfigured) await (await avatarShop.enableSales()).wait();
 
   if (adminSafeAddress && adminSafeAddress.toLowerCase() !== deployer.address.toLowerCase()) {
-    const ownableContracts = [manager, vault, land, sale, forceAllocation, avatarShop, shieldEngine, attackBoostEngine, objectiveEngine];
+    const ownableContracts = [manager, vault, land, sale, forceAllocation, avatarShop, shieldEngine, attackBoostEngine, objectiveEngine, eventRegistry];
     for (const contract of ownableContracts) {
       await (await contract.transferOwnership(adminSafeAddress)).wait();
     }
@@ -290,6 +290,7 @@ async function main() {
     shieldEngine: await shieldEngine.getAddress(),
     attackBoostEngine: await attackBoostEngine.getAddress(),
     objectiveEngine: await objectiveEngine.getAddress(),
+    eventRegistry: await eventRegistry.getAddress(),
     avatarPriceWld: avatarPriceRaw || null,
     avatarRevenueRecipient: avatarRevenueRecipient || null,
     avatarSalesStatus: avatarSalesConfigured ? "ENABLED" : "DISABLED: configure AVATAR_PRICE_WLD and AVATAR_REVENUE_RECIPIENT",
