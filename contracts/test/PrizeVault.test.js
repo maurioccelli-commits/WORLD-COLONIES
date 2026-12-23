@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("PrizeVault", function () {
-  async function fixture() {
+  async function fixture(withExtraParcel = true) {
     const [owner, playerA, playerB, sale, outsider] = await ethers.getSigners();
 
     const MockWLD = await ethers.getContractFactory("MockWLD");
@@ -31,11 +31,12 @@ describe("PrizeVault", function () {
     await land.setSale(await minter.getAddress());
     await minter.mint(playerA.address, 1);
     await minter.mint(playerB.address, 2);
-    await minter.mint(playerB.address, 3);
+    if (withExtraParcel) await minter.mint(playerB.address, 3);
 
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, ethers.parseEther("1"));
     await manager.setSeasonModule(1, await production.getAddress(), true, false);
+    await ranking.setProductionEngine(await production.getAddress());
 
     await wld.mint(sale.address, 1000);
     await wld.connect(sale).transfer(await vault.getAddress(), 1000);
@@ -57,6 +58,7 @@ describe("PrizeVault", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
+    await production.finalizeProduction([1, 2, 3]);
     await vault.finalizeSeason(1);
 
     expect(await vault.prizeAmount(1, playerB.address)).to.equal(700);
@@ -73,13 +75,14 @@ describe("PrizeVault", function () {
   });
 
   it("averages prize positions among tied players", async function () {
-    const { playerA, playerB, manager, vault, production, start } = await fixture();
+    const { playerA, playerB, manager, vault, production, start } = await fixture(false);
     await moveTo(start + 3600);
     await production.connect(playerA).claimProduction([1]);
     await production.connect(playerB).claimProduction([2]);
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
+    await production.finalizeProduction([1, 2]);
     await vault.finalizeSeason(1);
 
     expect(await vault.prizeAmount(1, playerA.address)).to.equal(500);
@@ -92,6 +95,7 @@ describe("PrizeVault", function () {
     await production.connect(playerA).claimProduction([1]);
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
+    await production.finalizeProduction([1, 2, 3]);
     await vault.finalizeSeason(1);
 
     const deadline = await vault.claimDeadline(1);
@@ -129,6 +133,7 @@ describe("PrizeVault", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
+    await production.finalizeProduction([1, 2, 3]);
     await vault.finalizeSeason(1);
 
     expect(await vault.prizeAmount(1, playerA.address)).to.equal(700);
