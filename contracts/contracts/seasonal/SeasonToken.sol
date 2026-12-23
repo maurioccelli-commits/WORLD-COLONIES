@@ -26,6 +26,10 @@ contract SeasonToken is ERC20 {
     mapping(address => bool) public combatControllers;
     mapping(address => uint256) public eligibleBalanceOf;
     mapping(address => uint256) public lockedEligibleOf;
+    // Combat reserves are independent from the ranking-eligibility ledger.
+    mapping(address => uint256) public attackReserveOf;
+    mapping(address => uint64) public attackReserveUntil;
+    mapping(address => uint256) public defenseReserveOf;
 
     struct Checkpoint {
         uint64 timestamp;
@@ -46,6 +50,9 @@ contract SeasonToken is ERC20 {
     error InsufficientUnlockedEligibleBalance();
     error LockedTokens();
     error RankingEngineAlreadyConfigured();
+    error InsufficientFreeBalance();
+    error AttackReserveStillActive();
+    error InvalidAttackExpiry();
 
     event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
     event EligibleMint(address indexed account, uint256 amount);
@@ -54,6 +61,8 @@ contract SeasonToken is ERC20 {
     event EligibleLocked(address indexed account, uint256 amount, uint256 totalLocked);
     event EligibleUnlocked(address indexed account, uint256 amount, uint256 remainingLocked);
     event RankingEngineConfigured(address indexed rankingEngine);
+    event AttackReserveSet(address indexed account, uint256 amount, uint64 expiresAt);
+    event DefenseReserveSet(address indexed account, uint256 amount);
 
     constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
         ERC20(name_, symbol_)
@@ -160,6 +169,44 @@ contract SeasonToken is ERC20 {
         emit EligibleMoved(from, to, amount);
         emit EligibleUnlocked(from, amount, lockedEligibleOf[from]);
     }
+    /// @notice Available balance after all active combat and eligibility locks.
+    function freeBalanceOf(address account) public view returns (uint256) {
+        uint256 locked = lockedEligibleOf[account] + defenseReserveOf[account];
+        if (block.timestamp < attackReserveUntil[account]) locked += attackReserveOf[account];
+        uint256 balance = balanceOf(account);
+        return balance > locked ? balance - locked : 0;
+    }
+
+    /// @notice Active attack allocation. It expires automatically after the six-hour window.
+    function activeAttackReserveOf(address account) external view returns (uint256) {
+        return block.timestamp < attackReserveUntil[account] ? attackReserveOf[account] : 0;
+    }
+
+    /// @notice Locks CLY for attack for a caller-selected amount and fixed expiry.
+    function reserveAttack(address account, uint256 amount, uint64 expiresAt) external {
+        if (!combatControllers[msg.sender]) revert OnlyCombatController();
+        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (account == address(0)) revert ZeroAddress();
+        if (amount == 0) revert InvalidAmount();
+        if (block.timestamp < attackReserveUntil[account]) revert AttackReserveStillActive();
+        if (expiresAt <= block.timestamp || expiresAt > block.timestamp + 6 hours) revert InvalidAttackExpiry();
+        if (amount > freeBalanceOf(account)) revert InsufficientFreeBalance();
+        attackReserveOf[account] = amount;
+        attackReserveUntil[account] = expiresAt;
+        emit AttackReserveSet(account, amount, expiresAt);
+    }
+
+    /// @notice Sets the player's general defense reserve; zero releases it.
+    function setDefenseReserve(address account, uint256 amount) external {
+        if (!combatControllers[msg.sender]) revert OnlyCombatController();
+        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (account == address(0)) revert ZeroAddress();
+        uint256 current = defenseReserveOf[account];
+        if (amount > current && amount - current > freeBalanceOf(account)) revert InsufficientFreeBalance();
+        defenseReserveOf[account] = amount;
+        emit DefenseReserveSet(account, amount);
+    }
+
     /// @notice Returns the last eligible balance checkpoint strictly before timestamp_.
     function eligibleBalanceAtTime(address account, uint256 timestamp_)
         external
@@ -184,7 +231,7 @@ contract SeasonToken is ERC20 {
 
     function _update(address from, address to, uint256 value) internal override {
         bool ordinaryTransfer = from != address(0) && to != address(0) && from != to && !_movingEligible;
-        if (ordinaryTransfer && value > balanceOf(from) - lockedEligibleOf[from]) {
+        if (ordinaryTransfer && value > freeBalanceOf(from)) {
             revert LockedTokens();
         }
         super._update(from, to, value);
