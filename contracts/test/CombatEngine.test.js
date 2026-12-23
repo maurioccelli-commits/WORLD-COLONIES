@@ -45,7 +45,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     await manager.setSeasonBurner(1, await shield.getAddress(), true);
 
     const Boost = await ethers.getContractFactory("AttackBoostEngine");
-    const boost = await Boost.deploy(owner.address);
+    const boost = await Boost.deploy(owner.address, await manager.getAddress());
 
     const Combat = await ethers.getContractFactory("CombatEngine");
     const combat = await Combat.deploy(
