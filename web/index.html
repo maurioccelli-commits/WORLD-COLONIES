@@ -604,7 +604,7 @@ function drawGlobe(){
   const previewOccupied=!wallet&&((p.id>=118&&p.id<=125)||(p.id>=168&&p.id<=175)||(p.id>=318&&p.id<=323));
   const occupied=wallet?p.id<=globeState.totalMinted:previewOccupied;
   const own=wallet?occupied&&ownedIds.includes(p.id):previewOwned;
-  let color=own?"#ff928e":occupied?"#ffd27f":"#dcecff";
+  let color=own?"#ff2424":occupied?"#ffb000":"#dcecff";
   const v=faceVertices[p.face],i=p.row*(across+1)+p.col;
   const a=v[i],b=v[i+1],c=v[i+across+2],d=v[i+across+1];
   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
