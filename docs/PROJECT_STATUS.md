@@ -245,3 +245,15 @@ La regla funcional está documentada en `docs/SEASONAL_GAMEPLAY_SPEC.md`, `docs/
 ## Dependencia de avatares para el combate
 
 El diseño vigente permite atacar sin poseer parcelas y distribuye la fuerza ofensiva entre los avatares de combate de cada atacante. El precio de referencia aprobado es 2,50 WLD por avatar y no existe un límite de compra por jugador. Sin embargo, aún falta diseñar e implementar el contrato/registro que pruebe on-chain la cantidad de avatares por wallet y definir su relación con la venta y las transferencias. No se debe inventar un recuento administrativo ni reutilizar el contrato histórico `WorldColony.sol`. La fuerza defensiva sí se distribuye entre las parcelas del defensor.
+
+
+## Avatares soulbound — implementación inicial
+
+- [x] Crear `CombatAvatarNFT.sol`: ERC-721 soulbound; acuñación solo por venta; contador `avatarCountOf(wallet)` y `totalMinted`.
+- [x] Bloquear transferencias, safe transfers, aprobaciones, operadores y burn; sin función de reasignación administrativa.
+- [x] Crear `CombatAvatarSale.sol`: precio fijo 2,50 WLD (18 decimales), compras por cantidad sin límite por wallet, reparto 70/20/10 y registro del 70% en PrizeVault.
+- [x] Añadir `CombatAvatarSale.test.js` para compra múltiple, recuento on-chain, distribución, restricciones soulbound, permisos y pausa.
+- [x] CI de Contracts y World Colonies contracts aprobadas en commit `237803c3` (compilación y pruebas completas).
+- [ ] Integrar el recuento de avatares en CombatEngine y permitir atacar sin parcelas.
+- [ ] Reemplazar el combate aleatorio provisional por la fórmula determinista de botín y la distribución de fuerza aprobadas.
+- [ ] Ejecutar pruebas de integración y revisión de seguridad antes de cualquier despliegue.
