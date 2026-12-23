@@ -4,6 +4,10 @@ pragma solidity ^0.8.24;
 import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 
+interface ILandGameClock {
+    function gameTimestamp() external view returns (uint64);
+}
+
 /// @notice Soulbound land ownership for the seasonal WORLD COLONIES game.
 contract SeasonalLandNFT is ERC721, Ownable {
     uint256 public constant MAX_LANDS = 18_000;
@@ -11,6 +15,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     uint256 public constant REWARD_RESERVE = 1_500;
 
     address public sale;
+    address public seasonClock;
     mapping(uint256 => address) public rewardEngineForSeason;
     uint256 public totalMinted;
     mapping(uint256 => uint256) public totalMintedForSeason;
@@ -27,6 +32,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     error ZeroAddress();
     error SaleAlreadyConfigured();
     error RewardEngineAlreadyConfigured();
+    error SeasonClockAlreadyConfigured();
     error OnlyRewardEngine();
     error RewardReserveSoldOut();
     error OnlySale();
@@ -37,6 +43,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     error SoulboundApprovalsDisabled();
 
     event SaleConfigured(address indexed saleAddress);
+    event SeasonClockConfigured(address indexed clock);
     event RewardEngineConfigured(uint256 indexed seasonId, address indexed rewardEngine);
     event LandMinted(uint256 indexed landId, address indexed owner, uint256 indexed seasonId, uint64 mintedTimestamp);
 
@@ -45,6 +52,17 @@ contract SeasonalLandNFT is ERC721, Ownable {
         Ownable(initialOwner)
     {
         if (initialOwner == address(0)) revert ZeroAddress();
+    }
+
+    function setSeasonClock(address clock) external onlyOwner {
+        if (seasonClock != address(0)) revert SeasonClockAlreadyConfigured();
+        if (clock == address(0)) revert ZeroAddress();
+        seasonClock = clock;
+        emit SeasonClockConfigured(clock);
+    }
+
+    function _gameTimestamp() internal view returns (uint64) {
+        return seasonClock == address(0) ? uint64(block.timestamp) : ILandGameClock(seasonClock).gameTimestamp();
     }
 
     function setSale(address sale_) external onlyOwner {
@@ -132,12 +150,12 @@ contract SeasonalLandNFT is ERC721, Ownable {
         tokenId = tokenIdForSeason(seasonId, landId);
         totalMintedForSeason[seasonId] = landId;
         totalMinted += 1;
-        mintedAt[tokenId] = uint64(block.timestamp);
+        mintedAt[tokenId] = _gameTimestamp();
         seasonOfLand[tokenId] = seasonId;
         localLandId[tokenId] = landId;
         landCountOf[recipient] += 1;
         landCountOfSeason[recipient][seasonId] += 1;
         _safeMint(recipient, tokenId);
-        emit LandMinted(tokenId, recipient, seasonId, uint64(block.timestamp));
+        emit LandMinted(tokenId, recipient, seasonId, _gameTimestamp());
     }
 }
