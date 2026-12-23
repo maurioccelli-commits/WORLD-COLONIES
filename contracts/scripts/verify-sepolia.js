@@ -1,0 +1,101 @@
+const { ethers } = require("hardhat");
+
+function requiredAddress(name) {
+  const value = process.env[name];
+  if (!value || !ethers.isAddress(value)) {
+    throw new Error(name + " must be a deployed contract address.");
+  }
+  return value;
+}
+
+async function main() {
+  const chainId = Number((await ethers.provider.getNetwork()).chainId);
+  if (chainId !== 4801) {
+    throw new Error("Read-only integration verification is restricted to World Chain Sepolia (4801).");
+  }
+
+  const seasonId = BigInt(process.env.SEASON_ID || "1");
+  const addresses = {
+    manager: requiredAddress("SEASON_MANAGER_ADDRESS"),
+    vault: requiredAddress("PRIZE_VAULT_ADDRESS"),
+    land: requiredAddress("LAND_NFT_ADDRESS"),
+    landSale: requiredAddress("LAND_SALE_ADDRESS"),
+    avatar: requiredAddress("AVATAR_NFT_ADDRESS"),
+    avatarSale: requiredAddress("AVATAR_SALE_ADDRESS"),
+    production: requiredAddress("PRODUCTION_ENGINE_ADDRESS"),
+    ranking: requiredAddress("RANKING_ENGINE_ADDRESS"),
+    combat: requiredAddress("COMBAT_ENGINE_ADDRESS")
+  };
+
+  const manager = await ethers.getContractAt("SeasonManager", addresses.manager);
+  const vault = await ethers.getContractAt("PrizeVault", addresses.vault);
+  const land = await ethers.getContractAt("SeasonalLandNFT", addresses.land);
+  const landSale = await ethers.getContractAt("SeasonalLandSale", addresses.landSale);
+  const avatar = await ethers.getContractAt("CombatAvatarNFT", addresses.avatar);
+  const avatarSale = await ethers.getContractAt("CombatAvatarSale", addresses.avatarSale);
+  const production = await ethers.getContractAt("ProductionEngine", addresses.production);
+  const ranking = await ethers.getContractAt("RankingEngine", addresses.ranking);
+  const combat = await ethers.getContractAt("CombatEngine", addresses.combat);
+
+  const season = await manager.seasons(seasonId);
+  if (season.token === ethers.ZeroAddress) throw new Error("Season does not exist.");
+  const token = await ethers.getContractAt("SeasonToken", season.token);
+  const scheduleLength = Number(await vault.prizeScheduleLength(seasonId));
+  const schedule = [];
+  let scheduleBps = 0n;
+  for (let i = 0; i < scheduleLength; i++) {
+    const share = await vault.prizeShareBps(seasonId, i);
+    schedule.push(Number(share));
+    scheduleBps += share;
+  }
+
+  const checks = [
+    ["ranking season id", (await ranking.seasonId()) === seasonId],
+    ["ranking season manager", (await ranking.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
+    ["ranking season end", (await ranking.seasonEnd()) === season.endTime],
+    ["ranking has 30 positions", (await ranking.maxWinners()) === 30n],
+    ["token points to ranking", (await token.rankingEngine()).toLowerCase() === addresses.ranking.toLowerCase()],
+    ["vault points to ranking", (await vault.rankingEngineOf(seasonId)).toLowerCase() === addresses.ranking.toLowerCase()],
+    ["vault schedule configured", await vault.scheduleConfigured(seasonId)],
+    ["vault schedule has 30 entries", scheduleLength === 30],
+    ["schedule does not exceed 100%", scheduleBps <= 10000n],
+    ["land sale is wired to land NFT", (await land.sale()).toLowerCase() === addresses.landSale.toLowerCase()],
+    ["avatar sale is wired to avatar NFT", (await avatar.sale()).toLowerCase() === addresses.avatarSale.toLowerCase()],
+    ["PrizeVault authorizes land sale", await vault.authorizedSales(addresses.landSale)],
+    ["PrizeVault authorizes avatar sale", await vault.authorizedSales(addresses.avatarSale)],
+    ["production module is authorized to mint", await token.minters(addresses.production)],
+    ["combat module is authorized to move eligibility", await token.combatControllers(addresses.combat)],
+    ["production uses expected season", (await production.seasonId()) === seasonId],
+    ["combat uses expected season", (await combat.seasonId()) === seasonId],
+    ["combat uses expected land NFT", (await combat.landNFT()).toLowerCase() === addresses.land.toLowerCase()],
+    ["combat uses expected avatar NFT", (await combat.avatarNFT()).toLowerCase() === addresses.avatar.toLowerCase()],
+    ["combat uses expected production engine", (await combat.productionEngine()).toLowerCase() === addresses.production.toLowerCase()],
+    ["combat uses expected season token", (await combat.seasonToken()).toLowerCase() === season.token.toLowerCase()],
+    ["land sale remains stopped", !(await landSale.saleStarted())],
+    ["avatar sale remains stopped", !(await avatarSale.saleStarted())],
+    ["ranking is not prematurely finalized", !(await ranking.finalized())]
+  ];
+
+  const failures = checks.filter(([, ok]) => !ok);
+  console.log(JSON.stringify({
+    network: "World Chain Sepolia",
+    chainId,
+    seasonId: seasonId.toString(),
+    seasonToken: season.token,
+    seasonStart: Number(season.startTime),
+    seasonEnd: Number(season.endTime),
+    scheduleBps: schedule,
+    scheduleTotalBps: scheduleBps.toString(),
+    checks: checks.map(([name, ok]) => ({ name, result: ok ? "PASS" : "FAIL" })),
+    result: failures.length === 0 ? "PASS" : "FAIL"
+  }, null, 2));
+
+  if (failures.length !== 0) {
+    throw new Error("Sepolia integration verification failed: " + failures.map(([name]) => name).join(", "));
+  }
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
