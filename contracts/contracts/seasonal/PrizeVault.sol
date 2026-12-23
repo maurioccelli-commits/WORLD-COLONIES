@@ -174,31 +174,48 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         uint256 allocated;
         uint256 i;
         while (i < count) {
-            (, uint256 score) = ranking.winnerAt(i);
-            uint256 groupEnd = i + 1;
-            uint256 groupShareBps = _prizeSchedule[seasonId][i];
-
-            while (groupEnd < count) {
-                (, uint256 nextScore) = ranking.winnerAt(groupEnd);
-                if (nextScore != score) break;
-                groupShareBps += _prizeSchedule[seasonId][groupEnd];
-                groupEnd += 1;
-            }
-
-            uint256 groupSize = groupEnd - i;
-            uint256 groupAmount = (pool * groupShareBps) / BPS;
-            uint256 amountPerWinner = groupAmount / groupSize;
-            for (uint256 j = i; j < groupEnd; ++j) {
-                (address winner,) = ranking.winnerAt(j);
-                prizeAmount[seasonId][winner] = amountPerWinner;
-                allocated += amountPerWinner;
-            }
+            (uint256 groupEnd, uint256 groupShareBps) = _findTiedGroup(seasonId, ranking, i, count);
+            allocated += _allocateTiedGroup(seasonId, ranking, i, groupEnd, groupShareBps, pool);
             i = groupEnd;
         }
 
         seasonFinalized[seasonId] = true;
         claimDeadline[seasonId] = uint64(block.timestamp + 30 days);
         emit SeasonPrizesFinalized(seasonId, count, allocated);
+    }
+
+    function _findTiedGroup(
+        uint256 seasonId,
+        IPrizeRanking ranking,
+        uint256 start,
+        uint256 count
+    ) internal view returns (uint256 groupEnd, uint256 groupShareBps) {
+        (, uint256 score) = ranking.winnerAt(start);
+        groupEnd = start + 1;
+        groupShareBps = _prizeSchedule[seasonId][start];
+        while (groupEnd < count) {
+            (, uint256 nextScore) = ranking.winnerAt(groupEnd);
+            if (nextScore != score) break;
+            groupShareBps += _prizeSchedule[seasonId][groupEnd];
+            groupEnd += 1;
+        }
+    }
+
+    function _allocateTiedGroup(
+        uint256 seasonId,
+        IPrizeRanking ranking,
+        uint256 start,
+        uint256 groupEnd,
+        uint256 groupShareBps,
+        uint256 pool
+    ) internal returns (uint256 allocated) {
+        uint256 groupSize = groupEnd - start;
+        uint256 amountPerWinner = ((pool * groupShareBps) / BPS) / groupSize;
+        for (uint256 i = start; i < groupEnd; ++i) {
+            (address winner,) = ranking.winnerAt(i);
+            prizeAmount[seasonId][winner] = amountPerWinner;
+            allocated += amountPerWinner;
+        }
     }
 
     function claimPrize(uint256 seasonId) external nonReentrant {
