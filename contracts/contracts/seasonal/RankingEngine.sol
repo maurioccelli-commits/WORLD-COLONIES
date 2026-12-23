@@ -12,7 +12,7 @@ interface IRankingSeasonManager {
 /// @dev Score changes are supplied exclusively by the season's immutable ranking observer.
 contract RankingEngine {
     uint256 public constant MAX_PLAYERS = 18_000;
-    uint256 public constant MAX_WINNERS = 20;
+    uint256 public constant MAX_WINNERS = 30;
 
     struct Entry {
         address account;
