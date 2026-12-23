@@ -111,7 +111,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
         if (landHasPendingAttack[landId]) revert PendingAttack();
         if (amount == 0) revert InvalidAmount();
-        seasonToken.lockEligible(msg.sender, amount);
+        seasonToken.lockBalance(msg.sender, amount);
         defenseAllocated[landId] += amount;
         emit DefenseAllocationChanged(msg.sender, landId, defenseAllocated[landId]);
     }
@@ -122,7 +122,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         if (landHasPendingAttack[landId]) revert PendingAttack();
         if (amount == 0 || amount > defenseAllocated[landId]) revert InvalidAmount();
         defenseAllocated[landId] -= amount;
-        seasonToken.unlockEligible(msg.sender, amount);
+        seasonToken.unlockBalance(msg.sender, amount);
         emit DefenseAllocationChanged(msg.sender, landId, defenseAllocated[landId]);
     }
 
