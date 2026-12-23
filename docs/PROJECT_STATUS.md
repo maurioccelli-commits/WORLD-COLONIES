@@ -23,7 +23,7 @@
 - CombatAvatarNFT y CombatAvatarSale: avatares soulbound, precio fijo 2,50 WLD y compra ilimitada.
 - CombatEngine: ataques síncronos y deterministas, fuerza basada en saldo total, divisor por avatar/parcela, cinco ataques por ventana y liquidación atómica del botín.
 - RankingEngine: heap máximo indexado O(log N), sin máximo artificial de wallets, actualización por cambios de elegibilidad y vista topEntries(30) para consultar el ranking LIVE sin finalizarlo.
-- PrizeVault: tabla exacta de 30 posiciones, validación contra los BPS aprobados, empates que agrupan los puestos ocupados y reclamos únicos.
+- PrizeVault: tabla exacta de 30 posiciones, validación contra los BPS aprobados, empates que agrupan los puestos ocupados y reclamos únicos. La finalización y la asignación de premios avanzan en lotes de hasta 100 operaciones por transacción; los reclamos se habilitan solo al terminar todo el reparto.
 
 ## Web LIVE
 
@@ -38,11 +38,12 @@
 - Commit 3f6c53491d431167f86dd757b14b8cfc6639a549: Contracts CI run 51411649337 y World Colonies contracts run 51411649330, ambos success.
 - Commit e5eb93f8628169e92bb17215306ef94ebf123404: Contracts CI run 51412624673 y World Colonies contracts run 51412624722, ambos success.
 - Commit 7557b583fcaeff931b8c76d0a96a6d3faa5ba9b8: Contracts CI run 51412650818 y World Colonies contracts run 51412650913, ambos success. Incluye prueba de ranking LIVE.
-- Los commits posteriores de interfaz web deben pasar su propio CI y publicar el preview estático. No se debe inferir éxito antes de comprobar los runs.
+- Commit 5cdce1689538950e5ad480d0a96a6d3faa5ba9b8: World Colonies contracts run 51414371280 success; Contracts CI run 51414371082 estaba terminando el benchmark de estrés al actualizar esta nota. El flujo Hardhat completó compilación, 76 pruebas, validación JavaScript web y scripts de despliegue.
+- La publicación estática de Render se verificó en estado live; no despliega contratos ni habilita ventas.
 
 ## Pendientes que bloquean producción
 
-1. **Escalabilidad crítica:** RankingEngine.finalize() todavía materializa en una sola transacción todos los jugadores empatados en el puesto de corte. PrizeVault.finalizeSeason() también procesa los grupos en una sola transacción. Un empate masivo puede superar el gas disponible. Debe implementarse finalización y asignación paginadas o reclamables por grupo, sin introducir un máximo de wallets.
+1. **Gas de cierre:** la finalización y asignación paginadas ya están implementadas. RankingEngine procesa hasta 100 participantes por llamada e incluye el empate completo del corte; PrizeVault descubre y paga cada grupo en lotes de hasta 100 pasos. Hay una prueba con 105 wallets empatadas que verifica la distribución y que no se habiliten reclamos prematuros. Falta medir gas en World Chain y probar empates mucho mayores; no existe máximo artificial de wallets.
 2. Pruebas fuzz, invariantes y estrés adicionales para ranking, transferencias, elegibilidad, ataques y PrizeVault.
 3. Verificar gas y rendimiento en World Chain; el benchmark Hardhat local no garantiza el gas de producción.
 4. Integración real en World Chain Sepolia, verificación de direcciones, conexiones, permisos, ventas detenidas y pruebas con varias wallets.
