@@ -160,11 +160,12 @@ contract SeasonManager is Ownable {
         if (gamePaused) revert ConfigurationLocked();
         uint64 nowGame = gameTimestamp();
         if (startTime <= nowGame) revert InvalidStartTime();
-        if (startTime < nowGame + 2 * PRESALE_DURATION) revert InsufficientPresaleNotice();
+        if (startTime < nowGame + PRESALE_DURATION) revert InsufficientPresaleNotice();
 
         if (seasonCount != 0) {
             Season storage previous = seasons[seasonCount];
             if (!seasonCloseVerified[seasonCount]) revert PreviousSeasonNotClosed();
+            if (startTime < nowGame + 2 * PRESALE_DURATION) revert InsufficientPresaleNotice();
             if (startTime < previous.endTime + 2 * PRESALE_DURATION) revert SeasonOverlap();
         }
 
