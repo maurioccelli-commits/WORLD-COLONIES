@@ -4,7 +4,7 @@
 
 WORLD COLONIES es un juego Web3 competitivo de temporadas sobre World Chain, con un mundo limitado a 18.000 parcelas. Los jugadores compran parcelas con WLD real; cada parcela produce el token de la temporada. Los jugadores pueden atacar parcelas rivales para robar producción acumulada y compiten por un pozo de premios al cierre.
 
-Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswap. Comprar tokens no concede ventajas competitivas ni puntos para el ranking: la competición reconoce únicamente tokens obtenidos jugando y conservados en la wallet al instante de cierre.
+Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswap. Todos los tokens del saldo total aportan fuerza de ataque y defensa, independientemente de su procedencia; comprar tokens no concede elegibilidad para ranking ni premios. La competición reconoce únicamente el saldo elegible conservado en la wallet al instante de cierre.
 
 ## Ciclo principal
 
@@ -13,7 +13,7 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 3. Acumular producción del token vigente en las parcelas.
 4. Retirar la producción acumulada, con disponibilidad por intervalos horarios.
 5. Atacar parcelas rivales para intentar robar parte de su producción acumulada.
-6. Administrar el holding elegible, que afecta automáticamente la fuerza ofensiva y la defensa distribuida entre las parcelas.
+6. Administrar el saldo total de tokens, que determina la fuerza de ataque distribuida entre los avatares y la defensa distribuida entre las parcelas.
 7. Competir por el ranking de temporada.
 8. Al segundo exacto de finalización, tomar una instantánea on-chain del saldo elegible conservado en cada wallet y distribuir el pozo según las posiciones.
 
@@ -25,14 +25,14 @@ Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswa
 - Un token ERC-20 distinto por temporada.
 - Producción fija por parcela, con tasa por definir.
 - Retiro de producción por acumulación horaria.
-- Ataques con fuerza calculada a partir del saldo total del atacante, incluidos tokens comprados y obtenidos jugando; la fórmula exacta de conversión a fuerza sigue pendiente.
-- Defensa calculada a partir del saldo total del defensor, incluidos tokens comprados y obtenidos jugando; su fórmula exacta y distribución siguen pendientes de cierre.
-- Los tokens comprados y los obtenidos jugando cuentan por igual para fuerza ofensiva y defensiva porque se utiliza el saldo total. La elegibilidad es independiente y solo se usa para ranking y premios. La fórmula exacta de generación y normalización de fuerzas sigue pendiente.
+- Todos los tokens del saldo total cuentan por igual para fuerza ofensiva y defensiva, sin importar su procedencia. La elegibilidad se mantiene separada y solo se usa para ranking y premios.
+- Escala base aprobada: 1 token asignado = 1 punto porcentual (1%) de fuerza. La fuerza ofensiva se distribuye entre los avatares del atacante y la defensiva entre las parcelas del defensor. 100 tokens equivalen a 100% únicamente con 1 avatar atacante o 1 parcela defensora.
+- El atacante no necesita poseer parcelas: puede atacar con su avatar. La implementación debe usar la cantidad de avatares como divisor ofensivo y la cantidad de parcelas del defensor como divisor defensivo.
 - Cinco ataques por jugador cada seis horas. Los ataques fallidos consumen intento; no se acumulan intentos no utilizados.
 - Los ataques exitosos transfieren al atacante tanto el token robado como su atribución competitiva; el defensor pierde esa misma cantidad elegible.
 - **Los tokens de temporada pueden transferirse libremente, pero una transferencia ERC-20 ordinaria consume primero el saldo elegible del emisor. El receptor recibe tokens no elegibles: la transferencia no transmite ni crea puntos para el ranking.**
 - **La única excepción son los movimientos autorizados por las reglas del juego, como un robo exitoso, que transfiere al atacante exactamente la elegibilidad correspondiente y la descuenta al defensor.**
-- Comprar tokens en Uniswap o recibirlos mediante una transferencia ordinaria no genera elegibilidad para ranking ni premios. Esos tokens sí cuentan para fuerza de combate al integrar el saldo total. Vender o transferir tokens ganados reduce primero el saldo elegible del emisor.
+- Comprar, recibir o transferir tokens ordinariamente no genera elegibilidad para ranking ni premios. Todos esos tokens sí cuentan para fuerza de combate al integrar el saldo total. Vender o transferir tokens ganados reduce primero el saldo elegible del emisor.
 - El ranking usa una instantánea en el segundo exacto del cierre y considera exclusivamente el saldo elegible.
 - El token de cada temporada tendrá un pool contra WLD en Uniswap.
 - Cada venta de parcela en WLD se distribuye en tres destinos separados: 70% al pozo de premios, 20% a desarrollo y operación y 10% a la participación del creador.
