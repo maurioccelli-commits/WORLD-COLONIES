@@ -22,6 +22,20 @@ El feed del mundo publica únicamente eventos de combate confirmados. Identifica
 - Venta de parcelas: 70% pozo de premios, 20% desarrollo y operación, 10% creador.
 - Ranking con 30 posiciones. Los empates comparten por igual la suma de los premios de los puestos ocupados. La tabla aprobada suma 100%.
 
+## Devnet online de pruebas
+
+**Entorno aislado:** https://world-colonies-devnet.onrender.com/
+
+- Chain ID 31337, red EVM Hardhat; no es World Chain, Sepolia ni Mainnet.
+- WLD ficticio (Mock WLD / mWLD), CLY ficticio y ETH ficticio para gas.
+- Ocho jugadores bot con billeteras independientes, diez parcelas y avatares soulbound.
+- Simulación acelerada: una hora de juego cada 30 segundos; producción, ataques y robos son transacciones on-chain en la devnet.
+- Botón **Saldo de prueba** en la interfaz: entrega 100 ETH ficticios y 1.000 mWLD por wallet cada 30 minutos.
+- Logs JSON automáticos: transacciones, hash, bloque, gas, producción, resultado de ataques y comprobaciones de invariantes.
+- Estado y últimos eventos: `/api/status`; salud: `/healthz`.
+
+**Limitación del plan gratuito:** la cadena es efímera. Reinicios o nuevos despliegues reinician contratos, saldos y bots. El servicio puede suspenderse por inactividad. Persistencia y disponibilidad continua requieren infraestructura paga con disco persistente. No se habilita ni se cobra ningún recurso pago en esta etapa.
+
 ## Arquitectura
 
 - Contratos Solidity modulares en contracts/.
