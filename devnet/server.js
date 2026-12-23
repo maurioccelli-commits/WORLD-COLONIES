@@ -7,7 +7,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function waitRpc(){for(let i=0;i<60;i++){try{const r=await fetch("http://127.0.0.1:8545",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"eth_chainId",params:[]})});if((await r.json()).result==="0x7a69")return;}catch{}await sleep(1000);}throw Error("Hardhat RPC timeout");}
 async function boot(){
  rpc=spawn("npx",["hardhat","node","--hostname","127.0.0.1","--port","8545"],{cwd:CONTRACTS});
- rpc.stdout.on("data",b=>log("CHAIN",{message:b.toString().trim().slice(0,900)}));rpc.stderr.on("data",b=>log("CHAIN_WARN",{message:b.toString().trim().slice(0,900)}));
+ rpc.stdout.on("data",b=>log("CHAIN",{message:b.toString().replace(/Private Key: 0x[a-fA-F0-9]{64}/g,"Private Key: [REDACTED TEST KEY]").trim().slice(0,900)}));rpc.stderr.on("data",b=>log("CHAIN_WARN",{message:b.toString().trim().slice(0,900)}));
  rpc.on("exit",code=>{ready=false;log("CHAIN_EXIT",{code});process.exit(1);});
  await waitRpc();log("CHAIN_READY",{chainId:31337});
  const d=spawnSync("npx",["hardhat","run","scripts/deploy-devnet.js","--network","localhost"],{cwd:CONTRACTS,encoding:"utf8",env:{...process.env,SEASON_START_DELAY_SECONDS:"30",LAND_PRICE_WLD:"1",TOKENS_PER_LAND_PER_HOUR:"10"}});
@@ -20,6 +20,20 @@ async function boot(){
 app.get("/healthz",(_q,r)=>r.status(ready?200:503).json({ok:ready,chainId:31337}));
 app.get("/api/status",(_q,r)=>r.json({ready,chainId:31337,logs:logs.slice(-100)}));
 app.get("/config.js",(_q,r)=>{if(!ready||!fs.existsSync(FILE))return r.status(503).send("window.WORLD_COLONIES_CONFIG = {};");const a=JSON.parse(fs.readFileSync(FILE));const c={chainId:31337,rpcUrl:"https://"+(process.env.RENDER_EXTERNAL_HOSTNAME||"localhost"),seasonId:Number(a.seasonId),deploymentBlock:a.deploymentBlock,combatDeploymentBlock:a.deploymentBlock,contracts:{seasonManager:a.seasonManager,landNFT:a.landNFT,landSale:a.landSale,prizeVault:a.prizeVault},seasonContracts:{[a.seasonId]:{productionEngine:a.productionEngine,combatEngine:a.combatEngine,rankingEngine:a.rankingEngine}}};r.type("application/javascript").send("window.WORLD_COLONIES_CONFIG = "+JSON.stringify(c)+";");});
-app.post("/",express.raw({type:"*/*",limit:"5mb"}),async(q,r)=>{if(!ready)return r.status(503).json({error:"devnet_not_ready"});try{const u=await fetch("http://127.0.0.1:8545",{method:"POST",headers:{"content-type":"application/json"},body:q.body});r.status(u.status).type(u.headers.get("content-type")||"application/json").send(Buffer.from(await u.arrayBuffer()));}catch(e){log("RPC_PROXY_ERROR",{error:e.message});r.status(502).json({error:"rpc_unavailable"});}});
+const rpcRate=new Map();
+app.post("/",express.raw({type:"*/*",limit:"5mb"}),async(q,r)=>{
+ if(!ready)return r.status(503).json({error:"devnet_not_ready"});
+ const ip=q.ip||q.socket.remoteAddress,now=Date.now(),entry=rpcRate.get(ip)||{start:now,count:0};
+ if(now-entry.start>60000){entry.start=now;entry.count=0;} entry.count++;rpcRate.set(ip,entry);
+ if(entry.count>1200)return r.status(429).json({error:"rpc_rate_limited"});
+ try{
+  const payload=JSON.parse(q.body.toString("utf8"));
+  const items=Array.isArray(payload)?payload:[payload];
+  const forbidden=items.filter(x=>x&&typeof x.method==="string"&&(x.method==="eth_sendTransaction"||x.method==="eth_sign"||x.method.startsWith("personal_")||x.method.startsWith("hardhat_")||x.method.startsWith("evm_")||x.method.startsWith("miner_")||x.method.startsWith("anvil_")||x.method.startsWith("debug_")));
+  if(forbidden.length){const denied=forbidden.map(x=>({jsonrpc:"2.0",id:x.id??null,error:{code:-32601,message:"Method disabled on public devnet RPC; submit signed raw transactions only."}}));return r.type("application/json").send(Array.isArray(payload)?denied:denied[0]);}
+  const u=await fetch("http://127.0.0.1:8545",{method:"POST",headers:{"content-type":"application/json"},body:q.body});
+  r.status(u.status).type(u.headers.get("content-type")||"application/json").send(Buffer.from(await u.arrayBuffer()));
+ }catch(e){log("RPC_PROXY_ERROR",{error:e.message});r.status(400).json({error:"invalid_or_unavailable_rpc"});}
+});
 app.use(express.static(WEB,{index:"index.html"}));app.listen(PORT,"0.0.0.0",()=>log("HTTP_LISTENING",{port:PORT}));
 boot().catch(e=>{log("BOOT_FATAL",{error:e.stack||e.message});process.exit(1);});
