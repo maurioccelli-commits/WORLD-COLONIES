@@ -8,6 +8,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 interface IPrizeSeasonManager {
     function gameTimestamp() external view returns (uint64);
+    function realSeasonEndTimestamp(uint256 seasonId) external view returns (uint64);
     function isGamePaused() external view returns (bool);
     function seasons(uint256 seasonId)
         external
@@ -192,7 +193,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         }
 
         seasonFinalized[seasonId] = true;
-        claimDeadline[seasonId] = uint64(block.timestamp + 30 days);
+        claimDeadline[seasonId] = uint64(uint256(seasonManager.realSeasonEndTimestamp(seasonId)) + 30 days);
         emit SeasonPrizesFinalized(seasonId, eligibleWinnerCount, allocated);
     }
 
