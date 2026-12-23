@@ -2,12 +2,13 @@ require("dotenv").config();
 require("@nomicfoundation/hardhat-ethers");
 require("@nomicfoundation/hardhat-chai-matchers");
 
+const devnetChainId = Number(process.env.WORLD_COLONIES_DEVNET_CHAIN_ID || 31338);
 const accounts = process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [];
 module.exports = {
   solidity: { version: "0.8.24", settings: { optimizer: { enabled: true, runs: 300 } } },
   networks: {
     hardhat: {
-      chainId: 31338,
+      chainId: devnetChainId,
       accounts: { mnemonic: "test test test test test test test test test test test junk", count: 20 }
     },
     worldchain: {
@@ -22,7 +23,7 @@ module.exports = {
     },
     localhost: {
       url: "http://127.0.0.1:8545",
-      chainId: 31338,
+      chainId: devnetChainId,
       accounts: { mnemonic: "test test test test test test test test test test test junk", count: 20 }
     }
   }
