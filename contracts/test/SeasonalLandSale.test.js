@@ -71,8 +71,7 @@ describe("Seasonal land sale", function () {
   });
 
   it("rejects inventory splits that do not account for the full total", async function () {
-    const { manager, land } = await deployFixture();
-    await land.setSeasonClock(await manager.getAddress());
+    const { land } = await deployFixture(false);
     await expect(land.configureSeasonInventory(1, 100, 80, 10))
       .to.be.revertedWithCustomError(land, "InvalidInventory");
   });
