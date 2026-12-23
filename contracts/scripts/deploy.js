@@ -36,17 +36,11 @@ async function main() {
     throw new Error(`Unsupported chain ID ${chainId}. This script only deploys to World Chain Sepolia (4801).`);
   }
 
-  const wldAddress = process.env.WLD_TOKEN_ADDRESS;
-  let wld;
-  let mockWldAddress = null;
-  if (wldAddress) {
-    if (!ethers.isAddress(wldAddress)) throw new Error("WLD_TOKEN_ADDRESS is not a valid address.");
-    wld = wldAddress;
-  } else {
-    const mock = await deployContract("MockWLD");
-    await (await mock.mint(deployer.address, ethers.parseUnits("1000000", 18))).wait();
-    wld = await mock.getAddress();
-    mockWldAddress = wld;
+  // Validate all local configuration before broadcasting any deployment transaction.
+  const schedule = parsePrizeSchedule();
+  const maxWinners = Number(process.env.MAX_WINNERS || 30);
+  if (!Number.isInteger(maxWinners) || maxWinners !== 30 || schedule.length !== 30) {
+    throw new Error("MAX_WINNERS must be 30 and the prize schedule must contain exactly 30 positions.");
   }
 
   const developmentTreasury = process.env.DEVELOPMENT_TREASURY_ADDRESS || deployer.address;
@@ -59,10 +53,18 @@ async function main() {
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
   if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
-  const schedule = parsePrizeSchedule();
-  const maxWinners = Number(process.env.MAX_WINNERS || 30);
-  if (!Number.isInteger(maxWinners) || maxWinners < 1 || maxWinners !== 30 || schedule.length !== 30) {
-    throw new Error("MAX_WINNERS must be 30 and the prize schedule must contain exactly 30 positions.");
+
+  const wldAddress = process.env.WLD_TOKEN_ADDRESS;
+  let wld;
+  let mockWldAddress = null;
+  if (wldAddress) {
+    if (!ethers.isAddress(wldAddress)) throw new Error("WLD_TOKEN_ADDRESS is not a valid address.");
+    wld = wldAddress;
+  } else {
+    const mock = await deployContract("MockWLD");
+    await (await mock.mint(deployer.address, ethers.parseUnits("1000000", 18))).wait();
+    wld = await mock.getAddress();
+    mockWldAddress = wld;
   }
 
   const latest = await ethers.provider.getBlock("latest");
