@@ -27,7 +27,7 @@ El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, prop
 - Precio: 2,50 WLD por avatar; no existe límite de compra por wallet.
 - El pago de cada venta se distribuye 70% a premios, 20% a desarrollo/operación y 10% al creador, en una transacción atómica.
 - El atacante puede participar sin parcelas. La cantidad de avatares soulbound que posee la wallet se consulta on-chain y es el divisor de la fuerza ofensiva.
-- Especificación técnica: `docs/AVATAR_SYSTEM_SPEC.md`. El contrato NFT, la venta y la consulta on-chain siguen pendientes de implementación.
+- Especificación técnica: `docs/AVATAR_SYSTEM_SPEC.md`. La primera versión de `CombatAvatarNFT` y `CombatAvatarSale` ya está escrita y compiló con la suite de pruebas aprobada en CI (commit `237803c3`). La integración del recuento en `CombatEngine` sigue pendiente.
 
 ## 4. Parcelas
 
