@@ -291,3 +291,50 @@ Existe una primera versión contractual, aún no desplegada ni auditada:
 - En fallo, timeout o respuesta posterior al cierre, se desbloquea todo y no se modifica el ranking histórico.
 - La fórmula, límites de probabilidad, porcentaje robado y timeout son parámetros de despliegue provisionales; no deben considerarse aprobados hasta simularlos.
 - El proveedor mock solo se utiliza en tests. El combate no se puede habilitar en una red pública hasta verificar un proveedor criptográfico real y sus direcciones oficiales en World Chain.
+
+
+## Regla aprobada: comparación de fuerzas y cálculo del botín
+
+Esta regla prevalece sobre cualquier fórmula anterior de robo incluida como ejemplo, propuesta provisional o anexo de simulación.
+
+El botín se calcula siempre sobre la producción acumulada que permanece disponible en la parcela **en el instante del ataque**, después de considerar los retiros y robos anteriores. No se calcula sobre la producción original ni sobre el acumulado histórico bruto.
+
+Variables:
+- `P`: producción acumulada disponible y robable en la parcela al instante del ataque.
+- `F_A`: fuerza de ataque del atacante.
+- `F_D`: fuerza defensiva aplicable a la parcela objetivo.
+- `R`: cantidad de tokens que se trasladan como botín.
+
+Fórmula:
+
+`R = P × 0.50 × ((F_A − F_D) / F_A)`
+
+Condición:
+- La fórmula se aplica únicamente si `F_A > F_D`.
+- Si `F_A <= F_D`, el ataque no obtiene botín: `R = 0`.
+- La comparación no se redondea previamente. Una ventaja mínima puede producir una victoria y un botín muy pequeño; una fuerza igual o inferior a la defensa no roba nada.
+- El porcentaje máximo del botín es 50% de `P`, cuando la defensa es 0% y el ataque es superior a cero.
+
+Tabla de referencia cuando `F_A = 100%`:
+
+| Fuerza de ataque | Fuerza defensiva | Botín sobre P |
+|---:|---:|---:|
+| 100% | 0% | 50% |
+| 100% | 25% | 37,5% |
+| 100% | 50% | 25% |
+| 100% | 75% | 12,5% |
+| 100% | 100% | 0% |
+
+Ejemplos con `P = 1.000` y ataque de 100%:
+- Defensa 99,9%: botín 0,5 tokens.
+- Defensa 99%: botín 5 tokens.
+- Defensa 98%: botín 10 tokens.
+- Defensa 95%: botín 25 tokens.
+
+La precisión de las fuerzas debe conservarse durante la comparación y el cálculo. No se deben convertir anticipadamente a porcentajes enteros ni redondear antes de determinar el resultado. En contratos, se utilizará aritmética de punto fijo con precisión suficiente y el resultado final se redondeará hacia abajo a la unidad mínima del token; nunca se redondeará hacia arriba ni se crearán tokens por redondeo.
+
+No existe un límite acumulado global de robos por parcela. Cada atacante puede atacar un mismo objetivo como máximo una vez por período. Este límite individual por objetivo se suma al límite general de intentos de ataque por jugador ya definido para cada período.
+
+El robo válido descuenta exactamente `R` de la producción/saldo robable del defensor y acredita exactamente `R` al atacante, conservando la elegibilidad correspondiente. El robo no crea suministro ni permite contabilizar dos veces la misma unidad.
+
+La regla anterior determina el resultado económico de la comparación de fuerzas y el importe del botín; no debe sustituirse por una probabilidad aleatoria de éxito ni por un porcentaje fijo de robo. La fuente de aleatoriedad solo será necesaria para otras mecánicas que se aprueben expresamente, no para alterar esta fórmula.
