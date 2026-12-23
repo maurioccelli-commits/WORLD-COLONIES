@@ -141,13 +141,13 @@ describe("ProductionEngine — five land levels", function () {
   it("freezes production accrual and blocks claims while the global pause is active", async function () {
     const { playerA, manager, engine, start } = await fixture();
     await moveTo(start + 2 * 3600);
-    const beforePause = await engine.pendingProduction(1);
     await manager.pauseGame("emergency");
+    const atPause = await engine.pendingProduction(1);
     const pausedBlock = await ethers.provider.getBlock("latest");
 
     await moveTo(pausedBlock.timestamp + 6 * 3600);
     const duringPause = await engine.pendingProduction(1);
-    expect(duringPause[1]).to.equal(beforePause[1]);
+    expect(duringPause[1]).to.equal(atPause[1]);
     await expect(engine.connect(playerA).claimProduction([1]))
       .to.be.revertedWithCustomError(engine, "SeasonNotActive");
 
