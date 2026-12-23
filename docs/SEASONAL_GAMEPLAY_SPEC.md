@@ -15,9 +15,13 @@ Cada temporada tendrá un máximo independiente de **18.000 parcelas**. Los IDs 
 - Cada token de temporada puede negociarse contra WLD real en un pool de Uniswap en World Chain.
 - La compra de tokens en Uniswap no concede puntos, méritos, fuerza ofensiva ni defensa.
 - La venta de tokens obtenidos jugando reduce la cantidad elegible que el jugador conserva para la clasificación y para los cálculos de holding.
-- **Duración productiva acordada: 14 días exactos (336 horas)** por temporada, precedidos por una preventa de 3 días.
-- Cada temporada debe tener fecha/hora de inicio y finalización fijadas on-chain, además de parámetros publicados. La preventa abre en `startTime - 72 hours`; la producción va desde `startTime` hasta `endTime = startTime + 336 hours`. Los primeros 7 días son de producción protegida y los últimos 7 días permiten ataques sin detener la producción.
-- La fecha de inicio y el cierre quedan inmutables al crear la temporada; no se pueden extender ni acortar una vez creada. Las fases productivas de temporadas consecutivas no se solapan; la preventa de la siguiente puede abrir durante los últimos tres días de la temporada activa.
+- **Duración productiva acordada: 15 días exactos (360 horas)** por temporada, precedidos por una preventa de 3 días.
+- Cada temporada debe tener fecha/hora de inicio y finalización fijadas on-chain, además de parámetros publicados. La preventa abre en `startTime - 72 hours`; la producción va desde `startTime` hasta `endTime = startTime + 360 hours`.
+- Los 15 días productivos se dividen en tres fases consecutivas e iguales de 5 días (120 horas cada una): **Preparación** (producción activa, sin ataques y con reclamaciones habilitadas), **Conflicto** (producción, ataques y reclamaciones habilitados) y **Guerra total** (producción y ataques habilitados, con reclamaciones cerradas para todos).
+- Las compras de parcelas se habilitan al abrir la preventa y permanecen abiertas durante toda la fase de Preparación. Se cierran exactamente al comenzar la fase de Conflicto; no se admiten compras durante Conflicto ni Guerra total.
+- Las parcelas compradas durante la preventa comienzan a producir en `startTime`. Las parcelas compradas durante Preparación comienzan a producir en el timestamp de confirmación de compra, sin producción retroactiva.
+- Durante Guerra total no se puede reclamar la producción de ninguna parcela. La producción continúa acumulándose normalmente y permanece expuesta a los ataques hasta el cierre. En el cierre se liquida la producción pendiente neta de cada parcela, descontando lo robado, para el propietario correspondiente.
+- Las fases productivas de temporadas consecutivas no se solapan. La temporada siguiente no abre su preventa hasta que la temporada activa haya terminado, cerrado y liquidado conforme al ciclo general aprobado.
 - No se presupone paridad de precio entre el token de temporada y WLD.
 
 ## 3. Parcelas
@@ -31,7 +35,7 @@ Cada temporada tendrá un máximo independiente de **18.000 parcelas**. Los IDs 
 - El pago de mejora se quema de forma permanente. Solo se pueden utilizar tokens disponibles y desbloqueados; tokens comprometidos en ataque o defensa no pueden gastarse en mejoras.
 - La mejora liquida primero toda la producción pendiente al nivel anterior. El nuevo nivel rige únicamente desde el timestamp de confirmación de la mejora.
 - Las parcelas compradas incrementan la capacidad productiva del jugador.
-- La producción se acumula por tiempo en cada parcela hasta que el propietario la reclama o un ataque válido roba una parte, según el motor de combate que se implemente.
+- La producción se acumula por tiempo en cada parcela. Durante Preparación y Conflicto el propietario puede reclamarla; durante Guerra total las reclamaciones están bloqueadas y los ataques válidos pueden robar parte de la producción pendiente.
 - La producción se calcula proporcionalmente por segundo. Las fracciones se conservan entre reclamos y mejoras, sin pérdida ni doble conteo. En el cierre se liquida hasta el timestamp exacto de fin.
 - La producción de una parcela comienza en el momento más tardío entre su acuñación y el inicio de la temporada.
 - La producción termina en el timestamp inmutable de cierre. Puede reclamarse después del cierre, pero solo se liquida lo acumulado hasta ese instante.
@@ -121,14 +125,14 @@ Un jugador tiene 150 tokens elegibles disponibles para asignar. Puede dejar 100 
 
 ## 7. Ranking y cierre de temporada
 
-- El ranking se determina mediante una **instantánea on-chain en el límite temporal de finalización** de la temporada (14 días / 336 horas después de su inicio).
+- El ranking se determina mediante una **instantánea on-chain en el límite temporal de finalización** de la temporada (15 días / 360 horas después de su inicio).
 - La clasificación no se basa en el total de tokens ERC-20 de la wallet.
 - Solo cuenta el saldo elegible obtenido mediante producción propia y robos exitosos que permanezca en la wallet del jugador al instante de la instantánea.
 - Las compras en Uniswap no cuentan.
 - Las transferencias ERC-20 ordinarias no transmiten elegibilidad: el emisor pierde primero saldo elegible por el importe transferido y el receptor recibe tokens no elegibles.
 - Vender tokens ganados reduce el saldo elegible conservado y, por tanto, puede reducir la puntuación.
 - La única transferencia de elegibilidad permitida es la ejecutada internamente por el módulo autorizado de combate al liquidar un robo exitoso; el importe acreditado al atacante debe descontarse exactamente al defensor.
-- El sistema debe cerrar lógicamente producción, retiros, ataques y cambios de elegibilidad en el timestamp final; ninguna operación posterior puede modificar el estado competitivo de esa temporada.
+- En el timestamp final se detienen la producción y los ataques, y se cierra la posibilidad de reclamar. La producción pendiente neta se liquida para cada propietario como parte del cierre; ninguna operación posterior puede modificar el estado competitivo de esa temporada.
 - El token debe incorporar checkpoints/snapshots de balances elegibles o un mecanismo equivalente que permita reconstruir el saldo de cada wallet en el bloque de cierre. Una transacción de finalización posterior no puede sustituir el estado del instante final por el estado más reciente.
 - El cierre puede ser ejecutado por cualquier cuenta después de alcanzado el timestamp, pero debe materializar exclusivamente el estado correspondiente al cierre. El diseño exacto de checkpoints y liquidación de producción pendiente debe definirse y probarse antes de implementar.
 - La instantánea debe ser auditable y reproducible a partir del estado y eventos on-chain.
