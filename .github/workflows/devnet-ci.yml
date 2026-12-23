@@ -28,5 +28,9 @@ jobs:
       - run: npm install --include=optional --no-audit --no-fund
       - run: npm run compile
       - run: npm test
+      - name: Smoke-test isolated fake-token deployment
+        env:
+          SEASON_START_DELAY_SECONDS: 300
+        run: npx hardhat run scripts/deploy-devnet.js && node -e 'const a=require("/tmp/devnet-deployment.json"); if(a.chainId!==31337||a.botAccounts.length!==8||!a.seasonToken) process.exit(1); console.log("devnet bootstrap ok")'
       - run: node --check scripts/deploy-devnet.js && node --check scripts/devnet-bots.js
       - run: node --check ../devnet/server.js
