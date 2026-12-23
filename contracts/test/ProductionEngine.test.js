@@ -132,13 +132,17 @@ describe("ProductionEngine — five land levels", function () {
     const { playerA, engine, start } = await fixture();
     await moveTo(start + 10 * 24 * 60 * 60 + 1);
     const pendingBefore = (await engine.pendingProduction(1))[1];
+    const lastSettledBefore = await engine.lastClaimedAt(1);
 
     await expect(engine.connect(playerA).upgradeLand(1))
       .to.be.revertedWithCustomError(engine, "SeasonNotActive");
     await expect(engine.connect(playerA).chooseSpecializationAndUpgrade(1, 1))
       .to.be.revertedWithCustomError(engine, "SeasonNotActive");
 
-    expect((await engine.pendingProduction(1))[1]).to.equal(pendingBefore);
+    const pendingAfter = (await engine.pendingProduction(1))[1];
+    expect(pendingAfter).to.be.greaterThan(pendingBefore);
+    expect(pendingAfter - pendingBefore).to.be.lessThan(ethers.parseEther("0.001"));
+    expect(await engine.lastClaimedAt(1)).to.equal(lastSettledBefore);
     expect(await engine.levelOf(1)).to.equal(1);
   });
 
