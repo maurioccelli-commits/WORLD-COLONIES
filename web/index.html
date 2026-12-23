@@ -125,6 +125,24 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
     </section>
   </div>
   <section class="panel" style="margin-top:12px">
+    <div class="row"><h3>🛡️ Avatares de combate</h3><span class="pill" id="avatarOwnedCount">0 avatares</span></div>
+    <p class="small muted">Cada avatar es soulbound, queda vinculado a tu billetera y habilita participar en combate. Podés comprar más de uno; no existe un límite por billetera.</p>
+    <div class="metrics">
+      <div class="metric"><small>Precio por avatar</small><strong id="avatarPrice">—</strong></div>
+      <div class="metric"><small>Total de avatares emitidos</small><strong id="avatarTotalMinted">—</strong></div>
+      <div class="metric"><small>Cantidad a comprar</small><input id="avatarQuantity" class="field" style="margin-top:5px;padding:8px" type="number" min="1" step="1" value="1" inputmode="numeric" oninput="refreshAvatarSale()"></div>
+      <div class="metric"><small>Total de la compra</small><strong id="avatarPurchaseTotal">—</strong></div>
+    </div>
+    <div class="action"><button id="buyAvatarsBtn" disabled onclick="buyAvatars()">Comprar avatares</button></div>
+    <div id="avatarSaleNotice" class="notice warn" style="margin-top:12px">Conectá tu billetera para consultar la venta de avatares.</div>
+    <div id="avatarApprovalPanel" class="notice" style="margin-top:10px;display:none">
+      <b>Autorización de compra de avatares</b>
+      <div id="avatarApprovalStatus" style="margin-top:4px">Consultando autorización…</div>
+      <div class="small" style="margin-top:5px">La autorización solo habilita al contrato de venta de avatares a cobrar el importe indicado. No compra avatares por sí sola.</div>
+      <button id="revokeAvatarApprovalBtn" class="danger" style="margin-top:9px" onclick="revokeAvatarApproval()">Revocar autorización</button>
+    </div>
+  </section>
+  <section class="panel" style="margin-top:12px">
     <div class="row"><h3>📡 Actividad on-chain</h3><span class="small muted" id="blockStatus">Sin conexión</span></div>
     <div id="activity" class="log">Esperando conexión con WORLD COLONIES Devnet…</div>
   </section>
@@ -238,13 +256,15 @@ const $=id=>document.getElementById(id);
 const MANAGER_ABI=["function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)","function seasonState(uint256) view returns(uint8)","function nextSeasonForSale() view returns(uint256)"];
 const LAND_ABI=["function MAX_LANDS() view returns(uint256)","function totalMinted() view returns(uint256)","function ownerOf(uint256) view returns(address)","function mintedAt(uint256) view returns(uint64)","function landCountOf(address) view returns(uint256)","event LandMinted(uint256 indexed landId,address indexed owner,uint64 mintedTimestamp)"];
 const SALE_ABI=["function wld() view returns(address)","function landPrice() view returns(uint256)","function saleStarted() view returns(bool)","function paused() view returns(bool)","function buyLand(uint256 landId) returns(uint256)"];
+const AVATAR_SALE_ABI=["function wld() view returns(address)","function avatarNFT() view returns(address)","function AVATAR_PRICE() view returns(uint256)","function saleStarted() view returns(bool)","function paused() view returns(bool)","function buyAvatars(uint256 quantity) returns(uint256 firstTokenId)","event AvatarsPurchased(address indexed buyer,uint256 indexed prizeSeasonId,uint256 quantity,uint256 totalPaid,uint256 prizeAmount,uint256 developmentAmount,uint256 creatorAmount,uint256 firstTokenId)"];
+const AVATAR_NFT_ABI=["function avatarCountOf(address) view returns(uint256)","function totalMinted() view returns(uint256)"];
 const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
 const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function claimProduction(uint256[])"];
 const COMBAT_ABI=["function attack(uint256) returns(uint256)","function attacksUsedInWindow(address) view returns(uint8)","function currentAttackWindow(address) view returns(uint256)","event AttackResolved(uint256 indexed attackId,address indexed attacker,address indexed defender,uint256 landId,uint256 productionAvailable,uint256 attackForce,uint256 defenseForce,uint256 stolenAmount)"];
 const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function finalizationStarted() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)","function topEntries(uint256) view returns(address[] accounts,uint256[] entryScores)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[],readProvider,liveCombat,liveRanking,liveToken,liveSeasonId=0,liveTokenDecimals=18,liveTokenSymbol="CLY";
+let provider,signer,wallet,manager,land,sale,avatarNFT,avatarSale,token,production,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[],readProvider,liveCombat,liveRanking,liveToken,liveSeasonId=0,liveTokenDecimals=18,liveTokenSymbol="CLY";
 
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
@@ -365,11 +385,20 @@ async function connectWallet(){
   manager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,signer);
   land=new ethers.Contract(addr("landNFT"),LAND_ABI,signer);
   sale=new ethers.Contract(addr("landSale"),SALE_ABI,signer);
+  avatarNFT=configured("combatAvatarNFT")?new ethers.Contract(addr("combatAvatarNFT"),AVATAR_NFT_ABI,signer):null;
+  avatarSale=configured("combatAvatarSale")?new ethers.Contract(addr("combatAvatarSale"),AVATAR_SALE_ABI,signer):null;
   vault=configured("prizeVault")?new ethers.Contract(addr("prizeVault"),VAULT_ABI,signer):null;
   await loadSeasonOptions();
   await loadSeasonToken();
   await loadSeasonModules();
-  wld=new ethers.Contract(await sale.wld(),ERC20_ABI,signer);
+  const landWldAddress=await sale.wld();
+  wld=new ethers.Contract(landWldAddress,ERC20_ABI,signer);
+  if(avatarSale){
+   const avatarWldAddress=await avatarSale.wld();
+   if(avatarWldAddress.toLowerCase()!==landWldAddress.toLowerCase())throw Error("La venta de avatares y la venta de parcelas no usan el mismo token WLD.");
+   const configuredAvatarNFT=await avatarSale.avatarNFT();
+   if(!avatarNFT||configuredAvatarNFT.toLowerCase()!==addr("combatAvatarNFT").toLowerCase())throw Error("La dirección del NFT de avatares no coincide con el contrato de venta.");
+  }
   setText("tokenSymbol",tokenSymbol);
   notice("saleNotice","Conectado a contratos de la temporada "+seasonId+".","good");
   if(!combat)notice("combatNotice","Combate no configurado para esta temporada.");
@@ -424,6 +453,7 @@ async function refreshAll(){
   if(production){const rate=await production.tokensPerLandPerHour();setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
   saleAvailable=!!saleStarted&&!isPaused&&Number(landTotal)<Number(landMax);
   await refreshLandApproval().catch(e=>log("No se pudo consultar la autorización: "+(e.shortMessage||e.message||String(e))));
+  await refreshAvatarSale();
   setDisabled("buyBtn",!saleAvailable);
   updateTargetBuyButton();
   if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
@@ -458,6 +488,7 @@ async function renderLands(){
 }
 
 let landPurchaseInFlight=false;
+let avatarPurchaseInFlight=false;
 function txErrorMessage(e,action){
  const code=e?.code??e?.info?.error?.code;
  if(code===4001||code==="ACTION_REJECTED"||e?.action==="sendTransaction"&&e?.reason==="rejected")return action+" cancelada por el usuario en la billetera.";
@@ -476,6 +507,108 @@ async function refreshLandApproval(){
  status.textContent="Autorizado: "+fmtExact(allowance,18)+" mWLD. "+(allowance>=price?"Alcanza para una parcela.":"No alcanza para el precio actual.");
  button.disabled=landPurchaseInFlight;
 }
+async function refreshAvatarApproval(){
+ if(!wallet||!wld||!avatarSale)return;
+ const panel=$("avatarApprovalPanel"),status=$("avatarApprovalStatus"),button=$("revokeAvatarApprovalBtn");
+ if(!panel||!status||!button)return;
+ const allowance=await wld.allowance(wallet,addr("combatAvatarSale"));
+ const price=await avatarSale.AVATAR_PRICE();
+ const quantity=readAvatarQuantity();
+ const required=quantity>0n?price*quantity:0n;
+ panel.style.display=allowance>0n?"block":"none";
+ status.textContent="Autorizado: "+fmtExact(allowance,18)+" WLD. "+(required>0n&&allowance>=required?"Alcanza para esta compra.":"No alcanza para la cantidad seleccionada.");
+ button.disabled=avatarPurchaseInFlight;
+}
+function readAvatarQuantity(){
+ const raw=String($("avatarQuantity")?.value||"").trim();
+ if(!/^[1-9][0-9]*$/.test(raw))return 0n;
+ try{return BigInt(raw)}catch{return 0n}
+}
+async function refreshAvatarSale(){
+ if(!avatarSale||!avatarNFT||!wld||!wallet){
+  setText("avatarOwnedCount","0 avatares");
+  setText("avatarPrice","—");setText("avatarTotalMinted","—");setText("avatarPurchaseTotal","—");
+  setDisabled("buyAvatarsBtn",true);
+  if(wallet)notice("avatarSaleNotice","Los contratos de venta de avatares no están configurados en esta red.");
+  return;
+ }
+ try{
+  const [price,started,isPaused,owned,totalMinted]=await Promise.all([
+   avatarSale.AVATAR_PRICE(),avatarSale.saleStarted(),avatarSale.paused(),avatarNFT.avatarCountOf(wallet),avatarNFT.totalMinted()
+  ]);
+  const quantity=readAvatarQuantity();
+  const total=quantity>0n?price*quantity:0n;
+  setText("avatarOwnedCount",owned.toString()+" avatares");
+  setText("avatarPrice",fmt(price,18)+" WLD");
+  setText("avatarTotalMinted",totalMinted.toString());
+  setText("avatarPurchaseTotal",quantity>0n?fmt(total,18)+" WLD":"Cantidad inválida");
+  const available=!!started&&!isPaused;
+  setDisabled("buyAvatarsBtn",!available||quantity===0n||avatarPurchaseInFlight);
+  if(!started)notice("avatarSaleNotice","La venta de avatares todavía no fue activada.");
+  else if(isPaused)notice("avatarSaleNotice","La venta de avatares está pausada temporalmente.");
+  else notice("avatarSaleNotice","Venta activa: "+fmt(price,18)+" WLD por avatar. No hay límite de avatares por billetera.","good");
+  await refreshAvatarApproval();
+ }catch(e){
+  setDisabled("buyAvatarsBtn",true);
+  notice("avatarSaleNotice","No se pudo consultar la venta de avatares: "+(e.shortMessage||e.message||String(e)));
+  log("Avatares: "+(e.shortMessage||e.message||String(e)));
+ }
+}
+async function revokeAvatarApproval(){
+ if(avatarPurchaseInFlight||!wld||!avatarSale)return;
+ avatarPurchaseInFlight=true;setDisabled("revokeAvatarApprovalBtn",true);setDisabled("buyAvatarsBtn",true);
+ try{
+  const tx=await wld.approve(addr("combatAvatarSale"),0n);
+  log("Revocación de autorización de avatares enviada · "+tx.hash);
+  const receipt=await tx.wait();
+  if(Number(receipt.status)!==1)throw Object.assign(new Error("Revocación revertida"),{receipt});
+  log("Autorización de compra de avatares revocada.");
+ }catch(e){log(txErrorMessage(e,"Revocación de avatares"));}
+ finally{avatarPurchaseInFlight=false;await refreshAvatarSale();}
+}
+async function buyAvatars(){
+ if(avatarPurchaseInFlight)return;
+ if(!avatarSale||!avatarNFT||!wld||!wallet)throw Error("Conectá tu billetera y verificá los contratos de avatares.");
+ const quantity=readAvatarQuantity();
+ if(quantity===0n){notice("avatarSaleNotice","Ingresá una cantidad entera mayor que cero.");return;}
+ avatarPurchaseInFlight=true;setDisabled("buyAvatarsBtn",true);setDisabled("revokeAvatarApprovalBtn",true);
+ let action="Compra de avatares";
+ try{
+  const [price,started,isPaused]=await Promise.all([avatarSale.AVATAR_PRICE(),avatarSale.saleStarted(),avatarSale.paused()]);
+  if(!started)throw Error("La venta de avatares todavía no está activa.");
+  if(isPaused)throw Error("La venta de avatares está pausada.");
+  if(quantity>ethers.MaxUint256/price)throw Error("La cantidad supera el máximo técnico de esta transacción.");
+  const total=price*quantity;
+  let allowance=await wld.allowance(wallet,addr("combatAvatarSale"));
+  if(allowance<total){
+   action="Aprobación de avatares";
+   log("Autorizando exactamente "+fmt(total,18)+" WLD para la compra de "+quantity.toString()+" avatar(es)…");
+   const approvalTx=await wld.approve(addr("combatAvatarSale"),total);
+   log("Aprobación de avatares enviada · "+approvalTx.hash);
+   const approvalReceipt=await approvalTx.wait();
+   if(Number(approvalReceipt.status)!==1)throw Object.assign(new Error("Aprobación de avatares revertida"),{receipt:approvalReceipt});
+   log("Aprobación confirmada. Se enviará la compra en una transacción separada.");
+  }
+  action="Compra de avatares";
+  const tx=await avatarSale.buyAvatars(quantity);
+  log("Compra de avatares enviada · "+tx.hash);
+  const receipt=await tx.wait();
+  if(Number(receipt.status)!==1)throw Object.assign(new Error("Compra de avatares revertida"),{receipt});
+  let purchased=null;
+  for(const entry of receipt.logs||[]){try{const parsed=avatarSale.interface.parseLog(entry);if(parsed&&parsed.name==="AvatarsPurchased"){purchased=parsed.args;break}}catch{}}
+  if(!purchased)throw Error("La compra se confirmó, pero no se encontró el evento AvatarsPurchased.");
+  log("Compra confirmada: "+purchased.quantity.toString()+" avatar(es), IDs "+purchased.firstTokenId.toString()+"–"+(BigInt(purchased.firstTokenId)+BigInt(purchased.quantity)-1n).toString()+". · "+tx.hash);
+  notice("avatarSaleNotice","Compra confirmada: "+purchased.quantity.toString()+" avatar(es) vinculados permanentemente a tu billetera.","good");
+  await refreshAll();
+ }catch(e){
+  log(txErrorMessage(e,action));
+  notice("avatarSaleNotice",txErrorMessage(e,action));
+ }finally{
+  avatarPurchaseInFlight=false;
+  await refreshAvatarSale();
+ }
+}
+
 async function revokeLandApproval(){
  if(landPurchaseInFlight)return;
  const button=$("revokeApprovalBtn");if(button)button.disabled=true;
