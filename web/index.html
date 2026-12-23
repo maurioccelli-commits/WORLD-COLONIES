@@ -147,11 +147,11 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
           <div class="targetStat"><small>Estado</small><strong id="targetLandState">—</strong></div>
         </div>
         <div class="notice" id="targetNotice">Seleccioná una parcela para ver sus datos.</div>
-        <section class="worldFeed"><div class="row"><b>⚔️ Ataques LIVE</b><span class="small muted" id="attackFeedStatus">Vista previa</span></div><div id="attackFeedList" class="worldFeedList"><div class="feedEmpty">Ejemplo · atacante: 0xHdjdjdjbdbdjdjdjdjdj atacó a 0xjdjjdjdjdjbdksklkd y robó 0.25 CLY</div><div class="feedEmpty">Ejemplo · atacante: 0xHdjdjdjbdbdjdjdjdjdj atacó a 0xjdjjdjdjdjbdksklkd y falló.</div></div></section>
-        <button id="targetBuyBtn" disabled onclick="buySelectedLand()">🪙 Comprar parcela seleccionada</button>
+        <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar parcela seleccionada</button>
         <button id="targetAttackBtn" disabled onclick="attackSelectedLand()">⚔️ Atacar esta parcela</button>
       </aside>
     </div>
+    <section class="worldFeed"><div class="row"><b>⚔️ Ataques LIVE</b><span class="small muted" id="attackFeedStatus">Vista previa</span></div><div id="attackFeedList" class="worldFeedList"><div class="feedEmpty">Ejemplo · atacante: 0xHdjdjdjbdbdjdjdjdjdj atacó a 0xjdjjdjdjdjbdksklkd y robó 0.25 CLY</div><div class="feedEmpty">Ejemplo · atacante: 0xHdjdjdjbdbdjdjdjdjdj atacó a 0xjdjjdjdjdjbdksklkd y falló.</div></div></section>
   </section>
   <div class="layout" style="margin-top:12px">
     <section class="panel">
@@ -476,8 +476,23 @@ async function attackLand(){
  try{
   if(!combat)throw Error("El combate no está habilitado.");
   const id=Number($("targetLand").value);if(!Number.isInteger(id)||id<=0)throw Error("Ingresá un ID de parcela válido.");
-  log("Enviando ataque a parcela #"+id+"…");const tx=await combat.attack(id);const receipt=await tx.wait();log("Ataque confirmado en el bloque "+receipt.blockNumber+".");await refreshAll();await refreshLiveViews();
- }catch(e){log(e.shortMessage||e.message||"Ataque rechazado.");}
+  notice("targetNotice","Ataque enviado. Esperando confirmación de la red…","warn");
+  const tx=await combat.attack(id);const receipt=await tx.wait();
+  let resolved=null;
+  for(const entry of (receipt.logs||[])){
+   try{const parsed=combat.interface.parseLog(entry);if(parsed&&parsed.name==="AttackResolved"){resolved=parsed.args;break}}catch{}
+  }
+  if(!resolved)throw Error("La transacción se confirmó, pero no se encontró el resultado del ataque en el evento on-chain.");
+  const stolen=BigInt(resolved.stolenAmount);
+  if(stolen>0n)notice("targetNotice","¡Ataque exitoso! Robaste "+fmtExact(stolen,tokenDecimals)+" "+tokenSymbol+".","good");
+  else notice("targetNotice","Ataque ejecutado: falló. No se robó producción.","warn");
+  log(stolen>0n?"Ataque exitoso · "+fmtExact(stolen,tokenDecimals)+" "+tokenSymbol+" robados.":"Ataque fallido · sin botín.");
+  await refreshAll();await refreshLiveViews();
+ }catch(e){
+  const message=e.shortMessage||e.reason||e.message||"Ataque rechazado.";
+  notice("targetNotice","No se pudo ejecutar el ataque: "+message,"warn");
+  log(message);
+ }
 }
 
 async function refreshRanking(){
