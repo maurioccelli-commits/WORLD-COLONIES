@@ -46,10 +46,10 @@ describe("Seasonal land sale", function () {
     return { owner, buyer, development, creator, outsider, wld, manager, ranking, vault, land, sale, price };
   }
 
-  it("splits every purchase 70/20/10, records the season pool and mints the next parcel", async function () {
+  it("splits every purchase 70/20/10, records the season pool and mints the selected parcel", async function () {
     const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
 
-    await expect(sale.connect(buyer).buyLand()).to.be.revertedWithCustomError(sale, "SaleNotStarted");
+    await expect(sale.connect(buyer).buyLand(1)).to.be.revertedWithCustomError(sale, "SaleNotStarted");
     await sale.connect(owner).startSale();
 
     const prizeAmount = price * 7000n / 10000n;
@@ -96,7 +96,7 @@ describe("Seasonal land sale", function () {
       .to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
   });
 
-  it("routes sale contributions to the next season after the current season closes", async function () {
+  it("allows the player to choose any free parcel ID", async function () {\n    const { owner, buyer, outsider, land, sale } = await deployFixture();\n    await sale.connect(owner).startSale();\n    await sale.connect(buyer).buyLand(9000);\n    expect(await land.ownerOf(9000)).to.equal(buyer.address);\n    expect(await land.totalMinted()).to.equal(1);\n    await expect(sale.connect(outsider).buyLand(9000)).to.be.revertedWithCustomError(sale, "ParcelAlreadySold");\n    await expect(sale.connect(outsider).buyLand(18001)).to.be.revertedWithCustomError(sale, "InvalidLandId");\n  });\n\n  it("routes sale contributions to the next season after the current season closes", async function () {
     const { owner, buyer, manager, vault, wld, land, sale, price } = await deployFixture();
     const firstSeason = await manager.seasons(1);
     await manager.createSeason("Season 2", "S2", firstSeason.endTime);
