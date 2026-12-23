@@ -23,7 +23,7 @@ interface ICombatProduction {
 }
 
 interface ICombatSeasonToken {
-    function eligibleBalanceOf(address account) external view returns (uint256);
+    function balanceOf(address account) external view returns (uint256);
     function lockEligible(address account, uint256 amount) external;
     function unlockEligible(address account, uint256 amount) external;
     function moveLockedEligible(address from, address to, uint256 amount) external;
@@ -203,15 +203,15 @@ contract CombatEngine is ReentrancyGuard {
         if (attackerParcels == 0) revert AttackerNeedsLand();
 
         uint256 attackerPowerPerParcel =
-            Math.mulDiv(seasonToken.eligibleBalanceOf(attacker), 1e18, attackerParcels);
+            Math.mulDiv(seasonToken.balanceOf(attacker), 1e18, attackerParcels);
         if (attackerPowerPerParcel == 0) revert AttackerNeedsLand();
 
         uint256 defenderParcels = landNFT.landCountOf(defender);
         uint256 defenderPowerPerParcel =
-            Math.mulDiv(seasonToken.eligibleBalanceOf(defender), 1e18, defenderParcels);
+            Math.mulDiv(seasonToken.balanceOf(defender), 1e18, defenderParcels);
 
-        // Symmetric comparison: both sides use eligible holdings normalized per owned parcel.
-        // Market-bought/non-eligible tokens never affect either side's combat power.
+        // Symmetric comparison: both sides use their total token holdings normalized per owned parcel.
+        // Purchased and gameplay-earned tokens contribute equally to combat power.
         uint256 totalPower = attackerPowerPerParcel + defenderPowerPerParcel;
         uint256 chance = totalPower == 0 ? BPS / 2 : Math.mulDiv(attackerPowerPerParcel, BPS, totalPower);
         if (chance < minChanceBps) chance = minChanceBps;
