@@ -152,10 +152,10 @@ La fuerza base se calcula con la misma escala para atacante y defensor, tomando 
 - El 20% de desarrollo y operación queda bajo administración del proyecto. El desglose de usos y gastos es información interna y no se publica.
 - La participación del creador es una partida separada del fondo de desarrollo; no se presenta como gasto operativo.
 - El pozo se conserva en WLD real y se distribuye según el ranking final.
-- Propuesta inicial: premiar a los 20 primeros puestos con la tabla de porcentajes definida en `PRIZE_POOL_AND_RANKING.md`.
+- Se premian hasta 30 posiciones con la tabla aprobada en `PRIZE_POOL_AND_RANKING.md`.
 - La custodia, liberación y reparto deben estar definidos en contratos y ser verificables.
 - No se deben confundir los fondos del pozo con las reservas del pool de Uniswap ni con las comisiones de los proveedores de liquidez.
-- El reparto 70/20/10 es la distribución económica definida para el diseño actual. Los 20 puestos, los porcentajes por posición, los empates y los fondos de premios no reclamados requieren aprobación final y deben quedar fijados antes de iniciar cada temporada.
+- El reparto 70/20/10, los 30 puestos, los porcentajes por posición, el tratamiento de empates y el plazo de reclamo de 30 días están aprobados y se configuran on-chain antes de iniciar cada temporada.
 
 ## 9. Uniswap y liquidez
 
@@ -178,30 +178,24 @@ La fuerza base se calcula con la misma escala para atacante y defensor, tomando 
 - Los cambios de temporada no pueden alterar balances ni rankings históricos.
 - Los contratos deben emitir eventos suficientes para reconstruir producción, retiros, ataques, robos, compras/ventas relevantes, snapshots y premios.
 
-## Anexo A. Modelo de probabilidad pendiente de aprobación
+## Anexo A. Fórmula determinista de combate
 
-La implementación actual calcula una probabilidad provisional a partir de los tokens ofensivos comprometidos y la defensa snapshot de la parcela:
+El combate no usa aleatoriedad ni probabilidad. Ataque y defensa utilizan la misma fuerza base según el nivel de la parcela objetivo: `FA_base = min(tokensAtaque / costeNivel × 100%, 100%)` y `FD_base = min(tokensDefensa / costeNivel × 100%, 100%)`, donde `costeNivel` es 10, 20, 40, 80 o 160 tokens para niveles 1 a 5. La especialización defensiva y los potenciadores se suman en puntos porcentuales después de calcular la fuerza base.
 
-`P = attackTokens / (attackTokens + defenseSnapshot)`
-
-El resultado se convierte a puntos básicos y se limita por los parámetros mínimo/máximo configurados en CombatEngine. Esta curva es solo una base técnica para pruebas; **no está aprobada como fórmula económica definitiva**. El porcentaje de producción robada también permanece pendiente de aprobación.
-
-La equivalencia de fuerza sí está fijada en el diseño: 1 token asignado = 1 punto porcentual de fuerza. El jugador elige explícitamente la cantidad ofensiva por ataque y la defensa se asigna individualmente por parcela (esta granularidad permanece marcada como provisional hasta confirmación final).
-
-La producción objetivo se liquida y bloquea antes de solicitar aleatoriedad. El contrato impide ataques simultáneos sobre la misma parcela y libera el botín bloqueado cuando el intento se resuelve, expira o se cancela al cierre de temporada.
+El atacante gana solo si `FA > FD`; el empate favorece al defensor. El botín es `R = P × 0.50 × (FA − FD) / FA`. `P` es la producción pendiente exacta al resolver el ataque. La transferencia de elegibilidad es atómica, descuenta al defensor y acredita al atacante sin crear suministro.
 
 ## 12. Pendientes antes de completar, auditar y desplegar
 
-- Precio de cada parcela y parámetros finales de venta de las 18.000 parcelas por temporada.
-- Confirmación de la granularidad defensiva por parcela o wallet y límites máximos de asignación.
+- Configuración operativa del precio fijo aprobado de 1 WLD por parcela y parámetros de inventario.
+
 - Cantidad inicial, suministro máximo y política de emisión del token de cada temporada.
 - Reglas de liquidez inicial y distribución de tokens al pool.
-- Fórmula definitiva de probabilidad, límites de fuerza y porcentaje de botín (la fórmula implementada en esta rama es provisional y no está aprobada).
-- Verificación de la política de procedencia ya definida: consumo elegible primero en transferencias/salidas ordinarias y transferencia de elegibilidad únicamente en robos exitosos autorizados.
+- Configuración comercial de precio de avatares y destino de los ingresos.
+- Verificación de la contabilidad simétrica: bloqueo neutral para ranking, gastos y transferencias consumen primero saldo no elegible y después elegible; solo los robos válidos mueven elegibilidad al atacante.
 - Política de recuperación ante pérdida o compromiso de wallet propietaria de parcelas soulbound.
-- Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad. La intransferibilidad evita consolidar parcelas entre wallets después de comprarlas, pero no elimina por sí sola el uso de múltiples wallets controladas por una misma persona.
-- Implementación y validación contractual del reparto de ventas (70% premios / 20% desarrollo y operación / 10% creador), tabla aprobada top 30, desempates y plazo de reclamo de 30 días.
-- Arquitectura del snapshot final y cierre atómico de la temporada, incluyendo checkpoints de balances elegibles y tratamiento de producción pendiente al timestamp de cierre.
+- Protección frente a ataques coordinados y múltiples wallets. La intransferibilidad evita consolidar parcelas entre wallets después de comprarlas, pero no elimina por sí sola el uso de múltiples wallets controladas por una misma persona.
+- Auditoría y pruebas de gas del reparto 70/20/10, tabla top 30, desempates y plazo de reclamo de 30 días.
+- Pruebas de estrés del cierre por lotes, checkpoints de elegibilidad y liquidación de producción pendiente.
 - Anclaje temporal de las ventanas de seis horas de ataques.
 - Auditoría y simulaciones económicas antes de mainnet.
 
