@@ -88,6 +88,16 @@ describe("PrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "InvalidRankingEngine");
   });
 
+  it("accepts a 30-entry schedule and exposes the configured position count", async function () {
+    const { owner, wld, manager, ranking } = await fixture();
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    await vault.setRankingEngine(1, await ranking.getAddress());
+    await vault.setPrizeSchedule(1, Array(30).fill(1));
+    expect(await vault.MAX_POSITIONS()).to.equal(30);
+    expect(await vault.prizeScheduleLength(1)).to.equal(30);
+  });
+
   it("rejects deposits from unauthorized accounts", async function () {
     const { vault, outsider } = await fixture();
     await expect(vault.connect(outsider).recordDeposit(1, 1))
