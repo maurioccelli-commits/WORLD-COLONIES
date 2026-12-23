@@ -15,6 +15,11 @@ module.exports = {
       url: process.env.WORLDCHAIN_SEPOLIA_RPC_URL || "https://worldchain-sepolia.g.alchemy.com/public",
       chainId: 4801,
       accounts
+    },
+    localhost: {
+      url: "http://127.0.0.1:8545",
+      chainId: 31337,
+      accounts: { mnemonic: "test test test test test test test test test test test junk", count: 20 }
     }
   }
 };
