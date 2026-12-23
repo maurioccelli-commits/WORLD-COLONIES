@@ -2,13 +2,13 @@
 
 Isolated EVM chain for browser/mobile integration and automated gameplay tests.
 
-- Chain ID 31338; fake ETH gas, unrestricted Mock WLD and seasonal CLY.
+- Fixed Chain ID 31338; fake ETH gas, unrestricted Mock WLD and seasonal CLY.
 - Eight deterministic test bots. Bot 1 owns three parcels; the others own one.
 - Fake-token land and avatar sales start only on this private-purpose test chain.
 - Simulation advances one game hour every 30 seconds.
 - Structured JSON logs record deploys, transactions, receipts, gas, production, attacks and invariant checks.
-- HTTP: /healthz, /api/status, /config.js; POST / is JSON-RPC. The public RPC accepts signed raw transactions, blocks unlocked-account signing and debug/time-control methods, and applies a per-IP request limit. Private test keys are redacted from application logs. The web UI exposes a **Saldo de prueba** button on chain 31338; it grants 100 fake ETH for gas and 1,000 Mock WLD, with a 30-minute per-wallet cooldown.
+- HTTP: /healthz, /api/status, /config.js; POST / is JSON-RPC. The public RPC accepts signed raw transactions, blocks unlocked-account signing and debug/time-control methods, and applies a per-IP request limit. Private test keys are redacted from application logs. The web UI exposes a **Saldo de prueba** button on fixed chain 31338; it grants 100 fake ETH for gas and 1,000 Mock WLD, with a 30-minute per-wallet cooldown.
 
 All mnemonic keys and assets are public test credentials with no value. Never reuse them on any public network. This is not World Chain, Sepolia or Mainnet.
 
-Initial Render free deployment is ephemeral: a restart/redeploy resets chain state, contracts, bot wallets and activity. Logs stream to Render and the latest 500 entries are kept in memory. Persistent chain state and always-on uptime require paid compute and a persistent disk; this setup does not provision paid resources.
+Initial Render free deployment is ephemeral: a restart/redeploy resets chain state, contracts, bot wallets and activity, but the Chain ID remains fixed at 31338. Wallets may retain a stale transaction nonce after a reset; refresh/reconnect the wallet and, if needed, clear the pending transaction queue or use a fresh test wallet. Logs stream to Render and the latest 500 entries are kept in memory. Persistent chain state and always-on uptime require paid compute and a persistent disk; this setup does not provision paid resources.
