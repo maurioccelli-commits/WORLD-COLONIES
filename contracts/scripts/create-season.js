@@ -35,11 +35,11 @@ async function main() {
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   const vaultAddress = process.env.PRIZE_VAULT_ADDRESS;
   const landAddress = process.env.LAND_NFT_ADDRESS;
-  const land = await ethers.getContractAt("SeasonalLandNFT", landAddress);
   for (const [name, address] of [["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["LAND_NFT_ADDRESS", landAddress]]) {
     if (!address || !ethers.isAddress(address)) throw new Error(name + " must be a valid deployed contract address.");
   }
 
+  const land = await ethers.getContractAt("SeasonalLandNFT", landAddress);
   const manager = await ethers.getContractAt("SeasonManager", managerAddress);
   const configuredClock = await land.seasonClock();
   if (configuredClock === ethers.ZeroAddress) await (await land.setSeasonClock(managerAddress)).wait();
@@ -48,7 +48,7 @@ async function main() {
   const managerOwner = await manager.owner();
   const vaultOwner = await vault.owner();
   if (managerOwner.toLowerCase() !== operator.address.toLowerCase() || vaultOwner.toLowerCase() !== operator.address.toLowerCase()) {
-    throw new Error("The signer must be the owner of both SeasonManager and PrizeVault to configure a new season.");
+    throw new Error("The signer must be the direct owner of both SeasonManager and PrizeVault. If administration was transferred to a Safe 2-of-3, submit season creation and configuration through the Safe; this script currently supports direct-owner execution only.");
   }
   const count = await manager.seasonCount();
   const now = BigInt(await manager.gameTimestamp());
