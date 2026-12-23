@@ -20,6 +20,7 @@ interface ISeasonalLandNFT {
     function mintTo(address recipient, uint256 landId) external;
     function totalMinted() external view returns (uint256);
     function MAX_LANDS() external view returns (uint256);
+    function exists(uint256 landId) external view returns (bool);
 }
 
 /// @notice Primary land sale. Splits every WLD payment atomically: 70/20/10.
@@ -45,6 +46,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     error SaleAlreadyStarted();
     error SaleNotStarted();
     error SoldOut();
+    error InvalidLandId();
+    error ParcelAlreadySold();
     error InvalidPrizeSeason();
 
     event SaleStarted(uint256 indexed landPrice);
@@ -104,12 +107,12 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         _unpause();
     }
 
-    /// @notice Buys the next available parcel and routes the prize share to the current/next season.
-    function buyLand() external nonReentrant whenNotPaused returns (uint256 landId) {
+    /// @notice Buys the exact parcel selected by the player and routes the prize share to the current/next season.
+    function buyLand(uint256 landId) external nonReentrant whenNotPaused returns (uint256) {
         if (!saleStarted) revert SaleNotStarted();
-
-        uint256 minted = landNFT.totalMinted();
-        if (minted >= landNFT.MAX_LANDS()) revert SoldOut();
+        if (landNFT.totalMinted() >= landNFT.MAX_LANDS()) revert SoldOut();
+        if (landId == 0 || landId > landNFT.MAX_LANDS()) revert InvalidLandId();
+        if (landNFT.exists(landId)) revert ParcelAlreadySold();
 
         uint256 prizeSeasonId = seasonManager.nextSeasonForSale();
         if (prizeSeasonId == 0 || !IPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) {
@@ -128,7 +131,6 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         wld.safeTransfer(developmentTreasury, developmentAmount);
         wld.safeTransfer(creatorTreasury, creatorAmount);
 
-        landId = minted + 1;
         landNFT.mintTo(msg.sender, landId);
 
         emit LandPurchased(
