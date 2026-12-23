@@ -8,6 +8,7 @@ interface IProductionLand {
     function ownerOf(uint256 tokenId) external view returns (address);
     function mintedAt(uint256 tokenId) external view returns (uint64);
     function seasonOfLand(uint256 tokenId) external view returns (uint256);
+    function totalMintedForSeason(uint256 seasonId) external view returns (uint256);
 }
 
 interface IProductionSeasonManager {
@@ -41,6 +42,8 @@ contract ProductionEngine is ReentrancyGuard {
     mapping(uint256 => uint8) private _levelOf;
     mapping(uint256 => uint64) public lastClaimedAt;
     mapping(uint256 => uint256) public fractionalRemainder;
+    mapping(uint256 => bool) public finalizedAtSeasonEnd;
+    uint256 public finalizedLandCount;
 
     error ZeroAddress();
     error InvalidRate();
@@ -52,6 +55,8 @@ contract ProductionEngine is ReentrancyGuard {
     error SeasonNotActive();
     error MaximumLevelReached();
     error WrongSeasonLand();
+    error SeasonNotEnded();
+    error AlreadyFinalized();
 
     event LandUpgraded(
         address indexed owner,
@@ -62,6 +67,7 @@ contract ProductionEngine is ReentrancyGuard {
         uint256 productionSettled
     );
     event ProductionSettledForCombat(address indexed landOwner, uint256 indexed landId, uint256 tokensMinted);
+    event LandProductionFinalized(address indexed landOwner, uint256 indexed landId, uint256 tokensMinted);
     event ProductionClaimed(
         address indexed owner,
         uint256 indexed seasonId,
@@ -137,6 +143,7 @@ contract ProductionEngine is ReentrancyGuard {
     /// @notice Public settlement used by CombatEngine before locking a parcel's newly accrued production.
     /// @dev Anyone may trigger it, but the newly minted eligible tokens always go to the permanent land owner.
     function settleForCombat(uint256 landId) external nonReentrant returns (address landOwner, uint256 amount) {
+        if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         landOwner = landNFT.ownerOf(landId);
         _requireSeasonLand(landId);
         (,, amount) = _settleLand(landId);
@@ -144,6 +151,32 @@ contract ProductionEngine is ReentrancyGuard {
             seasonToken.mintEligibleForProduction(landOwner, amount);
             emit ProductionSettledForCombat(landOwner, landId, amount);
         }
+    }
+
+    /// @notice Permissionless final settlement in batches after the season closes.
+    /// @dev Ranking cannot finalize until every minted parcel has been processed.
+    function finalizeProduction(uint256[] calldata landIds) external nonReentrant {
+        (, , uint64 seasonEnd) = seasonManager.seasons(seasonId);
+        if (block.timestamp < seasonEnd) revert SeasonNotEnded();
+        uint256 length = landIds.length;
+        if (length == 0) revert EmptyBatch();
+        if (length > MAX_LANDS_PER_CLAIM) revert BatchTooLarge();
+
+        for (uint256 i; i < length; ++i) {
+            uint256 landId = landIds[i];
+            _requireSeasonLand(landId);
+            if (finalizedAtSeasonEnd[landId]) revert AlreadyFinalized();
+            address landOwner = landNFT.ownerOf(landId);
+            (,, uint256 amount) = _settleLand(landId);
+            if (amount != 0) seasonToken.mintEligibleForProduction(landOwner, amount);
+            finalizedAtSeasonEnd[landId] = true;
+            finalizedLandCount += 1;
+            emit LandProductionFinalized(landOwner, landId, amount);
+        }
+    }
+
+    function allProductionFinalized() external view returns (bool) {
+        return finalizedLandCount == landNFT.totalMintedForSeason(seasonId);
     }
 
     function _requireSeasonLand(uint256 landId) internal view {
