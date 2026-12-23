@@ -48,6 +48,34 @@ async function main() {
   if (adminSafeAddress && !ethers.isAddress(adminSafeAddress)) {
     throw new Error("ADMIN_SAFE_ADDRESS must be a valid EVM Safe wallet address.");
   }
+  if (adminSafeAddress) {
+    const safeCode = await ethers.provider.getCode(adminSafeAddress);
+    if (safeCode === "0x") {
+      if (process.env.REQUIRE_ADMIN_SAFE_ADDRESS === "true") {
+        throw new Error("ADMIN_SAFE_ADDRESS must be a deployed Safe contract when REQUIRE_ADMIN_SAFE_ADDRESS=true.");
+      }
+    } else {
+      const safe = new ethers.Contract(
+        adminSafeAddress,
+        [
+          "function getThreshold() view returns (uint256)",
+          "function getOwners() view returns (address[])"
+        ],
+        ethers.provider
+      );
+      let threshold;
+      let owners;
+      try {
+        [threshold, owners] = await Promise.all([safe.getThreshold(), safe.getOwners()]);
+      } catch {
+        throw new Error("ADMIN_SAFE_ADDRESS has contract code but does not expose the Safe owner/threshold interface.");
+      }
+      const uniqueOwners = new Set(owners.map(owner => owner.toLowerCase()));
+      if (threshold !== 2n || owners.length !== 3 || uniqueOwners.size !== 3) {
+        throw new Error("ADMIN_SAFE_ADDRESS must be a Safe with exactly three distinct owners and a 2-of-3 threshold.");
+      }
+    }
+  }
 
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
   let wld;
