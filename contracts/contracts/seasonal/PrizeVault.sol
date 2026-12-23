@@ -168,7 +168,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function finalizeSeason(uint256 seasonId) external {
         (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
-        if (seasonManager.isGamePaused()) revert GamePaused();
+        // Finalizing awards must remain possible during a pause because the 30-day claim clock is real time.
         if (seasonManager.gameTimestamp() < endTime) revert SeasonNotEnded();
         if (seasonFinalized[seasonId]) revert SeasonAlreadyFinalized();
 
