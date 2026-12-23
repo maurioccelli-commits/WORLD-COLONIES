@@ -27,6 +27,7 @@ contract SeasonToken is ERC20 {
     mapping(address => bool) public burners;
     mapping(address => uint256) public eligibleBalanceOf;
     mapping(address => uint256) public lockedEligibleOf;
+    mapping(address => uint256) public lockedNonEligibleOf;
 
     struct Checkpoint {
         uint64 timestamp;
@@ -98,10 +99,11 @@ contract SeasonToken is ERC20 {
 
         uint256 eligible = eligibleBalanceOf[account];
         uint256 unlockedEligible = eligible - lockedEligibleOf[account];
-        uint256 nonEligible = balanceOf(account) - eligible;
-        if (amount > unlockedEligible + nonEligible) revert InsufficientUnlockedEligibleBalance();
+        uint256 nonEligibleAvailable = balanceOf(account) - eligible - lockedNonEligibleOf[account];
+        if (amount > unlockedEligible + nonEligibleAvailable) revert InsufficientUnlockedEligibleBalance();
 
-        uint256 eligibleBurned = amount < unlockedEligible ? amount : unlockedEligible;
+        // Definitive costs consume market/ordinary tokens first, preserving earned ranking score.
+        uint256 eligibleBurned = amount > nonEligibleAvailable ? amount - nonEligibleAvailable : 0;
         _burn(account, amount);
         if (eligibleBurned != 0) _decreaseEligible(account, eligibleBurned);
         emit UpgradeTokensBurned(account, amount, eligibleBurned);
@@ -164,7 +166,42 @@ contract SeasonToken is ERC20 {
         emit EligibleLocked(account, amount, lockedEligibleOf[account]);
     }
 
-    /// @notice Releases a lock without changing the account's eligible balance.
+    /// @notice Locks fungible force tokens without changing ranking eligibility.
+    /// @dev Both attack and defense use this same path. Non-eligible balance is locked first,
+    ///      then eligible balance; neither category is consumed or removed from ranking.
+    function lockBalance(address account, uint256 amount) external {
+        if (!combatControllers[msg.sender]) revert OnlyCombatController();
+        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (account == address(0) || amount == 0) revert InvalidAmount();
+
+        uint256 eligible = eligibleBalanceOf[account];
+        uint256 nonEligibleAvailable = balanceOf(account) - eligible - lockedNonEligibleOf[account];
+        uint256 eligibleAvailable = eligible - lockedEligibleOf[account];
+        if (amount > nonEligibleAvailable + eligibleAvailable) revert InsufficientUnlockedEligibleBalance();
+
+        uint256 nonEligibleLocked = amount < nonEligibleAvailable ? amount : nonEligibleAvailable;
+        uint256 eligibleLocked = amount - nonEligibleLocked;
+        lockedNonEligibleOf[account] += nonEligibleLocked;
+        lockedEligibleOf[account] += eligibleLocked;
+        emit EligibleLocked(account, eligibleLocked, lockedEligibleOf[account]);
+    }
+
+    /// @notice Releases force-token locks without changing balances or ranking scores.
+    function unlockBalance(address account, uint256 amount) external {
+        if (!combatControllers[msg.sender]) revert OnlyCombatController();
+        if (account == address(0) || amount == 0) revert InvalidAmount();
+        uint256 lockedNonEligible = lockedNonEligibleOf[account];
+        uint256 lockedTotal = lockedNonEligible + lockedEligibleOf[account];
+        if (amount > lockedTotal) revert InsufficientEligibleBalance();
+
+        uint256 nonEligibleReleased = amount < lockedNonEligible ? amount : lockedNonEligible;
+        lockedNonEligibleOf[account] -= nonEligibleReleased;
+        uint256 eligibleReleased = amount - nonEligibleReleased;
+        if (eligibleReleased != 0) lockedEligibleOf[account] -= eligibleReleased;
+        emit EligibleUnlocked(account, eligibleReleased, lockedEligibleOf[account]);
+    }
+
+    /// @notice Releases an eligible-only escrow without changing the account's eligible balance.
     /// @dev May be called after season end to cancel an unfulfilled attack.
     function unlockEligible(address account, uint256 amount) external {
         if (!combatControllers[msg.sender]) revert OnlyCombatController();
@@ -213,13 +250,15 @@ contract SeasonToken is ERC20 {
 
     function _update(address from, address to, uint256 value) internal override {
         bool ordinaryTransfer = from != address(0) && to != address(0) && from != to && !_movingEligible;
-        if (ordinaryTransfer && value > balanceOf(from) - lockedEligibleOf[from]) {
+        if (ordinaryTransfer && value > balanceOf(from) - lockedEligibleOf[from] - lockedNonEligibleOf[from]) {
             revert LockedTokens();
         }
         super._update(from, to, value);
         if (ordinaryTransfer) {
             uint256 eligible = eligibleBalanceOf[from] - lockedEligibleOf[from];
-            uint256 consumed = value < eligible ? value : eligible;
+            uint256 nonEligibleAvailable = balanceOf(from) - eligibleBalanceOf[from] - lockedNonEligibleOf[from];
+            uint256 consumed = value > nonEligibleAvailable ? value - nonEligibleAvailable : 0;
+            if (consumed > eligible) revert InsufficientUnlockedEligibleBalance();
             if (consumed != 0) {
                 _decreaseEligible(from, consumed);
                 emit EligibilityConsumed(from, consumed, eligibleBalanceOf[from]);
