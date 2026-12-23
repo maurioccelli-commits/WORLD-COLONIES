@@ -12,6 +12,7 @@ interface IProductionLand {
 
 interface IProductionSeasonManager {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function isClaimActive(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId)
         external
         view
@@ -87,6 +88,7 @@ contract ProductionEngine is ReentrancyGuard {
     /// @notice Claims accrued production for up to 50 parcels owned by the caller.
     /// @dev Fractional token-seconds are carried forward, so frequent claims cannot destroy value.
     function claimProduction(uint256[] calldata landIds) external nonReentrant {
+        if (!seasonManager.isClaimActive(seasonId)) revert SeasonNotActive();
         uint256 length = landIds.length;
         if (length == 0) revert EmptyBatch();
         if (length > MAX_LANDS_PER_CLAIM) revert BatchTooLarge();
