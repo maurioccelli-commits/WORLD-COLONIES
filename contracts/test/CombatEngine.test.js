@@ -127,25 +127,26 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     expect(residual[1]).to.be.lessThan(ethers.parseEther("1"));
   });
 
-  it("uses each unit of the attack reserve at most once per six-hour avatar window", async function () {
-    const { attacker, allocation, combat, start } = await fixture();
+  it("reuses the same locked attack reserve across successive avatars without spending tokens", async function () {
+    const { attacker, token, allocation, combat, start } = await fixture();
     await moveTo(start + 5 * 24 * 60 * 60 + 3600);
     await allocation.connect(attacker).assignAttack(ethers.parseEther("20"));
 
     await combat.connect(attacker).attack(1, ethers.parseEther("10"));
     await combat.connect(attacker).attack(2, ethers.parseEther("10"));
+    await combat.connect(attacker).attack(3, ethers.parseEther("10"));
 
-    expect(await allocation.attackCommitted(attacker.address)).to.equal(ethers.parseEther("20"));
-    expect(await allocation.availableAttack(attacker.address)).to.equal(0);
-    await expect(combat.connect(attacker).attack(3, ethers.parseEther("10")))
-      .to.be.revertedWithCustomError(allocation, "InsufficientAttackReserve");
-
-    // Allocation is a temporary reservation, not a burn; it unlocks in full after the window.
+    expect(await allocation.attackCommitted(attacker.address)).to.equal(0);
+    expect(await allocation.availableAttack(attacker.address)).to.equal(ethers.parseEther("20"));
     expect(await allocation.attackAllocated(attacker.address)).to.equal(ethers.parseEther("20"));
+    expect(await token.lockedEligibleOf(attacker.address)).to.equal(ethers.parseEther("20"));
+
+    // The reserve is not consumed by attacks; it is released only after six hours.
     const end = await allocation.attackWindowEndsAt(attacker.address);
     await moveTo(Number(end) + 1);
     await allocation.releaseExpiredAttack(attacker.address);
     expect(await allocation.attackAllocated(attacker.address)).to.equal(0);
+    expect(await token.lockedEligibleOf(attacker.address)).to.equal(0);
   });
 
   it("makes a 100% versus 100% tie favor the defender", async function () {
