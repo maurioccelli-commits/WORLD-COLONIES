@@ -77,6 +77,7 @@ Para impedir que un atacante obtenga una ventaja artificial por acumular saldo e
 - Fuerza comparable del atacante: saldo elegible del atacante / parcelas que posee.
 - Defensa comparable del defensor: saldo elegible del defensor / parcelas que posee.
 - Ambos valores se calculan con la misma unidad, precisión y fórmula. La probabilidad compara ambos valores; si son iguales, la probabilidad base es 50%, antes de aplicar los límites configurados.
+- La fuerza se calcula antes de liquidar la producción pendiente de la parcela objetivo. La producción aún no reclamada de ninguna parcela no aumenta la fuerza ni la defensa; así se evita que el botín que está siendo atacado fortalezca al propio defensor durante el cálculo.
 - Se usa precisión de cálculo ampliada para evitar que la división entera redondee a cero saldos pequeños.
 - Los tokens comprados en Uniswap, recibidos mediante transferencias ordinarias o de cualquier otro origen no elegible no cuentan para ninguna de las dos fuerzas.
 - Un atacante debe poseer al menos una parcela y tener saldo elegible distinto de cero. Un avatar financiado únicamente con tokens comprados no puede atacar ni generar elegibilidad.
