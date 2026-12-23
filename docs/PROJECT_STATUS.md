@@ -45,7 +45,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Primera versión de RankingEngine: heap indexado O(log N), sin máximo artificial de wallets y extracción top-N después del cierre.
 - [x] Primera versión de PrizeVault: depósitos WLD por temporada, ranking configurado antes del inicio, importes fijados tras cierre y reclamos únicos sin retiro administrativo.
 - [x] Conectar SeasonalLandSale con PrizeVault para registrar el 70% de cada compra en la temporada configurada.
-- [ ] Definir financiación de premios de temporadas posteriores y aprobar calendario definitivo de premios/desempates.
+- [ ] Definir financiación de premios de temporadas posteriores y completar la codificación/verificación del calendario de 30 puestos y la regla de empates ya acordados.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
 - [x] Aprobar fórmula de cálculo del botín y comparación directa de fuerza de ataque/defensa (documentada en SEASONAL_GAMEPLAY_SPEC.md).\n- [x] Añadir `CombatMath.forcePerUnit`: 1 token = 1% de fuerza, distribuida entre avatares atacantes o parcelas defensoras; conservar precisión de 18 decimales. Pruebas añadidas; CI pendiente.
 - [x] Aprobar el diseño funcional de avatares como NFT soulbound: no transferibles, no vendibles, no regalables, sin aprobaciones/operadores, burn ni reasignación administrativa; precio 2,50 WLD, compras ilimitadas por wallet y venta 70/20/10. Especificación en `docs/AVATAR_SYSTEM_SPEC.md`.
