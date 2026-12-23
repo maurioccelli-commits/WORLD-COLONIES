@@ -116,7 +116,7 @@ La primera implementación está en `contracts/contracts/seasonal/RankingEngine.
 - El máximo de parcelas es 18.000. No se debe inferir de ello un máximo de wallets participantes: un atacante puede participar con avatares sin poseer parcelas. La elegibilidad para ranking/premios es independiente del saldo total que determina fuerza de combate.
 - En el cierre, las actualizaciones posteriores se ignoran. Cualquier cuenta puede ejecutar `finalize()` después de `endTime`.
 - Se extraen hasta `maxWinners` (máximo 30 posiciones) en O(30 log N), sin recorrer las 18.000 parcelas.
-- Para puntuaciones iguales, el prototipo usa dirección ascendente como desempate técnico determinista. Esta regla no está aprobada para el reparto económico y debe confirmarse antes del lanzamiento.
+- Para puntuaciones iguales, la dirección ascendente solo ordena técnicamente las wallets. La regla económica de empate ya acordada debe aplicarse en PrizeVault y no puede sustituirse por ese orden técnico.
 
 La implementación tiene pruebas escritas para actualizaciones, transferencias entrantes no elegibles, transferencias salientes que consumen elegibilidad y finalización. La suite completa aún debe ejecutarse en CI. No se aceptará una raíz Merkle calculada por backend como única prueba del ranking sin verificación y disputa on-chain.
 
@@ -142,7 +142,7 @@ La primera implementación existe en `contracts/contracts/seasonal/PrizeVault.so
 - Cada wallet ganadora puede reclamar una sola vez mediante SafeERC20 y ReentrancyGuard.
 - No existe función administrativa de retiro. Las posiciones vacantes y los importes no asignados permanecen en el contrato.
 
-El calendario se puede fijar por temporada, pero la tabla top 20, el desempate y el tratamiento de fondos no reclamados siguen pendientes de aprobación. El prototipo del RankingEngine desempata por dirección ascendente; el reparto por empate no está implementado.
+El calendario se fija por temporada para 30 puestos. La tabla proporcional y la regla de empates ya están acordadas funcionalmente, pero sus valores exactos deben copiarse desde el acuerdo vigente al calendario on-chain. PrizeVault aún no implementa el reparto económico de los empates.
 
 ### 2.10 DevelopmentTreasury y CreatorTreasury
 
@@ -256,7 +256,7 @@ Se incorporó `PrizeVault.sol` y se conectó a `SeasonalLandSale`:
 - Cada ganador reclama una sola vez; no hay retiro administrativo.
 - Los premios de puestos vacantes o no asignados permanecen en el contrato.
 
-La tabla porcentual definitiva, el desempate y los premios no reclamados siguen pendientes. La venta enruta cada 70% al pozo de la temporada actual o a la siguiente programada mientras queden parcelas por vender. Como el inventario está limitado a 18.000, la financiación de temporadas posteriores al agotamiento del inventario requiere una regla adicional.
+La tabla proporcional de 30 puestos y la regla de empates están acordadas; falta incorporarlas exactamente a PrizeVault. La política de premios no reclamados debe verificarse contra el acuerdo funcional antes de producción. La venta enruta cada 70% al pozo de la temporada actual o a la siguiente programada mientras queden parcelas por vender. Como el inventario está limitado a 18.000, la financiación de temporadas posteriores al agotamiento del inventario requiere una regla adicional.
 
 
 ## Regla aprobada para CombatEngine: comparación de fuerzas y liquidación del botín
