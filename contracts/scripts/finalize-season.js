@@ -11,9 +11,6 @@ async function main() {
   if (seasonId <= 0n) throw new Error("SEASON_ID must be a positive integer.");
 
   const manager = await ethers.getContractAt("SeasonManager", managerAddress);
-  if ((await manager.owner()).toLowerCase() !== operator.address.toLowerCase()) {
-    throw new Error("The signer must own SeasonManager to run the season-close procedure.");
-  }
   const season = await manager.seasons(seasonId);
   if (season.token === ethers.ZeroAddress) throw new Error("Unknown season.");
   if (await manager.gameTimestamp() < season.endTime) {
