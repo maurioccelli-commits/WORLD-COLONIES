@@ -1,5 +1,6 @@
 const express=require("express"),{spawn,spawnSync}=require("child_process"),fs=require("fs"),path=require("path");
 const app=express(),PORT=Number(process.env.PORT||10000),CONTRACTS=path.resolve(__dirname,"../contracts"),WEB=path.resolve(__dirname,"../web"),FILE="/tmp/devnet-deployment.json";
+app.use((req,res,next)=>{res.setHeader("Access-Control-Allow-Origin","*");res.setHeader("Access-Control-Allow-Methods","GET,POST,OPTIONS");res.setHeader("Access-Control-Allow-Headers","Content-Type");if(req.method==="OPTIONS")return res.sendStatus(204);next();});
 let ready=false,logs=[],rpc,bot;
 function log(event,data={}){const row={ts:new Date().toISOString(),event,...data};logs.push(row);if(logs.length>500)logs.shift();console.log(JSON.stringify(row));}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
