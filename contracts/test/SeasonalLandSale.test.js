@@ -105,9 +105,9 @@ describe("Seasonal land sale", function () {
     await moveTo(Number(firstSeason.endTime) + 3 * 24 * 60 * 60);
     await sale.connect(buyer).buyLand();
     expect(await vault.prizePool(2)).to.equal(price * 7000n / 10000n);
-    expect(await land.ownerOf(18001)).to.equal(buyer.address);
-    expect(await land.seasonOfLand(18001)).to.equal(2);
-    expect(await land.localLandId(18001)).to.equal(1);
+    expect(await land.ownerOf(1000000001)).to.equal(buyer.address);
+    expect(await land.seasonOfLand(1000000001)).to.equal(2);
+    expect(await land.localLandId(1000000001)).to.equal(1);
     expect(await land.totalMintedForSeason(1)).to.equal(1);
     expect(await land.totalMintedForSeason(2)).to.equal(1);
     expect(await land.landCountOfSeason(buyer.address, 1)).to.equal(1);
