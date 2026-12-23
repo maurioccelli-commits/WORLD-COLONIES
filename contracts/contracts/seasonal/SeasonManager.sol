@@ -32,6 +32,7 @@ contract SeasonManager is Ownable {
 
     uint256 public seasonCount;
     mapping(uint256 => Season) public seasons;
+    mapping(uint256 => uint64) public seasonEndRealTimestamp;
     bool public gamePaused;
     uint64 public pausedAt;
     uint64 public totalPausedSeconds;
@@ -83,6 +84,7 @@ contract SeasonManager is Ownable {
     function pauseGame(string calldata reason) external onlyOwner {
         if (gamePaused) revert GameAlreadyPaused();
         if (bytes(reason).length == 0) revert EmptyPauseReason();
+        _recordEndedSeasonRealTimestamps();
         pausedAt = uint64(block.timestamp);
         gamePaused = true;
         emit GamePaused(msg.sender, uint64(block.timestamp), gameTimestamp(), reason);
@@ -96,6 +98,28 @@ contract SeasonManager is Ownable {
         gamePaused = false;
         emit GameResumed(msg.sender, uint64(block.timestamp), gameTimestamp(), duration, reason);
         delete pausedAt;
+    }
+
+    /// @notice Returns the real-world timestamp at which the season's virtual clock reached its end.
+    /// @dev If a pause occurs after season end, pauseGame snapshots this value before freezing the clock.
+    function realSeasonEndTimestamp(uint256 seasonId) external view returns (uint64) {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        uint64 recorded = seasonEndRealTimestamp[seasonId];
+        if (recorded != 0) return recorded;
+        uint64 nowGame = gameTimestamp();
+        if (nowGame < season.endTime) revert InvalidStartTime();
+        return uint64(block.timestamp - (nowGame - season.endTime));
+    }
+
+    function _recordEndedSeasonRealTimestamps() internal {
+        uint64 nowGame = gameTimestamp();
+        for (uint256 id = 1; id <= seasonCount; ++id) {
+            Season storage season = seasons[id];
+            if (season.token != address(0) && nowGame >= season.endTime && seasonEndRealTimestamp[id] == 0) {
+                seasonEndRealTimestamp[id] = uint64(block.timestamp - (nowGame - season.endTime));
+            }
+        }
     }
 
     /// @notice Creates a season and its unique ERC-20 token.
