@@ -47,7 +47,7 @@ Se migraron al repositorio independiente maurioccelli-commits/WORLD-COLONIES con
 - [x] Conectar SeasonalLandSale con PrizeVault para registrar el 70% de cada compra en la temporada configurada.
 - [ ] Definir financiación de premios de temporadas posteriores y aprobar calendario definitivo de premios/desempates.
 - [x] Definir duración inicial de temporada: 15 días (360 horas).
-- [x] Aprobar fórmula de cálculo del botín y comparación directa de fuerza de ataque/defensa (documentada en SEASONAL_GAMEPLAY_SPEC.md).\n- [ ] Cerrar fórmula de generación de fuerza ofensiva/defensiva, timeout y alineación UTC de ventanas; tasa de producción, desempate del ranking y parámetros de premios.
+- [x] Aprobar fórmula de cálculo del botín y comparación directa de fuerza de ataque/defensa (documentada en SEASONAL_GAMEPLAY_SPEC.md).\n- [ ] Cerrar fórmula de generación de fuerza ofensiva/defensiva (basada en saldo total, incluidos tokens comprados), timeout y alineación UTC de ventanas; tasa de producción, desempate del ranking y parámetros de premios.
 - [x] Verificar la suite unitaria inicial en CI.
 - [ ] Añadir fuzzing, invariantes, estrés con 18.000 wallets y medición de gas.
 
@@ -225,4 +225,4 @@ La regla funcional está documentada en `docs/SEASONAL_GAMEPLAY_SPEC.md`, `docs/
 - [ ] Integrar CombatMath en CombatEngine una vez que las fuentes exactas de `F_A` y `F_D` estén cerradas y aprobadas.
 - [ ] Retirar del flujo activo la probabilidad aleatoria y el parámetro fijo `stealBps`; la aleatoriedad no debe decidir el resultado económico de esta regla.
 
-**Estado importante:** CombatMath es por ahora una biblioteca matemática aislada. No está conectada al flujo de ataque y no debe describirse como combate implementado. La documentación funcional anterior contiene fórmulas de fuerza normalizada por parcela y probabilidad aleatoria que fueron propuestas/provisionales; no deben usarse como parámetros aprobados sin confirmación. Las reglas de generación de fuerza ofensiva y defensiva siguen pendientes de cierre.
+**Estado importante:** CombatMath es por ahora una biblioteca matemática aislada. No está conectada al flujo de ataque y no debe describirse como combate implementado. Las fórmulas históricas de fuerza normalizada por parcela y probabilidad aleatoria son propuestas/provisionales; no deben usarse como parámetros aprobados sin confirmación. La regla ya aprobada es que el saldo total, incluidos tokens comprados, cuenta para combate, mientras que solo el saldo elegible cuenta para ranking y premios. Las reglas de generación de fuerza ofensiva y defensiva siguen pendientes de cierre.
