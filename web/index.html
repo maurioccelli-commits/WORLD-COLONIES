@@ -591,8 +591,9 @@ function drawGlobe(){
   }
  }
  for(const p of points){
-  const q=projectGlobe(p);
-  if(q.depth>0)dots.push({id:p.id,row:p.row,col:p.col,depth:q.depth});
+  const i=p.row*(cols+1)+p.col;
+  const depth=(vertices[i].depth+vertices[i+1].depth+vertices[i+cols+2].depth+vertices[i+cols+1].depth)/4;
+  if(depth>0)dots.push({id:p.id,row:p.row,col:p.col,depth});
  }
  dots.sort((a,b)=>a.depth-b.depth);
  const scale=Math.min(2.8,Math.sqrt(globeState.zoom));
