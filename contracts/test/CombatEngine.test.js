@@ -61,6 +61,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
 
     // Owner is a test-only authorized minter to seed balances without changing production rules.
     await manager.setSeasonModule(1, owner.address, true, true);
+    await moveTo(start);
     await token.connect(owner).mintEligible(attacker.address, ethers.parseEther("500"));
     await token.connect(owner).mintEligible(defender.address, ethers.parseEther("10"));
 
