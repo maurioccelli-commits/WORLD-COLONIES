@@ -18,6 +18,7 @@ interface IAvatarPrizeVaultRecorder {
 
 interface ICombatAvatarNFT {
     function mintTo(address recipient, uint256 quantity) external;
+    function totalMinted() external view returns (uint256);
 }
 
 /// @notice Primary soulbound-avatar sale. Fixed price and immutable 70/20/10 destinations.
@@ -142,10 +143,6 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     }
 
     function _nextTokenId() internal view returns (uint256) {
-        (bool ok, bytes memory data) = address(avatarNFT).staticcall(
-            abi.encodeWithSignature("totalMinted()")
-        );
-        if (!ok || data.length < 32) revert InvalidQuantity();
-        return abi.decode(data, (uint256)) + 1;
+        return avatarNFT.totalMinted() + 1;
     }
 }
