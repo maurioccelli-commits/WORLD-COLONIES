@@ -69,6 +69,10 @@ contract SeasonManager is Ownable {
         if (initialOwner == address(0)) revert ZeroAddress();
     }
 
+    function isGamePaused() external view returns (bool) {
+        return gamePaused;
+    }
+
     /// @notice Virtual game clock. All game timers stop while the emergency pause is active.
     function gameTimestamp() public view returns (uint64) {
         uint256 elapsedPause = totalPausedSeconds;
