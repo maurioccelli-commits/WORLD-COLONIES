@@ -185,6 +185,31 @@ describe("RankingEngine", function () {
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
   });
 
+  it("exposes the current live top 30 in score order without finalizing the ranking", async function () {
+    const { playerA, playerB, playerC, token, ranking } = await fixture(3);
+    const tokenAddress = await token.getAddress();
+    await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
+    await ethers.provider.send("hardhat_setBalance", [tokenAddress, ethers.toBeHex(ethers.parseEther("1"))]);
+    const tokenSigner = await ethers.getSigner(tokenAddress);
+
+    await ranking.connect(tokenSigner).updateScore(playerA.address, 40);
+    await ranking.connect(tokenSigner).updateScore(playerB.address, 90);
+    await ranking.connect(tokenSigner).updateScore(playerC.address, 70);
+    let live = await ranking.topEntries(3);
+    expect(live.accounts).to.deep.equal([playerB.address, playerC.address, playerA.address]);
+    expect(live.entryScores).to.deep.equal([90n, 70n, 40n]);
+    expect(await ranking.finalized()).to.equal(false);
+
+    await ranking.connect(tokenSigner).updateScore(playerA.address, 100);
+    live = await ranking.topEntries(2);
+    expect(live.accounts).to.deep.equal([playerA.address, playerB.address]);
+    expect(live.entryScores).to.deep.equal([100n, 90n]);
+    expect(await ranking.finalized()).to.equal(false);
+    await expect(ranking.topEntries(4)).to.be.revertedWithCustomError(ranking, "InvalidWinnerCount");
+
+    await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
+  });
+
   it("supports the approved 30-position ranking capacity", async function () {
     const { ranking, manager } = await fixture(30);
     expect(await ranking.maxWinners()).to.equal(30);
