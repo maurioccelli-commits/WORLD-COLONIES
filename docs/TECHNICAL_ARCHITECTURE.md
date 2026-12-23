@@ -73,7 +73,7 @@ Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldo
 
 El requisito funcional es una instantánea en el segundo exacto de finalización. No basta con que un operador ejecute un script y lea los balances más tarde.
 
-La primera versión de RankingEngine ya está implementada con un heap máximo indexado, conectado a los cambios de elegibilidad de SeasonToken. El heap no impone un máximo de wallets basado en el número de parcelas y permite actualizar puntuaciones en O(log N); tras el cierre extrae hasta 20 ganadores en O(20 log N). El observador se configura antes del inicio y deja de actualizarse al alcanzar endTime.
+La primera versión de RankingEngine ya está implementada con un heap máximo indexado, conectado a los cambios de elegibilidad de SeasonToken. El heap no impone un máximo de wallets basado en el número de parcelas y permite actualizar puntuaciones en O(log N); tras el cierre extrae las 30 posiciones configuradas en O(30 log N); la aplicación de empates y premios se integra en PrizeVault. El observador se configura antes del inicio y deja de actualizarse al alcanzar endTime.
 
 Arquitectura:
 - El contrato conoce el timestamp final de antemano.
