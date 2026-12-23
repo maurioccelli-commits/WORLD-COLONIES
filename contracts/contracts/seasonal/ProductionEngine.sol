@@ -15,6 +15,8 @@ interface IProductionSeasonManager {
     function owner() external view returns (address);
     function isSeasonActive(uint256 seasonId) external view returns (bool);
     function isClaimActive(uint256 seasonId) external view returns (bool);
+    function gameTimestamp() external view returns (uint64);
+    function isGamePaused() external view returns (bool);
     function seasons(uint256 seasonId)
         external
         view
@@ -75,6 +77,7 @@ contract ProductionEngine is ReentrancyGuard {
     error SpecializationLocked();
     error OnlyObjectiveEngine();
     error ObjectiveEngineAlreadyConfigured();
+    error GamePaused();
 
     event ObjectiveEngineConfigured(address indexed objectiveEngine);
     event LandSpecializationSelected(address indexed owner, uint256 indexed landId, Specialization specialization);
@@ -116,7 +119,7 @@ contract ProductionEngine is ReentrancyGuard {
         if (objectiveEngine != address(0)) revert ObjectiveEngineAlreadyConfigured();
         if (engine == address(0)) revert ZeroAddress();
         (, uint64 startTime,) = seasonManager.seasons(seasonId);
-        if (block.timestamp >= startTime) revert SeasonNotActive();
+        if (seasonManager.gameTimestamp() >= startTime) revert SeasonNotActive();
         objectiveEngine = engine;
         emit ObjectiveEngineConfigured(engine);
     }
@@ -223,7 +226,8 @@ contract ProductionEngine is ReentrancyGuard {
     /// @dev Ranking cannot finalize until every minted parcel has been processed.
     function finalizeProduction(uint256[] calldata landIds) external nonReentrant {
         (, , uint64 seasonEnd) = seasonManager.seasons(seasonId);
-        if (block.timestamp < seasonEnd) revert SeasonNotEnded();
+        if (seasonManager.isGamePaused()) revert GamePaused();
+        if (seasonManager.gameTimestamp() < seasonEnd) revert SeasonNotEnded();
         uint256 length = landIds.length;
         if (length == 0) revert EmptyBatch();
         if (length > MAX_LANDS_PER_CLAIM) revert BatchTooLarge();
@@ -265,7 +269,8 @@ contract ProductionEngine is ReentrancyGuard {
             from = landNFT.mintedAt(landId);
             if (from < seasonStart) from = seasonStart;
         }
-        uint256 cutoff = block.timestamp < seasonEnd ? block.timestamp : seasonEnd;
+        uint256 nowGame = seasonManager.gameTimestamp();
+        uint256 cutoff = nowGame < seasonEnd ? nowGame : seasonEnd;
         if (cutoff <= from) return (0, 0, 0);
 
         elapsedSeconds = cutoff - from;
@@ -293,7 +298,8 @@ contract ProductionEngine is ReentrancyGuard {
             from = landNFT.mintedAt(landId);
             if (from < seasonStart) from = seasonStart;
         }
-        uint256 cutoff = block.timestamp < seasonEnd ? block.timestamp : seasonEnd;
+        uint256 nowGame = seasonManager.gameTimestamp();
+        uint256 cutoff = nowGame < seasonEnd ? nowGame : seasonEnd;
         if (cutoff > from) {
             uint256 elapsedSeconds = cutoff - from;
             completeHours = elapsedSeconds / SECONDS_PER_HOUR;
