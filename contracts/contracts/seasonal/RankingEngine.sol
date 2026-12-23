@@ -2,10 +2,16 @@
 pragma solidity ^0.8.24;
 
 interface IRankingSeasonManager {
+    function owner() external view returns (address);
     function seasons(uint256 seasonId)
         external
         view
         returns (address token, uint64 startTime, uint64 endTime);
+}
+
+interface IRankingProductionFinalizer {
+    function seasonId() external view returns (uint256);
+    function allProductionFinalized() external view returns (bool);
 }
 
 /// @notice On-chain indexed max-heap of eligible balances; finalizes only the configured top N.
@@ -20,6 +26,7 @@ contract RankingEngine {
 
     address public immutable seasonManager;
     address public immutable seasonToken;
+    address public productionEngine;
     uint256 public immutable seasonId;
     uint8 public immutable maxWinners;
     uint64 public immutable seasonEnd;
@@ -38,9 +45,13 @@ contract RankingEngine {
     error OnlySeasonToken();
     error SeasonNotEnded();
     error AlreadyFinalized();
+    error OnlySeasonOwner();
+    error ProductionEngineAlreadyConfigured();
+    error ProductionNotFinalized();
 
     event ScoreUpdated(address indexed account, uint256 oldScore, uint256 newScore);
     event RankingFinalized(uint256 winnerCount, uint256 seasonId);
+    event ProductionEngineConfigured(address indexed productionEngine);
 
     constructor(address manager_, uint256 seasonId_, uint8 maxWinners_) {
         if (manager_ == address(0)) revert ZeroAddress();
@@ -56,10 +67,22 @@ contract RankingEngine {
         seasonEnd = endTime;
     }
 
-    /// @notice Called by SeasonToken whenever an eligible balance changes before season close.
+    /// @notice The season owner wires the finalizer before the season starts.
+    function setProductionEngine(address productionEngine_) external {
+        if (msg.sender != IRankingSeasonManager(seasonManager).owner()) revert OnlySeasonOwner();
+        if (productionEngine != address(0)) revert ProductionEngineAlreadyConfigured();
+        if (productionEngine_ == address(0)) revert ZeroAddress();
+        (, uint64 startTime,) = IRankingSeasonManager(seasonManager).seasons(seasonId);
+        if (block.timestamp >= startTime) revert SeasonNotEnded();
+        if (IRankingProductionFinalizer(productionEngine_).seasonId() != seasonId) revert InvalidSeason();
+        productionEngine = productionEngine_;
+        emit ProductionEngineConfigured(productionEngine_);
+    }
+
+    /// @notice Called by SeasonToken whenever an eligible balance changes, including final settlement.
     function updateScore(address account, uint256 newScore) external {
         if (msg.sender != seasonToken) revert OnlySeasonToken();
-        if (block.timestamp >= seasonEnd || finalized) return;
+        if (finalized) return;
         if (account == address(0)) revert ZeroAddress();
 
         uint256 oldScore = scores[account];
@@ -90,6 +113,10 @@ contract RankingEngine {
     function finalize() external {
         if (block.timestamp < seasonEnd) revert SeasonNotEnded();
         if (finalized) revert AlreadyFinalized();
+        if (
+            productionEngine == address(0) ||
+            !IRankingProductionFinalizer(productionEngine).allProductionFinalized()
+        ) revert ProductionNotFinalized();
         finalized = true;
 
         uint256 count = _heap.length < maxWinners ? _heap.length : maxWinners;
