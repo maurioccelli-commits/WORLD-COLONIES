@@ -79,6 +79,26 @@ describe("RankingEngine", function () {
     expect(second.score).to.be.closeTo(ethers.parseEther("360"), ethers.parseEther("0.01"));
   });
 
+  it("freezes the ranking at season end despite transfers before delayed production settlement", async function () {
+    const { playerA, outsider, manager, token, ranking, production } = await fixture();
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.startTime) + 3600);
+    await production.connect(playerA).claimProduction([1]);
+
+    await moveTo(Number(season.endTime));
+    const balanceAtClose = await token.eligibleBalanceAtTime(playerA.address, season.endTime);
+    await token.connect(playerA).transfer(outsider.address, ethers.parseEther("0.5"));
+    expect(await ranking.scores(playerA.address)).to.equal(balanceAtClose);
+
+    await production.finalizeProduction([1, 2, 3, 4]);
+    const pendingAdded = await token.finalizedProductionAdded(playerA.address);
+    await ranking.finalize();
+
+    expect(await ranking.scores(playerA.address)).to.equal(balanceAtClose + pendingAdded);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(balanceAtClose - ethers.parseEther("0.5") + pendingAdded);
+    expect(await ranking.scores(playerA.address)).to.be.greaterThan(await token.eligibleBalanceOf(playerA.address));
+  });
+
   it("includes every parcel's pending production in the final ranking", async function () {
     const { playerA, manager, ranking, production, token, start } = await fixture();
     const season = await manager.seasons(1);
