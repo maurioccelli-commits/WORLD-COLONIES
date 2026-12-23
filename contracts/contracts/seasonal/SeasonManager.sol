@@ -198,6 +198,7 @@ contract SeasonManager is Ownable {
         if (season.token == address(0)) revert UnknownSeason();
         if (gameTimestamp() >= season.startTime) revert ConfigurationLocked();
         if (productionEngine == address(0) || rankingEngine == address(0) || prizeVault == address(0)) revert ZeroAddress();
+        if (!ISeasonClosePrizeVault(prizeVault).isSeasonReady(seasonId)) revert SeasonNotReady();
         closureModules[seasonId] = ClosureModules(productionEngine, rankingEngine, prizeVault);
         emit SeasonClosureModulesConfigured(seasonId, productionEngine, rankingEngine, prizeVault);
     }
