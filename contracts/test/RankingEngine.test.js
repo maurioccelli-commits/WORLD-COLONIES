@@ -99,6 +99,38 @@ describe("RankingEngine", function () {
     }
   });
 
+  it("finalizes an arbitrarily large cutoff tie in bounded batches", async function () {
+    const { token, ranking, manager } = await fixture(2);
+    const tokenAddress = await token.getAddress();
+    await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
+    await ethers.provider.send("hardhat_setBalance", [tokenAddress, ethers.toBeHex(ethers.parseEther("1"))]);
+    const tokenSigner = await ethers.getSigner(tokenAddress);
+
+    const players = [];
+    for (let i = 0; i < 105; i++) {
+      const digest = ethers.keccak256(ethers.toUtf8Bytes("large-cutoff-tie-" + i));
+      const account = ethers.getAddress("0x" + digest.slice(-40));
+      players.push(account);
+      await ranking.connect(tokenSigner).updateScore(account, 50);
+    }
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await ranking.finalize();
+    expect(await ranking.finalized()).to.equal(false);
+    expect(await ranking.winnerCount()).to.equal(100);
+
+    await ranking.continueFinalization(100);
+    expect(await ranking.finalized()).to.equal(true);
+    expect(await ranking.winnerCount()).to.equal(105);
+    for (let i = 0; i < 105; i++) {
+      const winner = await ranking.winnerAt(i);
+      expect(winner.score).to.equal(50);
+    }
+
+    await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
+  });
+
   it("does not change ranking scores for claims after season end", async function () {
     const { playerA, manager, ranking, production, token, start } = await fixture();
     const season = await manager.seasons(1);
