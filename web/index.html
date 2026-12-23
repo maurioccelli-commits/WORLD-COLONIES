@@ -612,7 +612,6 @@ function drawGlobe(){
   ctx.stroke();
   if(isSelected){ctx.globalAlpha=.13;ctx.fillStyle="#ffffff";ctx.fill()}
  }
- }
  ctx.restore();ctx.globalAlpha=1;
  ctx.strokeStyle="#a0e9ee99";ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
  const atmosphere=ctx.createRadialGradient(cx,cy,r*.88,cx,cy,r*1.08);
