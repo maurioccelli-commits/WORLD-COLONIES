@@ -72,10 +72,11 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "PreviousSeasonNotClosed");
 
     await manager.verifySeasonClose(1);
-    await manager.createSeason("Season 2", "S2", first.endTime + 6n * 24n * 60n * 60n);
+    const nextStart = (await manager.gameTimestamp()) + 6n * 24n * 60n * 60n;
+    await manager.createSeason("Season 2", "S2", nextStart);
     const second = await manager.seasons(2);
     await manager.setSeasonClosureModules(2, await closure.getAddress(), await closure.getAddress(), await closure.getAddress());
-    await moveTo(Number(first.endTime) + 3 * 24 * 60 * 60);
+    await moveTo(Number(second.startTime) - 3 * 24 * 60 * 60);
     expect(await manager.nextSeasonForSale()).to.equal(2);
     await moveTo(Number(second.startTime));
     expect(await manager.nextSeasonForSale()).to.equal(2);
