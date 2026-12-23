@@ -8,7 +8,7 @@ const APPROVED_TOP30_BPS = [
 ];
 
 describe("Seasonal land sale", function () {
-  async function deployFixture() {
+  async function deployFixture(configureInventory = true) {
     const [owner, buyer, development, creator, outsider] = await ethers.getSigners();
     const MockWLD = await ethers.getContractFactory("MockWLD");
     const wld = await MockWLD.deploy();
@@ -30,6 +30,8 @@ describe("Seasonal land sale", function () {
 
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);
+    await land.setSeasonClock(await manager.getAddress());
+    if (configureInventory) await land.configureSeasonInventory(1, 18000, 16500, 1500);
     const price = ethers.parseUnits("1", 18);
     const Sale = await ethers.getContractFactory("SeasonalLandSale");
     const sale = await Sale.deploy(
@@ -49,8 +51,7 @@ describe("Seasonal land sale", function () {
   }
 
   it("configures each season's total, sale allocation and reward reserve before presale", async function () {
-    const { owner, buyer, manager, land, sale } = await deployFixture();
-    await land.setSeasonClock(await manager.getAddress());
+    const { owner, buyer, manager, land, sale } = await deployFixture(false);
     await expect(land.configureSeasonInventory(1, 100, 90, 10))
       .to.emit(land, "SeasonInventoryConfigured")
       .withArgs(1, 18000, 16500, 1500, 100, 90, 10);
