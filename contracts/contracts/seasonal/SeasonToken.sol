@@ -52,7 +52,6 @@ contract SeasonToken is ERC20 {
     error LockedTokens();
     error RankingEngineAlreadyConfigured();
     error GamePaused();
-    error InsufficientUnlockedBalance();
 
     event ModuleConfigured(address indexed module, bool canMint, bool canManageForce);
     event BurnControllerConfigured(address indexed burner, bool enabled);
