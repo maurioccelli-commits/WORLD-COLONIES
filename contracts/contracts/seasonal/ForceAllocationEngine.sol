@@ -26,6 +26,7 @@ interface IForceSeasonToken {
 /// @notice Reserves season tokens for manual attack and per-parcel defense allocation.
 /// @dev Allocated tokens retain their original ranking status and are locked against transfers and upgrades.
 contract ForceAllocationEngine is Ownable, ReentrancyGuard {
+    uint256 public constant MAX_ATTACK_ALLOCATION = 500 ether;
     IForceLand public immutable landNFT;
     IForceSeasonManager public immutable seasonManager;
     IForceSeasonToken public immutable seasonToken;
@@ -58,6 +59,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     error CombatEngineAlreadyConfigured();
     error AttackWindowActive();
     error DefenseWindowActive();
+    error AttackReserveTooLarge();
 
     event AttackAllocationChanged(address indexed player, uint256 newAllocation);
     event DefenseAllocationChanged(address indexed player, uint256 indexed landId, uint256 newAllocation);
@@ -97,6 +99,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
         _requireSeasonActive();
         _syncAttackWindow(msg.sender);
         if (amount == 0) revert InvalidAmount();
+        if (attackAllocated[msg.sender] + amount > MAX_ATTACK_ALLOCATION) revert AttackReserveTooLarge();
         seasonToken.lockBalance(msg.sender, amount);
         attackAllocated[msg.sender] += amount;
         emit AttackAllocationChanged(msg.sender, attackAllocated[msg.sender]);
