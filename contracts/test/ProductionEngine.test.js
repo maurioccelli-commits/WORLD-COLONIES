@@ -128,6 +128,20 @@ describe("ProductionEngine — five land levels", function () {
       .to.be.revertedWithCustomError(engine, "SpecializationLocked");
   });
 
+  it("blocks upgrades during Total War so they cannot bypass the closed production claims", async function () {
+    const { playerA, engine, start } = await fixture();
+    await moveTo(start + 10 * 24 * 60 * 60 + 1);
+    const pendingBefore = (await engine.pendingProduction(1))[1];
+
+    await expect(engine.connect(playerA).upgradeLand(1))
+      .to.be.revertedWithCustomError(engine, "SeasonNotActive");
+    await expect(engine.connect(playerA).chooseSpecializationAndUpgrade(1, 1))
+      .to.be.revertedWithCustomError(engine, "SeasonNotActive");
+
+    expect((await engine.pendingProduction(1))[1]).to.equal(pendingBefore);
+    expect(await engine.levelOf(1)).to.equal(1);
+  });
+
   it("rejects upgrades by another wallet and rejects a sixth level", async function () {
     const { playerA, outsider, engine, start } = await fixture();
     await expect(engine.connect(outsider).upgradeLand(1))
