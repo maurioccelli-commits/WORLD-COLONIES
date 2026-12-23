@@ -9,6 +9,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 interface ISaleSeasonRouter {
     function nextSeasonForSale() external view returns (uint256);
+    function isGamePaused() external view returns (bool);
 }
 
 interface IPrizeVaultRecorder {
@@ -17,9 +18,12 @@ interface IPrizeVaultRecorder {
 }
 
 interface ISeasonalLandNFT {
-    function mintTo(address recipient, uint256 landId) external;
-    function totalMinted() external view returns (uint256);
-    function MAX_LANDS() external view returns (uint256);
+    function mintTo(address recipient, uint256 seasonId, uint256 landId) external;
+    function totalMintedForSeason(uint256 seasonId) external view returns (uint256);
+    function saleMintedForSeason(uint256 seasonId) external view returns (uint256);
+    function saleLandsForSeason(uint256 seasonId) external view returns (uint256);
+    function maxLandsForSeason(uint256 seasonId) external view returns (uint256);
+    function tokenIdForSeason(uint256 seasonId, uint256 landId) external pure returns (uint256);
 }
 
 /// @notice Primary land sale. Splits every WLD payment atomically: 70/20/10.
@@ -46,6 +50,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     error SaleNotStarted();
     error SoldOut();
     error InvalidPrizeSeason();
+    error GamePaused();
 
     event SaleStarted(uint256 indexed landPrice);
     event LandPurchased(
@@ -77,7 +82,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
             developmentTreasury_ == address(0) ||
             creatorTreasury_ == address(0)
         ) revert ZeroAddress();
-        if (landPrice_ == 0) revert InvalidPrice();
+        if (landPrice_ != 1 ether) revert InvalidPrice();
 
         wld = IERC20(wld_);
         landNFT = ISeasonalLandNFT(landNFT_);
@@ -107,13 +112,15 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     /// @notice Buys the next available parcel and routes the prize share to the current/next season.
     function buyLand() external nonReentrant whenNotPaused returns (uint256 landId) {
         if (!saleStarted) revert SaleNotStarted();
-
-        uint256 minted = landNFT.totalMinted();
-        if (minted >= landNFT.MAX_LANDS()) revert SoldOut();
+        if (seasonManager.isGamePaused()) revert GamePaused();
 
         uint256 prizeSeasonId = seasonManager.nextSeasonForSale();
         if (prizeSeasonId == 0 || !IPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) {
             revert InvalidPrizeSeason();
+        }
+        uint256 minted = landNFT.totalMintedForSeason(prizeSeasonId);
+        if (minted >= landNFT.maxLandsForSeason(prizeSeasonId) || landNFT.saleMintedForSeason(prizeSeasonId) >= landNFT.saleLandsForSeason(prizeSeasonId)) {
+            revert SoldOut();
         }
 
         uint256 amount = landPrice;
@@ -128,8 +135,9 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         wld.safeTransfer(developmentTreasury, developmentAmount);
         wld.safeTransfer(creatorTreasury, creatorAmount);
 
-        landId = minted + 1;
-        landNFT.mintTo(msg.sender, landId);
+        uint256 seasonLocalLandId = minted + 1;
+        landId = landNFT.tokenIdForSeason(prizeSeasonId, seasonLocalLandId);
+        landNFT.mintTo(msg.sender, prizeSeasonId, seasonLocalLandId);
 
         emit LandPurchased(
             msg.sender,

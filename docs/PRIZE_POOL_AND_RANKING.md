@@ -1,69 +1,47 @@
 # Economía de parcelas, pozo de premios y ranking — WORLD COLONIES
 
-**Estado:** el reparto de ventas 70/20/10 es el criterio acordado del diseño. La tabla top 20, empates y premios no reclamados siguen pendientes. La venta enruta el 70% a la temporada actual o próxima mientras queden parcelas; el fondo de premios de temporadas posteriores al agotamiento de las 18.000 parcelas todavía requiere una fuente de financiación aprobada. Los contratos iniciales existen, pero no están desplegados ni auditados.
+**Reglas aprobadas:** 70/20/10 en la venta de parcelas; ranking top 30; reparto porcentual definitivo; desempates compartiendo las posiciones afectadas; plazo de reclamo de 30 días corridos desde el cierre real de temporada. Los contratos están en desarrollo y no están desplegados ni auditados.
 
-## 1. Origen de los fondos
+## 1. Origen y distribución de fondos
 
-Las parcelas se venden por WLD real en World Chain. Cada pago confirmado se contabiliza en el contrato de venta y se distribuye entre tres destinos separados:
+Las parcelas se compran con WLD real en World Chain. Cada compra se distribuye automáticamente en una sola transacción:
 
-- **Pozo de premios de la temporada:** reserva destinada exclusivamente a los premios del ranking.
-- **Desarrollo y operación:** fondos destinados a evolución del juego, seguridad, infraestructura, marketing y atención.
-- **Participación del creador:** remuneración explícita del creador, separada de los gastos y del fondo operativo.
-
-No se debe financiar el pozo con tokens de temporada recién emitidos ni confundirlo con la liquidez de Uniswap.
-
-### Reparto definido de cada venta
-
-| Destino | Porcentaje definido |
+| Destino | Porcentaje |
 |---|---:|
-| Pozo de premios | 70% |
+| Pozo de premios de la temporada | 70% |
 | Desarrollo y operación | 20% |
 | Participación del creador | 10% |
 | **Total** | **100%** |
 
-Ejemplo: por cada 100 WLD recibidos por venta de parcelas, 70 WLD se asignan al pozo de premios de esa temporada, 20 WLD al fondo de desarrollo y operación, y 10 WLD a la participación del creador.
+Los tres destinos se contabilizan por separado. El pozo no se usa para liquidez, desarrollo ni premios de otras temporadas. El fondo de operación y la participación del creador no se mezclan con el pozo.
 
-El reparto se ejecuta automáticamente en el contrato de venta, sin depender de una transferencia manual posterior. Los tres destinos deben quedar en contratos o tesorerías separados, con movimientos verificables. El porcentaje del creador no se registra como gasto de desarrollo.
+Precio de diseño por parcela: 1 WLD. Inventario inicial: 16.500 parcelas para venta y 1.500 reservadas para recompensas especiales, sobre 18.000 parcelas totales por temporada.
 
-## 2. Formación del pozo
+## 2. Ranking y saldo elegible
 
-- Cada venta de parcela durante una temporada aumenta el pozo de premios de esa temporada en el porcentaje establecido.
-- El pozo se denomina y conserva en WLD real.
-- Las devoluciones, cancelaciones o ventas revertidas no se contabilizan como ingresos.
-- Si existen ventas primarias después del cierre o ventas extraordinarias, su tratamiento debe estar definido antes de habilitarlas.
-- El pozo no se usa para aportar liquidez, pagar gastos de desarrollo ni financiar premios de otras temporadas, salvo que una regla pública futura lo autorice.
-- El fondo de desarrollo tampoco se contabiliza como pozo de premios.
+El ranking se calcula por wallet a partir del saldo elegible de la temporada al cierre:
+- Producción propia liquidada.
+- Producción pendiente neta liquidada automáticamente al cierre, descontando los robos.
+- Botines válidos recibidos por ataques exitosos.
 
-### Administración del fondo de desarrollo y operación
+No generan elegibilidad:
+- Compras de tokens en Uniswap.
+- Transferencias ERC-20 ordinarias.
+- Tokens recibidos por transferencia ordinaria desde otra wallet.
 
-El 20% asignado a desarrollo y operación queda bajo administración del proyecto. La planificación detallada de sus usos y gastos es interna y no forma parte de la información pública del juego.
+En una transferencia ordinaria, el emisor pierde elegibilidad por la parte elegible transferida y el receptor recibe tokens no elegibles. Gastos definitivos consumen primero saldo no elegible disponible y después saldo elegible desbloqueado. Los tokens bloqueados para ataque o defensa siguen contando para el ranking y no cambian su elegibilidad.
 
-La asignación se mantiene separada del pozo de premios y de la participación del creador. Esta separación impide que los fondos reservados para premios se confundan con recursos operativos. La participación del creador (10%) constituye un destino independiente y no se contabiliza como gasto de desarrollo.
+Un robo válido es la única transferencia entre jugadores que mueve elegibilidad: el atacante recibe como elegible exactamente el importe robado y el defensor pierde esa misma cantidad. No se crea suministro ni elegibilidad neta.
 
-## 3. Ranking de temporada
+El ranking se congela al timestamp de cierre. Las operaciones posteriores no alteran la instantánea histórica.
 
-El ranking se determina mediante la instantánea on-chain en el segundo exacto de finalización de la temporada.
+## 3. Tabla definitiva de premios — top 30
 
-La puntuación de cada jugador es el saldo elegible del token de esa temporada que continúa en su wallet en el instante de cierre:
+Los porcentajes se aplican al pozo de premios total de la temporada:
 
-- Cuenta la producción de sus parcelas que haya sido retirada y permanezca en su wallet.
-- Cuentan los tokens robados válidamente y conservados en su wallet.
-- No cuentan los tokens comprados en Uniswap.
-- No cuentan tokens recibidos por transferencias ERC-20 ordinarias: el receptor obtiene los tokens, pero no su elegibilidad ni puntos para el ranking.
-- Cuando una wallet realiza una transferencia ordinaria, el contrato consume primero su saldo elegible por el importe transferido. La elegibilidad consumida se pierde y no puede recuperarse reenviando los tokens a otra wallet.
-- Vender tokens elegibles o utilizarlos en un swap reduce primero el saldo elegible del emisor y, por tanto, su puntuación.
-- Excepción única: un robo exitoso liquidado por el módulo autorizado del juego transfiere al atacante la elegibilidad de los tokens robados y descuenta exactamente la misma cantidad al defensor.
-- Los tokens que sigan acumulados dentro de una parcela y no hayan sido reclamados antes del cierre no forman parte del holding elegible de la wallet para el ranking. El contrato permite liquidarlos después, pero esos créditos posteriores al cierre no modifican la clasificación.
-
-El ranking se ordena de mayor a menor saldo elegible. La instantánea y sus reglas deben ser verificables y no modificables por administradores después del cierre.
-
-## 4. Distribución propuesta del pozo por posición
-
-Propuesta inicial: premiar a los **20 primeros puestos**. Los porcentajes se aplican al total del pozo de premios de la temporada, no al total de ventas.
-
-| Posición | Porcentaje del pozo |
+| Puesto | Porcentaje del pozo |
 |---:|---:|
-| 1.º | 25% |
+| 1.º | 20% |
 | 2.º | 15% |
 | 3.º | 10% |
 | 4.º | 8% |
@@ -73,79 +51,43 @@ Propuesta inicial: premiar a los **20 primeros puestos**. Los porcentajes se apl
 | 8.º | 4% |
 | 9.º | 3% |
 | 10.º | 2% |
-| 11.º al 20.º | 1,5% cada uno |
+| 11.º–20.º | 1,5% cada uno |
+| 21.º–30.º | 0,5% cada uno |
 | **Total** | **100%** |
 
-Si no existen 20 jugadores elegibles, los porcentajes correspondientes a posiciones vacantes permanecen sin reclamar en el contrato del pozo. No se redistribuyen automáticamente hasta que exista una regla expresa aprobada antes de la temporada.
+### Empates
 
-### Ejemplo ilustrativo
+- Los jugadores con el mismo saldo elegible comparten la posición.
+- Se suman los porcentajes de premio de todas las posiciones que ocuparía el grupo empatado y se dividen en partes iguales.
+- El siguiente jugador ocupa la posición posterior al grupo empatado.
+- En el límite del top 30, solo se comparten los porcentajes correspondientes a posiciones que estén dentro de los 30 puestos; no se agregan porcentajes externos.
 
-Con un pozo de 10.000 WLD:
-- 1.º: 2.500 WLD.
-- 2.º: 1.500 WLD.
-- 3.º: 1.000 WLD.
-- 4.º: 800 WLD.
-- 5.º: 700 WLD.
-- 6.º: 600 WLD.
-- 7.º: 500 WLD.
-- 8.º: 400 WLD.
-- 9.º: 300 WLD.
-- 10.º: 200 WLD.
-- Cada puesto del 11.º al 20.º: 150 WLD.
+### Pocos participantes y posiciones vacantes
 
-## 5. Empates y elegibilidad
+Solo las wallets elegibles participan. Los premios de posiciones vacantes no se redistribuyen automáticamente. Permanecen reservados durante 30 días desde el cierre real de temporada; vencido ese plazo, el administrador puede disponer de ellos según las reglas on-chain.
 
-- El saldo elegible se expresa en la unidad mínima del token, sin redondeos visuales para decidir posiciones.
-- El prototipo técnico actual ordena empates por dirección ascendente de wallet para obtener un orden determinista. No está aprobado como regla pública de premios. Debe decidirse si se mantiene ese criterio o si se comparten entre empatados los premios de las posiciones que ocupan.
-- Una wallet sin saldo elegible al cierre no participa del ranking.
-- Las reglas de identidad, wallets múltiples, contratos inteligentes y recuperación de acceso deben definirse para evitar duplicación o exclusión arbitraria de jugadores.
-- La elegibilidad para premios debe quedar registrada en el snapshot; no puede alterarse por transferencias posteriores.
-- Las transferencias ordinarias nunca trasladan elegibilidad. Solo los robos exitosos autorizados por el juego pueden moverla entre jugadores, con débito y crédito por el mismo importe.
+## 4. Reclamo y vencimiento
 
-## 6. Verificación de premios y asignaciones
+- Cada ganador reclama desde su propia wallet.
+- El premio se envía directamente a la wallet ganadora.
+- El plazo es de 30 días corridos desde el instante real de cierre de temporada, no desde la fecha en que se ejecute la liquidación final o se materialice el ranking.
+- El plazo corre en tiempo real y no se congela durante pausas de emergencia.
+- Una vez vencido el plazo, el ganador pierde el derecho de reclamo y el administrador puede disponer de los premios no reclamados.
+- El premio no pasa al siguiente jugador.
+- El administrador no puede retirar ni disponer de los premios antes de vencer el plazo.
 
-La información pública debe permitir verificar las reglas económicas y los movimientos on-chain relevantes para el pozo de premios:
+## 5. Separación de Uniswap
 
-- Porcentajes de cada venta asignados a premios, desarrollo y operación, y participación del creador.
-- Saldo disponible del pozo de cada temporada.
-- Instantánea final, puntuación y posición de cada jugador premiado.
-- Porcentaje y cantidad de WLD asignados a cada puesto.
-- Premios reclamados y pendientes.
+1. La venta primaria de parcelas recibe WLD y distribuye el pago 70/20/10.
+2. El mercado del token de temporada/WLD en Uniswap es independiente. Comprar tokens no genera elegibilidad.
+3. El pozo de premios conserva exclusivamente WLD reservado para los ganadores.
 
-La publicación de esta información no implica publicar presupuestos internos, categorías de gasto, comprobantes ni el detalle de la administración del fondo de desarrollo. El contrato de venta debe emitir eventos separados para la compra y la asignación a cada destino. Los contratos de premios deben permitir reclamar lo asignado sin que una misma posición cobre dos veces.
+La tesorería puede aportar liquidez propia, pero la liquidez y sus comisiones no se presentan como parte del pozo.
 
-## 7. Separación respecto de Uniswap
+## 6. Estado contractual
 
-La economía contiene tres circuitos distintos:
-
-1. **Venta de parcelas:** recibe WLD y divide cada pago entre pozo, desarrollo/operación y participación del creador según la proporción publicada.
-2. **Mercado del token de temporada:** pool del token de la temporada/WLD en Uniswap (el símbolo definitivo del token se define por temporada); las comisiones corresponden a los proveedores de liquidez según el tipo de pool.
-3. **Pozo de premios:** conserva WLD reservado para distribuir a los ganadores del ranking.
-
-La tesorería puede mantener una posición de liquidez propia, pero no debe retirar fondos del pozo ni presentar las comisiones del pool como parte del porcentaje de premios.
-
-## 8. Parámetros que requieren aprobación antes del despliegue o de iniciar una temporada
-
-- Reparto de ventas definido: 70% premios / 20% desarrollo y operación / 10% participación del creador.
-- Administración y uso del fondo de desarrollo y operación: planificación interna del proyecto; no se publica un desglose de gastos.
-- Número de posiciones premiadas: propuesta 20.
-- Tabla de porcentajes por puesto.
-- Tratamiento de posiciones vacantes.
-- Regla de desempate.
-- Si se permite reclamar premios durante un plazo y qué ocurre con los no reclamados.
-- Si el precio de las parcelas es fijo, escalonado o variable.
-- Si todas las parcelas cuestan lo mismo y si habrá fases de venta.
-- Qué ocurre con el pozo si no se venden todas las parcelas o si una temporada se cancela.
-- Custodia y administración interna del fondo de desarrollo.
-
-Ningún porcentaje debe modificarse una vez iniciada la venta de una temporada. Los parámetros económicos se publican y quedan fijados antes de la primera compra.
-
-
-## 9. Estado contractual inicial
-
-- `SeasonalLandSale` distribuye cada compra 70/20/10 en una sola transacción y registra el 70% en `PrizeVault`.
-- La venta consulta SeasonManager en cada compra y enruta el 70% a la temporada actual o a la próxima temporada programada. Si no existe una temporada con PrizeVault listo, la compra se revierte antes de cobrar. Esta ruta solo genera fondos mientras queden parcelas del inventario inicial por vender; las temporadas posteriores al sellout necesitan una fuente adicional de premios aún no definida.
-- `PrizeVault` conserva WLD, configura un ranking y una tabla de porcentajes por temporada, fija los importes tras el cierre y permite un único reclamo por ganador.
-- No hay función administrativa para retirar el pozo. Las posiciones vacantes y montos no asignados permanecen en el contrato.
-
-Antes de habilitar ventas de cada temporada se debe configurar su RankingEngine y calendario de premios. La tabla de premios y la regla de empates deben aprobarse antes de fijar el calendario on-chain.
+- SeasonalLandSale distribuye cada compra 70/20/10 y registra el depósito del pozo.
+- PrizeVault conserva WLD, configura el ranking y la tabla de premios, fija importes tras el cierre y permite un único reclamo por ganador.
+- RankingEngine mantiene las puntuaciones elegibles y materializa hasta 30 ganadores después de que toda la producción pendiente se haya liquidado por lotes.
+- La liquidación final de producción puede ejecutarse por cualquier cuenta en lotes; el ranking no finaliza hasta que todas las parcelas acuñadas estén finalizadas.
+- No hay contratos estacionales desplegados ni auditados. La implementación debe superar CI, pruebas de invariantes/estrés, auditoría y despliegue de prueba antes de habilitar ventas o premios.

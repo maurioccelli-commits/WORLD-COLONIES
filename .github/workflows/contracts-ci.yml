@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - "contracts/**"
+      - "web/**"
       - ".github/workflows/contracts-ci.yml"
 
 jobs:
@@ -36,4 +37,4 @@ jobs:
       - name: Validate web client JavaScript
         run: npm run test:web
       - name: Validate deployment scripts
-        run: node --check scripts/deploy.js && node --check scripts/create-season.js
+        run: node --check scripts/deploy.js && node --check scripts/create-season.js && node --check scripts/finalize-season.js

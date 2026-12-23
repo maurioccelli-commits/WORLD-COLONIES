@@ -2,17 +2,24 @@
 pragma solidity ^0.8.24;
 
 interface IRankingSeasonManager {
+    function owner() external view returns (address);
+    function gameTimestamp() external view returns (uint64);
+    function isGamePaused() external view returns (bool);
     function seasons(uint256 seasonId)
         external
         view
         returns (address token, uint64 startTime, uint64 endTime);
 }
 
+interface IRankingProductionFinalizer {
+    function seasonId() external view returns (uint256);
+    function allProductionFinalized() external view returns (bool);
+}
+
 /// @notice On-chain indexed max-heap of eligible balances; finalizes only the configured top N.
 /// @dev Score changes are supplied exclusively by the season's immutable ranking observer.
 contract RankingEngine {
-    uint256 public constant MAX_PLAYERS = 18_000;
-    uint256 public constant MAX_WINNERS = 20;
+    uint256 public constant MAX_WINNERS = 30;
 
     struct Entry {
         address account;
@@ -21,6 +28,7 @@ contract RankingEngine {
 
     address public immutable seasonManager;
     address public immutable seasonToken;
+    address public productionEngine;
     uint256 public immutable seasonId;
     uint8 public immutable maxWinners;
     uint64 public immutable seasonEnd;
@@ -29,6 +37,10 @@ contract RankingEngine {
     Entry[] private _heap;
     mapping(address => uint256) public heapIndexPlusOne;
     mapping(address => uint256) public scores;
+    mapping(uint256 => uint256) public scoreCounts;
+    uint256 public cutoffTieScore;
+    uint256 public cutoffTieStartRank;
+    uint256 public cutoffTieCount;
 
     address[] private _winners;
     uint256[] private _winnerScores;
@@ -39,10 +51,13 @@ contract RankingEngine {
     error OnlySeasonToken();
     error SeasonNotEnded();
     error AlreadyFinalized();
-    error TooManyPlayers();
+    error OnlySeasonOwner();
+    error ProductionEngineAlreadyConfigured();
+    error ProductionNotFinalized();
 
     event ScoreUpdated(address indexed account, uint256 oldScore, uint256 newScore);
     event RankingFinalized(uint256 winnerCount, uint256 seasonId);
+    event ProductionEngineConfigured(address indexed productionEngine);
 
     constructor(address manager_, uint256 seasonId_, uint8 maxWinners_) {
         if (manager_ == address(0)) revert ZeroAddress();
@@ -58,22 +73,35 @@ contract RankingEngine {
         seasonEnd = endTime;
     }
 
-    /// @notice Called by SeasonToken whenever an eligible balance changes before season close.
+    /// @notice The season owner wires the finalizer before the season starts.
+    function setProductionEngine(address productionEngine_) external {
+        if (msg.sender != IRankingSeasonManager(seasonManager).owner()) revert OnlySeasonOwner();
+        if (productionEngine != address(0)) revert ProductionEngineAlreadyConfigured();
+        if (productionEngine_ == address(0)) revert ZeroAddress();
+        (, uint64 startTime,) = IRankingSeasonManager(seasonManager).seasons(seasonId);
+        if (IRankingSeasonManager(seasonManager).gameTimestamp() >= startTime) revert SeasonNotEnded();
+        if (IRankingProductionFinalizer(productionEngine_).seasonId() != seasonId) revert InvalidSeason();
+        productionEngine = productionEngine_;
+        emit ProductionEngineConfigured(productionEngine_);
+    }
+
+    /// @notice Called by SeasonToken whenever an eligible balance changes, including final settlement.
     function updateScore(address account, uint256 newScore) external {
         if (msg.sender != seasonToken) revert OnlySeasonToken();
-        if (block.timestamp >= seasonEnd || finalized) return;
+        if (finalized) return;
         if (account == address(0)) revert ZeroAddress();
 
         uint256 oldScore = scores[account];
         if (oldScore == newScore) return;
 
         scores[account] = newScore;
+        if (oldScore != 0) scoreCounts[oldScore] -= 1;
+        if (newScore != 0) scoreCounts[newScore] += 1;
         uint256 indexPlusOne = heapIndexPlusOne[account];
 
         if (newScore == 0) {
             if (indexPlusOne != 0) _removeAt(indexPlusOne - 1);
         } else if (indexPlusOne == 0) {
-            if (_heap.length >= MAX_PLAYERS) revert TooManyPlayers();
             _heap.push(Entry({account: account, score: newScore}));
             uint256 newIndex = _heap.length - 1;
             heapIndexPlusOne[account] = newIndex + 1;
@@ -91,8 +119,13 @@ contract RankingEngine {
     /// @notice Materializes the top N once the immutable season end has passed.
     /// @dev Equal scores are ordered by ascending wallet address for deterministic display.
     function finalize() external {
-        if (block.timestamp < seasonEnd) revert SeasonNotEnded();
+        // Final ranking is a close-out operation and may proceed during a pause after season end.
+        if (IRankingSeasonManager(seasonManager).gameTimestamp() < seasonEnd) revert SeasonNotEnded();
         if (finalized) revert AlreadyFinalized();
+        if (
+            productionEngine == address(0) ||
+            !IRankingProductionFinalizer(productionEngine).allProductionFinalized()
+        ) revert ProductionNotFinalized();
         finalized = true;
 
         uint256 count = _heap.length < maxWinners ? _heap.length : maxWinners;
@@ -101,8 +134,22 @@ contract RankingEngine {
             _winners.push(best.account);
             _winnerScores.push(best.score);
         }
+        if (count != 0) {
+            cutoffTieScore = _winnerScores[count - 1];
+            uint256 firstTieRank = count - 1;
+            while (firstTieRank != 0 && _winnerScores[firstTieRank - 1] == cutoffTieScore) {
+                firstTieRank -= 1;
+            }
+            cutoffTieStartRank = firstTieRank;
+            cutoffTieCount = scoreCounts[cutoffTieScore];
+        }
 
         emit RankingFinalized(count, seasonId);
+    }
+
+    /// @notice True for every wallet tied at the prize cutoff, including tied wallets beyond the top-N preview.
+    function isCutoffTieMember(address account) external view returns (bool) {
+        return finalized && cutoffTieCount != 0 && scores[account] == cutoffTieScore;
     }
 
     function heapLength() external view returns (uint256) {

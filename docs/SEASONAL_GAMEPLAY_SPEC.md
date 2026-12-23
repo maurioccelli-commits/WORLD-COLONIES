@@ -6,7 +6,7 @@
 
 WORLD COLONIES es un juego competitivo territorial para World Chain. Cada temporada tiene un token propio. Los jugadores compran parcelas limitadas con WLD, producen el token de temporada, pueden atacar parcelas rivales para robar producción acumulada y compiten por un pozo de premios al cierre.
 
-El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, propiedad y producción deben ser verificables on-chain. Las parcelas se acuñan como NFT soulbound: no pueden transferirse, venderse en mercados secundarios, aprobarse ni reasignarse.
+Cada temporada tendrá un máximo independiente de **18.000 parcelas**. Los IDs locales se reinician por temporada y se codifican en tokenIds globales compuestos. La disponibilidad, propiedad y producción deben ser verificables on-chain. Las parcelas se acuñan como NFT soulbound: no pueden transferirse, venderse en mercados secundarios, aprobarse ni reasignarse.
 
 ## 2. Temporadas y tokens
 
@@ -15,24 +15,32 @@ El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, prop
 - Cada token de temporada puede negociarse contra WLD real en un pool de Uniswap en World Chain.
 - La compra de tokens en Uniswap no concede puntos, méritos, fuerza ofensiva ni defensa.
 - La venta de tokens obtenidos jugando reduce la cantidad elegible que el jugador conserva para la clasificación y para los cálculos de holding.
-- **Duración inicial acordada: 15 días exactos (360 horas)** por temporada.
-- Cada temporada debe tener fecha/hora de inicio y finalización fijadas on-chain, además de parámetros publicados. El cierre se calcula como `endTime = startTime + 360 hours`.
-- La fecha de inicio y el cierre quedan inmutables al crear la temporada; no se pueden extender ni acortar una vez creada. La siguiente temporada puede programarse de forma independiente y no debe solaparse con la anterior.
+- **Duración productiva acordada: 15 días exactos (360 horas)** por temporada, precedidos por una preventa de 3 días.
+- Cada temporada debe tener fecha/hora de inicio y finalización fijadas on-chain, además de parámetros publicados. La preventa abre en `startTime - 72 hours`; la producción va desde `startTime` hasta `endTime = startTime + 360 hours`.
+- Los 15 días productivos se dividen en tres fases consecutivas e iguales de 5 días (120 horas cada una): **Preparación** (producción activa, sin ataques y con reclamaciones habilitadas), **Conflicto** (producción, ataques y reclamaciones habilitados) y **Guerra total** (producción y ataques habilitados, con reclamaciones cerradas para todos).
+- Las compras de parcelas se habilitan al abrir la preventa y permanecen abiertas durante toda la fase de Preparación. Se cierran exactamente al comenzar la fase de Conflicto; no se admiten compras durante Conflicto ni Guerra total.
+- Las parcelas compradas durante la preventa comienzan a producir en `startTime`. Las parcelas compradas durante Preparación comienzan a producir en el timestamp de confirmación de compra, sin producción retroactiva.
+- Durante Guerra total no se puede reclamar la producción de ninguna parcela. La producción continúa acumulándose normalmente y permanece expuesta a los ataques hasta el cierre. En el cierre se liquida la producción pendiente neta de cada parcela, descontando lo robado, para el propietario correspondiente.
+- Las fases productivas de temporadas consecutivas no se solapan. La temporada siguiente no abre su preventa hasta que la temporada activa haya terminado, cerrado y liquidado conforme al ciclo general aprobado.
 - No se presupone paridad de precio entre el token de temporada y WLD.
 
 ## 3. Parcelas
 
-- El mundo contiene exactamente 18.000 identificadores de parcela como máximo.
+- Cada temporada contiene como máximo 18.000 IDs locales de parcela. El ERC-721 utiliza `tokenId = (seasonId - 1) × 18.000 + localLandId` para que los IDs globales no colisionen.
 - Las parcelas se adquieren pagando WLD real.
-- La propiedad se representa mediante un NFT o registro equivalente controlado por contrato.
-- Una parcela produce una cantidad fija del token de su temporada, según una tasa que debe definirse antes del lanzamiento.
+- La propiedad se representa mediante el ERC-721 soulbound. El contrato registra temporada, ID local, timestamp de acuñación y conteo de parcelas por temporada.
+- Cada parcela comienza en nivel 1 y puede alcanzar como máximo nivel 5.
+- Producción por parcela y hora: nivel 1 = 1 token; nivel 2 = 2; nivel 3 = 4; nivel 4 = 8; nivel 5 = 16.
+- Cada mejora duplica la producción. Los costos son 10 tokens para nivel 1→2, 20 para 2→3, 40 para 3→4 y 80 para 4→5. Fórmula: costo = 10 × producción horaria del nivel actual.
+- El pago de mejora se quema de forma permanente. Solo se pueden utilizar tokens disponibles y desbloqueados; tokens comprometidos en ataque o defensa no pueden gastarse en mejoras.
+- La mejora liquida primero toda la producción pendiente al nivel anterior. El nuevo nivel rige únicamente desde el timestamp de confirmación de la mejora.
 - Las parcelas compradas incrementan la capacidad productiva del jugador.
-- La producción se acumula por tiempo en cada parcela hasta que el propietario la reclama o un ataque válido roba una parte, según el motor de combate que se implemente.
-- Durante la temporada solo se reclaman horas completas; los segundos restantes se conservan. En el cierre, la fracción final se liquida proporcionalmente hasta el timestamp exacto de fin.
+- La producción se acumula por tiempo en cada parcela. Durante Preparación y Conflicto el propietario puede reclamarla; durante Guerra total las reclamaciones están bloqueadas y los ataques válidos pueden robar parte de la producción pendiente.
+- La producción se calcula proporcionalmente por segundo. Las fracciones se conservan entre reclamos y mejoras, sin pérdida ni doble conteo. En el cierre se liquida hasta el timestamp exacto de fin.
 - La producción de una parcela comienza en el momento más tardío entre su acuñación y el inicio de la temporada.
-- La producción termina en el timestamp inmutable de cierre. Puede reclamarse después del cierre, pero solo se liquida lo acumulado hasta ese instante.
+- La producción termina en el timestamp inmutable de cierre. En ese instante, la producción pendiente neta de cada parcela se liquida automáticamente para su propietario como parte del cierre; no se habilitan reclamaciones posteriores.
 - El contrato limita cada llamada a 50 parcelas y verifica que todas pertenezcan a la wallet que reclama.
-- La tasa por parcela/hora es un parámetro inmutable de cada instancia de ProductionEngine, expresado en unidades mínimas del token. Su valor económico definitivo sigue pendiente.
+- La tasa de producción depende del nivel individual de cada parcela y del intervalo temporal. El motor debe liquidar los tramos con el nivel que estaba vigente en cada uno.
 
 ## 4. Producción y procedencia
 
@@ -45,70 +53,96 @@ La contabilidad elegible no puede derivarse del saldo ERC-20 total, porque ese s
 
 Reglas acordadas:
 - La producción propia retirada genera saldo elegible.
-- Un robo exitoso transfiere elegibilidad al atacante por la cantidad robada y descuenta esa misma cantidad al defensor, sin duplicación.
+- Un robo exitoso descuenta la cantidad robada del derecho pendiente de la parcela y acredita esa misma cantidad al atacante como token elegible. El remanente permanece pendiente y puede ser atacado de nuevo por otras wallets; al reclamar o cerrar la temporada se acredita al propietario solo lo que reste.
 - Los tokens comprados en Uniswap no generan saldo elegible.
 - La venta de tokens reduce la cantidad elegible que permanece en la wallet; por tanto, vender tokens ganados puede reducir la puntuación final.
 - Los tokens comprados no se convierten en elegibles mediante transferencias.
-- **Transferencias ERC-20 ordinarias:** al transferir tokens a otra wallet, el contrato descuenta primero del saldo elegible del emisor, hasta el importe transferido. El receptor recibe los tokens, pero la transferencia no le acredita elegibilidad. Por tanto, esos tokens recibidos no suman puntos para el ranking ni aumentan su holding competitivo.
+- **Transferencias ERC-20 ordinarias:** al transferir tokens a otra wallet, el contrato consume primero el saldo no elegible disponible del emisor y luego el saldo elegible desbloqueado. El emisor pierde elegibilidad solo por la parte elegible transferida. El receptor recibe los tokens como no elegibles y no suma puntos por recibirlos.
 - **Pérdida de elegibilidad:** la parte elegible consumida por una transferencia ordinaria deja de ser elegible; no puede recuperarse mediante transferencias posteriores, depósitos, compras ni swaps.
 - **Excepción de juego:** un robo exitoso procesado por el módulo autorizado de combate mueve al atacante exactamente la elegibilidad correspondiente al importe robado y descuenta esa misma cantidad al defensor. Ninguna transferencia ordinaria puede invocar esta excepción.
-- Esta política de consumo elegible primero también se aplica cuando los tokens salen de la wallet mediante una venta o un swap.
+- Esta política de consumo no elegible primero también se aplica cuando los tokens salen de la wallet mediante una venta o un swap; solo la parte que exceda el saldo no elegible disponible reduce elegibilidad.
 
-## 5. Ataques
+## 5. Ataque y defensa: fuerza simétrica y avatares
 
-- Un jugador puede atacar parcelas de otros jugadores.
-- Cada ataque tiene una fuerza calculada automáticamente a partir del holding elegible del token de la temporada.
-- Ejemplos de escala indicados en el diseño:
-  - 100 tokens elegibles: 10% de fuerza.
-  - 200 tokens elegibles: 20% de fuerza.
-  - 300 tokens elegibles: 30% de fuerza.
-- Si el ataque tiene éxito, el porcentaje de fuerza se aplica a los tokens acumulados y robables de la parcela objetivo. Ejemplo: 100 tokens acumulados y 20% de fuerza equivalen a robar 20 tokens.
-- Si el ataque fracasa, roba cero tokens.
-- La fuerza determina la cantidad robada en caso de éxito; no debe confundirse con la probabilidad de éxito.
-- La defensa del jugador atacado se calcula automáticamente a partir de su holding elegible y se distribuye equitativamente entre todas sus parcelas.
-- La distribución de fuerza ofensiva y defensa es automática; los jugadores no asignan puntos manualmente.
-- Los ataques y robos deben liquidarse atómicamente on-chain para impedir doble gasto, carreras y doble contabilización.
-- El azar usado para resolver el éxito debe ser verificable y resistente a manipulación. No usar block.timestamp o variables controladas por el atacante como única fuente de aleatoriedad.
+La fuerza base se calcula con la misma escala para atacante y defensor, tomando el nivel actual de la parcela objetivo. Así, la misma cantidad de tokens produce la misma fuerza base para ambos roles.
 
-### Límite de ataques acordado
+| Nivel de la parcela objetivo | Tokens para 100% de fuerza base |
+|---|---:|
+| 1 | 10 |
+| 2 | 20 |
+| 3 | 40 |
+| 4 | 80 |
+| 5 | 160 |
 
-- **5 ataques por jugador cada período de 6 horas**, equivalentes a un máximo de 20 intentos por día.
-- Los intentos fallidos también consumen un ataque.
-- Los ataques no utilizados no se acumulan para el siguiente período.
-- El contador es por jugador, no por parcela.
-- Los períodos se determinan usando tiempo de bloque, no el reloj del dispositivo. Falta fijar si las ventanas de seis horas serán globales (por ejemplo, alineadas a UTC) o móviles desde el primer ataque del jugador.
-- No se permite atacar parcelas propias.
+- La fuerza base se limita a 100%. La especialización defensiva añade sus puntos porcentuales aprobados; el potenciador ofensivo añade +25 puntos porcentuales por carga.
+- El empate favorece al defensor. El atacante gana únicamente si su fuerza total supera la defensa.
+- El botín es `R = P × 0.50 × (FA − FD) / FA`, solo cuando `FA > FD`. `P` es la producción pendiente real en el momento del ataque. La producción robada se descuenta del defensor y se acredita al atacante como elegible; no se crea suministro.
+- No se roba producción ya reclamada. Cada ataque es inmediato y se liquida en la misma transacción.
 
-### Parámetros de combate aún pendientes
+### Avatares y ventana ofensiva
 
-- Fórmula exacta que transforma holding elegible en fuerza y sus límites.
-- Fórmula que compara ataque y defensa para determinar probabilidad de éxito.
-- Si hay protección temporal después de un ataque y cómo se evita el ataque repetido sobre la misma acumulación.
-- Si una parcela sin producción acumulada puede ser atacada (la regla funcional prevista es que no hay botín si no tiene saldo robable).
-- Fuente de aleatoriedad verificable y coste de resolución.
+- Cada avatar comprado con WLD representa un ataque individual y se consume al utilizarlo.
+- No existe límite de compra de avatares.
+- El primer ataque inicia la ventana de seis horas. Todos los avatares disponibles para esa ventana pueden utilizarse individualmente hasta su vencimiento.
+- Los avatares no utilizados al vencer las seis horas expiran. Los avatares comprados durante una ventana activa comparten ese vencimiento.
+- No se puede atacar la misma parcela más de una vez con la misma wallet durante una ventana. Otros jugadores sí pueden atacarla.
+- La reserva ofensiva no tiene un límite global fijo; está limitada por el saldo libre que el jugador asigne. Comienza con el primer ataque y queda bloqueada durante las seis horas completas.
+- Para cada ataque, el jugador elige una parte de la reserva hasta el coste de 100% correspondiente al nivel objetivo. Esa cantidad queda comprometida para ese ataque y permanece bloqueada hasta que vence la ventana; no puede reutilizarse para otro avatar durante las mismas seis horas. No se queman ni se consumen tokens por atacar.
+- No se pueden comprometer simultáneamente los mismos tokens en dos ataques ni reutilizarlos después de resolver un ataque antes de que venza la ventana.
 
-## 6. Defensa automática
+### Defensa por parcela
 
-- El holding elegible del defensor determina su capacidad defensiva total.
-- Esa capacidad se divide automáticamente entre la totalidad de sus parcelas.
-- No existe asignación manual ni posibilidad de concentrar defensa en una parcela.
-- Debe definirse cómo se redondean fracciones y qué ocurre cuando el jugador compra o vende parcelas durante un período.
-- La fórmula y unidades de defensa deben calibrarse junto con la fórmula de éxito del ataque; no están cerradas todavía.
+- La defensa se asigna individualmente a cada parcela con la misma escala de coste por nivel indicada arriba.
+- Cada asignación inicia un bloqueo de seis horas. Se pueden añadir tokens durante el bloqueo, pero el vencimiento original no se extiende.
+- No se pueden retirar tokens antes del vencimiento. Al vencer, la reserva se libera y el jugador decide manualmente si renueva, aumenta, reduce o retira defensa.
+- Si la parcela sube de nivel durante el bloqueo, la fuerza defensiva se recalcula inmediatamente con el coste del nuevo nivel; el reloj no se reinicia.
+- Una parcela con escudo activo no puede ser atacada. El ataque rechazado no consume avatar.
+
+### Igualdad contable
+
+- Los tokens comprados en el mercado y los tokens elegibles tienen el mismo valor para calcular fuerza.
+- Ataque y defensa utilizan el mismo mecanismo: primero se bloquean tokens no elegibles disponibles y luego tokens elegibles.
+- El bloqueo no consume tokens ni modifica el saldo elegible que cuenta para el ranking. Los tokens bloqueados no se pueden transferir ni gastar hasta su liberación.
+- Las mejoras, escudos y demás gastos definitivos consumen primero saldo no elegible disponible y luego elegible desbloqueado. Solo la parte elegible efectivamente gastada reduce el ranking.
+- Comprar tokens o avatares no concede elegibilidad. Solo producción propia y botines válidos pueden acreditarla.
+
+### Potenciador ofensivo
+
+- Cada ítem contiene dos cargas de +25 puntos porcentuales.
+- Una carga puede potenciar hasta cinco ataques de una ventana de seis horas.
+- La segunda carga se habilita en la ventana consecutiva, seis horas después de comenzar la primera.
+- Tras consumir la segunda carga, el ítem desaparece y comienza un cooldown de 12 horas desde el fin de esa segunda ventana antes de poder activar otro ítem.
+- No se puede activar más de un potenciador por ventana. Perder un combate no devuelve una carga.
+
+### Escudos
+
+- Un escudo protege una parcela durante tres horas y cuesta 10 tokens, salvo que se use un crédito de recompensa.
+- Máximo dos activaciones por parcela en cualquier ventana móvil de 24 horas.
+- Después de finalizar cada escudo hay seis horas de cooldown antes de reactivarlo.
+- Un escudo activo rechaza ataques antes de consumir el avatar del atacante. El botín ya obtenido antes de activar el escudo no se revierte.
+
+## 6. Reglas de asignación y elegibilidad
+
+- Los tokens comprados y los elegibles tienen la misma fuerza para ataque y defensa. Comprar tokens no genera elegibilidad.
+- Ataque y defensa usan el mismo mecanismo de bloqueo: primero se bloquean tokens no elegibles disponibles y luego tokens elegibles desbloqueados.
+- El bloqueo no consume tokens ni modifica la elegibilidad. Los tokens bloqueados siguen contando para el ranking, pero no pueden transferirse ni gastarse hasta liberarse.
+- Una misma unidad no puede respaldar simultáneamente dos asignaciones o compromisos.
+- Las mejoras, escudos y otros gastos definitivos consumen primero saldo no elegible disponible y después saldo elegible desbloqueado. Solo la parte elegible efectivamente gastada reduce el ranking.
+- Las transferencias ERC-20 ordinarias siguen la misma prioridad: consumen primero saldo no elegible disponible y luego saldo elegible desbloqueado. El receptor recibe tokens no elegibles.
+- La única transferencia que acredita elegibilidad al receptor es un robo válido ejecutado por CombatEngine: descuenta exactamente la misma cantidad elegible al defensor y la acredita al atacante.
+- Al comenzar una nueva temporada, cada parcela vuelve a nivel 1 y las reservas de ataque/defensa comienzan en cero. No se trasladan tokens, niveles, asignaciones ni saldos elegibles desde temporadas anteriores.
 
 ## 7. Ranking y cierre de temporada
 
-- El ranking se determina mediante una **instantánea on-chain en el límite temporal de finalización** de la temporada (15 días / 360 horas después de su inicio).
+- El ranking se determina con el saldo elegible al timestamp exacto de cierre (15 días / 360 horas después del inicio).
 - La clasificación no se basa en el total de tokens ERC-20 de la wallet.
-- Solo cuenta el saldo elegible obtenido mediante producción propia y robos exitosos que permanezca en la wallet del jugador al instante de la instantánea.
-- Las compras en Uniswap no cuentan.
-- Las transferencias ERC-20 ordinarias no transmiten elegibilidad: el emisor pierde primero saldo elegible por el importe transferido y el receptor recibe tokens no elegibles.
-- Vender tokens ganados reduce el saldo elegible conservado y, por tanto, puede reducir la puntuación.
-- La única transferencia de elegibilidad permitida es la ejecutada internamente por el módulo autorizado de combate al liquidar un robo exitoso; el importe acreditado al atacante debe descontarse exactamente al defensor.
-- El sistema debe cerrar lógicamente producción, retiros, ataques y cambios de elegibilidad en el timestamp final; ninguna operación posterior puede modificar el estado competitivo de esa temporada.
-- El token debe incorporar checkpoints/snapshots de balances elegibles o un mecanismo equivalente que permita reconstruir el saldo de cada wallet en el bloque de cierre. Una transacción de finalización posterior no puede sustituir el estado del instante final por el estado más reciente.
-- El cierre puede ser ejecutado por cualquier cuenta después de alcanzado el timestamp, pero debe materializar exclusivamente el estado correspondiente al cierre. El diseño exacto de checkpoints y liquidación de producción pendiente debe definirse y probarse antes de implementar.
-- La instantánea debe ser auditable y reproducible a partir del estado y eventos on-chain.
-- En caso de empate, la regla de desempate debe publicarse antes del inicio de la temporada.
+- Solo cuentan producción propia y botines válidos que permanezcan elegibles en la wallet al instante de cierre.
+- La compra de tokens, los avatares y las transferencias ordinarias no generan elegibilidad.
+- Los gastos y transferencias ordinarias consumen primero tokens no elegibles disponibles y luego elegibles desbloqueados; la parte elegible gastada o transferida deja de puntuar.
+- En el timestamp final se detienen la producción y los ataques, y se cierran las reclamaciones. La producción pendiente neta se liquida por lotes para cada propietario.
+- El token mantiene checkpoints de saldos elegibles. El ranking no puede finalizar hasta que se hayan liquidado todas las parcelas acuñadas de esa temporada.
+- En caso de empate, se suman los premios de las posiciones ocupadas por el grupo y se dividen por igual. Si el empate alcanza el límite del top 30, todos los participantes con ese mismo saldo comparten solo los premios de posiciones comprendidas dentro del top 30; no se crean porcentajes adicionales.
+- La instantánea y el cierre deben ser auditables y reproducibles a partir del estado y eventos on-chain.
 
 ## 8. Pozo de premios y distribución de ventas
 
@@ -116,10 +150,10 @@ Reglas acordadas:
 - El 20% de desarrollo y operación queda bajo administración del proyecto. El desglose de usos y gastos es información interna y no se publica.
 - La participación del creador es una partida separada del fondo de desarrollo; no se presenta como gasto operativo.
 - El pozo se conserva en WLD real y se distribuye según el ranking final.
-- Propuesta inicial: premiar a los 20 primeros puestos con la tabla de porcentajes definida en `PRIZE_POOL_AND_RANKING.md`.
+- Se premian hasta 30 posiciones con la tabla aprobada en `PRIZE_POOL_AND_RANKING.md`.
 - La custodia, liberación y reparto deben estar definidos en contratos y ser verificables.
 - No se deben confundir los fondos del pozo con las reservas del pool de Uniswap ni con las comisiones de los proveedores de liquidez.
-- El reparto 70/20/10 es la distribución económica definida para el diseño actual. Los 20 puestos, los porcentajes por posición, los empates y los fondos de premios no reclamados requieren aprobación final y deben quedar fijados antes de iniciar cada temporada.
+- El reparto 70/20/10, los 30 puestos, los porcentajes por posición, el tratamiento de empates y el plazo de reclamo de 30 días están aprobados y se configuran on-chain antes de iniciar cada temporada.
 
 ## 9. Uniswap y liquidez
 
@@ -142,100 +176,24 @@ Reglas acordadas:
 - Los cambios de temporada no pueden alterar balances ni rankings históricos.
 - Los contratos deben emitir eventos suficientes para reconstruir producción, retiros, ataques, robos, compras/ventas relevantes, snapshots y premios.
 
-## Anexo A. Modelo matemático inicial para simulación de combate
+## Anexo A. Fórmula determinista de combate
 
-Este modelo es una propuesta de balance para probar con simulaciones; **no está aprobado como regla definitiva**.
+El combate no usa aleatoriedad ni probabilidad. Ataque y defensa utilizan la misma fuerza base según el nivel de la parcela objetivo: `FA_base = min(tokensAtaque / costeNivel × 100%, 100%)` y `FD_base = min(tokensDefensa / costeNivel × 100%, 100%)`, donde `costeNivel` es 10, 20, 40, 80 o 160 tokens para niveles 1 a 5. La especialización defensiva y los potenciadores se suman en puntos porcentuales después de calcular la fuerza base.
 
-### Variables
+El atacante gana solo si `FA > FD`; el empate favorece al defensor. El botín es `R = P × 0.50 × (FA − FD) / FA`. `P` es la producción pendiente exacta al resolver el ataque. La transferencia de elegibilidad es atómica, descuenta al defensor y acredita al atacante sin crear suministro.
 
-- `Ha`: holding elegible del atacante en su wallet al ejecutar el ataque.
-- `Hd`: holding elegible del defensor en su wallet al ejecutar el ataque.
-- `Nd`: cantidad de parcelas que posee el defensor.
-- `B`: tokens acumulados y robables en la parcela objetivo.
+## 12. Pendientes antes de auditar y desplegar
 
-Para este modelo, el holding es el saldo elegible que ya está en la wallet. La producción todavía pendiente dentro de las parcelas no aumenta fuerza ni defensa hasta ser retirada.
+- Configuración operativa del precio fijo aprobado de 1 WLD por parcela y parámetros de inventario.
 
-### Fuerza ofensiva
-
-La escala de los ejemplos se expresa como:
-
-`A = Ha / 10`
-
-El resultado se interpreta como porcentaje: 100 tokens equivalen a 10%, 200 a 20% y 300 a 30%. Debe establecerse un límite máximo para que la fuerza no supere el 100%.
-
-### Defensa por parcela
-
-La defensa total se distribuye automáticamente entre las parcelas:
-
-`D = (Hd / Nd) / 10`
-
-Ejemplo: el defensor tiene 1.000 tokens elegibles y 5 parcelas. Cada parcela recibe una defensa equivalente a 20% (200 tokens por parcela en la escala de referencia).
-
-### Probabilidad inicial de éxito
-
-Una primera fórmula sencilla para simular la relación entre ataque y defensa es:
-
-`P(éxito) = 100 × A / (A + D)`
-
-A y D se expresan en la misma escala porcentual. Si A y D son iguales, el ataque tiene 50% de probabilidad. Si la defensa aumenta, la probabilidad disminuye; si la fuerza ofensiva aumenta, la probabilidad aumenta. Los casos límite, topes y posible probabilidad mínima/máxima deben calibrarse antes de fijar la fórmula.
-
-### Cantidad robada
-
-Si el ataque tiene éxito:
-
-`R = floor(B × A / 100)`
-
-Si fracasa, `R = 0`. El contrato nunca puede robar más que el saldo disponible en la parcela.
-
-### Ejemplo
-
-- Atacante: 200 tokens elegibles → fuerza 20%.
-- Defensor: 1.000 tokens elegibles y 5 parcelas → defensa 20% en la parcela atacada.
-- Probabilidad inicial de éxito: 50%.
-- Parcela objetivo: 100 tokens acumulados.
-- Si gana el ataque: roba 20 tokens.
-- Si pierde: roba 0 tokens.
-
-El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/reserva de la parcela según la contabilidad final que se implemente. La misma unidad no puede seguir disponible para otro ataque.
-
-### Casos que debe cubrir la simulación
-
-- Jugador con muchas parcelas y holding pequeño: defensa repartida más fina.
-- Jugador con pocas parcelas y holding alto: defensa por parcela más concentrada.
-- Atacante con holding muy superior o muy inferior al defensor.
-- Parcela con acumulación baja, alta o cero.
-- Compra/venta en Uniswap inmediatamente antes de atacar.
-- Varios ataques contra la misma parcela y ataques simultáneos.
-- Redondeo de fracciones y parcelas compradas/vendidas durante la temporada.
-
-## 11. Decisiones ya acordadas
-
-1. Mundo limitado a 18.000 parcelas.
-2. Compra de parcelas con WLD real.
-3. Token diferente por temporada.
-4. Producción fija por parcela en cada temporada.
-5. Retiro de producción por acumulación horaria.
-6. Ataques para robar tokens acumulados de parcelas rivales.
-7. La fuerza ofensiva se calcula automáticamente a partir del holding elegible.
-8. La defensa se calcula automáticamente a partir del holding elegible del defensor y se reparte equitativamente entre sus parcelas.
-9. Cinco ataques por jugador cada seis horas; fallos también consumen intento; no hay acumulación.
-10. Ranking mediante instantánea en el segundo exacto de finalización.
-11. Solo cuentan tokens ganados jugando y conservados en la wallet al snapshot; comprar en Uniswap no cuenta y vender tokens ganados reduce el saldo elegible.
-12. Los premios se reparten según el ranking final.
-13. El token de temporada tiene pool contra WLD en Uniswap.
-
-## 12. Pendientes antes de implementar contratos
-
-- Precio de cada parcela y mecanismo de venta de las 18.000 parcelas.
-- Valor definitivo de la tasa de producción por parcela/hora y suministro total esperado por temporada.
 - Cantidad inicial, suministro máximo y política de emisión del token de cada temporada.
 - Reglas de liquidez inicial y distribución de tokens al pool.
-- Fórmulas completas de ataque, defensa y probabilidad de éxito (el Anexo A propone una primera fórmula para simulación, todavía no aprobada).
-- Verificación de la política de procedencia ya definida: consumo elegible primero en transferencias/salidas ordinarias y transferencia de elegibilidad únicamente en robos exitosos autorizados.
+- Configuración comercial de precio de avatares y destino de los ingresos.
+- Verificación de la contabilidad simétrica: bloqueo neutral para ranking, gastos y transferencias consumen primero saldo no elegible y después elegible; solo los robos válidos mueven elegibilidad al atacante.
 - Política de recuperación ante pérdida o compromiso de wallet propietaria de parcelas soulbound.
-- Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad. La intransferibilidad evita consolidar parcelas entre wallets después de comprarlas, pero no elimina por sí sola el uso de múltiples wallets controladas por una misma persona.
-- Confirmación contractual del reparto de ventas (70% premios / 20% desarrollo y operación / 10% creador), de las posiciones premiadas y tabla de premios (propuesta top 20), desempates y reclamo de premios.
-- Arquitectura del snapshot final y cierre atómico de la temporada, incluyendo checkpoints de balances elegibles y tratamiento de producción pendiente al timestamp de cierre.
+- Protección frente a ataques coordinados y múltiples wallets. La intransferibilidad evita consolidar parcelas entre wallets después de comprarlas, pero no elimina por sí sola el uso de múltiples wallets controladas por una misma persona.
+- Auditoría y pruebas de gas del reparto 70/20/10, tabla top 30, desempates y plazo de reclamo de 30 días.
+- Pruebas de estrés del cierre por lotes, checkpoints de elegibilidad y liquidación de producción pendiente.
 - Anclaje temporal de las ventanas de seis horas de ataques.
 - Auditoría y simulaciones económicas antes de mainnet.
 
@@ -254,24 +212,39 @@ La primera implementación contractual de ProductionEngine ya existe, pero todav
 
 - El NFT soulbound registra el timestamp de acuñación de cada parcela.
 - La producción comienza en max(mintedAt, seasonStart).
-- Cada parcela conserva su propio checkpoint de último reclamo.
-- Se acreditan únicamente horas completas; las fracciones de hora permanecen acumuladas.
+- Cada parcela conserva su propio checkpoint de producción y su propio timestamp del último reclamo del jugador.
+- La producción se acumula proporcionalmente por segundo con precisión de 18 decimales; no se descartan fracciones de hora.
+- Cada parcela puede reclamarse como máximo una vez por hora. El primer reclamo se habilita una hora después de su acuñación (o del inicio productivo, si fuera posterior); cada reclamo exitoso reinicia el intervalo de una hora.
+- Si una mejora liquida y acredita producción pendiente, reinicia también el intervalo de reclamo de esa parcela. Un robo de producción no lo reinicia.
 - El propietario puede reclamar varias parcelas propias en una llamada, con un máximo de 50.
 - Los reclamos posteriores al cierre liquidan únicamente hasta seasonEnd; nunca generan tokens por tiempo posterior.
 - La acreditación se realiza como saldo elegible del token de esa temporada.
 - El permiso de minter del motor debe configurarse antes del inicio de temporada.
 
-La tasa numérica, el límite de acumulación y la economía total de emisión siguen pendientes. El ejemplo de pruebas usa una tasa ficticia y no constituye un parámetro aprobado del juego.
+La tasa aprobada es 1 token por hora en nivel 1, duplicándose en cada nivel. La emisión depende de la producción real acumulada y liquidada; no hay premint de tokens.
 
 
-## 16. Estado de la primera implementación de combate
+## 16. Estado de la implementación de combate
 
-Existe una primera versión contractual, aún no desplegada ni auditada:
+La rama contiene el flujo contractual determinista e inmediato, aún no desplegado ni auditado:
 
-- Cada ataque consume un intento de la wallet; máximo cinco por ventana UTC de seis horas en esta implementación provisional.
-- La producción pendiente de la parcela se liquida al defensor y queda bloqueada mientras se espera aleatoriedad.
-- El bloqueo impide transferir esos tokens, pero no reduce el saldo elegible histórico.
-- En éxito se mueve al atacante el porcentaje configurado; el resto se desbloquea.
-- En fallo, timeout o respuesta posterior al cierre, se desbloquea todo y no se modifica el ranking histórico.
-- La fórmula, límites de probabilidad, porcentaje robado y timeout son parámetros de despliegue provisionales; no deben considerarse aprobados hasta simularlos.
-- El proveedor mock solo se utiliza en tests. El combate no se puede habilitar en una red pública hasta verificar un proveedor criptográfico real y sus direcciones oficiales en World Chain.
+- Cada avatar comprado con WLD concede un ataque, se consume al usarlo y no hay límite de compra.
+- El primer ataque inicia la ventana de seis horas; los avatares no usados expiran al vencerla.
+- No existe un máximo global fijo de reserva ofensiva; el límite es el saldo libre asignado. Los tokens se bloquean desde el primer ataque; cada ataque compromete una parte distinta de la reserva y las cantidades usadas no se reutilizan durante esa ventana. Todo se libera al vencer las seis horas. Ningún ataque quema tokens.
+- Ataque y defensa usan la misma curva de fuerza base por nivel objetivo: 10/20/40/80/160 tokens para 100% en niveles 1 a 5. La fuerza base se limita a 100%.
+- La especialización defensiva y el potenciador ofensivo se suman en puntos porcentuales.
+- El empate favorece al defensor. El botín se calcula con la fórmula aprobada y se descuenta de producción pendiente real.
+- Los escudos, potenciadores, objetivos y sus créditos de recompensa están conectados.
+- Los ataques contra escudo activo se rechazan antes de consumir el avatar.
+- Las reservas ofensivas y defensivas son bloqueos neutrales para el ranking; los tokens comprados y elegibles tienen idéntica fuerza.
+
+La implementación debe superar CI tras los últimos cambios, revisión de seguridad, pruebas de estrés y auditoría antes de desplegarse. No depende de oráculos ni de aleatoriedad externa.
+
+## Pausa global de emergencia
+
+SeasonManager expone un reloj virtual único. El administrador puede detenerlo y reanudarlo con motivo obligatorio y eventos auditables. Todos los temporizadores del juego usan ese reloj: preventa, fases de temporada, producción, reclamos, ventanas de avatares, reservas ofensivas/defensivas, escudos, cooldowns y potenciadores. Mientras la pausa está activa, las acciones de juego y transferencias del token de temporada se rechazan. Al reanudar, el reloj continúa desde el instante congelado. Los reclamos de premios WLD y su vencimiento de 30 días usan tiempo real y no se congelan. Si la temporada ya terminó, las operaciones exclusivas de cierre (liquidación final, ranking, fijación de premios y verificación de cierre) pueden ejecutarse durante la pausa para no privar a los ganadores de su plazo real de reclamo. Las operaciones de juego siguen bloqueadas.
+
+## Eventos futuros (infraestructura oculta)
+
+Cada temporada despliega un `SeasonEventRegistry`, desactivado por defecto y sin eventos creados al lanzamiento. El registro puede almacenar fechas dentro de la temporada, límite de participantes, metadatos de bonificación/recompensa y registro de participantes. No aplica bonificaciones, no emite tokens, no entrega premios y no modifica producción, combate, inventario, ranking, pozo ni duración de temporada. No se muestra ninguna sección de eventos en el cliente inicial. Cualquier efecto jugable futuro requiere una especificación y aprobación separadas, y nunca puede alterar retroactivamente resultados ni exceder los límites de temporada.
+

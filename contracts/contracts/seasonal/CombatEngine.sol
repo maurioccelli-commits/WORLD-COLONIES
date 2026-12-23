@@ -6,11 +6,13 @@ import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface ICombatLand {
     function ownerOf(uint256 tokenId) external view returns (address);
-    function landCountOf(address account) external view returns (uint256);
+    function seasonOfLand(uint256 tokenId) external view returns (uint256);
 }
 
 interface ICombatSeasonManager {
-    function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function owner() external view returns (address);
+    function gameTimestamp() external view returns (uint64);
+    function isCombatActive(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId)
         external
         view
@@ -19,115 +21,113 @@ interface ICombatSeasonManager {
 
 interface ICombatProduction {
     function pendingProduction(uint256 landId) external view returns (uint256 hoursProduced, uint256 amount);
-    function settleForCombat(uint256 landId) external returns (address landOwner, uint256 amount);
+    function recordCombatLoot(uint256 landId, address attacker, uint256 amount) external returns (address landOwner, uint256 pendingBefore);
+    function levelOf(uint256 landId) external view returns (uint8);
+    function defenseBonusBpsOf(uint256 landId) external view returns (uint256);
 }
 
-interface ICombatSeasonToken {
-    function eligibleBalanceOf(address account) external view returns (uint256);
-    function lockEligible(address account, uint256 amount) external;
-    function unlockEligible(address account, uint256 amount) external;
-    function moveLockedEligible(address from, address to, uint256 amount) external;
+interface ICombatForceAllocation {
+    function beginAttack(address attacker, uint256 landId, uint256 attackTokens)
+        external
+        returns (address defender, uint256 defenseSnapshot);
+    function finishAttack(address attacker, uint256 landId, uint256 attackTokens) external;
 }
 
-interface IRandomnessProvider {
-    /// @dev Must return a unique request ID and fulfill asynchronously through the consumer callback.
-    function requestRandomness(uint256 userRequestId) external returns (uint256 requestId);
+interface IAvatarShop {
+    function consumeAvatar(address player) external returns (uint64 windowStart);
 }
 
-/// @notice Asynchronous combat engine. The randomness provider is immutable and must be independently verified.
+interface ICombatShield {
+    function isShieldActive(uint256 landId) external view returns (bool);
+}
+
+interface ICombatObjective {
+    function recordCombatResult(address attacker, address defender, bool attackerWon) external;
+}
+
+interface IAttackBoost {
+    function lastBoostWindow(address player) external view returns (uint64);
+    function activateForWindow(address player, uint64 windowStart) external;
+    function consumeBoostForAttack(address player, uint64 windowStart) external returns (uint256);
+}
+
+/// @notice Immediate, deterministic combat. Each valid attack consumes one purchased avatar.
 contract CombatEngine is ReentrancyGuard {
     uint256 public constant ATTACK_WINDOW = 6 hours;
-    uint8 public constant MAX_ATTACKS_PER_WINDOW = 5;
     uint256 public constant BPS = 10_000;
-
-    struct Attack {
-        address attacker;
-        address defender;
-        uint256 landId;
-        uint256 escrowedAmount;
-        uint64 requestedAt;
-        uint256 requestId;
-        uint16 successChanceBps;
-        bool pending;
-    }
+    uint256 public constant MAX_ATTACK_TOKENS = 160 ether;
 
     ICombatLand public immutable landNFT;
     ICombatSeasonManager public immutable seasonManager;
     ICombatProduction public immutable productionEngine;
-    ICombatSeasonToken public immutable seasonToken;
-    IRandomnessProvider public immutable randomnessProvider;
+    ICombatForceAllocation public immutable forceAllocation;
+    IAvatarShop public immutable avatarShop;
+    ICombatShield public immutable shieldEngine;
+    IAttackBoost public immutable attackBoostEngine;
+    address public objectiveEngine;
     uint256 public immutable seasonId;
-    uint16 public immutable minChanceBps;
-    uint16 public immutable maxChanceBps;
-    uint16 public immutable stealBps;
-    uint64 public immutable randomnessTimeout;
 
-    uint256 public nextAttackId = 1;
-    mapping(uint256 => Attack) public attacks;
-    mapping(uint256 => uint256) public requestToAttack;
-    mapping(uint256 => bool) public requestIdUsed;
-    mapping(address => uint256) public attackWindowOf;
-    mapping(address => uint8) public attacksUsedInWindow;
+    struct AttackData {
+        address attacker;
+        address defender;
+        uint64 windowStart;
+        uint256 productionBeforeAttack;
+        uint256 attackForceBps;
+        uint256 defenseForceBps;
+        bool success;
+        uint256 stolenAmount;
+    }
+
+    mapping(address => mapping(uint256 => uint64)) public lastTargetWindow;
 
     error ZeroAddress();
     error InvalidConfiguration();
     error SeasonNotActive();
     error InvalidTarget();
-    error AttackerNeedsLand();
+    error WrongSeasonLand();
     error NoPendingProduction();
-    error AttackLimitReached();
-    error TooCloseToSeasonEnd();
-    error UnknownAttack();
-    error RandomnessTooEarly();
-    error NotRandomnessProvider();
+    error AttackWindowTargetAlreadyUsed();
+    error InvalidAttackForce();
+    error ShieldActive();
+    error OnlySeasonOwner();
+    error ObjectiveEngineAlreadyConfigured();
+    error ForceDoesNotWin();
+    error InvalidTargetLevel();
 
-    event AttackRequested(
-        uint256 indexed attackId,
-        uint256 indexed requestId,
-        address indexed attacker,
-        address defender,
-        uint256 landId,
-        uint256 escrowedAmount,
-        uint16 successChanceBps
-    );
+    event ObjectiveEngineConfigured(address indexed objectiveEngine);
     event AttackResolved(
-        uint256 indexed attackId,
+        address indexed attacker,
+        address indexed defender,
+        uint256 indexed landId,
+        uint64 windowStartedAt,
+        uint256 productionBeforeAttack,
+        uint256 attackForceBps,
+        uint256 defenseForceBps,
         bool success,
-        uint256 randomValue,
-        uint256 stolenAmount,
-        uint256 returnedAmount
+        uint256 stolenAmount
     );
-    event AttackExpired(uint256 indexed attackId, uint256 returnedAmount);
-    event AttackCancelledAtSeasonEnd(uint256 indexed attackId, uint256 returnedAmount);
-    event LateRandomnessIgnored(uint256 indexed requestId);
 
     constructor(
         address landNFT_,
         address seasonManager_,
         address productionEngine_,
         address seasonToken_,
-        address randomnessProvider_,
-        uint256 seasonId_,
-        uint16 minChanceBps_,
-        uint16 maxChanceBps_,
-        uint16 stealBps_,
-        uint64 randomnessTimeout_
+        address forceAllocation_,
+        address avatarShop_,
+        address shieldEngine_,
+        address attackBoostEngine_,
+        uint256 seasonId_
     ) {
         if (
             landNFT_ == address(0) ||
             seasonManager_ == address(0) ||
             productionEngine_ == address(0) ||
             seasonToken_ == address(0) ||
-            randomnessProvider_ == address(0)
+            forceAllocation_ == address(0) ||
+            avatarShop_ == address(0) ||
+            shieldEngine_ == address(0) ||
+            attackBoostEngine_ == address(0)
         ) revert ZeroAddress();
-        if (
-            minChanceBps_ == 0 ||
-            minChanceBps_ > maxChanceBps_ ||
-            maxChanceBps_ > BPS ||
-            stealBps_ == 0 ||
-            stealBps_ > BPS ||
-            randomnessTimeout_ == 0
-        ) revert InvalidConfiguration();
 
         (address tokenAddress, uint64 startTime, uint64 endTime) =
             ICombatSeasonManager(seasonManager_).seasons(seasonId_);
@@ -136,145 +136,130 @@ contract CombatEngine is ReentrancyGuard {
         landNFT = ICombatLand(landNFT_);
         seasonManager = ICombatSeasonManager(seasonManager_);
         productionEngine = ICombatProduction(productionEngine_);
-        seasonToken = ICombatSeasonToken(seasonToken_);
-        randomnessProvider = IRandomnessProvider(randomnessProvider_);
+        forceAllocation = ICombatForceAllocation(forceAllocation_);
+        avatarShop = IAvatarShop(avatarShop_);
+        shieldEngine = ICombatShield(shieldEngine_);
+        attackBoostEngine = IAttackBoost(attackBoostEngine_);
         seasonId = seasonId_;
-        minChanceBps = minChanceBps_;
-        maxChanceBps = maxChanceBps_;
-        stealBps = stealBps_;
-        randomnessTimeout = randomnessTimeout_;
     }
 
-    /// @notice Starts an attack and locks the target parcel's currently unclaimed production.
-    /// @dev Windows are UTC-aligned six-hour windows. Requests too close to season end are rejected.
-    function attack(uint256 landId) external nonReentrant returns (uint256 attackId) {
-        if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+    function setObjectiveEngine(address engine) external {
+        if (msg.sender != seasonManager.owner()) revert OnlySeasonOwner();
+        if (objectiveEngine != address(0)) revert ObjectiveEngineAlreadyConfigured();
+        if (engine == address(0)) revert ZeroAddress();
+        (, uint64 startTime,) = seasonManager.seasons(seasonId);
+        if (seasonManager.gameTimestamp() >= startTime) revert SeasonNotActive();
+        objectiveEngine = engine;
+        emit ObjectiveEngineConfigured(engine);
+    }
 
-        address defender = landNFT.ownerOf(landId);
-        if (defender == msg.sender) revert InvalidTarget();
-        if (landNFT.landCountOf(msg.sender) == 0) revert AttackerNeedsLand();
+    /// @notice Resolves one attack immediately without activating a booster.
+    function attack(uint256 landId, uint256 attackTokens) external nonReentrant returns (uint256) {
+        return _attack(landId, attackTokens, false);
+    }
 
-        (, , uint64 seasonEnd) = seasonManager.seasons(seasonId);
-        if (block.timestamp + randomnessTimeout >= seasonEnd) revert TooCloseToSeasonEnd();
+    /// @notice Resolves one attack immediately and activates one booster charge for this window.
+    function attackWithBooster(uint256 landId, uint256 attackTokens)
+        external
+        nonReentrant
+        returns (uint256)
+    {
+        return _attack(landId, attackTokens, true);
+    }
 
-        uint256 window = block.timestamp / ATTACK_WINDOW;
-        if (attackWindowOf[msg.sender] != window) {
-            attackWindowOf[msg.sender] = window;
-            attacksUsedInWindow[msg.sender] = 0;
+    /// @dev Attack and defense share the same level-based token cost for 100% base force.
+    function _attack(uint256 landId, uint256 attackTokens, bool activateBooster)
+        internal
+        returns (uint256)
+    {
+        if (!seasonManager.isCombatActive(seasonId)) revert SeasonNotActive();
+        if (attackTokens == 0 || attackTokens > MAX_ATTACK_TOKENS) revert InvalidAttackForce();
+        if (landNFT.seasonOfLand(landId) != seasonId) revert WrongSeasonLand();
+
+        AttackData memory data;
+        data.attacker = msg.sender;
+        data.defender = landNFT.ownerOf(landId);
+        if (data.defender == msg.sender) revert InvalidTarget();
+        if (shieldEngine.isShieldActive(landId)) revert ShieldActive();
+
+        data.windowStart = avatarShop.consumeAvatar(msg.sender);
+        if (lastTargetWindow[msg.sender][landId] == data.windowStart) revert AttackWindowTargetAlreadyUsed();
+        if (activateBooster && attackBoostEngine.lastBoostWindow(msg.sender) != data.windowStart) {
+            attackBoostEngine.activateForWindow(msg.sender, data.windowStart);
         }
-        if (attacksUsedInWindow[msg.sender] >= MAX_ATTACKS_PER_WINDOW) revert AttackLimitReached();
-        attacksUsedInWindow[msg.sender] += 1;
+        uint256 boostBps = attackBoostEngine.consumeBoostForAttack(msg.sender, data.windowStart);
 
-        (, uint256 pendingAmount) = productionEngine.pendingProduction(landId);
-        if (pendingAmount == 0) revert NoPendingProduction();
+        (, data.productionBeforeAttack) = productionEngine.pendingProduction(landId);
+        if (data.productionBeforeAttack == 0) revert NoPendingProduction();
 
-        (address settledOwner, uint256 settledAmount) = productionEngine.settleForCombat(landId);
-        if (settledOwner != defender || settledAmount != pendingAmount) revert NoPendingProduction();
+        (address allocatedDefender, uint256 defenseTokens) =
+            forceAllocation.beginAttack(msg.sender, landId, attackTokens);
+        if (allocatedDefender != data.defender) revert InvalidTarget();
 
-        uint256 attackerPower = seasonToken.eligibleBalanceOf(msg.sender);
-        if (attackerPower == 0) revert AttackerNeedsLand();
-        uint256 defenderParcels = landNFT.landCountOf(defender);
-        uint256 defenderPowerPerParcel = seasonToken.eligibleBalanceOf(defender) / defenderParcels;
+        uint8 targetLevel = productionEngine.levelOf(landId);
+        uint256 fullForceCost = 10 ether * (uint256(1) << (targetLevel - 1));
+        if (attackTokens > fullForceCost) revert InvalidAttackForce();
+        data.attackForceBps = baseForceBps(targetLevel, attackTokens) + boostBps;
+        data.defenseForceBps = _defenseForceBps(landId, defenseTokens);
 
-        uint256 chance = Math.mulDiv(attackerPower, BPS, attackerPower + defenderPowerPerParcel);
-        if (chance < minChanceBps) chance = minChanceBps;
-        if (chance > maxChanceBps) chance = maxChanceBps;
-
-        seasonToken.lockEligible(defender, settledAmount);
-
-        attackId = nextAttackId++;
-        attacks[attackId] = Attack({
-            attacker: msg.sender,
-            defender: defender,
-            landId: landId,
-            escrowedAmount: settledAmount,
-            requestedAt: uint64(block.timestamp),
-            requestId: 0,
-            successChanceBps: uint16(chance),
-            pending: true
-        });
-
-        uint256 requestId = randomnessProvider.requestRandomness(attackId);
-        if (requestId == 0 || requestIdUsed[requestId]) revert InvalidConfiguration();
-        requestIdUsed[requestId] = true;
-        requestToAttack[requestId] = attackId;
-        attacks[attackId].requestId = requestId;
-
-        _emitAttackRequested(attackId, requestId);
+        data.stolenAmount = _settleAndTransferLoot(msg.sender, landId, data);
+        data.success = data.attackForceBps > data.defenseForceBps;
+        if (objectiveEngine != address(0)) {
+            ICombatObjective(objectiveEngine).recordCombatResult(data.attacker, data.defender, data.success);
+        }
+        lastTargetWindow[data.attacker][landId] = data.windowStart;
+        forceAllocation.finishAttack(data.attacker, landId, attackTokens);
+        _emitAttackResolved(landId, data);
+        return data.stolenAmount;
     }
 
-    function _emitAttackRequested(uint256 attackId, uint256 requestId) internal {
-        Attack storage a = attacks[attackId];
-        emit AttackRequested(
-            attackId,
-            requestId,
-            a.attacker,
-            a.defender,
-            a.landId,
-            a.escrowedAmount,
-            a.successChanceBps
+    function _emitAttackResolved(uint256 landId, AttackData memory data) internal {
+        emit AttackResolved(
+            data.attacker,
+            data.defender,
+            landId,
+            data.windowStart,
+            data.productionBeforeAttack,
+            data.attackForceBps,
+            data.defenseForceBps,
+            data.success,
+            data.stolenAmount
         );
     }
 
-    /// @notice Called only by the configured randomness provider after proof verification.
-    function fulfillRandomness(uint256 requestId, uint256 randomWord) external nonReentrant {
-        if (msg.sender != address(randomnessProvider)) revert NotRandomnessProvider();
-        uint256 attackId = requestToAttack[requestId];
-        if (attackId == 0) {
-            emit LateRandomnessIgnored(requestId);
-            return;
-        }
-
-        delete requestToAttack[requestId];
-        Attack storage a = attacks[attackId];
-        if (!a.pending) {
-            emit LateRandomnessIgnored(requestId);
-            return;
-        }
-        a.pending = false;
-
-        if (block.timestamp >= uint256(a.requestedAt) + randomnessTimeout) {
-            seasonToken.unlockEligible(a.defender, a.escrowedAmount);
-            emit AttackExpired(attackId, a.escrowedAmount);
-            return;
-        }
-
-        (, , uint64 seasonEnd) = seasonManager.seasons(seasonId);
-        if (block.timestamp >= seasonEnd) {
-            seasonToken.unlockEligible(a.defender, a.escrowedAmount);
-            emit AttackCancelledAtSeasonEnd(attackId, a.escrowedAmount);
-            return;
-        }
-
-        bool success = randomWord % BPS < a.successChanceBps;
-        uint256 stolenAmount;
-        uint256 returnedAmount = a.escrowedAmount;
-        if (success) {
-            stolenAmount = Math.mulDiv(a.escrowedAmount, stealBps, BPS);
-            if (stolenAmount == 0) stolenAmount = 1;
-            if (stolenAmount > a.escrowedAmount) stolenAmount = a.escrowedAmount;
-            returnedAmount = a.escrowedAmount - stolenAmount;
-            seasonToken.moveLockedEligible(a.defender, a.attacker, stolenAmount);
-        }
-        if (returnedAmount != 0) seasonToken.unlockEligible(a.defender, returnedAmount);
-
-        emit AttackResolved(attackId, success, randomWord, stolenAmount, returnedAmount);
+    /// @notice Shared base-force curve used by both attack and defense.
+    /// @dev 10/20/40/80/160 tokens produce 100% at levels 1..5; force is capped at 100%.
+    function baseForceBps(uint8 targetLevel, uint256 tokens) public pure returns (uint256) {
+        if (targetLevel == 0 || targetLevel > 5) revert InvalidTargetLevel();
+        uint256 fullForceCost = 10 ether * (uint256(1) << (targetLevel - 1));
+        uint256 force = Math.mulDiv(tokens, BPS, fullForceCost);
+        return force > BPS ? BPS : force;
     }
 
-    /// @notice Releases escrow when the provider does not fulfill within the configured timeout.
-    /// @dev The consumed attack attempt is not refunded; late provider callbacks are ignored.
-    function expireAttack(uint256 attackId) external nonReentrant {
-        Attack storage a = attacks[attackId];
-        if (!a.pending) revert UnknownAttack();
-        if (block.timestamp < uint256(a.requestedAt) + randomnessTimeout) revert RandomnessTooEarly();
-
-        a.pending = false;
-        delete requestToAttack[a.requestId];
-        seasonToken.unlockEligible(a.defender, a.escrowedAmount);
-        emit AttackExpired(attackId, a.escrowedAmount);
+    function _defenseForceBps(uint256 landId, uint256 defenseTokens) internal view returns (uint256) {
+        uint8 level = productionEngine.levelOf(landId);
+        return baseForceBps(level, defenseTokens) + productionEngine.defenseBonusBpsOf(landId);
     }
 
-    function currentAttackWindow(address player) external view returns (uint256) {
-        return block.timestamp / ATTACK_WINDOW;
+    function _settleAndTransferLoot(address attacker, uint256 landId, AttackData memory data)
+        internal
+        returns (uint256 stolenAmount)
+    {
+        if (data.attackForceBps <= data.defenseForceBps) return 0;
+
+        // R = P * 0.50 * (FA - FD) / FA. Only the stolen entitlement is minted;
+        // the remainder stays pending on the parcel for subsequent attacks or its owner's claim.
+        stolenAmount = Math.mulDiv(
+            data.productionBeforeAttack,
+            data.attackForceBps - data.defenseForceBps,
+            2 * data.attackForceBps
+        );
+        if (stolenAmount != 0) {
+            (address landOwner, uint256 pendingBefore) =
+                productionEngine.recordCombatLoot(landId, attacker, stolenAmount);
+            if (landOwner != data.defender || pendingBefore != data.productionBeforeAttack) {
+                revert NoPendingProduction();
+            }
+        }
     }
 }

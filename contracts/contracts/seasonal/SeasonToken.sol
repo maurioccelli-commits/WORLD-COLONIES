@@ -9,6 +9,8 @@ interface IRankingScoreSink {
 
 interface ISeasonClock {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function gameTimestamp() external view returns (uint64);
+    function isGamePaused() external view returns (bool);
     function seasons(uint256 seasonId)
         external
         view
@@ -16,16 +18,19 @@ interface ISeasonClock {
 }
 
 /// @notice Tradable season ERC-20 with a separate, non-transferable eligibility ledger.
-/// @dev Ordinary outgoing transfers consume the sender's eligible balance first.
+/// @dev Transfers and definitive costs consume non-eligible balance first; force locks are ranking-neutral.
 contract SeasonToken is ERC20 {
     uint256 public immutable seasonId;
     address public immutable seasonManager;
     address public rankingEngine;
 
     mapping(address => bool) public minters;
-    mapping(address => bool) public combatControllers;
+    mapping(address => bool) public forceControllers;
+    mapping(address => bool) public burners;
     mapping(address => uint256) public eligibleBalanceOf;
     mapping(address => uint256) public lockedEligibleOf;
+    mapping(address => uint256) public lockedNonEligibleOf;
+    mapping(address => uint256) public finalizedProductionAdded;
 
     struct Checkpoint {
         uint64 timestamp;
@@ -33,12 +38,12 @@ contract SeasonToken is ERC20 {
     }
 
     mapping(address => Checkpoint[]) private _eligibleCheckpoints;
-    bool private _movingEligible;
 
     error ZeroAddress();
     error OnlySeasonManager();
     error OnlyMinter();
-    error OnlyCombatController();
+    error OnlyForceController();
+    error OnlyBurner();
     error SeasonNotActive();
     error SeasonNotStarted();
     error InvalidAmount();
@@ -46,13 +51,15 @@ contract SeasonToken is ERC20 {
     error InsufficientUnlockedEligibleBalance();
     error LockedTokens();
     error RankingEngineAlreadyConfigured();
+    error GamePaused();
 
-    event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
+    event ModuleConfigured(address indexed module, bool canMint, bool canManageForce);
+    event BurnControllerConfigured(address indexed burner, bool enabled);
+    event UpgradeTokensBurned(address indexed account, uint256 amount, uint256 eligibleAmountBurned);
     event EligibleMint(address indexed account, uint256 amount);
-    event EligibleMoved(address indexed from, address indexed to, uint256 amount);
     event EligibilityConsumed(address indexed account, uint256 amount, uint256 remaining);
-    event EligibleLocked(address indexed account, uint256 amount, uint256 totalLocked);
-    event EligibleUnlocked(address indexed account, uint256 amount, uint256 remainingLocked);
+    event ForceTokensLocked(address indexed account, uint256 amount, uint256 nonEligibleLocked, uint256 eligibleLocked);
+    event ForceTokensUnlocked(address indexed account, uint256 amount, uint256 nonEligibleReleased, uint256 eligibleReleased);
     event RankingEngineConfigured(address indexed rankingEngine);
 
     constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
@@ -68,14 +75,40 @@ contract SeasonToken is ERC20 {
         _;
     }
 
-    function setModule(address module, bool canMint, bool canMoveEligible)
+    function setModule(address module, bool canMint, bool canManageForce)
         external
         onlySeasonManager
     {
         if (module == address(0)) revert ZeroAddress();
         minters[module] = canMint;
-        combatControllers[module] = canMoveEligible;
-        emit ModuleConfigured(module, canMint, canMoveEligible);
+        forceControllers[module] = canManageForce;
+        emit ModuleConfigured(module, canMint, canManageForce);
+    }
+
+    function setBurner(address burner, bool enabled) external onlySeasonManager {
+        if (burner == address(0)) revert ZeroAddress();
+        burners[burner] = enabled;
+        emit BurnControllerConfigured(burner, enabled);
+    }
+
+    /// @notice Burns upgrade costs, consuming non-eligible tokens before eligible tokens.
+    /// @dev Locked eligible tokens cannot be burned. Non-eligible tokens may also pay the same token-denominated cost.
+    function burnForUpgrade(address account, uint256 amount) external {
+        if (!burners[msg.sender]) revert OnlyBurner();
+        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (account == address(0)) revert ZeroAddress();
+        if (amount == 0) revert InvalidAmount();
+
+        uint256 eligible = eligibleBalanceOf[account];
+        uint256 unlockedEligible = eligible - lockedEligibleOf[account];
+        uint256 nonEligibleAvailable = balanceOf(account) - eligible - lockedNonEligibleOf[account];
+        if (amount > unlockedEligible + nonEligibleAvailable) revert InsufficientUnlockedEligibleBalance();
+
+        // Definitive costs consume market/ordinary tokens first, preserving earned ranking score.
+        uint256 eligibleBurned = amount > nonEligibleAvailable ? amount - nonEligibleAvailable : 0;
+        _burn(account, amount);
+        if (eligibleBurned != 0) _decreaseEligible(account, eligibleBurned);
+        emit UpgradeTokensBurned(account, amount, eligibleBurned);
     }
 
     function setRankingEngine(address rankingEngine_) external onlySeasonManager {
@@ -96,9 +129,17 @@ contract SeasonToken is ERC20 {
     /// @dev Only the authorized production module can call this. The module must cap accrual at endTime.
     function mintEligibleForProduction(address account, uint256 amount) external {
         if (!minters[msg.sender]) revert OnlyMinter();
-        (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
-        if (block.timestamp < startTime) revert SeasonNotStarted();
+        (, uint64 startTime, uint64 endTime) = ISeasonClock(seasonManager).seasons(seasonId);
+        uint64 nowGame = ISeasonClock(seasonManager).gameTimestamp();
+        if (nowGame < startTime) revert SeasonNotStarted();
+        // During an emergency pause, only the immutable end-of-season settlement may mint.
+        if (ISeasonClock(seasonManager).isGamePaused() && nowGame < endTime) revert GamePaused();
         _mintEligible(account, amount);
+        if (nowGame >= endTime && rankingEngine != address(0)) {
+            finalizedProductionAdded[account] += amount;
+            uint256 closeBalance = _eligibleBalanceAtTime(account, endTime) + finalizedProductionAdded[account];
+            IRankingScoreSink(rankingEngine).updateScore(account, closeBalance);
+        }
     }
 
     function _mintEligible(address account, uint256 amount) internal {
@@ -109,63 +150,57 @@ contract SeasonToken is ERC20 {
         emit EligibleMint(account, amount);
     }
 
-    function moveEligible(address from, address to, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
+    /// @notice Locks fungible force tokens without changing balances or ranking eligibility.
+    /// @dev Non-eligible balance is locked first, then eligible balance; both remain ranking-neutral.
+    function lockBalance(address account, uint256 amount)
+        external
+        returns (uint256 nonEligibleLocked, uint256 eligibleLocked)
+    {
+        if (!forceControllers[msg.sender]) revert OnlyForceController();
         if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
-        if (from == address(0) || to == address(0) || from == to) revert ZeroAddress();
-        if (amount == 0) revert InvalidAmount();
-        if (eligibleBalanceOf[from] - lockedEligibleOf[from] < amount) revert InsufficientUnlockedEligibleBalance();
+        if (account == address(0) || amount == 0) revert InvalidAmount();
 
-        _movingEligible = true;
-        _transfer(from, to, amount);
-        _movingEligible = false;
+        uint256 eligible = eligibleBalanceOf[account];
+        uint256 nonEligibleAvailable = balanceOf(account) - eligible - lockedNonEligibleOf[account];
+        uint256 eligibleAvailable = eligible - lockedEligibleOf[account];
+        if (amount > nonEligibleAvailable + eligibleAvailable) revert InsufficientUnlockedEligibleBalance();
 
-        _decreaseEligible(from, amount);
-        _increaseEligible(to, amount);
-        emit EligibleMoved(from, to, amount);
+        nonEligibleLocked = amount < nonEligibleAvailable ? amount : nonEligibleAvailable;
+        eligibleLocked = amount - nonEligibleLocked;
+        lockedNonEligibleOf[account] += nonEligibleLocked;
+        lockedEligibleOf[account] += eligibleLocked;
+        emit ForceTokensLocked(account, amount, nonEligibleLocked, eligibleLocked);
     }
 
-    /// @notice Locks eligible tokens while an asynchronous attack awaits randomness.
-    function lockEligible(address account, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
-        if (account == address(0)) revert ZeroAddress();
-        if (amount == 0 || eligibleBalanceOf[account] - lockedEligibleOf[account] < amount) revert InsufficientUnlockedEligibleBalance();
-        lockedEligibleOf[account] += amount;
-        emit EligibleLocked(account, amount, lockedEligibleOf[account]);
+    /// @notice Releases the exact eligible/non-eligible composition of one force reservation.
+    /// @dev Each reservation must unlock the same composition it originally locked.
+    function unlockBalance(address account, uint256 nonEligibleAmount, uint256 eligibleAmount) external {
+        if (!forceControllers[msg.sender]) revert OnlyForceController();
+        if (account == address(0) || nonEligibleAmount + eligibleAmount == 0) revert InvalidAmount();
+        if (nonEligibleAmount > lockedNonEligibleOf[account] || eligibleAmount > lockedEligibleOf[account]) {
+            revert InsufficientEligibleBalance();
+        }
+
+        lockedNonEligibleOf[account] -= nonEligibleAmount;
+        lockedEligibleOf[account] -= eligibleAmount;
+        emit ForceTokensUnlocked(
+            account,
+            nonEligibleAmount + eligibleAmount,
+            nonEligibleAmount,
+            eligibleAmount
+        );
     }
 
-    /// @notice Releases a lock without changing the account's eligible balance.
-    /// @dev May be called after season end to cancel an unfulfilled attack.
-    function unlockEligible(address account, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (account == address(0)) revert ZeroAddress();
-        if (amount == 0 || lockedEligibleOf[account] < amount) revert InsufficientEligibleBalance();
-        lockedEligibleOf[account] -= amount;
-        emit EligibleUnlocked(account, amount, lockedEligibleOf[account]);
-    }
-
-    /// @notice Moves locked eligible tokens after a successful attack during the active season.
-    function moveLockedEligible(address from, address to, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
-        if (from == address(0) || to == address(0) || from == to) revert ZeroAddress();
-        if (amount == 0 || lockedEligibleOf[from] < amount) revert InsufficientEligibleBalance();
-        lockedEligibleOf[from] -= amount;
-        _movingEligible = true;
-        _transfer(from, to, amount);
-        _movingEligible = false;
-        _decreaseEligible(from, amount);
-        _increaseEligible(to, amount);
-        emit EligibleMoved(from, to, amount);
-        emit EligibleUnlocked(from, amount, lockedEligibleOf[from]);
-    }
     /// @notice Returns the last eligible balance checkpoint strictly before timestamp_.
     function eligibleBalanceAtTime(address account, uint256 timestamp_)
         external
         view
         returns (uint256)
     {
+        return _eligibleBalanceAtTime(account, timestamp_);
+    }
+
+    function _eligibleBalanceAtTime(address account, uint256 timestamp_) internal view returns (uint256) {
         Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
         uint256 low;
         uint256 high = checkpoints.length;
@@ -183,18 +218,23 @@ contract SeasonToken is ERC20 {
     }
 
     function _update(address from, address to, uint256 value) internal override {
-        bool ordinaryTransfer = from != address(0) && to != address(0) && from != to && !_movingEligible;
-        if (ordinaryTransfer && value > balanceOf(from) - lockedEligibleOf[from]) {
-            revert LockedTokens();
+        bool ordinaryTransfer = from != address(0) && to != address(0) && from != to;
+        uint256 eligibleConsumed;
+        if (ordinaryTransfer) {
+            if (ISeasonClock(seasonManager).isGamePaused()) revert GamePaused();
+            uint256 unlockedBalance = balanceOf(from) - lockedEligibleOf[from] - lockedNonEligibleOf[from];
+            if (value > unlockedBalance) revert LockedTokens();
+
+            uint256 nonEligibleAvailable = balanceOf(from) - eligibleBalanceOf[from] - lockedNonEligibleOf[from];
+            eligibleConsumed = value > nonEligibleAvailable ? value - nonEligibleAvailable : 0;
+            if (eligibleConsumed > eligibleBalanceOf[from] - lockedEligibleOf[from]) {
+                revert InsufficientUnlockedEligibleBalance();
+            }
         }
         super._update(from, to, value);
-        if (ordinaryTransfer) {
-            uint256 eligible = eligibleBalanceOf[from] - lockedEligibleOf[from];
-            uint256 consumed = value < eligible ? value : eligible;
-            if (consumed != 0) {
-                _decreaseEligible(from, consumed);
-                emit EligibilityConsumed(from, consumed, eligibleBalanceOf[from]);
-            }
+        if (eligibleConsumed != 0) {
+            _decreaseEligible(from, eligibleConsumed);
+            emit EligibilityConsumed(from, eligibleConsumed, eligibleBalanceOf[from]);
         }
     }
 
@@ -211,10 +251,13 @@ contract SeasonToken is ERC20 {
     function _writeEligible(address account, uint256 nextBalance) internal {
         eligibleBalanceOf[account] = nextBalance;
         if (rankingEngine != address(0)) {
-            IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
+            (,, uint64 seasonEnd) = ISeasonClock(seasonManager).seasons(seasonId);
+            uint64 nowGame = ISeasonClock(seasonManager).gameTimestamp();
+            // Post-close ordinary transfers must not rewrite the season's ranking snapshot.
+            if (nowGame < seasonEnd) IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
         }
         Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
-        uint64 now_ = uint64(block.timestamp);
+        uint64 now_ = ISeasonClock(seasonManager).gameTimestamp();
         uint192 value_ = uint192(nextBalance);
         if (checkpoints.length != 0 && checkpoints[checkpoints.length - 1].timestamp == now_) {
             checkpoints[checkpoints.length - 1].balance = value_;

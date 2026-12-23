@@ -9,17 +9,17 @@ Este documento describe la arquitectura y el estado real de implementación del 
 - Lenguaje: Solidity.
 - Framework de contratos: Hardhat, coherente con el proyecto recuperado; Foundry puede añadirse para fuzzing e invariantes si aporta cobertura adicional.
 - Bibliotecas: OpenZeppelin, con versiones fijadas y revisadas.
-- Frontend: TypeScript, viem y wagmi; interfaz responsive priorizando Android.
+- Frontend: cliente web estático HTML/CSS/JavaScript con ethers v6; interfaz responsive priorizando Android.
 - Backend/indexador: auxiliar y reconstruible desde eventos. No decide propiedad, producción, ataques, ranking ni premios.
 
 ## Módulos on-chain propuestos
 
 1. **LandNFT**: representa hasta 18.000 parcelas como NFT soulbound; registra la wallet propietaria y el timestamp de acuñación. No permite transferencias, aprobaciones ni burn.
-2. **LandSale**: vende parcelas contra WLD real, controla inventario y registra pagos. El precio y calendario de venta son parámetros pendientes.
+2. **LandSale**: vende parcelas contra WLD real, controla inventario y registra pagos. El precio aprobado es 1 WLD por parcela; la venta abre durante la preventa y los cinco días de Preparación.
 3. **SeasonManager**: crea temporadas, registra token asociado, inicio, cierre y parámetros inmutables o versionados.
 4. **SeasonToken**: despliega un ERC-20 distinto por temporada. Además del saldo comercial, mantiene contabilidad de saldo elegible para competición.
 
-La duración inicial de cada temporada será de **15 días exactos (360 horas)**. El cierre se fija al crearla (`endTime = startTime + 360 hours`) y no puede modificarse. Las temporadas se programan secuencialmente, sin solapamiento.
+Cada temporada tiene una preventa de 72 horas (`saleOpenTime = startTime - 72 hours`) y una fase productiva de **15 días exactos (360 horas)** (`endTime = startTime + 360 hours`). Preparación: 5 días con producción y reclamos, sin ataques; Conflicto: 5 días con producción, reclamos y ataques; Guerra Total: 5 días con producción y ataques, sin reclamos. El cierre es inmutable. La preventa siguiente solo puede comenzar después del cierre completo de la temporada anterior y de la pausa de preparación.
 5. **ProductionEngine**: calcula la producción fija por parcela con checkpoints de tiempo y permite reclamar la producción acumulada con intervalo horario.
 6. **CombatEngine**: consume los intentos de ataque, calcula fuerza y defensa automáticas, resuelve éxito/fallo y liquida el robo en una sola operación.
 7. **EligibilityLedger** (integrado en SeasonToken o separado): registra elegibilidad de tokens obtenidos por producción y robo; no acredita compras de DEX ni transferencias externas.
@@ -56,25 +56,24 @@ Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldo
 
 ## Combate
 
-- La fuerza ofensiva deriva automáticamente del saldo elegible del atacante.
-- La defensa deriva del saldo elegible del defensor y se divide equitativamente entre sus parcelas.
-- El ataque exitoso roba una fracción de los tokens acumulados de la parcela objetivo, usando la fuerza ofensiva acordada; un fallo roba cero.
-- Cinco intentos por jugador en cada período de seis horas; fallos consumen intento y los no utilizados no se acumulan.
-- El contador se mide por tiempo de bloque. La alineación de ventanas (global UTC o período móvil) debe decidirse antes de desplegar.
-- La primera versión de CombatEngine usa solicitudes asíncronas a un proveedor de aleatoriedad inyectable. La producción pendiente se liquida y bloquea mientras se espera; el bloqueo impide transferir esos tokens sin alterar la elegibilidad histórica. En éxito se mueve la parte configurada; en fallo/timeout se libera todo. Un callback posterior al cierre no cambia el ranking.
-- La implementación actual incluye una fórmula parametrizada provisional: probabilidad proporcional a holding elegible del atacante frente a holding elegible medio por parcela del defensor, limitada por mínimos/máximos configurados. No está aprobada como regla económica definitiva.
-- Se requiere aleatoriedad verificable y resistente a manipulación. La interfaz de proveedor y el mock local están implementados; la página oficial de Chainlink VRF v2.5 consultada el 22-12-2026 no lista World Chain. El mock no es válido para producción. No usar únicamente timestamp, prevrandao aislado, blockhash predecible o valores elegidos por el atacante.
-- Deben evaluarse ataques coordinados, autocombate entre wallets relacionadas, ataques a una misma acumulación y transacciones concurrentes.
+- Cada avatar comprado en WLD habilita un ataque y se consume al utilizarlo; no existe límite de compra.
+- La primera ofensiva inicia una ventana móvil de seis horas; los avatares no utilizados expiran al terminarla.
+- El atacante no necesita poseer parcelas. Cada ataque se resuelve inmediatamente y una wallet solo puede atacar una misma parcela una vez por ventana.
+- La fuerza ofensiva se calcula con la reserva de ataque bloqueada durante seis horas; la fuerza por ataque se elige de la reserva y usa la misma escala por nivel que la defensa (10/20/40/80/160 tokens para 100%). Atacar no consume tokens.
+- La defensa se asigna por parcela y queda bloqueada seis horas; 10/20/40/80/160 tokens respaldan 100% de defensa base según nivel.
+- El combate es determinista: el empate favorece al defensor. El botín es `R = P × 0.50 × (FA − FD) / FA` cuando `FA > FD`; no se crea suministro nuevo.
+- El botín se transfiere desde producción pendiente ya liquidada; la compra de tokens no genera elegibilidad, mientras que el botín válido sí.
+- Deben probarse ataques coordinados, autocombate entre wallets relacionadas, ataques sucesivos a una misma acumulación y transacciones concurrentes.
 
 ## Snapshot y ranking de temporada
 
 El requisito funcional es una instantánea en el segundo exacto de finalización. No basta con que un operador ejecute un script y lea los balances más tarde.
 
-La primera versión de RankingEngine ya está implementada con un heap máximo indexado, conectado a los cambios de elegibilidad de SeasonToken. El heap mantiene hasta 18.000 wallets y permite actualizar puntuaciones en O(log N); tras el cierre extrae hasta 20 ganadores en O(20 log N). El observador se configura antes del inicio y deja de actualizarse al alcanzar endTime.
+La primera versión de RankingEngine ya está implementada con un heap máximo indexado, conectado a los cambios de elegibilidad de SeasonToken. El heap mantiene hasta 18.000 wallets y permite actualizar puntuaciones en O(log N); tras el cierre extrae hasta 30 ganadores en O(30 log N). El observador se configura antes del inicio y deja de actualizarse al alcanzar endTime.
 
 Arquitectura:
 - El contrato conoce el timestamp final de antemano.
-- Todas las operaciones competitivas validan que la temporada siga activa según block.timestamp.
+- Todas las operaciones competitivas validan que la temporada siga activa según gameTimestamp() de SeasonManager y el estado de pausa global.
 - SeasonToken mantiene checkpoints históricos de saldo elegible por wallet, o utiliza un mecanismo equivalente de snapshot histórico.
 - Después del timestamp final no se permiten operaciones que modifiquen la elegibilidad de esa temporada.
 - La función de finalización puede ejecutarse después por cualquier cuenta, pero debe consultar/materializar el estado del bloque de cierre, no los balances actuales posteriores.
@@ -94,17 +93,17 @@ La solución final debe contemplar límites de gas y no asumir que un único buc
 
 ## Diseño detallado de contratos
 
-La especificación de responsabilidades por contrato, flujos de compra, contabilidad elegible, ranking top 20, cierre temporal, tesorerías, seguridad e invariantes se encuentra en [ONCHAIN_CONTRACT_DESIGN.md](ONCHAIN_CONTRACT_DESIGN.md). Ese documento es la referencia para implementar los contratos estacionales.
+La especificación de responsabilidades por contrato, flujos de compra, contabilidad elegible, ranking top 30, cierre temporal, tesorerías, seguridad e invariantes se encuentra en [ONCHAIN_CONTRACT_DESIGN.md](ONCHAIN_CONTRACT_DESIGN.md). Ese documento es la referencia para implementar los contratos estacionales.
 
 ## Parámetros pendientes de balance
 
-- Tasas, inicio programado y parámetros de cada temporada; la duración inicial es fija en 15 días (360 horas).
+- Tasas, inicio programado y parámetros de cada temporada; la duración productiva es fija en 15 días (360 horas), precedida por 72 horas de preventa.
 - Precio de parcela, lotes y distribución de las 18.000 parcelas.
 - Producción por parcela, suministro y emisión total de cada token.
 - Intervalo exacto de retiro y límite de acumulación.
 - Fórmula de fuerza ofensiva y límites.
 - Fórmula de defensa por parcela y tratamiento de redondeos.
-- Probabilidad de éxito, aleatoriedad y protecciones.
+- Fuerza de ataque, fuerza defensiva, escudos, especializaciones y límites de ventana.
 - Regla de consumo de procedencia en saldos fungibles mezclados.
 - Alineación temporal de períodos de seis horas.
 - Precio inicial, distribución de tokens y liquidez inicial del pool.
@@ -119,7 +118,7 @@ La especificación de responsabilidades por contrato, flujos de compra, contabil
 - Invariante de procedencia: compras y transferencias entrantes no aumentan saldo elegible.
 - Invariante de ranking: el snapshot refleja únicamente saldo elegible histórico al cierre.
 - Invariante de producción: una misma unidad no puede reclamarse o robarse dos veces.
-- Invariante de límites: no más de cinco ataques por período de seis horas por jugador.
+- Invariante de límites: cada ataque consume un avatar; no hay límite fijo de avatares ni de número de ataques por ventana, y una wallet solo puede atacar cada parcela una vez por ventana de seis horas.
 - Pruebas de frontera en el segundo exacto de cierre.
 - Pruebas de estrés con 18.000 parcelas y múltiples wallets.
 - Despliegue de prueba en World Chain Sepolia, verificación de contratos y revisión independiente antes de mainnet.
@@ -143,7 +142,7 @@ La implementación inicial tiene pruebas unitarias escritas, pero su ejecución 
 
 ## Estado de CombatEngine
 
-La primera versión contractual existe en `contracts/contracts/seasonal/CombatEngine.sol`. Tiene límites de cinco solicitudes por wallet cada seis horas UTC, bloqueo de producción elegible pendiente, resolución asíncrona, reparto de botín parametrizado, expiración y cancelación al cierre. `MockRandomnessProvider` solo sirve para pruebas locales. No hay todavía una fuente criptográfica de aleatoriedad confirmada para World Chain; por tanto, el combate no debe habilitarse en testnet pública o mainnet hasta validar un proveedor real y su contrato desplegado.
+El motor `CombatEngine.sol` resuelve cada ataque de forma determinista e inmediata. `AvatarShop.sol` vende derechos de ataque en WLD sin límite de compra; cada avatar se consume al atacar y los derechos no usados expiran seis horas después del primer ataque. La fuerza se respalda con tokens del juego bloqueados durante la ventana, sin consumirlos. El atacante no necesita poseer parcelas. El botín se transfiere desde producción pendiente ya liquidada, sin emisión adicional.
 
 
 ## Estado de RankingEngine
@@ -151,3 +150,5 @@ La primera versión contractual existe en `contracts/contracts/seasonal/CombatEn
 El contrato `RankingEngine.sol` y las pruebas unitarias iniciales están incorporados. La conexión de SeasonToken notifica cambios de saldo elegible; los saldos recibidos por transferencias ordinarias no elevan puntuación. La finalización extrae hasta 20 wallets del heap sin recorrer el universo completo.
 
 Quedan pendientes: aprobar el desempate, confirmar el número final de puestos, probar con 18.000 wallets simuladas, medir gas, y conectar el ranking con PrizeVault. No está desplegado ni auditado.
+
+La pausa de emergencia está centralizada en SeasonManager mediante `gameTimestamp()`. Los contratos de producción, fuerza, avatares, combate, escudos, potenciadores, objetivos, NFT, ranking y venta consultan ese reloj virtual. Las transferencias de token de temporada se bloquean mientras está pausado. PrizeVault conserva `block.timestamp` únicamente para el plazo real de 30 días de reclamo y barrido de premios.
