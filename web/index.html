@@ -294,6 +294,7 @@ async function selectSeason(){
  const selected=Number($("seasonSelect").value);
  if(!selected||selected===seasonId)return;
  seasonId=selected;
+ lastAttackBlock=0;attackFeedItems=[];renderAttackFeed();
  await loadSeasonToken();
  await loadSeasonModules();
  log("Temporada seleccionada: "+seasonId);
