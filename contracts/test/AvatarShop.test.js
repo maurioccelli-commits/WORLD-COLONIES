@@ -26,6 +26,17 @@ describe("AvatarShop", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
+  it("locks avatar price and revenue recipient permanently after first sale activation", async function () {
+    const { owner, shop, revenue } = await fixture();
+    expect(await shop.configurationLocked()).to.equal(true);
+    await shop.disableSales();
+    await expect(shop.setAvatarPrice(ethers.parseEther("3")))
+      .to.be.revertedWithCustomError(shop, "ConfigurationLocked");
+    await expect(shop.setRevenueRecipient(owner.address))
+      .to.be.revertedWithCustomError(shop, "ConfigurationLocked");
+    await shop.setCombatEngine(revenue.address);
+  });
+
   it("allows unlimited avatar purchases and consumes exactly one avatar per attack", async function () {
     const { player, combat, revenue, wld, shop } = await fixture();
     await shop.connect(player).buyAvatars(1000);
