@@ -7,6 +7,7 @@ import "@openzeppelin/contracts/access/Ownable.sol";
 interface ILandGameClock {
     function gameTimestamp() external view returns (uint64);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
+    function PRESALE_DURATION() external view returns (uint64);
 }
 
 /// @notice Soulbound land ownership for the seasonal WORLD COLONIES game.
@@ -96,9 +97,10 @@ contract SeasonalLandNFT is ERC721, Ownable {
         uint32 rewardReserve
     ) external onlyOwner {
         if (seasonClock == address(0)) revert InvalidSeason();
-        (address tokenAddress,, uint64 endTime) = ILandGameClock(seasonClock).seasons(seasonId);
+        (address tokenAddress, uint64 startTime,) = ILandGameClock(seasonClock).seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
-        if (ILandGameClock(seasonClock).gameTimestamp() >= endTime) revert InventoryLocked();
+        uint64 presaleStart = startTime - ILandGameClock(seasonClock).PRESALE_DURATION();
+        if (ILandGameClock(seasonClock).gameTimestamp() >= presaleStart) revert InventoryLocked();
         if (total == 0 || total > MAX_LOCAL_LAND_ID || uint256(forSale) + rewardReserve != total) {
             revert InvalidInventory();
         }
