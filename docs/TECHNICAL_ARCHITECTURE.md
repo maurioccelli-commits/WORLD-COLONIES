@@ -175,3 +175,10 @@ La implementación actual difiere de las secciones históricas que describen ran
 ## Riesgo de escalabilidad pendiente antes de producción
 
 La finalización económica ya está paginada: RankingEngine.finalize()/continueFinalization() procesa hasta 100 entradas por llamada, y PrizeVault.finalizeSeason()/processSeasonFinalization() procesa hasta 100 pasos de descubrimiento/asignación por llamada. Los grupos empatados pueden extenderse más allá de la posición 30 y se procesan completos en múltiples transacciones, sin imponer un máximo artificial de wallets. La suite incluye una prueba de 105 wallets empatadas. Sigue pendiente validar gas de lotes y empates mucho mayores en World Chain, además de auditoría independiente; por ello no se considera listo para producción.
+
+
+### Interfaz de combate y visibilidad pública
+
+- El feed LIVE de ataques vive en la pantalla general del mundo, fuera del panel de parcela seleccionada, y es visible para todos los visitantes. Muestra wallet atacante, wallet defensora y resultado on-chain (importe robado en CLY o fallo); se actualiza por polling público.
+- El panel lateral de parcela seleccionada solo muestra los datos de esa parcela y el resultado de la acción propia. El botón de ataque aparece únicamente cuando la parcela tiene producción disponible, no pertenece al jugador, el combate está en fase activa y quedan intentos. No se muestra el feed global en ese panel.
+- Al confirmar una transacción, la web lee el evento `AttackResolved` del recibo y muestra en ese panel si el ataque tuvo éxito y cuánto CLY se robó, o si falló. Un rechazo/revertimiento se informa como ataque no ejecutado, no como un resultado on-chain.
