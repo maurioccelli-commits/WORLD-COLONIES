@@ -56,6 +56,7 @@ describe("Seasonal land sale", function () {
     const developmentAmount = price * 2000n / 10000n;
     const creatorAmount = price - prizeAmount - developmentAmount;
 
+    expect(await sale.connect(buyer).buyLand.staticCall(1)).to.equal(1);
     await expect(sale.connect(buyer).buyLand(1))
       .to.emit(sale, "LandPurchased")
       .withArgs(buyer.address, 1, 1, price, prizeAmount, developmentAmount, creatorAmount);
