@@ -22,6 +22,9 @@ describe("PrizeVault", function () {
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await vault.setRankingEngine(1, await ranking.getAddress());
     await vault.setPrizeSchedule(1, [7000, 3000]);
+    const Closure = await ethers.getContractFactory("MockSeasonClosure");
+    const closure = await Closure.deploy();
+    await manager.setSeasonClosureModules(1, await closure.getAddress(), await closure.getAddress(), await vault.getAddress());
     await vault.setSaleAuthorization(sale.address, true);
 
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
@@ -42,7 +45,7 @@ describe("PrizeVault", function () {
     await wld.connect(sale).transfer(await vault.getAddress(), 1000);
     await vault.connect(sale).recordDeposit(1, 1000);
 
-    return { owner, playerA, playerB, playerC, sale, outsider, wld, manager, ranking, vault, production, start };
+    return { owner, playerA, playerB, playerC, sale, outsider, wld, manager, ranking, vault, production, closure, start };
   }
 
   async function moveTo(timestamp) {
