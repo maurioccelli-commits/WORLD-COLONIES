@@ -117,9 +117,9 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     const { attacker, production, allocation, combat, start } = await fixture();
     await moveTo(start + 5 * 24 * 60 * 60 + 3600);
     await allocation.connect(attacker).assignAttack(ethers.parseEther("500"));
-    await combat.connect(attacker).attack(1, ethers.parseEther("500"));
+    await combat.connect(attacker).attack(1, ethers.parseEther("10"));
 
-    await expect(combat.connect(attacker).attack(1, ethers.parseEther("500")))
+    await expect(combat.connect(attacker).attack(1, ethers.parseEther("10")))
       .to.be.revertedWithCustomError(combat, "AttackWindowTargetAlreadyUsed");
     const residual = await production.pendingProduction(1);
     expect(residual[0]).to.equal(0);
@@ -133,7 +133,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     await allocation.connect(defender).assignDefense(1, ethers.parseEther("10"));
 
     const before = await token.eligibleBalanceOf(attacker.address);
-    await combat.connect(attacker).attack(1, ethers.parseEther("500"));
+    await combat.connect(attacker).attack(1, ethers.parseEther("10"));
     expect(await token.eligibleBalanceOf(attacker.address)).to.equal(before);
   });
 
@@ -181,7 +181,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     await allocation.connect(attacker).assignAttack(ethers.parseEther("500"));
     await shield.connect(defender).activateShield(1);
 
-    await expect(combat.connect(attacker).attack(1, ethers.parseEther("500")))
+    await expect(combat.connect(attacker).attack(1, ethers.parseEther("10")))
       .to.be.revertedWithCustomError(combat, "ShieldActive");
     expect(await shop.remainingAvatars(attacker.address)).to.equal(3);
     expect(await shield.isShieldActive(1)).to.equal(true);
@@ -209,7 +209,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     const firstAttack = start + 5 * 24 * 60 * 60 + 3600;
     await moveTo(firstAttack);
     await allocation.connect(attacker).assignAttack(ethers.parseEther("500"));
-    await combat.connect(attacker).attack(1, ethers.parseEther("500"));
+    await combat.connect(attacker).attack(1, ethers.parseEther("10"));
     expect(await shop.remainingAvatars(attacker.address)).to.equal(2);
 
     const windowEnd = await shop.windowEndsAt(attacker.address);
@@ -222,7 +222,7 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     const firstAttack = start + 5 * 24 * 60 * 60 + 3600;
     await moveTo(firstAttack);
     await allocation.connect(attacker).assignAttack(ethers.parseEther("500"));
-    await combat.connect(attacker).attack(1, ethers.parseEther("500"));
+    await combat.connect(attacker).attack(1, ethers.parseEther("10"));
 
     await expect(allocation.connect(attacker).withdrawAttack(ethers.parseEther("1")))
       .to.be.revertedWithCustomError(allocation, "AttackWindowActive");
