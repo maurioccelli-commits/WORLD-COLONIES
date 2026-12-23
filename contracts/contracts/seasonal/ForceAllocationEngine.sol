@@ -70,7 +70,7 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
     event DefenseAllocationChanged(address indexed player, uint256 indexed landId, uint256 newAllocation);
     event CombatEngineConfigured(address indexed combatEngine);
     event AttackForceCommitted(address indexed attacker, uint256 indexed landId, uint256 attackTokens, uint256 defenseSnapshot);
-    event AttackForceReleased(address indexed attacker, uint256 indexed landId, uint256 attackTokens);
+    event AttackForceUsed(address indexed attacker, uint256 indexed landId, uint256 attackTokens, uint256 totalCommitted);
 
     constructor(
         address initialOwner,
@@ -220,14 +220,13 @@ contract ForceAllocationEngine is Ownable, ReentrancyGuard {
             revert InvalidAttackCommitment();
         }
 
-        // Release the per-attack commitment, but keep the wallet's full reserve locked
-        // until the six-hour window expires. The same reserve may back successive avatars.
-        attackCommitted[attacker] -= attackTokens;
+        // The committed amount remains unavailable for the rest of the six-hour window.
+        // Tokens are not burned; they are released together when the window expires.
+        emit AttackForceUsed(attacker, landId, attackTokens, attackCommitted[attacker]);
         landHasPendingAttack[landId] = false;
         delete pendingDefenseSnapshot[landId];
         delete pendingAttackerOf[landId];
         delete pendingAttackTokens[landId];
-        emit AttackForceReleased(attacker, landId, attackTokens);
     }
 
     function availableAttack(address player) external view returns (uint256) {
