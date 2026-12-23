@@ -62,3 +62,10 @@
 ## Notas históricas
 
 Las secciones históricas de versiones anteriores pueden contener referencias a top 20, RNG, combate asíncrono, topes de wallets o reglas provisionales. Esas referencias están obsoletas y no prevalecen sobre las reglas y estado actuales descritos arriba.
+
+
+### Interfaz de combate y visibilidad pública
+
+- El feed LIVE de ataques vive en la pantalla general del mundo, fuera del panel de parcela seleccionada, y es visible para todos los visitantes. Muestra wallet atacante, wallet defensora y resultado on-chain (importe robado en CLY o fallo); se actualiza por polling público.
+- El panel lateral de parcela seleccionada solo muestra los datos de esa parcela y el resultado de la acción propia. El botón de ataque aparece únicamente cuando la parcela tiene producción disponible, no pertenece al jugador, el combate está en fase activa y quedan intentos. No se muestra el feed global en ese panel.
+- Al confirmar una transacción, la web lee el evento `AttackResolved` del recibo y muestra en ese panel si el ataque tuvo éxito y cuánto CLY se robó, o si falló. Un rechazo/revertimiento se informa como ataque no ejecutado, no como un resultado on-chain.
