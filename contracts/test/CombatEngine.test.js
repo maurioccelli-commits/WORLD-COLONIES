@@ -159,26 +159,31 @@ describe("CombatEngine — immediate deterministic avatar combat", function () {
     expect(residual[1]).to.be.greaterThan(0);
   });
 
-  it("reuses the same locked attack reserve across successive avatars without spending tokens", async function () {
-    const { attacker, token, allocation, combat, start } = await fixture();
+  it("commits a separate part of the six-hour reserve for each avatar attack without burning tokens", async function () {
+    const { attacker, token, allocation, combat, shop, start } = await fixture();
     await moveTo(start + 5 * 24 * 60 * 60 + 3600);
     await allocation.connect(attacker).assignAttack(ethers.parseEther("20"));
 
     await combat.connect(attacker).attack(1, ethers.parseEther("10"));
     await combat.connect(attacker).attack(2, ethers.parseEther("10"));
-    await combat.connect(attacker).attack(3, ethers.parseEther("10"));
+    await expect(combat.connect(attacker).attack(3, ethers.parseEther("10")))
+      .to.be.revertedWithCustomError(allocation, "InsufficientAttackReserve");
 
-    expect(await allocation.attackCommitted(attacker.address)).to.equal(0);
-    expect(await allocation.availableAttack(attacker.address)).to.equal(ethers.parseEther("20"));
+    expect(await allocation.attackCommitted(attacker.address)).to.equal(ethers.parseEther("20"));
+    expect(await allocation.availableAttack(attacker.address)).to.equal(0);
     expect(await allocation.attackAllocated(attacker.address)).to.equal(ethers.parseEther("20"));
+    expect(await token.balanceOf(attacker.address)).to.equal(ethers.parseEther("500"));
     expect(await token.lockedEligibleOf(attacker.address)).to.equal(ethers.parseEther("20"));
+    expect(await shop.remainingAvatars(attacker.address)).to.equal(1);
 
-    // The reserve is not consumed by attacks; it is released only after six hours.
+    // Tokens remain in the wallet and stay locked until the six-hour window expires.
     const end = await allocation.attackWindowEndsAt(attacker.address);
     await moveTo(Number(end) + 1);
     await allocation.releaseExpiredAttack(attacker.address);
     expect(await allocation.attackAllocated(attacker.address)).to.equal(0);
+    expect(await allocation.attackCommitted(attacker.address)).to.equal(0);
     expect(await token.lockedEligibleOf(attacker.address)).to.equal(0);
+    expect(await token.balanceOf(attacker.address)).to.equal(ethers.parseEther("500"));
   });
 
   it("makes a 100% versus 100% tie favor the defender", async function () {
