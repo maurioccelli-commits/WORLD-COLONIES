@@ -72,7 +72,7 @@ contract SeasonManager is Ownable {
 
         if (seasonCount != 0) {
             Season storage previous = seasons[seasonCount];
-            if (startTime < previous.endTime) revert SeasonOverlap();
+            if (startTime < previous.endTime + PRESALE_DURATION) revert SeasonOverlap();
         }
 
         seasonId = ++seasonCount;
@@ -122,6 +122,15 @@ contract SeasonManager is Ownable {
     /// @notice Returns a season only while its exact 72-hour presale window is open.
     /// @dev The next season's presale may overlap the final three days of the current season.
     function nextSeasonForSale() external view returns (uint256) {
+        // The current season remains purchasable throughout its five-day Preparation phase.
+        if (seasonCount != 0) {
+            Season storage current = seasons[seasonCount];
+            if (
+                block.timestamp >= current.startTime &&
+                block.timestamp < uint256(current.startTime) + PREPARATION_DURATION
+            ) return seasonCount;
+        }
+
         uint256 low = 1;
         uint256 high = seasonCount + 1;
         while (low < high) {
