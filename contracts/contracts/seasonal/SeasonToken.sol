@@ -155,7 +155,10 @@ contract SeasonToken is ERC20 {
 
     /// @notice Locks fungible force tokens without changing balances or ranking eligibility.
     /// @dev Non-eligible balance is locked first, then eligible balance; both remain ranking-neutral.
-    function lockBalance(address account, uint256 amount) external {
+    function lockBalance(address account, uint256 amount)
+        external
+        returns (uint256 nonEligibleLocked, uint256 eligibleLocked)
+    {
         if (!forceControllers[msg.sender]) revert OnlyForceController();
         if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
         if (account == address(0) || amount == 0) revert InvalidAmount();
@@ -165,26 +168,30 @@ contract SeasonToken is ERC20 {
         uint256 eligibleAvailable = eligible - lockedEligibleOf[account];
         if (amount > nonEligibleAvailable + eligibleAvailable) revert InsufficientUnlockedEligibleBalance();
 
-        uint256 nonEligibleLocked = amount < nonEligibleAvailable ? amount : nonEligibleAvailable;
-        uint256 eligibleLocked = amount - nonEligibleLocked;
+        nonEligibleLocked = amount < nonEligibleAvailable ? amount : nonEligibleAvailable;
+        eligibleLocked = amount - nonEligibleLocked;
         lockedNonEligibleOf[account] += nonEligibleLocked;
         lockedEligibleOf[account] += eligibleLocked;
         emit ForceTokensLocked(account, amount, nonEligibleLocked, eligibleLocked);
     }
 
-    /// @notice Releases force-token locks without changing balances or ranking scores.
-    function unlockBalance(address account, uint256 amount) external {
+    /// @notice Releases the exact eligible/non-eligible composition of one force reservation.
+    /// @dev Each reservation must unlock the same composition it originally locked.
+    function unlockBalance(address account, uint256 nonEligibleAmount, uint256 eligibleAmount) external {
         if (!forceControllers[msg.sender]) revert OnlyForceController();
-        if (account == address(0) || amount == 0) revert InvalidAmount();
-        uint256 lockedNonEligible = lockedNonEligibleOf[account];
-        uint256 lockedTotal = lockedNonEligible + lockedEligibleOf[account];
-        if (amount > lockedTotal) revert InsufficientEligibleBalance();
+        if (account == address(0) || nonEligibleAmount + eligibleAmount == 0) revert InvalidAmount();
+        if (nonEligibleAmount > lockedNonEligibleOf[account] || eligibleAmount > lockedEligibleOf[account]) {
+            revert InsufficientEligibleBalance();
+        }
 
-        uint256 nonEligibleReleased = amount < lockedNonEligible ? amount : lockedNonEligible;
-        lockedNonEligibleOf[account] -= nonEligibleReleased;
-        uint256 eligibleReleased = amount - nonEligibleReleased;
-        if (eligibleReleased != 0) lockedEligibleOf[account] -= eligibleReleased;
-        emit ForceTokensUnlocked(account, amount, nonEligibleReleased, eligibleReleased);
+        lockedNonEligibleOf[account] -= nonEligibleAmount;
+        lockedEligibleOf[account] -= eligibleAmount;
+        emit ForceTokensUnlocked(
+            account,
+            nonEligibleAmount + eligibleAmount,
+            nonEligibleAmount,
+            eligibleAmount
+        );
     }
 
     /// @notice Locks tokens for attack/defense force without consuming eligibility or changing ranking.
