@@ -51,7 +51,7 @@ async function main() {
     throw new Error("The signer must be the owner of both SeasonManager and PrizeVault to configure a new season.");
   }
   const count = await manager.seasonCount();
-  const now = BigInt((await ethers.provider.getBlock("latest")).timestamp);
+  const now = BigInt(await manager.gameTimestamp());
   const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "345600");
   if (delay < 259200n + 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3 days plus 1 hour, so the full presale can be configured.");
   let startTime = now + delay;
