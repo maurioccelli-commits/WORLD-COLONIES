@@ -10,7 +10,7 @@
 - Mejoras: 10, 20, 40 y 80 tokens, equivalentes a diez horas de producción al nivel actual. El pago se quema.
 - La mejora liquida la producción pendiente al nivel anterior antes de cambiar la tasa.
 - El jugador asigna tokens elegibles a ataque y defensa: 1 token = 1 punto porcentual de fuerza. La propuesta documentada utiliza reserva ofensiva por wallet y defensa por parcela; la granularidad defensiva aún debe confirmarse.
-- Se mantienen cinco intentos de ataque por wallet cada seis horas.
+- Cada avatar comprado representa un ataque; no hay límite de compra. Los avatares no usados expiran seis horas después del primer ataque.
 - La compra de parcelas se distribuye 70% premios de temporada, 20% desarrollo/operación y 10% creador.
 
 ## Implementado en la rama de trabajo
@@ -32,10 +32,10 @@
 ## Pendientes principales
 
 1. Aprobar la curva definitiva de probabilidad, límites operativos de fuerza y porcentaje de botín.
-2. El combate ya fue rediseñado para resolución determinista e inmediata; Witnet ya no forma parte del flujo activo. Falta completar integración de escudos/especializaciones, cierre y liquidación final del ranking, y auditoría.
+2. El combate determinista, avatares, escudos, especializaciones y liquidación final por lotes están incorporados en la rama; falta superar CI completo, pruebas de integración y auditoría.
 3. Resolver el NFT/registro de parcelas por temporada: el NFT actual es global y su límite de 18.000 es histórico, lo que no permite reiniciar parcelas por temporada.
 4. Completar invariantes, fuzzing, pruebas de estrés con 18.000 parcelas/wallets, medición de gas y auditoría.
-5. Completar el ciclo de despliegue de combate una vez validado el proveedor de aleatoriedad y confirmar parámetros económicos antes de activar venta.
+5. Configurar precio y destinatario de ingresos de avatares; completar pruebas, revisión de seguridad y despliegue en Sepolia antes de habilitar ventas.
 
 ## Arquitectura y seguridad
 
