@@ -34,10 +34,11 @@
 
 ## Validación y pendientes
 
-- GitHub Actions compiló y ejecutó correctamente 90 pruebas en el commit 96d7d6d (última revisión de código). Los cambios posteriores son documentales; cualquier cambio futuro de contratos o scripts debe volver a superar CI.
+- GitHub Actions compiló y ejecutó correctamente 95 pruebas en el commit b5d4dec (última revisión de código); también pasó `node --check` para deploy.js, create-season.js y finalize-season.js. Cualquier cambio futuro de contratos o scripts debe volver a superar CI.
 - Faltan pruebas amplias de invariantes, fuzzing, concurrencia, gas y estrés hasta 18.000 parcelas; auditoría independiente y despliegue de prueba en Sepolia.
 - Precio comercial de avatar y destinatario de sus ingresos se configuran por variables de entorno; no se habilitan ventas de avatares si faltan. Los eventos guardan solo configuración/registro; la aplicación futura de bonus y recompensas no está conectada al juego y los eventos permanecen deshabilitados.
-- El flujo de cierre/liquidación de hasta 18.000 parcelas requiere automatización operativa por lotes y medición de gas.
+- `finalize-season.js` automatiza la liquidación por lotes; falta medir gas y validar el flujo completo con inventario de 18.000 parcelas en una red de prueba.
+- La rotación de claves Safe con espera de 24 horas y cancelación 2-de-3 requiere un módulo externo compatible y auditado. El script de nuevas temporadas todavía opera directamente con owner EOA; bajo Safe, la creación/configuración administrativa se ejecuta mediante Safe UI según el runbook.
 - No crear pool Uniswap ni activar ventas antes de validar contratos, WLD, direcciones y parámetros de temporada.
 - No desplegar ni integrar PR #3 sin autorización expresa.
 
