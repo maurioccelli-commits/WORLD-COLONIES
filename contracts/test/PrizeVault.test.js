@@ -117,24 +117,13 @@ describe("PrizeVault", function () {
     expect(await vault.prizeAmount(1, playerB.address)).to.equal(175);
   });
 
-  it("shares the cutoff positions with every tied wallet, including wallets beyond the top-N preview", async function () {
-    const { playerA, playerB, playerC, manager, ranking, vault, production, start, wld } = await fixture(3, true);
-    await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1]);
-    await production.connect(playerB).claimProduction([2]);
-    await production.connect(playerC).claimProduction([3]);
-
-    const season = await manager.seasons(1);
-    await moveTo(Number(season.endTime));
-    await production.finalizeProduction([1, 2, 3]);
-    await vault.finalizeSeason(1);
-
-    const { owner, manager, ranking, vault, production, land, minter, start } =
-      await fixture(0);
+  it("shares only the approved top-30 prize positions across a tie extending beyond rank 30", async function () {
+    const { manager, ranking, vault, production, minter } = await fixture(0);
     const tiedWallets = Array.from({ length: 31 }, () => ethers.Wallet.createRandom().address);
     for (let i = 0; i < tiedWallets.length; i++) {
       await minter.mint(tiedWallets[i], i + 1);
     }
+
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
     await production.finalizeProduction(Array.from({ length: 31 }, (_, i) => i + 1));
