@@ -575,37 +575,35 @@ function drawGlobe(){
  }
  for(let k=0;k<6;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*Math.abs(Math.cos(k*Math.PI/6)),r,0,0,Math.PI*2);ctx.stroke()}
  const dots=[];
- for(const p of points){const q=projectGlobe(p);if(q.depth>0)dots.push({id:p.id,row:p.row,col:p.col,x:q.x,y:q.y,depth:q.depth})}
+ const rows=120,cols=150;
+ const cyaw=Math.cos(globeState.yaw),syaw=Math.sin(globeState.yaw);
+ const cp=Math.cos(globeState.pitch),sp=Math.sin(globeState.pitch);
+ // Project each shared grid vertex once per frame instead of recalculating curved edges per parcel.
+ const vertices=new Array((rows+1)*(cols+1));
+ for(let row=0;row<=rows;row++){
+  const lat=Math.PI/2-row*Math.PI/rows,cl=Math.cos(lat),sl=Math.sin(lat);
+  for(let col=0;col<=cols;col++){
+   const lon=col*Math.PI*2/cols;
+   const vx=Math.sin(lon)*cl,vz=Math.cos(lon)*cl;
+   const xx=vx*cyaw-vz*syaw,zz=vx*syaw+vz*cyaw;
+   const yy=sl*cp-zz*sp,depth=sl*sp+zz*cp;
+   vertices[row*(cols+1)+col]={x:cx+xx*r,y:cy-yy*r,depth};
+  }
+ }
+ for(const p of points){
+  const q=projectGlobe(p);
+  if(q.depth>0)dots.push({id:p.id,row:p.row,col:p.col,depth:q.depth});
+ }
  dots.sort((a,b)=>a.depth-b.depth);
  const scale=Math.min(2.8,Math.sqrt(globeState.zoom));
- const rows=120,cols=150;
- const spherePoint=(rowEdge,colEdge)=>{
-  const lat=Math.PI/2-rowEdge*Math.PI/rows,lon=colEdge*Math.PI*2/cols;
-  const rr=Math.cos(lat),v={x:Math.sin(lon)*rr,y:Math.sin(lat),z:Math.cos(lon)*rr};
-  const cyaw=Math.cos(globeState.yaw),syaw=Math.sin(globeState.yaw),cp=Math.cos(globeState.pitch),sp=Math.sin(globeState.pitch);
-  const xx=v.x*cyaw-v.z*syaw,zz=v.x*syaw+v.z*cyaw;
-  const yy=v.y*cp-zz*sp;
-  return {x:cx+xx*r,y:cy-yy*r};
- };
  for(const p of dots){
   const isSelected=p.id===globeState.selected,occupied=p.id<=globeState.totalMinted;
   let color=occupied?"#f5c76c":"#58dfd0";
   if(occupied&&wallet&&ownedIds.includes(p.id))color="#ff827d";
-  const row=p.row,col=p.col;
-  ctx.beginPath();
-  for(let edge=0;edge<4;edge++){
-   for(let step=0;step<=4;step++){
-    const t=step/4;
-    let rr,cc;
-    if(edge===0){rr=row;cc=col+t}
-    else if(edge===1){rr=row+t;cc=col+1}
-    else if(edge===2){rr=row+1;cc=col+1-t}
-    else {rr=row+1-t;cc=col}
-    const q=spherePoint(rr,cc);
-    if(edge===0&&step===0)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);
-   }
-  }
-  ctx.closePath();
+  const i=p.row*(cols+1)+p.col;
+  const v0=vertices[i],v1=vertices[i+1],v2=vertices[i+cols+2],v3=vertices[i+cols+1];
+  ctx.beginPath();ctx.moveTo(v0.x,v0.y);ctx.lineTo(v1.x,v1.y);
+  ctx.lineTo(v2.x,v2.y);ctx.lineTo(v3.x,v3.y);ctx.closePath();
   ctx.globalAlpha=.68+p.depth*.3;
   ctx.strokeStyle=isSelected?"#ffffff":color;
   ctx.lineWidth=isSelected?2.2:Math.max(.65,.9*scale);
