@@ -14,9 +14,12 @@ describe("SeasonManager and SeasonToken", function () {
       try { return manager.interface.parseLog(log); } catch { return null; }
     }).find(parsed => parsed && parsed.name === "SeasonCreated");
     const token = await ethers.getContractAt("SeasonToken", event.args.token);
+    const Closure = await ethers.getContractFactory("MockSeasonClosure");
+    const closure = await Closure.deploy();
+    await manager.setSeasonClosureModules(1, await closure.getAddress(), await closure.getAddress(), await closure.getAddress());
     await manager.setSeasonModule(1, producer.address, true, false);
     await manager.setSeasonModule(1, combat.address, false, true);
-    return { owner, producer, combat, playerA, playerB, outsider, manager, token, start };
+    return { owner, producer, combat, playerA, playerB, outsider, manager, token, closure, start };
   }
 
   async function moveTo(timestamp) {
@@ -38,7 +41,7 @@ describe("SeasonManager and SeasonToken", function () {
     const { manager } = await deployFixture();
     const season = await manager.seasons(1);
     await expect(manager.createSeason("Overlap", "OVL", Number(season.endTime) - 1))
-      .to.be.revertedWithCustomError(manager, "SeasonOverlap");
+      .to.be.revertedWithCustomError(manager, "PreviousSeasonNotClosed");
     const latest = (await ethers.provider.getBlock("latest")).timestamp;
     await expect(manager.createSeason("Now", "NOW", latest))
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
@@ -47,14 +50,16 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
   });
 
-  it("opens sales during the 72-hour presale and the five-day Preparation phase", async function () {
+  it("opens sales in presale and Preparation, then requires verified close before the next presale", async function () {
     const [owner] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
+    const Closure = await ethers.getContractFactory("MockSeasonClosure");
+    const closure = await Closure.deploy();
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await manager.createSeason("Season 1", "S1", now + 4 * 24 * 60 * 60);
     const first = await manager.seasons(1);
-    await manager.createSeason("Season 2", "S2", first.endTime + 6n * 24n * 60n * 60n);
+    await manager.setSeasonClosureModules(1, await closure.getAddress(), await closure.getAddress(), await closure.getAddress());
 
     expect(await manager.nextSeasonForSale()).to.equal(0);
     await moveTo(Number(first.startTime) - 3 * 24 * 60 * 60);
@@ -63,9 +68,15 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.nextSeasonForSale()).to.equal(1);
     await moveTo(Number(first.endTime));
     expect(await manager.nextSeasonForSale()).to.equal(0);
+    await expect(manager.createSeason("Season 2", "S2", first.endTime + 6n * 24n * 60n * 60n))
+      .to.be.revertedWithCustomError(manager, "PreviousSeasonNotClosed");
+
+    await manager.verifySeasonClose(1);
+    await manager.createSeason("Season 2", "S2", first.endTime + 6n * 24n * 60n * 60n);
+    const second = await manager.seasons(2);
+    await manager.setSeasonClosureModules(2, await closure.getAddress(), await closure.getAddress(), await closure.getAddress());
     await moveTo(Number(first.endTime) + 3 * 24 * 60 * 60);
     expect(await manager.nextSeasonForSale()).to.equal(2);
-    const second = await manager.seasons(2);
     await moveTo(Number(second.startTime));
     expect(await manager.nextSeasonForSale()).to.equal(2);
   });
