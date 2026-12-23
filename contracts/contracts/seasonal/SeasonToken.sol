@@ -124,6 +124,7 @@ contract SeasonToken is ERC20 {
         if (from == address(0) || to == address(0) || from == to) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
         if (eligibleBalanceOf[from] - lockedEligibleOf[from] < amount) revert InsufficientUnlockedEligibleBalance();
+        if (amount > freeBalanceOf(from)) revert InsufficientFreeBalance();
 
         _movingEligible = true;
         _transfer(from, to, amount);
@@ -140,6 +141,7 @@ contract SeasonToken is ERC20 {
         if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
         if (account == address(0)) revert ZeroAddress();
         if (amount == 0 || eligibleBalanceOf[account] - lockedEligibleOf[account] < amount) revert InsufficientUnlockedEligibleBalance();
+        if (amount > freeBalanceOf(account)) revert InsufficientFreeBalance();
         lockedEligibleOf[account] += amount;
         emit EligibleLocked(account, amount, lockedEligibleOf[account]);
     }
@@ -189,7 +191,7 @@ contract SeasonToken is ERC20 {
         if (account == address(0)) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
         if (block.timestamp < attackReserveUntil[account]) revert AttackReserveStillActive();
-        if (expiresAt <= block.timestamp || expiresAt > block.timestamp + 6 hours) revert InvalidAttackExpiry();
+        if (expiresAt != block.timestamp + 6 hours) revert InvalidAttackExpiry();
         if (amount > freeBalanceOf(account)) revert InsufficientFreeBalance();
         attackReserveOf[account] = amount;
         attackReserveUntil[account] = expiresAt;
