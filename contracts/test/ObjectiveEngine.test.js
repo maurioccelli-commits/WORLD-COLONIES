@@ -76,7 +76,7 @@ describe("ObjectiveEngine", function () {
     await production.connect(playerA).upgradeLand(1);
     await production.connect(playerA).upgradeLand(1);
     expect(await objective.canClaimObjective(playerA.address, 6)).to.equal(true);
-    const rewardTokenId = await objective.connect(playerA).claimObjective.staticCall(6, 2);
+    const rewardTokenId = await land.tokenIdForSeason(1, 11);
     await objective.connect(playerA).claimObjective(6, 2);
 
     const rewardLandId = await land.localLandId(rewardTokenId);
@@ -84,7 +84,7 @@ describe("ObjectiveEngine", function () {
     expect(await land.seasonOfLand(rewardTokenId)).to.equal(1);
     expect(await production.levelOf(rewardLandId)).to.equal(2);
     expect(await production.specializationOf(rewardLandId)).to.equal(2);
-    expect(await production.defenseBonusBps(rewardLandId)).to.equal(250);
+    expect(await production.defenseBonusBpsOf(rewardLandId)).to.equal(250);
     expect(await land.rewardReserveRemaining(1)).to.equal(1499);
 
     expect(await shield.shieldCredits(playerA.address)).to.equal(9);
