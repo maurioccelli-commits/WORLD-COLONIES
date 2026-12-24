@@ -30,6 +30,7 @@
   "overrides": {
     "glob": "14.0.6",
     "diff": "8.0.3",
-    "minimatch": "11.0.22"
+    "minimatch": "11.0.22",
+    "serialize-javascript": "7.1.3"
   }
 }
