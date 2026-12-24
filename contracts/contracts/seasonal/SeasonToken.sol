@@ -174,15 +174,24 @@ contract SeasonToken is ERC20 {
     }
     /// @notice Available balance after all active combat and eligibility locks.
     function freeBalanceOf(address account) public view returns (uint256) {
-        uint256 locked = lockedEligibleOf[account] + defenseReserveOf[account];
-        if (block.timestamp < attackReserveUntil[account]) locked += attackReserveOf[account];
+        uint256 locked = lockedEligibleOf[account];
+        if (ISeasonClock(seasonManager).isSeasonActive(seasonId)) {
+            locked += defenseReserveOf[account];
+            if (block.timestamp < attackReserveUntil[account]) locked += attackReserveOf[account];
+        }
         uint256 balance = balanceOf(account);
         return balance > locked ? balance - locked : 0;
     }
 
-    /// @notice Active attack allocation. It expires automatically after the six-hour window.
+    /// @notice Active attack allocation. It expires after six hours or automatically at season end.
     function activeAttackReserveOf(address account) external view returns (uint256) {
-        return block.timestamp < attackReserveUntil[account] ? attackReserveOf[account] : 0;
+        return ISeasonClock(seasonManager).isSeasonActive(seasonId) && block.timestamp < attackReserveUntil[account]
+            ? attackReserveOf[account] : 0;
+    }
+
+    /// @notice Defense reserve is automatically released when its season ends.
+    function activeDefenseReserveOf(address account) external view returns (uint256) {
+        return ISeasonClock(seasonManager).isSeasonActive(seasonId) ? defenseReserveOf[account] : 0;
     }
 
     /// @notice Locks CLY for attack for a caller-selected amount and fixed expiry.
@@ -192,7 +201,8 @@ contract SeasonToken is ERC20 {
         if (account == address(0)) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
         if (block.timestamp < attackReserveUntil[account]) revert AttackReserveStillActive();
-        if (expiresAt != block.timestamp + 6 hours) revert InvalidAttackExpiry();
+        (,, uint64 seasonEnd) = ISeasonClock(seasonManager).seasons(seasonId);
+        if (expiresAt != block.timestamp + 6 hours || expiresAt > seasonEnd) revert InvalidAttackExpiry();
         if (amount > freeBalanceOf(account)) revert InsufficientFreeBalance();
         attackReserveOf[account] = amount;
         attackReserveUntil[account] = expiresAt;
