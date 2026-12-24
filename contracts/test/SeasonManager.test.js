@@ -14,9 +14,12 @@ describe("SeasonManager and SeasonToken", function () {
       try { return manager.interface.parseLog(log); } catch { return null; }
     }).find(parsed => parsed && parsed.name === "SeasonCreated");
     const token = await ethers.getContractAt("SeasonToken", event.args.token);
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 3);
+    await manager.setSeasonRankingEngine(1, await ranking.getAddress());
     await manager.setSeasonModule(1, producer.address, true, false);
     await manager.setSeasonModule(1, combat.address, false, true);
-    return { owner, producer, combat, playerA, playerB, outsider, manager, token, start };
+    return { owner, producer, combat, playerA, playerB, outsider, manager, token, ranking, start };
   }
 
   async function moveTo(timestamp) {
@@ -175,6 +178,11 @@ describe("SeasonManager and SeasonToken", function () {
     await moveTo(Number(season.endTime) - 2);
     await token.connect(playerA).transfer(playerB.address, 10);
     await moveTo(Number(season.endTime));
+    await expect(token.connect(playerA).transfer(playerB.address, 10))
+      .to.be.revertedWithCustomError(token, "SeasonClosing");
+    await token.connect(producer).markProductionFinalized();
+    const ranking = await ethers.getContractAt("RankingEngine", await token.rankingEngine());
+    await ranking.finalize();
     await token.connect(playerA).transfer(playerB.address, 10);
     expect(await token.eligibleBalanceAtTime(playerA.address, season.endTime)).to.equal(90);
     expect(await token.eligibleBalanceAtTime(playerB.address, season.endTime)).to.equal(0);
