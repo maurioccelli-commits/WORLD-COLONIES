@@ -22,6 +22,7 @@ interface ICombatLandProgression {
 
 interface ICombatSeasonManager {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function currentSeasonPhase(uint256 seasonId) external view returns (uint8);
     function seasons(uint256 seasonId)
         external
         view
@@ -79,6 +80,7 @@ contract CombatEngine is ReentrancyGuard {
     error ZeroAddress();
     error InvalidConfiguration();
     error SeasonNotActive();
+    error AttacksNotEnabled();
     error InvalidTarget();
     error AttackerNeedsAvatar();
     error AttackerNeedsAttackReserve();
@@ -163,6 +165,8 @@ contract CombatEngine is ReentrancyGuard {
     ///      Each owned avatar provides one attack attempt per fixed Argentina-time round.
     function attack(uint256 landId) external nonReentrant returns (uint256 attackId) {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+        uint8 phase = seasonManager.currentSeasonPhase(seasonId);
+        if (phase != 2 && phase != 3) revert AttacksNotEnabled();
 
         address defender = landNFT.ownerOf(landId);
         if (defender == msg.sender) revert InvalidTarget();
