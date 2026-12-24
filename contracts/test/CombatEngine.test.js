@@ -84,12 +84,9 @@ describe("CombatEngine deterministic avatar combat", function () {
 
 
   it("rejects attacks during the production-only first phase", async function () {
-    const { attacker, combat, start } = await fixture(false);
+    const { attacker, manager, combat, start } = await fixture(false);
     await moveTo(start + 3600);
-    expect(await combat.seasonManager().then(async address => {
-      const manager = await ethers.getContractAt("SeasonManager", address);
-      return manager.currentSeasonPhase(1);
-    })).to.equal(1);
+    expect(await manager.currentSeasonPhase(1)).to.equal(1);
     await expect(combat.connect(attacker).attack(2))
       .to.be.revertedWithCustomError(combat, "AttacksNotEnabled");
   });
