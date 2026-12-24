@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-interface IAvatarPlayerRegistry { function isRegistered(address account) external view returns (bool); }
-
 import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
+
+interface IAvatarPlayerRegistry { function isRegistered(address account) external view returns (bool); }
 
 /// @notice Permanently soulbound combat avatars for WORLD COLONIES.
 contract CombatAvatarNFT is ERC721, Ownable {
