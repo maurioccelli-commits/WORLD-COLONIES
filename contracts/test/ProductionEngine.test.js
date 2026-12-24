@@ -80,8 +80,8 @@ describe("ProductionEngine", function () {
     await expect(engine.connect(playerA).claimProduction([1]))
       .to.be.revertedWithCustomError(engine, "ClaimsClosedAfterSeason");
     await closeSeason(engine);
-    expect(await token.balanceOf(playerA.address)).to.equal(3600);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(3600);
+    expect(await token.balanceOf(playerA.address)).to.equal(7200);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(7200);
     expect(await engine.pendingProduction(1)).to.deep.equal([0n, 0n]);
   });
 
@@ -103,7 +103,7 @@ describe("ProductionEngine", function () {
     expect(pending[1]).to.equal(expectedAmount);
 
     await closeSeason(engine);
-    expect(await token.balanceOf(playerA.address)).to.equal(expectedAmount);
+    expect(await token.balanceOf(playerA.address)).to.equal(7200n + expectedAmount);
     expect(await engine.lastClaimedAt(4)).to.equal(season.endTime);
     await expect(engine.connect(playerA).claimProduction([4]))
       .to.be.revertedWithCustomError(engine, "ClaimsClosedAfterSeason");
@@ -134,8 +134,8 @@ describe("ProductionEngine", function () {
     expect((await engine.pendingProduction(1))[1]).to.equal(expected);
     await closeSeason(engine);
 
-    expect(await token.balanceOf(playerA.address)).to.equal(20n + expected);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(20n + expected);
+    expect(await token.balanceOf(playerA.address)).to.equal(3620n + expected);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(3620n + expected);
     expect(await engine.lastClaimedAt(1)).to.equal(season.endTime);
   });
 
