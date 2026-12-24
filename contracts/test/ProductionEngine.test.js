@@ -22,16 +22,26 @@ describe("ProductionEngine", function () {
     await minter.mint(playerA.address, 2);
     await minter.mint(playerB.address, 3);
 
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 3);
+    await manager.setSeasonRankingEngine(1, await ranking.getAddress());
+
     const Engine = await ethers.getContractFactory("ProductionEngine");
     const engine = await Engine.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
     await manager.setSeasonModule(1, await engine.getAddress(), true, false);
 
-    return { owner, playerA, playerB, outsider, land, minter, manager, token, engine, start };
+    return { owner, playerA, playerB, outsider, land, minter, manager, token, ranking, engine, start };
   }
 
   async function moveTo(timestamp) {
     await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
     await ethers.provider.send("evm_mine", []);
+  }
+
+  async function closeSeason(engine) {
+    while (!(await engine.productionFinalized())) {
+      await engine.finalizeSeason(100);
+    }
   }
 
   it("accrues complete hours and preserves fractional remainder", async function () {
@@ -67,7 +77,9 @@ describe("ProductionEngine", function () {
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime) + 3600);
     expect(await engine.pendingProduction(1)).to.deep.equal([360n, 3600n]);
-    await engine.connect(playerA).claimProduction([1]);
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "ClaimsClosedAfterSeason");
+    await closeSeason(engine);
     expect(await token.balanceOf(playerA.address)).to.equal(3600);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(3600);
     expect(await engine.pendingProduction(1)).to.deep.equal([0n, 0n]);
@@ -90,11 +102,11 @@ describe("ProductionEngine", function () {
     expect(pending[0]).to.equal(expectedHours);
     expect(pending[1]).to.equal(expectedAmount);
 
-    await engine.connect(playerA).claimProduction([4]);
+    await closeSeason(engine);
     expect(await token.balanceOf(playerA.address)).to.equal(expectedAmount);
     expect(await engine.lastClaimedAt(4)).to.equal(season.endTime);
     await expect(engine.connect(playerA).claimProduction([4]))
-      .to.be.revertedWithCustomError(engine, "NothingToClaim");
+      .to.be.revertedWithCustomError(engine, "ClaimsClosedAfterSeason");
   });
 
   it("does not double-mint when a parcel is repeated in one claim batch", async function () {
@@ -120,7 +132,7 @@ describe("ProductionEngine", function () {
 
     await moveTo(Number(season.endTime) + 1);
     expect((await engine.pendingProduction(1))[1]).to.equal(expected);
-    await engine.connect(playerA).claimProduction([1]);
+    await closeSeason(engine);
 
     expect(await token.balanceOf(playerA.address)).to.equal(20n + expected);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(20n + expected);
@@ -175,6 +187,28 @@ describe("ProductionEngine", function () {
     await engine.connect(playerA).claimProduction([1]);
     expect(await token.eligibleBalanceOf(playerA.address)).to.be.greaterThan(0n);
     expect(await engine.lastClaimedAt(1)).to.equal(season.endTime);
+  });
+
+
+  it("settles every parcel in bounded batches, aggregates by owner and starts the final ranking snapshot", async function () {
+    const { playerA, playerB, manager, engine, token, ranking } = await fixture();
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+
+    await expect(engine.finalizeSeason(0))
+      .to.be.revertedWithCustomError(engine, "InvalidFinalizationBatch");
+    await engine.finalizeSeason(100);
+
+    expect(await engine.productionFinalized()).to.equal(true);
+    expect(await token.productionFinalized()).to.equal(true);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(7200n);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(3600n);
+    expect(await engine.lastClaimedAt(1)).to.equal(season.endTime);
+    expect(await engine.lastClaimedAt(2)).to.equal(season.endTime);
+    expect(await engine.lastClaimedAt(3)).to.equal(season.endTime);
+    expect(await ranking.finalizationStarted()).to.equal(true);
+    await expect(engine.finalizeSeason(100))
+      .to.be.revertedWithCustomError(engine, "ProductionAlreadyFinalized");
   });
 
   it("enforces batch limits", async function () {
