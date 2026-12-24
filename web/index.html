@@ -538,8 +538,20 @@ async function refreshAll(){
    refreshAllPending=false;
    queueMicrotask(()=>refreshAll().catch(e=>log("Error al reanudar actualización: "+(e.message||String(e)))));
   }
+  if(refreshPublicLivePending&&!landPurchaseInFlight&&!avatarPurchaseInFlight){
+   queueMicrotask(resumePendingRefreshes);
+  }
  }
 }
+function resumePendingRefreshes(){
+ if(refreshAllPending&&!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight){
+  refreshAll().catch(e=>log("Error al reanudar actualización: "+(e.message||String(e))));
+ }
+ if(refreshPublicLivePending&&!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight){
+  refreshPublicLiveViews().catch(e=>log("Error al reanudar datos públicos: "+(e.message||String(e))));
+ }
+}
+
 async function renderLands(){
  const host=$("landList");
  if(!ownedIds.length){host.innerHTML='<div class="empty">Todavía no tenés parcelas. Comprá la próxima parcela cuando la venta esté activa.</div>';return}
@@ -637,7 +649,7 @@ async function revokeAvatarApproval(){
   if(Number(receipt.status)!==1)throw Object.assign(new Error("Revocación revertida"),{receipt});
   log("Autorización de compra de avatares revocada.");
  }catch(e){log(txErrorMessage(e,"Revocación de avatares"));}
- finally{avatarPurchaseInFlight=false;await refreshAvatarSale();}
+ finally{avatarPurchaseInFlight=false;await refreshAvatarSale();resumePendingRefreshes();}
 }
 async function buyAvatars(){
  if(refreshAllInFlight){log("La página está actualizando los datos; esperá unos segundos antes de comprar avatares.");return}
