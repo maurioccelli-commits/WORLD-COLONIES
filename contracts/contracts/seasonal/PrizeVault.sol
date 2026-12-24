@@ -13,6 +13,10 @@ interface IPrizeSeasonManager {
         returns (address token, uint64 startTime, uint64 endTime);
 }
 
+interface IPrizeSeasonToken {
+    function productionFinalized() external view returns (bool);
+}
+
 interface IPrizeRanking {
     function seasonId() external view returns (uint256);
     function seasonManager() external view returns (address);
@@ -70,6 +74,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     error InvalidSchedule();
     error OnlyRankingEngine();
     error SeasonNotEnded();
+    error ProductionNotFinalized();
     error SeasonAlreadyEnded();
     error RankingNotConfigured();
     error SeasonAlreadyFinalized();
@@ -186,6 +191,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
         if (block.timestamp < endTime) revert SeasonNotEnded();
+        if (!IPrizeSeasonToken(tokenAddress).productionFinalized()) revert ProductionNotFinalized();
         if (seasonFinalized[seasonId]) revert SeasonAlreadyFinalized();
         if (maxSteps == 0 || maxSteps > MAX_PROCESS_BATCH) revert InvalidBatchSize();
 
