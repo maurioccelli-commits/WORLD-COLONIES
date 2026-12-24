@@ -265,6 +265,22 @@ describe("CombatEngine deterministic avatar combat", function () {
     expect(await token.defenseReserveOf(attacker.address)).to.equal(0);
   });
 
+
+  it("splits defense reserve equally across all parcels, then scales each parcel by its level", async function () {
+    const { attacker, defender, avatarMinter, token, production, progression, combat, start } = await fixture();
+    await moveTo(start + 2 * 3600);
+    await production.connect(defender).claimProduction([4, 6, 8, 10, 12, 14]);
+    await progression.connect(defender).upgradeLand(2, 1); // Common level 2: 200 tokens for 100%.
+    await combat.connect(defender).setDefenseReserve(ethers.parseUnits("60", 18));
+    await combat.connect(attacker).assignAttack(ethers.parseUnits("100", 18));
+    const share = ethers.parseUnits("60", 18) / 7n;
+    const expectedLevel2Defense = share / 2n;
+    await expect(combat.connect(attacker).attack(2))
+      .to.emit(combat, "AttackResolved")
+      .withArgs(1, attacker.address, defender.address, 2, ethers.parseUnits("20", 18),
+        ethers.parseUnits("100", 18), expectedLevel2Defense, (ethers.parseUnits("20", 18) * (ethers.parseUnits("100", 18) - expectedLevel2Defense)) / (ethers.parseUnits("100", 18) * 2n));
+  });
+
   it("starts parcels at level 1 and only defensive specialization raises the cap to 110%", async function () {
     const { attacker, defender, token, production, progression, start } = await fixture();
     await moveTo(start + 2 * 3600);
@@ -287,23 +303,23 @@ describe("CombatEngine deterministic avatar combat", function () {
 
   it("caps defensive force at 110% only on a defensively specialized parcel", async function () {
     const { attacker, defender, token, avatarMinter, production, progression, combat, start } = await fixture();
-    await moveTo(start + 15 * 3600);
+    await moveTo(start + 30 * 3600);
     await production.connect(attacker).claimProduction([1, 3]);
     await production.connect(defender).claimProduction([6, 8, 10, 12, 14]);
     const transferAmount = ethers.parseUnits("32.5", 18);
     await token.connect(attacker).transfer(defender.address, transferAmount);
     await progression.connect(defender).upgradeLand(2, 2);
-    await combat.connect(defender).setDefenseReserve(ethers.parseUnits("770", 18));
+    await combat.connect(defender).setDefenseReserve(ethers.parseUnits("1540", 18));
     await avatarMinter.mint(attacker.address, 1);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("120", 18));
 
     const defensiveAttack = await combat.connect(attacker).attack(2);
     await expect(defensiveAttack).to.emit(combat, "AttackResolved")
-      .withArgs(1, attacker.address, defender.address, 2, ethers.parseUnits("150", 18),
+      .withArgs(1, attacker.address, defender.address, 2, ethers.parseUnits("300", 18),
         ethers.parseUnits("60", 18), ethers.parseUnits("110", 18), 0);
     const basicAttack = await combat.connect(attacker).attack(4);
     await expect(basicAttack).to.emit(combat, "AttackResolved")
-      .withArgs(2, attacker.address, defender.address, 4, ethers.parseUnits("150", 18),
+      .withArgs(2, attacker.address, defender.address, 4, ethers.parseUnits("300", 18),
         ethers.parseUnits("60", 18), ethers.parseUnits("100", 18), 0);
   });
 
