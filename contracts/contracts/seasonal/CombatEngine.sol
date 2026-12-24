@@ -267,6 +267,11 @@ contract CombatEngine is ReentrancyGuard {
         );
     }
 
+    function attacksUsedInCurrentWindow(address player) external view returns (uint256) {
+        uint256 window = block.timestamp / ATTACK_WINDOW;
+        return attackWindowOf[player] == window ? attacksUsedInWindow[player] : 0;
+    }
+
     function currentAttackWindow(address player) external view returns (uint256) {
         // The six-hour window is global; retain the player argument for ABI compatibility.
         player;
