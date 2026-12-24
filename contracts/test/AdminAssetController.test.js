@@ -18,7 +18,7 @@ describe("Registered player administration and atomic asset grants", function ()
     const avatar = await Avatar.deploy(owner.address);
     const Progression = await ethers.getContractFactory("LandProgression");
     const progression = await Progression.deploy(
-      await land.getAddress(), await manager.getAddress(), season.token, 1, owner.address
+      await land.getAddress(), await manager.getAddress(), season.token, 1, owner.address, ethers.ZeroAddress
     );
     const Controller = await ethers.getContractFactory("AdminAssetController");
     const controller = await Controller.deploy(
