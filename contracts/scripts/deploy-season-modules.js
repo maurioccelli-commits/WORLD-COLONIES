@@ -83,9 +83,10 @@ async function main() {
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   const vaultAddress = process.env.PRIZE_VAULT_ADDRESS;
   const landAddress = process.env.LAND_NFT_ADDRESS;
+  const avatarAddress = process.env.COMBAT_AVATAR_NFT_ADDRESS;
   const controllerAddress = process.env.ADMIN_ASSET_CONTROLLER_ADDRESS;
   const seasonId = BigInt(process.env.SEASON_ID || "0");
-  for (const [name, address] of [["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["LAND_NFT_ADDRESS", landAddress], ["ADMIN_ASSET_CONTROLLER_ADDRESS", controllerAddress]]) {
+  for (const [name, address] of [["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["LAND_NFT_ADDRESS", landAddress], ["COMBAT_AVATAR_NFT_ADDRESS", avatarAddress], ["ADMIN_ASSET_CONTROLLER_ADDRESS", controllerAddress]]) {
     if (!address || !ethers.isAddress(address)) throw new Error(name + " debe ser una dirección válida.");
     if (name !== "ADMIN_OWNER_ADDRESS") await requireCode(ethers.provider, address, name);
   }
@@ -129,7 +130,7 @@ async function main() {
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
   if (productionRate <= 0n) throw new Error("TOKENS_PER_LAND_PER_HOUR debe ser mayor que cero.");
 
-  console.log("Preflight correcto. Se desplegarán cuatro contratos y se configurarán bajo el propietario actual.", {
+  console.log("Preflight correcto. Se desplegarán cinco contratos y se configurarán bajo el propietario actual.", {
     chainId: 4801, seasonId: seasonId.toString(), adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner", operator: operator.address
   });
   const ranking = await deploy("RankingEngine", [managerAddress, seasonId, 30]);
@@ -142,14 +143,26 @@ async function main() {
   // until interval-weighted accrual is implemented and tested end-to-end.
   const eventEngine = await deploy("SeasonEventEngine", [adminOwnerAddress, managerAddress]);
   console.log("SeasonEventEngine desplegado:", await eventEngine.getAddress());
+  const combat = await deploy("CombatEngine", [
+    landAddress, avatarAddress, managerAddress, await production.getAddress(),
+    season.token, await progression.getAddress(), seasonId
+  ]);
+  console.log("CombatEngine desplegado:", await combat.getAddress());
 
-  const [rankingManager, rankingSeason, productionLand, productionSeason, progressionOwner, progressionController] = await Promise.all([
-    ranking.seasonManager(), ranking.seasonId(), production.landNFT(), production.seasonId(), progression.owner(), progression.adminController()
+  const [rankingManager, rankingSeason, productionLand, productionSeason, progressionOwner, progressionController,
+    combatLand, combatAvatar, combatManager, combatProduction, combatToken, combatProgression, combatSeason] = await Promise.all([
+    ranking.seasonManager(), ranking.seasonId(), production.landNFT(), production.seasonId(), progression.owner(), progression.adminController(),
+    combat.landNFT(), combat.avatarNFT(), combat.seasonManager(), combat.productionEngine(), combat.seasonToken(),
+    combat.landProgression(), combat.seasonId()
   ]);
   if (
     rankingManager.toLowerCase() !== managerAddress.toLowerCase() || BigInt(rankingSeason) !== seasonId ||
     productionLand.toLowerCase() !== landAddress.toLowerCase() || BigInt(productionSeason) !== seasonId ||
-    progressionOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() || progressionController.toLowerCase() !== controllerAddress.toLowerCase()
+    progressionOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() || progressionController.toLowerCase() !== controllerAddress.toLowerCase() ||
+    combatLand.toLowerCase() !== landAddress.toLowerCase() || combatAvatar.toLowerCase() !== avatarAddress.toLowerCase() ||
+    combatManager.toLowerCase() !== managerAddress.toLowerCase() || combatProduction.toLowerCase() !== (await production.getAddress()).toLowerCase() ||
+    combatToken.toLowerCase() !== season.token.toLowerCase() || combatProgression.toLowerCase() !== (await progression.getAddress()).toLowerCase() ||
+    BigInt(combatSeason) !== seasonId
   ) throw new Error("La verificación posterior al despliegue no coincide. No se genera el lote Safe.");
 
   const managerInterface = new ethers.Interface(MANAGER_ABI);
@@ -165,13 +178,14 @@ async function main() {
     createSafeTransaction(vaultAddress, vaultInterface, "setPrizeSchedule", [seasonId.toString(), APPROVED_PRIZE_SCHEDULE_BPS]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), productionAddress, true, false]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), progressionAddress, false, true]),
-    createSafeTransaction(controllerAddress, controllerInterface, "setSeasonProgression", [seasonId.toString(), progressionAddress])
+    createSafeTransaction(controllerAddress, controllerInterface, "setSeasonProgression", [seasonId.toString(), progressionAddress]),
+    createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), await combat.getAddress(), false, true])
   ];
   if (ownerIsSafe) {
     const batch = createSafeBatch({
       chainId: 4801, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
       name: "WORLD COLONIES · Configurar temporada " + seasonId,
-      description: "Seis llamadas administrativas de los módulos existentes. El motor de eventos queda desplegado con la Safe como propietaria; su integración con producción está pendiente. Requiere el umbral configurado de la Safe.",
+      description: "Siete llamadas administrativas: ranking, premios, producción, progresión, controlador administrativo y autorización del CombatEngine como controlador de combate de esta temporada. El motor de eventos queda desplegado, pero su multiplicador aún no se aplica a producción. Requiere el umbral configurado de la Safe.",
       transactions
     });
     writeBatch(batch, batchOutput);
@@ -189,7 +203,7 @@ async function main() {
     seasonStart: Number(season.startTime), seasonEnd: Number(season.endTime),
     adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner",
     deployedBy: operator.address,
-    contracts: { rankingEngine: rankingAddress, productionEngine: productionAddress, landProgression: progressionAddress, seasonEventEngine: eventEngineAddress },
+    contracts: { rankingEngine: rankingAddress, productionEngine: productionAddress, landProgression: progressionAddress, seasonEventEngine: eventEngineAddress, combatEngine: await combat.getAddress() },
     productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
     prizeScheduleBps: APPROVED_PRIZE_SCHEDULE_BPS,
     safeBatchTransactions: ownerIsSafe ? transactions.length : 0,
