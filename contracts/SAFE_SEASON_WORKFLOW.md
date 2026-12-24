@@ -19,7 +19,7 @@ Configurar en el entorno local:
 - `ADMIN_MULTISIG_ADDRESS`: dirección de la Safe 2-de-3.
 - `SEASON_MANAGER_ADDRESS`: SeasonManager ya desplegado y propiedad de esa Safe.
 - Opcional: `SEASON_START_DELAY_SECONDS` (por defecto 86400 = 24 horas).
-- Opcional: `SEASON_TOKEN_NAME`, `SEASON_TOKEN_SYMBOL`.
+- Opcional: `SEASON_TOKEN_NAME`, `SEASON_TOKEN_SYMBOL` y `SEASON_DURATION_DAYS` (días enteros positivos, sin máximo fijo de 90 días; por defecto 15).
 - Opcional: `SAFE_TX_CREATOR_ADDRESS`, solo para identificar quién preparó el archivo.
 
 Ejecutar desde `contracts/`:
@@ -28,7 +28,7 @@ Ejecutar desde `contracts/`:
 npm run create:season
 ```
 
-Se crea `contracts/safe-batches/create-season-N.json`. Este comando **no crea** la temporada. Importar ese JSON en Transaction Builder de la Safe correcta, comprobar la red y revisar que la única llamada sea `createSeason(nombre, símbolo, startTime)`. Ejecutar con dos firmas.
+Se crea `contracts/safe-batches/create-season-N.json`. Este comando **no crea** la temporada. Importar ese JSON en Transaction Builder de la Safe correcta, comprobar la red y revisar que la única llamada sea `createSeason(nombre, símbolo, startTime, durationDays)` y que `durationDays` coincida con el valor aprobado. Ejecutar con dos firmas.
 
 Después de confirmarse, consultar `SeasonManager.seasonCount()` y `SeasonManager.seasons(N)`. Anotar el `seasonId` y la dirección `token` devuelta. No confiar solo en el número propuesto por el archivo.
 
