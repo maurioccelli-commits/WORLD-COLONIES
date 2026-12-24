@@ -165,7 +165,7 @@ describe("ProductionEngine", function () {
   });
 
   it("prevents any second module from minting or closing production", async function () {
-    const { owner, outsider, playerA, manager, token, engine, start } = await fixture();
+    const { outsider, playerA, manager, token, engine, start } = await fixture();
     await expect(manager.setSeasonModule(1, outsider.address, true, false))
       .to.be.revertedWithCustomError(token, "ProductionEngineAlreadyConfigured");
 
@@ -180,7 +180,6 @@ describe("ProductionEngine", function () {
     expect(await token.productionEngine()).to.equal(await engine.getAddress());
     expect(await token.productionFinalized()).to.equal(false);
     expect(await token.totalSupply()).to.equal(0);
-    expect(owner.address).not.to.equal(ethers.ZeroAddress);
   });
 
   it("does not allow claims before season start", async function () {
