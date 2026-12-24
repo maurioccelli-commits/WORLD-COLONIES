@@ -79,5 +79,5 @@
 - Se añadieron pruebas unitarias para la clasificación y el resumen de estados.
 - **Limitación contractual detectada:** `SeasonalLandNFT` y `CombatAvatarNFT` solo permiten acuñación por sus contratos de venta y bloquean transferencias; no hay PlayerRegistry. Por tanto, la concesión administrativa de parcelas/avatares a wallets registradas aún no puede ejecutarse de forma segura. El panel lo explica y no ofrece acciones ficticias.
 - La corrección de resultados y el pago manual de premios siguen bloqueados hasta diseñar e implementar un flujo on-chain auditable, con autorización multifirma, verificación del ranking final e idempotencia anti-duplicados.
-- La comprobación de acceso actual usa `SeasonManager.owner()`. No sustituye el esquema 2-de-3 solicitado: si el owner desplegado es una Safe/multisig, la autorización de interfaz deberá integrarse con esa wallet antes de habilitar acciones administrativas.
+- La vista administrativa admite al propietario directo de `SeasonManager` o, si ese owner es un contrato compatible con la interfaz Safe, a cualquiera de sus tres firmantes cuando `getThreshold()` confirma 2-de-3. Esto solo autoriza ver el diagnóstico: no habilita acciones ni sustituye la ejecución de transacciones a través de la multisig.
 
