@@ -9,6 +9,7 @@ import "@openzeppelin/contracts/utils/math/Math.sol";
 library CombatMath {
     error ZeroAttackForce();
     error ZeroForceUnits();
+    error ZeroDefenseRequirement();
 
     /// @notice Converts an explicitly assigned combat reserve into force per avatar or parcel.
     /// @dev Token amounts use 18 decimals. One whole token contributes one percentage point;
@@ -22,6 +23,17 @@ library CombatMath {
     {
         if (unitCount == 0) revert ZeroForceUnits();
         return assignedReserve / unitCount;
+    }
+
+    /// @notice Converts a parcel's equal share of the defense reserve into percentage points.
+    /// @dev requiredTokens is the parcel's approved token threshold for 100% defense.
+    function defenseForceFromTokens(uint256 tokensPerParcel, uint256 requiredTokens)
+        internal
+        pure
+        returns (uint256)
+    {
+        if (requiredTokens == 0) revert ZeroDefenseRequirement();
+        return Math.mulDiv(tokensPerParcel, 100 * 1e18, requiredTokens);
     }
 
     /// @notice Calculates loot from the production still available at attack time.
