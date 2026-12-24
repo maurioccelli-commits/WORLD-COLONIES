@@ -2,11 +2,22 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { Interface } = require("ethers");
+const { Interface, keccak256, toUtf8Bytes } = require("ethers");
 const { createSafeBatch, createSafeTransaction, calculateSafeBatchChecksum } = require("./safe-transaction-builder");
 
 const safe = "0x0000000000000000000000000000000000000001";
 const target = "0x0000000000000000000000000000000000000002";
+
+function safeReferenceSerialize(value) {
+  if (Array.isArray(value)) return "[" + value.map(safeReferenceSerialize).join(",") + "]";
+  if (typeof value === "object" && value !== null) {
+    const keys = Object.keys(value).sort();
+    let out = "{" + JSON.stringify(keys, (_key, item) => item === undefined ? null : item);
+    for (const key of keys) out += safeReferenceSerialize(value[key]) + ",";
+    return out + "}";
+  }
+  return JSON.stringify(value, (_key, item) => item === undefined ? null : item);
+}
 
 test("creates an importable Safe Transaction Builder batch with readable ABI calls and valid checksum", () => {
   const iface = new Interface(["function setPrizeSchedule(uint256 seasonId,uint16[] sharesBps)"]);
@@ -31,6 +42,11 @@ test("creates an importable Safe Transaction Builder batch with readable ABI cal
   const withoutChecksum = { ...batch, meta: { ...batch.meta } };
   delete withoutChecksum.meta.checksum;
   assert.equal(batch.meta.checksum, calculateSafeBatchChecksum(withoutChecksum));
+  const referenceHash = keccak256(toUtf8Bytes(safeReferenceSerialize({
+    ...withoutChecksum,
+    meta: { ...withoutChecksum.meta, name: null }
+  })));
+  assert.equal(batch.meta.checksum, referenceHash, "checksum must match Safe Transaction Builder serialization");
   assert.match(batch.meta.checksum, /^0x[0-9a-f]{64}$/);
 
   const tampered = { ...withoutChecksum, transactions: [{ ...tx, value: "1" }] };
