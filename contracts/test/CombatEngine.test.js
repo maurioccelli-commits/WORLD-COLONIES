@@ -261,4 +261,45 @@ describe("CombatEngine deterministic avatar combat", function () {
     expect(await token.defenseReserveOf(attacker.address)).to.equal(0);
   });
 
+  it("starts parcels at level 1 and only defensive specialization raises the cap to 110%", async function () {
+    const { attacker, defender, token, production, progression, start } = await fixture();
+    await moveTo(start + 3600);
+    expect(await progression.levelOf(1)).to.equal(1);
+    expect(await progression.defenseCapOf(1)).to.equal(ethers.parseUnits("100", 18));
+    await production.connect(attacker).claimProduction([1, 3]);
+    const supplyBefore = await token.totalSupply();
+    await progression.connect(attacker).upgradeLand(1, 2); // Defensive
+    await progression.connect(attacker).upgradeLand(3, 1); // Mining
+    expect(await progression.levelOf(1)).to.equal(2);
+    expect(await progression.levelOf(3)).to.equal(2);
+    expect(await progression.defenseCapOf(1)).to.equal(ethers.parseUnits("110", 18));
+    expect(await progression.defenseCapOf(3)).to.equal(ethers.parseUnits("100", 18));
+    expect(await token.totalSupply()).to.equal(supplyBefore - ethers.parseUnits("20", 18));
+    await expect(progression.connect(defender).upgradeLand(1, 2))
+      .to.be.revertedWithCustomError(progression, "NotLandOwner");
+    await expect(progression.connect(attacker).upgradeLand(1, 1))
+      .to.be.revertedWithCustomError(progression, "SpecializationLocked");
+  });
+
+  it("caps defensive force at 110% only on a defensively specialized parcel", async function () {
+    const { attacker, defender, token, production, progression, combat, start } = await fixture();
+    await moveTo(start + 12 * 3600);
+    await production.connect(attacker).claimProduction([1]);
+    await production.connect(defender).claimProduction([4, 6, 8, 10, 12, 14]);
+    const transferAmount = ethers.parseUnits("60", 18);
+    await token.connect(attacker).transfer(defender.address, transferAmount);
+    await progression.connect(defender).upgradeLand(2, 2);
+    await combat.connect(defender).setDefenseReserve(ethers.parseUnits("770", 18));
+    await combat.connect(attacker).assignAttack(ethers.parseUnits("60", 18));
+
+    const defensiveAttack = await combat.connect(attacker).attack(2);
+    await expect(defensiveAttack).to.emit(combat, "AttackResolved")
+      .withArgs(1, attacker.address, defender.address, 2, ethers.parseUnits("120", 18),
+        ethers.parseUnits("60", 18), ethers.parseUnits("110", 18), 0);
+    const basicAttack = await combat.connect(attacker).attack(4);
+    await expect(basicAttack).to.emit(combat, "AttackResolved")
+      .withArgs(2, attacker.address, defender.address, 4, ethers.parseUnits("120", 18),
+        ethers.parseUnits("60", 18), ethers.parseUnits("100", 18), 0);
+  });
+
 });
