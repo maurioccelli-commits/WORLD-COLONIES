@@ -1,13 +1,13 @@
-async function refreshCombat(){
+async function refreshCombat(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat,currentToken=token,currentAvatarNFT=avatarNFT,currentManager=manager;
  if(!currentCombat){
   const balance=currentToken&&requestedWallet?await currentToken.balanceOf(requestedWallet):0n;
-  if(sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
+  if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
   if($("attackBtn"))$("attackBtn").disabled=true;
   setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(balance,tokenDecimals));setText("attackReserved","—");setText("defenseReserved","—");setText("defenseLands",String(ownedIds.length));setDisabled("assignAttackBtn",true);setDisabled("setDefenseBtn",true);return
  }
  const [used,reserves,avatarCount,phase]=await Promise.all([currentCombat.attacksUsedInWindow(requestedWallet),currentCombat.combatReservesOf(requestedWallet),currentAvatarNFT?currentAvatarNFT.avatarCountOf(requestedWallet):0n,currentManager.seasonState(seasonId)]);
- if(sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
+ if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
  setText("attacksUsed",Number(used)+" / 5");setText("attacksLeft",String(Math.max(0,5-Number(used))));
  setText("attackPower",fmt(reserves.freeBalance,tokenDecimals));setText("attackReserved",fmt(reserves.activeAttack,tokenDecimals));setText("defenseReserved",fmt(reserves.defense,tokenDecimals));setText("defenseLands",String(ownedIds.length));
  const active=Number(phase)===2;setDisabled("assignAttackBtn",!active||avatarCount===0n||BigInt(reserves.activeAttack)>0n);setDisabled("setDefenseBtn",!active||ownedIds.length===0);
