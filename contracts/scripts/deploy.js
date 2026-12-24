@@ -179,7 +179,8 @@ async function main() {
     await manager.getAddress(),
     (await manager.seasons(seasonId)).token,
     seasonId,
-    deployer.address
+    deployer.address,
+    zero
   ]);
   await (await manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)).wait();
 
