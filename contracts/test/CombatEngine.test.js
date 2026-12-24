@@ -225,6 +225,21 @@ describe("CombatEngine deterministic avatar combat", function () {
     await combat.connect(attacker).attack(2);
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
   });
+  it("changes rounds exactly at 22:00, 04:00, 10:00 and 16:00 Argentina time", async function () {
+    const { combat } = await fixture();
+    const latest = await ethers.provider.getBlock("latest");
+    const sixHours = 6 * 60 * 60;
+    const argentinaOffset = 5 * 60 * 60;
+    const currentWindow = await combat.currentAttackWindow(ethers.ZeroAddress);
+    const nextBoundary = (Number(currentWindow) + 1) * sixHours - argentinaOffset;
+
+    await moveTo(nextBoundary - 1);
+    expect(await combat.currentAttackWindow(ethers.ZeroAddress)).to.equal(currentWindow);
+    await moveTo(nextBoundary);
+    expect(await combat.currentAttackWindow(ethers.ZeroAddress)).to.equal(currentWindow + 1n);
+    expect(latest.timestamp).to.be.lessThan(nextBoundary);
+  });
+
   it("locks attack reserves for six hours and releases them automatically", async function () {
     const { attacker, token, production, combat, start } = await fixture();
     await moveTo(start + 3600);
