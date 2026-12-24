@@ -211,43 +211,50 @@ async function buyLand(landId){
  if(!Number.isInteger(Number(landId))||Number(landId)<1||Number(landId)>globeState.maxLands){log("Seleccioná una parcela válida del globo.");notice("targetNotice","Seleccioná una parcela válida antes de comprar.");return}
  if(!sale||!wld||!wallet){log("Compra detenida: billetera o contratos no disponibles.");notice("targetNotice","Conectá la billetera para comprar.");return}
  landPurchaseInFlight=true;
+ const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentSale=sale,currentWld=wld;
+ const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  const buyButton=$("targetBuyBtn"),revokeButton=$("revokeApprovalBtn");
  if(buyButton)buyButton.disabled=true;if(revokeButton)revokeButton.disabled=true;
  let action="Compra",confirmed=false;
  try{
-  const price=await sale.landPrice();
-  let allowance=await wld.allowance(wallet,addr("landSale"));
+  const price=await currentSale.landPrice();
+  if(!isCurrent())return;
+  const allowance=await currentWld.allowance(requestedWallet,addr("landSale"));
+  if(!isCurrent())return;
   if(allowance<price){
    action="Aprobación";
    log("Aprobando exactamente el precio de una parcela. Esto todavía no compra ni transfiere WLD…");
-   const approvalTx=await wld.approve(addr("landSale"),price);
+   const approvalTx=await currentWld.approve(addr("landSale"),price);
    log("Aprobación enviada · "+approvalTx.hash);
    const approvalReceipt=await approvalTx.wait();
    if(Number(approvalReceipt.status)!==1)throw Object.assign(new Error("Aprobación revertida"),{receipt:approvalReceipt});
+   if(!isCurrent())return;
    log("Aprobación confirmada. Ahora se enviará la compra como una transacción separada.");
   }
+  if(!isCurrent())return;
   action="Compra";
   log("Comprando la parcela #"+landId+"…");
-  const tx=await sale.buyLand(Number(landId));
+  const tx=await currentSale.buyLand(Number(landId));
   log("Compra enviada · "+tx.hash);
   const receipt=await tx.wait();
   if(Number(receipt.status)!==1)throw Object.assign(new Error("Compra revertida"),{receipt});
   confirmed=true;
   log("Compra confirmada. NFT soulbound acuñado · "+tx.hash);
  }catch(e){
-  log(txErrorMessage(e,action));
+  if(isCurrent())log(txErrorMessage(e,action));
  }finally{
   // El bloqueo solo cubre la firma y confirmación on-chain, nunca el refresco de pantalla.
   landPurchaseInFlight=false;
   if(buyButton)buyButton.disabled=false;
   if(revokeButton)revokeButton.disabled=false;
-  updateTargetBuyButton();
+  if(isCurrent())updateTargetBuyButton();
  }
- if(confirmed){
-  notice("targetNotice","Compra confirmada. Actualizando tus parcelas…","good");
-  await refreshAll().catch(e=>log("La compra quedó confirmada; falló la actualización visual: "+(e.shortMessage||e.message||String(e))));
-  await refreshLandApproval().catch(e=>log("No se pudo actualizar la autorización: "+(e.shortMessage||e.message||String(e))));
-  updateTargetBuyButton();
+ if(isCurrent()&&(confirmed||refreshAllPending)){
+  refreshAllPending=false;
+  if(confirmed)notice("targetNotice","Compra confirmada. Actualizando tus parcelas…","good");
+  await refreshAll().catch(e=>log("No se pudo actualizar la pantalla después de la compra: "+(e.shortMessage||e.message||String(e))));
+  if(confirmed)await refreshLandApproval().catch(e=>log("No se pudo actualizar la autorización: "+(e.shortMessage||e.message||String(e))));
+  if(isCurrent())updateTargetBuyButton();
  }
 }
 
