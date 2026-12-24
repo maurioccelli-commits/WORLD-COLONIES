@@ -105,6 +105,22 @@ describe("CombatEngine deterministic avatar combat", function () {
     expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseUnits("60", 18) + rate - expectedLoot);
   });
 
+
+  it("continues to allow attacks during total war while player claims are paused", async function () {
+    const { attacker, defender, manager, production, combat, start, rate } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
+    await combat.connect(attacker).assignAttack(rate);
+
+    const [, phaseTwoEnd] = await manager.phaseBoundaries(1);
+    await moveTo(Number(phaseTwoEnd) + 1);
+    expect(await manager.currentSeasonPhase(1)).to.equal(3);
+
+    await expect(combat.connect(attacker).attack(2))
+      .to.emit(combat, "AttackResolved")
+      .withArgs(1, attacker.address, defender.address, 2, rate * 48n, rate, 0, rate * 24n);
+  });
+
   it("allows a player with an avatar but no parcels to attack", async function () {
     const { attacker, defender, outsider, token, production, combat, start, rate } = await fixture();
     await moveTo(start + 3600);
