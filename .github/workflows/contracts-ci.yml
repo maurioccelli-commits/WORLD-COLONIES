@@ -73,6 +73,11 @@ jobs:
           npm update cookie
           npm ls cookie --all
           npm audit || true
+      - name: Test patched solc override
+        run: |
+          npm update solc
+          npm ls solc tmp --all
+          npm audit || true
       - name: Compile contracts
         run: npm run compile
       - name: Run unit tests
