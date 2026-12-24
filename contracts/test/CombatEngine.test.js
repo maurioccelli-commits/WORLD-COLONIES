@@ -278,8 +278,8 @@ describe("CombatEngine deterministic avatar combat", function () {
     const expectedLevel2Defense = share / 2n;
     await expect(combat.connect(attacker).attack(2))
       .to.emit(combat, "AttackResolved")
-      .withArgs(1, attacker.address, defender.address, 2, ethers.parseUnits("20", 18),
-        ethers.parseUnits("10", 18), expectedLevel2Defense, (ethers.parseUnits("20", 18) * (ethers.parseUnits("10", 18) - expectedLevel2Defense)) / (ethers.parseUnits("10", 18) * 2n));
+      .withArgs(1, attacker.address, defender.address, 2, ethers.parseUnits("30", 18),
+        ethers.parseUnits("10", 18), expectedLevel2Defense, (ethers.parseUnits("30", 18) * (ethers.parseUnits("10", 18) - expectedLevel2Defense)) / (ethers.parseUnits("10", 18) * 2n));
   });
 
   it("starts parcels at level 1 and only defensive specialization raises the cap to 110%", async function () {
