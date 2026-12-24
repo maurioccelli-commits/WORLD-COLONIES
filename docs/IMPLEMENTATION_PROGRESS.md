@@ -240,3 +240,11 @@
 - El análisis automático del paquete de contratos sigue informando 10 vulnerabilidades de gravedad baja en la cadena antigua de compatibilidad Ethers v5 que llega a través de Hardhat 2. No se forzó Hardhat 3 porque implica un cambio mayor que debe migrarse y probarse por separado. Se deja como pendiente explícito, no como riesgo resuelto.
 - Se observaron avisos de paquetes obsoletos y APIs Node antiguas en dependencias transitivas; no se eliminaron a ciegas. La siguiente etapa debe determinar si cada paquete sigue siendo requerido, y migrar o retirar el componente padre antes de quitarlo.
 - La CI aprobada es una validación automatizada, no una auditoría independiente ni garantía absoluta de seguridad. Sin despliegues, fusiones ni transacciones.
+
+
+## Endurecimiento del control de dependencias en CI — 24-12-2026
+
+- La revisión del último run del PR #6 confirmó que el código compila y que los dos trabajos de CI terminaron correctamente en el commit `e27fd4bfb248009740ca4b34be158ed2fe15d704`: 48 archivos Solidity compilados, 112 pruebas de contratos aprobadas y ranking-stress completado.
+- Se detectó una debilidad en el propio control: `npm audit || true` ocultaba cualquier resultado de seguridad, incluso alertas graves. Se corrigió para que CI permita las alertas bajas conocidas, pero falle ante vulnerabilidades de gravedad alta o crítica. Se aplicó el mismo criterio a Devnet.
+- La auditoría actual sigue mostrando 10 alertas bajas heredadas de la compatibilidad Ethers v5 incluida por Hardhat 2. No se fuerza Hardhat 3: es una migración mayor y debe probarse por separado antes de sustituir la herramienta actual.
+- La CI verde no equivale a una auditoría independiente. No se fusionó, desplegó ni ejecutó ninguna transacción en redes.
