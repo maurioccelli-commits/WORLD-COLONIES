@@ -22,7 +22,7 @@
   - `globe.js`: globo, selección de parcelas y ciclo de vida de la interfaz.
   - `refresh-coordinator.js`: coordinación de lecturas y recuperación.
 - `web/index.html` conserva la estructura visual y carga los módulos en un orden explícito.
-- Se añadió validación automática del orden, existencia, sintaxis y ámbito global compartido de los scripts.
+- Se añadió validación automática del orden, existencia, sintaxis y ámbito global compartido de los scripts. También se comprueba que cada botón visible tenga una función asociada, que no haya IDs HTML duplicados y que exista el indicador de actualización.
 
 ### Actualizaciones y reconexión
 - Consultas equivalentes simultáneas se agrupan para no duplicar llamadas.
