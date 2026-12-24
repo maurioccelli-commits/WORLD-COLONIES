@@ -208,3 +208,34 @@ async function buySelectedLand(){
  if(!saleAvailable){notice("targetNotice","La venta no está disponible en este momento.");return;}
  await buyLand(id);
 }
+
+function upgradeCostFor(level,specialization){
+ const base=(10n<<BigInt(level-1))*10n**BigInt(tokenDecimals);
+ return specialization===0?base:base*125n/100n;
+}
+
+async function upgradeSelectedLand(){
+ const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentProgression=progression,currentToken=token;
+ const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ try{
+  if(!currentProgression||!globeState.selected)throw Error("La progresión de parcelas no está configurada.");
+  const id=Number(globeState.selected);
+  const level=Number(await currentProgression.levelOf(id));
+  if(!isCurrent())return;
+  if(level>=5)throw Error("La parcela ya alcanzó el nivel máximo.");
+  const specialization=level===1?Number($("landSpecialization").value):Number(await currentProgression.specializationOf(id));
+  if(!isCurrent())return;
+  if(![0,1,2].includes(specialization))throw Error("La especialización seleccionada no es válida.");
+  const cost=upgradeCostFor(level,specialization);
+  if(await currentToken.freeBalanceOf(requestedWallet)<cost)throw Error("No tenés suficientes CLY libres para mejorar esta parcela.");
+  if(!isCurrent())return;
+  const tx=await currentProgression.upgradeLand(id,specialization);
+  log("Mejora de parcela enviada · "+tx.hash);
+  const receipt=await tx.wait();
+  if(Number(receipt.status)!==1)throw Object.assign(new Error("La mejora fue revertida"),{receipt});
+  if(!isCurrent())return;
+  log("Parcela #"+id+" mejorada al nivel "+(level+1)+".");
+  await refreshAll();
+  if(isCurrent())await selectGlobeLand(id);
+ }catch(e){if(isCurrent())log("Mejora de parcela: "+(e.shortMessage||e.message||String(e)));}
+}
