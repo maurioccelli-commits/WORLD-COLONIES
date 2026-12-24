@@ -1,0 +1,18 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const health=require("./admin-health.js");
+test("health status distinguishes successful, degraded, failed and missing modules",()=>{
+ assert.equal(health.classify({ok:true}),health.STATUS.OK);
+ assert.equal(health.classify({ok:true,degraded:true}),health.STATUS.DEGRADED);
+ assert.equal(health.classify({ok:false}),health.STATUS.FAIL);
+ assert.equal(health.classify({configured:false}),health.STATUS.UNCONFIGURED);
+ assert.equal(health.classify({}),health.STATUS.UNCHECKED);
+});
+test("overall status prioritizes failures and does not call missing modules healthy",()=>{
+ assert.equal(health.summarize({a:{status:"OK"},b:{status:"FALLO"}}),health.STATUS.FAIL);
+ assert.equal(health.summarize({a:{status:"OK"},b:{status:"DEGRADADO"}}),health.STATUS.DEGRADED);
+ assert.equal(health.summarize({a:{status:"OK"},b:{status:"OK"}}),health.STATUS.OK);
+ assert.equal(health.summarize({a:{status:"SIN CONFIGURAR"}}),health.STATUS.UNCONFIGURED);
+ assert.equal(health.summarize({a:{status:"SIN COMPROBAR"}}),health.STATUS.UNCHECKED);
+});
