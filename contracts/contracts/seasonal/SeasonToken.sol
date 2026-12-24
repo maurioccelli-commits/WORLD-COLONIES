@@ -25,6 +25,8 @@ contract SeasonToken is ERC20 {
     uint256 public immutable seasonId;
     address public immutable seasonManager;
     address public rankingEngine;
+    // Exactly one module may ever mint season tokens: the configured production engine.
+    address public productionEngine;
 
     mapping(address => bool) public minters;
     mapping(address => bool) public combatControllers;
@@ -59,6 +61,7 @@ contract SeasonToken is ERC20 {
     error AttackReserveStillActive();
     error InvalidAttackExpiry();
     error ProductionAlreadyFinalized();
+    error ProductionEngineAlreadyConfigured();
     error SeasonClosing();
 
     event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
@@ -90,6 +93,14 @@ contract SeasonToken is ERC20 {
         onlySeasonManager
     {
         if (module == address(0)) revert ZeroAddress();
+        if (canMint) {
+            if (productionEngine != address(0) && productionEngine != module) {
+                revert ProductionEngineAlreadyConfigured();
+            }
+            productionEngine = module;
+        } else if (productionEngine == module) {
+            productionEngine = address(0);
+        }
         minters[module] = canMint;
         combatControllers[module] = canMoveEligible;
         emit ModuleConfigured(module, canMint, canMoveEligible);
@@ -104,7 +115,7 @@ contract SeasonToken is ERC20 {
 
     /// @notice Mints tokens during the active season.
     function mintEligible(address account, uint256 amount) external {
-        if (!minters[msg.sender]) revert OnlyMinter();
+        if (!minters[msg.sender] || msg.sender != productionEngine) revert OnlyMinter();
         if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
         _mintEligible(account, amount);
     }
@@ -112,7 +123,7 @@ contract SeasonToken is ERC20 {
     /// @notice Settles production accrued before season end, even if claimed after end.
     /// @dev Only the authorized production module can call this. The module must cap accrual at endTime.
     function mintEligibleForProduction(address account, uint256 amount) external {
-        if (!minters[msg.sender]) revert OnlyMinter();
+        if (!minters[msg.sender] || msg.sender != productionEngine) revert OnlyMinter();
         if (productionFinalized) revert ProductionAlreadyFinalized();
         (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
         if (block.timestamp < startTime) revert SeasonNotStarted();
@@ -121,7 +132,7 @@ contract SeasonToken is ERC20 {
 
     /// @notice Permanently closes production minting after every parcel has been settled.
     function markProductionFinalized() external {
-        if (!minters[msg.sender]) revert OnlyMinter();
+        if (!minters[msg.sender] || msg.sender != productionEngine) revert OnlyMinter();
         if (productionFinalized) revert ProductionAlreadyFinalized();
         productionFinalized = true;
     }
