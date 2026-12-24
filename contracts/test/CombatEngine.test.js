@@ -232,6 +232,10 @@ describe("CombatEngine deterministic avatar combat", function () {
     await combat.connect(attacker).assignAttack(amount);
     expect(await token.activeAttackReserveOf(attacker.address)).to.equal(amount);
     expect(await token.freeBalanceOf(attacker.address)).to.equal(0);
+    await expect(combat.connect(attacker).assignAttack(1))
+      .to.be.revertedWithCustomError(token, "AttackReserveStillActive");
+    await expect(combat.connect(attacker).setDefenseReserve(1))
+      .to.be.revertedWithCustomError(token, "InsufficientFreeBalance");
     const [, , , , recipient] = await ethers.getSigners();
     await expect(token.connect(attacker).transfer(recipient.address, 1))
       .to.be.revertedWithCustomError(token, "LockedTokens");
