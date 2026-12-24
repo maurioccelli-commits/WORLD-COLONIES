@@ -118,11 +118,10 @@ La escala base y la distribución por avatares/parcelas quedan aprobadas. La imp
 
 ### Límite de ataques acordado
 
-- **5 ataques por jugador cada período de 6 horas**, equivalentes a un máximo de 20 intentos por día.
-- Los intentos fallidos también consumen un ataque.
-- Los ataques no utilizados no se acumulan para el siguiente período.
-- El contador es por jugador, no por parcela.
-- Los períodos se determinan usando tiempo de bloque, no el reloj del dispositivo. Falta fijar si las ventanas de seis horas serán globales (por ejemplo, alineadas a UTC) o móviles desde el primer ataque del jugador.
+- La cantidad de ataques disponibles por ronda corresponde a la cantidad de avatares habilitados del jugador; no existe un límite fijo general de cinco ataques.
+- Cada avatar puede atacar una parcela objetivo como máximo una vez dentro de la ronda fija.
+- Las rondas son 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3); no es un cooldown móvil.
+- Un intento válido consume la disponibilidad de ataque de ese avatar aunque no supere la defensa y el botín sea cero.
 - No se permite atacar parcelas propias.
 
 ### Parámetros de combate aún pendientes
@@ -264,7 +263,7 @@ El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/rese
 6. Ataques para robar tokens acumulados de parcelas rivales.
 7. La fuerza ofensiva se calcula automáticamente a partir del saldo total de tokens, incluidos los comprados.
 8. La defensa se calcula automáticamente a partir del saldo total de tokens del defensor, incluidos los comprados, y se reparte equitativamente entre sus parcelas.
-9. Cinco ataques por jugador cada seis horas; fallos también consumen intento; no hay acumulación.
+9. Los ataques disponibles por ronda corresponden a los avatares habilitados; cada avatar puede atacar cada parcela objetivo una vez por ronda fija.
 10. Ranking mediante instantánea en el segundo exacto de finalización.
 11. Solo cuentan tokens ganados jugando y conservados en la wallet al snapshot; comprar en Uniswap no cuenta y vender tokens ganados reduce el saldo elegible.
 12. Los premios se reparten según el ranking final.
@@ -276,7 +275,7 @@ El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/rese
 - Valor definitivo de la tasa de producción por parcela/hora y suministro total esperado por temporada.
 - Cantidad inicial, suministro máximo y política de emisión del token de cada temporada.
 - Reglas de liquidez inicial y distribución de tokens al pool.
-- Fórmulas completas de ataque, defensa y probabilidad de éxito (el Anexo A propone una primera fórmula para simulación, todavía no aprobada).
+- Reglas de distribución defensiva específicas para parcelas de niveles 2–5; la fórmula documentada en la actualización vigente se limita al nivel 1.
 - Verificación de la política de procedencia ya definida: consumo elegible primero en transferencias/salidas ordinarias y transferencia de elegibilidad únicamente en robos exitosos autorizados.
 - Política de recuperación ante pérdida o compromiso de wallet propietaria de parcelas soulbound.
 - Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad. La intransferibilidad evita consolidar parcelas entre wallets después de comprarlas, pero no elimina por sí sola el uso de múltiples wallets controladas por una misma persona.
@@ -314,10 +313,11 @@ La tasa numérica, el límite de acumulación y la economía total de emisión s
 
 La implementación vigente es síncrona y determinista; no requiere aleatoriedad externa. Los párrafos históricos sobre espera de callbacks, timeout, bloqueo asíncrono y porcentaje fijo no describen la versión actual.
 
-- Cada wallet dispone de cinco ataques por ventana UTC de seis horas; los intentos fallidos también consumen uno.
-- Cada atacante puede atacar el mismo objetivo una sola vez por ventana.
+- La reserva ofensiva activa se divide equitativamente entre todos los avatares del jugador: fuerza por avatar = reserva ofensiva / cantidad de avatares.
+- Para parcelas de nivel 1 solamente, la reserva defensiva activa se divide equitativamente entre todas las parcelas de nivel 1: fuerza por parcela = reserva defensiva / cantidad de parcelas de nivel 1. No extrapolar esta fórmula a niveles 2–5.
+- La cantidad de ataques disponibles por ronda corresponde a los avatares habilitados; cada avatar puede atacar el mismo objetivo una sola vez por ronda fija.
+- Las rondas son 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3).
 - El atacante necesita un avatar soulbound, pero no necesita parcelas.
-- La fuerza ofensiva usa el saldo total dividido por avatares; la defensa usa el saldo total del defensor dividido por parcelas.
 - La fuerza se calcula antes de liquidar la producción pendiente.
 - La fórmula aprobada determina el botín de forma determinista.
 - El movimiento de botín y elegibilidad se liquida atómicamente, sin crear tokens adicionales.
