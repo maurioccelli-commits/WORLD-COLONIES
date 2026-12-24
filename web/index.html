@@ -1243,7 +1243,9 @@ async function selectGlobeLand(id){
   const mine=owner.toLowerCase()===wallet.toLowerCase();
   const [pending,defenseReserve,ownerParcelCount,defenseCap]=await Promise.all([production?production.pendingProduction(id):[0n,0n],token.activeDefenseReserveOf(owner),land.landCountOf(owner),progression?progression.defenseCapOf(id):ethers.parseUnits("100",18)]);
   const accumulated=pending[1]??pending.amount??0n;
-  const rawDefense=ownerParcelCount>0n?defenseReserve/ownerParcelCount:0n;
+  const defenseTokensPerParcel=ownerParcelCount>0n?defenseReserve/ownerParcelCount:0n;
+  const defenseRequirement=progression?await progression.defenseTokensFor100PercentOf(id):ethers.parseUnits("100",18);
+  const rawDefense=defenseRequirement>0n?defenseTokensPerParcel*100n*10n**18n/defenseRequirement:0n;
   const defenseAvailable=rawDefense>defenseCap?defenseCap:rawDefense;
   const parcelLevel=progression?Number(await progression.levelOf(id)):1;
   const parcelSpecialization=progression?Number(await progression.specializationOf(id)):0;
