@@ -29,7 +29,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const roundOffset = 5 * 60 * 60;
-    const start = Math.ceil((now + 100 - roundOffset) / (6 * 60 * 60)) * (6 * 60 * 60) + roundOffset + 100;
+    const start = Math.ceil((now + 100 + roundOffset) / (6 * 60 * 60)) * (6 * 60 * 60) - roundOffset + 100;
     await manager.createSeason("Season 1", "S1", start);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
