@@ -48,6 +48,9 @@ interface ICombatSeasonToken {
 /// @notice Deterministic synchronous combat using avatar-normalized attack force and parcel-normalized defense.
 contract CombatEngine is ReentrancyGuard {
     uint256 public constant ATTACK_WINDOW = 6 hours;
+    // Argentina UTC-3: global rounds begin at 22:00, 04:00, 10:00 and 16:00 local time.
+    // This is equivalent to UTC boundaries at 01:00, 07:00, 13:00 and 19:00.
+    uint256 public constant ROUND_ALIGNMENT_OFFSET = 5 hours;
 
     struct Attack {
         address attacker;
@@ -209,7 +212,7 @@ contract CombatEngine is ReentrancyGuard {
     }
 
     function _consumeAttempt(address attacker, uint256 landId) internal {
-        uint256 window = block.timestamp / ATTACK_WINDOW;
+        uint256 window = (block.timestamp + ROUND_ALIGNMENT_OFFSET) / ATTACK_WINDOW;
         if (lastAttackWindowPlusOne[attacker][landId] == window + 1) {
             revert TargetAlreadyAttackedThisWindow();
         }
