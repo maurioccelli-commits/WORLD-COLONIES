@@ -172,12 +172,13 @@ function txErrorMessage(e,action){
  if(receipt&&Number(receipt.status)===0)return action+" revertida por el contrato. No se ejecutó la operación; la red sí cobró gas. Tx: "+(receipt.hash||e?.transactionHash||"consultá el explorador.");
  return e?.shortMessage||e?.info?.error?.message||e?.error?.message||e?.message||action+" no completada.";
 }
-async function refreshLandApproval(){
+async function refreshLandApproval(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentWld=wld,currentSale=sale;
- if(!requestedWallet||!currentWld||!currentSale)return;
+ if(!requestedWallet||!currentWld||!currentSale||signal?.aborted)return;
  const allowance=await currentWld.allowance(requestedWallet,addr("landSale"));
+ if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
  const price=await currentSale.landPrice();
- if(sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
+ if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
  const panel=$("approvalPanel"),status=$("approvalStatus"),button=$("revokeApprovalBtn");
  if(!panel||!status||!button)return;
  panel.style.display=allowance>0n?"block":"none";
