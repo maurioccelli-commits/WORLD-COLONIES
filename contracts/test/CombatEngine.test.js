@@ -181,8 +181,8 @@ describe("CombatEngine deterministic avatar combat", function () {
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
   });
 
-  it("limits each attacker to one attempt per target and five attempts per six-hour window", async function () {
-    const { attacker, production, combat, start } = await fixture();
+  it("grants one attack per avatar per fixed six-hour round and one attack per target", async function () {
+    const { attacker, avatarMinter, production, combat, start } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
@@ -190,13 +190,31 @@ describe("CombatEngine deterministic avatar combat", function () {
     await combat.connect(attacker).attack(2);
     await expect(combat.connect(attacker).attack(2))
       .to.be.revertedWithCustomError(combat, "TargetAlreadyAttackedThisWindow");
-
-    for (const landId of [4, 6, 8, 10]) {
-      await combat.connect(attacker).attack(landId);
-    }
-    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(5);
-    await expect(combat.connect(attacker).attack(12))
+    await expect(combat.connect(attacker).attack(4))
       .to.be.revertedWithCustomError(combat, "AttackLimitReached");
+    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
+
+    await avatarMinter.mint(attacker.address, 1);
+    await combat.connect(attacker).attack(4);
+    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(2);
+    await expect(combat.connect(attacker).attack(6))
+      .to.be.revertedWithCustomError(combat, "AttackLimitReached");
+  });
+
+  it("allows different players to attack the same parcel in the same round", async function () {
+    const { attacker, outsider, production, token, combat, start, rate } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
+    await token.connect(attacker).transfer(outsider.address, ethers.parseUnits("10", 18));
+    await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
+    await combat.connect(outsider).assignAttack(ethers.parseUnits("10", 18));
+
+    await combat.connect(attacker).attack(2);
+    await moveTo(start + 7200);
+    await expect(combat.connect(outsider).attack(2))
+      .to.emit(combat, "AttackResolved")
+      .withArgs(2, outsider.address, (await (await ethers.getContractAt("SeasonalLandNFT", await combat.landNFT())).ownerOf(2)), 2,
+        rate, ethers.parseUnits("10", 18), 0, rate / 2n);
   });
 
   it("does not allow attacking one's own parcel", async function () {
