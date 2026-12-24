@@ -8,8 +8,8 @@
   if(result.ok===false)return STATUS.FAIL;
   return STATUS.UNCHECKED;
  }
- function summarize(records){
-  const values=Object.values(records||{}).map(x=>x.status);
+ function summarize(records,requiredKeys){
+  const values=Array.isArray(requiredKeys)?requiredKeys.map(key=>records&&records[key]?records[key].status:STATUS.UNCHECKED):Object.values(records||{}).map(x=>x.status);
   if(!values.length)return STATUS.UNCHECKED;
   if(values.includes(STATUS.FAIL))return STATUS.FAIL;
   if(values.includes(STATUS.DEGRADED))return STATUS.DEGRADED;
