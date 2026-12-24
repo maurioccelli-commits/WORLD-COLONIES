@@ -141,8 +141,10 @@ describe("Registered player administration and atomic asset grants", function ()
     expect(await controller.progressionForSeason(2)).to.equal(await progression2.getAddress());
     await expect(controller.connect(owner).setSeasonProgression(2, await progression2.getAddress()))
       .to.be.revertedWithCustomError(controller, "ProgressionAlreadyConfigured");
-    await expect(controller.connect(owner).grantLand(2, (await ethers.getSigners())[1].address, 5, 2, 1))
-      .to.be.revertedWithCustomError(controller, "InvalidProgression");
+    const player = (await ethers.getSigners())[1];
+    await controller.connect(owner).grantLand(2, player.address, 5, 2, 1);
+    expect(await land.ownerOf(5)).to.equal(player.address);
+    expect(await progression2.levelOf(5)).to.equal(2);
   });
 
 });
