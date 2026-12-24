@@ -74,7 +74,7 @@ describe("PrizeVault", function () {
   });
 
   it("allows the owner to manually deliver only an already allocated prize once", async function () {
-    const { owner, playerA, playerB, manager, wld, vault, production, start } = await fixture();
+    const { owner, playerA, playerB, outsider, manager, wld, vault, production, start } = await fixture();
     await moveTo(start + 3600);
     await production.connect(playerA).claimProduction([1]);
     await production.connect(playerB).claimProduction([2, 3]);
@@ -94,7 +94,7 @@ describe("PrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
     await expect(vault.connect(owner).claimPrizeFor(1, playerA.address))
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
-    await expect(vault.connect(owner).claimPrizeFor(1, playerB.address))
+    await expect(vault.connect(owner).claimPrizeFor(1, outsider.address))
       .to.be.revertedWithCustomError(vault, "NoPrize");
     await expect(vault.connect(owner).claimPrizeFor(1, ethers.ZeroAddress))
       .to.be.revertedWithCustomError(vault, "ZeroAddress");
