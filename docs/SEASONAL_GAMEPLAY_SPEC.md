@@ -1,5 +1,15 @@
 # Especificación de juego por temporadas — WORLD COLONIES
 
+> **ACLARACIÓN VIGENTE DE COMBATE — 24-12-2026**
+>
+> Esta aclaración prevalece sobre las menciones históricas contradictorias más abajo, incluidas las que indiquen cinco ataques por jugador, división ofensiva entre cinco o distribución defensiva entre todas las parcelas sin distinguir nivel.
+> - Fuerza ofensiva individual: `F_A = T_A / N_A`, donde `T_A` es la reserva ofensiva activa y `N_A` la cantidad de avatares de combate. Cada token equivale a 1 punto porcentual antes de distribuir. No existe divisor fijo de cinco.
+> - Para parcelas de **nivel 1 solamente**, fuerza defensiva individual: `F_D = T_D / N_{P1}`, donde `T_D` es la reserva defensiva activa y `N_{P1}` la cantidad de parcelas de nivel 1 del jugador. Cada token equivale a 1 punto porcentual y el máximo de cada parcela de nivel 1 es 100%.
+> - Ejemplos defensivos de nivel 1: 1 parcela/100 tokens = 100%; 2 parcelas/200 tokens = 100% cada una; 4 parcelas/100 tokens = 25% cada una.
+> - No extrapolar la fórmula defensiva de nivel 1 a parcelas de niveles 2–5. La tabla registrada de protección al 100% por nivel es: común 100/200/300/400/500; minera o defensiva 100/200/400/800/1.600. La especialización defensiva puede habilitar máximo 110%; la minera no.
+> - La cantidad de ataques disponibles por ronda corresponde a los avatares habilitados. Las rondas fijas son 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3); no es un cooldown móvil.
+> - Las reservas ofensiva y defensiva son explícitas, bloqueadas mientras están asignadas y mutuamente excluyentes. Un token no puede contarse en ambas reservas ni en el saldo libre.
+>
 > **ACTUALIZACIÓN VIGENTE — reservas explícitas de combate (23-12-2026)**
 >
 > Esta actualización sustituye cualquier párrafo anterior de este documento que indique que la fuerza se calcula automáticamente con el saldo total de la wallet o que la distribución es automática sin asignación del jugador.
