@@ -1,0 +1,43 @@
+async function loadSeasonOptions(){
+ const count=Number(await manager.seasonCount());
+ if(count===0)throw Error("Todavía no hay temporadas creadas.");
+ const recommended=Number(await manager.nextSeasonForSale());
+ const configured=Number(cfg.seasonId??0);
+ const selected=configured>0&&configured<=count?configured:(recommended||count);
+ const select=$("seasonSelect");
+ select.innerHTML="";
+ for(let id=1;id<=count;id++){
+  const state=Number(await manager.seasonState(id));
+  const label=["Inexistente","Programada","Activa","Finalizada"][state]||"—";
+  const option=document.createElement("option");
+  option.value=String(id);
+  option.textContent="Temporada "+id+" · "+label;
+  select.appendChild(option);
+ }
+ seasonId=selected;
+ select.value=String(selected);
+ select.classList.remove("hidden");
+}
+
+async function loadSeasonModules(){
+ const productionAddress=seasonAddress("productionEngine");
+ const combatAddress=seasonAddress("combatEngine");
+ const progressionAddress=seasonAddress("landProgression");
+ const rankingAddress=seasonAddress("rankingEngine");
+ production=productionAddress!==zero?new ethers.Contract(productionAddress,PRODUCTION_ABI,signer):null;
+ progression=progressionAddress!==zero?new ethers.Contract(progressionAddress,LAND_PROGRESSION_ABI,signer):null;
+ combat=combatAddress!==zero?new ethers.Contract(combatAddress,COMBAT_ABI,signer):null;
+ ranking=rankingAddress!==zero?new ethers.Contract(rankingAddress,RANK_ABI,signer):null;
+}
+
+async function selectSeason(){
+ const selected=Number($("seasonSelect").value);
+ if(!selected||selected===seasonId)return;
+ seasonId=selected;
+ lastAttackBlock=0;attackFeedItems=[];renderAttackFeed();
+ await loadSeasonToken();
+ await initPublicLive(selected);
+ await loadSeasonModules();
+ log("Temporada seleccionada: "+seasonId);
+ await refreshAll();
+}
