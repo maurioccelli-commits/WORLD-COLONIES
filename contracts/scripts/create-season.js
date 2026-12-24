@@ -73,7 +73,11 @@ async function main() {
   const production = await deploy("ProductionEngine", [landAddress, managerAddress, seasonId, productionRate]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
 
-  const progression = await deploy("LandProgression", [landAddress, managerAddress, season.token, seasonId]);
+  const adminControllerAddress = process.env.ADMIN_ASSET_CONTROLLER_ADDRESS;
+  if (!adminControllerAddress || !ethers.isAddress(adminControllerAddress)) throw new Error("ADMIN_ASSET_CONTROLLER_ADDRESS must point to the existing multisig-owned grant controller.");
+  const adminSafeAddress = process.env.ADMIN_MULTISIG_ADDRESS;
+  if (!adminSafeAddress || !ethers.isAddress(adminSafeAddress)) throw new Error("ADMIN_MULTISIG_ADDRESS must be the verified 2-of-3 Safe.");
+  const progression = await deploy("LandProgression", [landAddress, managerAddress, season.token, seasonId, adminSafeAddress, adminControllerAddress]);
   await (await manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)).wait();
 
   const result = {
