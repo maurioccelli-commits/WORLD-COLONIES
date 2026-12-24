@@ -193,3 +193,28 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(token, "SeasonNotActive");
   });
 });
+
+
+  it("creates a distinct ERC-20 token for every season and supports approved variable durations", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const start1 = now + 100;
+    const oneDay = 24 * 60 * 60;
+    const create = manager["createSeason(string,string,uint64,uint64)"];
+    await create("Short Season", "SHORT", start1, oneDay);
+    const first = await manager.seasons(1);
+    expect(first.endTime - first.startTime).to.equal(BigInt(oneDay));
+
+    await create("Long Season", "LONG", first.endTime, 90 * oneDay);
+    const second = await manager.seasons(2);
+    expect(first.token).not.to.equal(second.token);
+    expect(second.endTime - second.startTime).to.equal(BigInt(90 * oneDay));
+    expect(await manager.seasonCount()).to.equal(2);
+
+    await expect(create("Too Short", "BAD", second.endTime, oneDay - 1))
+      .to.be.revertedWithCustomError(manager, "InvalidSeasonDuration");
+    await expect(create("Too Long", "BAD2", second.endTime, 90 * oneDay + 1))
+      .to.be.revertedWithCustomError(manager, "InvalidSeasonDuration");
+  });
