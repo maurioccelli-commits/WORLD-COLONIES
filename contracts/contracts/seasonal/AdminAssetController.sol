@@ -50,7 +50,7 @@ contract AdminAssetController is Ownable {
         landNFT = IGrantLandNFT(landNFT_);
         avatarNFT = IGrantAvatarNFT(avatarNFT_);
         IGrantProgression initial = IGrantProgression(initialProgression);
-        if (initial.seasonId() != initialSeasonId || initial.landNFT() != landNFT_) revert InvalidProgression();
+        if (initial.seasonId() != initialSeasonId || initial.landNFT() != landNFT_ || initial.owner() != initialOwner) revert InvalidProgression();
         progressionForSeason[initialSeasonId] = initialProgression;
         emit SeasonProgressionConfigured(initialSeasonId, initialProgression);
     }
@@ -75,8 +75,15 @@ contract AdminAssetController is Ownable {
         if (specialization > 2) revert InvalidSpecialization();
         address progressionAddress = progressionForSeason[seasonId_];
         if (progressionAddress == address(0)) revert InvalidProgression();
+        IGrantProgression progression = IGrantProgression(progressionAddress);
+        if (
+            progression.owner() != owner() ||
+            progression.adminController() != address(this) ||
+            progression.seasonId() != seasonId_ ||
+            progression.landNFT() != address(landNFT)
+        ) revert InvalidProgression();
         landNFT.adminMintTo(recipient, landId);
-        IGrantProgression(progressionAddress).adminSetParcel(landId, level, IGrantProgression.Specialization(specialization));
+        progression.adminSetParcel(landId, level, IGrantProgression.Specialization(specialization));
         emit LandGranted(msg.sender, recipient, landId, level, specialization);
     }
 
