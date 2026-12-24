@@ -16,4 +16,9 @@ for (let index = 0; index < inlineScripts.length; index += 1) {
   new vm.Script(inlineScripts[index], { filename: "web/index.html:inline-script-" + (index + 1) });
 }
 
-console.log("Validated " + inlineScripts.length + " inline script(s) in web/index.html");
+const coordinatorPath = path.join(__dirname, "modules", "refresh-coordinator.js");
+const coordinatorSource = fs.readFileSync(coordinatorPath, "utf8");
+new vm.Script(coordinatorSource, { filename: "web/modules/refresh-coordinator.js" });
+require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
+
+console.log("Validated " + inlineScripts.length + " inline application script(s) and refresh coordinator module.");
