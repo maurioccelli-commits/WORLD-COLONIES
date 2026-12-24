@@ -124,4 +124,25 @@ describe("Registered player administration and atomic asset grants", function ()
     await expect(progression.connect(player).upgradeLand(77, 1))
       .to.be.revertedWithCustomError(SeasonToken, "InsufficientFreeBalance");
   });
+
+  it("allows the Safe owner to bind exactly one progression for each future season", async function () {
+    const { owner, manager, registry, land, avatar, controller } = await fixture();
+    const first = await manager.seasons(1);
+    await manager.createSeason("Season 2", "S2", Number(first.endTime));
+    const second = await manager.seasons(2);
+    const Progression = await ethers.getContractFactory("LandProgression");
+    const progression2 = await Progression.deploy(
+      await land.getAddress(), await manager.getAddress(), second.token, 2, owner.address,
+      await controller.getAddress()
+    );
+    await expect(controller.connect(owner).setSeasonProgression(2, await progression2.getAddress()))
+      .to.emit(controller, "SeasonProgressionConfigured")
+      .withArgs(2, await progression2.getAddress());
+    expect(await controller.progressionForSeason(2)).to.equal(await progression2.getAddress());
+    await expect(controller.connect(owner).setSeasonProgression(2, await progression2.getAddress()))
+      .to.be.revertedWithCustomError(controller, "ProgressionAlreadyConfigured");
+    await expect(controller.connect(owner).grantLand(2, (await ethers.getSigners())[1].address, 5, 2, 1))
+      .to.be.revertedWithCustomError(controller, "InvalidProgression");
+  });
+
 });
