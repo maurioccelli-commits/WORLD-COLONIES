@@ -78,21 +78,3 @@ async function refreshPublicRanking(signal){
  $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows+'</tbody></table><div class="small muted" style="margin-top:8px">'+(finalized?"Clasificación final · ":"Top 30 actualizado en vivo · ")+"Consulta pública on-chain · "+new Date().toLocaleTimeString("es-AR")+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles. El ranking se actualizará automáticamente.</div>';
  setText("rankingLiveStatus","LIVE · "+new Date().toLocaleTimeString("es-AR"));
 }
-
-async function finalizeSeason(){
- try{
-  if(!vault)throw Error("PrizeVault no configurado.");
-  log("Procesando un lote del cierre y reparto de premios…");
-  const tx=await vault.finalizeSeason(seasonId);await tx.wait();
-  const [rankingDone,vaultDone]=await Promise.all([ranking.finalized(),vault.seasonFinalized(seasonId)]);
-  log(vaultDone?"Ranking y premios finalizados on-chain.":rankingDone?"Ranking cerrado. El reparto de premios continúa por lotes; volvé a procesar para avanzar.":"Cierre del ranking parcial confirmado; volvé a procesar para continuar.");
-  await refreshAll();
- }catch(e){log(e.shortMessage||e.message||"No se pudo avanzar la finalización.");}
-}
-
-async function claimPrize(){
- try{await(await vault.claimPrize(seasonId)).wait();log("Premio WLD reclamado.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo reclamar el premio.");}
-}
-
-
-/* Globe renderer: 18,000 parcels on a six-face spherified cube. */
