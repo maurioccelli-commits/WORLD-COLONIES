@@ -34,6 +34,26 @@ describe("Registered player administration and atomic asset grants", function ()
     return { owner, player, outsider, unregistered, manager, registry, land, avatar, progression, controller };
   }
 
+  async function fundPlayerForParcelUpgrades(context, landId, specialization) {
+    const { owner, player, manager, land, progression, controller } = context;
+    await controller.connect(owner).grantLand(1, player.address, landId, 1, specialization);
+    const season = await manager.seasons(1);
+    const Production = await ethers.getContractFactory("ProductionEngine");
+    const production = await Production.deploy(
+      await land.getAddress(), await manager.getAddress(), 1, ethers.parseEther("100")
+    );
+    await manager.setSeasonModule(1, await production.getAddress(), true, false);
+    await manager.setSeasonModule(1, await progression.getAddress(), false, true);
+
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
+    await ethers.provider.send("evm_mine", []);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 3 * 3600]);
+    await ethers.provider.send("evm_mine", []);
+    await production.connect(player).claimProduction([landId]);
+
+    return await ethers.getContractAt("SeasonToken", season.token);
+  }
+
 
 
   it("continues to grant assets after ownership is transferred to the multisig", async function () {
@@ -204,6 +224,48 @@ describe("Registered player administration and atomic asset grants", function ()
     await controller.connect(owner).grantLand(2, player.address, 5, 2, 1);
     expect(await land.ownerOf(5)).to.equal(player.address);
     expect(await progression2.levelOf(5)).to.equal(2);
+  });
+
+  it("charges the 25% surcharge on every upgrade of mining and defensive parcels", async function () {
+    const expectedCosts = ["12.5", "25", "50", "100"];
+    for (const specialization of [1, 2]) {
+      const context = await fixture();
+      const { player, progression } = context;
+      const landId = 700 + specialization;
+      const token = await fundPlayerForParcelUpgrades(context, landId, specialization);
+      expect(await token.balanceOf(player.address)).to.equal(ethers.parseEther("300"));
+
+      for (let index = 0; index < expectedCosts.length; index++) {
+        const previousLevel = index + 1;
+        const nextLevel = previousLevel + 1;
+        const expectedCost = ethers.parseEther(expectedCosts[index]);
+        await expect(progression.connect(player).upgradeLand(landId, specialization))
+          .to.emit(progression, "LandUpgraded")
+          .withArgs(player.address, landId, previousLevel, nextLevel, specialization, expectedCost);
+      }
+
+      expect(await progression.levelOf(landId)).to.equal(5);
+      expect(await token.balanceOf(player.address)).to.equal(ethers.parseEther("112.5"));
+    }
+  });
+
+  it("charges only the base 10, 20, 40 and 80 CLY costs for common parcels", async function () {
+    const context = await fixture();
+    const { player, progression } = context;
+    const landId = 710;
+    const token = await fundPlayerForParcelUpgrades(context, landId, 0);
+    const expectedCosts = ["10", "20", "40", "80"];
+
+    for (let index = 0; index < expectedCosts.length; index++) {
+      const previousLevel = index + 1;
+      const expectedCost = ethers.parseEther(expectedCosts[index]);
+      await expect(progression.connect(player).upgradeLand(landId, 0))
+        .to.emit(progression, "LandUpgraded")
+        .withArgs(player.address, landId, previousLevel, previousLevel + 1, 0, expectedCost);
+    }
+
+    expect(await progression.levelOf(landId)).to.equal(5);
+    expect(await token.balanceOf(player.address)).to.equal(ethers.parseEther("150"));
   });
 
 });
