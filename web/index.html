@@ -223,7 +223,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
       </section>
       <section class="panel">
         <h3>🛡️ Defensa</h3>
-        <p class="small muted">Asigná una reserva general de defensa. Los tokens se distribuyen equitativamente entre todas tus parcelas.</p>
+        <p class="small muted">Asigná una reserva general de defensa. Los tokens se distribuyen equitativamente entre todas tus parcelas y quedan bloqueados durante 6 horas.</p>
         <div class="reserveStats">
           <div class="metric"><small>Bloqueados para defensa</small><strong id="defenseReserved">—</strong><small id="defenseUnlock">Liberación: —</small></div>
           <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
@@ -231,7 +231,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         </div>
         <div class="reserveAction">
           <b>Reservar para defensa</b>
-          <small>Elegí la reserva total. Se reparte entre tus parcelas. Poné 0 para liberar toda la reserva.</small>
+          <small>Elegí la reserva total. Se reparte entre tus parcelas y se libera automáticamente a las 6 horas. Poné 0 para retirarla antes.</small>
           <input id="defenseReserveAmount" class="field" type="number" min="0" step="any" placeholder="Reserva total de CLY">
           <button id="setDefenseBtn" disabled onclick="setDefenseReserve()">Guardar reserva de defensa</button>
         </div>
