@@ -30,6 +30,7 @@ contract SeasonToken is ERC20 {
     mapping(address => uint256) public attackReserveOf;
     mapping(address => uint64) public attackReserveUntil;
     mapping(address => uint256) public defenseReserveOf;
+    mapping(address => uint64) public defenseReserveUntil;
 
     struct Checkpoint {
         uint64 timestamp;
@@ -62,7 +63,7 @@ contract SeasonToken is ERC20 {
     event EligibleUnlocked(address indexed account, uint256 amount, uint256 remainingLocked);
     event RankingEngineConfigured(address indexed rankingEngine);
     event AttackReserveSet(address indexed account, uint256 amount, uint64 expiresAt);
-    event DefenseReserveSet(address indexed account, uint256 amount);
+    event DefenseReserveSet(address indexed account, uint256 amount, uint64 expiresAt);
     event CombatCostBurned(address indexed account, uint256 amount, uint256 eligibleConsumed);
 
     constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
@@ -176,7 +177,7 @@ contract SeasonToken is ERC20 {
     function freeBalanceOf(address account) public view returns (uint256) {
         uint256 locked = lockedEligibleOf[account];
         if (ISeasonClock(seasonManager).isSeasonActive(seasonId)) {
-            locked += defenseReserveOf[account];
+            if (block.timestamp < defenseReserveUntil[account]) locked += defenseReserveOf[account];
             if (block.timestamp < attackReserveUntil[account]) locked += attackReserveOf[account];
         }
         uint256 balance = balanceOf(account);
@@ -189,9 +190,10 @@ contract SeasonToken is ERC20 {
             ? attackReserveOf[account] : 0;
     }
 
-    /// @notice Defense reserve is automatically released when its season ends.
+    /// @notice Defense reserve expires six hours after its latest assignment, or at season end.
     function activeDefenseReserveOf(address account) external view returns (uint256) {
-        return ISeasonClock(seasonManager).isSeasonActive(seasonId) ? defenseReserveOf[account] : 0;
+        return ISeasonClock(seasonManager).isSeasonActive(seasonId) && block.timestamp < defenseReserveUntil[account]
+            ? defenseReserveOf[account] : 0;
     }
 
     /// @notice Locks CLY for attack for a caller-selected amount and fixed expiry.
@@ -217,7 +219,9 @@ contract SeasonToken is ERC20 {
         uint256 current = defenseReserveOf[account];
         if (amount > current && amount - current > freeBalanceOf(account)) revert InsufficientFreeBalance();
         defenseReserveOf[account] = amount;
-        emit DefenseReserveSet(account, amount);
+        uint64 expiresAt = amount == 0 ? 0 : uint64(block.timestamp + 6 hours);
+        defenseReserveUntil[account] = expiresAt;
+        emit DefenseReserveSet(account, amount, expiresAt);
     }
 
     /// @notice Burns unreserved CLY for an on-chain game upgrade.
