@@ -1,30 +1,19 @@
 (function (root) {
   "use strict";
-
   function createRefreshCoordinator(options) {
-    const config = Object.assign({
-      timeoutMs: 12000,
-      retries: 1,
-      retryDelayMs: 300,
-      onState: null
-    }, options || {});
+    const config = Object.assign({ timeoutMs: 12000, retries: 1, retryDelayMs: 300, onState: null }, options || {});
     const inFlight = new Map();
     const states = new Map();
     let generation = 0;
-
     function publish(key, state, details) {
       const record = Object.assign({ key, state, updatedAt: Date.now() }, details || {});
       states.set(key, record);
       if (typeof config.onState === "function") {
-        try { config.onState(record); } catch (_) { /* UI observers must not break refresh work. */ }
+        try { config.onState(record); } catch (_) { /* Observers cannot break refresh work. */ }
       }
       return record;
     }
-
-    function wait(ms) {
-      return new Promise(resolve => setTimeout(resolve, ms));
-    }
-
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     async function withTimeout(task, timeoutMs) {
       let timer;
       try {
@@ -38,16 +27,12 @@
             }, timeoutMs);
           })
         ]);
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
+      } finally { if (timer) clearTimeout(timer); }
     }
-
     function run(key, task, overrides) {
       if (typeof key !== "string" || !key) return Promise.reject(new TypeError("Refresh key is required."));
       if (typeof task !== "function") return Promise.reject(new TypeError("Refresh task must be a function."));
       if (inFlight.has(key)) return inFlight.get(key);
-
       const opts = Object.assign({}, config, overrides || {});
       const startedGeneration = generation;
       publish(key, "loading");
@@ -57,54 +42,43 @@
         for (let attempt = 0; attempt < attempts; attempt += 1) {
           try {
             const value = await withTimeout(task, Math.max(1, Number(opts.timeoutMs) || 12000));
-            if (startedGeneration === generation) publish(key, "fresh", { attempt: attempt + 1 });
+            if (startedGeneration !== generation) {
+              const stale = new Error("Se descartó una respuesta de una sesión anterior.");
+              stale.code = "STALE_REFRESH";
+              throw stale;
+            }
+            publish(key, "fresh", { attempt: attempt + 1 });
             return value;
           } catch (error) {
             lastError = error;
+            if (startedGeneration !== generation || error && error.code === "STALE_REFRESH") throw error;
             if (attempt + 1 < attempts) {
-              if (startedGeneration === generation) publish(key, "retrying", { attempt: attempt + 1, message: error && error.message });
+              publish(key, "retrying", { attempt: attempt + 1, message: error && error.message });
               await wait(Math.max(0, Number(opts.retryDelayMs) || 0) * (attempt + 1));
             }
           }
         }
-        if (startedGeneration === generation) publish(key, "error", { attempts, message: lastError && lastError.message });
+        publish(key, "error", { attempts, message: lastError && lastError.message });
         throw lastError;
-      })().finally(() => {
-        if (inFlight.get(key) === promise) inFlight.delete(key);
-      });
+      })().finally(() => { if (inFlight.get(key) === promise) inFlight.delete(key); });
       inFlight.set(key, promise);
       return promise;
     }
-
     async function runMany(tasks) {
       const entries = Object.entries(tasks || {});
       const results = await Promise.all(entries.map(async ([key, task]) => {
         try { return { key, status: "fulfilled", value: await run(key, task) }; }
         catch (reason) { return { key, status: "rejected", reason }; }
       }));
-      return {
-        complete: results.every(result => result.status === "fulfilled"),
-        results
-      };
+      return { complete: results.every(result => result.status === "fulfilled"), results };
     }
-
     function invalidate(key) {
       generation += 1;
-      if (key) {
-        states.delete(key);
-        inFlight.delete(key);
-      } else {
-        states.clear();
-        inFlight.clear();
-      }
+      if (key) { states.delete(key); inFlight.delete(key); }
+      else { states.clear(); inFlight.clear(); }
     }
-
-    function getState(key) {
-      return states.get(key) || { key, state: "pending", updatedAt: null };
-    }
-
+    function getState(key) { return states.get(key) || { key, state: "pending", updatedAt: null }; }
     return { run, runMany, invalidate, getState };
   }
-
   root.WCRefreshCoordinator = Object.freeze({ create: createRefreshCoordinator });
 })(typeof window !== "undefined" ? window : globalThis);
