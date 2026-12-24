@@ -5,11 +5,11 @@
 > La fuerza no se calcula automáticamente con todos los tokens de la wallet. El jugador asigna los CLY expresamente:
 > - **Ataque:** los CLY asignados quedan bloqueados durante 6 horas y se reparten por igual entre todos los avatares comprados. Al terminar el período se liberan y dejan de aportar fuerza hasta una nueva asignación.
 > - **Defensa:** los CLY asignados a la reserva general quedan bloqueados durante 6 horas desde la última asignación o actualización y se reparten por igual entre todas las parcelas del jugador.
-> - Las parcelas empiezan en nivel 1. Mejorarlas cuesta 10, 20, 40 y 80 CLY, que se queman. Al mejorar de nivel 1 a 2 elegís una especialización: ninguna, minera o defensiva. La especialización no se cambia durante la temporada. Cada nueva temporada reinicia los niveles y las especializaciones.
+> - Las parcelas empiezan en nivel 1. El coste base de mejora es 10, 20, 40 y 80 CLY. Si elegís especialización minera o defensiva, cada mejora cuesta 25% más sobre el coste base de ese nivel; no es acumulativo. El coste se quema. La especialización se elige al pasar de nivel 1 a 2 y no se cambia durante la temporada.
 > - **Liberación:** las reservas de ataque y defensa se desbloquean a las 6 horas de su última asignación o, si la temporada termina antes, al cierre. Esto no altera la elegibilidad de los tokens.
 > - Un token no puede estar asignado a ataque y defensa al mismo tiempo. Los tokens bloqueados no se pueden gastar ni transferir; los tokens sin asignar no dan fuerza.
-> - Cada token asignado aporta 1 punto porcentual antes de dividir la reserva entre avatares o parcelas.
-> - Defensa máxima por parcela: 100%; solo una parcela con especialización defensiva elegida al mejorar de nivel 1 a 2 puede llegar al 110%. Nunca se admite más del 110%.
+> - En ataque, cada CLY asignado aporta 1 punto porcentual antes de dividir la reserva entre avatares. En defensa, los CLY necesarios para alcanzar 100% dependen del nivel y de la especialización de cada parcela.
+> - Defensa máxima por parcela: 100%; solo una parcela con especialización defensiva elegida al mejorar de nivel 1 a 2 puede llegar al 110%. Nunca se admite más del 110%.\n> - Tokens para 100% de protección: sin especialización, niveles 1–5 requieren 100, 200, 300, 400 y 500 CLY; con especialización minera o defensiva requieren 100, 200, 400, 800 y 1.600 CLY. La especialización defensiva permite un tope de 110%; la minera mantiene el tope de 100%.\n
 > - Las parcelas empiezan básicas. En la mejora de nivel 1 a 2 se elige especialización minera, defensiva o ninguna.
 >
 
