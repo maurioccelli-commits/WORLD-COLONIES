@@ -15,6 +15,7 @@ interface ICombatAvatarRegistry {
 
 interface ICombatLandProgression {
     function defenseCapOf(uint256 landId) external view returns (uint256);
+    function defenseTokensFor100PercentOf(uint256 landId) external view returns (uint256);
     function maximumDefenseReserveOf(address player) external view returns (uint256);
 }
 
@@ -162,7 +163,7 @@ contract CombatEngine is ReentrancyGuard {
 
     /// @notice Resolves an attack immediately against production currently available on a target parcel.
     /// @dev A player needs a soulbound avatar, but does not need to own any parcels.
-    ///      Each owned avatar grants one attack per fixed UTC-aligned six-hour round.
+    ///      Each owned avatar grants one attack per fixed Argentina-aligned six-hour round.
     function attack(uint256 landId) external nonReentrant returns (uint256 attackId) {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
 
@@ -203,10 +204,12 @@ contract CombatEngine is ReentrancyGuard {
         if (defenderParcelCount == 0) revert DefenderNeedsParcel();
 
         attackForce = CombatMath.forcePerUnit(assignedAttack, avatarCount);
-        defenseForce = CombatMath.forcePerUnit(
+        uint256 defenseTokensPerParcel = CombatMath.forcePerUnit(
             seasonToken.activeDefenseReserveOf(defender),
             defenderParcelCount
         );
+        uint256 requiredForFullDefense = landProgression.defenseTokensFor100PercentOf(landId);
+        defenseForce = CombatMath.defenseForceFromTokens(defenseTokensPerParcel, requiredForFullDefense);
         uint256 parcelDefenseCap = landProgression.defenseCapOf(landId);
         if (defenseForce > parcelDefenseCap) defenseForce = parcelDefenseCap;
     }
@@ -273,13 +276,13 @@ contract CombatEngine is ReentrancyGuard {
     }
 
     function attacksUsedInCurrentWindow(address player) external view returns (uint256) {
-        uint256 window = block.timestamp / ATTACK_WINDOW;
+        uint256 window = (block.timestamp + ROUND_ALIGNMENT_OFFSET) / ATTACK_WINDOW;
         return attackWindowOf[player] == window ? attacksUsedInWindow[player] : 0;
     }
 
     function currentAttackWindow(address player) external view returns (uint256) {
         // The six-hour window is global; retain the player argument for ABI compatibility.
         player;
-        return block.timestamp / ATTACK_WINDOW;
+        return (block.timestamp + ROUND_ALIGNMENT_OFFSET) / ATTACK_WINDOW;
     }
 }
