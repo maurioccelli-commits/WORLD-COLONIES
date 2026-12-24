@@ -72,7 +72,7 @@ async function revokeAvatarApproval(){
   avatarPurchaseInFlight=false;
   setDisabled("revokeAvatarApprovalBtn",false);setDisabled("buyAvatarsBtn",false);
   if(isCurrent())await refreshAvatarSale().catch(e=>log("No se pudo actualizar el panel de avatares: "+(e.message||String(e))));
-  if(isCurrent()&&refreshAllPending){refreshAllPending=false;refreshAll().catch(()=>{});}
+  if(refreshAllPending&&wallet&&manager){refreshAllPending=false;queueMicrotask(()=>refreshAll().catch(()=>{}));}
  }
 }
 
@@ -128,8 +128,8 @@ async function buyAvatars(){
   avatarPurchaseInFlight=false;
   setDisabled("buyAvatarsBtn",false);setDisabled("revokeAvatarApprovalBtn",false);
  }
- if(isCurrent()){
-  await refreshAvatarSale().catch(e=>log("No se pudo actualizar el panel de avatares: "+(e.message||String(e))));
-  if(confirmed||refreshAllPending){refreshAllPending=false;await refreshAll().catch(e=>log("La compra quedó confirmada; falló la actualización visual: "+(e.message||String(e))));}
- }
+ if(isCurrent())await refreshAvatarSale().catch(e=>log("No se pudo actualizar el panel de avatares: "+(e.message||String(e))));
+ const refreshNeeded=confirmed||refreshAllPending;
+ refreshAllPending=false;
+ if(refreshNeeded&&wallet&&manager)await refreshAll().catch(e=>log("La compra quedó confirmada; falló la actualización visual: "+(e.message||String(e))));
 }
