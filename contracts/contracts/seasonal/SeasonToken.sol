@@ -204,7 +204,9 @@ contract SeasonToken is ERC20 {
         if (amount == 0) revert InvalidAmount();
         if (block.timestamp < attackReserveUntil[account]) revert AttackReserveStillActive();
         (,, uint64 seasonEnd) = ISeasonClock(seasonManager).seasons(seasonId);
-        if (expiresAt != block.timestamp + 6 hours || expiresAt > seasonEnd) revert InvalidAttackExpiry();
+        uint64 expectedExpiry = uint64(block.timestamp + 6 hours);
+        if (expectedExpiry > seasonEnd) expectedExpiry = seasonEnd;
+        if (expiresAt != expectedExpiry) revert InvalidAttackExpiry();
         if (amount > freeBalanceOf(account)) revert InsufficientFreeBalance();
         attackReserveOf[account] = amount;
         attackReserveUntil[account] = expiresAt;
