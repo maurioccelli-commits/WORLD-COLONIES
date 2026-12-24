@@ -95,64 +95,59 @@ Tasa, fracciones, límite de acumulación y tratamiento de compras a mitad de te
 
 La regla económica aprobada para el combate es **determinista y síncrona**: el resultado se calcula y liquida dentro de la misma transacción. No hay proveedor de aleatoriedad, oráculo, semilla externa ni sorteo.
 
-#### Fuerza de ataque: reserva distribuida entre cinco ataques
+#### Fuerza ofensiva por avatar
 
-Cada wallet dispone de un máximo de **cinco intentos de ataque por ventana fija de seis horas**. La fuerza ofensiva por ataque se obtiene dividiendo la reserva ofensiva total asignada entre cinco:
+La reserva ofensiva activa se distribuye equitativamente entre todos los avatares de combate del jugador. No existe divisor fijo de cinco:
 
-`F_A = T_A / 5`
+`F_A = T_A / N_A`
 
-Donde `T_A` es el total de tokens ofensivos asignados a la reserva. Un token equivale a un punto porcentual de fuerza antes de distribuir la reserva entre los cinco ataques.
+`T_A` es la reserva ofensiva activa y `N_A` la cantidad de avatares de combate del jugador. Cada token asignado equivale a un punto porcentual antes de distribuir la reserva. Ejemplos:
 
-| Reserva ofensiva total | Fuerza por ataque |
-|---:|---:|
-| 100 tokens | 20% |
-| 200 tokens | 40% |
-| 300 tokens | 60% |
-| 400 tokens | 80% |
-| 500 tokens | 100% |
+| Avatares | Reserva | Tokens por avatar | Fuerza por avatar |
+|---:|---:|---:|---:|
+| 1 | 100 | 100 | 100% |
+| 2 | 200 | 100 | 100% |
+| 2 | 100 | 50 | 50% |
+| 4 | 100 | 25 | 25% |
+| 10 | 100 | 10 | 10% |
 
-La fuerza máxima de un ataque es 100%. La tabla representa la fuerza por ataque resultante de la reserva dividida entre cinco; no significa que cada uno de los cinco intentos pueda reutilizar el total de la reserva.
+La cantidad de avatares determina la cantidad de ataques disponibles por ronda. No se aplica un límite fijo general de cinco ataques.
 
-#### Fuerza defensiva y resolución
+#### Fuerza defensiva por parcela de nivel 1
 
-- La defensa se calcula a partir de la reserva defensiva asignada y se distribuye entre las parcelas del defensor; la parcela objetivo aplica su propio límite defensivo.
-- Un token defensivo equivale a un punto porcentual de fuerza, con límite general de 100%; las mejoras defensivas aprobadas pueden elevar el límite de la parcela especializada hasta 110%.
-- El atacante gana únicamente cuando `F_A > F_D`. Si `F_A <= F_D`, gana el defensor y no hay robo. El empate favorece siempre al defensor.
-- Las fuerzas se toman como snapshot antes de liquidar la producción pendiente del objetivo, para impedir que el botín fortalezca la defensa durante el mismo ataque.
-- Cada atacante puede atacar un mismo objetivo una sola vez por ventana fija de seis horas. El límite de cinco intentos es global por wallet, no cinco intentos por parcela; los intentos válidos consumen intento aunque no superen la defensa y el botín sea cero. Los intentos no se acumulan para la siguiente ventana.
+Para parcelas de nivel 1 solamente, la reserva defensiva activa se distribuye equitativamente entre todas las parcelas de nivel 1 del jugador:
 
-#### Fórmula y tabla de botín
+`F_D = T_D / N_{P1}`
 
-`R = P × 0.50 × ((F_A − F_D) / F_A)`
+`T_D` es la reserva defensiva activa y `N_{P1}` la cantidad de parcelas de nivel 1 del jugador. Cada token equivale a un punto porcentual. Cada parcela de nivel 1 tiene un máximo de 100%.
 
-Se aplica solo cuando `F_A > F_D`; en caso contrario, `R = 0`.
+| Parcelas nivel 1 | Reserva defensiva | Tokens por parcela | Defensa por parcela |
+|---:|---:|---:|---:|
+| 1 | 100 | 100 | 100% |
+| 2 | 200 | 100 | 100% |
+| 4 | 100 | 25 | 25% |
 
-- `P` es la producción acumulada disponible y liquidable en la parcela en el instante del ataque, no la producción original ni una cantidad histórica anterior.
-- El botín máximo es el 50% de `P`, cuando la defensa es 0%.
-- Se conserva la precisión de las fuerzas durante el cálculo y se redondea hacia abajo únicamente el resultado final a la unidad mínima del token.
-- No hay un límite global acumulado de robo por parcela; cada atacante está limitado por su propia regla de intentos por objetivo y ventana.
+Esta fórmula se documenta exclusivamente para nivel 1. No extrapolarla a niveles 2–5. La tabla registrada de protección al 100% por nivel es: común, niveles 1–5 = 100/200/300/400/500; minera o defensiva, niveles 1–5 = 100/200/400/800/1.600. La especialización defensiva puede habilitar un máximo de 110%; la minera no. Los detalles de distribución de reservas para niveles superiores deben seguir sus reglas específicas aprobadas y no se deducen de los ejemplos de nivel 1.
 
-Tabla de referencia cuando la fuerza atacante es 100%:
+Las reservas de ataque y defensa son exclusivas: los tokens bloqueados en una no pueden gastarse, transferirse ni asignarse a la otra.
 
-| Fuerza defensiva | Porcentaje de P robado |
-|---:|---:|
-| 0% | 50% |
-| 25% | 37,5% |
-| 50% | 25% |
-| 75% | 12,5% |
-| 100% | 0% |
+#### Resultado y fórmula del botín
 
-#### Liquidación
+- El atacante gana únicamente si `F_A > F_D`; el empate favorece al defensor.
+- `P` es la producción acumulada disponible para robo en la parcela en el instante del ataque.
+- `R = P × 0.50 × ((F_A − F_D) / F_A)`, solo cuando `F_A > F_D`; en caso contrario, `R = 0`.
+- El máximo botín es 50% de `P`. Se conserva la precisión de las fuerzas y se redondea hacia abajo solo el resultado final a la unidad mínima del token.
+- La producción se liquida al propietario y el robo válido transfiere exactamente `R` de elegibilidad del defensor al atacante, sin acuñar tokens. La operación es atómica.
 
-La producción se liquida al propietario de la parcela y el robo válido transfiere exactamente `R` de elegibilidad del defensor al atacante. El remanente queda para el defensor. El movimiento es atómico y no acuña tokens por el robo.
+#### Rondas y repetición
+
+Las rondas son fijas a las 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3). No es un cooldown móvil. Cada avatar puede atacar una misma parcela objetivo como máximo una vez por ronda; el número de ataques disponibles por ronda corresponde a los avatares habilitados del jugador. No hay límite acumulado global de robo por parcela.
 
 #### Diferencia pendiente entre regla aprobada y código
 
-En la revisión de esta rama, `CombatMath.calculateLoot` implementa la fórmula de botín descrita y `CombatEngine` resuelve de forma síncrona. Sin embargo, el código actual calcula la fuerza ofensiva como `activeAttackReserve / avatarCount`, mientras que la regla aprobada documentada arriba es `T_A / 5`. Por tanto, **la tabla de reserva ofensiva todavía no está implementada fielmente en el contrato**. No declarar el combate conforme ni desplegarlo hasta corregir esta diferencia y añadir pruebas que cubran los cinco valores de la tabla.
+La documentación de reglas no certifica que el contrato actual ya implemente estos cálculos. Debe revisarse `CombatEngine` para confirmar el divisor ofensivo por cantidad de avatares, el divisor defensivo por cantidad de parcelas de nivel 1, las reglas de niveles superiores y la disponibilidad por avatar/ronda fija. Deben añadirse pruebas para cada ejemplo de las tablas, límites, reservas exclusivas, repetición por objetivo y liquidación exacta. No declarar el combate conforme ni desplegarlo hasta cerrar esas brechas.
 
-También debe verificarse que el contador de cinco intentos y el bloqueo de repetición por objetivo utilicen exactamente la ventana fija aprobada para el juego. El comportamiento del código debe cotejarse con la definición vigente de rondas antes de producción.
-
-El contrato vigente está en `contracts/contracts/seasonal/CombatEngine.sol`; la matemática está en `contracts/contracts/seasonal/CombatMath.sol`. No está desplegado ni auditado.
+El contrato está en `contracts/contracts/seasonal/CombatEngine.sol`; la matemática está en `contracts/contracts/seasonal/CombatMath.sol`. No está desplegado ni auditado.
 
 ### 2.7 RankingEngine
 
