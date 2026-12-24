@@ -52,31 +52,30 @@ La reserva defensiva queda bloqueada mientras esté asignada; no puede gastarse 
 
 ## 4. Tabla de protección por nivel registrada
 
-La siguiente es la tabla de **costos base de mejora por nivel y tipo de parcela**. No representa tokens de defensa ni requisitos para alcanzar el 100% de protección:
+Los tokens necesarios para alcanzar el **100% de protección** dependen únicamente del nivel de la parcela; son iguales para parcelas comunes, mineras y defensivas:
 
-| Nivel | Parcela común | Parcela minera o defensiva |
-|---:|---:|---:|
-| 1 | 100 | 100 |
-| 2 | 200 | 200 |
-| 3 | 300 | 400 |
-| 4 | 400 | 800 |
-| 5 | 500 | 1.600 |
+| Nivel de parcela | Tokens para 100% de protección |
+|---:|---:|
+| 1 | 100 |
+| 2 | 200 |
+| 3 | 400 |
+| 4 | 800 |
+| 5 | 1.600 |
 
-La especialización defensiva puede habilitar un máximo de 110%; la especialización minera no habilita ese máximo. Esta tabla corresponde exclusivamente al costo base de las mejoras. No debe utilizarse para calcular fuerza defensiva ni tokens necesarios para alcanzar el 100% de protección. La fórmula defensiva aprobada aquí solo cubre parcelas de nivel 1; la regla de defensa para niveles 2–5 debe documentarse por separado.
+La especialización defensiva puede habilitar un máximo de 110%; la especialización minera no habilita ese máximo. Esta tabla es exclusivamente de protección: no representa costos de mejora. La fórmula de distribución defensiva documentada en esta sección solo cubre parcelas de nivel 1; no debe extrapolarse a niveles 2–5.
 
 ### Recargo de mejora para parcelas especializadas
 
-Al subir de nivel una parcela con especialización **minera o defensiva**, se aplica un **recargo del 25% sobre el costo base de esa mejora**. El recargo se calcula únicamente sobre el costo base correspondiente al nivel al que se mejora; no se acumula con recargos de niveles anteriores ni se capitaliza. Por lo tanto, el costo total de cada mejora especializada es el costo base de esa mejora más su 25% adicional.
+Las mejoras de parcela tienen estos costos base, independientemente del tipo de parcela:
 
-| Costo base de mejora especializada | Recargo del 25% | Costo total de esa mejora |
-|---:|---:|---:|
-| 100 | 25 | 125 |
-| 200 | 50 | 250 |
-| 400 | 100 | 500 |
-| 800 | 200 | 1.000 |
-| 1.600 | 400 | 2.000 |
+| Subida de nivel | Costo base | Costo con especialización minera o defensiva (+25%) |
+|---|---:|---:|
+| 1→2 | 10 CLY | 12,5 CLY |
+| 2→3 | 20 CLY | 25 CLY |
+| 3→4 | 40 CLY | 50 CLY |
+| 4→5 | 80 CLY | 100 CLY |
 
-Este recargo se aplica a ambas especializaciones, minera y defensiva, solo al realizar cada subida de nivel. No altera por sí mismo la fuerza defensiva ni la cantidad de tokens requeridos para alcanzar el 100% de protección.
+Cuando la parcela es minera o defensiva, el 25% se calcula sobre el costo base de cada subida, de manera independiente. No se acumula ni se capitaliza. Este recargo afecta exclusivamente el costo de mejorar el nivel; no modifica los tokens necesarios para la protección. Los requisitos de protección se consultan en la tabla anterior y dependen únicamente del nivel de la parcela.
 
 ## 5. Resultado del combate
 
