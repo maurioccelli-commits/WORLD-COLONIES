@@ -20,7 +20,7 @@ interface IProgressionSeasonToken {
 }
 
 /// @notice Per-season parcel upgrades and specializations. A fresh instance resets every parcel to level 1.
-contract LandProgression {
+contract LandProgression is Ownable {
     uint256 public constant TOKEN = 1e18;
     uint8 public constant MAX_LEVEL = 5;
 
@@ -38,14 +38,21 @@ contract LandProgression {
     mapping(uint256 => uint8) private _levelOf;
     mapping(uint256 => Specialization) public specializationOf;
     mapping(address => uint256) public defensiveParcelCountOf;
+    address public adminController;
 
     error ZeroAddress();
+    error AdminControllerAlreadyConfigured();
+    error OnlyAdminController();
+    error InvalidAdminAssignment();
     error InvalidSeason();
     error SeasonNotActive();
     error NotLandOwner();
     error MaxLevelReached();
     error InvalidSpecialization();
     error SpecializationLocked();
+
+    event AdminControllerConfigured(address indexed controller);
+    event AdminParcelAssigned(address indexed administrator, address indexed owner, uint256 indexed landId, uint8 level, Specialization specialization);
 
     event LandUpgraded(
         address indexed owner,
@@ -56,8 +63,8 @@ contract LandProgression {
         uint256 tokenCost
     );
 
-    constructor(address landNFT_, address seasonManager_, address seasonToken_, uint256 seasonId_) {
-        if (landNFT_ == address(0) || seasonManager_ == address(0) || seasonToken_ == address(0)) {
+    constructor(address landNFT_, address seasonManager_, address seasonToken_, uint256 seasonId_, address initialOwner) Ownable(initialOwner) {
+        if (landNFT_ == address(0) || seasonManager_ == address(0) || seasonToken_ == address(0) || initialOwner == address(0)) {
             revert ZeroAddress();
         }
         (address tokenAddress, uint64 startTime, uint64 endTime) =
@@ -74,6 +81,31 @@ contract LandProgression {
         seasonId = seasonId_;
     }
 
+    function setAdminController(address controller_) external onlyOwner {
+        if (adminController != address(0)) revert AdminControllerAlreadyConfigured();
+        if (controller_ == address(0)) revert ZeroAddress();
+        adminController = controller_;
+        emit AdminControllerConfigured(controller_);
+    }
+
+    /// @notice Sets the initial level and specialization atomically with an administrative NFT grant.
+    function adminSetParcel(uint256 landId, uint8 level, Specialization specialization) external {
+        if (msg.sender != adminController) revert OnlyAdminController();
+        if (level == 0 || level > MAX_LEVEL || uint8(specialization) > uint8(Specialization.Defensive)) {
+            revert InvalidAdminAssignment();
+        }
+        address parcelOwner = landNFT.ownerOf(landId);
+        Specialization previous = specializationOf[landId];
+        if (previous == Specialization.Defensive && specialization != Specialization.Defensive) {
+            defensiveParcelCountOf[parcelOwner] -= 1;
+        } else if (previous != Specialization.Defensive && specialization == Specialization.Defensive) {
+            defensiveParcelCountOf[parcelOwner] += 1;
+        }
+        _levelOf[landId] = level;
+        specializationOf[landId] = specialization;
+        emit AdminParcelAssigned(tx.origin, parcelOwner, landId, level, specialization);
+    }
+
     /// @notice Upgrades one parcel. The player chooses specialization only on level 1 -> 2.
     /// @dev Costs are 10, 20, 40 and 80 CLY; the payment is burned atomically.
     function upgradeLand(uint256 landId, Specialization specialization) external {
@@ -86,10 +118,15 @@ contract LandProgression {
         if (uint8(specialization) > uint8(Specialization.Defensive)) revert InvalidSpecialization();
 
         if (currentLevel == 1) {
-            if (specialization == Specialization.Defensive) {
-                defensiveParcelCountOf[msg.sender] += 1;
+            Specialization existing = specializationOf[landId];
+            if (existing == Specialization.None) {
+                if (specialization == Specialization.Defensive) {
+                    defensiveParcelCountOf[msg.sender] += 1;
+                }
+                specializationOf[landId] = specialization;
+            } else if (specialization != existing) {
+                revert SpecializationLocked();
             }
-            specializationOf[landId] = specialization;
         } else if (specialization != specializationOf[landId]) {
             revert SpecializationLocked();
         }
