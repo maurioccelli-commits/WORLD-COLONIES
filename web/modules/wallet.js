@@ -88,3 +88,28 @@ async function connectWallet(){
   walletConnectionInProgress=false;
  }
 }
+
+function reconnectAfterWalletEvent(reason){
+ walletSessionEpoch+=1;
+ refreshCoordinator.invalidate();
+ clearTimeout(walletReconnectTimer);
+ if(walletConnectionInProgress)return;
+ walletReconnectTimer=setTimeout(()=>{
+  log("La billetera cambió ("+reason+"). Actualizando la conexión automáticamente…");
+  connectWallet().catch(e=>log("No se pudo recuperar la conexión: "+(e.message||String(e))));
+ },500);
+}
+if(window.ethereum&&typeof window.ethereum.on==="function"){
+ window.ethereum.on("accountsChanged",accounts=>{
+  if(!Array.isArray(accounts)||accounts.length===0){
+   walletSessionEpoch+=1;
+   refreshCoordinator.invalidate();clearTimeout(walletReconnectTimer);
+   wallet=null;signer=null;manager=null;land=null;sale=null;token=null;production=null;combat=null;ranking=null;wld=null;
+   clearInterval(refreshTimer);clearInterval(liveRefreshTimer);
+   setText("walletState","Billetera desconectada");$("connectBtn").textContent="Conectar billetera";
+   return;
+  }
+  reconnectAfterWalletEvent("cambio de cuenta");
+ });
+ window.ethereum.on("chainChanged",()=>reconnectAfterWalletEvent("cambio de red"));
+}
