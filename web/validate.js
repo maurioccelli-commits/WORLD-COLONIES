@@ -59,5 +59,6 @@ if (duplicateIds.length) throw new Error("Duplicate HTML element IDs: " + [...ne
 if (!elementIds.includes("refreshStatus")) throw new Error("The independent refresh status indicator is missing.");
 
 require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
+require(path.join(__dirname, "modules", "combat.test.js"));
 require(path.join(__dirname, "modules", "admin-health.test.js"));
 console.log("Validated " + localScripts.length + " ordered frontend scripts and their shared global scope.");
