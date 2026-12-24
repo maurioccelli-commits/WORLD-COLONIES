@@ -40,6 +40,7 @@ function renderAdminHealth(){
  }
 }
 function hideAdminPanel(){
+ adminSafeVerified=false;adminOwnerAddress=null;
  manualPrizeCandidate=null;
  const pay=$("manualPrizePayBtn");if(pay)pay.disabled=true;
  const tab=$("adminTab");if(tab)tab.classList.add("hidden");
