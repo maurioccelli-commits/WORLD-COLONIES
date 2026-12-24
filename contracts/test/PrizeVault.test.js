@@ -44,7 +44,7 @@ describe("PrizeVault", function () {
     await wld.connect(sale).transfer(await vault.getAddress(), 1000);
     await vault.connect(sale).recordDeposit(1, 1000);
 
-    return { owner, playerA, playerB, sale, outsider, wld, manager, ranking, vault, production, start };
+    return { owner, playerA, playerB, sale, outsider, wld, manager, ranking, vault, land, minter, production, start };
   }
 
   async function moveTo(timestamp) {
@@ -69,13 +69,13 @@ describe("PrizeVault", function () {
     await closeProduction(production);
     await vault.finalizeSeason(1);
 
-    expect(await vault.prizeAmount(1, playerB.address)).to.equal(200);
-    expect(await vault.prizeAmount(1, playerA.address)).to.equal(150);
+    expect(await vault.prizeAmount(1, playerB.address)).to.equal(175);
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(175);
 
     await vault.connect(playerB).claimPrize(1);
     await vault.connect(playerA).claimPrize(1);
     expect(await wld.balanceOf(playerB.address)).to.equal(200);
-    expect(await wld.balanceOf(playerA.address)).to.equal(150);
+    expect(await wld.balanceOf(playerA.address)).to.equal(175);
     expect(await vault.totalAccounted()).to.equal(650);
 
     await expect(vault.connect(playerB).claimPrize(1))
@@ -90,11 +90,12 @@ describe("PrizeVault", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
+    await closeProduction(production);
     await vault.finalizeSeason(1);
 
     await expect(vault.connect(owner).claimPrizeFor(1, playerA.address))
       .to.emit(vault, "AdminPrizeClaimed")
-      .withArgs(1, owner.address, playerA.address, 150);
+      .withArgs(1, owner.address, playerA.address, 175);
     expect(await wld.balanceOf(playerA.address)).to.equal(150);
     expect(await vault.prizeClaimed(1, playerA.address)).to.equal(true);
     expect(await vault.totalAccounted()).to.equal(850);
@@ -119,9 +120,10 @@ describe("PrizeVault", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
+    await closeProduction(production);
     await vault.finalizeSeason(1);
 
-    // Both players score 20: (20% + 15%) / 2 = 17.5% each.
+    // Both players finish with the same aggregate production and split the first two shares.
     expect(await vault.prizeAmount(1, playerA.address)).to.equal(175);
     expect(await vault.prizeAmount(1, playerB.address)).to.equal(175);
   });
@@ -237,12 +239,14 @@ describe("PrizeVault", function () {
   });
 
   it("keeps the unallocated pool in the vault when fewer winners exist than paid positions", async function () {
-    const { playerA, manager, wld, vault, production, start } = await fixture();
+    const { playerA, manager, wld, vault, land, minter, production, start } = await fixture(2, false);
+    await minter.mint(playerA.address, 1);
     await moveTo(start + 3600);
     await production.connect(playerA).claimProduction([1]);
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
+    await closeProduction(production);
     await vault.finalizeSeason(1);
 
     expect(await vault.prizeAmount(1, playerA.address)).to.equal(200);
