@@ -75,8 +75,13 @@ describe("RankingEngine", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
+    await expect(token.connect(playerB).transfer(playerA.address, 1))
+      .to.be.revertedWithCustomError(token, "SeasonClosing");
     await closeSeason(production);
     expect(await ranking.finalized()).to.equal(true);
+    const frozenPlayerAScore = await ranking.scores(playerA.address);
+    await token.connect(playerB).transfer(playerA.address, 1);
+    expect(await ranking.scores(playerA.address)).to.equal(frozenPlayerAScore);
     expect(await ranking.winnerCount()).to.equal(3);
 
     const first = await ranking.winnerAt(0);
