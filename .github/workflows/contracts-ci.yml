@@ -45,6 +45,11 @@ jobs:
         run: |
           npm ls lodash.isequal glob --all || true
           npm audit || true
+      - name: Update only the vulnerable glob dependency
+        run: |
+          npm update glob
+          npm ls glob --all
+          npm audit || true
       - name: Compile contracts
         run: npm run compile
       - name: Run unit tests
