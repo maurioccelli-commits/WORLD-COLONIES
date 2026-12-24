@@ -2,7 +2,7 @@
   "use strict";
   function createRefreshCoordinator(options) {
     const config = Object.assign({ timeoutMs: 12000, retries: 1, retryDelayMs: 300, onState: null }, options || {});
-    const inFlight = new Map(), states = new Map();
+    const inFlight = new Map(), states = new Map(), controllers = new Map();
     let generation = 0;
     function publish(key, state, details) {
       const record = Object.assign({ key, state, updatedAt: Date.now() }, details || {});
@@ -11,8 +11,9 @@
       return record;
     }
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-    async function withTimeout(task, timeoutMs) {
+    async function withTimeout(key, task, timeoutMs) {
       const controller = new AbortController();
+      controllers.set(key, controller);
       let timer;
       try {
         return await Promise.race([
@@ -26,7 +27,10 @@
             }, timeoutMs);
           })
         ]);
-      } finally { if (timer) clearTimeout(timer); }
+      } finally {
+        if (timer) clearTimeout(timer);
+        if (controllers.get(key) === controller) controllers.delete(key);
+      }
     }
     function run(key, task, overrides) {
       if (typeof key !== "string" || !key) return Promise.reject(new TypeError("Refresh key is required."));
@@ -39,7 +43,7 @@
         const attempts = Math.max(0, Number(opts.retries) || 0) + 1;
         for (let attempt = 0; attempt < attempts; attempt += 1) {
           try {
-            const value = await withTimeout(task, Math.max(1, Number(opts.timeoutMs) || 12000));
+            const value = await withTimeout(key, task, Math.max(1, Number(opts.timeoutMs) || 12000));
             if (startedGeneration !== generation) {
               const stale = new Error("Se descartó una respuesta de una sesión anterior.");
               stale.code = "STALE_REFRESH";
@@ -72,8 +76,14 @@
     }
     function invalidate(key) {
       generation += 1;
-      if (key) { states.delete(key); inFlight.delete(key); }
-      else { states.clear(); inFlight.clear(); }
+      if (key) {
+        const controller = controllers.get(key);
+        if (controller) controller.abort();
+        states.delete(key); inFlight.delete(key);
+      } else {
+        for (const controller of controllers.values()) controller.abort();
+        states.clear(); inFlight.clear();
+      }
     }
     function getState(key) { return states.get(key) || { key, state: "pending", updatedAt: null }; }
     return { run, runMany, invalidate, getState };
