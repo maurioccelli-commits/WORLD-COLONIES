@@ -1,5 +1,10 @@
 let combatActionInFlight=false;
 
+function combatAttackAvailability(used,avatarCount){
+ const usedCount=BigInt(used),capacity=BigInt(avatarCount);
+ return {used:usedCount,capacity,remaining:capacity>usedCount?capacity-usedCount:0n,exhausted:usedCount>=capacity};
+}
+
 async function refreshCombat(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat,currentToken=token,currentAvatarNFT=avatarNFT,currentManager=manager;
  if(!currentCombat){
@@ -10,10 +15,11 @@ async function refreshCombat(signal){
  }
  const [used,reserves,avatarCount,phase]=await Promise.all([currentCombat.attacksUsedInWindow(requestedWallet),currentCombat.combatReservesOf(requestedWallet),currentAvatarNFT?currentAvatarNFT.avatarCountOf(requestedWallet):0n,currentManager.seasonState(seasonId)]);
  if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
- setText("attacksUsed",Number(used)+" / 5");setText("attacksLeft",String(Math.max(0,5-Number(used))));
+ const attackAvailability=combatAttackAvailability(used,avatarCount);
+ setText("attacksUsed",String(attackAvailability.used)+" / "+String(attackAvailability.capacity));setText("attacksLeft",String(attackAvailability.remaining));
  setText("attackPower",fmt(reserves.freeBalance,tokenDecimals));setText("attackReserved",fmt(reserves.activeAttack,tokenDecimals));setText("defenseReserved",fmt(reserves.defense,tokenDecimals));setText("defenseLands",String(ownedIds.length));
  const active=Number(phase)===2;setDisabled("assignAttackBtn",combatActionInFlight||!active||avatarCount===0n||BigInt(reserves.activeAttack)>0n);setDisabled("setDefenseBtn",combatActionInFlight||!active||ownedIds.length===0);
- if($("attackBtn"))$("attackBtn").disabled=combatActionInFlight||Number(used)>=5||!active||BigInt(reserves.activeAttack)===0n;
+ if($("attackBtn"))$("attackBtn").disabled=combatActionInFlight||attackAvailability.exhausted||!active||BigInt(reserves.activeAttack)===0n;
 }
 
 async function pollAttackEvents(signal){
