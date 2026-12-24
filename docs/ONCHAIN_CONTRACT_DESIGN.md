@@ -427,3 +427,8 @@ La liquidación recorre los IDs emitidos hasta `SeasonalLandNFT.highestMintedLan
 `ProductionEngine.finalizeSeason(maxLandIds)` es permissionless y solo funciona después de `endTime`. `RankingEngine.continueFinalization(maxEntries)` también es permissionless después de que la producción se haya marcado finalizada. `SeasonToken` no permite nuevas emisiones de producción una vez completada la liquidación y bloquea transferencias ordinarias durante el intervalo entre el cierre y la instantánea final.
 
 **Límite EVM:** los contratos no pueden iniciar transacciones sin una llamada externa y una liquidación de 18.000 parcelas no cabe en una sola transacción. Se incorpora `scripts/finalize-season.js` como ejecutor/keeper que envía las tandas en Sepolia; el entorno de producción deberá programar y monitorizar ese keeper. Cualquier cuenta puede actuar como fallback permissionless. El resultado y todos los cálculos permanecen on-chain.
+
+
+### Keeper programado para cierre de temporada
+
+`.github/workflows/season-finalizer.yml` consulta cada cinco minutos la temporada configurada en `main` y ejecuta el script de cierre por lotes. No envía transacciones mientras no esté definido el secreto `CONFIRM_SEASON_FINALIZATION=YES`. Requiere también `DEPLOYER_PRIVATE_KEY`, `WORLDCHAIN_SEPOLIA_RPC_URL` y las variables `SEASON_MANAGER_ADDRESS`, `PRODUCTION_ENGINE_ADDRESS`, `PRIZE_VAULT_ADDRESS` y `SEASON_ID`. El workflow todavía no está activo: requiere que el código llegue a `main` y que el propietario configure los secretos/variables. El keeper es solo el disparador externo; la liquidación, acreditación y snapshot se ejecutan en los contratos.
