@@ -18,6 +18,8 @@ La vista previa permite revisar la navegación, el globo de 18.000 parcelas, las
 - Explorar el globo de 18.000 parcelas y consultar territorios.
 - Reclamar producción en lotes de hasta 50 parcelas.
 - Ejecutar ataques deterministas mediante CombatEngine cuando esté configurado.
+- Asignar CLY expresamente a ataque (bloqueo de seis horas y reparto entre avatares) y a la reserva general de defensa (reparto entre parcelas); los tokens reservados no se pueden transferir ni contar dos veces.
+- Mejorar parcelas por temporada, eligiendo especialización al pasar de nivel 1 a 2; solo la especialización defensiva permite alcanzar hasta 110% de defensa, mientras las demás quedan limitadas a 100%.
 - Ver el ranking LIVE durante la temporada sin conectar billetera: el cliente consulta el top 30 on-chain cada 15 segundos mediante un proveedor RPC de solo lectura. El objetivo operativo es mantener el retraso por debajo de un minuto; depende de la disponibilidad del RPC y de la inclusión/confirmación de los bloques.
 - Ver el feed de ataques confirmados en la pantalla del mundo sin conectar billetera. Cada línea muestra la dirección completa de la billetera atacante y defensora, nunca el nombre de usuario. Un robo muestra la cantidad exacta de CLY; un ataque sin botín muestra “y falló”.
 - Consultar el pozo WLD y reclamar premios cuando el contrato los haya finalizado.
