@@ -23,6 +23,9 @@ La vista previa permite revisar la navegación, el globo de 18.000 parcelas, las
 - Ver el ranking LIVE durante la temporada sin conectar billetera: el cliente consulta el top 30 on-chain cada 15 segundos mediante un proveedor RPC de solo lectura. El objetivo operativo es mantener el retraso por debajo de un minuto; depende de la disponibilidad del RPC y de la inclusión/confirmación de los bloques.
 - Ver el feed de ataques confirmados en la pantalla del mundo sin conectar billetera. Cada línea muestra la dirección completa de la billetera atacante y defensora, nunca el nombre de usuario. Un robo muestra la cantidad exacta de CLY; un ataque sin botín muestra “y falló”.
 - Consultar el pozo WLD y reclamar premios cuando el contrato los haya finalizado.
+- Mostrar una pestaña administrativa protegida para el propietario on-chain o los tres firmantes de una Safe compatible 2-de-3 (diagnóstico de solo lectura para firmantes individuales).
+- Ejecutar comprobaciones independientes de RPC, temporadas, parcelas, avatares, producción, combate, ranking y premios, con estados OK, DEGRADADO, FALLO, SIN CONFIGURAR y SIN COMPROBAR.
+- Verificar una asignación de premio y, conectando la propia Safe, usar el pago manual de emergencia del PrizeVault para un ganador ya asignado. No modifica el ranking ni permite pagos duplicados.
 
 ## Eventos de combate y privacidad
 
@@ -44,8 +47,8 @@ Editar `web/config.js` con las direcciones entregadas por un despliegue verifica
 - `deploymentBlock`: bloque de despliegue de SeasonalLandNFT, usado para indexar parcelas.
 - `combatDeploymentBlock`: opcional; primer bloque del CombatEngine de esa temporada para iniciar la lectura del feed de ataques.
 - `seasonTokenPoolUrl` o `seasonTokenPoolUrls[seasonId]`: URL del mercado, si existe un pool aprobado.
-- `contracts`: direcciones de SeasonManager, LandNFT, LandSale y PrizeVault.
-- `seasonContracts[seasonId]`: direcciones de ProductionEngine, CombatEngine y RankingEngine.
+- `contracts`: direcciones de SeasonManager, LandNFT, LandSale, PrizeVault, CombatAvatarNFT y CombatAvatarSale.
+- `seasonContracts[seasonId]`: direcciones de ProductionEngine, CombatEngine, RankingEngine y LandProgression.
 
 No se incluyen claves privadas, frases semilla ni secretos. El jugador firma las transacciones desde su propia billetera. Las ventas deben permanecer desactivadas hasta contar con autorización expresa.
 
@@ -68,7 +71,15 @@ El cliente permanece en modo de vista previa sin contratos mientras las direccio
 
 La página carga scripts clásicos separados en este orden: `config.js`, coordinador de refrescos, núcleo, temporadas, tokens, billetera, parcelas, producción, avatares, combate, ranking, premios, sincronización pública y globo. Se mantienen scripts clásicos para conservar los manejadores visuales existentes; las declaraciones compartidas deben ser únicas y respetar el orden validado por `validate.js`.
 
-La validación se ejecuta desde `contracts/` con `npm run test:web`. Comprueba que los módulos existan, estén cargados en orden, compilen por separado y juntos compartan un ámbito global válido. También ejecuta las pruebas del coordinador de refrescos.
+La validación se ejecuta desde `contracts/` con `npm run test:web`. Comprueba que los módulos existan, estén cargados en orden, compilen por separado y juntos compartan un ámbito global válido. También ejecuta las pruebas del coordinador de refrescos y de clasificación del estado de salud.
 
 
 Los módulos de avatares, combate, ranking y sincronización pública se mantienen separados para que un error de ranking no detenga el feed de combate ni la vista de parcelas.
+
+## Administración y salvaguarda de premios
+
+- La pestaña de administración solo se muestra a la cuenta propietaria de `SeasonManager` o a una cuenta que figure entre los tres propietarios de una Safe compatible con umbral 2.
+- El panel de salud es de solo lectura y consulta directamente los contratos configurados. Una dirección en cero se informa como SIN CONFIGURAR, nunca como OK.
+- La entrega manual de premios requiere que el reparto on-chain de la temporada esté finalizado y que la wallet tenga un premio asignado todavía no reclamado. Para ejecutar, se debe conectar la propia Safe; un firmante individual solo puede consultar.
+- El script de despliegue de Sepolia exige `ADMIN_MULTISIG_ADDRESS` y valida tres propietarios distintos, umbral 2 y ausencia de módulos Safe antes de transferir la propiedad de los contratos administrativos.
+- Las concesiones manuales de parcelas/avatares y las correcciones del ranking no están habilitadas: requieren PlayerRegistry y funciones contractuales específicas, auditables y compatibles con los NFT soulbound. No se simulan desde el frontend.
