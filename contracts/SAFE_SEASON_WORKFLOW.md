@@ -8,7 +8,7 @@ Este flujo está limitado a **World Chain Sepolia (chainId 4801)**. No despliega
 
 1. **Crear la temporada:** el primer script solo consulta la cadena y genera un JSON para Safe Transaction Builder. No firma ni envía la llamada `SeasonManager.createSeason`.
 2. **Desplegar módulos:** después de que la Safe haya creado la temporada, la cuenta operadora despliega cinco contratos nuevos: `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine` y `CombatEngine`. Para construir el motor de combate necesita la dirección del `CombatAvatarNFT` ya desplegado. El operador paga el gas de esos despliegues, pero no obtiene propiedad administrativa.
-3. **Configurar la temporada:** el segundo script genera un lote JSON con seis llamadas administrativas. Solo la Safe puede ejecutarlas; se requieren dos de sus tres firmantes.
+3. **Configurar la temporada:** el segundo script genera un lote JSON con siete llamadas administrativas. Solo la Safe puede ejecutarlas; se requieren dos de sus tres firmantes.
 
 Los scripts verifican la red, código de contratos, propiedad de la Safe, tres firmantes distintos, umbral 2, ausencia de módulos habilitados, temporada no iniciada y ausencia de configuración duplicada. El lote no contiene claves privadas ni firmas.
 
