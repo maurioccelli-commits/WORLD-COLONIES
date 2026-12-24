@@ -63,7 +63,7 @@ contract LandProgression is Ownable {
         uint256 tokenCost
     );
 
-    constructor(address landNFT_, address seasonManager_, address seasonToken_, uint256 seasonId_, address initialOwner) Ownable(initialOwner) {
+    constructor(address landNFT_, address seasonManager_, address seasonToken_, uint256 seasonId_, address initialOwner, address adminController_) Ownable(initialOwner) {
         if (landNFT_ == address(0) || seasonManager_ == address(0) || seasonToken_ == address(0) || initialOwner == address(0)) {
             revert ZeroAddress();
         }
@@ -79,6 +79,7 @@ contract LandProgression is Ownable {
         seasonManager = IProgressionSeasonManager(seasonManager_);
         seasonToken = IProgressionSeasonToken(seasonToken_);
         seasonId = seasonId_;
+        if (adminController_ != address(0)) adminController = adminController_;
     }
 
     function setAdminController(address controller_) external onlyOwner {
