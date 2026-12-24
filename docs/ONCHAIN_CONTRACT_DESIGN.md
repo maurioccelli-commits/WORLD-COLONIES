@@ -291,3 +291,13 @@ Tabla de referencia con fuerza de ataque 100%:
 Ejemplos con P = 1.000: defensa 99,9% produce 0,5 tokens de botín; defensa 99% produce 5; defensa 98% produce 10. La fórmula completa y sus reglas funcionales se encuentran también en `docs/SEASONAL_GAMEPLAY_SPEC.md`.
 
 Esta especificación define el cálculo del botín. No declara que el CombatEngine actual ya lo implemente: el código debe revisarse y actualizarse, y sus pruebas deben cubrir precisión, límites, concurrencia, doble ataque al mismo objetivo y conservación exacta de elegibilidad.
+
+## Administración, multisig y salvaguardas
+
+- Los contratos con autoridad administrativa deben quedar bajo una Safe compatible con exactamente tres propietarios distintos y umbral 2-de-3. No se aceptan módulos habilitados que puedan ejecutar operaciones por fuera del umbral.
+- El despliegue configura primero todos los contratos con la cuenta de despliegue, valida la Safe y transfiere al final la propiedad de SeasonManager, PrizeVault, SeasonalLandNFT, SeasonalLandSale, CombatAvatarNFT y CombatAvatarSale. Cada transferencia se verifica leyendo `owner()`.
+- La pestaña administrativa puede mostrar diagnósticos a los firmantes reconocidos, pero las transacciones administrativas requieren conectar la propia Safe y ejecutarse a través de ella.
+- La entrega manual de un premio es una salvaguarda, no una corrección arbitraria del ranking. `PrizeVault.claimPrizeFor(seasonId, winner)` solo paga un importe ya asignado por el proceso finalizado; comparte `prizeClaimed` y `totalAccounted` con el reclamo normal, usa protección anti-reentrada y emite un evento administrativo.
+- No existe una función administrativa para cambiar ganadores, puntuaciones o importes después del cierre. Una disputa de ranking debe resolverse con un procedimiento específico, evidencia verificable y un cambio contractual revisado; no con edición discrecional de saldos.
+- La concesión de parcelas o avatares requiere PlayerRegistry y funciones de emisión administrativa con límites, eventos y autorización 2-de-3. Hasta que esos componentes estén implementados y probados, las concesiones permanecen deshabilitadas; los NFT siguen siendo soulbound.
+
