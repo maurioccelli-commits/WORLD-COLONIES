@@ -82,7 +82,7 @@ describe("Registered player administration and atomic asset grants", function ()
       .to.be.revertedWithCustomError(controller, "InvalidSpecialization");
     await controller.connect(owner).grantLand(1, player.address, 1, 1, 0);
     await expect(controller.connect(owner).grantLand(1, player.address, 1, 2, 1))
-      .to.be.revertedWithCustomError(controller, "ParcelAlreadyMinted");
+      .to.be.revertedWithCustomError(land, "ParcelAlreadyMinted");
   });
 
   it("grants avatars only to registered players and enforces per-operation quantity limits", async function () {
