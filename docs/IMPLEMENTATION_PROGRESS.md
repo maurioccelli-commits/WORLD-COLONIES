@@ -81,3 +81,5 @@
 - La corrección de resultados y el pago manual de premios siguen bloqueados hasta diseñar e implementar un flujo on-chain auditable, con autorización multifirma, verificación del ranking final e idempotencia anti-duplicados.
 - La vista administrativa admite al propietario directo de `SeasonManager` o, si ese owner es un contrato compatible con la interfaz Safe, a cualquiera de sus tres firmantes cuando `getThreshold()` confirma 2-de-3. Esto solo autoriza ver el diagnóstico: no habilita acciones ni sustituye la ejecución de transacciones a través de la multisig.
 
+
+- **Salvaguarda contractual de premios:** `PrizeVault.claimPrizeFor(seasonId, winner)` permite al propietario autorizado pagar manualmente solo el importe ya asignado a un ganador tras finalizar la temporada. Comparte el mismo indicador `prizeClaimed`, reduce `totalAccounted`, usa protección anti-reentrada y emite `AdminPrizeClaimed`; no permite modificar ranking ni importe. La ejecución administrativa debe realizarse mediante el propietario/multisig configurado.
