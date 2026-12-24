@@ -43,6 +43,12 @@ describe("CombatEngine deterministic avatar combat", function () {
     );
     await manager.setSeasonModule(1, await production.getAddress(), true, false);
 
+    const Progression = await ethers.getContractFactory("LandProgression");
+    const progression = await Progression.deploy(
+      await land.getAddress(), await manager.getAddress(), await token.getAddress(), 1
+    );
+    await manager.setSeasonModule(1, await progression.getAddress(), false, true);
+
     const Combat = await ethers.getContractFactory("CombatEngine");
     const combat = await Combat.deploy(
       await land.getAddress(),
@@ -50,13 +56,14 @@ describe("CombatEngine deterministic avatar combat", function () {
       await manager.getAddress(),
       await production.getAddress(),
       await token.getAddress(),
+      await progression.getAddress(),
       1
     );
     await manager.setSeasonModule(1, await combat.getAddress(), false, true);
 
     return {
       owner, attacker, defender, outsider, land, avatarNFT, avatarMinter,
-      manager, token, production, combat, start, rate
+      manager, token, production, progression, combat, start, rate
     };
   }
 
