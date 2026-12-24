@@ -45,7 +45,7 @@ describe("CombatEngine deterministic avatar combat", function () {
 
     const Progression = await ethers.getContractFactory("LandProgression");
     const progression = await Progression.deploy(
-      await land.getAddress(), await manager.getAddress(), await token.getAddress(), 1
+      await land.getAddress(), await manager.getAddress(), await token.getAddress(), 1, owner.address, ethers.ZeroAddress
     );
     await manager.setSeasonModule(1, await progression.getAddress(), false, true);
 
