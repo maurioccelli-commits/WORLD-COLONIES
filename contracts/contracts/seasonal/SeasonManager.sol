@@ -84,6 +84,25 @@ contract SeasonManager is Ownable {
         return SeasonPhase.TotalWar;
     }
 
+    /// @notice Returns both phase transition timestamps and the season end.
+    function phaseBoundaries(uint256 seasonId)
+        external view returns (uint64 phaseOneEnd, uint64 phaseTwoEnd, uint64 seasonEnd)
+    {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        uint64 phaseDuration = (season.endTime - season.startTime) / 3;
+        phaseOneEnd = season.startTime + phaseDuration;
+        phaseTwoEnd = season.startTime + 2 * phaseDuration;
+        seasonEnd = season.endTime;
+    }
+
+    /// @notice Returns the configured season duration in whole days.
+    function durationDaysOf(uint256 seasonId) external view returns (uint64) {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        return (season.endTime - season.startTime) / SECONDS_PER_DAY;
+    }
+
     /// @notice Returns the phase at the current block timestamp.
     function currentSeasonPhase(uint256 seasonId) external view returns (SeasonPhase) {
         if (seasons[seasonId].token == address(0)) revert UnknownSeason();
