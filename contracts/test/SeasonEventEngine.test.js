@@ -8,7 +8,7 @@ describe("SeasonEventEngine", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const seasonStart = now + 100;
-    await manager.createSeason("Event Season", "EVT", seasonStart, 7 * 24 * 60 * 60);
+    await manager["createSeason(string,string,uint64,uint64)"]("Event Season", "EVT", seasonStart, 7);
     const Engine = await ethers.getContractFactory("SeasonEventEngine");
     const engine = await Engine.deploy(owner.address, await manager.getAddress());
     return { owner, outsider, manager, engine, seasonStart, now };
