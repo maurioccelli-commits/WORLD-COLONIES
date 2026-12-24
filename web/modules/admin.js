@@ -2,7 +2,7 @@ const ADMIN_HEALTH_MODULES=WCAdminHealth.MODULES;
 const adminHealthRecords={};
 let adminHealthRunning=false;
 let adminOwnerAddress=null;
-let adminSafeVerified=false;
+let adminExecutionReady=false;
 let manualPrizeCandidate=null;
 let landGrantCandidate=null;
 let avatarGrantCandidate=null;
@@ -32,7 +32,7 @@ function renderAdminHealth(){
  }
 }
 function hideAdminPanel(){
- adminSafeVerified=false;adminOwnerAddress=null;
+ adminExecutionReady=false;adminOwnerAddress=null;
  manualPrizeCandidate=null;landGrantCandidate=null;avatarGrantCandidate=null;
  const pay=$("manualPrizePayBtn");if(pay)pay.disabled=true;
  const tab=$("adminTab");if(tab)tab.classList.add("hidden");
@@ -47,17 +47,19 @@ async function initializeAdminPanel(){
   const access=new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)"],provider);
   const owner=await access.owner();
   adminOwnerAddress=owner;
-  adminSafeVerified=false;
-  let accessMode="propietario directo (solo lectura)";
+  adminExecutionReady=false;
+  let accessMode="propietario individual (solo lectura)";
   let authorized=owner.toLowerCase()===wallet.toLowerCase();
+  adminExecutionReady=authorized;
+  if(authorized)accessMode="propietario individual conectado";
   const code=await provider.getCode(owner);
   if(code!=="0x"){
    try{
     const safe=new ethers.Contract(owner,["function getOwners() view returns(address[])","function getThreshold() view returns(uint256)","function getModulesPaginated(address,uint256) view returns(address[],address)"],provider);
     const [owners,threshold,modules]=await Promise.all([safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)]);
     const uniqueOwners=new Set(owners.map(account=>account.toLowerCase())).size===3;
-    adminSafeVerified=owners.length===3&&uniqueOwners&&BigInt(threshold)===2n&&modules[0].length===0;
-    authorized=adminSafeVerified&&(owner.toLowerCase()===wallet.toLowerCase()||owners.some(account=>account.toLowerCase()===wallet.toLowerCase()));
+    adminExecutionReady=owners.length===3&&uniqueOwners&&BigInt(threshold)===2n&&modules[0].length===0;
+    authorized=adminExecutionReady&&(owner.toLowerCase()===wallet.toLowerCase()||owners.some(account=>account.toLowerCase()===wallet.toLowerCase()));
     if(authorized)accessMode="Safe 2-de-3 verificada"+(owner.toLowerCase()===wallet.toLowerCase()?" conectada":" · firmante autorizado");
    }catch(_){
     if(owner.toLowerCase()!==wallet.toLowerCase())authorized=false;
@@ -65,7 +67,7 @@ async function initializeAdminPanel(){
   }
   if(!authorized)return false;
   $("adminTab")?.classList.remove("hidden");
-  setText("adminAccessStatus","Acceso verificado: "+accessMode+". Para firmar operaciones, conectá la propia Safe.");
+  setText("adminAccessStatus","Acceso verificado: "+accessMode+(owner.toLowerCase()===wallet.toLowerCase()?". Las operaciones administrativas se firman desde la cuenta propietaria.":". Acceso de consulta; las operaciones requieren conectar la cuenta propietaria."));
   renderAdminHealth();
   refreshSeasonFinalizationStatus().catch(e=>log("Cierre de temporada: "+(e.message||String(e))));
   refreshSeasonWinnersReview().catch(e=>log("Ranking final: "+(e.message||String(e))));
@@ -279,8 +281,8 @@ async function inspectManualPrize(){
   if(claimed)throw Error("Este premio ya fue entregado. No se puede pagar por segunda vez.");
   if(BigInt(amount)===0n)throw Error("Esta billetera no tiene un premio asignado en el ranking final.");
   manualPrizeCandidate={seasonId,recipient:ethers.getAddress(recipient),amount:BigInt(amount)};
-  const canExecute=adminSafeVerified&&adminOwnerAddress&&wallet&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase();
-  setText("manualPrizeStatus","Premio verificado: "+fmt(amount,18)+" WLD. "+(canExecute?"La Safe está conectada y puede proponer/confirmar la operación.":"Solo lectura: conectá la propia Safe para ejecutar el pago."));
+  const canExecute=adminExecutionReady&&adminOwnerAddress&&wallet&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase();
+  setText("manualPrizeStatus","Premio verificado: "+fmt(amount,18)+" WLD. "+(canExecute?"La cuenta administradora está conectada y puede ejecutar la operación.":"Solo lectura: conectá la billetera propietaria para ejecutar el pago."));
   setDisabled("manualPrizePayBtn",!canExecute);
  }catch(e){
   manualPrizeCandidate=null;setDisabled("manualPrizePayBtn",true);
@@ -291,7 +293,7 @@ async function manualPayPrize(){
  try{
   if(!manualPrizeCandidate)throw Error("Primero verificá una billetera beneficiaria.");
   const owner=await (new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)"],provider)).owner();
-  if(!adminSafeVerified||!wallet||wallet.toLowerCase()!==owner.toLowerCase())throw Error("Para ejecutar el pago debés conectar la propia Safe 2-de-3 verificada, no una cuenta firmante individual.");
+  if(!adminExecutionReady||!wallet||wallet.toLowerCase()!==owner.toLowerCase())throw Error("Para ejecutar el pago debés conectar la billetera propietaria del contrato.");
   if(manualPrizeCandidate.seasonId!==seasonId)throw Error("La temporada cambió. Volvé a verificar el premio.");
   const recipient=manualPrizeCandidate.recipient;
   const [finalized,amount,claimed]=await Promise.all([
@@ -313,7 +315,7 @@ async function manualPayPrize(){
 }
 
 function assertSafeAssetExecution(){
- if(!adminSafeVerified||!wallet||!adminOwnerAddress||wallet.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("Esta operación requiere abrir el juego desde la Safe 2-de-3 verificada y ejecutar la transacción allí.");
+ if(!adminExecutionReady||!wallet||!adminOwnerAddress||wallet.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("Esta operación requiere conectar la billetera propietaria del contrato.");
  if(!adminAssetController)throw Error("AdminAssetController no está configurado.");
 }
 async function registeredRecipient(raw){
@@ -362,7 +364,7 @@ async function previewLandGrant(){
   landGrantCandidate={recipient,landId,level,specialization,seasonId,progressionAddress:controllerProgression};
   const typeName=["Común","Minera","Defensiva"][specialization];
   setText("adminGrantStatus","Concesión verificada: parcela "+landId+" · "+typeName+" · nivel "+level+" · destinatario registrado "+recipient+".");
-  setDisabled("grantLandBtn",!(adminSafeVerified&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase()));
+  setDisabled("grantLandBtn",!(adminExecutionReady&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase()));
  }catch(e){landGrantCandidate=null;setDisabled("grantLandBtn",true);setText("adminGrantStatus",e.shortMessage||e.message||String(e));}
 }
 async function executeLandGrant(){
@@ -391,7 +393,7 @@ async function previewAvatarGrant(){
   if(!Number.isInteger(quantity)||quantity<1||quantity>100)throw Error("La cantidad de avatares debe ser de 1 a 100 por operación.");
   avatarGrantCandidate={recipient,quantity};
   setText("adminAvatarStatus","Concesión verificada: "+quantity+" avatares para la billetera registrada "+recipient+".");
-  setDisabled("grantAvatarsBtn",!(adminSafeVerified&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase()));
+  setDisabled("grantAvatarsBtn",!(adminExecutionReady&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase()));
  }catch(e){avatarGrantCandidate=null;setDisabled("grantAvatarsBtn",true);setText("adminAvatarStatus",e.shortMessage||e.message||String(e));}
 }
 async function executeAvatarGrant(){
