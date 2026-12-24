@@ -212,6 +212,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
           <div class="metric"><small>Bloqueados para ataque</small><strong id="attackReserved">—</strong><small id="attackUnlock">Liberación: —</small></div>
           <div class="metric"><small>Ataques usados</small><strong id="attacksUsed">—</strong></div>
           <div class="metric"><small>Ataques restantes</small><strong id="attacksLeft">—</strong></div>
+          <div class="metric"><small>Fuerza por avatar</small><strong id="attackForcePerAvatar">—</strong></div>
         </div>
         <div class="reserveAction">
           <b>Reservar para ataque</b>
@@ -226,6 +227,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         <div class="reserveStats">
           <div class="metric"><small>Bloqueados para defensa</small><strong id="defenseReserved">—</strong><small id="defenseUnlock">Liberación: —</small></div>
           <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
+          <div class="metric"><small>Defensa por parcela</small><strong id="defenseForcePerLand">—</strong></div>
         </div>
         <div class="reserveAction">
           <b>Reservar para defensa</b>
@@ -773,6 +775,8 @@ async function refreshCombat(){
  const [used,reserves,avatarCount,phase]=await Promise.all([combat.attacksUsedInCurrentWindow(wallet),combat.combatReservesOf(wallet),avatarNFT?avatarNFT.avatarCountOf(wallet):0n,manager.seasonState(seasonId)]);
  setText("attacksUsed",Number(used)+" / "+Number(avatarCount));setText("attacksLeft",String(Math.max(0,Number(avatarCount)-Number(used))));
  setText("attackPower",fmt(reserves.freeBalance,tokenDecimals));setText("attackReserved",fmt(reserves.activeAttack,tokenDecimals));setText("defenseReserved",fmt(reserves.defense,tokenDecimals));setText("defenseLands",String(ownedIds.length));
+ setText("attackForcePerAvatar",avatarCount>0n?fmt(reserves.activeAttack/avatarCount,tokenDecimals,2)+"%":"—");
+ setText("defenseForcePerLand",ownedIds.length>0?fmt(reserves.defense/BigInt(ownedIds.length),tokenDecimals,2)+"%":"—");
  const now=Number((await provider.getBlock("latest")).timestamp);const attackRemaining=Math.max(0,Number(reserves.attackExpiresAt)-now);const defenseRemaining=Math.max(0,Number(reserves.defenseExpiresAt)-now);
  const countdown=s=>s<=0?"Liberada":String(Math.floor(s/3600)).padStart(2,"0")+":"+String(Math.floor((s%3600)/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
  setText("attackUnlock",BigInt(reserves.activeAttack)>0n?"Liberación en "+countdown(attackRemaining):"Reserva liberada");
