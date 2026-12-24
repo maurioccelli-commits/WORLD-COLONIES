@@ -81,7 +81,9 @@ async function main() {
   }
   if (startTime > 0xffffffffffffffffn) throw new Error("La fecha de inicio excede el límite uint64.");
 
-  const durationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");\n  if (durationDays < 1n || durationDays > 0xffffffffffffffffn / 86400n) throw new Error("SEASON_DURATION_DAYS debe ser un entero positivo que quepa en el calendario uint64.");\n  const seasonId = count + 1n;
+  const durationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
+  if (durationDays < 1n || durationDays > 0xffffffffffffffffn / 86400n) throw new Error("SEASON_DURATION_DAYS debe ser un entero positivo que quepa en el calendario uint64.");
+  const seasonId = count + 1n;
   const tokenName = process.env.SEASON_TOKEN_NAME || "WORLD COLONIES Season " + seasonId;
   const tokenSymbol = process.env.SEASON_TOKEN_SYMBOL || "WC-S" + seasonId;
   if (!tokenName.trim() || !tokenSymbol.trim()) throw new Error("El nombre y símbolo de la temporada no pueden estar vacíos.");
