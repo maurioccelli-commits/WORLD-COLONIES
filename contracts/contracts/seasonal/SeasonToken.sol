@@ -216,8 +216,10 @@ contract SeasonToken is ERC20 {
         if (!combatControllers[msg.sender]) revert OnlyCombatController();
         if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
         if (account == address(0)) revert ZeroAddress();
-        uint256 current = defenseReserveOf[account];
-        if (amount > current && amount - current > freeBalanceOf(account)) revert InsufficientFreeBalance();
+        uint256 currentActive = block.timestamp < defenseReserveUntil[account]
+            ? defenseReserveOf[account] : 0;
+        uint256 availableForReplacement = freeBalanceOf(account) + currentActive;
+        if (amount > availableForReplacement) revert InsufficientFreeBalance();
         defenseReserveOf[account] = amount;
         uint64 expiresAt = amount == 0 ? 0 : uint64(block.timestamp + 6 hours);
         defenseReserveUntil[account] = expiresAt;
