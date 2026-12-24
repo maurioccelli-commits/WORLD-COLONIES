@@ -62,7 +62,7 @@ Importar el segundo JSON en Transaction Builder de la misma Safe y en World Chai
 5. `SeasonManager.setSeasonModule(seasonId, landProgression, false, true)`.
 6. `AdminAssetController.setSeasonProgression(seasonId, landProgression)`.
 
-Comprobar cuidadosamente direcciones, `seasonId`, los permisos de los dos módulos y la tabla de premios aprobada. Solo después de esa revisión, los dos firmantes ejecutan el lote. El lote puede ejecutarse como una operación atómica de Safe; si una llamada falla, se revierte el lote completo. El motor de combate no se configura en este flujo: queda pendiente de resolver y verificar el proveedor de aleatoriedad adecuado.
+Comprobar cuidadosamente direcciones, `seasonId`, los permisos de los dos módulos y la tabla de premios aprobada. Solo después de esa revisión, los dos firmantes ejecutan el lote. El lote puede ejecutarse como una operación atómica de Safe; si una llamada falla, se revierte el lote completo. **El combate no utiliza un proveedor de aleatoriedad ni requiere un oráculo.** `CombatEngine` está diseñado como resolución sincrónica y determinista: toma una instantánea de las reservas asignadas, normaliza la fuerza de ataque por cantidad de avatares y la defensa por cantidad de parcelas (aplicando el límite defensivo de la parcela), liquida la producción disponible y calcula el botín con `CombatMath.calculateLoot`. No hay sorteo, semilla externa ni resultado aleatorio que solicitar. El despliegue y registro de `CombatEngine` en cada temporada debe tratarse como una operación de configuración propia; no forma parte de este lote de seis llamadas.
 
 ## Límites y precauciones
 
