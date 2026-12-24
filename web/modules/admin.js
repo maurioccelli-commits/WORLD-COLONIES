@@ -126,7 +126,16 @@ async function runHealthProbe(key){
   if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("AdminAssetController no pertenece a la Safe verificada.");
   if(registry.toLowerCase()!==addr("playerRegistry").toLowerCase()||landAddress.toLowerCase()!==addr("landNFT").toLowerCase()||avatarAddress.toLowerCase()!==addr("combatAvatarNFT").toLowerCase())throw Error("Las direcciones del controlador no coinciden con la configuración del juego.");
   if(progressionAddress.toLowerCase()!==(await progression.getAddress()).toLowerCase())return {ok:true,degraded:true,detail:"Controlador seguro conectado, pero la progresión de esta temporada aún no está vinculada."};
-  return {ok:true,detail:"Concesiones atómicas operativas. Solo wallets registradas; parcelas nivel 1–5 y especialización común/minera/defensiva; avatares con límite por operación."};
+  const [registryOwner,landController,avatarController,progressionController,progressionOwner]=await timeout(Promise.all([
+   (new ethers.Contract(registry,["function owner() view returns(address)"],readProvider||provider)).owner(),
+   (new ethers.Contract(landAddress,["function adminController() view returns(address)"],readProvider||provider)).adminController(),
+   (new ethers.Contract(avatarAddress,["function adminController() view returns(address)"],readProvider||provider)).adminController(),
+   progression.adminController(),
+   progression.owner()
+  ]));
+  const controllerAddress=await adminAssetController.getAddress();
+  if(registryOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||progressionOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||[landController,avatarController,progressionController].some(value=>value.toLowerCase()!==controllerAddress.toLowerCase()))throw Error("Las autorizaciones entre Safe, registro, NFT y progresión no coinciden.");
+  return {ok:true,detail:"Concesiones atómicas operativas. Registro y contratos bajo Safe; parcelas nivel 1–5 y especialización común/minera/defensiva; avatares con límite por operación."};
  }
  if(key==="season"){
   if(!configured("seasonManager"))return {configured:false,detail:"Falta la dirección de SeasonManager."};
