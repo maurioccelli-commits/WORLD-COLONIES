@@ -45,8 +45,8 @@ for (const scriptPath of localScripts) {
 // that would fail when classic browser scripts share the page's global lexical scope.
 new vm.Script(sources.join("\n;\n"), { filename: "web:combined-classic-scripts" });
 
-const declaredFunctions = new Set([...sources.join("\n").matchAll(/^(?:async\\s+)?function\\s+([A-Za-z_$][\\w$]*)/gm)].map(match => match[1]));
-const inlineHandlers = [...html.matchAll(/\\bon(?:click|change|input|keyup|keydown|submit)\\s*=\\s*["\x27]\\s*([A-Za-z_$][\\w$]*)\\s*\\(/gi)].map(match => match[1]);
+const declaredFunctions = new Set([...sources.join("\n").matchAll(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm)].map(match => match[1]));
+const inlineHandlers = [...html.matchAll(/\bon(?:click|change|input|keyup|keydown|submit)\s*=\s*["']\s*([A-Za-z_$][\w$]*)\s*\(/gi)].map(match => match[1]);
 const missingHandlers = [...new Set(inlineHandlers)].filter(name => !declaredFunctions.has(name));
 if (missingHandlers.length) {
   throw new Error("Visible controls reference missing functions: " + missingHandlers.join(", "));
