@@ -74,16 +74,14 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 @media(max-width:850px){.globeLayout{grid-template-columns:1fr}.globeStage{height:clamp(350px,88vw,520px)}}
 @media(max-width:440px){.globeStage{height:360px;min-height:360px}.globeHint{max-width:65%;line-height:1.3}}
 
-/* Combat reserve controls stay inside the visible globe sidebar, including fullscreen mode. */
-.reservePanel{display:flex;flex-direction:column;gap:9px;padding:10px;border:1px solid #356176;border-radius:12px;background:linear-gradient(145deg,#10283a,#091725)}
-.reserveStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.reserveStats .metric{padding:7px}.reserveStats .metric small{font-size:10px}.reserveStats .metric strong{font-size:14px}
-.reserveAction{display:flex;flex-direction:column;gap:6px;padding:9px;border-radius:10px;background:#0a1b2a;border:1px solid #2b4b61}
-.reserveAction>b{font-size:13px}.reserveAction>small{font-size:11px;line-height:1.4;color:#a9c2d1}
-.reserveAction .field{padding:9px}.reserveAction button{width:100%;font-size:12px;padding:10px}
-#combatNotice{font-size:11px}
-@media(min-width:701px){.targetPanel{max-height:calc(100dvh - 84px);overflow-y:auto}.reservePanel{margin-top:2px}}
-@media(max-width:700px){.world-view #page-combat .targetPanel{max-height:48dvh;bottom:10px;padding:9px!important}.world-view #page-combat .targetPanel .reservePanel{gap:6px}.world-view #page-combat .targetPanel .reserveStats{grid-template-columns:repeat(3,minmax(0,1fr))}.world-view #page-combat .targetPanel .reserveStats .metric{padding:5px}.world-view #page-combat .targetPanel .reserveStats .metric strong{font-size:11px}.world-view #page-combat .targetPanel .reserveAction{padding:7px}}
+/* Dedicated attack/defense page */
+.reservePanel{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid #356176;border-radius:12px;background:linear-gradient(145deg,#10283a,#091725)}
+.reserveStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.reserveAction{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding:12px;border-radius:10px;background:#0a1b2a;border:1px solid #2b4b61}
+.reserveAction>b{font-size:14px}.reserveAction>small{font-size:12px;line-height:1.5;color:#a9c2d1}
+.reserveAction .field{padding:10px}.reserveAction button{width:100%}
+.reservePageLayout{margin-top:14px}
+@media(max-width:700px){.reservePageLayout{grid-template-columns:1fr}.reserveStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -103,7 +101,8 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 </section>
 <nav class="tabs">
   <button class="tab active" data-tab="colony">Mi colonia</button>
-  <button class="tab" data-tab="combat">Combate</button>
+  <button class="tab" data-tab="combat">Mapa de combate</button>
+  <button class="tab" data-tab="reserves">Ataque y defensa</button>
   <button class="tab" data-tab="ranking">Ranking y premios</button>
   <button class="tab" data-tab="rules">Reglas</button>
 </nav>
@@ -189,30 +188,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
            <select id="landSpecialization" class="field" style="width:100%;margin-top:5px;padding:8px"><option value="0">Ninguna</option><option value="1">Minera</option><option value="2">Defensiva</option></select>
            <button id="upgradeLandBtn" style="margin-top:8px;width:100%" disabled onclick="upgradeSelectedLand()">Mejorar parcela</button>
          </div>
-        <section class="reservePanel" aria-label="Reservas de combate">
-          <div class="row"><b>⚔️ Tus reservas de combate</b><span class="pill">CLY</span></div>
-          <div class="reserveStats">
-            <div class="metric"><small>CLY libres</small><strong id="attackPower">—</strong></div>
-            <div class="metric"><small>Bloqueados para ataque</small><strong id="attackReserved">—</strong></div>
-            <div class="metric"><small>Bloqueados para defensa</small><strong id="defenseReserved">—</strong></div>
-            <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
-            <div class="metric"><small>Ataques usados</small><strong id="attacksUsed">—</strong></div>
-            <div class="metric"><small>Ataques restantes</small><strong id="attacksLeft">—</strong></div>
-          </div>
-          <div class="reserveAction">
-            <b>⚔️ Reservar para ataque</b>
-            <small>Elegí cuántos CLY bloquear. Se reparten entre tus avatares y quedan inmovilizados 6 horas.</small>
-            <input id="attackReserveAmount" class="field" type="number" min="0" step="any" placeholder="Cantidad de CLY">
-            <button id="assignAttackBtn" disabled onclick="assignAttackReserve()">Bloquear CLY para ataque · 6 h</button>
-          </div>
-          <div class="reserveAction">
-            <b>🛡️ Reservar para defensa</b>
-            <small>Elegí la reserva total. Se reparte entre tus parcelas. Poné 0 para liberar toda la reserva.</small>
-            <input id="defenseReserveAmount" class="field" type="number" min="0" step="any" placeholder="Reserva total de CLY">
-            <button id="setDefenseBtn" disabled onclick="setDefenseReserve()">Guardar reserva de defensa</button>
-          </div>
-          <p class="small muted">Los tokens reservados no se pueden transferir ni gastar. Ningún CLY puede contar para ataque y defensa al mismo tiempo.</p>
-        </section>
+
         <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar parcela seleccionada</button>
         <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar esta parcela</button>
         <div class="notice warn" id="combatNotice">Combate disponible cuando el módulo de esta temporada esté conectado.</div>
@@ -221,6 +197,49 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
     <section class="worldFeed"><div class="row"><b>⚔️ Ataques LIVE</b><span class="small muted" id="attackFeedStatus">Vista previa</span></div><div id="attackFeedList" class="worldFeedList"><div class="feedEmpty">Esperando ataques confirmados on-chain.</div></div></section>
   </section>
 </section>
+
+<section id="page-reserves" class="page">
+  <div class="panel">
+    <div class="eyebrow">Gestión de fuerzas</div>
+    <h3>⚔️ Ataque y defensa</h3>
+    <p class="small muted">Administrá tus reservas globales desde esta página. Estos controles no dependen de la parcela que selecciones en el mapa.</p>
+    <div class="layout reservePageLayout">
+      <section class="panel">
+        <h3>⚔️ Ataque</h3>
+        <p class="small muted">Asigná CLY a tu fuerza ofensiva. Los tokens quedan bloqueados durante 6 horas y se distribuyen equitativamente entre todos tus avatares.</p>
+        <div class="reserveStats">
+          <div class="metric"><small>CLY libres</small><strong id="attackPower">—</strong></div>
+          <div class="metric"><small>Bloqueados para ataque</small><strong id="attackReserved">—</strong></div>
+          <div class="metric"><small>Ataques usados</small><strong id="attacksUsed">—</strong></div>
+          <div class="metric"><small>Ataques restantes</small><strong id="attacksLeft">—</strong></div>
+        </div>
+        <div class="reserveAction">
+          <b>Reservar para ataque</b>
+          <small>Elegí cuántos CLY bloquear. Se reparten entre tus avatares y quedan inmovilizados 6 horas.</small>
+          <input id="attackReserveAmount" class="field" type="number" min="0" step="any" placeholder="Cantidad de CLY">
+          <button id="assignAttackBtn" disabled onclick="assignAttackReserve()">Bloquear CLY para ataque · 6 h</button>
+        </div>
+      </section>
+      <section class="panel">
+        <h3>🛡️ Defensa</h3>
+        <p class="small muted">Asigná una reserva general de defensa. Los tokens se distribuyen equitativamente entre todas tus parcelas.</p>
+        <div class="reserveStats">
+          <div class="metric"><small>Bloqueados para defensa</small><strong id="defenseReserved">—</strong></div>
+          <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
+        </div>
+        <div class="reserveAction">
+          <b>Reservar para defensa</b>
+          <small>Elegí la reserva total. Se reparte entre tus parcelas. Poné 0 para liberar toda la reserva.</small>
+          <input id="defenseReserveAmount" class="field" type="number" min="0" step="any" placeholder="Reserva total de CLY">
+          <button id="setDefenseBtn" disabled onclick="setDefenseReserve()">Guardar reserva de defensa</button>
+        </div>
+      </section>
+    </div>
+    <div class="notice" style="margin-top:12px">Los tokens reservados no se pueden transferir ni gastar. Un mismo CLY no puede contar para ataque y defensa al mismo tiempo. La reserva de defensa se libera al terminar la temporada.</div>
+    <div id="combatNotice" class="notice warn" style="margin-top:10px">Combate disponible cuando el módulo de esta temporada esté conectado.</div>
+  </div>
+</section>
+
 <section id="page-ranking" class="page">
   <div class="layout">
     <section class="panel">
