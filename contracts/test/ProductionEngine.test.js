@@ -193,21 +193,28 @@ describe("ProductionEngine", function () {
 
 
   it("settles every parcel in bounded batches, aggregates by owner and starts the final ranking snapshot", async function () {
-    const { playerA, playerB, manager, engine, token, ranking } = await fixture();
+    const { playerA, playerB, minter, manager, engine, token, ranking } = await fixture();
     const season = await manager.seasons(1);
+    await minter.mint(playerB.address, 101);
     await moveTo(Number(season.endTime));
 
     await expect(engine.finalizeSeason(0))
       .to.be.revertedWithCustomError(engine, "InvalidFinalizationBatch");
     await engine.finalizeSeason(100);
 
-    expect(await engine.productionFinalized()).to.equal(true);
-    expect(await token.productionFinalized()).to.equal(true);
+    expect(await engine.productionFinalized()).to.equal(false);
+    expect(await engine.finalizationCursor()).to.equal(101n);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(7200n);
     expect(await token.eligibleBalanceOf(playerB.address)).to.equal(3600n);
+
+    await engine.finalizeSeason(100);
+    expect(await engine.productionFinalized()).to.equal(true);
+    expect(await token.productionFinalized()).to.equal(true);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(7200n);
     expect(await engine.lastClaimedAt(1)).to.equal(season.endTime);
     expect(await engine.lastClaimedAt(2)).to.equal(season.endTime);
     expect(await engine.lastClaimedAt(3)).to.equal(season.endTime);
+    expect(await engine.lastClaimedAt(101)).to.equal(season.endTime);
     expect(await ranking.finalizationStarted()).to.equal(true);
     await expect(engine.finalizeSeason(100))
       .to.be.revertedWithCustomError(engine, "ProductionAlreadyFinalized");
