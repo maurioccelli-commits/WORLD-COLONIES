@@ -29,7 +29,7 @@
 - `devnet/server.js` se redujo a un punto de entrada pequeño.
 - El servidor HTTP, rutas, configuración, logging y proceso Hardhat/bots se separaron en módulos.
 - Se mantuvieron el chainId ficticio 31338, faucet de pruebas, proxy RPC, límites y rutas existentes.
-- Se añadieron pruebas para configuración aislada, redacción de claves de prueba, estado de salud, configuración pública, rechazo de direcciones inválidas del faucet y bloqueo/reenvío correcto del proxy RPC.
+- Se añadieron pruebas para configuración aislada, redacción de claves de prueba, estado de salud, configuración pública, rechazo de direcciones inválidas del faucet, bloqueo/reenvío correcto del proxy RPC y arranque/uso/apagado real del servidor Devnet.
 
 ### Integración continua
 - Los cambios de frontend y Devnet ahora activan las verificaciones correspondientes.
