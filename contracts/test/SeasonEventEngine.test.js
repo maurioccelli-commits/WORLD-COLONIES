@@ -22,7 +22,7 @@ describe("SeasonEventEngine", function () {
     const start = seasonStart + 3600, end = start + 7200;
     await engine.scheduleProductionMultiplier(1, start, end, 20_000);
     expect(await engine.eventCount(1)).to.equal(1);
-    expect((await engine.getEvent(1, 0)).valueBps).to.equal(20_000);
+    expect((await engine["getEvent(uint256,uint256)"](1, 0)).valueBps).to.equal(20_000);
     expect(await engine.productionMultiplierBps(1)).to.equal(10_000);
     await moveTo(start);
     expect(await engine.productionMultiplierBps(1)).to.equal(20_000);
