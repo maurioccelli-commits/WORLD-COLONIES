@@ -60,6 +60,11 @@ jobs:
           npm update minimatch
           npm ls minimatch --all
           npm audit || true
+      - name: Test patched serialize-javascript override
+        run: |
+          npm update serialize-javascript
+          npm ls serialize-javascript --all
+          npm audit || true
       - name: Compile contracts
         run: npm run compile
       - name: Run unit tests
