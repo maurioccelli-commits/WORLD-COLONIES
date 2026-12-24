@@ -40,6 +40,8 @@ jobs:
         run: npm run test:web
       - name: Validate deployment scripts
         run: node --check scripts/deploy.js && node --check scripts/create-season.js && node --check scripts/benchmark-ranking.js && node --check scripts/verify-sepolia.js
+      - name: Install isolated Devnet dependencies
+        run: npm install --prefix ../devnet --no-audit --no-fund
       - name: Validate modular Devnet host
         run: node --check ../devnet/server.js && find ../devnet/src -type f -name "*.js" -print0 | xargs -0 -n1 node --check && node --test ../devnet/test/*.test.js
   ranking-stress:
