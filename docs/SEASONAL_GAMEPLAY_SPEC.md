@@ -12,6 +12,7 @@
 > - **Especialización:** todas las parcelas se adquieren básicas. Al mejorar del nivel 1 al 2, el jugador elige minera, defensiva o ninguna. La especialización defensiva es la única que habilita el tope de 110%.
 > - **Progresión de parcela por temporada:** cada parcela comienza en nivel 1. Las mejoras cuestan 10, 20, 40 y 80 CLY respectivamente (niveles 1→2, 2→3, 3→4 y 4→5); el coste se quema on-chain y no vuelve al saldo. Al pasar de nivel 1 a 2 se elige una sola especialización: ninguna, minera o defensiva. La elección queda fijada durante esa temporada. Cada temporada utiliza un módulo de progresión nuevo, por lo que todas las parcelas vuelven a nivel 1 y deben volver a especializarse si se desea el límite defensivo de 110%.
 > - **Cálculo por unidad:** fuerza ofensiva = reserva de ataque activa / cantidad de avatares; fuerza defensiva = reserva general de defensa / cantidad de parcelas, con el tope individual correspondiente.
+> - **Liberación al cierre:** la reserva de ataque se desbloquea al cumplir las 6 horas y, si la temporada termina antes, al cierre de temporada. La reserva de defensa también se libera automáticamente al finalizar la temporada.
 > - **Sin doble contabilización:** reservar tokens para ataque los excluye de defensa y del saldo libre; reservarlos para defensa los excluye de ataque y del saldo libre. La expiración de la reserva de ataque libera los tokens automáticamente al terminar las 6 horas.
 >
 
