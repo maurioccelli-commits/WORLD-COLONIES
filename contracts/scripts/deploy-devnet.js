@@ -142,7 +142,9 @@ async function main() {
     await land.getAddress(),
     await manager.getAddress(),
     (await manager.seasons(seasonId)).token,
-    seasonId
+    seasonId,
+    deployer.address,
+    ethers.ZeroAddress
   ]);
   await (await manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)).wait();
 
