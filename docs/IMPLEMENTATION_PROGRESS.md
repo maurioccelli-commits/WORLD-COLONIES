@@ -89,7 +89,7 @@
 ## Registro y concesiones administrativas (implementación en curso)
 
 - Se agregó `PlayerRegistry`: cada wallet se registra por sí misma una sola vez. No existe una función de baja ni de transferencia del registro.
-- Se agregó `AdminAssetController`, con propiedad inicial de la Safe 2-de-3. Los contratos NFT solo aceptan acuñación administrativa desde este controlador, no desde el owner ni desde el navegador.
+- Se agregó `AdminAssetController`, cuya propiedad se transfiere a la Safe 2-de-3 al finalizar el despliegue verificado (el deployer la conserva temporalmente durante el cableado inicial). Los contratos NFT solo aceptan acuñación administrativa desde este controlador, no desde el owner ni desde el navegador.
 - La concesión de parcela verifica registro, ID único y rango de 18.000; luego acuña el NFT y guarda nivel 1–5 y especialización común/minera/defensiva en la progresión de la temporada dentro de la misma transacción. Si una parte falla, toda la operación revierte.
 - Las concesiones de avatares requieren registro y limitan cada operación a 100 unidades. Los NFT mantienen su carácter soulbound.
 - Las progresiones futuras deben desplegarse bajo propiedad de la Safe y asociarse una sola vez mediante `setSeasonProgression`; el panel verifica la asociación antes de permitir una concesión.
