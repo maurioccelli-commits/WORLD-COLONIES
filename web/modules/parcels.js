@@ -206,7 +206,7 @@ async function revokeLandApproval(){
  finally{if(button)button.disabled=false}
 }
 async function buyLand(landId){
- if(refreshAllInFlight){log("La página está actualizando los datos; esperá unos segundos antes de comprar.");return}
+ if(refreshAllInFlight)refreshAllPending=true;
  if(landPurchaseInFlight){log("Ya hay una compra de parcela en curso; esperá su confirmación.");return}
  if(!Number.isInteger(Number(landId))||Number(landId)<1||Number(landId)>globeState.maxLands){log("Seleccioná una parcela válida del globo.");notice("targetNotice","Seleccioná una parcela válida antes de comprar.");return}
  if(!sale||!wld||!wallet){log("Compra detenida: billetera o contratos no disponibles.");notice("targetNotice","Conectá la billetera para comprar.");return}
