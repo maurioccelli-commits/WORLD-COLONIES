@@ -7,9 +7,8 @@
 >
 > Esta aclaración prevalece sobre las menciones históricas contradictorias más abajo, incluidas las que indiquen cinco ataques por jugador, división ofensiva entre cinco o distribución defensiva entre todas las parcelas sin distinguir nivel.
 > - Fuerza ofensiva individual: `F_A = T_A / N_A`, donde `T_A` es la reserva ofensiva activa y `N_A` la cantidad de avatares de combate. Cada token equivale a 1 punto porcentual antes de distribuir. No existe divisor fijo de cinco.
-> - Para parcelas de **nivel 1 solamente**, fuerza defensiva individual: `F_D = T_D / N_{P1}`, donde `T_D` es la reserva defensiva activa y `N_{P1}` la cantidad de parcelas de nivel 1 del jugador. Cada token equivale a 1 punto porcentual y el máximo de cada parcela de nivel 1 es 100%.
-> - Ejemplos defensivos de nivel 1: 1 parcela/100 tokens = 100%; 2 parcelas/200 tokens = 100% cada una; 4 parcelas/100 tokens = 25% cada una.
-> - No extrapolar la fórmula de distribución defensiva de nivel 1 a parcelas de niveles 2–5. El requisito de tokens para alcanzar 100% de protección depende del nivel, y es igual para parcelas comunes, mineras y defensivas: niveles 1–5 = 100/200/400/800/1.600. La especialización defensiva puede habilitar máximo 110%; la minera no.
+> - La reserva defensiva activa se reparte en partes iguales entre **todas** las parcelas del jugador, independientemente de nivel y especialización. Luego, la defensa individual se calcula según el requisito de tokens del nivel: 100/200/400/800/1.600 tokens para niveles 1–5. La especialización defensiva puede habilitar un máximo de 110%; las demás, 100%.
+> - Ejemplo: 4 parcelas y 400 tokens = 100 tokens por parcela. Una parcela nivel 1 alcanza 100%; nivel 2, 50%; nivel 3, 25%. No se pondera el reparto por nivel.
 > - La cantidad de ataques disponibles por ronda corresponde a los avatares habilitados. Las rondas fijas son 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3); no es un cooldown móvil.
 > - Las reservas ofensiva y defensiva son explícitas, bloqueadas mientras están asignadas y mutuamente excluyentes. Un token no puede contarse en ambas reservas ni en el saldo libre.
 >
@@ -317,7 +316,7 @@ La tasa numérica, el límite de acumulación y la economía total de emisión s
 La implementación vigente es síncrona y determinista; no requiere aleatoriedad externa. Los párrafos históricos sobre espera de callbacks, timeout, bloqueo asíncrono y porcentaje fijo no describen la versión actual.
 
 - La reserva ofensiva activa se divide equitativamente entre todos los avatares del jugador: fuerza por avatar = reserva ofensiva / cantidad de avatares.
-- Para parcelas de nivel 1 solamente, la reserva defensiva activa se divide equitativamente entre todas las parcelas de nivel 1: fuerza por parcela = reserva defensiva / cantidad de parcelas de nivel 1. No extrapolar esta fórmula a niveles 2–5.
+- La reserva defensiva activa se divide equitativamente entre todas las parcelas del jugador; la defensa de cada parcela se convierte a porcentaje según el requisito de tokens de su nivel.
 - La cantidad de ataques disponibles por ronda corresponde a los avatares habilitados; cada avatar puede atacar el mismo objetivo una sola vez por ronda fija.
 - Las rondas son 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3).
 - El atacante necesita un avatar soulbound, pero no necesita parcelas.
@@ -372,3 +371,14 @@ No existe un límite acumulado global de robos por parcela. Cada atacante puede 
 El robo válido descuenta exactamente `R` de la producción/saldo robable del defensor y acredita exactamente `R` al atacante, conservando la elegibilidad correspondiente. El robo no crea suministro ni permite contabilizar dos veces la misma unidad.
 
 La regla anterior determina el resultado económico de la comparación de fuerzas y el importe del botín; no debe sustituirse por una probabilidad aleatoria de éxito ni por un porcentaje fijo de robo. La fuente de aleatoriedad solo será necesaria para otras mecánicas que se aprueben expresamente, no para alterar esta fórmula.
+
+
+## Reparto defensivo igualitario y defensa por nivel (24-12-2026)
+
+- Confirmación del usuario: la reserva defensiva se reparte en partes iguales entre todas las parcelas del jugador, sin importar su nivel o especialización.
+- Después del reparto, la defensa de cada parcela se calcula usando el requisito para alcanzar 100%: nivel 1 = 100 tokens; nivel 2 = 200; nivel 3 = 400; nivel 4 = 800; nivel 5 = 1.600.
+- Fórmula: tokens por parcela = reserva activa / cantidad total de parcelas; defensa individual = tokens por parcela / requisito del nivel × 100, limitada a 100% o 110% si la parcela tiene especialización defensiva.
+- `LandProgression` expone el requisito de protección por nivel. `CombatEngine` aplica el reparto global igualitario y convierte la cuota en fuerza porcentual de la parcela atacada.
+- El límite de asignación de reserva permite hasta 1.760 tokens por parcela (1.600 para nivel 5 y 10% adicional defensivo); la fuerza efectiva siempre queda limitada por el tope de cada parcela.
+- Se agregaron pruebas de integración para el cálculo de defensa de una parcela de nivel 2 dentro de una cartera con parcelas de distintos niveles, y se ajustó la prueba de límite defensivo de 110% para el requisito del nivel 2.
+- Pendiente: ejecutar CI de esta revisión. Sin despliegues ni transacciones en redes.
