@@ -82,6 +82,21 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 .reserveAction .field{padding:10px}.reserveAction button{width:100%}
 .reservePageLayout{margin-top:14px}
 @media(max-width:700px){.reservePageLayout{grid-template-columns:1fr}.reserveStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Administrative health dashboard */
+.healthGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+.healthItem{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid #29465a;border-radius:11px;background:#091725;min-width:0}
+.healthHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.healthState{font-size:10px;font-weight:900;letter-spacing:.04em;border-radius:99px;padding:4px 8px;border:1px solid #496174;color:#b9cbd6;background:#172b3b;white-space:nowrap}
+.healthState.ok{border-color:#286b58;color:#a7ebc6;background:#0c251f}
+.healthState.fail{border-color:#8b414a;color:#ffc0c0;background:#35171e}
+.healthState.warn{border-color:#806637;color:#f4d89c;background:#2a2111}
+.healthDetail{font-size:11px;color:#a9bfce;overflow-wrap:anywhere;min-height:30px}
+.healthMeta{font-size:10px;color:#718b9f}
+.healthActions{display:flex;gap:6px;flex-wrap:wrap}
+.healthActions button{padding:6px 9px;font-size:11px}
+@media(max-width:520px){.healthGrid{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -105,6 +120,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
   <button class="tab" data-tab="reserves">Ataque y defensa</button>
   <button class="tab" data-tab="ranking">Ranking y premios</button>
   <button class="tab" data-tab="rules">Reglas</button>
+  <button class="tab hidden" id="adminTab" data-tab="admin">Administración</button>
 </nav>
 
 <section id="page-colony" class="page active">
@@ -258,6 +274,21 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
   </div>
 </section>
 
+<section id="page-admin" class="page">
+  <section class="panel">
+    <div class="row"><div><div class="eyebrow">Control operativo</div><h3 style="margin:3px 0">🛠️ Estado de los módulos</h3></div><span class="pill" id="adminHealthSummary">SIN COMPROBAR</span></div>
+    <p class="small muted">Diagnóstico de solo lectura. Cada estado se obtiene consultando la red y los contratos configurados; cargar una pantalla no equivale a una comprobación satisfactoria.</p>
+    <div class="healthActions"><button id="runAllHealthBtn" onclick="runAllHealthChecks()">Ejecutar revisión general</button></div>
+    <div id="adminHealthGrid" class="healthGrid" aria-live="polite"></div>
+    <div class="healthMeta" id="adminHealthCheckedAt" style="margin-top:10px">Todavía no se ejecutaron comprobaciones.</div>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <h3>🎛️ Operaciones administrativas</h3>
+    <div class="notice warn"><b>Asignación de parcelas y avatares temporalmente bloqueada.</b><br>Los contratos actuales solo permiten emitir estos NFT mediante sus contratos de venta. Son intransferibles y todavía no existe un registro on-chain de jugadores ni un mecanismo administrativo de concesión auditado. No se habilitarán botones que puedan aparentar una entrega sin ejecutarla de forma segura.</div>
+    <div class="notice" style="margin-top:9px"><b>Correcciones y premios manuales:</b> requieren un flujo contractual con registro de jugadores, autorización multifirma, verificación del ranking final e idempotencia para impedir pagos duplicados. El panel no permitirá modificar resultados ni enviar premios por fuera de ese flujo.</div>
+  </section>
+</section>
+
 <section id="page-rules" class="page">
   <div class="layout">
     <section class="panel">
@@ -306,5 +337,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 <script src="./modules/rewards.js"></script>
 <script src="./modules/live-data.js"></script>
 <script src="./modules/globe.js"></script>
+<script src="./modules/admin-health.js"></script>
+<script src="./modules/admin.js"></script>
 </body>
 </html>
