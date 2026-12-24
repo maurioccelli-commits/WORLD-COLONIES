@@ -12,9 +12,11 @@ const expectedOrder = [
   "modules/core.js",
   "modules/season-wallet.js",
   "modules/parcels.js",
+  "modules/production.js",
   "modules/avatars.js",
   "modules/combat.js",
   "modules/ranking.js",
+  "modules/rewards.js",
   "modules/live-data.js",
   "modules/globe.js"
 ];
