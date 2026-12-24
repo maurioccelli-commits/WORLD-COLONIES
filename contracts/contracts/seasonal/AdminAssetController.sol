@@ -27,6 +27,7 @@ contract AdminAssetController is Ownable {
     error ZeroAddress();
     error PlayerNotRegistered();
     error InvalidQuantity();
+    error InvalidLevel();
     error InvalidSpecialization();
 
     event LandGranted(address indexed administrator, address indexed recipient, uint256 indexed landId, uint8 level, uint8 specialization);
@@ -47,7 +48,7 @@ contract AdminAssetController is Ownable {
     function grantLand(address recipient, uint256 landId, uint8 level, uint8 specialization) external onlyOwner {
         if (recipient == address(0)) revert ZeroAddress();
         if (!registry.isRegistered(recipient)) revert PlayerNotRegistered();
-        if (level == 0 || level > 5) revert InvalidQuantity();
+        if (level == 0 || level > 5) revert InvalidLevel();
         if (specialization > 2) revert InvalidSpecialization();
         landNFT.adminMintTo(recipient, landId);
         progression.adminSetParcel(landId, level, IGrantProgression.Specialization(specialization));
