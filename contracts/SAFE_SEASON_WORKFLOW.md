@@ -1,0 +1,74 @@
+# Preparación segura de temporadas futuras
+
+Este flujo está limitado a **World Chain Sepolia (chainId 4801)**. No despliega ni ejecuta nada en Mainnet.
+
+## Separación de responsabilidades
+
+1. **Crear la temporada:** el primer script solo consulta la cadena y genera un JSON para Safe Transaction Builder. No firma ni envía la llamada `SeasonManager.createSeason`.
+2. **Desplegar módulos:** después de que la Safe haya creado la temporada, la cuenta operadora despliega tres contratos nuevos: `RankingEngine`, `ProductionEngine` y `LandProgression`. El operador paga el gas de esos despliegues, pero no obtiene propiedad administrativa.
+3. **Configurar la temporada:** el segundo script genera un lote JSON con seis llamadas administrativas. Solo la Safe puede ejecutarlas; se requieren dos de sus tres firmantes.
+
+Los scripts verifican la red, código de contratos, propiedad de la Safe, tres firmantes distintos, umbral 2, ausencia de módulos habilitados, temporada no iniciada y ausencia de configuración duplicada. El lote no contiene claves privadas ni firmas.
+
+## Paso 1 — preparar la creación
+
+Configurar en el entorno local:
+
+- `ADMIN_MULTISIG_ADDRESS`: dirección de la Safe 2-de-3.
+- `SEASON_MANAGER_ADDRESS`: SeasonManager ya desplegado y propiedad de esa Safe.
+- Opcional: `SEASON_START_DELAY_SECONDS` (por defecto 86400 = 24 horas).
+- Opcional: `SEASON_TOKEN_NAME`, `SEASON_TOKEN_SYMBOL`.
+- Opcional: `SAFE_TX_CREATOR_ADDRESS`, solo para identificar quién preparó el archivo.
+
+Ejecutar desde `contracts/`:
+
+```bash
+npm run create:season
+```
+
+Se crea `contracts/safe-batches/create-season-N.json`. Este comando **no crea** la temporada. Importar ese JSON en Transaction Builder de la Safe correcta, comprobar la red y revisar que la única llamada sea `createSeason(nombre, símbolo, startTime)`. Ejecutar con dos firmas.
+
+Después de confirmarse, consultar `SeasonManager.seasonCount()` y `SeasonManager.seasons(N)`. Anotar el `seasonId` y la dirección `token` devuelta. No confiar solo en el número propuesto por el archivo.
+
+## Paso 2 — desplegar módulos y preparar configuración
+
+Configurar:
+
+- `DEPLOYER_PRIVATE_KEY`: clave de una cuenta operadora que pagará el gas de los tres despliegues. Nunca pegarla en el JSON ni compartirla.
+- `ADMIN_MULTISIG_ADDRESS`.
+- `SEASON_MANAGER_ADDRESS`, `PRIZE_VAULT_ADDRESS`, `LAND_NFT_ADDRESS`.
+- `ADMIN_ASSET_CONTROLLER_ADDRESS`: controlador administrativo ya propiedad de la Safe.
+- `SEASON_ID`: ID confirmado en el paso anterior.
+- Opcional: `TOKENS_PER_LAND_PER_HOUR` (por defecto 10; validar el parámetro antes de ejecutar).
+
+Ejecutar:
+
+```bash
+npm run prepare:season-modules
+```
+
+El script despliega los tres contratos y comprueba sus vínculos. No llama a funciones administrativas de SeasonManager, PrizeVault ni AdminAssetController. Si falla la verificación posterior, no genera el lote; los contratos que ya se hayan desplegado quedan sin configurar y no adquieren privilegios de la Safe.
+
+Se crea `contracts/safe-batches/configure-season-N.json`.
+
+## Paso 3 — revisar y ejecutar el lote de configuración
+
+Importar el segundo JSON en Transaction Builder de la misma Safe y en World Chain Sepolia. Debe mostrar exactamente estas seis llamadas:
+
+1. `SeasonManager.setSeasonRankingEngine(seasonId, rankingEngine)`.
+2. `PrizeVault.setRankingEngine(seasonId, rankingEngine)`.
+3. `PrizeVault.setPrizeSchedule(seasonId, approved30PositionSchedule)`.
+4. `SeasonManager.setSeasonModule(seasonId, productionEngine, true, false)`.
+5. `SeasonManager.setSeasonModule(seasonId, landProgression, false, true)`.
+6. `AdminAssetController.setSeasonProgression(seasonId, landProgression)`.
+
+Comprobar cuidadosamente direcciones, `seasonId`, los permisos de los dos módulos y la tabla de premios aprobada. Solo después de esa revisión, los dos firmantes ejecutan el lote. El lote puede ejecutarse como una operación atómica de Safe; si una llamada falla, se revierte el lote completo.
+
+## Límites y precauciones
+
+- Ningún script solicita firmas de la Safe ni envía las llamadas administrativas.
+- El paso 2 sí envía tres transacciones de despliegue desde la cuenta operadora y consume gas.
+- Si la temporada empieza antes de terminar la configuración, el script se detiene; no se intenta una configuración retroactiva.
+- Los archivos JSON se generan localmente y se excluyen de Git. No compartir archivos que incluyan información privada añadida manualmente.
+- La CI prueba la estructura y legibilidad ABI del formato JSON, pero todavía no se ha hecho una importación real en la interfaz de Safe ni una ejecución en Sepolia. Esa prueba visual sigue pendiente.
+- No usar estos scripts para Mainnet ni interpretar su éxito como auditoría de seguridad.
