@@ -70,3 +70,14 @@
 - No se desplegó Render, Sepolia ni Mainnet.
 - PR #5 sigue separado y en Draft.
 - PR #6 sigue en Draft. No fusionar hasta completar las pruebas pendientes y revisión humana.
+
+## Panel administrativo y salud operativa (en progreso)
+
+- Se añadió una pestaña administrativa que solo se muestra cuando la billetera conectada coincide con el propietario on-chain de `SeasonManager`.
+- El panel incorpora comprobaciones independientes de RPC, temporadas, parcelas/ventas, avatares, producción, combate, ranking y PrizeVault. Los resultados distinguen OK, DEGRADADO, FALLO, SIN CONFIGURAR y SIN COMPROBAR, con detalle y hora de la última comprobación.
+- Las comprobaciones son de lectura y consultan funciones reales de los contratos configurados. Un módulo no configurado no se presenta como OK.
+- Se añadieron pruebas unitarias para la clasificación y el resumen de estados.
+- **Limitación contractual detectada:** `SeasonalLandNFT` y `CombatAvatarNFT` solo permiten acuñación por sus contratos de venta y bloquean transferencias; no hay PlayerRegistry. Por tanto, la concesión administrativa de parcelas/avatares a wallets registradas aún no puede ejecutarse de forma segura. El panel lo explica y no ofrece acciones ficticias.
+- La corrección de resultados y el pago manual de premios siguen bloqueados hasta diseñar e implementar un flujo on-chain auditable, con autorización multifirma, verificación del ranking final e idempotencia anti-duplicados.
+- La comprobación de acceso actual usa `SeasonManager.owner()`. No sustituye el esquema 2-de-3 solicitado: si el owner desplegado es una Safe/multisig, la autorización de interfaz deberá integrarse con esa wallet antes de habilitar acciones administrativas.
+
