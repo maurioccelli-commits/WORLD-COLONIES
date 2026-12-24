@@ -394,7 +394,7 @@ La regla anterior determina el resultado económico de la comparación de fuerza
 ### Decisiones de arquitectura
 - Cada temporada tiene un ERC-20 propio, desplegado por `SeasonManager.createSeason`. La dirección del token, el ID y la ventana temporal quedan registrados en `SeasonManager.seasons(seasonId)`. No se comparte ni se reutiliza el token entre temporadas.
 - Los módulos de producción, ranking, combate y progresión se construyen para un `seasonId` y resuelven/verifican la dirección del token de esa temporada. El token comprueba además que los módulos autorizados corresponden a su propio manager/temporada. La configuración debe rechazar cruces entre temporadas.
-- `SeasonManager` ya ofrece duración por temporada: 15 días por defecto y una sobrecarga que admite de 1 a 90 días. Inicio y final son inmutables después de crear la temporada y las temporadas no pueden solaparse. Una duración diferente se decide al crear la siguiente temporada; no se extenderá ni acortará retroactivamente una temporada ya iniciada.
+- `SeasonManager` ya ofrece duración por temporada: 15 días por defecto y una sobrecarga que admite días enteros positivos, sin máximo fijo de 90 días. Inicio y final son inmutables después de crear la temporada y las temporadas no pueden solaparse. Una duración diferente se decide al crear la siguiente temporada; no se extenderá ni acortará retroactivamente una temporada ya iniciada.
 
 ### Motor de eventos
 - `SeasonEventEngine` registra eventos por `seasonId`, con tipo, inicio, fin, parámetro y estado habilitado. Limita cada temporada a 32 eventos y valida que el intervalo esté dentro de la temporada.
@@ -405,7 +405,7 @@ La regla anterior determina el resultado económico de la comparación de fuerza
 
 ### Pruebas añadidas
 - `SeasonEventEngine.test.js`: programación X2 y lectura dentro/fuera de ventana, rechazo de solapamientos, ventanas inválidas, multiplicadores fuera de rango, deshabilitación previa y control de propietario.
-- `SeasonManager.test.js`: token distinto por temporada, duración corta y larga, y rechazo de duraciones fuera del rango 1–90 días.
+- `SeasonManager.test.js`: token distinto por temporada, duración corta y larga, y rechazo de duración cero y de desbordamiento del timestamp.
 - Estas pruebas se agregaron a la suite Hardhat. La CI del nuevo commit debe completarse antes de considerar aprobados los cambios.
 - No se desplegó ningún contrato en Sepolia/Mainnet ni se ejecutaron transacciones de usuario.
 
@@ -429,4 +429,16 @@ La regla anterior determina el resultado económico de la comparación de fuerza
 - **Fase 2 — Producción + ataques:** la producción continúa; se habilitan los ataques; se permiten reclamaciones.
 - **Fase 3 — Guerra total:** la producción continúa y los ataques siguen habilitados; se bloquean las reclamaciones. La producción no retirada queda expuesta a los ataques hasta el cierre.
 - Al terminar la temporada se liquida únicamente la producción acumulada hasta el timestamp exacto de cierre. El bloqueo de reclamaciones corresponde a la fase 3, no a una modificación retroactiva del cierre.
-- La implementación actual de SeasonManager calcula y expone la fase según el timestamp. El bloqueo efectivo de reclamaciones y la habilitación de ataques deben verificarse en ProductionEngine y CombatEngine antes de considerar el ciclo de fases completamente integrado.
+- La implementación actual de SeasonManager calcula y expone la fase según el timestamp. La aplicación efectiva de los bloqueos y habilitaciones se implementa en ProductionEngine y CombatEngine; su validación completa depende de la suite CI y de revisar la configuración de despliegue de ambos módulos.
+
+
+### Integración contractual de las fases — actualización 24-12-2026
+
+- `ProductionEngine.claimProduction` consulta la fase actual y rechaza reclamaciones durante Guerra total (fase 3). En las fases 1 y 2 las reclamaciones siguen habilitadas.
+- Después del cierre (fase `Ended`), el propietario puede reclamar la liquidación final, incluida la fracción proporcional hasta el timestamp exacto de cierre.
+- `ProductionEngine.settleForCombat` solo admite fases 2 y 3 y exige que el llamador esté registrado como controlador de combate autorizado en el token de esa temporada. Esto evita que una llamada pública directa se use para eludir el bloqueo de reclamaciones de fase 3.
+- `CombatEngine.attack` rechaza ataques en fase 1 y permite ataques en fases 2 y 3. La asignación de reservas conserva su ventana propia de seis horas.
+- Las pruebas de combate sitúan las operaciones normales en fase 2 y añaden un caso de ataque durante Guerra total. La prueba de producción verifica el bloqueo en fase 3, el rechazo de liquidación por un llamador no autorizado y la liquidación final después del cierre.
+- La configuración de despliegue todavía debe garantizar que la instancia correcta de `CombatEngine` quede autorizada como controlador de combate para el mismo `seasonId`. No se debe considerar completa la integración operacional hasta verificar ese wiring en el script de despliegue y en pruebas de extremo a extremo.
+- La CI anterior detectó una llamada de prueba de `SeasonEventEngine` que pasaba segundos donde la nueva API espera días y usaba una llamada sobrecargada ambigua. Se corrigió para seleccionar explícitamente la sobrecarga de cuatro argumentos y pasar `7` días. La nueva suite debe ejecutarse sobre el último commit antes de declarar validación.
+- Estos cambios siguen en la rama de trabajo/PR; no hubo despliegue ni transacciones en Sepolia/Mainnet.
