@@ -28,7 +28,8 @@ describe("CombatEngine deterministic avatar combat", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    const start = Math.ceil((now + 100) / (6 * 60 * 60)) * (6 * 60 * 60) + 100;
+    const roundOffset = 5 * 60 * 60;
+    const start = Math.ceil((now + 100 - roundOffset) / (6 * 60 * 60)) * (6 * 60 * 60) + roundOffset + 100;
     await manager.createSeason("Season 1", "S1", start);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
@@ -242,14 +243,14 @@ describe("CombatEngine deterministic avatar combat", function () {
     expect(await token.activeDefenseReserveOf(attacker.address)).to.equal(ethers.parseUnits("10", 18));
   });
 
-  it("uses the current six-hour UTC-aligned window", async function () {
+  it("uses global six-hour windows aligned to Argentina local time", async function () {
     const { attacker, production, token, combat, start } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
     const firstWindow = await combat.currentAttackWindow(attacker.address);
     await combat.connect(attacker).attack(2);
-    const nextWindowStart = (Number(firstWindow) + 1) * 6 * 60 * 60;
+    const nextWindowStart = (Number(firstWindow) + 1) * 6 * 60 * 60 - 5 * 60 * 60;
     // Ensure at least one complete production hour has accrued since the previous settlement.
     const reserveExpiry = await token.attackReserveUntil(attacker.address);
     await moveTo(Math.max(nextWindowStart + 1, Number(reserveExpiry) + 1));
