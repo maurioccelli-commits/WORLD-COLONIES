@@ -102,3 +102,11 @@
 
 - **Panel de salud ampliado:** el diagnóstico separa 17 áreas: RPC, billetera/sesión, economía/token, seguridad administrativa, registro, concesiones, temporadas, parcelas/ventas, avatares, producción, coordinador de refrescos, globo/mapa, ataques/defensa, ranking, cierre, consulta de recompensas y premios. Cada módulo muestra `OK`, `DEGRADADO`, `FALLO`, `SIN CONFIGURAR` o `SIN COMPROBAR`, con detalle y hora de la última revisión. Las pruebas verifican que el registro de diagnóstico no omita secciones esenciales.
 - Los chequeos son consultas de lectura salvo la comprobación interna del coordinador de refrescos, que solo consulta el número de bloque. El panel no ejecuta compras, ataques, pagos ni concesiones al diagnosticar.
+
+
+## Reglas de combate recuperadas y documentadas (24-12-2026)
+
+- Se creó `docs/COMBAT_RULES.md` como referencia de las reglas deterministas acordadas: tabla de reserva ofensiva 100/200/300/400/500 tokens → 20/40/60/80/100% por ataque; fórmula de botín; tabla de defensa 0/25/50/75/100% → 50/37,5/25/12,5/0% de la producción disponible; empate a favor del defensor; cinco intentos por wallet y ventana fija de seis horas; un intento por atacante y parcela por ventana; liquidación inmediata on-chain sin oráculo ni aleatoriedad.
+- Se corrigió la sección CombatEngine de `docs/ONCHAIN_CONTRACT_DESIGN.md` y se dejó explícita la fórmula `R = P × 0.50 × ((F_A − F_D) / F_A)`, aplicada solo si `F_A > F_D`, con redondeo final hacia abajo.
+- **Brecha de implementación detectada y no ocultada:** el contrato actual divide la reserva ofensiva activa por cantidad de avatares; la regla aprobada requiere dividir la reserva total entre cinco. Por eso no se declara el combate conforme. Falta corregir el contrato y probar las cinco filas de la tabla, además de verificar el anclaje de las ventanas fijas de seis horas.
+- No se desplegó ni ejecutó ninguna transacción. PR #6 permanece Draft.
