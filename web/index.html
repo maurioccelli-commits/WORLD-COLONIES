@@ -616,12 +616,12 @@ async function revokeAvatarApproval(){
  finally{avatarPurchaseInFlight=false;await refreshAvatarSale();}
 }
 async function buyAvatars(){
- if(avatarPurchaseInFlight)return;
- if(!avatarSale||!avatarNFT||!wld||!wallet)throw Error("Conectá tu billetera y verificá los contratos de avatares.");
+ if(avatarPurchaseInFlight){log("Ya hay una compra de avatares en curso; esperá su confirmación.");return}
+ if(!avatarSale||!avatarNFT||!wld||!wallet){const msg="Conectá tu billetera y verificá los contratos de avatares.";notice("avatarSaleNotice",msg);log(msg);return}
  const quantity=readAvatarQuantity();
  if(quantity===0n){notice("avatarSaleNotice","Ingresá una cantidad entera mayor que cero.");return;}
  avatarPurchaseInFlight=true;setDisabled("buyAvatarsBtn",true);setDisabled("revokeAvatarApprovalBtn",true);
- let action="Compra de avatares";
+ let action="Compra de avatares",confirmed=false;
  try{
   const [price,started,isPaused]=await Promise.all([avatarSale.AVATAR_PRICE(),avatarSale.saleStarted(),avatarSale.paused()]);
   if(!started)throw Error("La venta de avatares todavía no está activa.");
@@ -646,16 +646,20 @@ async function buyAvatars(){
   let purchased=null;
   for(const entry of receipt.logs||[]){try{const parsed=avatarSale.interface.parseLog(entry);if(parsed&&parsed.name==="AvatarsPurchased"){purchased=parsed.args;break}}catch{}}
   if(!purchased)throw Error("La compra se confirmó, pero no se encontró el evento AvatarsPurchased.");
+  confirmed=true;
   log("Compra confirmada: "+purchased.quantity.toString()+" avatar(es), IDs "+purchased.firstTokenId.toString()+"–"+(BigInt(purchased.firstTokenId)+BigInt(purchased.quantity)-1n).toString()+". · "+tx.hash);
   notice("avatarSaleNotice","Compra confirmada: "+purchased.quantity.toString()+" avatar(es) vinculados permanentemente a tu billetera.","good");
-  await refreshAll();
  }catch(e){
   log(txErrorMessage(e,action));
   notice("avatarSaleNotice",txErrorMessage(e,action));
  }finally{
+  // No mantener el botón bloqueado mientras se consultan saldos, rankings y parcelas.
   avatarPurchaseInFlight=false;
-  await refreshAvatarSale();
+  setDisabled("buyAvatarsBtn",false);
+  setDisabled("revokeAvatarApprovalBtn",false);
  }
+ await refreshAvatarSale().catch(e=>log("No se pudo actualizar el panel de avatares: "+(e.shortMessage||e.message||String(e))));
+ if(confirmed)await refreshAll().catch(e=>log("La compra quedó confirmada; falló la actualización visual: "+(e.shortMessage||e.message||String(e))));
 }
 
 async function revokeLandApproval(){
@@ -672,12 +676,13 @@ async function revokeLandApproval(){
  finally{if(button)button.disabled=false}
 }
 async function buyLand(landId){
- if(landPurchaseInFlight)return;
- if(!Number.isInteger(Number(landId))||Number(landId)<1||Number(landId)>globeState.maxLands){log("Seleccioná una parcela válida del globo.");return}
+ if(landPurchaseInFlight){log("Ya hay una compra de parcela en curso; esperá su confirmación.");return}
+ if(!Number.isInteger(Number(landId))||Number(landId)<1||Number(landId)>globeState.maxLands){log("Seleccioná una parcela válida del globo.");notice("targetNotice","Seleccioná una parcela válida antes de comprar.");return}
+ if(!sale||!wld||!wallet){log("Compra detenida: billetera o contratos no disponibles.");notice("targetNotice","Conectá la billetera para comprar.");return}
  landPurchaseInFlight=true;
  const buyButton=$("targetBuyBtn"),revokeButton=$("revokeApprovalBtn");
  if(buyButton)buyButton.disabled=true;if(revokeButton)revokeButton.disabled=true;
- let action="Compra";
+ let action="Compra",confirmed=false;
  try{
   const price=await sale.landPrice();
   let allowance=await wld.allowance(wallet,addr("landSale"));
@@ -689,7 +694,6 @@ async function buyLand(landId){
    const approvalReceipt=await approvalTx.wait();
    if(Number(approvalReceipt.status)!==1)throw Object.assign(new Error("Aprobación revertida"),{receipt:approvalReceipt});
    log("Aprobación confirmada. Ahora se enviará la compra como una transacción separada.");
-   await refreshLandApproval();
   }
   action="Compra";
   log("Comprando la parcela #"+landId+"…");
@@ -697,16 +701,21 @@ async function buyLand(landId){
   log("Compra enviada · "+tx.hash);
   const receipt=await tx.wait();
   if(Number(receipt.status)!==1)throw Object.assign(new Error("Compra revertida"),{receipt});
+  confirmed=true;
   log("Compra confirmada. NFT soulbound acuñado · "+tx.hash);
-  await refreshAll();
  }catch(e){
   log(txErrorMessage(e,action));
-  await refreshLandApproval().catch(()=>{});
  }finally{
+  // El bloqueo solo cubre la firma y confirmación on-chain, nunca el refresco de pantalla.
   landPurchaseInFlight=false;
   if(buyButton)buyButton.disabled=false;
   if(revokeButton)revokeButton.disabled=false;
-  if(wallet&&sale)await refreshLandApproval().catch(()=>{});
+  updateTargetBuyButton();
+ }
+ if(confirmed){
+  notice("targetNotice","Compra confirmada. Actualizando tus parcelas…","good");
+  await refreshAll().catch(e=>log("La compra quedó confirmada; falló la actualización visual: "+(e.shortMessage||e.message||String(e))));
+  await refreshLandApproval().catch(e=>log("No se pudo actualizar la autorización: "+(e.shortMessage||e.message||String(e))));
   updateTargetBuyButton();
  }
 }
@@ -729,7 +738,7 @@ function updateTargetBuyButton(){
 
 async function buySelectedLand(){
  const id=Number(globeState.selected||0);
- if(!id)return;
+ if(!id){log("No se inició la compra: primero seleccioná una parcela libre en el mapa.");notice("targetNotice","Primero seleccioná una parcela libre en el mapa.");return;}
  if(id<1||id>globeState.maxLands){notice("targetNotice","Número de parcela inválido.");return;}
  if(globeOccupiedIds.has(id)){notice("targetNotice","Esta parcela ya está ocupada.");updateTargetBuyButton();return;}
  if(!saleAvailable){notice("targetNotice","La venta no está disponible en este momento.");return;}
