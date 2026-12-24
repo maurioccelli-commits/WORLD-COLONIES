@@ -9,7 +9,9 @@
 > - **Liberación:** las reservas de ataque y defensa se desbloquean a las 6 horas de su última asignación o, si la temporada termina antes, al cierre. Esto no altera la elegibilidad de los tokens.
 > - Un token no puede estar asignado a ataque y defensa al mismo tiempo. Los tokens bloqueados no se pueden gastar ni transferir; los tokens sin asignar no dan fuerza.
 > - En ataque, cada CLY asignado aporta 1 punto porcentual antes de dividir la reserva entre avatares. En defensa, los CLY necesarios para alcanzar 100% dependen del nivel y de la especialización de cada parcela.
-> - Defensa máxima por parcela: 100%; solo una parcela con especialización defensiva elegida al mejorar de nivel 1 a 2 puede llegar al 110%. Nunca se admite más del 110%.\n> - Tokens para 100% de protección: sin especialización, niveles 1–5 requieren 100, 200, 300, 400 y 500 CLY; con especialización minera o defensiva requieren 100, 200, 400, 800 y 1.600 CLY. La especialización defensiva permite un tope de 110%; la minera mantiene el tope de 100%.\n
+> - Defensa máxima por parcela: 100%; solo una parcela con especialización defensiva elegida al mejorar de nivel 1 a 2 puede llegar al 110%. Nunca se admite más del 110%.
+> - Tokens para 100% de protección: sin especialización, niveles 1–5 requieren 100, 200, 300, 400 y 500 CLY; con especialización minera o defensiva requieren 100, 200, 400, 800 y 1.600 CLY. La especialización defensiva permite un tope de 110%; la minera mantiene el tope de 100%.
+
 > - Las parcelas empiezan básicas. En la mejora de nivel 1 a 2 se elige especialización minera, defensiva o ninguna.
 >
 
