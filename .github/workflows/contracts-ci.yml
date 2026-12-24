@@ -50,6 +50,11 @@ jobs:
           npm update glob
           npm ls glob --all
           npm audit || true
+      - name: Test patched diff override
+        run: |
+          npm update diff
+          npm ls diff --all
+          npm audit || true
       - name: Compile contracts
         run: npm run compile
       - name: Run unit tests
