@@ -192,8 +192,6 @@ describe("SeasonManager and SeasonToken", function () {
     await expect(token.connect(combat).moveEligible(playerA.address, playerB.address, 1))
       .to.be.revertedWithCustomError(token, "SeasonNotActive");
   });
-});
-
 
   it("creates distinct season tokens and accepts configurable whole-day durations without a 90-day cap", async function () {
     const [owner] = await ethers.getSigners();
