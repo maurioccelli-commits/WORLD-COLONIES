@@ -106,7 +106,7 @@ if(window.ethereum&&typeof window.ethereum.on==="function"){
    refreshCoordinator.invalidate();clearTimeout(walletReconnectTimer);
    wallet=null;signer=null;manager=null;land=null;sale=null;token=null;production=null;combat=null;ranking=null;wld=null;
    clearInterval(refreshTimer);clearInterval(liveRefreshTimer);
-   setText("walletState","Billetera desconectada");$("connectBtn").textContent="Conectar billetera";
+   setText("walletState","Billetera desconectada");setText("refreshStatus","Esperando billetera");$("connectBtn").textContent="Conectar billetera";
    return;
   }
   reconnectAfterWalletEvent("cambio de cuenta");
