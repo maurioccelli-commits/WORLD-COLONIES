@@ -466,7 +466,7 @@ async function connectWallet(){
   log("Conectada "+wallet+" · temporada "+seasonId);
   await refreshAll();
   clearInterval(refreshTimer);refreshTimer=setInterval(()=>{refreshAll().catch(()=>{});},45000);
-  clearInterval(liveRefreshTimer);liveRefreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshLiveViews().catch(()=>{});},15000);
+  clearInterval(liveRefreshTimer);liveRefreshTimer=setInterval(()=>{refreshPublicLiveViews().catch(()=>{});},15000);
   await initPublicLive(seasonId);
  }catch(e){
   const details={stage:connectStage,message:e?.message||String(e),shortMessage:e?.shortMessage,code:e?.code,info:e?.info?.error?.message,providerError:e?.error?.message,data:e?.data};
@@ -707,6 +707,7 @@ async function buyAvatars(){
  }
  await refreshAvatarSale().catch(e=>log("No se pudo actualizar el panel de avatares: "+(e.shortMessage||e.message||String(e))));
  if(confirmed)await refreshAll().catch(e=>log("La compra quedó confirmada; falló la actualización visual: "+(e.shortMessage||e.message||String(e))));
+ resumePendingRefreshes();
 }
 
 async function revokeLandApproval(){
@@ -759,6 +760,7 @@ async function buyLand(landId){
   if(buyButton)buyButton.disabled=false;
   if(revokeButton)revokeButton.disabled=false;
   updateTargetBuyButton();
+  resumePendingRefreshes();
  }
  if(confirmed){
   notice("targetNotice","Compra confirmada. Actualizando tus parcelas…","good");
@@ -1290,7 +1292,7 @@ async function attackSelectedLand(){
 
 initGlobe();
 initPublicLive().catch(()=>{});
-liveRefreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshPublicLiveViews().catch(()=>{});},15000);
+liveRefreshTimer=setInterval(()=>{refreshPublicLiveViews().catch(()=>{});},15000);
 // Do not reload the page on wallet events: Zerion emits chainChanged during network switching, and a reload aborts the in-flight connection flow. The user can reconnect manually after changing accounts or networks.
 </script>
 </body>
