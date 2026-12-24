@@ -1,0 +1,67 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("SeasonEventEngine", function () {
+  async function fixture() {
+    const [owner, outsider] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const seasonStart = now + 100;
+    await manager.createSeason("Event Season", "EVT", seasonStart, 7 * 24 * 60 * 60);
+    const Engine = await ethers.getContractFactory("SeasonEventEngine");
+    const engine = await Engine.deploy(owner.address, await manager.getAddress());
+    return { owner, outsider, manager, engine, seasonStart, now };
+  }
+  async function moveTo(timestamp) {
+    await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
+    await ethers.provider.send("evm_mine", []);
+  }
+  it("schedules an X2 production event and exposes it only in its active window", async function () {
+    const { engine, seasonStart } = await fixture();
+    const start = seasonStart + 3600, end = start + 7200;
+    await engine.scheduleProductionMultiplier(1, start, end, 20_000);
+    expect(await engine.eventCount(1)).to.equal(1);
+    expect((await engine.getEvent(1, 0)).valueBps).to.equal(20_000);
+    expect(await engine.productionMultiplierBps(1)).to.equal(10_000);
+    await moveTo(start);
+    expect(await engine.productionMultiplierBps(1)).to.equal(20_000);
+    await moveTo(end);
+    expect(await engine.productionMultiplierBps(1)).to.equal(10_000);
+  });
+  it("rejects overlapping enabled events for the same season", async function () {
+    const { engine, seasonStart } = await fixture();
+    const start = seasonStart + 3600;
+    await engine.scheduleProductionMultiplier(1, start, start + 7200, 20_000);
+    await expect(engine.scheduleProductionMultiplier(1, start + 3600, start + 10_800, 30_000))
+      .to.be.revertedWithCustomError(engine, "OverlappingEvent");
+  });
+  it("rejects events outside the season, past events and invalid multipliers", async function () {
+    const { engine, seasonStart, now, manager } = await fixture();
+    const season = await manager.seasons(1);
+    await expect(engine.scheduleProductionMultiplier(1, seasonStart - 1, seasonStart + 10, 20_000))
+      .to.be.revertedWithCustomError(engine, "InvalidEventWindow");
+    await expect(engine.scheduleProductionMultiplier(1, seasonStart, Number(season.endTime) + 1, 20_000))
+      .to.be.revertedWithCustomError(engine, "InvalidEventWindow");
+    await expect(engine.scheduleProductionMultiplier(1, now, seasonStart + 10, 20_000))
+      .to.be.revertedWithCustomError(engine, "InvalidEventWindow");
+    await expect(engine.scheduleProductionMultiplier(1, seasonStart, seasonStart + 10, 9_999))
+      .to.be.revertedWithCustomError(engine, "InvalidEventValue");
+  });
+  it("allows disabling a future event but never changing it after it starts", async function () {
+    const { engine, seasonStart } = await fixture();
+    const start = seasonStart + 3600;
+    await engine.scheduleProductionMultiplier(1, start, start + 3600, 20_000);
+    await engine.setEventEnabled(1, 0, false);
+    expect(await engine.productionMultiplierBps(1)).to.equal(10_000);
+    await engine.setEventEnabled(1, 0, true);
+    await moveTo(start);
+    await expect(engine.setEventEnabled(1, 0, false))
+      .to.be.revertedWithCustomError(engine, "InvalidEventWindow");
+  });
+  it("restricts event administration to the configured owner", async function () {
+    const { engine, outsider, seasonStart } = await fixture();
+    await expect(engine.connect(outsider).scheduleProductionMultiplier(1, seasonStart, seasonStart + 3600, 20_000))
+      .to.be.revertedWithCustomError(engine, "OwnableUnauthorizedAccount");
+  });
+});
