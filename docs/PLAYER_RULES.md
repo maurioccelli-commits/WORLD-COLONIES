@@ -46,12 +46,12 @@ Por tanto, no es posible aumentar el ranking de una wallet reuniendo tokens gana
 
 ## 4. Ataques y defensa
 
-- Cada avatar concede un ataque por ronda fija de seis horas. El total de ataques disponibles por jugador equivale a sus avatares.
+- Cada avatar concede un ataque por ronda global fija de seis horas: 22:00–04:00, 04:00–10:00, 10:00–16:00 y 16:00–22:00, hora de Argentina (UTC−3 por ahora). El total de ataques disponibles por jugador equivale a sus avatares.
 - Un jugador solo puede atacar una misma parcela una vez por ronda, pero puede atacar distintas parcelas del mismo propietario. Otro jugador sí puede atacar esa misma parcela durante la ronda.
 - Al comenzar la siguiente ronda, el atacante puede volver a atacar la misma parcela. Los ataques fallidos consumen un intento; los no utilizados no se acumulan. El ancla horaria exacta de las rondas se confirmará.
 - No se puede atacar una parcela propia ni una parcela sin producción pendiente.
 - Todos los tokens del saldo total cuentan para fuerza de ataque y defensa, independientemente de su procedencia. Los tokens comprados o recibidos por transferencias ordinarias no generan elegibilidad para ranking ni premios.
-- La escala base es 1 token asignado = 1 punto porcentual (1%). La fuerza se distribuye entre los avatares del atacante y la defensa entre las parcelas del defensor: 100 tokens equivalen a 100% solo con 1 avatar atacante o 1 parcela defensora.
+- La fuerza ofensiva se obtiene de la reserva asignada dividida entre avatares. Para defensa, cada parcela necesita 100/200/300/400/500 CLY según nivel si es común, o 100/200/400/800/1.600 CLY si es minera o defensiva, para alcanzar 100%. La defensiva puede llegar a 110%; la minera y común, a 100%.
 - Se puede atacar con un avatar sin poseer parcelas.
 - La defensa depende del saldo total de tokens del defensor, incluidos todos los tokens sin importar su procedencia. La escala base es 1 token = 1% de fuerza, distribuida entre las parcelas del defensor.
 - La producción objetivo queda bloqueada mientras se espera la resolución. Los tokens bloqueados no se pueden transferir.
