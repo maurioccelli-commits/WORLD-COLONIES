@@ -126,15 +126,15 @@ async function runHealthProbe(key){
   if(!configured("playerRegistry"))return {configured:false,detail:"PlayerRegistry no está configurado."};
   const registry=new ethers.Contract(addr("playerRegistry"),PLAYER_REGISTRY_ABI,readProvider||provider);
   const [total,owner]=await timeout(Promise.all([registry.totalRegistered(),registry.owner()]));
-  if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("El propietario del registro no coincide con el administrador Safe verificado.");
+  if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("El propietario del registro no coincide con el administrador configurado.");
   return {ok:true,detail:"Registro operativo. "+total+" billeteras registradas; el registro individual es permanente."};
  }
  if(key==="adminAssets"){
   if(!configured("adminAssetController")||!adminAssetController)return {configured:false,detail:"Falta AdminAssetController."};
   const [owner,registry,landAddress,avatarAddress,progressionAddress]=await timeout(Promise.all([adminAssetController.owner(),adminAssetController.registry(),adminAssetController.landNFT(),adminAssetController.avatarNFT(),adminAssetController.progressionForSeason(seasonId)]));
-  if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("AdminAssetController no pertenece a la Safe verificada.");
+  if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("AdminAssetController no pertenece al administrador configurado.");
   if(registry.toLowerCase()!==addr("playerRegistry").toLowerCase()||landAddress.toLowerCase()!==addr("landNFT").toLowerCase()||avatarAddress.toLowerCase()!==addr("combatAvatarNFT").toLowerCase())throw Error("Las direcciones del controlador no coinciden con la configuración del juego.");
-  if(progressionAddress===zero)return {ok:true,degraded:true,detail:"Controlador seguro conectado, pero la progresión de esta temporada aún no está vinculada."};
+  if(progressionAddress===zero)return {ok:true,degraded:true,detail:"Controlador administrativo conectado, pero la progresión de esta temporada aún no está vinculada."};
   const progressionCheck=new ethers.Contract(progressionAddress,["function owner() view returns(address)","function adminController() view returns(address)","function seasonId() view returns(uint256)"],readProvider||provider);
   const [registryOwner,landController,avatarController,progressionController,progressionOwner,progressionSeason]=await timeout(Promise.all([
    (new ethers.Contract(registry,["function owner() view returns(address)"],readProvider||provider)).owner(),
@@ -335,7 +335,7 @@ async function configureSeasonProgression(){
   const candidate=new ethers.Contract(address,["function owner() view returns(address)","function seasonId() view returns(uint256)","function landNFT() view returns(address)","function adminController() view returns(address)"],readProvider||provider);
   const [owner,configuredSeason,candidateLand,candidateController,current]=await Promise.all([candidate.owner(),candidate.seasonId(),candidate.landNFT(),candidate.adminController(),adminAssetController.progressionForSeason(seasonId)]);
   if(current!==zero)throw Error("Esta temporada ya tiene una progresión vinculada. No se puede reemplazar.");
-  if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(configuredSeason)!==BigInt(seasonId)||candidateLand.toLowerCase()!==addr("landNFT").toLowerCase()||candidateController.toLowerCase()!==(await adminAssetController.getAddress()).toLowerCase())throw Error("El contrato debe pertenecer a la Safe, corresponder a esta temporada y estar enlazado al NFT/controlador correctos.");
+  if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(configuredSeason)!==BigInt(seasonId)||candidateLand.toLowerCase()!==addr("landNFT").toLowerCase()||candidateController.toLowerCase()!==(await adminAssetController.getAddress()).toLowerCase())throw Error("El contrato debe pertenecer al administrador, corresponder a esta temporada y estar enlazado al NFT/controlador correctos.");
   const tx=await adminAssetController.setSeasonProgression(seasonId,address);await tx.wait();
   setText("adminGrantStatus","Progresión de temporada vinculada correctamente. Ya podés conceder parcelas.");
   await runOneHealthCheck("adminAssets");
@@ -356,11 +356,11 @@ async function previewLandGrant(){
   ]);
   if(landId>BigInt(max))throw Error("El número de parcela supera el límite del juego.");
   if(exists)throw Error("Esa parcela ya fue emitida. No se puede duplicar.");
-  if(controllerOwner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("El controlador de concesiones no pertenece a la Safe.");
+  if(controllerOwner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("El controlador de concesiones no pertenece al administrador configurado.");
   if(controllerProgression===zero)throw Error("La progresión de esta temporada no está vinculada al controlador. Configurala primero.");
   const progressionRead=new ethers.Contract(controllerProgression,["function owner() view returns(address)","function seasonId() view returns(uint256)","function adminController() view returns(address)"],readProvider||provider);
   const [progressionOwner,progressionSeason,progressionController]=await Promise.all([progressionRead.owner(),progressionRead.seasonId(),progressionRead.adminController()]);
-  if(progressionOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(progressionSeason)!==BigInt(seasonId)||progressionController.toLowerCase()!==(await adminAssetController.getAddress()).toLowerCase())throw Error("La progresión vinculada no corresponde a esta temporada o a la Safe.");
+  if(progressionOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(progressionSeason)!==BigInt(seasonId)||progressionController.toLowerCase()!==(await adminAssetController.getAddress()).toLowerCase())throw Error("La progresión vinculada no corresponde a esta temporada o al administrador configurado.");
   landGrantCandidate={recipient,landId,level,specialization,seasonId,progressionAddress:controllerProgression};
   const typeName=["Común","Minera","Defensiva"][specialization];
   setText("adminGrantStatus","Concesión verificada: parcela "+landId+" · "+typeName+" · nivel "+level+" · destinatario registrado "+recipient+".");
