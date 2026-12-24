@@ -168,7 +168,7 @@ async function renderLands(signal){
  host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo procesa todas en lotes de hasta 50.</div>':"");
 }
 
-let landPurchaseInFlight=false;
+let landPurchaseInFlight=false,landUpgradeInFlight=false;
 function txErrorMessage(e,action){
  const code=e?.code??e?.info?.error?.code;
  if(code===4001||code==="ACTION_REJECTED"||e?.action==="sendTransaction"&&e?.reason==="rejected")return action+" cancelada por el usuario en la billetera.";
@@ -290,27 +290,39 @@ function upgradeCostFor(level,specialization){
 }
 
 async function upgradeSelectedLand(){
+ if(landUpgradeInFlight)return;
+ if(refreshAllInFlight)refreshAllPending=true;
+ landUpgradeInFlight=true;setDisabled("upgradeLandBtn",true);
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentProgression=progression,currentToken=token;
  const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ let confirmed=false;
  try{
   if(!currentProgression||!globeState.selected)throw Error("La progresión de parcelas no está configurada.");
   const id=Number(globeState.selected);
   const level=Number(await currentProgression.levelOf(id));
-  if(!isCurrent())return;
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   if(level>=5)throw Error("La parcela ya alcanzó el nivel máximo.");
   const specialization=level===1?Number($("landSpecialization").value):Number(await currentProgression.specializationOf(id));
-  if(!isCurrent())return;
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   if(![0,1,2].includes(specialization))throw Error("La especialización seleccionada no es válida.");
   const cost=upgradeCostFor(level,specialization);
   if(await currentToken.freeBalanceOf(requestedWallet)<cost)throw Error("No tenés suficientes CLY libres para mejorar esta parcela.");
-  if(!isCurrent())return;
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   const tx=await currentProgression.upgradeLand(id,specialization);
   log("Mejora de parcela enviada · "+tx.hash);
   const receipt=await tx.wait();
   if(Number(receipt.status)!==1)throw Object.assign(new Error("La mejora fue revertida"),{receipt});
-  if(!isCurrent())return;
+  confirmed=true;
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   log("Parcela #"+id+" mejorada al nivel "+(level+1)+".");
-  await refreshAll();
-  if(isCurrent())await selectGlobeLand(id);
  }catch(e){if(isCurrent())log("Mejora de parcela: "+(e.shortMessage||e.message||String(e)));}
+ finally{
+  landUpgradeInFlight=false;
+  if(isCurrent())setDisabled("upgradeLandBtn",!globeState.selected);
+ }
+ const refreshNeeded=confirmed||refreshAllPending;refreshAllPending=false;
+ if(refreshNeeded&&wallet&&manager){
+  await refreshAll().catch(e=>log("No se pudo actualizar después de la mejora: "+(e.message||String(e))));
+  if(confirmed&&isCurrent()&&globeState.selected)await selectGlobeLand(Number(globeState.selected));
+ }
 }
