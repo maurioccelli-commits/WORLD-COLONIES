@@ -65,6 +65,11 @@ jobs:
           npm update serialize-javascript
           npm ls serialize-javascript --all
           npm audit || true
+      - name: Test patched cookie override
+        run: |
+          npm update cookie
+          npm ls cookie --all
+          npm audit || true
       - name: Compile contracts
         run: npm run compile
       - name: Run unit tests
