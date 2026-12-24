@@ -202,7 +202,7 @@ describe("CombatEngine deterministic avatar combat", function () {
   });
 
   it("allows different players to attack the same parcel in the same round", async function () {
-    const { attacker, outsider, production, token, combat, start, rate } = await fixture();
+    const { attacker, defender, outsider, production, token, combat, start, rate } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
     await token.connect(attacker).transfer(outsider.address, ethers.parseUnits("10", 18));
@@ -213,7 +213,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     await moveTo(start + 7200);
     await expect(combat.connect(outsider).attack(2))
       .to.emit(combat, "AttackResolved")
-      .withArgs(2, outsider.address, (await (await ethers.getContractAt("SeasonalLandNFT", await combat.landNFT())).ownerOf(2)), 2,
+      .withArgs(2, outsider.address, defender.address, 2,
         rate, ethers.parseUnits("10", 18), 0, rate / 2n);
   });
 
