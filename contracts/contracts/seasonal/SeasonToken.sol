@@ -63,6 +63,7 @@ contract SeasonToken is ERC20 {
     event RankingEngineConfigured(address indexed rankingEngine);
     event AttackReserveSet(address indexed account, uint256 amount, uint64 expiresAt);
     event DefenseReserveSet(address indexed account, uint256 amount);
+    event CombatCostBurned(address indexed account, uint256 amount, uint256 eligibleConsumed);
 
     constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
         ERC20(name_, symbol_)
@@ -207,6 +208,21 @@ contract SeasonToken is ERC20 {
         if (amount > current && amount - current > freeBalanceOf(account)) revert InsufficientFreeBalance();
         defenseReserveOf[account] = amount;
         emit DefenseReserveSet(account, amount);
+    }
+
+    /// @notice Burns unreserved CLY for an on-chain game upgrade.
+    /// @dev Eligible ranking balance is consumed first; attack/defense reserves remain protected.
+    function burnFree(address account, uint256 amount) external {
+        if (!combatControllers[msg.sender]) revert OnlyCombatController();
+        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (account == address(0)) revert ZeroAddress();
+        if (amount == 0) revert InvalidAmount();
+        if (amount > freeBalanceOf(account)) revert InsufficientFreeBalance();
+        uint256 eligibleFree = eligibleBalanceOf[account] - lockedEligibleOf[account];
+        uint256 eligibleConsumed = amount < eligibleFree ? amount : eligibleFree;
+        _burn(account, amount);
+        if (eligibleConsumed != 0) _decreaseEligible(account, eligibleConsumed);
+        emit CombatCostBurned(account, amount, eligibleConsumed);
     }
 
     /// @notice Returns the last eligible balance checkpoint strictly before timestamp_.
