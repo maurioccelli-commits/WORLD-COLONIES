@@ -353,3 +353,8 @@ Esta especificación define el cálculo del botín. No declara que el CombatEngi
 - Cada parcela conserva su ID único dentro del máximo global de 18.000. No se puede volver a conceder una parcela ya emitida. Las concesiones de avatares aceptan de 1 a 100 por transacción; el contrato de NFT no admite transferencias ni aprobaciones.
 - El controlador puede asociar una sola progresión por temporada. Para temporadas futuras, el nuevo `LandProgression` debe pertenecer a la misma Safe y quedar vinculado por una transacción de la Safe antes de conceder parcelas.
 - El registro no se exige para compras normales; se exige específicamente para las concesiones administrativas. Los compradores pueden registrarse desde la pestaña Mi colonia.
+
+
+## Regla vigente de reparto defensivo
+
+La reserva defensiva activa se reparte en partes iguales entre todas las parcelas del jugador, sin importar su nivel o especialización. La defensa de cada parcela se calcula luego con el requisito de protección de su nivel (100/200/400/800/1.600 tokens para niveles 1–5), aplicando el tope de 100% o 110% para especialización defensiva.
