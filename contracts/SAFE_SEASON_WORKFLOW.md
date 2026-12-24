@@ -74,3 +74,16 @@ Comprobar cuidadosamente direcciones, `seasonId`, los permisos de los dos módul
 - Los archivos JSON incluyen el checksum de integridad compatible con Transaction Builder, se generan localmente y se excluyen de Git. No compartir archivos que incluyan información privada añadida manualmente.
 - La CI prueba la estructura y legibilidad ABI del formato JSON, pero todavía no se ha hecho una importación real en la interfaz de Safe ni una ejecución en Sepolia. Esa prueba visual sigue pendiente.
 - No usar estos scripts para Mainnet ni interpretar su éxito como auditoría de seguridad.
+
+
+## Cierre de temporada y ranking final
+
+Al llegar al `endTime` configurado, las reclamaciones y los ataques quedan bloqueados por los contratos. La liquidación final no la ejecuta cada jugador: un keeper debe iniciar el proceso global mediante `ProductionEngine.finalizeSeason(100)` y repetir las tandas hasta que `productionFinalized` sea verdadero. La última tanda acredita los excedentes de todas las parcelas a sus propietarios y comienza la instantánea del ranking en la misma transacción. Si el último puesto premiado tiene más de 100 empatados, el keeper continúa con `RankingEngine.continueFinalization(100)` hasta que `finalized` sea verdadero.
+
+En Sepolia, después de revisar temporada, direcciones y saldo de gas, se puede ejecutar:
+
+```bash
+CONFIRM_SEASON_FINALIZATION=YES SEASON_MANAGER_ADDRESS=0x... PRODUCTION_ENGINE_ADDRESS=0x... SEASON_ID=1 npm run finalize:season
+```
+
+El script envía transacciones reales a Sepolia; no se ejecuta durante la preparación ni se debe usar en Mainnet. Para producción debe existir un keeper/cron monitorizado que lo dispare al cierre. La blockchain no inicia transacciones por sí sola; cualquier cuenta también puede continuar los lotes permissionless.
