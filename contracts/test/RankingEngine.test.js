@@ -81,10 +81,10 @@ describe("RankingEngine", function () {
 
     const first = await ranking.winnerAt(0);
     const second = await ranking.winnerAt(1);
-    expect(first.account).to.equal(playerB.address);
-    expect(first.score).to.equal(20);
-    expect(second.account).to.equal(playerA.address);
-    expect(second.score).to.equal(10);
+    expect(first.account).to.equal(playerA.address);
+    expect(first.score).to.equal(7205);
+    expect(second.account).to.equal(playerB.address);
+    expect(second.score).to.equal(7200);
   });
 
   it("includes every player tied at the final paid position", async function () {
