@@ -1,5 +1,6 @@
 const ADMIN_HEALTH_MODULES=[
  {key:"rpc",label:"Conectividad RPC"},
+ {key:"admin",label:"Seguridad administrativa"},
  {key:"season",label:"Temporadas"},
  {key:"parcels",label:"Parcelas y ventas"},
  {key:"avatars",label:"Avatares"},
@@ -82,6 +83,24 @@ async function runHealthProbe(key){
   const p=readProvider||provider;const [network,block]=await timeout(Promise.all([p.getNetwork(),p.getBlockNumber()]));
   if(Number(network.chainId)!==Number(cfg.chainId))throw Error("Red incorrecta: chain ID "+network.chainId+"; se esperaba "+cfg.chainId+".");
   return {ok:true,detail:"Red correcta (chain ID "+network.chainId+"). Bloque actual: "+block+"."};
+ }
+ if(key==="admin"){
+  if(!configured("seasonManager"))return {configured:false,detail:"SeasonManager no está configurado."};
+  const c=manager||adminHealthContract(addr("seasonManager"),["function owner() view returns(address)"]);
+  const owner=await timeout(c.owner());
+  const code=await timeout((readProvider||provider).getCode(owner));
+  if(code==="0x")return {ok:true,degraded:true,detail:"El propietario de SeasonManager es una cuenta individual. No está configurada la protección multifirma 2-de-3."};
+  const safe=new ethers.Contract(owner,[
+   "function getOwners() view returns(address[])",
+   "function getThreshold() view returns(uint256)",
+   "function getModulesPaginated(address,uint256) view returns(address[],address)"
+  ],readProvider||provider);
+  const [owners,threshold,modules]=await timeout(Promise.all([
+   safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)
+  ]));
+  const unique=new Set(owners.map(x=>x.toLowerCase())).size===3;
+  if(owners.length!==3||!unique||BigInt(threshold)!==2n||modules[0].length!==0)throw Error("La Safe debe tener 3 propietarios distintos, umbral 2 y ningún módulo habilitado.");
+  return {ok:true,detail:"Safe compatible verificada: 3 propietarios, umbral 2-de-3 y sin módulos habilitados."};
  }
  if(key==="season"){
   if(!configured("seasonManager"))return {configured:false,detail:"Falta la dirección de SeasonManager."};
