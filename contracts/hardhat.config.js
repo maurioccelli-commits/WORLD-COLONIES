@@ -5,7 +5,7 @@ require("@nomicfoundation/hardhat-chai-matchers");
 const devnetChainId = Number(process.env.WORLD_COLONIES_DEVNET_CHAIN_ID || 31338);
 const accounts = process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [];
 module.exports = {
-  solidity: { version: "0.8.28", settings: { evmVersion: "cancun", optimizer: { enabled: true, runs: 300 } } },
+  solidity: { version: "0.8.39", settings: { evmVersion: "cancun", optimizer: { enabled: true, runs: 300 } } },
   networks: {
     hardhat: {
       chainId: devnetChainId,
