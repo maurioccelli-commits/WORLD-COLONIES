@@ -13,6 +13,7 @@
   if(values.includes(STATUS.DEGRADED))return STATUS.DEGRADED;
   if(values.length&&values.every(x=>x===STATUS.OK))return STATUS.OK;
   if(values.every(x=>x===STATUS.UNCONFIGURED))return STATUS.UNCONFIGURED;
+  if(values.includes(STATUS.OK)&&values.includes(STATUS.UNCONFIGURED))return STATUS.DEGRADED;
   return STATUS.UNCHECKED;
  }
  root.WCAdminHealth={STATUS,classify,summarize};
