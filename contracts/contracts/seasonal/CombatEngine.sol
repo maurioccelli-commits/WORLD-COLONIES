@@ -15,6 +15,7 @@ interface ICombatAvatarRegistry {
 
 interface ICombatLandProgression {
     function defenseCapOf(uint256 landId) external view returns (uint256);
+    function maximumDefenseReserveOf(address player) external view returns (uint256);
 }
 
 interface ICombatSeasonManager {
@@ -79,6 +80,7 @@ contract CombatEngine is ReentrancyGuard {
     error AttackerNeedsAvatar();
     error AttackerNeedsAttackReserve();
     error DefenderNeedsParcel();
+    error DefenseReserveTooLarge();
     error NoPendingProduction();
     error AttackLimitReached();
     error TargetAlreadyAttackedThisWindow();
@@ -137,6 +139,8 @@ contract CombatEngine is ReentrancyGuard {
     /// @dev The reserve is divided equally across every parcel owned by the player.
     function setDefenseReserve(uint256 amount) external {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (landNFT.landCountOf(msg.sender) == 0) revert DefenderNeedsParcel();
+        if (amount > landProgression.maximumDefenseReserveOf(msg.sender)) revert DefenseReserveTooLarge();
         seasonToken.setDefenseReserve(msg.sender, amount);
     }
 
