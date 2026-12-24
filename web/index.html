@@ -171,6 +171,13 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
           <div class="targetStat"><small>Estado</small><strong id="targetLandState">—</strong></div>
         </div>
         <div class="notice" id="targetNotice">Seleccioná una parcela para ver sus datos.</div>
+         <div id="targetUpgradePanel" class="notice" style="display:none;margin-top:9px">
+           <b>Mejorar parcela</b>
+           <div class="small" id="targetUpgradeCost" style="margin:5px 0">Costo: —</div>
+           <label class="small" for="landSpecialization">Especialización (se elige al pasar de nivel 1 a 2)</label>
+           <select id="landSpecialization" class="field" style="width:100%;margin-top:5px;padding:8px"><option value="0">Ninguna</option><option value="1">Minera</option><option value="2">Defensiva</option></select>
+           <button id="upgradeLandBtn" style="margin-top:8px;width:100%" disabled onclick="upgradeSelectedLand()">Mejorar parcela</button>
+         </div>
         <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar parcela seleccionada</button>
         <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar esta parcela</button>
       </aside>
@@ -266,11 +273,12 @@ const AVATAR_SALE_ABI=["function wld() view returns(address)","function avatarNF
 const AVATAR_NFT_ABI=["function avatarCountOf(address) view returns(uint256)","function totalMinted() view returns(uint256)"];
 const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function freeBalanceOf(address) view returns(uint256)","function activeAttackReserveOf(address) view returns(uint256)","function attackReserveOf(address) view returns(uint256)","function attackReserveUntil(address) view returns(uint64)","function defenseReserveOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
 const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function claimProduction(uint256[])"];
+const LAND_PROGRESSION_ABI=["function levelOf(uint256) view returns(uint8)","function specializationOf(uint256) view returns(uint8)","function defenseCapOf(uint256) view returns(uint256)","function upgradeLand(uint256,uint8)"];
 const COMBAT_ABI=["function attack(uint256) returns(uint256)","function assignAttack(uint256)","function setDefenseReserve(uint256)","function combatReservesOf(address) view returns(uint256 activeAttack,uint256 defense,uint64 attackExpiresAt,uint256 freeBalance)","function attacksUsedInWindow(address) view returns(uint8)","function currentAttackWindow(address) view returns(uint256)","event AttackResolved(uint256 indexed attackId,address indexed attacker,address indexed defender,uint256 landId,uint256 productionAvailable,uint256 attackForce,uint256 defenseForce,uint256 stolenAmount)"];
 const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function finalizationStarted() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)","function topEntries(uint256) view returns(address[] accounts,uint256[] entryScores)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,avatarNFT,avatarSale,token,production,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[],readProvider,liveCombat,liveRanking,liveToken,liveSeasonId=0,liveTokenDecimals=18,liveTokenSymbol="CLY";
+let provider,signer,wallet,manager,land,sale,avatarNFT,avatarSale,token,production,progression,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[],readProvider,liveCombat,liveRanking,liveToken,liveSeasonId=0,liveTokenDecimals=18,liveTokenSymbol="CLY";
 
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
@@ -318,8 +326,10 @@ async function loadSeasonToken(){
 async function loadSeasonModules(){
  const productionAddress=seasonAddress("productionEngine");
  const combatAddress=seasonAddress("combatEngine");
+ const progressionAddress=seasonAddress("landProgression");
  const rankingAddress=seasonAddress("rankingEngine");
  production=productionAddress!==zero?new ethers.Contract(productionAddress,PRODUCTION_ABI,signer):null;
+ progression=progressionAddress!==zero?new ethers.Contract(progressionAddress,LAND_PROGRESSION_ABI,signer):null;
  combat=combatAddress!==zero?new ethers.Contract(combatAddress,COMBAT_ABI,signer):null;
  ranking=rankingAddress!==zero?new ethers.Contract(rankingAddress,RANK_ABI,signer):null;
 }
@@ -719,6 +729,16 @@ async function refreshCombat(){
  if($("attackBtn"))$("attackBtn").disabled=Number(used)>=5||!active||BigInt(reserves.activeAttack)===0n;
 }
 
+async function upgradeSelectedLand(){
+ try{
+  if(!progression||!globeState.selected)throw Error("La progresión de parcelas no está configurada.");
+  const id=Number(globeState.selected);const level=Number(await progression.levelOf(id));if(level>=5)throw Error("La parcela ya alcanzó el nivel máximo.");
+  const specialization=level===1?Number($("landSpecialization").value):Number(await progression.specializationOf(id));
+  const cost=ethers.parseUnits(String(10*Math.pow(2,level-1)),tokenDecimals);if(await token.freeBalanceOf(wallet)<cost)throw Error("No tenés suficientes CLY libres para mejorar esta parcela.");
+  const tx=await progression.upgradeLand(id,specialization);log("Mejora de parcela enviada · "+tx.hash);await tx.wait();log("Parcela #"+id+" mejorada al nivel "+(level+1)+".");await refreshAll();await selectGlobeLand(id);
+ }catch(e){log("Mejora de parcela: "+(e.shortMessage||e.message||String(e)));}
+}
+
 async function assignAttackReserve(){
  try{if(!combat)throw Error("El combate no está habilitado.");const raw=String($("attackReserveAmount")?.value||"").trim();if(!raw||!Number.isFinite(Number(raw))||Number(raw)<=0)throw Error("Ingresá una cantidad positiva de CLY.");const amount=ethers.parseUnits(raw,tokenDecimals);const tx=await combat.assignAttack(amount);log("Reserva de ataque enviada · "+tx.hash);await tx.wait();log("Tokens bloqueados para ataque durante 6 horas.");$("attackReserveAmount").value="";await refreshAll();}catch(e){log("Reserva de ataque: "+(e.shortMessage||e.message||String(e)));}
 }
@@ -1087,7 +1107,7 @@ function setGlobeZoom(z){
  globeState.zoom=next;drawGlobe();
 }
 async function selectGlobeLand(id){
- globeState.selected=id;drawGlobe();
+ globeState.selected=id;drawGlobe();$("targetUpgradePanel").style.display="none";
  setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","—");setText("targetLandState","—");setText("targetStatus","Consultando");
  notice("targetNotice","Consultando datos de la parcela…");
  $("targetAttackBtn").disabled=true;$("targetAttackBtn").style.display="none";
@@ -1111,9 +1131,10 @@ async function selectGlobeLand(id){
    updateTargetBuyButton();return;
   }
   const mine=owner.toLowerCase()===wallet.toLowerCase();
-  const [pending,defenseReserve,ownerParcelCount]=await Promise.all([production?production.pendingProduction(id):[0n,0n],token.defenseReserveOf(owner),land.landCountOf(owner)]);
+  const [pending,defenseReserve,ownerParcelCount,defenseCap]=await Promise.all([production?production.pendingProduction(id):[0n,0n],token.defenseReserveOf(owner),land.landCountOf(owner),progression?progression.defenseCapOf(id):ethers.parseUnits("100",18)]);
   const accumulated=pending[1]??pending.amount??0n;
-  const defenseAvailable=ownerParcelCount>0n?defenseReserve/ownerParcelCount:0n;
+  const rawDefense=ownerParcelCount>0n?defenseReserve/ownerParcelCount:0n;
+  const defenseAvailable=rawDefense>defenseCap?defenseCap:rawDefense;
   setText("targetLandState",mine?"Tuya":"Ocupada");
   setText("targetStatus",mine?"Tuya":"Ocupada");updateTargetBuyButton();
   $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
@@ -1121,6 +1142,14 @@ async function selectGlobeLand(id){
   setText("targetDefense",fmt(defenseAvailable,tokenDecimals)+"%");
   notice("targetNotice",mine?"Esta parcela pertenece a tu colonia.":combat?"Territorio ocupado. Podés iniciar un ataque.":"El combate todavía no está configurado.",mine?"warn":combat?"good":"warn");
   const phase=Number(await manager.seasonState(seasonId));
+  if(mine&&progression){
+   const level=Number(await progression.levelOf(id));const specialization=Number(await progression.specializationOf(id));
+   const cost=ethers.parseUnits(String(10*Math.pow(2,level-1)),tokenDecimals);
+   $("targetUpgradePanel").style.display=phase===2&&level<5?"":"none";
+   $("landSpecialization").value=String(specialization);$("landSpecialization").disabled=level>1;
+   setText("targetUpgradeCost","Nivel "+level+" → "+(level+1)+" · costo "+fmtExact(cost,tokenDecimals)+" CLY");
+   setDisabled("upgradeLandBtn",level>=5||await token.freeBalanceOf(wallet)<cost);
+  }else $("targetUpgradePanel").style.display="none";
   const used=combat?Number(await combat.attacksUsedInWindow(wallet)):5;
   const activeAttack=combat?await token.activeAttackReserveOf(wallet):0n;
   const canAttack=!mine&&!!combat&&phase===2&&used<5&&activeAttack>0n&&accumulated>0n;
