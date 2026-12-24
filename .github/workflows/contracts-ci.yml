@@ -78,6 +78,11 @@ jobs:
           npm update solc
           npm ls solc tmp --all
           npm audit || true
+      - name: Test patched tmp override
+        run: |
+          npm update tmp
+          npm ls tmp --all
+          npm audit || true
       - name: Compile contracts
         run: npm run compile
       - name: Run unit tests
