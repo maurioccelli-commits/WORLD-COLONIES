@@ -277,7 +277,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 <section id="page-admin" class="page">
   <section class="panel">
     <div class="row"><div><div class="eyebrow">Control operativo</div><h3 style="margin:3px 0">🛠️ Estado de los módulos</h3></div><span class="pill" id="adminHealthSummary">SIN COMPROBAR</span></div>
-    <p class="small muted">Diagnóstico de solo lectura. Cada estado se obtiene consultando la red y los contratos configurados; cargar una pantalla no equivale a una comprobación satisfactoria.</p>
+    <p class="small muted" id="adminAccessStatus">Verificando autorización administrativa…</p><p class="small muted">Diagnóstico de solo lectura. Cada estado se obtiene consultando la red y los contratos configurados; cargar una pantalla no equivale a una comprobación satisfactoria.</p>
     <div class="healthActions"><button id="runAllHealthBtn" onclick="runAllHealthChecks()">Ejecutar revisión general</button></div>
     <div id="adminHealthGrid" class="healthGrid" aria-live="polite"></div>
     <div class="healthMeta" id="adminHealthCheckedAt" style="margin-top:10px">Todavía no se ejecutaron comprobaciones.</div>
