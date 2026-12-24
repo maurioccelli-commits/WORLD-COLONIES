@@ -12,3 +12,9 @@ Isolated EVM chain for browser/mobile integration and automated gameplay tests.
 All mnemonic keys and assets are public test credentials with no value. Never reuse them on any public network. This is not World Chain, Sepolia or Mainnet.
 
 Initial Render free deployment is ephemeral: a restart/redeploy resets chain state, contracts, bot wallets and activity, but the Chain ID remains fixed at 31338. Wallets may retain a stale transaction nonce after a reset; refresh/reconnect the wallet and, if needed, clear the pending transaction queue or use a fresh test wallet. Logs stream to Render and the latest 500 entries are kept in memory. Persistent chain state and always-on uptime require paid compute and a persistent disk; this setup does not provision paid resources.
+
+## Organización del servidor
+
+El punto de entrada es `server.js`. El código se separa en `src/main.js`, `src/app.js`, `src/chain/runtime.js`, `src/routes/`, `src/config.js`, `src/logger.js` y `src/shared/`. Las rutas HTTP no inician procesos de blockchain; el runtime administra Hardhat y los bots. Para ejecutar localmente desde esta carpeta: `npm start`. Las pruebas pequeñas de configuración y logging se ejecutan con `npm test`.
+
+El servidor Devnet sigue siendo exclusivamente infraestructura de pruebas. No es el backend productivo ni la autoridad de los activos de jugadores.
