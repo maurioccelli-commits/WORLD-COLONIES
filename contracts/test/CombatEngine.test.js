@@ -267,8 +267,8 @@ describe("CombatEngine deterministic avatar combat", function () {
 
 
   it("splits defense reserve equally across all parcels, then scales each parcel by its level", async function () {
-    const { attacker, defender, avatarMinter, token, production, progression, combat, start } = await fixture();
-    await moveTo(start + 2 * 3600);
+    const { attacker, defender, production, progression, combat, start } = await fixture();
+    await moveTo(start + 3 * 3600);
     await production.connect(attacker).claimProduction([1]);
     await production.connect(defender).claimProduction([4, 6, 8, 10, 12, 14]);
     await progression.connect(defender).upgradeLand(2, 1); // Common level 2: 200 tokens for 100%.
