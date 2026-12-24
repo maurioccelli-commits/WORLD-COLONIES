@@ -542,6 +542,11 @@ async function refreshAll(){
     setDisabled("claimAllBtn",!production||ownedIds.length===0);
    }catch(e){
     log("Error al actualizar: "+(e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e)));
+    if(transientRetry===0&&!landPurchaseInFlight&&!avatarPurchaseInFlight){
+     transientRetry=1;
+     refreshAllPending=true;
+     await new Promise(resolve=>setTimeout(resolve,1200));
+    }
    }
   }while(refreshAllPending&&!landPurchaseInFlight&&!avatarPurchaseInFlight);
  })();
