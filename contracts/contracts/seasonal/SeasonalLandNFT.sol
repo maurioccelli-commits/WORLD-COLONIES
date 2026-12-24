@@ -33,7 +33,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     event SaleConfigured(address indexed saleAddress);
     event PlayerRegistryConfigured(address indexed registry);
     event AdminControllerConfigured(address indexed controller);
-    event AdminLandGranted(address indexed administrator, address indexed recipient, uint256 indexed landId);
+    event AdminLandGranted(address indexed controller, address indexed recipient, uint256 indexed landId);
     event LandMinted(uint256 indexed landId, address indexed owner, uint64 mintedTimestamp);
 
     constructor(address initialOwner)
@@ -78,7 +78,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
         landCountOf[recipient] += 1;
         _safeMint(recipient, landId);
         emit LandMinted(landId, recipient, uint64(block.timestamp));
-        emit AdminLandGranted(tx.origin, recipient, landId);
+        emit AdminLandGranted(msg.sender, recipient, landId);
     }
 
     function approve(address, uint256) public pure override {
