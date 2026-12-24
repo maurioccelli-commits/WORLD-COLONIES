@@ -36,6 +36,37 @@ async function main() {
   }
 
   // Validate all local configuration before broadcasting any deployment transaction.
+  // Administrative control must be a 2-of-3 Safe before any deployment is broadcast.
+  const adminMultisigAddress = process.env.ADMIN_MULTISIG_ADDRESS;
+  if (!adminMultisigAddress || !ethers.isAddress(adminMultisigAddress)) {
+    throw new Error("ADMIN_MULTISIG_ADDRESS is required: configure the user's 2-of-3 Safe before deploying.");
+  }
+  const multisigCode = await ethers.provider.getCode(adminMultisigAddress);
+  if (multisigCode === "0x") throw new Error("ADMIN_MULTISIG_ADDRESS has no contract code.");
+  const safe = new ethers.Contract(adminMultisigAddress, [
+    "function getOwners() view returns(address[])",
+    "function getThreshold() view returns(uint256)",
+    "function VERSION() view returns(string)",
+    "function getModulesPaginated(address,uint256) view returns(address[],address)"
+  ], ethers.provider);
+  let safeOwners, safeThreshold, safeVersion, safeModules;
+  try {
+    [safeOwners, safeThreshold, safeVersion] = await Promise.all([
+      safe.getOwners(), safe.getThreshold(), safe.VERSION()
+    ]);
+    [safeModules] = await safe.getModulesPaginated("0x0000000000000000000000000000000000000001", 10);
+  } catch (_) {
+    throw new Error("ADMIN_MULTISIG_ADDRESS is not a compatible Safe multisig contract.");
+  }
+  if (
+    safeOwners.length !== 3 ||
+    new Set(safeOwners.map(owner => owner.toLowerCase())).size !== 3 ||
+    BigInt(safeThreshold) !== 2n ||
+    safeModules.length !== 0
+  ) {
+    throw new Error("The administrative Safe must have exactly 3 distinct owners, threshold 2, and no enabled modules.");
+  }
+
   const schedule = parsePrizeSchedule();
   const maxWinners = Number(process.env.MAX_WINNERS || 30);
   if (!Number.isInteger(maxWinners) || maxWinners !== 30 || schedule.length !== 30) {
@@ -72,6 +103,8 @@ async function main() {
   console.log("Deploying WORLD COLONIES seasonal core to World Chain Sepolia", {
     chainId,
     deployer: deployer.address,
+    adminMultisig: adminMultisigAddress,
+    safeVersion,
     wld,
     landPriceWld: process.env.LAND_PRICE_WLD || "10",
     productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
@@ -156,10 +189,21 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
 
+  // Transfer every Ownable administrative surface to the verified Safe only after setup is complete.
+  const ownableContracts = [manager, vault, land, sale, avatarNFT, avatarSale];
+  for (const contract of ownableContracts) {
+    await (await contract.transferOwnership(adminMultisigAddress)).wait();
+    if ((await contract.owner()).toLowerCase() !== adminMultisigAddress.toLowerCase()) {
+      throw new Error("Could not verify Safe ownership transfer for " + await contract.getAddress());
+    }
+  }
+
   const addresses = {
     network: network.name,
     chainId,
     deployer: deployer.address,
+    adminMultisig: adminMultisigAddress,
+    adminThreshold: "2-of-3",
     wld,
     mockWldAddress,
     seasonId: seasonId.toString(),
