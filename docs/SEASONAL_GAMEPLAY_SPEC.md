@@ -1,6 +1,8 @@
 # Especificación de juego por temporadas — WORLD COLONIES
 
-> **ACLARACIÓN VIGENTE DE COMBATE — 24-12-2026**
+> **ACLARACIÓN VIGENTE DE COMBATE Y COSTOS DE MEJORA — 24-12-2026**
+> - **Recargo de parcelas especializadas:** al subir de nivel una parcela minera o defensiva, se suma un recargo del 25% sobre el costo base de esa mejora. Se calcula de manera independiente para cada subida, no se acumula ni se capitaliza con los recargos anteriores. Con costos base de 100 / 200 / 400 / 800 / 1.600, los recargos son 25 / 50 / 100 / 200 / 400 y los costos totales de cada mejora son 125 / 250 / 500 / 1.000 / 2.000. Aplica por igual a las especializaciones minera y defensiva. Es un costo de progresión separado de la fuerza defensiva y de los tokens requeridos para alcanzar el 100% de protección.
+
 >
 > Esta aclaración prevalece sobre las menciones históricas contradictorias más abajo, incluidas las que indiquen cinco ataques por jugador, división ofensiva entre cinco o distribución defensiva entre todas las parcelas sin distinguir nivel.
 > - Fuerza ofensiva individual: `F_A = T_A / N_A`, donde `T_A` es la reserva ofensiva activa y `N_A` la cantidad de avatares de combate. Cada token equivale a 1 punto porcentual antes de distribuir. No existe divisor fijo de cinco.
