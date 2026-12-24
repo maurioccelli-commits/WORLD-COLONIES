@@ -57,16 +57,18 @@ async function initializeAdminPanel(){
   adminSafeVerified=false;
   let accessMode="propietario directo (solo lectura)";
   let authorized=owner.toLowerCase()===wallet.toLowerCase();
-  if(!authorized){
+  const code=await provider.getCode(owner);
+  if(code!=="0x"){
    try{
-    const code=await provider.getCode(owner);
-    const safe=new ethers.Contract(owner,["function getOwners() view returns(address[])","function getThreshold() view returns(uint256)"],provider);
+    const safe=new ethers.Contract(owner,["function getOwners() view returns(address[])","function getThreshold() view returns(uint256)","function getModulesPaginated(address,uint256) view returns(address[],address)"],provider);
     const [owners,threshold,modules]=await Promise.all([safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)]);
     const uniqueOwners=new Set(owners.map(account=>account.toLowerCase())).size===3;
-    adminSafeVerified=code!=="0x"&&owners.length===3&&uniqueOwners&&BigInt(threshold)===2n&&modules[0].length===0;
-    authorized=adminSafeVerified&&owners.some(account=>account.toLowerCase()===wallet.toLowerCase());
-    if(authorized)accessMode="firmante de multisig Safe 2-de-3 sin módulos";
-   }catch(_){authorized=false;}
+    adminSafeVerified=owners.length===3&&uniqueOwners&&BigInt(threshold)===2n&&modules[0].length===0;
+    authorized=adminSafeVerified&&(owner.toLowerCase()===wallet.toLowerCase()||owners.some(account=>account.toLowerCase()===wallet.toLowerCase()));
+    if(authorized)accessMode="Safe 2-de-3 verificada"+(owner.toLowerCase()===wallet.toLowerCase()?" conectada":" · firmante autorizado");
+   }catch(_){
+    if(owner.toLowerCase()!==wallet.toLowerCase())authorized=false;
+   }
   }
   if(!authorized)return false;
   $("adminTab")?.classList.remove("hidden");
