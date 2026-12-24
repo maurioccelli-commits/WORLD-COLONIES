@@ -36,8 +36,8 @@ jobs:
         run: npm install --include=optional --no-audit --no-fund
       - name: Verify Hardhat native runtime
         run: npm ls @nomicfoundation/edr-linux-x64-gnu
-      - name: Verify patched OpenZeppelin dependency
-        run: npm ls @openzeppelin/contracts
+      - name: Verify patched OpenZeppelin and compiler dependencies
+        run: npm ls @openzeppelin/contracts solc tmp --all
       - name: Check latest compatible dependency releases
         run: |
           npm view @nomicfoundation/hardhat-ethers@latest version
