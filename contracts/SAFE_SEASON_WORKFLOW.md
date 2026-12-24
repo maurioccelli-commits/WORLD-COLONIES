@@ -47,7 +47,7 @@ Ejecutar:
 npm run prepare:season-modules
 ```
 
-El script despliega los tres contratos y comprueba sus vínculos. No llama a funciones administrativas de SeasonManager, PrizeVault ni AdminAssetController. Si falla la verificación posterior, no genera el lote; los contratos que ya se hayan desplegado quedan sin configurar y no adquieren privilegios de la Safe.
+El script exige al menos una hora de margen antes del inicio (configurable, nunca menos de 15 minutos), comprueba que el archivo de salida no exista antes de gastar gas, despliega los tres contratos y comprueba sus vínculos. No llama a funciones administrativas de SeasonManager, PrizeVault ni AdminAssetController. Si falla la verificación posterior, no genera el lote; los contratos que ya se hayan desplegado quedan sin configurar y no adquieren privilegios de la Safe.
 
 Se crea `contracts/safe-batches/configure-season-N.json`.
 
@@ -62,7 +62,7 @@ Importar el segundo JSON en Transaction Builder de la misma Safe y en World Chai
 5. `SeasonManager.setSeasonModule(seasonId, landProgression, false, true)`.
 6. `AdminAssetController.setSeasonProgression(seasonId, landProgression)`.
 
-Comprobar cuidadosamente direcciones, `seasonId`, los permisos de los dos módulos y la tabla de premios aprobada. Solo después de esa revisión, los dos firmantes ejecutan el lote. El lote puede ejecutarse como una operación atómica de Safe; si una llamada falla, se revierte el lote completo.
+Comprobar cuidadosamente direcciones, `seasonId`, los permisos de los dos módulos y la tabla de premios aprobada. Solo después de esa revisión, los dos firmantes ejecutan el lote. El lote puede ejecutarse como una operación atómica de Safe; si una llamada falla, se revierte el lote completo. El motor de combate no se configura en este flujo: queda pendiente de resolver y verificar el proveedor de aleatoriedad adecuado.
 
 ## Límites y precauciones
 
