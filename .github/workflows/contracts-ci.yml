@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm ci --include=optional --no-audit --no-fund
+        run: npm install --include=optional --no-audit --no-fund
       - name: Verify Hardhat native runtime
         run: npm ls @nomicfoundation/edr-linux-x64-gnu
       - name: Verify patched OpenZeppelin and compiler dependencies
@@ -50,7 +50,7 @@ jobs:
       - name: Test Safe Transaction Builder batches
         run: npm run test:safe-batch
       - name: Install isolated Devnet dependencies
-        run: npm ci --prefix ../devnet --no-audit --no-fund
+        run: npm install --prefix ../devnet --no-audit --no-fund
       - name: Audit isolated Devnet dependencies
         run: npm audit --prefix ../devnet || true
       - name: Upload generated dependency lockfiles
@@ -63,6 +63,32 @@ jobs:
           if-no-files-found: error
       - name: Validate modular Devnet host
         run: node --check ../devnet/server.js && find ../devnet/src -type f -name "*.js" -print0 | xargs -0 -n1 node --check && node --test ../devnet/test/*.test.js
+      - name: Commit refreshed lockfiles to the pull request branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_BRANCH: ${{ github.head_ref }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json ../devnet/package-lock.json
+          if git diff --cached --quiet; then
+            echo "Dependency lockfiles are already current."
+            exit 0
+          fi
+          git commit -m "deps: refresh reproducible dependency lockfiles"
+          LOCK_COMMIT="$(git rev-parse HEAD)"
+          git fetch origin "$PR_BRANCH"
+          git checkout -B "$PR_BRANCH" FETCH_HEAD
+          if git cherry-pick "$LOCK_COMMIT"; then
+            git push origin "HEAD:refs/heads/$PR_BRANCH"
+          else
+            if [ -n "$(git ls-files -u)" ]; then
+              git cherry-pick --abort
+              exit 1
+            fi
+            git cherry-pick --skip
+            echo "Lockfiles were already updated by another validated run."
+          fi
   ranking-stress:
     runs-on: ubuntu-latest
     defaults:
