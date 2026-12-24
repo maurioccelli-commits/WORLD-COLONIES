@@ -164,6 +164,25 @@ describe("ProductionEngine", function () {
     expect(claimGas50).to.be.greaterThan(claimGas10);
   });
 
+  it("prevents any second module from minting or closing production", async function () {
+    const { owner, outsider, playerA, manager, token, engine, start } = await fixture();
+    await expect(manager.setSeasonModule(1, outsider.address, true, false))
+      .to.be.revertedWithCustomError(token, "ProductionEngineAlreadyConfigured");
+
+    await moveTo(start);
+    await expect(token.connect(outsider).mintEligible(playerA.address, 1))
+      .to.be.revertedWithCustomError(token, "OnlyMinter");
+    await expect(token.connect(outsider).mintEligibleForProduction(playerA.address, 1))
+      .to.be.revertedWithCustomError(token, "OnlyMinter");
+    await expect(token.connect(outsider).markProductionFinalized())
+      .to.be.revertedWithCustomError(token, "OnlyMinter");
+
+    expect(await token.productionEngine()).to.equal(await engine.getAddress());
+    expect(await token.productionFinalized()).to.equal(false);
+    expect(await token.totalSupply()).to.equal(0);
+    expect(owner.address).not.to.equal(ethers.ZeroAddress);
+  });
+
   it("does not allow claims before season start", async function () {
     const { playerA, engine } = await fixture();
     await expect(engine.connect(playerA).claimProduction([1]))
