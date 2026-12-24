@@ -68,6 +68,7 @@ async function initializeAdminPanel(){
   setText("adminAccessStatus","Acceso verificado: "+accessMode+". Para firmar operaciones, conectá la propia Safe.");
   renderAdminHealth();
   refreshSeasonFinalizationStatus().catch(e=>log("Cierre de temporada: "+(e.message||String(e))));
+  refreshSeasonWinnersReview().catch(e=>log("Ranking final: "+(e.message||String(e))));
   runAllHealthChecks().catch(e=>log("Diagnóstico administrativo: "+(e.message||String(e))));
   return true;
  }catch(e){log("No se pudo verificar el acceso administrativo: "+(e.shortMessage||e.message||String(e)));return false;}
@@ -304,7 +305,7 @@ async function manualPayPrize(){
   log("Entrega manual de premio confirmada on-chain a "+recipient+".");
   manualPrizeCandidate=null;
   setText("manualPrizeStatus","Pago confirmado. El contrato registró la entrega y bloqueó un segundo cobro.");
-  try{await refreshAll();}catch(refreshError){log("El pago quedó confirmado; falló la actualización de pantalla: "+(refreshError.message||String(refreshError)));}
+  try{await refreshAll();await refreshSeasonWinnersReview();}catch(refreshError){log("El pago quedó confirmado; falló la actualización de pantalla: "+(refreshError.message||String(refreshError)));}
  }catch(e){
   setText("manualPrizeStatus",e.shortMessage||e.message||String(e));
   setDisabled("manualPrizePayBtn",true);
@@ -408,6 +409,41 @@ async function executeAvatarGrant(){
  }catch(e){setText("adminAvatarStatus",e.shortMessage||e.message||String(e));setDisabled("grantAvatarsBtn",true);}
 }
 
+
+async function refreshSeasonWinnersReview(){
+ const container=$("seasonWinnersReview");if(!container)return;
+ container.replaceChildren();
+ try{
+  if(!ranking||!vault){container.textContent="RankingEngine o PrizeVault no están configurados para esta temporada.";return;}
+  const [rankFinalized,winnerCount,prizesFinalized]=await Promise.all([ranking.finalized(),ranking.winnerCount(),vault.seasonFinalized(seasonId)]);
+  if(!rankFinalized){container.textContent="El ranking todavía no está finalizado. Continuá el cierre cuando termine la temporada.";return;}
+  const count=Number(winnerCount),visible=Math.min(count,30);
+  if(!visible){container.textContent="El ranking finalizó sin ganadores registrados.";return;}
+  const rows=await Promise.all(Array.from({length:visible},async(_,index)=>{
+   const [winner,amount,claimed]=await Promise.all([
+    ranking.winnerAt(index),vault.prizeAmount(seasonId,(await ranking.winnerAt(index))[0]).catch(()=>0n),Promise.resolve(false)
+   ]);
+   const paid=await vault.prizeClaimed(seasonId,winner[0]);
+   return {rank:index+1,account:winner[0],score:winner[1],amount,claimed:paid};
+  }));
+  const table=document.createElement("table");table.className="adminWinnersTable";
+  const head=document.createElement("thead"),headRow=document.createElement("tr");
+  for(const label of ["Puesto","Billetera","Puntaje","Premio WLD","Estado"]){const th=document.createElement("th");th.textContent=label;headRow.append(th);}
+  head.append(headRow);table.append(head);
+  const body=document.createElement("tbody");
+  for(const item of rows){
+   const tr=document.createElement("tr");
+   const values=[String(item.rank),item.account.slice(0,8)+"…"+item.account.slice(-6),fmt(item.score,tokenDecimals)+" "+tokenSymbol,item.amount>0n?fmt(item.amount,18):"Pendiente",item.claimed?"ENTREGADO":item.amount>0n?"PENDIENTE DE COBRO":"PENDIENTE DE ASIGNACIÓN"];
+   for(const value of values){const td=document.createElement("td");td.textContent=value;tr.append(td);}
+   body.append(tr);
+  }
+  table.append(body);container.append(table);
+  const note=document.createElement("p");note.className="small muted";
+  note.textContent="Ganadores registrados: "+count+". Se muestran los primeros "+visible+". "+(count>30?"Hay un empate que amplía el grupo de ganadores; para consultar un beneficiario no visible, usá la verificación individual de premio. ":"")+(prizesFinalized?"Asignación finalizada on-chain.":"La asignación de premios aún está en proceso.");
+  container.append(note);
+ }catch(e){container.textContent=e.shortMessage||e.message||String(e);}
+}
+
 async function refreshSeasonFinalizationStatus(){
  const button=$("continueSeasonFinalizationBtn");
  try{
@@ -443,6 +479,7 @@ async function continueSeasonFinalization(){
   await tx.wait();
   setText("seasonFinalizationStatus","Lote confirmado on-chain. Consultando el avance actualizado…");
   await refreshSeasonFinalizationStatus();
+  await refreshSeasonWinnersReview();
   await runOneHealthCheck("prizes");
  }catch(e){
   setText("seasonFinalizationStatus",e.shortMessage||e.message||String(e));
