@@ -120,6 +120,8 @@ describe("Registered player administration and atomic asset grants", function ()
     await ethers.provider.send("evm_mine", []);
     // The progression module burns free balance; mint test balance through an authorized module is deliberately not part of the grant controller.
     await expect(progression.connect(player).upgradeLand(77, 2))
+      .to.be.revertedWithCustomError(progression, "SpecializationLocked");
+    await expect(progression.connect(player).upgradeLand(77, 1))
       .to.be.revertedWithCustomError(SeasonToken, "InsufficientFreeBalance");
   });
 });
