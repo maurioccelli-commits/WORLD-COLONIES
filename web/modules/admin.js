@@ -24,7 +24,7 @@ function renderAdminHealth(){
   const button=document.createElement("button");button.className="secondary";button.textContent="Revisar";button.disabled=adminHealthRunning;button.addEventListener("click",()=>runOneHealthCheck(item.key));
   action.append(button);card.append(head,detail,meta,action);grid.append(card);
  }
- const summary=WCAdminHealth.summarize(adminHealthRecords);
+ const summary=WCAdminHealth.summarize(adminHealthRecords,ADMIN_HEALTH_MODULES.map(item=>item.key));
  const summaryEl=$("adminHealthSummary");if(summaryEl)summaryEl.textContent=summary;
  const checked=$("adminHealthCheckedAt");if(checked){
   const dates=Object.values(adminHealthRecords).map(x=>x.checkedAt).filter(Boolean);
