@@ -316,4 +316,19 @@ describe("CombatEngine deterministic avatar combat", function () {
       .withArgs(1, attacker.address, defender.address, 2, rate, rate, 0, rate / 2n);
   });
 
+  it("releases attack and defense reserves automatically at season end", async function () {
+    const { attacker, manager, token, production, combat, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
+    const amount = ethers.parseUnits("5", 18);
+    await combat.connect(attacker).assignAttack(amount);
+    await combat.connect(attacker).setDefenseReserve(amount);
+    expect(await token.freeBalanceOf(attacker.address)).to.equal(0);
+    const [, , endTime] = await manager.seasons(1);
+    await moveTo(Number(endTime));
+    expect(await token.activeAttackReserveOf(attacker.address)).to.equal(0);
+    expect(await token.activeDefenseReserveOf(attacker.address)).to.equal(0);
+    expect(await token.freeBalanceOf(attacker.address)).to.equal(ethers.parseUnits("10", 18));
+  });
+
 });
