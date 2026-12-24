@@ -1,0 +1,65 @@
+# Avance de reconstrucción — WORLD COLONIES
+
+**Rama:** `architecture/modular-foundation`
+**Pull request:** [#6 — Modular architecture foundation and resilient refresh recovery](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/6)
+**Estado:** Draft; no fusionado ni desplegado.
+
+## Hecho en esta rama
+
+### Interfaz del jugador
+- El antiguo bloque JavaScript incrustado en `web/index.html` se separó en archivos por responsabilidad:
+  - `core.js`: configuración, contratos ABI, estado compartido y utilidades.
+  - `season-wallet.js`: temporadas y conexión de billetera.
+  - `parcels.js`: parcelas, producción, compras y autorizaciones.
+  - `combat-ranking.js`: combate, ranking, resultados y premios.
+  - `globe.js`: globo, selección de parcelas y ciclo de vida de la interfaz.
+  - `refresh-coordinator.js`: coordinación de lecturas y recuperación.
+- `web/index.html` conserva la estructura visual y carga los módulos en un orden explícito.
+- Se añadió validación automática del orden, existencia, sintaxis y ámbito global compartido de los scripts.
+
+### Actualizaciones y reconexión
+- Consultas equivalentes simultáneas se agrupan para no duplicar llamadas.
+- Los fallos de ranking/feed se informan como actualización parcial, sin detener el resto.
+- Se incorporaron reintentos, tiempos máximos y señales de cancelación cooperativa.
+- Al invalidar el contexto se cancelan las lecturas activas y se rechazan respuestas antiguas.
+- La interfaz intenta recuperarse al volver online, al volver a primer plano y al cambiar cuenta/red.
+- Las consultas de parcelas, saldo, autorizaciones, combate y ranking personal comprueban que siguen perteneciendo a la sesión vigente antes de actualizar la pantalla.
+
+### Servidor de pruebas Devnet
+- `devnet/server.js` se redujo a un punto de entrada pequeño.
+- El servidor HTTP, rutas, configuración, logging y proceso Hardhat/bots se separaron en módulos.
+- Se mantuvieron el chainId ficticio 31338, faucet de pruebas, proxy RPC, límites y rutas existentes.
+- Se añadieron pruebas básicas para configuración aislada y redacción de claves de prueba en logs.
+
+### Integración continua
+- Los cambios de frontend y Devnet ahora activan las verificaciones correspondientes.
+- Se añadieron pruebas de comportamiento para el coordinador de refrescos.
+- Se añadieron validaciones de sintaxis y pruebas de los módulos Devnet.
+
+## Evidencia de pruebas
+
+- La ejecución CI del commit `756b12daff5e53acf09e4dec9cf53ad429bb4bf4` completó correctamente:
+  - 83 pruebas de contratos.
+  - Validación de los scripts del frontend modular.
+  - Validación de scripts de despliegue.
+  - Validación de los módulos y pruebas Devnet.
+- La prueba de estrés del ranking también completó correctamente en esa ejecución.
+- El commit posterior `8694092755f01550ea3e2abf27fe02fb43be3b03` añade protección adicional para que una respuesta de una billetera anterior no vuelva a pintar la lista de parcelas; su CI está pendiente de completar.
+
+## Pendiente; no se debe declarar listo para producción
+
+1. Pruebas de navegador reales con billeteras/proveedores simulados: cambio de cuenta/red, pestaña suspendida, RPC lento, respuesta tardía, compra en curso y recuperación.
+2. Pruebas visuales de la Mini App en móvil y escritorio.
+3. Pruebas de integración del servidor Devnet: health/readiness, faucet, proxy RPC, arranque, apagado y caída de procesos.
+4. Pruebas de carga con perfiles realistas de jugadores y frecuencia de consultas.
+5. Revisión de seguridad de contratos y permisos.
+6. Decidir con métricas si hace falta un indexador/API y trabajadores persistentes compartidos. Hoy no se crea un backend de producción ficticio: el repositorio no contiene uno.
+7. Revisar y resolver contradicciones de documentos históricos contra las últimas reglas aprobadas.
+
+## Seguridad de despliegue
+
+- No se modificó `main` ni `devnet-online`.
+- No se cambiaron contratos, direcciones, claves ni parámetros económicos.
+- No se desplegó Render, Sepolia ni Mainnet.
+- PR #5 sigue separado y en Draft.
+- PR #6 sigue en Draft. No fusionar hasta completar las pruebas pendientes y revisión humana.
