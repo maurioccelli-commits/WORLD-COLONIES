@@ -417,3 +417,20 @@ async function continueSeasonFinalization(){
   await refreshSeasonFinalizationStatus().catch(()=>setDisabled("continueSeasonFinalizationBtn",true));
  }
 }
+
+function invalidateLandGrantPreview(){
+ landGrantCandidate=null;setDisabled("grantLandBtn",true);
+ if($("adminGrantStatus"))setText("adminGrantStatus","Cambiaste los datos. Volvé a verificar la concesión antes de ejecutarla.");
+}
+function invalidateAvatarGrantPreview(){
+ avatarGrantCandidate=null;setDisabled("grantAvatarsBtn",true);
+ if($("adminAvatarStatus"))setText("Cambiaste los datos. Volvé a verificar la concesión antes de ejecutarla.");
+}
+function invalidateManualPrizePreview(){
+ manualPrizeCandidate=null;setDisabled("manualPrizePayBtn",true);
+ if($("manualPrizeStatus"))setText("Cambiaste la billetera. Volvé a verificar el premio antes de ejecutarlo.");
+}
+["grantLandWallet","grantLandId"].forEach(id=>$(id)?.addEventListener("input",invalidateLandGrantPreview));
+["grantLandType","grantLandLevel"].forEach(id=>$(id)?.addEventListener("change",invalidateLandGrantPreview));
+["grantAvatarWallet","grantAvatarQuantity"].forEach(id=>$(id)?.addEventListener("input",invalidateAvatarGrantPreview));
+$("manualPrizeWallet")?.addEventListener("input",invalidateManualPrizePreview);
