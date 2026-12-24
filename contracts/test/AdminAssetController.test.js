@@ -70,6 +70,22 @@ describe("Registered player administration and atomic asset grants", function ()
     expect(await progression.defensiveParcelCountOf(player.address)).to.equal(2);
   });
 
+
+  it("accepts every combination of common, mining and defensive parcel levels 1 through 5", async function () {
+    const { owner, player, land, progression, controller } = await fixture();
+    let landId = 101;
+    for (let specialization = 0; specialization <= 2; specialization++) {
+      for (let level = 1; level <= 5; level++) {
+        await controller.connect(owner).grantLand(1, player.address, landId, level, specialization);
+        expect(await land.ownerOf(landId)).to.equal(player.address);
+        expect(await progression.levelOf(landId)).to.equal(level);
+        expect(await progression.specializationOf(landId)).to.equal(specialization);
+        landId += 1;
+      }
+    }
+    expect(await progression.defensiveParcelCountOf(player.address)).to.equal(5);
+  });
+
   it("rejects unregistered recipients, invalid levels, invalid types and duplicate parcel IDs", async function () {
     const { owner, player, unregistered, controller } = await fixture();
     await expect(controller.connect(owner).grantLand(1, unregistered.address, 1, 1, 0))
