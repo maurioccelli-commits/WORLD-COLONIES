@@ -282,6 +282,17 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
     <div id="adminHealthGrid" class="healthGrid" aria-live="polite"></div>
     <div class="healthMeta" id="adminHealthCheckedAt" style="margin-top:10px">Todavía no se ejecutaron comprobaciones.</div>
   </section>
+<section class="panel" style="margin-top:12px">
+    <h3>🏅 Salvaguarda de entrega manual de premios</h3>
+    <p class="small muted">Solo permite pagar a una billetera que ya figure como ganadora y tenga un importe asignado por el cierre on-chain. No modifica posiciones ni importes.</p>
+    <label class="small" for="manualPrizeWallet">Billetera del ganador</label>
+    <input id="manualPrizeWallet" class="field" style="margin-top:5px" type="text" placeholder="0x…">
+    <div class="healthActions" style="margin-top:9px">
+      <button class="secondary" id="inspectManualPrizeBtn" onclick="inspectManualPrize()">Verificar premio asignado</button>
+      <button id="manualPrizePayBtn" disabled onclick="manualPayPrize()">Entregar premio manualmente</button>
+    </div>
+    <div class="notice" id="manualPrizeStatus" style="margin-top:9px" role="status" aria-live="polite">Primero verificá el premio del ganador. La ejecución requiere conectar la propia Safe 2-de-3.</div>
+  </section>
   <section class="panel" style="margin-top:12px">
     <h3>🎛️ Operaciones administrativas</h3>
     <div class="notice warn"><b>Asignación de parcelas y avatares temporalmente bloqueada.</b><br>Los contratos actuales solo permiten emitir estos NFT mediante sus contratos de venta. Son intransferibles y todavía no existe un registro on-chain de jugadores ni un mecanismo administrativo de concesión auditado. No se habilitarán botones que puedan aparentar una entrega sin ejecutarla de forma segura.</div>
