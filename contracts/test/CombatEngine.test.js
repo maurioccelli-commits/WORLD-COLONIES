@@ -204,7 +204,7 @@ describe("CombatEngine deterministic avatar combat", function () {
   it("allows different players to attack the same parcel in the same round", async function () {
     const { attacker, defender, outsider, production, token, combat, start, rate } = await fixture();
     await moveTo(start + 3600);
-    await production.connect(attacker).claimProduction([1]);
+    await production.connect(attacker).claimProduction([1, 3]);
     await token.connect(attacker).transfer(outsider.address, ethers.parseUnits("10", 18));
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
     await combat.connect(outsider).assignAttack(ethers.parseUnits("10", 18));
