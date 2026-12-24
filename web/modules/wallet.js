@@ -1,3 +1,38 @@
+
+async function refreshPlayerRegistration(){
+ const button=$("registerPlayerBtn"),status=$("playerRegistrationStatus");
+ if(!playerRegistry||!wallet){
+  if(button)button.disabled=true;
+  if(status)status.textContent="Registro on-chain no configurado o billetera desconectada.";
+  return false;
+ }
+ const registered=await playerRegistry.isRegistered(wallet);
+ if(button)button.disabled=registered;
+ if(status)status.textContent=registered
+  ?"Billetera registrada en el juego. Ya puede recibir parcelas y avatares administrativos."
+  :"Esta billetera todavía no está registrada. Registrala para poder recibir concesiones del juego.";
+ return registered;
+}
+async function registerPlayer(){
+ const button=$("registerPlayerBtn");
+ try{
+  if(!wallet||!playerRegistry)throw Error("El registro de jugadores no está configurado en esta red.");
+  if(await playerRegistry.isRegistered(wallet)){
+   await refreshPlayerRegistration();
+   return;
+  }
+  if(button)button.disabled=true;
+  const tx=await playerRegistry.register();
+  setText("playerRegistrationStatus","Registro enviado. Esperando confirmación de la red…");
+  await tx.wait();
+  await refreshPlayerRegistration();
+  log("Billetera registrada en WORLD COLONIES: "+wallet);
+ }catch(e){
+  setText("playerRegistrationStatus",e.shortMessage||e.message||String(e));
+  if(button)button.disabled=false;
+ }
+}
+
 async function requestDevnetFaucet(){
  try{
   if(!wallet)throw Error("Conectá primero tu billetera.");
