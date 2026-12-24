@@ -77,7 +77,7 @@ async function revokeAvatarApproval(){
 }
 
 async function buyAvatars(){
- if(refreshAllInFlight){log("La página está actualizando los datos; esperá unos segundos antes de comprar avatares.");return}
+ if(refreshAllInFlight)refreshAllPending=true;
  if(avatarPurchaseInFlight){log("Ya hay una compra de avatares en curso; esperá su confirmación.");return}
  if(!avatarSale||!avatarNFT||!wld||!wallet){const message="Conectá tu billetera y verificá los contratos de avatares.";notice("avatarSaleNotice",message);log(message);return}
  const quantity=readAvatarQuantity();
