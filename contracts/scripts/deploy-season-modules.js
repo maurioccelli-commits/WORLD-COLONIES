@@ -196,6 +196,9 @@ async function main() {
     await (await manager.setSeasonModule(seasonId, productionAddress, true, false)).wait();
     await (await manager.setSeasonModule(seasonId, progressionAddress, false, true)).wait();
     await (await controller.setSeasonProgression(seasonId, progressionAddress)).wait();
+    await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
+    const combatAuthorized = await token.combatControllers(await combat.getAddress());
+    if (!combatAuthorized) throw new Error("CombatEngine no quedó autorizado como controlador de combate de la temporada.");
     console.log("Configuración de temporada ejecutada directamente por la billetera propietaria.");
   }
   console.log(JSON.stringify({
