@@ -421,3 +421,12 @@ La regla anterior determina el resultado económico de la comparación de fuerza
 - El script create-season.js acepta SEASON_DURATION_DAYS; si se omite, usa 15. La creación directa y los lotes Safe incluyen el mismo valor.
 - Se añadieron pruebas para duraciones de 5, 10, 30 y 365 días, límites exactos de transición, temporada predeterminada y rechazo de duración cero.
 - La implementación debe pasar CI antes de considerarse validada. No se despliega ni fusiona automáticamente.
+
+
+### Funcionamiento obligatorio de las tres fases
+
+- **Fase 1 — Producción:** la producción se acumula normalmente; no se permiten ataques; se permite reclamar producción.
+- **Fase 2 — Producción + ataques:** la producción continúa; se habilitan los ataques; se permiten reclamaciones.
+- **Fase 3 — Guerra total:** la producción continúa y los ataques siguen habilitados; se bloquean las reclamaciones. La producción no retirada queda expuesta a los ataques hasta el cierre.
+- Al terminar la temporada se liquida únicamente la producción acumulada hasta el timestamp exacto de cierre. El bloqueo de reclamaciones corresponde a la fase 3, no a una modificación retroactiva del cierre.
+- La implementación actual de SeasonManager calcula y expone la fase según el timestamp. El bloqueo efectivo de reclamaciones y la habilitación de ataques deben verificarse en ProductionEngine y CombatEngine antes de considerar el ciclo de fases completamente integrado.
