@@ -90,7 +90,9 @@ async function refreshAll(){
   refreshAllPending=true;
   return refreshAllPromise||{complete:false,queued:true};
  }
+ refreshAllPending=false;
  refreshAllInFlight=true;
+ setText("refreshStatus","Actualizando secciones…");
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet;
  const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  refreshAllPromise=(async()=>{
