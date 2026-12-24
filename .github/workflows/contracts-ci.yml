@@ -35,6 +35,12 @@ jobs:
         run: npm ls @nomicfoundation/edr-linux-x64-gnu
       - name: Verify patched OpenZeppelin dependency
         run: npm ls @openzeppelin/contracts
+      - name: Check latest compatible dependency releases
+        run: |
+          npm view @nomicfoundation/hardhat-ethers@latest version
+          npm view hardhat@2 version | tail -n 1
+          npm view mocha@latest version
+          npm view @openzeppelin/contracts@5 version | tail -n 1
       - name: Report dependency origins and known advisories
         run: |
           npm ls lodash.isequal glob --all || true
