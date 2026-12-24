@@ -110,11 +110,11 @@ describe("CombatEngine deterministic avatar combat", function () {
     const { attacker, defender, manager, production, combat, start, rate } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
-    await combat.connect(attacker).assignAttack(rate);
 
     const [, phaseTwoEnd] = await manager.phaseBoundaries(1);
     await moveTo(Number(phaseTwoEnd) + 1);
     expect(await manager.currentSeasonPhase(1)).to.equal(3);
+    await combat.connect(attacker).assignAttack(rate);
 
     await expect(combat.connect(attacker).attack(2))
       .to.emit(combat, "AttackResolved")
