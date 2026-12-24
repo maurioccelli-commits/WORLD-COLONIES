@@ -112,6 +112,7 @@ contract RankingEngine {
 
     function _continueFinalization(uint256 maxEntries) internal {
         if (block.timestamp < seasonEnd) revert SeasonNotEnded();
+        if (!IRankingSeasonToken(seasonToken).productionFinalized()) revert ProductionNotFinalized();
         if (finalized) revert AlreadyFinalized();
         if (maxEntries == 0 || maxEntries > MAX_FINALIZE_BATCH) revert InvalidBatchSize();
 
