@@ -208,7 +208,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         <p class="small muted">Asigná CLY a tu fuerza ofensiva. Los tokens quedan bloqueados durante 6 horas y se distribuyen equitativamente entre todos tus avatares.</p>
         <div class="reserveStats">
           <div class="metric"><small>CLY libres</small><strong id="attackPower">—</strong></div>
-          <div class="metric"><small>Bloqueados para ataque</small><strong id="attackReserved">—</strong></div>
+          <div class="metric"><small>Bloqueados para ataque</small><strong id="attackReserved">—</strong><small id="attackUnlock">Liberación: —</small></div>
           <div class="metric"><small>Ataques usados</small><strong id="attacksUsed">—</strong></div>
           <div class="metric"><small>Ataques restantes</small><strong id="attacksLeft">—</strong></div>
         </div>
@@ -223,7 +223,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         <h3>🛡️ Defensa</h3>
         <p class="small muted">Asigná una reserva general de defensa. Los tokens se distribuyen equitativamente entre todas tus parcelas.</p>
         <div class="reserveStats">
-          <div class="metric"><small>Bloqueados para defensa</small><strong id="defenseReserved">—</strong></div>
+          <div class="metric"><small>Bloqueados para defensa</small><strong id="defenseReserved">—</strong><small id="defenseUnlock">Liberación: —</small></div>
           <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
         </div>
         <div class="reserveAction">
@@ -234,7 +234,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         </div>
       </section>
     </div>
-    <div class="notice" style="margin-top:12px">Los tokens reservados no se pueden transferir ni gastar. Un mismo CLY no puede contar para ataque y defensa al mismo tiempo. La reserva de defensa se libera al terminar la temporada.</div>
+    <div class="notice" style="margin-top:12px">Los tokens reservados no se pueden transferir ni gastar. Un mismo CLY no puede contar para ataque y defensa al mismo tiempo. Las reservas de ataque y defensa se liberan a las 6 horas de asignarse o al finalizar la temporada, lo que ocurra primero.</div>
     <div id="combatNotice" class="notice warn" style="margin-top:10px">Combate disponible cuando el módulo de esta temporada esté conectado.</div>
   </div>
 </section>
@@ -305,7 +305,7 @@ const AVATAR_NFT_ABI=["function avatarCountOf(address) view returns(uint256)","f
 const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function freeBalanceOf(address) view returns(uint256)","function activeAttackReserveOf(address) view returns(uint256)","function attackReserveOf(address) view returns(uint256)","function attackReserveUntil(address) view returns(uint64)","function defenseReserveOf(address) view returns(uint256)","function activeDefenseReserveOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
 const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function claimProduction(uint256[])"];
 const LAND_PROGRESSION_ABI=["function levelOf(uint256) view returns(uint8)","function specializationOf(uint256) view returns(uint8)","function defenseCapOf(uint256) view returns(uint256)","function upgradeLand(uint256,uint8)"];
-const COMBAT_ABI=["function attack(uint256) returns(uint256)","function assignAttack(uint256)","function setDefenseReserve(uint256)","function combatReservesOf(address) view returns(uint256 activeAttack,uint256 defense,uint64 attackExpiresAt,uint256 freeBalance)","function attacksUsedInWindow(address) view returns(uint256)","function attacksUsedInCurrentWindow(address) view returns(uint256)","function currentAttackWindow(address) view returns(uint256)","event AttackResolved(uint256 indexed attackId,address indexed attacker,address indexed defender,uint256 landId,uint256 productionAvailable,uint256 attackForce,uint256 defenseForce,uint256 stolenAmount)"];
+const COMBAT_ABI=["function attack(uint256) returns(uint256)","function assignAttack(uint256)","function setDefenseReserve(uint256)","function combatReservesOf(address) view returns(uint256 activeAttack,uint256 defense,uint64 attackExpiresAt,uint64 defenseExpiresAt,uint256 freeBalance)","function attacksUsedInWindow(address) view returns(uint256)","function attacksUsedInCurrentWindow(address) view returns(uint256)","function currentAttackWindow(address) view returns(uint256)","event AttackResolved(uint256 indexed attackId,address indexed attacker,address indexed defender,uint256 landId,uint256 productionAvailable,uint256 attackForce,uint256 defenseForce,uint256 stolenAmount)"];
 const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function finalizationStarted() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)","function topEntries(uint256) view returns(address[] accounts,uint256[] entryScores)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
@@ -772,6 +772,10 @@ async function refreshCombat(){
  const [used,reserves,avatarCount,phase]=await Promise.all([combat.attacksUsedInCurrentWindow(wallet),combat.combatReservesOf(wallet),avatarNFT?avatarNFT.avatarCountOf(wallet):0n,manager.seasonState(seasonId)]);
  setText("attacksUsed",Number(used)+" / "+Number(avatarCount));setText("attacksLeft",String(Math.max(0,Number(avatarCount)-Number(used))));
  setText("attackPower",fmt(reserves.freeBalance,tokenDecimals));setText("attackReserved",fmt(reserves.activeAttack,tokenDecimals));setText("defenseReserved",fmt(reserves.defense,tokenDecimals));setText("defenseLands",String(ownedIds.length));
+ const now=Number((await provider.getBlock("latest")).timestamp);const attackRemaining=Math.max(0,Number(reserves.attackExpiresAt)-now);const defenseRemaining=Math.max(0,Number(reserves.defenseExpiresAt)-now);
+ const countdown=s=>s<=0?"Liberada":String(Math.floor(s/3600)).padStart(2,"0")+":"+String(Math.floor((s%3600)/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+ setText("attackUnlock",Number(reserves.activeAttack)>0n?"Liberación en "+countdown(attackRemaining):"Reserva liberada");
+ setText("defenseUnlock",Number(reserves.defense)>0n&&defenseRemaining>0?"Liberación en "+countdown(defenseRemaining):"Reserva liberada");
  const active=Number(phase)===2;setDisabled("assignAttackBtn",!active||avatarCount===0n||BigInt(reserves.activeAttack)>0n);setDisabled("setDefenseBtn",!active||ownedIds.length===0);
  if($("attackBtn"))$("attackBtn").disabled=Number(used)>=Number(avatarCount)||!active||BigInt(reserves.activeAttack)===0n;
 }
