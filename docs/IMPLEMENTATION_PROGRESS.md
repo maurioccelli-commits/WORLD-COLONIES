@@ -83,3 +83,5 @@
 
 
 - **Salvaguarda contractual de premios:** `PrizeVault.claimPrizeFor(seasonId, winner)` permite al propietario autorizado pagar manualmente solo el importe ya asignado a un ganador tras finalizar la temporada. Comparte el mismo indicador `prizeClaimed`, reduce `totalAccounted`, usa protección anti-reentrada y emite `AdminPrizeClaimed`; no permite modificar ranking ni importe. La ejecución administrativa debe realizarse mediante el propietario/multisig configurado.
+
+- **Propiedad administrativa de despliegue:** el script de Sepolia exige ahora `ADMIN_MULTISIG_ADDRESS` antes de desplegar. Verifica una Safe compatible con tres propietarios distintos, umbral 2 y sin módulos habilitados; completa primero la configuración y luego transfiere la propiedad de SeasonManager, PrizeVault, NFTs y contratos de venta a esa Safe, verificando cada transferencia. La red principal continúa bloqueada.
