@@ -111,7 +111,7 @@
 - La distribución defensiva se realiza entre todas las parcelas, con defensa individual escalada por requisito de nivel. El requisito de tokens para alcanzar 100% depende únicamente del nivel y es igual para parcelas comunes, mineras y defensivas: 100/200/400/800/1.600 para niveles 1–5. La especialización defensiva puede habilitar un máximo de 110%; las demás, 100%.
 - Las rondas fijas son 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3). La cantidad de ataques disponibles por ronda corresponde a los avatares habilitados; no se documenta un límite fijo general de cinco.
 - Se conserva la fórmula de botín `R = P × 0.50 × ((F_A − F_D) / F_A)`, solo si `F_A > F_D`; el empate favorece al defensor y el robo mueve elegibilidad sin acuñar tokens.
-- **Pendiente de implementación/verificación:** revisar el contrato y sus pruebas para confirmar los divisores por cantidad de avatares y parcelas de nivel 1, las reglas de niveles superiores, reservas exclusivas, disponibilidad por avatar y rondas fijas. La documentación no certifica que el contrato ya cumpla. No se ejecutaron pruebas, despliegues ni transacciones al registrar esta actualización.
+- **Pendiente en esa etapa:** se identificaron brechas de implementación en el divisor defensivo, niveles superiores, reservas exclusivas, disponibilidad por avatar y rondas fijas. La defensa por reparto igualitario entre todas las parcelas y escalado por nivel se incorporó posteriormente; las demás brechas siguen pendientes.
 
 ## Costos de mejora y protección de parcelas documentados (24-12-2026)
 
