@@ -1,23 +1,25 @@
 async function loadOwnedLands(){
+ const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentProvider=provider,currentLand=land;
  const deploymentBlock=Number(cfg.deploymentBlock||0);
  if(!deploymentBlock)throw Error("Falta deploymentBlock en config.js para indexar tus parcelas.");
- const latest=await provider.getBlockNumber();
+ const latest=await currentProvider.getBlockNumber();
+ if(sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return [];
  if(landEventIndexDeploymentBlock!==deploymentBlock||latest<landEventIndexBlock){
   landEventOwners=new Map();globeOccupiedIds=new Set();
   landEventIndexBlock=deploymentBlock-1;landEventIndexDeploymentBlock=deploymentBlock;
  }
- const filter=land.filters.LandMinted();
- const chunk=50000;
+ const filter=currentLand.filters.LandMinted(),chunk=50000;
  for(let from=landEventIndexBlock+1;from<=latest;from+=chunk){
   const to=Math.min(latest,from+chunk-1);
-  const logs=await land.queryFilter(filter,from,to);
+  const logs=await currentLand.queryFilter(filter,from,to);
+  if(sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return [];
   for(const entry of logs){
    const id=Number(entry.args.landId),owner=entry.args.owner.toLowerCase();
    globeOccupiedIds.add(id);landEventOwners.set(id,owner);
   }
   landEventIndexBlock=to;
  }
- return [...landEventOwners.entries()].filter(([,owner])=>owner===wallet.toLowerCase()).map(([id])=>id).sort((a,b)=>a-b);
+ return [...landEventOwners.entries()].filter(([,owner])=>owner===requestedWallet.toLowerCase()).map(([id])=>id).sort((a,b)=>a-b);
 }
 
 async function refreshAll(){
@@ -77,22 +79,26 @@ async function refreshAll(){
 }
 
 async function renderLands(){
+ const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentToken=token,currentLand=land,currentProduction=production;
+ const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  const host=$("landList");
- if(!ownedIds.length){host.innerHTML='<div class="empty">Todavía no tenés parcelas. Comprá la próxima parcela cuando la venta esté activa.</div>';return}
- const cards=[];
- const ownerBalance=token&&wallet?await token.balanceOf(wallet):0n;
+ if(!ownedIds.length){if(isCurrent())host.innerHTML='<div class="empty">Todavía no tenés parcelas. Comprá la próxima parcela cuando la venta esté activa.</div>';return}
+ const cards=[],displayIds=ownedIds.slice(0,60);
+ const ownerBalance=currentToken&&requestedWallet?await currentToken.balanceOf(requestedWallet):0n;
+ if(!isCurrent())return;
  const defensePerLand=ownedIds.length?ownerBalance/BigInt(ownedIds.length):0n;
- const displayIds=ownedIds.slice(0,60);
  for(let offset=0;offset<displayIds.length;offset+=20){
   const batch=displayIds.slice(offset,offset+20);
   const data=await Promise.all(batch.map(async id=>{
-   const [minted,pending]=await Promise.all([land.mintedAt(id),production?production.pendingProduction(id):[0n,0n]]);
+   const [minted,pending]=await Promise.all([currentLand.mintedAt(id),currentProduction?currentProduction.pendingProduction(id):[0n,0n]]);
    return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n};
   }));
+  if(!isCurrent())return;
   for(const item of data){
    cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><small>Producción disponible</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>Defensa disponible</small><div class="amount">'+fmt(defensePerLand,tokenDecimals)+'%</div><small>'+item.hours.toString()+' horas listas para reclamar</small></article>');
   }
  }
+ if(!isCurrent())return;
  host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo procesa todas en lotes de hasta 50.</div>':"");
 }
 
