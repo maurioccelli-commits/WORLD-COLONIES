@@ -107,8 +107,8 @@
 ## Reglas de combate recuperadas y documentadas (24-12-2026)
 
 - La fuerza ofensiva por avatar se calcula como reserva ofensiva activa dividida entre la cantidad de avatares: `F_A = T_A / N_A`. No existe divisor fijo de cinco. Se documentaron ejemplos para 1, 2, 4 y 10 avatares.
-- Para parcelas de nivel 1, la fuerza defensiva por parcela se calcula como reserva defensiva activa dividida entre la cantidad de parcelas de nivel 1: `F_D = T_D / N_{P1}`. Se documentaron los ejemplos aprobados: 1 parcela/100 tokens = 100%; 2 parcelas/200 tokens = 100% cada una; 4 parcelas/100 tokens = 25% cada una.
-- La fórmula de distribución defensiva documentada aquí se limita expresamente a nivel 1. No se extrapola a niveles 2–5. El requisito de tokens para alcanzar 100% de protección depende únicamente del nivel y es igual para parcelas comunes, mineras y defensivas: 100/200/400/800/1.600 para niveles 1–5. La especialización defensiva puede habilitar un máximo de 110%; la minera no.
+- La reserva defensiva activa se reparte en partes iguales entre todas las parcelas del jugador, sin separar por nivel o especialización. Después se calcula la defensa individual según el requisito de tokens de su nivel (100/200/400/800/1.600 para niveles 1–5).
+- La distribución defensiva se realiza entre todas las parcelas, con defensa individual escalada por requisito de nivel. El requisito de tokens para alcanzar 100% depende únicamente del nivel y es igual para parcelas comunes, mineras y defensivas: 100/200/400/800/1.600 para niveles 1–5. La especialización defensiva puede habilitar un máximo de 110%; las demás, 100%.
 - Las rondas fijas son 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3). La cantidad de ataques disponibles por ronda corresponde a los avatares habilitados; no se documenta un límite fijo general de cinco.
 - Se conserva la fórmula de botín `R = P × 0.50 × ((F_A − F_D) / F_A)`, solo si `F_A > F_D`; el empate favorece al defensor y el robo mueve elegibilidad sin acuñar tokens.
 - **Pendiente de implementación/verificación:** revisar el contrato y sus pruebas para confirmar los divisores por cantidad de avatares y parcelas de nivel 1, las reglas de niveles superiores, reservas exclusivas, disponibilidad por avatar y rondas fijas. La documentación no certifica que el contrato ya cumpla. No se ejecutaron pruebas, despliegues ni transacciones al registrar esta actualización.
@@ -123,3 +123,13 @@
 - Se añadieron pruebas en `AdminAssetController.test.js` para verificar las cuatro tarifas especializadas en ambas especializaciones y las cuatro tarifas base de parcelas comunes. Se actualizaron dos pruebas de combate que necesitaban más saldo al aplicarse el nuevo costo especializado.
 - **CI aprobada en el commit `d300a48`:** compilación de 45 archivos Solidity; 98 pruebas de contratos aprobadas; validación frontend, scripts de despliegue, Safe Transaction Builder y Devnet aprobadas; prueba de estrés del ranking con 18.050 participantes aprobada. El benchmark es local de Hardhat, no una garantía de gas/rendimiento en World Chain.
 - No se desplegó ni se ejecutaron transacciones en redes.
+
+
+## Implementación del reparto defensivo igualitario por nivel (24-12-2026)
+
+- Regla confirmada: dividir la reserva defensiva activa en partes iguales entre todas las parcelas del jugador, sin ponderar por nivel ni especialización.
+- Para cada ataque, `CombatEngine` calcula la cuota por parcela (`reserva activa / cantidad total de parcelas`) y luego la convierte a porcentaje usando el requisito del nivel de la parcela objetivo.
+- `LandProgression.defenseTokensForFullProtectionOf(landId)` devuelve 100, 200, 400, 800 o 1.600 tokens según nivel 1–5; es independiente de especialización.
+- Se mantiene el tope de 100%, salvo parcelas con especialización defensiva que pueden alcanzar 110%. `maximumDefenseReserveOf` permite una reserva máxima de 1.760 tokens por parcela como límite superior técnico; la fuerza efectiva se limita individualmente.
+- Se añadió una prueba de cartera mixta para verificar el reparto global y la conversión por nivel. La prueba del tope defensivo se ajustó para el requisito de nivel 2.
+- Estado de verificación: cambios documentales y de contratos guardados en `architecture/modular-foundation`; CI todavía no visible para estos commits. No se fusionó ni desplegó; no hubo transacciones en redes.
