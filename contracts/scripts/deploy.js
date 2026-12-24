@@ -137,12 +137,21 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
 
+  const progression = await deployContract("LandProgression", [
+    await land.getAddress(),
+    await manager.getAddress(),
+    (await manager.seasons(seasonId)).token,
+    seasonId
+  ]);
+  await (await manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)).wait();
+
   const combat = await deployContract("CombatEngine", [
     await land.getAddress(),
     await avatarNFT.getAddress(),
     await manager.getAddress(),
     await production.getAddress(),
     (await manager.seasons(seasonId)).token,
+    await progression.getAddress(),
     seasonId
   ]);
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
@@ -168,6 +177,7 @@ async function main() {
     rankingEngine: await ranking.getAddress(),
     prizeVault: await vault.getAddress(),
     combatEngine: await combat.getAddress(),
+    landProgression: await progression.getAddress(),
     combatStatus: "DEPLOYED TO SEPOLIA; deterministic combat is active only during the configured season window",
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     avatarSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
