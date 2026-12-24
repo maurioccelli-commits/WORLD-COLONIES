@@ -311,7 +311,7 @@ const COMBAT_ABI=["function attack(uint256) returns(uint256)","function assignAt
 const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function finalizationStarted() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)","function topEntries(uint256) view returns(address[] accounts,uint256[] entryScores)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,avatarNFT,avatarSale,token,production,progression,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),landEventOwners=new Map(),landEventIndexBlock=0,landEventIndexDeploymentBlock=0,refreshAllInFlight=false,refreshAllPending=false,walletConnectionInProgress=false,walletReconnectTimer=null,seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[],readProvider,liveCombat,liveRanking,liveToken,liveSeasonId=0,liveTokenDecimals=18,liveTokenSymbol="CLY";
+let provider,signer,wallet,manager,land,sale,avatarNFT,avatarSale,token,production,progression,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),landEventOwners=new Map(),landEventIndexBlock=0,landEventIndexDeploymentBlock=0,refreshAllInFlight=false,refreshAllPending=false,walletConnectionInProgress=false,walletReconnectTimer=null,walletSessionEpoch=0,seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[],readProvider,liveCombat,liveRanking,liveToken,liveSeasonId=0,liveTokenDecimals=18,liveTokenSymbol="CLY";
 
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
@@ -495,10 +495,13 @@ async function refreshAll(){
  if(!wallet||!manager)return;
  if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight){refreshAllPending=true;return}
  refreshAllInFlight=true;
+ const sessionEpoch=walletSessionEpoch,requestedWallet=wallet;
+ const isCurrentSession=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  try{
   const [block,seasonInfo,seasonState,wb,tb,eb,landTotal,landMax,landCount,price,saleStarted,isPaused,prizePool]=await Promise.all([
    provider.getBlock("latest"),manager.seasons(seasonId),manager.seasonState(seasonId),wld.balanceOf(wallet),token.balanceOf(wallet),token.eligibleBalanceOf(wallet),land.totalMinted(),land.MAX_LANDS(),land.landCountOf(wallet),sale.landPrice(),sale.saleStarted(),sale.paused(),vault?vault.prizePool(seasonId):0n
   ]);
+  if(!isCurrentSession())return;
   season=seasonInfo;
   const now=Number(block.timestamp),start=Number(season.startTime),end=Number(season.endTime);
   setText("seasonClock",timeString(Math.max(0,now<start?start-now:end-now)));
@@ -508,20 +511,26 @@ async function refreshAll(){
   setText("ownedCount",Number(landCount)+" parcelas");setText("prizePool",fmt(prizePool,18)+" WLD");
   const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";
   if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
-  if(production){const rate=await production.tokensPerLandPerHour();setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
+  if(production){const rate=await production.tokensPerLandPerHour();if(!isCurrentSession())return;setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
   saleAvailable=!!saleStarted&&!isPaused&&Number(landTotal)<Number(landMax);
   await refreshLandApproval().catch(e=>log("No se pudo consultar la autorización: "+(e.shortMessage||e.message||String(e))));
+  if(!isCurrentSession())return;
   await refreshAvatarSale();
+  if(!isCurrentSession())return;
   setDisabled("buyBtn",!saleAvailable);
   updateTargetBuyButton();
   if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
   else if(isPaused)notice("saleNotice","La venta está pausada temporalmente.");
   else notice("saleNotice","Venta activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
   ownedIds=await loadOwnedLands();
+  if(!isCurrentSession())return;
   drawGlobe();updateTargetBuyButton();
   await renderLands();
+  if(!isCurrentSession())return;
   await refreshCombat();
+  if(!isCurrentSession())return;
   await refreshRanking();
+  if(!isCurrentSession())return;
   setText("blockStatus","Bloque #"+block.number);
   setDisabled("claimAllBtn",!production||ownedIds.length===0);
  }catch(e){
@@ -885,9 +894,11 @@ async function initPublicLive(requestedSeason=Number(cfg.seasonId||0)){
  lastAttackBlock=0;attackFeedItems=[];renderAttackFeed();
  await refreshPublicLiveViews();
 }
-async function refreshPublicRanking(){
- if(!liveRanking){setText("rankingLiveStatus","LIVE · esperando contratos");return}
- const [finalized,finalizationStarted]=await Promise.all([liveRanking.finalized(),liveRanking.finalizationStarted()]);
+async function refreshPublicRanking(signal){
+ const currentRanking=liveRanking;
+ if(!currentRanking){if(!signal?.aborted)setText("rankingLiveStatus","LIVE · esperando contratos");return}
+ const [finalized,finalizationStarted]=await Promise.all([currentRanking.finalized(),currentRanking.finalizationStarted()]);
+ if(signal?.aborted)return;
  let accounts=[],scores=[];
  if(finalizationStarted&&!finalized){
   $("rankingList").innerHTML='<div class="empty">El ranking quedó congelado y se está consolidando por lotes. Las posiciones finales aparecerán cuando termine el proceso.</div>';
@@ -895,41 +906,59 @@ async function refreshPublicRanking(){
   return;
  }
  if(finalized){
-  const count=Number(await liveRanking.winnerCount());
-  for(let offset=0;offset<count;offset+=100){const end=Math.min(count,offset+100);const batch=await Promise.all(Array.from({length:end-offset},(_,j)=>liveRanking.winnerAt(offset+j)));for(const winner of batch){accounts.push(winner.account);scores.push(winner.score);}}
+  const count=Number(await currentRanking.winnerCount());
+  if(signal?.aborted)return;
+  for(let offset=0;offset<count;offset+=100){
+   const end=Math.min(count,offset+100);
+   const batch=await Promise.all(Array.from({length:end-offset},(_,j)=>currentRanking.winnerAt(offset+j)));
+   if(signal?.aborted)return;
+   for(const winner of batch){accounts.push(winner.account);scores.push(winner.score);}
+  }
  }else{
-  const live=await liveRanking.topEntries(30);accounts=live.accounts;scores=live.entryScores;
+  const live=await currentRanking.topEntries(30);
+  if(signal?.aborted)return;
+  accounts=live.accounts;scores=live.entryScores;
  }
+ if(signal?.aborted)return;
  const rows=rankingRowsHtml(accounts,scores,liveTokenDecimals);
  $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows+'</tbody></table><div class="small muted" style="margin-top:8px">'+(finalized?"Clasificación final · ":"Top 30 actualizado en vivo · ")+"Consulta pública on-chain · "+new Date().toLocaleTimeString("es-AR")+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles. El ranking se actualizará automáticamente.</div>';
  setText("rankingLiveStatus","LIVE · "+new Date().toLocaleTimeString("es-AR"));
 }
-async function pollAttackEvents(){
- if(!liveCombat||!readProvider){setText("attackFeedStatus","Esperando contratos públicos");return}
- const latest=await readProvider.getBlockNumber();
- const key="wc-attacks-"+liveSeasonId+"-"+liveCombat.target.toLowerCase();
- if(!lastAttackBlock){
+
+async function pollAttackEvents(signal){
+ if(!liveCombat||!readProvider){if(!signal?.aborted)setText("attackFeedStatus","Esperando contratos públicos");return}
+ const currentCombat=liveCombat,currentProvider=readProvider;
+ const latest=await currentProvider.getBlockNumber();
+ if(signal?.aborted)return;
+ const key="wc-attacks-"+liveSeasonId+"-"+currentCombat.target.toLowerCase();
+ let cursorStart=lastAttackBlock;
+ if(!cursorStart){
   const saved=Number(window.sessionStorage.getItem(key)||0);
   const start=Number(cfg.combatDeploymentBlock||cfg.deploymentBlock||0);
-  lastAttackBlock=saved||(start>0?start-1:Math.max(0,latest-5000));
+  cursorStart=saved||(start>0?start-1:Math.max(0,latest-5000));
  }
- const from=lastAttackBlock+1;
+ const from=cursorStart+1,newItems=[];
  if(from<=latest){
-  const filter=liveCombat.filters.AttackResolved();
+  const filter=currentCombat.filters.AttackResolved();
   for(let cursor=from;cursor<=latest;cursor+=1000){
    const to=Math.min(latest,cursor+999);
-   const logs=await liveCombat.queryFilter(filter,cursor,to);
+   const logs=await currentCombat.queryFilter(filter,cursor,to);
+   if(signal?.aborted)return;
    for(const entry of logs){
     const a=entry.args;
-    attackFeedItems.unshift({attacker:String(a.attacker),defender:String(a.defender),stolen:BigInt(a.stolenAmount),blockNumber:entry.blockNumber,txHash:entry.transactionHash});
+    newItems.push({attacker:String(a.attacker),defender:String(a.defender),stolen:BigInt(a.stolenAmount),blockNumber:entry.blockNumber,txHash:entry.transactionHash});
    }
   }
+  if(signal?.aborted)return;
+  attackFeedItems.unshift(...newItems);
   lastAttackBlock=latest;
   window.sessionStorage.setItem(key,String(latest));
   attackFeedItems=attackFeedItems.slice(0,30);renderAttackFeed();
  }
- setText("attackFeedStatus","LIVE · bloque "+latest);
+ if(!signal?.aborted)setText("attackFeedStatus","LIVE · bloque "+latest);
 }
+
+
 function renderAttackFeed(){
  const host=$("attackFeedList");host.replaceChildren();
  if(!attackFeedItems.length){const empty=document.createElement("div");empty.className="feedEmpty";empty.textContent=liveCombat?"Todavía no hay ataques confirmados en esta temporada.":"Vista previa: el feed se conectará a eventos reales al configurar los contratos.";host.appendChild(empty);return}
@@ -945,8 +974,8 @@ async function refreshPublicLiveViews(){
  if(!readProvider)return {complete:false,skipped:true};
  if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return {complete:false,skipped:true};
  const outcome=await refreshCoordinator.runMany({
-  "ranking público":()=>refreshPublicRanking(),
-  "feed de ataques":()=>pollAttackEvents()
+  "ranking público":signal=>refreshPublicRanking(signal),
+  "feed de ataques":signal=>pollAttackEvents(signal)
  });
  for(const item of outcome.results){
   if(item.status==="rejected"){
@@ -1261,6 +1290,7 @@ document.addEventListener("visibilitychange",()=>{
  refreshLiveViews().catch(e=>log("Datos públicos: "+(e.message||String(e))));
 });
 function reconnectAfterWalletEvent(reason){
+ walletSessionEpoch+=1;
  refreshCoordinator.invalidate();
  clearTimeout(walletReconnectTimer);
  if(walletConnectionInProgress)return;
@@ -1272,6 +1302,7 @@ function reconnectAfterWalletEvent(reason){
 if(window.ethereum&&typeof window.ethereum.on==="function"){
  window.ethereum.on("accountsChanged",accounts=>{
   if(!Array.isArray(accounts)||accounts.length===0){
+   walletSessionEpoch+=1;
    refreshCoordinator.invalidate();clearTimeout(walletReconnectTimer);
    wallet=null;signer=null;manager=null;land=null;sale=null;token=null;production=null;combat=null;ranking=null;wld=null;
    clearInterval(refreshTimer);clearInterval(liveRefreshTimer);
@@ -1285,7 +1316,7 @@ if(window.ethereum&&typeof window.ethereum.on==="function"){
 initGlobe();
 initPublicLive().catch(()=>{});
 liveRefreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshPublicLiveViews().catch(()=>{});},15000);
-// Do not reload the page on wallet events: Zerion emits chainChanged during network switching, and a reload aborts the in-flight connection flow. The user can reconnect manually after changing accounts or networks.
+// Wallet account/network changes are handled in place; no page reload is required.
 </script>
 </body>
 </html>
