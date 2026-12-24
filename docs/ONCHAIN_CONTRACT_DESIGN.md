@@ -363,3 +363,13 @@ Esta especificación define el cálculo del botín. No declara que el CombatEngi
 ## Regla vigente de reparto defensivo
 
 La reserva defensiva activa se reparte en partes iguales entre todas las parcelas del jugador, sin importar su nivel o especialización. La defensa de cada parcela se calcula luego con el requisito de protección de su nivel (100/200/400/800/1.600 tokens para niveles 1–5), aplicando el tope de 100% o 110% para especialización defensiva.
+
+
+### 2.10 Administración y evolución de permisos
+
+- **Etapa inicial:** una única dirección administradora, controlada por el propietario del proyecto. No se exige Safe ni tres billeteras independientes.
+- La misma dirección es propietaria de los contratos administrativos `Ownable`; el frontend habilita acciones únicamente cuando la billetera conectada coincide con el propietario on-chain. Los contratos de juego siguen ejecutando producción, combate, ranking y reglas de premios sin firmas humanas por partida.
+- La configuración de despliegue usa `ADMIN_OWNER_ADDRESS`. Si se omite, se utiliza la dirección de la cuenta operadora. La dirección puede ser una EOA en la etapa actual o una cuenta inteligente compatible (por ejemplo Safe) en una etapa posterior.
+- **Futuro multisig:** se podrá transferir la propiedad de los contratos a una Safe configurada con los firmantes y umbral que se aprueben en ese momento. La Safe será el propietario on-chain; no se introduce un contrato de permisos propio ni se cambia la semántica de `onlyOwner`.
+- La transición de EOA a Safe requiere verificar la dirección, los propietarios, el umbral y los módulos habilitados, y ejecutar/confirmar las transferencias de propiedad de todos los contratos pertinentes. No basta con cambiar una variable del frontend.
+- El flujo de creación y configuración de temporadas futuras todavía contiene pasos específicos para Safe Transaction Builder; debe adaptarse para admitir ejecución directa por el propietario individual antes de considerarse completo en esta etapa.
