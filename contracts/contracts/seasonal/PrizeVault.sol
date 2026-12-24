@@ -84,6 +84,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     event SeasonPrizesFinalized(uint256 indexed seasonId, uint256 winnerCount, uint256 allocatedAmount);
     event SeasonFinalizationProgress(uint256 indexed seasonId, uint256 rankingWinnerCount, bool rankingComplete, uint256 allocationCursor, bool complete);
     event PrizeClaimed(uint256 indexed seasonId, address indexed winner, uint256 amount);
+    event AdminPrizeClaimed(uint256 indexed seasonId, address indexed administrator, address indexed winner, uint256 amount);
 
     constructor(address initialOwner, address wld_, address seasonManager_)
         Ownable(initialOwner)
@@ -324,6 +325,22 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         totalAccounted -= amount;
         wld.safeTransfer(msg.sender, amount);
         emit PrizeClaimed(seasonId, msg.sender, amount);
+    }
+
+    /// @notice Emergency fallback: pays only an already-allocated winner after season finalization.
+    /// @dev Does not let the owner change winners or amounts; claimed state and accounting are shared with claimPrize.
+    function claimPrizeFor(uint256 seasonId, address winner) external onlyOwner nonReentrant {
+        if (!seasonFinalized[seasonId]) revert SeasonNotEnded();
+        if (winner == address(0)) revert ZeroAddress();
+        if (prizeClaimed[seasonId][winner]) revert AlreadyClaimed();
+        uint256 amount = prizeAmount[seasonId][winner];
+        if (amount == 0) revert NoPrize();
+
+        prizeClaimed[seasonId][winner] = true;
+        totalAccounted -= amount;
+        wld.safeTransfer(winner, amount);
+        emit PrizeClaimed(seasonId, winner, amount);
+        emit AdminPrizeClaimed(seasonId, msg.sender, winner, amount);
     }
 
     function prizeScheduleLength(uint256 seasonId) external view returns (uint256) {
