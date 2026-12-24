@@ -13,6 +13,10 @@ interface ICombatAvatarRegistry {
     function avatarCountOf(address account) external view returns (uint256);
 }
 
+interface ICombatLandProgression {
+    function defenseCapOf(uint256 landId) external view returns (uint256);
+}
+
 interface ICombatSeasonManager {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId)
@@ -59,6 +63,7 @@ contract CombatEngine is ReentrancyGuard {
     ICombatSeasonManager public immutable seasonManager;
     ICombatProduction public immutable productionEngine;
     ICombatSeasonToken public immutable seasonToken;
+    ICombatLandProgression public immutable landProgression;
     uint256 public immutable seasonId;
 
     uint256 public nextAttackId = 1;
@@ -95,6 +100,7 @@ contract CombatEngine is ReentrancyGuard {
         address seasonManager_,
         address productionEngine_,
         address seasonToken_,
+        address landProgression_,
         uint256 seasonId_
     ) {
         if (
@@ -102,7 +108,8 @@ contract CombatEngine is ReentrancyGuard {
             avatarNFT_ == address(0) ||
             seasonManager_ == address(0) ||
             productionEngine_ == address(0) ||
-            seasonToken_ == address(0)
+            seasonToken_ == address(0) ||
+            landProgression_ == address(0)
         ) revert ZeroAddress();
 
         (address tokenAddress, uint64 startTime, uint64 endTime) =
@@ -114,6 +121,7 @@ contract CombatEngine is ReentrancyGuard {
         seasonManager = ICombatSeasonManager(seasonManager_);
         productionEngine = ICombatProduction(productionEngine_);
         seasonToken = ICombatSeasonToken(seasonToken_);
+        landProgression = ICombatLandProgression(landProgression_);
         seasonId = seasonId_;
     }
 
@@ -152,7 +160,7 @@ contract CombatEngine is ReentrancyGuard {
         address defender = landNFT.ownerOf(landId);
         if (defender == msg.sender) revert InvalidTarget();
 
-        (uint256 attackForce, uint256 defenseForce) = _snapshotForces(msg.sender, defender);
+        (uint256 attackForce, uint256 defenseForce) = _snapshotForces(msg.sender, defender, landId);
         _consumeAttempt(msg.sender, landId);
 
         (uint256 productionAvailable, uint256 stolenAmount) =
@@ -171,7 +179,7 @@ contract CombatEngine is ReentrancyGuard {
         attackId = _recordAttack(record);
     }
 
-    function _snapshotForces(address attacker, address defender)
+    function _snapshotForces(address attacker, address defender, uint256 landId)
         internal
         view
         returns (uint256 attackForce, uint256 defenseForce)
@@ -190,6 +198,8 @@ contract CombatEngine is ReentrancyGuard {
             seasonToken.defenseReserveOf(defender),
             defenderParcelCount
         );
+        uint256 parcelDefenseCap = landProgression.defenseCapOf(landId);
+        if (defenseForce > parcelDefenseCap) defenseForce = parcelDefenseCap;
     }
 
     function _consumeAttempt(address attacker, uint256 landId) internal {
