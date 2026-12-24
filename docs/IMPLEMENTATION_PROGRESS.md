@@ -229,3 +229,5 @@
 - CI disparada para el commit `6710875bdf49ff63c07624e70df7ff0fcbc2aff1`: ejecución [Contracts CI #981](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51680664579), actualmente en curso al redactar esta nota. No se declara la corrección validada hasta que termine.
 - Revisión adicional de código en curso: permisos de combate, progresión, ranking, premios, NFTs, ventas, scripts y flujos administrativos. Esta revisión no es una auditoría independiente ni una garantía de ausencia de vulnerabilidades.
 - No se desplegó, no se fusionó y no se ejecutaron transacciones en ninguna red.
+
+- **Resultado final CI #981:** aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51680664579. Compilación de 46 archivos Solidity, **112 pruebas de contratos aprobadas**, validación web, scripts, Safe Transaction Builder y Devnet (7/7); ranking-stress completó 18.050 participantes en Hardhat local. La prueba nueva de exclusividad del motor de producción pasó. Esta CI validó el commit de código `6710875bdf49ff63c07624e70df7ff0fcbc2aff1`; el commit posterior `1050e253f512eb51a1cc4c0e26c5e6635182e637` solo añadió documentación.
