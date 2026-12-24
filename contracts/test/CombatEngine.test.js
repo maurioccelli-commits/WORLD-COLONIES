@@ -181,21 +181,22 @@ describe("CombatEngine deterministic avatar combat", function () {
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
   });
 
-  it("limits each attacker to one attempt per target and five attempts per six-hour window", async function () {
-    const { attacker, production, combat, start } = await fixture();
+  it("limits each attacker to one attempt per target and one attempt per avatar each fixed round", async function () {
+    const { attacker, avatarMinter, production, combat, start } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
+    await avatarMinter.mint(attacker.address, 5); // Six avatars provide six attempts.
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
 
     await combat.connect(attacker).attack(2);
     await expect(combat.connect(attacker).attack(2))
       .to.be.revertedWithCustomError(combat, "TargetAlreadyAttackedThisWindow");
 
-    for (const landId of [4, 6, 8, 10]) {
+    for (const landId of [4, 6, 8, 10, 12]) {
       await combat.connect(attacker).attack(landId);
     }
-    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(5);
-    await expect(combat.connect(attacker).attack(12))
+    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(6);
+    await expect(combat.connect(attacker).attack(14))
       .to.be.revertedWithCustomError(combat, "AttackLimitReached");
   });
 
@@ -208,14 +209,14 @@ describe("CombatEngine deterministic avatar combat", function () {
       .to.be.revertedWithCustomError(combat, "InvalidTarget");
   });
 
-  it("uses the current six-hour UTC-aligned window", async function () {
+  it("uses fixed six-hour rounds beginning at 22:00, 04:00, 10:00 and 16:00 Argentina time", async function () {
     const { attacker, production, token, combat, start } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
     const firstWindow = await combat.currentAttackWindow(attacker.address);
     await combat.connect(attacker).attack(2);
-    const nextWindowStart = (Number(firstWindow) + 1) * 6 * 60 * 60;
+    const nextWindowStart = (Number(firstWindow) + 1) * 6 * 60 * 60 - 5 * 60 * 60;
     // Ensure at least one complete production hour has accrued since the previous settlement.
     const reserveExpiry = await token.attackReserveUntil(attacker.address);
     await moveTo(Math.max(nextWindowStart + 1, Number(reserveExpiry) + 1));
