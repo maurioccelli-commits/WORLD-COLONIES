@@ -83,3 +83,11 @@ Los módulos de avatares, combate, ranking y sincronización pública se mantien
 - La entrega manual de premios requiere que el reparto on-chain de la temporada esté finalizado y que la wallet tenga un premio asignado todavía no reclamado. Para ejecutar, se debe conectar la propia Safe; un firmante individual solo puede consultar.
 - El script de despliegue de Sepolia exige `ADMIN_MULTISIG_ADDRESS` y valida tres propietarios distintos, umbral 2 y ausencia de módulos Safe antes de transferir la propiedad de los contratos administrativos.
 - Las concesiones manuales de parcelas/avatares y las correcciones del ranking no están habilitadas: requieren PlayerRegistry y funciones contractuales específicas, auditables y compatibles con los NFT soulbound. No se simulan desde el frontend.
+
+## Registro y administración de activos
+
+- La pestaña Mi colonia permite registrar la wallet en `PlayerRegistry`. El registro es permanente y se consulta on-chain.
+- La pestaña Administración permite verificar destinatario, ID libre de parcela, tipo y nivel antes de ejecutar. La operación de parcela usa `AdminAssetController.grantLand`, que realiza el mint y la asignación de progresión atómicamente.
+- Tipos de parcela: común (0), minera (1) y defensiva (2). Niveles admitidos: 1 a 5. Los avatares se conceden en lotes de 1 a 100 por operación.
+- Para ejecutar concesiones debe abrirse el panel como Safe 2-de-3; los firmantes individuales pueden consultar, pero no ejecutar.
+- En temporadas futuras, primero se despliega la progresión bajo propiedad de la Safe y se vincula con `setSeasonProgression` desde la propia Safe. El panel marca como DEGRADADO el módulo si esa asociación falta.
