@@ -20,6 +20,10 @@ const RANKING_ABI = [
   "function winnerCount() view returns(uint256)",
   "function continueFinalization(uint256 maxEntries)"
 ];
+const PRIZE_VAULT_ABI = [
+  "function seasonFinalized(uint256 seasonId) view returns(bool)",
+  "function finalizeSeason(uint256 seasonId)"
+];
 
 async function main() {
   const network = await ethers.provider.getNetwork();
@@ -94,11 +98,27 @@ async function main() {
     });
   }
 
+  let prizeVaultFinalized = null;
+  const prizeVaultAddress = process.env.PRIZE_VAULT_ADDRESS;
+  if (prizeVaultAddress) {
+    if (!ethers.isAddress(prizeVaultAddress) || (await ethers.provider.getCode(prizeVaultAddress)) === "0x") {
+      throw new Error("PRIZE_VAULT_ADDRESS debe ser una dirección desplegada válida.");
+    }
+    const prizeVault = new ethers.Contract(prizeVaultAddress, PRIZE_VAULT_ABI, operator);
+    while (!(await prizeVault.seasonFinalized(seasonId))) {
+      const tx = await prizeVault.finalizeSeason(seasonId);
+      const receipt = await tx.wait();
+      console.log("Lote de asignación de premios confirmado", { transactionHash: receipt.hash });
+    }
+    prizeVaultFinalized = await prizeVault.seasonFinalized(seasonId);
+  }
+
   console.log("Temporada cerrada y ranking congelado.", {
     seasonId: seasonId.toString(),
     winners: (await ranking.winnerCount()).toString(),
     productionFinalized: await production.productionFinalized(),
-    rankingFinalized: await ranking.finalized()
+    rankingFinalized: await ranking.finalized(),
+    prizeVaultFinalized
   });
 }
 
