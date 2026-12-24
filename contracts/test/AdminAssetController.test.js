@@ -87,7 +87,7 @@ describe("Registered player administration and atomic asset grants", function ()
   });
 
   it("rejects unregistered recipients, invalid levels, invalid types and duplicate parcel IDs", async function () {
-    const { owner, player, unregistered, controller } = await fixture();
+    const { owner, player, unregistered, land, controller } = await fixture();
     await expect(controller.connect(owner).grantLand(1, unregistered.address, 1, 1, 0))
       .to.be.revertedWithCustomError(controller, "PlayerNotRegistered");
     await expect(controller.connect(owner).grantLand(1, player.address, 1, 0, 0))
