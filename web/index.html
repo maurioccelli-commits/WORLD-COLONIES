@@ -950,10 +950,25 @@ function renderAttackFeed(){
  }
 }
 async function refreshPublicLiveViews(){
- if(!readProvider||refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return;
- const tasks=[["ranking público",refreshPublicRanking],["feed de ataques",pollAttackEvents]];
- const results=await Promise.allSettled(tasks.map(([,fn])=>fn()));
- results.forEach((result,i)=>{if(result.status==="rejected"){const e=result.reason||{};log("Error "+tasks[i][0]+": "+(e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e)));}});
+ if(!readProvider)return;
+ if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight){refreshPublicLivePending=true;return}
+ if(refreshPublicLivePromise){refreshPublicLivePending=true;return refreshPublicLivePromise;}
+ refreshPublicLivePromise=(async()=>{
+  do{
+   refreshPublicLivePending=false;
+   const tasks=[["ranking público",refreshPublicRanking],["feed de ataques",pollAttackEvents]];
+   const results=await Promise.allSettled(tasks.map(([,fn])=>fn()));
+   results.forEach((result,i)=>{if(result.status==="rejected"){const e=result.reason||{};log("Error "+tasks[i][0]+": "+(e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e)));}});
+  }while(refreshPublicLivePending&&!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight);
+ })();
+ try{return await refreshPublicLivePromise;}
+ finally{
+  refreshPublicLivePromise=null;
+  if(refreshPublicLivePending&&!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight){
+   refreshPublicLivePending=false;
+   queueMicrotask(()=>refreshPublicLiveViews().catch(e=>log("Error al reanudar datos públicos: "+(e.message||String(e)))));
+  }
+ }
 }
 async function refreshLiveViews(){
  if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return;
