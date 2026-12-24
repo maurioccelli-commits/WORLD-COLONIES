@@ -267,7 +267,7 @@ describe("CombatEngine deterministic avatar combat", function () {
 
   it("starts parcels at level 1 and only defensive specialization raises the cap to 110%", async function () {
     const { attacker, defender, token, production, progression, start } = await fixture();
-    await moveTo(start + 3600);
+    await moveTo(start + 2 * 3600);
     expect(await progression.levelOf(1)).to.equal(1);
     expect(await progression.defenseCapOf(1)).to.equal(ethers.parseUnits("100", 18));
     await production.connect(attacker).claimProduction([1, 3]);
@@ -278,7 +278,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     expect(await progression.levelOf(3)).to.equal(2);
     expect(await progression.defenseCapOf(1)).to.equal(ethers.parseUnits("110", 18));
     expect(await progression.defenseCapOf(3)).to.equal(ethers.parseUnits("100", 18));
-    expect(await token.totalSupply()).to.equal(supplyBefore - ethers.parseUnits("20", 18));
+    expect(await token.totalSupply()).to.equal(supplyBefore - ethers.parseUnits("25", 18));
     await expect(progression.connect(defender).upgradeLand(1, 2))
       .to.be.revertedWithCustomError(progression, "NotLandOwner");
     await expect(progression.connect(attacker).upgradeLand(1, 1))
@@ -288,9 +288,9 @@ describe("CombatEngine deterministic avatar combat", function () {
   it("caps defensive force at 110% only on a defensively specialized parcel", async function () {
     const { attacker, defender, token, avatarMinter, production, progression, combat, start } = await fixture();
     await moveTo(start + 15 * 3600);
-    await production.connect(attacker).claimProduction([1]);
+    await production.connect(attacker).claimProduction([1, 3]);
     await production.connect(defender).claimProduction([6, 8, 10, 12, 14]);
-    const transferAmount = ethers.parseUnits("30", 18);
+    const transferAmount = ethers.parseUnits("32.5", 18);
     await token.connect(attacker).transfer(defender.address, transferAmount);
     await progression.connect(defender).upgradeLand(2, 2);
     await combat.connect(defender).setDefenseReserve(ethers.parseUnits("770", 18));
