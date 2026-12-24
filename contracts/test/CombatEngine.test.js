@@ -315,6 +315,17 @@ describe("CombatEngine deterministic avatar combat", function () {
     await combat.connect(attacker).attack(2);
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
   });
+  it("changes the global round exactly at 22:00, 04:00, 10:00 and 16:00 Argentina time", async function () {
+    const { attacker, combat, start } = await fixture();
+    await moveTo(start + 1);
+    const firstWindow = await combat.currentAttackWindow(attacker.address);
+    const nextBoundary = (Number(firstWindow) + 1) * 6 * 60 * 60 - 5 * 60 * 60;
+    await moveTo(nextBoundary - 1);
+    expect(await combat.currentAttackWindow(attacker.address)).to.equal(firstWindow);
+    await moveTo(nextBoundary);
+    expect(await combat.currentAttackWindow(attacker.address)).to.equal(firstWindow + 1n);
+  });
+
   it("locks attack reserves for six hours and releases them automatically", async function () {
     const { attacker, token, production, combat, start } = await fixture();
     await moveTo(start + 3600);
