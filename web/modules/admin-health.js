@@ -9,6 +9,7 @@
  }
  function summarize(records){
   const values=Object.values(records||{}).map(x=>x.status);
+  if(!values.length)return STATUS.UNCHECKED;
   if(values.includes(STATUS.FAIL))return STATUS.FAIL;
   if(values.includes(STATUS.DEGRADED))return STATUS.DEGRADED;
   if(values.length&&values.every(x=>x===STATUS.OK))return STATUS.OK;
