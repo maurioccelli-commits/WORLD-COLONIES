@@ -35,6 +35,7 @@ interface ICombatSeasonToken {
     function activeAttackReserveOf(address account) external view returns (uint256);
     function attackReserveUntil(address account) external view returns (uint64);
     function defenseReserveOf(address account) external view returns (uint256);
+    function activeDefenseReserveOf(address account) external view returns (uint256);
     function freeBalanceOf(address account) external view returns (uint256);
     function reserveAttack(address account, uint256 amount, uint64 expiresAt) external;
     function setDefenseReserve(address account, uint256 amount) external;
@@ -150,7 +151,7 @@ contract CombatEngine is ReentrancyGuard {
         returns (uint256 activeAttack, uint256 defense, uint64 attackExpiresAt, uint256 freeBalance)
     {
         activeAttack = seasonToken.activeAttackReserveOf(player);
-        defense = seasonToken.defenseReserveOf(player);
+        defense = seasonToken.activeDefenseReserveOf(player);
         attackExpiresAt = seasonToken.attackReserveUntil(player);
         freeBalance = seasonToken.freeBalanceOf(player);
     }
@@ -199,7 +200,7 @@ contract CombatEngine is ReentrancyGuard {
 
         attackForce = CombatMath.forcePerUnit(assignedAttack, avatarCount);
         defenseForce = CombatMath.forcePerUnit(
-            seasonToken.defenseReserveOf(defender),
+            seasonToken.activeDefenseReserveOf(defender),
             defenderParcelCount
         );
         uint256 parcelDefenseCap = landProgression.defenseCapOf(landId);
