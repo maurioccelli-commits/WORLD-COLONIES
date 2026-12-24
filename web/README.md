@@ -91,3 +91,5 @@ Los módulos de avatares, combate, ranking y sincronización pública se mantien
 - Tipos de parcela: común (0), minera (1) y defensiva (2). Niveles admitidos: 1 a 5. Los avatares se conceden en lotes de 1 a 100 por operación.
 - Para ejecutar concesiones debe abrirse el panel como Safe 2-de-3; los firmantes individuales pueden consultar, pero no ejecutar.
 - En temporadas futuras, primero se despliega la progresión bajo propiedad de la Safe y se vincula con `setSeasonProgression` desde la propia Safe. El panel marca como DEGRADADO el módulo si esa asociación falta.
+
+- El panel de administración incluye una salvaguarda para continuar el cierre de temporada en lotes de hasta 100 pasos mediante la función permissionless `PrizeVault.processSeasonFinalization`. No modifica el ranking: solo permite terminar el procesamiento ya definido por contrato. La entrega manual de un premio ya asignado requiere la Safe.
