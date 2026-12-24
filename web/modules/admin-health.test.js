@@ -26,3 +26,10 @@ test("administrative health dashboard covers every player-facing and operational
   assert.ok(keys.includes(key),"missing health indicator for "+key);
  }
 });
+
+test("overall health cannot be OK until every registered module has been checked",()=>{
+ const required=["rpc","wallet","attacks","ranking"];
+ assert.equal(health.summarize({rpc:{status:"OK"}},required),health.STATUS.UNCHECKED);
+ assert.equal(health.summarize({rpc:{status:"OK"},wallet:{status:"OK"},attacks:{status:"OK"},ranking:{status:"OK"}},required),health.STATUS.OK);
+ assert.equal(health.summarize({rpc:{status:"OK"},wallet:{status:"OK"},attacks:{status:"FALLO"},ranking:{status:"OK"}},required),health.STATUS.FAIL);
+});
