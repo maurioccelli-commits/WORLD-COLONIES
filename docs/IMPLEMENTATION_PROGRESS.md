@@ -144,3 +144,11 @@
 - Se actualizaron las pruebas para demostrar que seis avatares permiten seis intentos, que el límite cambia al comenzar la siguiente ronda y que el índice público y el control interno cambian exactamente en el segundo de inicio de cada ronda argentina. La primera CI detectó y permitió corregir una discrepancia entre ambos índices; la revisión corregida queda pendiente de CI.
 - CI aprobada en commit `89df76068b17463e40a3b83c398c80ac77141d96`: 100 pruebas de contratos; compilación, validación frontend, scripts de despliegue, Safe Transaction Builder, Devnet y ranking-stress completados correctamente.
 - Sin despliegues ni transacciones en redes. PR #6 permanece Draft.
+
+
+## Interfaz de combate alineada con la cantidad de avatares (24-12-2026)
+
+- `web/modules/combat.js` ya no muestra el máximo fijo de cinco ataques. El contador, los ataques restantes y el estado del botón se derivan de `avatarCountOf(wallet)` y `attacksUsedInWindow(wallet)`.
+- Se añadió `combatAttackAvailability` como cálculo puro para evitar límites fijos en la interfaz.
+- Se agregó `web/modules/combat.test.js` y se incorporó a `web/validate.js`; verifica carteras de 1 y 6 avatares, capacidad agotada y valores defensivos si el contador supera la capacidad.
+- CI de esta modificación de interfaz pendiente. No se desplegó ni fusionó.
