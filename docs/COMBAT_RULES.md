@@ -28,27 +28,30 @@ La reserva ofensiva activa se distribuye equitativamente entre todos los avatare
 
 La reserva queda bloqueada mientras esté asignada; no puede gastarse ni asignarse a defensa. No se cuenta dos veces.
 
-## 3. Reserva defensiva y fuerza por parcela — nivel 1
+## 3. Reserva defensiva y fuerza por parcela
 
-Para parcelas de **nivel 1 solamente**, la reserva defensiva activa se distribuye equitativamente entre todas las parcelas de nivel 1 que posee el jugador.
+La reserva defensiva activa se **reparte en partes iguales entre todas las parcelas** que posee el jugador, sin separar por nivel ni especialización. Una vez obtenido el importe asignado a cada parcela, se calcula su defensa individual según los tokens que requiere su nivel para alcanzar el 100%.
 
-`F_D = T_D / N_{P1}`
+- T_D: reserva defensiva activa total.
+- N_P: cantidad total de parcelas del jugador, de cualquier nivel.
+- S_D = T_D / N_P: tokens asignados por igual a cada parcela.
+- Q_L: tokens requeridos para alcanzar el 100% de defensa según el nivel de la parcela.
+- F_D = (S_D / Q_L) × 100: defensa individual antes de aplicar el tope de especialización.
 
-- `T_D`: total de tokens asignados a la reserva defensiva activa.
-- `N_{P1}`: cantidad de parcelas de nivel 1 del jugador.
-- Cada token asignado equivale a 1 punto porcentual de fuerza defensiva.
-- Cada parcela recibe la misma cantidad de tokens y la misma fuerza.
-- El máximo de defensa de una parcela de nivel 1 es 100%.
+| Nivel | Tokens para 100% |
+|---:|---:|
+| 1 | 100 |
+| 2 | 200 |
+| 3 | 400 |
+| 4 | 800 |
+| 5 | 1.600 |
 
-| Parcelas nivel 1 | Reserva defensiva | Tokens por parcela | Defensa por parcela |
-|---:|---:|---:|---:|
-| 1 | 100 | 100 | 100% |
-| 2 | 200 | 100 | 100% |
-| 4 | 100 | 25 | 25% |
+La tabla es idéntica para parcelas comunes, mineras y defensivas. La especialización defensiva puede elevar el tope individual a 110%; las demás especializaciones mantienen el tope de 100%. El cálculo nunca permite superar el tope correspondiente.
 
-**Alcance:** esta fórmula y esta tabla describen exclusivamente parcelas de nivel 1. No se debe extrapolar esta distribución a parcelas de niveles 2–5 sin aplicar la tabla y las reglas específicas aprobadas para esos niveles.
-
-La reserva defensiva queda bloqueada mientras esté asignada; no puede gastarse ni asignarse a ataque. Una misma unidad de token no puede estar simultáneamente en ambas reservas ni en el saldo libre.
+**Ejemplos:**
+- 4 parcelas y 400 tokens de reserva: cada parcela recibe 100 tokens. Si son nivel 1, cada una alcanza 100%; si una es nivel 2, esa parcela alcanza 50%; si es nivel 3, alcanza 25%.
+- 7 parcelas y 700 tokens: cada parcela recibe 100 tokens. Una parcela de nivel 2 alcanza 50%, una de nivel 3 alcanza 25%, y así sucesivamente.
+- La reserva se distribuye por cantidad de parcelas, no por nivel. No se asignan más tokens a una parcela de nivel alto.
 
 ## 4. Tabla de protección por nivel registrada
 
@@ -119,8 +122,8 @@ El ataque liquida la producción disponible al propietario de la parcela. Si hay
 
 La documentación anterior no certifica que el contrato actual ya cumpla estas reglas. La implementación debe:
 - calcular la fuerza ofensiva como reserva activa dividida por cantidad de avatares;
-- calcular, para parcelas de nivel 1, la fuerza defensiva como reserva activa dividida por cantidad de parcelas de nivel 1;
-- aplicar los límites y reglas específicos de nivel/especialización sin extrapolar la fórmula de nivel 1;
+- repartir la reserva defensiva activa en partes iguales entre todas las parcelas del jugador;
+- convertir la parte de cada parcela en porcentaje de defensa usando el requisito de tokens de su nivel (100/200/400/800/1.600 para niveles 1–5) y aplicar el tope de su especialización;
 - eliminar cualquier contador global fijo de cinco ataques y aplicar disponibilidad por avatar y las rondas fijas;
 - probar las filas de las tablas anteriores, el empate a favor del defensor, la conservación de reservas y la liquidación exacta del botín.
 
