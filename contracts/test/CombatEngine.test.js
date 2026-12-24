@@ -175,7 +175,7 @@ describe("CombatEngine deterministic avatar combat", function () {
   });
 
   it("limits each attacker to one attempt per target and five attempts per six-hour window", async function () {
-    const { attacker, combat, start } = await fixture();
+    const { attacker, production, combat, start } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
@@ -217,4 +217,41 @@ describe("CombatEngine deterministic avatar combat", function () {
     await combat.connect(attacker).attack(2);
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
   });
+  it("locks attack reserves for six hours and releases them automatically", async function () {
+    const { attacker, token, production, combat, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
+    const amount = ethers.parseUnits("10", 18);
+    await combat.connect(attacker).assignAttack(amount);
+    expect(await token.activeAttackReserveOf(attacker.address)).to.equal(amount);
+    expect(await token.freeBalanceOf(attacker.address)).to.equal(0);
+    const [, , , , recipient] = await ethers.getSigners();
+    await expect(token.connect(attacker).transfer(recipient.address, 1))
+      .to.be.revertedWithCustomError(token, "LockedTokens");
+    const expiry = await token.attackReserveUntil(attacker.address);
+    await moveTo(Number(expiry));
+    expect(await token.activeAttackReserveOf(attacker.address)).to.equal(0);
+    expect(await token.freeBalanceOf(attacker.address)).to.equal(amount);
+    await token.connect(attacker).transfer(recipient.address, 1);
+  });
+
+  it("keeps attack and defense reserves disjoint and prevents spending reserved defense", async function () {
+    const { attacker, token, production, combat, start } = await fixture();
+    await moveTo(start + 3600);
+    const amount = ethers.parseUnits("10", 18);
+    await production.connect(attacker).claimProduction([1]);
+    await combat.connect(attacker).setDefenseReserve(amount);
+    expect(await token.freeBalanceOf(attacker.address)).to.equal(0);
+    await expect(combat.connect(attacker).assignAttack(1))
+      .to.be.revertedWithCustomError(token, "InsufficientFreeBalance");
+    const [, , , , recipient] = await ethers.getSigners();
+    await expect(token.connect(attacker).transfer(recipient.address, 1))
+      .to.be.revertedWithCustomError(token, "LockedTokens");
+    await combat.connect(attacker).setDefenseReserve(0);
+    expect(await token.freeBalanceOf(attacker.address)).to.equal(amount);
+    await combat.connect(attacker).assignAttack(amount);
+    expect(await token.freeBalanceOf(attacker.address)).to.equal(0);
+    expect(await token.defenseReserveOf(attacker.address)).to.equal(0);
+  });
+
 });
