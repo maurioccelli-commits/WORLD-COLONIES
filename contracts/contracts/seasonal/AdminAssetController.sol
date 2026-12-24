@@ -17,6 +17,8 @@ interface IGrantProgression {
     function adminSetParcel(uint256 landId, uint8 level, Specialization specialization) external;
     function owner() external view returns (address);
     function seasonId() external view returns (uint256);
+    function landNFT() external view returns (address);
+    function adminController() external view returns (address);
 }
 
 /// @notice Multisig-owned, atomic administrative grants for registered players.
@@ -47,7 +49,8 @@ contract AdminAssetController is Ownable {
         registry = IGrantRegistry(registry_);
         landNFT = IGrantLandNFT(landNFT_);
         avatarNFT = IGrantAvatarNFT(avatarNFT_);
-        if (IGrantProgression(initialProgression).seasonId() != initialSeasonId) revert InvalidProgression();
+        IGrantProgression initial = IGrantProgression(initialProgression);
+        if (initial.seasonId() != initialSeasonId || initial.landNFT() != landNFT_) revert InvalidProgression();
         progressionForSeason[initialSeasonId] = initialProgression;
         emit SeasonProgressionConfigured(initialSeasonId, initialProgression);
     }
@@ -60,7 +63,7 @@ contract AdminAssetController is Ownable {
         if (seasonId_ == 0 || progression_ == address(0)) revert InvalidProgression();
         if (progressionForSeason[seasonId_] != address(0)) revert ProgressionAlreadyConfigured();
         IGrantProgression candidate = IGrantProgression(progression_);
-        if (candidate.seasonId() != seasonId_ || candidate.owner() != owner()) revert InvalidProgression();
+        if (candidate.seasonId() != seasonId_ || candidate.owner() != owner() || candidate.landNFT() != address(landNFT) || candidate.adminController() != address(this)) revert InvalidProgression();
         progressionForSeason[seasonId_] = progression_;
         emit SeasonProgressionConfigured(seasonId_, progression_);
     }
