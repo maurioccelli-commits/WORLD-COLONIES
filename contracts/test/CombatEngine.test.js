@@ -10,13 +10,6 @@ describe("CombatEngine deterministic avatar combat", function () {
     const LandMinter = await ethers.getContractFactory("MockLandMinter");
     const landMinter = await LandMinter.deploy(await land.getAddress());
     await land.setSale(await landMinter.getAddress());
-    for (let landId = 1; landId <= 14; landId++) {
-      await landMinter.mint(
-        landId === 1 || landId % 2 === 1 ? attacker.address : defender.address,
-        landId
-      );
-    }
-
     const AvatarNFT = await ethers.getContractFactory("CombatAvatarNFT");
     const avatarNFT = await AvatarNFT.deploy(owner.address);
     const AvatarMinter = await ethers.getContractFactory("MockAvatarMinter");
@@ -29,7 +22,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const start = now + 100;
-    await manager.createSeason("Season 1", "S1", start);
+    await manager["createSeason(string,string,uint64,uint64)"]("Season 1", "S1", start, 3);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
 
@@ -61,9 +54,22 @@ describe("CombatEngine deterministic avatar combat", function () {
     );
     await manager.setSeasonModule(1, await combat.getAddress(), false, true);
 
+    // Start combat fixtures at the beginning of phase 2. Mint parcels only now,
+    // so test production offsets remain small and deterministic.
+    const phaseTwoStart = start + 24 * 60 * 60;
+    await moveTo(phaseTwoStart);
+    for (let landId = 1; landId <= 14; landId++) {
+      await landMinter.mint(
+        landId === 1 || landId % 2 === 1 ? attacker.address : defender.address,
+        landId
+      );
+    }
+    const latest = await ethers.provider.getBlock("latest");
+    const gameplayStart = latest.timestamp;
+
     return {
       owner, attacker, defender, outsider, land, avatarNFT, avatarMinter,
-      manager, token, production, progression, combat, start, rate
+      manager, token, production, progression, combat, start: gameplayStart, rate
     };
   }
 
