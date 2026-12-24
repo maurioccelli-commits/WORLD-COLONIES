@@ -22,7 +22,7 @@ async function refreshAvatarSale(signal){
   setText("avatarOwnedCount","0 avatares");
   setText("avatarPrice","—");setText("avatarTotalMinted","—");setText("avatarPurchaseTotal","—");
   setDisabled("buyAvatarsBtn",true);
-  if(requestedWallet)notice("avatarSaleNotice","Los contratos de venta de avatares no están configurados en esta red.");
+  if(requestedWallet){notice("avatarSaleNotice","Los contratos de venta de avatares no están configurados en esta red.");throw Error("Contratos de venta de avatares no configurados.");}
   return;
  }
  try{
@@ -46,6 +46,7 @@ async function refreshAvatarSale(signal){
   setDisabled("buyAvatarsBtn",true);
   notice("avatarSaleNotice","No se pudo consultar la venta de avatares: "+(e.shortMessage||e.message||String(e)));
   log("Avatares: "+(e.shortMessage||e.message||String(e)));
+  throw e;
  }
 }
 
