@@ -79,9 +79,6 @@ describe("RankingEngine", function () {
       .to.be.revertedWithCustomError(token, "SeasonClosing");
     await closeSeason(production);
     expect(await ranking.finalized()).to.equal(true);
-    const frozenPlayerAScore = await ranking.scores(playerA.address);
-    await token.connect(playerB).transfer(playerA.address, 1);
-    expect(await ranking.scores(playerA.address)).to.equal(frozenPlayerAScore);
     expect(await ranking.winnerCount()).to.equal(3);
 
     const first = await ranking.winnerAt(0);
@@ -90,6 +87,12 @@ describe("RankingEngine", function () {
     expect(second.score).to.equal(await token.eligibleBalanceOf(second.account));
     expect(first.score).to.be.greaterThanOrEqual(second.score);
     expect([playerA.address, playerB.address, playerC.address]).to.include(first.account);
+
+    const frozenPlayerAScore = await ranking.scores(playerA.address);
+    const frozenPlayerBScore = await ranking.scores(playerB.address);
+    await token.connect(playerB).transfer(playerA.address, 1);
+    expect(await ranking.scores(playerA.address)).to.equal(frozenPlayerAScore);
+    expect(await ranking.scores(playerB.address)).to.equal(frozenPlayerBScore);
   });
 
   it("includes every player tied at the final paid position", async function () {
