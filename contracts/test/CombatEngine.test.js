@@ -193,7 +193,7 @@ describe("CombatEngine deterministic avatar combat", function () {
   });
 
   it("does not allow attacking one's own parcel", async function () {
-    const { attacker, combat, start } = await fixture();
+    const { attacker, production, combat, start } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
