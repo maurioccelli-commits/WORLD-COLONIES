@@ -38,7 +38,7 @@ jobs:
       - name: Verify reviewed dependency overrides
         run: |
           npm ls glob diff minimatch serialize-javascript cookie solc tmp --all
-          npm audit || true
+          npm audit --audit-level=high
       - name: Compile contracts
         run: npm run compile
       - name: Run unit tests
@@ -52,7 +52,7 @@ jobs:
       - name: Install isolated Devnet dependencies
         run: npm ci --prefix ../devnet --no-audit --no-fund
       - name: Audit isolated Devnet dependencies
-        run: npm audit --prefix ../devnet || true
+        run: npm audit --prefix ../devnet --audit-level=high
       - name: Upload generated dependency lockfiles
         uses: actions/upload-artifact@v4
         with:
