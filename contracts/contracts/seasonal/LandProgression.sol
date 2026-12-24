@@ -75,7 +75,7 @@ contract LandProgression {
     }
 
     /// @notice Upgrades one parcel. The player chooses specialization only on level 1 -> 2.
-    /// @dev Costs are 10, 20, 40 and 80 CLY; the payment is burned atomically.
+    /// @dev Base costs are 10, 20, 40 and 80 CLY. Either specialization adds 25% to each upgrade; the payment is burned atomically.
     function upgradeLand(uint256 landId, Specialization specialization) external {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
@@ -95,6 +95,9 @@ contract LandProgression {
         }
 
         uint256 cost = (uint256(10) << (currentLevel - 1)) * TOKEN;
+        if (specializationOf[landId] != Specialization.None) {
+            cost = cost * 125 / 100;
+        }
         seasonToken.burnFree(msg.sender, cost);
         uint8 newLevel = currentLevel + 1;
         _levelOf[landId] = newLevel;
