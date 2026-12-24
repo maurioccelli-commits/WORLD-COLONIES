@@ -4,9 +4,11 @@ pragma solidity ^0.8.24;
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "./SeasonToken.sol";
 
-/// @notice Creates sequential, non-overlapping seasons with immutable 15-day windows.
+/// @notice Creates sequential, non-overlapping seasons with immutable per-season durations.
 contract SeasonManager is Ownable {
-    uint64 public constant SEASON_DURATION = 15 days;
+    uint64 public constant DEFAULT_SEASON_DURATION = 15 days;
+    uint64 public constant MIN_SEASON_DURATION = 1 days;
+    uint64 public constant MAX_SEASON_DURATION = 90 days;
 
     enum SeasonState {
         None,
@@ -26,6 +28,7 @@ contract SeasonManager is Ownable {
 
     error ZeroAddress();
     error InvalidStartTime();
+    error InvalidSeasonDuration();
     error SeasonOverlap();
     error UnknownSeason();
     error ConfigurationLocked();
@@ -51,35 +54,42 @@ contract SeasonManager is Ownable {
 
     /// @notice Creates a season and its unique ERC-20 token.
     /// @dev The next season may be scheduled in advance, but cannot overlap its predecessor.
+    /// @notice Creates a season with the default 15-day duration.
     function createSeason(
         string calldata tokenName,
         string calldata tokenSymbol,
         uint64 startTime
     ) external onlyOwner returns (uint256 seasonId, address tokenAddress) {
-        if (startTime <= block.timestamp) revert InvalidStartTime();
+        return _createSeason(tokenName, tokenSymbol, startTime, DEFAULT_SEASON_DURATION);
+    }
 
+    /// @notice Creates a season with an explicitly approved duration (1–90 days).
+    function createSeason(
+        string calldata tokenName,
+        string calldata tokenSymbol,
+        uint64 startTime,
+        uint64 duration
+    ) external onlyOwner returns (uint256 seasonId, address tokenAddress) {
+        if (duration < MIN_SEASON_DURATION || duration > MAX_SEASON_DURATION) revert InvalidSeasonDuration();
+        return _createSeason(tokenName, tokenSymbol, startTime, duration);
+    }
+
+    function _createSeason(
+        string calldata tokenName,
+        string calldata tokenSymbol,
+        uint64 startTime,
+        uint64 duration
+    ) internal returns (uint256 seasonId, address tokenAddress) {
+        if (startTime <= block.timestamp) revert InvalidStartTime();
         if (seasonCount != 0) {
             Season storage previous = seasons[seasonCount];
             if (startTime < previous.endTime) revert SeasonOverlap();
         }
-
         seasonId = ++seasonCount;
-        uint64 endTime = startTime + SEASON_DURATION;
-
-        SeasonToken token = new SeasonToken(
-            address(this),
-            seasonId,
-            tokenName,
-            tokenSymbol
-        );
+        uint64 endTime = startTime + duration;
+        SeasonToken token = new SeasonToken(address(this), seasonId, tokenName, tokenSymbol);
         tokenAddress = address(token);
-
-        seasons[seasonId] = Season({
-            token: tokenAddress,
-            startTime: startTime,
-            endTime: endTime
-        });
-
+        seasons[seasonId] = Season({token: tokenAddress, startTime: startTime, endTime: endTime});
         emit SeasonCreated(seasonId, tokenAddress, startTime, endTime);
     }
 
