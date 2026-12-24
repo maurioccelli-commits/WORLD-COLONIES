@@ -66,20 +66,20 @@
 ## Seguridad de despliegue
 
 - No se modificó `main` ni `devnet-online`.
-- No se cambiaron contratos, direcciones, claves ni parámetros económicos.
+- Se incorporó en `PrizeVault` una función de pago manual restringida a ganadores e importes ya asignados. No se cambiaron direcciones, claves ni parámetros económicos.
 - No se desplegó Render, Sepolia ni Mainnet.
 - PR #5 sigue separado y en Draft.
 - PR #6 sigue en Draft. No fusionar hasta completar las pruebas pendientes y revisión humana.
 
 ## Panel administrativo y salud operativa (en progreso)
 
-- Se añadió una pestaña administrativa que solo se muestra cuando la billetera conectada coincide con el propietario on-chain de `SeasonManager`.
-- El panel incorpora comprobaciones independientes de RPC, temporadas, parcelas/ventas, avatares, producción, combate, ranking y PrizeVault. Los resultados distinguen OK, DEGRADADO, FALLO, SIN CONFIGURAR y SIN COMPROBAR, con detalle y hora de la última comprobación.
+- Se añadió una pestaña administrativa visible para el propietario directo o los firmantes de una Safe compatible 2-de-3 sin módulos habilitados; el acceso de los firmantes individuales es de solo lectura.
+- El panel incorpora comprobaciones independientes de RPC, seguridad administrativa/multisig, temporadas, parcelas/ventas, avatares, producción, combate, ranking y PrizeVault. Los resultados distinguen OK, DEGRADADO, FALLO, SIN CONFIGURAR y SIN COMPROBAR, con detalle y hora de la última comprobación.
 - Las comprobaciones son de lectura y consultan funciones reales de los contratos configurados. Un módulo no configurado no se presenta como OK.
 - Se añadieron pruebas unitarias para la clasificación y el resumen de estados.
 - **Limitación contractual detectada:** `SeasonalLandNFT` y `CombatAvatarNFT` solo permiten acuñación por sus contratos de venta y bloquean transferencias; no hay PlayerRegistry. Por tanto, la concesión administrativa de parcelas/avatares a wallets registradas aún no puede ejecutarse de forma segura. El panel lo explica y no ofrece acciones ficticias.
-- La corrección de resultados y el pago manual de premios siguen bloqueados hasta diseñar e implementar un flujo on-chain auditable, con autorización multifirma, verificación del ranking final e idempotencia anti-duplicados.
-- La vista administrativa admite al propietario directo de `SeasonManager` o, si ese owner es un contrato compatible con la interfaz Safe, a cualquiera de sus tres firmantes cuando `getThreshold()` confirma 2-de-3. Esto solo autoriza ver el diagnóstico: no habilita acciones ni sustituye la ejecución de transacciones a través de la multisig.
+- La corrección manual de ganadores o puntuaciones sigue bloqueada: no se permite alterar el ranking final. La entrega manual de un premio ya asignado sí está implementada en `PrizeVault` y en la interfaz; requiere temporada finalizada, importe on-chain pendiente y conectar la propia Safe verificada. Los firmantes individuales solo pueden consultar.
+- La vista administrativa admite al propietario directo de `SeasonManager` o a la Safe verificada/firmantes que figuran en ella con umbral 2-de-3 y sin módulos habilitados. Las acciones de pago solo se habilitan cuando la propia Safe está conectada; las cuentas de los firmantes individuales no pueden ejecutarlas.
 
 
 - **Salvaguarda contractual de premios:** `PrizeVault.claimPrizeFor(seasonId, winner)` permite al propietario autorizado pagar manualmente solo el importe ya asignado a un ganador tras finalizar la temporada. Comparte el mismo indicador `prizeClaimed`, reduce `totalAccounted`, usa protección anti-reentrada y emite `AdminPrizeClaimed`; no permite modificar ranking ni importe. La ejecución administrativa debe realizarse mediante el propietario/multisig configurado.
