@@ -33,6 +33,8 @@ jobs:
         run: npm install --include=optional --no-audit --no-fund
       - name: Verify Hardhat native runtime
         run: npm ls @nomicfoundation/edr-linux-x64-gnu
+      - name: Verify patched OpenZeppelin dependency
+        run: npm ls @openzeppelin/contracts
       - name: Report dependency origins and known advisories
         run: |
           npm ls lodash.isequal glob --all || true
