@@ -7,7 +7,7 @@ Este flujo está limitado a **World Chain Sepolia (chainId 4801)**. No despliega
 ## Separación de responsabilidades
 
 1. **Crear la temporada:** el primer script solo consulta la cadena y genera un JSON para Safe Transaction Builder. No firma ni envía la llamada `SeasonManager.createSeason`.
-2. **Desplegar módulos:** después de que la Safe haya creado la temporada, la cuenta operadora despliega tres contratos nuevos: `RankingEngine`, `ProductionEngine` y `LandProgression`. El operador paga el gas de esos despliegues, pero no obtiene propiedad administrativa.
+2. **Desplegar módulos:** después de que la Safe haya creado la temporada, la cuenta operadora despliega cinco contratos nuevos: `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine` y `CombatEngine`. Para construir el motor de combate necesita la dirección del `CombatAvatarNFT` ya desplegado. El operador paga el gas de esos despliegues, pero no obtiene propiedad administrativa.
 3. **Configurar la temporada:** el segundo script genera un lote JSON con seis llamadas administrativas. Solo la Safe puede ejecutarlas; se requieren dos de sus tres firmantes.
 
 Los scripts verifican la red, código de contratos, propiedad de la Safe, tres firmantes distintos, umbral 2, ausencia de módulos habilitados, temporada no iniciada y ausencia de configuración duplicada. El lote no contiene claves privadas ni firmas.
@@ -36,9 +36,9 @@ Después de confirmarse, consultar `SeasonManager.seasonCount()` y `SeasonManage
 
 Configurar:
 
-- `DEPLOYER_PRIVATE_KEY`: clave de una cuenta operadora que pagará el gas de los tres despliegues. Nunca pegarla en el JSON ni compartirla.
+- `DEPLOYER_PRIVATE_KEY`: clave de una cuenta operadora que pagará el gas de los cinco despliegues. Nunca pegarla en el JSON ni compartirla.
 - `ADMIN_MULTISIG_ADDRESS`.
-- `SEASON_MANAGER_ADDRESS`, `PRIZE_VAULT_ADDRESS`, `LAND_NFT_ADDRESS`.
+- `SEASON_MANAGER_ADDRESS`, `PRIZE_VAULT_ADDRESS`, `LAND_NFT_ADDRESS`, `COMBAT_AVATAR_NFT_ADDRESS`.
 - `ADMIN_ASSET_CONTROLLER_ADDRESS`: controlador administrativo ya propiedad de la Safe.
 - `SEASON_ID`: ID confirmado en el paso anterior.
 - Opcional: `TOKENS_PER_LAND_PER_HOUR` (por defecto 10; validar el parámetro antes de ejecutar).
@@ -49,22 +49,22 @@ Ejecutar:
 npm run prepare:season-modules
 ```
 
-El script exige al menos una hora de margen antes del inicio (configurable, nunca menos de 15 minutos), comprueba que el archivo de salida no exista antes de gastar gas, despliega los tres contratos y comprueba sus vínculos. No llama a funciones administrativas de SeasonManager, PrizeVault ni AdminAssetController. Si falla la verificación posterior, no genera el lote; los contratos que ya se hayan desplegado quedan sin configurar y no adquieren privilegios de la Safe.
+El script exige al menos una hora de margen antes del inicio (configurable, nunca menos de 15 minutos), comprueba que el archivo de salida no exista antes de gastar gas, despliega los cinco contratos y comprueba sus vínculos, incluido que `CombatEngine` apunte al NFT de avatares, al token, a `ProductionEngine`, a `LandProgression` y al `seasonId` correctos. No llama a funciones administrativas de SeasonManager, PrizeVault ni AdminAssetController. Si falla la verificación posterior, no genera el lote; los contratos que ya se hayan desplegado quedan sin configurar y no adquieren privilegios de la Safe.
 
 Se crea `contracts/safe-batches/configure-season-N.json`.
 
 ## Paso 3 — revisar y ejecutar el lote de configuración
 
-Importar el segundo JSON en Transaction Builder de la misma Safe y en World Chain Sepolia. Debe mostrar exactamente estas seis llamadas:
+Importar el segundo JSON en Transaction Builder de la misma Safe y en World Chain Sepolia. Debe mostrar exactamente estas siete llamadas:
 
 1. `SeasonManager.setSeasonRankingEngine(seasonId, rankingEngine)`.
 2. `PrizeVault.setRankingEngine(seasonId, rankingEngine)`.
 3. `PrizeVault.setPrizeSchedule(seasonId, approved30PositionSchedule)`.
 4. `SeasonManager.setSeasonModule(seasonId, productionEngine, true, false)`.
 5. `SeasonManager.setSeasonModule(seasonId, landProgression, false, true)`.
-6. `AdminAssetController.setSeasonProgression(seasonId, landProgression)`.
+6. `AdminAssetController.setSeasonProgression(seasonId, landProgression)`.\n7. `SeasonManager.setSeasonModule(seasonId, combatEngine, false, true)` para autorizar al `CombatEngine` como controlador de combate de ese token de temporada.
 
-Comprobar cuidadosamente direcciones, `seasonId`, los permisos de los dos módulos y la tabla de premios aprobada. Solo después de esa revisión, los dos firmantes ejecutan el lote. El lote puede ejecutarse como una operación atómica de Safe; si una llamada falla, se revierte el lote completo. **El combate no utiliza un proveedor de aleatoriedad ni requiere un oráculo.** `CombatEngine` está diseñado como resolución sincrónica y determinista: toma una instantánea de las reservas asignadas, normaliza la fuerza de ataque por cantidad de avatares y la defensa por cantidad de parcelas (aplicando el límite defensivo de la parcela), liquida la producción disponible y calcula el botín con `CombatMath.calculateLoot`. No hay sorteo, semilla externa ni resultado aleatorio que solicitar. El despliegue y registro de `CombatEngine` en cada temporada debe tratarse como una operación de configuración propia; no forma parte de este lote de seis llamadas.
+Comprobar cuidadosamente direcciones, `seasonId`, los permisos de los dos módulos y la tabla de premios aprobada. Solo después de esa revisión, los dos firmantes ejecutan el lote. El lote puede ejecutarse como una operación atómica de Safe; si una llamada falla, se revierte el lote completo. **El combate no utiliza un proveedor de aleatoriedad ni requiere un oráculo.** `CombatEngine` está diseñado como resolución sincrónica y determinista: toma una instantánea de las reservas asignadas, normaliza la fuerza de ataque por cantidad de avatares y la defensa por cantidad de parcelas (aplicando el límite defensivo de la parcela), liquida la producción disponible y calcula el botín con `CombatMath.calculateLoot`. No hay sorteo, semilla externa ni resultado aleatorio que solicitar. El despliegue y registro de `CombatEngine` se incorpora ahora a este flujo: se despliega una instancia por temporada y la séptima llamada del lote lo autoriza como controlador de combate. La autorización es necesaria para que `ProductionEngine.settleForCombat` pueda liquidar producción durante las fases 2 y 3.
 
 ## Límites y precauciones
 
