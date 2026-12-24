@@ -153,7 +153,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
     </div>
   </section>
   <section class="panel" style="margin-top:12px">
-    <div class="row"><h3>📡 Actividad on-chain</h3><span class="small muted" id="blockStatus">Sin conexión</span></div>
+    <div class="row"><h3>📡 Actividad on-chain</h3><div class="row" style="gap:8px"><span class="small muted" id="blockStatus">Sin conexión</span><button id="manualRefreshBtn" class="secondary" onclick="manualRefresh()" style="padding:7px 10px">Actualizar</button></div></div>
     <div id="activity" class="log">Esperando conexión con WORLD COLONIES Devnet…</div>
   </section>
 </section>
@@ -1009,6 +1009,23 @@ async function refreshPublicLiveViews(){
    refreshPublicLivePending=false;
    queueMicrotask(()=>refreshPublicLiveViews().catch(e=>log("Error al reanudar datos públicos: "+(e.message||String(e)))));
   }
+ }
+}
+async function manualRefresh(){
+ const button=$("manualRefreshBtn");
+ if(button){button.disabled=true;button.textContent="Actualizando…";}
+ try{
+  const results=await Promise.allSettled([
+   wallet&&manager?refreshAll():Promise.resolve(),
+   refreshPublicLiveViews()
+  ]);
+  const failed=results.filter(result=>result.status==="rejected");
+  if(failed.length)log("La actualización terminó con errores. Revisá los mensajes anteriores.");
+  else log("Actualización manual completada.");
+ }catch(e){
+  log("No se pudo completar la actualización manual: "+(e.shortMessage||e.message||String(e)));
+ }finally{
+  if(button){button.disabled=false;button.textContent="Actualizar";}
  }
 }
 async function refreshLiveViews(){
