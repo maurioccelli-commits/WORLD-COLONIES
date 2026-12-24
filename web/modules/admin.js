@@ -176,13 +176,15 @@ async function runHealthProbe(key){
  if(key==="ranking"){
   if(!ranking)return {configured:false,detail:"RankingEngine no está configurado para esta temporada."};
   const [finalized,started,top,seasonData]=await timeout(Promise.all([ranking.finalized(),ranking.finalizationStarted(),ranking.topEntries(1),manager.seasons(seasonId)]));
-  const ended=Date.now()/1000>=Number(seasonData.endTime);
+  const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
+  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
   return {ok:true,degraded:ended&&!finalized,detail:"RankingEngine responde. Finalizado: "+(finalized?"sí":"no")+"; cierre iniciado: "+(started?"sí":"no")+"; temporada terminada: "+(ended?"sí":"no")+"; entradas consultables: "+top.accounts.length+"."};
  }
  if(key==="prizes"){
   if(!vault)return {configured:false,detail:"PrizeVault no está configurado."};
   const [pool,finalized,schedule,progress,seasonData]=await timeout(Promise.all([vault.prizePool(seasonId),vault.seasonFinalized(seasonId),vault.prizeScheduleLength(seasonId),vault.allocationProgress(seasonId),manager.seasons(seasonId)]));
-  const ended=Date.now()/1000>=Number(seasonData.endTime);
+  const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
+  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
   const detail="PrizeVault responde. Pozo: "+fmt(pool,18)+" WLD; reparto finalizado: "+(finalized?"sí":"no")+"; posiciones: "+schedule+"; avance: "+progress.nextGroupStart+" grupos, cursor de lectura "+progress.scanCursor+", cursor de pago "+progress.payoutCursor+".";
   return {ok:true,degraded:ended&&!finalized,detail};
  }
@@ -368,7 +370,8 @@ async function refreshSeasonFinalizationStatus(){
   const [seasonData,finalized,rankingAddress,progress]=await Promise.all([
    manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rankingEngineOf(seasonId),vault.allocationProgress(seasonId)
   ]);
-  const ended=Date.now()/1000>=Number(seasonData.endTime);
+  const latestBlock=await (readProvider||provider).getBlock("latest");
+  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
   let rankingText="Ranking no configurado";
   if(rankingAddress!==zero){
    const rank=new ethers.Contract(rankingAddress,["function finalized() view returns(bool)","function finalizationStarted() view returns(bool)","function winnerCount() view returns(uint256)","function heapLength() view returns(uint256)"],readProvider||provider);
@@ -386,7 +389,8 @@ async function continueSeasonFinalization(){
  try{
   if(!vault||!manager)throw Error("PrizeVault o SeasonManager no configurados.");
   const [seasonData,finalized]=await Promise.all([manager.seasons(seasonId),vault.seasonFinalized(seasonId)]);
-  if(Date.now()/1000<Number(seasonData.endTime))throw Error("El cierre solo puede continuar después del final de la temporada.");
+  const latestBlock=await (readProvider||provider).getBlock("latest");
+  if(Number(latestBlock.timestamp)<Number(seasonData.endTime))throw Error("El cierre solo puede continuar después del final de la temporada.");
   if(finalized)throw Error("El reparto ya está finalizado.");
   if(!window.confirm("Se procesará un lote de hasta 100 pasos del ranking y/o reparto. Puede ser necesario repetir la operación en transacciones separadas. ¿Continuar?"))return;
   setDisabled("continueSeasonFinalizationBtn",true);
