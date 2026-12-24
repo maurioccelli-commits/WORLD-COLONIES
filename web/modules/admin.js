@@ -223,7 +223,7 @@ async function manualPayPrize(){
   log("Entrega manual de premio confirmada on-chain a "+recipient+".");
   manualPrizeCandidate=null;
   setText("manualPrizeStatus","Pago confirmado. El contrato registró la entrega y bloqueó un segundo cobro.");
-  await refreshAll();
+  try{await refreshAll();}catch(refreshError){log("El pago quedó confirmado; falló la actualización de pantalla: "+(refreshError.message||String(refreshError)));}
  }catch(e){
   setText("manualPrizeStatus",e.shortMessage||e.message||String(e));
   setDisabled("manualPrizePayBtn",true);
