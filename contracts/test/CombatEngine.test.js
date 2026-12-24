@@ -227,6 +227,39 @@ describe("CombatEngine deterministic avatar combat", function () {
       .to.be.revertedWithCustomError(combat, "InvalidTarget");
   });
 
+  it("applies the specialization surcharge and level-specific protection thresholds to both specializations", async function () {
+    const { attacker, defender, token, production, progression, start } = await fixture();
+    await moveTo(start + 4 * 60 * 60);
+    await production.connect(attacker).claimProduction([1, 3, 5, 7, 9, 11, 13]);
+    await production.connect(defender).claimProduction([2, 4, 6, 8, 10, 12, 14]);
+
+    const levels = [
+      { level: 2, required: 200, cost: "12.5" },
+      { level: 3, required: 400, cost: "25" },
+      { level: 4, required: 800, cost: "50" },
+      { level: 5, required: 1600, cost: "100" }
+    ];
+
+    for (const [player, landId, specialization] of [
+      [attacker, 1, 1], // Mining
+      [defender, 2, 2]  // Defensive
+    ]) {
+      for (const entry of levels) {
+        const before = await token.balanceOf(player.address);
+        await progression.connect(player).upgradeLand(landId, specialization);
+        const after = await token.balanceOf(player.address);
+        expect(before - after).to.equal(ethers.parseUnits(entry.cost, 18));
+        expect(await progression.defenseTokensFor100PercentOf(landId))
+          .to.equal(ethers.parseUnits(String(entry.required), 18));
+      }
+    }
+
+    expect(await progression.maximumDefenseReservePerParcelOf(attacker.address))
+      .to.equal(ethers.parseUnits("1600", 18));
+    expect(await progression.maximumDefenseReservePerParcelOf(defender.address))
+      .to.equal(ethers.parseUnits("1760", 18));
+  });
+
   it("releases defense reserve six hours after assignment", async function () {
     const { attacker, production, combat, token, start } = await fixture();
     await moveTo(start + 3600);
