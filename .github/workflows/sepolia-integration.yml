@@ -36,8 +36,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: contracts/package-lock.json
       - name: Check required testnet credentials
         run: |
           test -n "$DEPLOYER_PRIVATE_KEY" || { echo "Missing DEPLOYER_PRIVATE_KEY GitHub Actions secret"; exit 1; }
