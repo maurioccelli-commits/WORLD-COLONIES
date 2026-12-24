@@ -429,7 +429,7 @@ La regla anterior determina el resultado económico de la comparación de fuerza
 - **Fase 2 — Producción + ataques:** la producción continúa; se habilitan los ataques; se permiten reclamaciones.
 - **Fase 3 — Guerra total:** la producción continúa y los ataques siguen habilitados; se bloquean las reclamaciones. La producción no retirada queda expuesta a los ataques hasta el cierre.
 - Al terminar la temporada se liquida únicamente la producción acumulada hasta el timestamp exacto de cierre. El bloqueo de reclamaciones corresponde a la fase 3, no a una modificación retroactiva del cierre.
-- La aplicación efectiva de las fases se implementó en ProductionEngine y CombatEngine: reclamaciones en fases 1–2, ataques en fases 2–3, pausa de reclamaciones en fase 3 y liquidación final después del cierre. La CI aprobó 110 pruebas de contratos en el commit de código `37ae332e`; falta la verificación operacional en Sepolia y la auditoría independiente.
+- La aplicación efectiva de las fases se implementó en ProductionEngine y CombatEngine: reclamaciones en fases 1–2, ataques en fases 2–3 y pausa de reclamaciones en fase 3. El cierre definitivo liquida la producción global y congela el ranking mediante el procedimiento descrito en la sección siguiente.
 
 
 ### Integración contractual de las fases — actualización 24-12-2026
@@ -442,3 +442,28 @@ La regla anterior determina el resultado económico de la comparación de fuerza
 - La configuración de despliegue todavía debe garantizar que la instancia correcta de `CombatEngine` quede autorizada como controlador de combate para el mismo `seasonId`. No se debe considerar completa la integración operacional hasta verificar ese wiring en el script de despliegue y en pruebas de extremo a extremo.
 - La CI anterior detectó una llamada de prueba de `SeasonEventEngine` que pasaba segundos donde la nueva API espera días y usaba una llamada sobrecargada ambigua. Se corrigió para seleccionar explícitamente la sobrecarga de cuatro argumentos y pasar `7` días. La nueva suite debe ejecutarse sobre el último commit antes de declarar validación.
 - Estos cambios siguen en la rama de trabajo/PR; no hubo despliegue ni transacciones en Sepolia/Mainnet.
+
+
+## Cierre automático de temporada, liquidación global e instantánea del ranking — regla aprobada 24-12-2026
+
+El cierre se determina por el timestamp inmutable `endTime` de SeasonManager. En ese instante se cierra la actividad económica de la temporada: no se admiten nuevas reclamaciones de jugadores, ataques, reservas ni movimientos que puedan alterar la elegibilidad que alimenta el ranking.
+
+El proceso de cierre debe cumplir este orden:
+
+1. **Corte exacto:** toda producción se calcula hasta `endTime`, nunca hasta el momento posterior en que se ejecute el proceso. La fracción de hora final se calcula proporcionalmente a los segundos transcurridos.
+2. **Liquidación global:** ProductionEngine recorre todos los IDs de parcelas emitidos hasta `highestMintedLandId`, omite huecos/no emitidos y liquida el saldo pendiente de cada parcela. Lo ya reclamado o liquidado por combate se descuenta mediante `lastClaimedAt`; no puede duplicarse.
+3. **Acreditación por propietario:** cada importe se acredita al propietario permanente de la parcela. Las cantidades de varias parcelas del mismo usuario se acumulan en su saldo elegible del token de esa temporada. La acumulación puede acreditarse por lotes, pero el ranking no se congela hasta que se procesaron todas las parcelas.
+4. **Congelación:** durante el cierre, los usuarios no pueden reclamar, atacar ni transferir/mover saldos elegibles antes de completar la instantánea. Las únicas modificaciones de elegibilidad permitidas después de `endTime` son los créditos finales ejecutados por ProductionEngine.
+5. **Instantánea del ranking:** en la misma transacción que liquida la última tanda de parcelas, ProductionEngine marca la producción como finalizada y llama a RankingEngine. RankingEngine inicia la finalización sobre los saldos ya completos; desde ese momento rechaza cualquier cambio de puntuación. El ranking final conserva los ganadores y puntuaciones correspondientes a las posiciones premiadas, incluyendo todos los empates en el último puesto premiado. Si el grupo de empate requiere más de una tanda, su lectura se completa en llamadas acotadas sobre el heap ya congelado; no se aceptan cambios de saldo mientras tanto.
+6. **Cierre irreversible:** SeasonToken impide nuevas emisiones de producción una vez marcado `productionFinalized`. Después de que RankingEngine termina de procesar los ganadores, el ranking queda inmutable. Las transferencias ordinarias pueden volver a operar, pero no modifican la instantánea ya finalizada.
+
+### Ejecución técnica y límite de automatización de blockchain
+
+Un contrato no puede iniciar una transacción por sí mismo al llegar `endTime`: EVM ejecuta código únicamente cuando recibe una transacción. Además, liquidar hasta 18.000 parcelas en una sola transacción excedería límites prácticos de gas. Por eso el cierre se implementa como un proceso contractual permissionless, por lotes de hasta 100 IDs:
+
+- Cualquier cuenta puede llamar `ProductionEngine.finalizeSeason(100)` después de `endTime`. El cursor persistente permite continuar sin repetir parcelas.
+- La última tanda acredita los últimos propietarios, marca `productionFinalized` en ProductionEngine y SeasonToken e inicia la instantánea de RankingEngine en esa misma transacción.
+- Si hay más de 100 ganadores empatados en el último puesto premiado, cualquier cuenta puede continuar con `RankingEngine.continueFinalization(100)`.
+- `contracts/scripts/finalize-season.js` y el comando `npm run finalize:season` ejecutan las tandas secuencialmente en World Chain Sepolia, con confirmación explícita `CONFIRM_SEASON_FINALIZATION=YES`. El script es el ejecutor/keeper; no cambia las reglas ni calcula saldos fuera de la cadena.
+
+**Requisito operativo antes de producción:** configurar y monitorizar un keeper/cron que invoque el script al terminar la temporada y repita las tandas hasta que `productionFinalized == true` y `RankingEngine.finalized == true`. El fallback es que cualquier cuenta pueda continuar el proceso. No debe anunciarse “cierre ejecutado automáticamente” hasta que ese keeper esté desplegado y monitorizado; on-chain, el cálculo, los créditos, el cursor y la instantánea son ejecutados y verificados por los contratos.
