@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("PrizeVault", function () {
-  async function fixture(maxWinners = 2) {
+  async function fixture(maxWinners = 2, mintParcels = true) {
     const [owner, playerA, playerB, sale, outsider] = await ethers.getSigners();
 
     const MockWLD = await ethers.getContractFactory("MockWLD");
@@ -29,10 +29,12 @@ describe("PrizeVault", function () {
     const Minter = await ethers.getContractFactory("MockLandMinter");
     const minter = await Minter.deploy(await land.getAddress());
     await land.setSale(await minter.getAddress());
-    await minter.mint(playerA.address, 1);
-    await minter.mint(playerB.address, 2);
-    await minter.mint(playerB.address, 3);
-    await minter.mint(playerA.address, 4);
+    if (mintParcels) {
+      await minter.mint(playerA.address, 1);
+      await minter.mint(playerB.address, 2);
+      await minter.mint(playerB.address, 3);
+      await minter.mint(playerA.address, 4);
+    }
 
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
@@ -50,6 +52,12 @@ describe("PrizeVault", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
+  async function closeProduction(production) {
+    while (!(await production.productionFinalized())) {
+      await production.finalizeSeason(100);
+    }
+  }
+
   it("pays only the finalized ranking and allows each winner to claim once", async function () {
     const { playerA, playerB, manager, wld, vault, production, start } = await fixture();
     await moveTo(start + 3600);
@@ -58,6 +66,7 @@ describe("PrizeVault", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
+    await closeProduction(production);
     await vault.finalizeSeason(1);
 
     expect(await vault.prizeAmount(1, playerB.address)).to.equal(200);
@@ -118,7 +127,7 @@ describe("PrizeVault", function () {
   });
 
   it("finalizes and allocates an arbitrarily large cutoff tie across bounded calls", async function () {
-    const { playerA, ranking, manager, vault, wld } = await fixture(30);
+    const { playerA, ranking, manager, vault, wld, production } = await fixture(30, false);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
     const tokenAddress = await token.getAddress();
@@ -135,6 +144,7 @@ describe("PrizeVault", function () {
     }
 
     await moveTo(Number(season.endTime));
+    await closeProduction(production);
     await vault.finalizeSeason(1);
     expect(await ranking.finalized()).to.equal(false);
     expect(await vault.seasonFinalized(1)).to.equal(false);
