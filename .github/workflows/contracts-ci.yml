@@ -8,6 +8,7 @@ on:
       - "web/**"
       - "devnet/**"
       - ".github/workflows/contracts-ci.yml"
+      - ".github/workflows/season-finalizer.yml"
   pull_request:
     paths:
       - "contracts/**"
@@ -39,7 +40,7 @@ jobs:
       - name: Validate web client JavaScript
         run: npm run test:web
       - name: Validate deployment scripts
-        run: node --check scripts/deploy.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/verify-sepolia.js
+        run: node --check scripts/deploy.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/verify-sepolia.js
       - name: Test Safe Transaction Builder batches
         run: npm run test:safe-batch
       - name: Install isolated Devnet dependencies
