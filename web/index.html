@@ -530,9 +530,14 @@ async function refreshAll(){
     else notice("saleNotice","Venta activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
     ownedIds=await loadOwnedLands();
     drawGlobe();updateTargetBuyButton();
-    await renderLands();
-    await refreshCombat();
-    await refreshRanking();
+    const panelTasks=[["parcelas",renderLands],["combate",refreshCombat],["ranking",refreshRanking]];
+     const panelResults=await Promise.allSettled(panelTasks.map(([,run])=>run()));
+     panelResults.forEach((result,index)=>{
+      if(result.status==="rejected"){
+       const error=result.reason||{};
+       log("No se pudo actualizar "+panelTasks[index][0]+": "+(error.shortMessage||error.info?.error?.message||error.message||String(error)));
+      }
+     });
     setText("blockStatus","Bloque #"+block.number);
     setDisabled("claimAllBtn",!production||ownedIds.length===0);
    }catch(e){
