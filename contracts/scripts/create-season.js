@@ -73,6 +73,9 @@ async function main() {
   const production = await deploy("ProductionEngine", [landAddress, managerAddress, seasonId, productionRate]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
 
+  const progression = await deploy("LandProgression", [landAddress, managerAddress, season.token, seasonId]);
+  await (await manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)).wait();
+
   const result = {
     chainId,
     seasonId: seasonId.toString(),
@@ -80,6 +83,7 @@ async function main() {
     startTime: Number(season.startTime),
     endTime: Number(season.endTime),
     productionEngine: await production.getAddress(),
+    landProgression: await progression.getAddress(),
     rankingEngine: await ranking.getAddress(),
     prizeVault: vaultAddress,
     landNFT: landAddress,
