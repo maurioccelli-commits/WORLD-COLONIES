@@ -9,7 +9,9 @@
 ### Interfaz del jugador
 - El antiguo bloque JavaScript incrustado en `web/index.html` se separó en archivos por responsabilidad:
   - `core.js`: configuración, contratos ABI, estado compartido y utilidades.
-  - `season-wallet.js`: temporadas y conexión de billetera.
+  - `seasons.js`: temporadas y selección de temporada.
+  - `tokens.js`: carga y lectura del token de temporada.
+  - `wallet.js`: conexión, cambio de red/cuenta y faucet de pruebas.
   - `parcels.js`: propiedad, compras y paneles de parcelas.
   - `production.js`: reclamación y acciones de producción.
   - `avatars.js`: paneles, disponibilidad y autorizaciones de avatares.
