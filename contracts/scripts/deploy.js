@@ -35,36 +35,11 @@ async function main() {
     throw new Error(`Unsupported chain ID ${chainId}. This script only deploys to World Chain Sepolia (4801).`);
   }
 
-  // Validate all local configuration before broadcasting any deployment transaction.
-  // Administrative control must be a 2-of-3 Safe before any deployment is broadcast.
-  const adminMultisigAddress = process.env.ADMIN_MULTISIG_ADDRESS;
-  if (!adminMultisigAddress || !ethers.isAddress(adminMultisigAddress)) {
-    throw new Error("ADMIN_MULTISIG_ADDRESS is required: configure the user's 2-of-3 Safe before deploying.");
-  }
-  const multisigCode = await ethers.provider.getCode(adminMultisigAddress);
-  if (multisigCode === "0x") throw new Error("ADMIN_MULTISIG_ADDRESS has no contract code.");
-  const safe = new ethers.Contract(adminMultisigAddress, [
-    "function getOwners() view returns(address[])",
-    "function getThreshold() view returns(uint256)",
-    "function VERSION() view returns(string)",
-    "function getModulesPaginated(address,uint256) view returns(address[],address)"
-  ], ethers.provider);
-  let safeOwners, safeThreshold, safeVersion, safeModules;
-  try {
-    [safeOwners, safeThreshold, safeVersion] = await Promise.all([
-      safe.getOwners(), safe.getThreshold(), safe.VERSION()
-    ]);
-    [safeModules] = await safe.getModulesPaginated("0x0000000000000000000000000000000000000001", 10);
-  } catch (_) {
-    throw new Error("ADMIN_MULTISIG_ADDRESS is not a compatible Safe multisig contract.");
-  }
-  if (
-    safeOwners.length !== 3 ||
-    new Set(safeOwners.map(owner => owner.toLowerCase())).size !== 3 ||
-    BigInt(safeThreshold) !== 2n ||
-    safeModules.length !== 0
-  ) {
-    throw new Error("The administrative Safe must have exactly 3 distinct owners, threshold 2, and no enabled modules.");
+  // Current administration uses one wallet. A future Safe can be supplied
+  // as the same owner address without changing Ownable-based contracts.
+  const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || deployer.address;
+  if (!ethers.isAddress(adminOwnerAddress) || adminOwnerAddress === ethers.ZeroAddress) {
+    throw new Error("ADMIN_OWNER_ADDRESS debe ser una dirección EVM válida y no nula.");
   }
 
   const schedule = parsePrizeSchedule();
@@ -103,8 +78,8 @@ async function main() {
   console.log("Deploying WORLD COLONIES seasonal core to World Chain Sepolia", {
     chainId,
     deployer: deployer.address,
-    adminMultisig: adminMultisigAddress,
-    safeVersion,
+    adminOwner: adminOwnerAddress,
+
     wld,
     landPriceWld: process.env.LAND_PRICE_WLD || "10",
     productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
@@ -133,7 +108,7 @@ async function main() {
   await (await vault.setRankingEngine(seasonId, await ranking.getAddress())).wait();
   await (await vault.setPrizeSchedule(seasonId, schedule.slice(0, maxWinners))).wait();
 
-  const registry = await deployContract("PlayerRegistry", [adminMultisigAddress]);
+  const registry = await deployContract("PlayerRegistry", [adminOwnerAddress]);
 
   const land = await deployContract("SeasonalLandNFT", [deployer.address]);
   await (await land.setPlayerRegistry(await registry.getAddress())).wait();
@@ -211,35 +186,35 @@ async function main() {
   const [registryOwner, controllerOwner, landController, avatarController, progressionController] = await Promise.all([
     registry.owner(), adminAssets.owner(), land.adminController(), avatarNFT.adminController(), progression.adminController()
   ]);
-  if (registryOwner.toLowerCase() !== adminMultisigAddress.toLowerCase() || controllerOwner.toLowerCase() !== deployer.address.toLowerCase()) {
-    throw new Error("PlayerRegistry must be Safe-owned and the temporary grant controller must remain with the deployer until final ownership transfer.");
+  if (registryOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() || controllerOwner.toLowerCase() !== deployer.address.toLowerCase()) {
+    throw new Error("PlayerRegistry must belong to ADMIN_OWNER_ADDRESS and the temporary grant controller must remain with the deployer until final ownership transfer.");
   }
   if ([landController, avatarController, progressionController].some(controller => controller.toLowerCase() !== controllerAddress.toLowerCase())) {
     throw new Error("The NFT and progression admin controllers are not wired consistently.");
   }
 
-  // Transfer every Ownable administrative surface to the verified Safe only after setup is complete.
+  // Transfer every Ownable administrative surface to ADMIN_OWNER_ADDRESS only after setup is complete.
   const ownableContracts = [manager, vault, land, sale, avatarNFT, avatarSale, progression, adminAssets];
   for (const contract of ownableContracts) {
-    await (await contract.transferOwnership(adminMultisigAddress)).wait();
-    if ((await contract.owner()).toLowerCase() !== adminMultisigAddress.toLowerCase()) {
-      throw new Error("Could not verify Safe ownership transfer for " + await contract.getAddress());
+    await (await contract.transferOwnership(adminOwnerAddress)).wait();
+    if ((await contract.owner()).toLowerCase() !== adminOwnerAddress.toLowerCase()) {
+      throw new Error("Could not verify administrative ownership transfer for " + await contract.getAddress());
     }
   }
 
   const [finalRegistryOwner, finalControllerOwner, finalProgressionOwner] = await Promise.all([
     registry.owner(), adminAssets.owner(), progression.owner()
   ]);
-  if ([finalRegistryOwner, finalControllerOwner, finalProgressionOwner].some(owner => owner.toLowerCase() !== adminMultisigAddress.toLowerCase())) {
-    throw new Error("Registry, grant controller and progression must all finish under the verified Safe.");
+  if ([finalRegistryOwner, finalControllerOwner, finalProgressionOwner].some(owner => owner.toLowerCase() !== adminOwnerAddress.toLowerCase())) {
+    throw new Error("Registry, grant controller and progression must all finish under ADMIN_OWNER_ADDRESS.");
   }
 
   const addresses = {
     network: network.name,
     chainId,
     deployer: deployer.address,
-    adminMultisig: adminMultisigAddress,
-    adminThreshold: "2-of-3",
+    adminOwner: adminOwnerAddress,
+    adminMode: (await ethers.provider.getCode(adminOwnerAddress)) === "0x" ? "single-owner" : "smart-account-owner",
     wld,
     mockWldAddress,
     seasonId: seasonId.toString(),
