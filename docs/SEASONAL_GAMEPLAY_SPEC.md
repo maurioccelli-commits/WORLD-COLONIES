@@ -108,11 +108,12 @@ La escala base y la distribución por avatares/parcelas quedan aprobadas. La imp
 
 ### Límite de ataques acordado
 
-- **5 ataques por jugador cada período de 6 horas**, equivalentes a un máximo de 20 intentos por día.
-- Los intentos fallidos también consumen un ataque.
-- Los ataques no utilizados no se acumulan para el siguiente período.
-- El contador es por jugador, no por parcela.
-- Los períodos se determinan usando tiempo de bloque, no el reloj del dispositivo. Falta fijar si las ventanas de seis horas serán globales (por ejemplo, alineadas a UTC) o móviles desde el primer ataque del jugador.
+- **Cada avatar concede un ataque por ronda fija de seis horas**; el máximo de ataques de cada jugador en la ronda equivale a sus avatares disponibles.
+- Un mismo atacante puede atacar cada parcela objetivo una sola vez por ronda, aunque tenga más avatares.
+- El registro de repetición se identifica por atacante + ID de parcela + ronda.
+- Un atacante sí puede atacar distintas parcelas del mismo propietario; otros jugadores también pueden atacar la misma parcela durante esa ronda.
+- Las rondas son globales y fijas, alineadas a UTC mediante el tiempo de bloque. Al comenzar una nueva ronda se habilita volver a atacar la misma parcela.
+- Los ataques no utilizados no se acumulan para la ronda siguiente.
 - No se permite atacar parcelas propias.
 
 ### Parámetros de combate aún pendientes
@@ -254,7 +255,7 @@ El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/rese
 6. Ataques para robar tokens acumulados de parcelas rivales.
 7. La fuerza ofensiva se calcula automáticamente a partir del saldo total de tokens, incluidos los comprados.
 8. La defensa se calcula automáticamente a partir del saldo total de tokens del defensor, incluidos los comprados, y se reparte equitativamente entre sus parcelas.
-9. Cinco ataques por jugador cada seis horas; fallos también consumen intento; no hay acumulación.
+9. Un ataque por avatar en cada ronda fija de seis horas; un mismo atacante solo puede repetir objetivo en la ronda siguiente; no hay acumulación.
 10. Ranking mediante instantánea en el segundo exacto de finalización.
 11. Solo cuentan tokens ganados jugando y conservados en la wallet al snapshot; comprar en Uniswap no cuenta y vender tokens ganados reduce el saldo elegible.
 12. Los premios se reparten según el ranking final.
@@ -304,8 +305,8 @@ La tasa numérica, el límite de acumulación y la economía total de emisión s
 
 La implementación vigente es síncrona y determinista; no requiere aleatoriedad externa. Los párrafos históricos sobre espera de callbacks, timeout, bloqueo asíncrono y porcentaje fijo no describen la versión actual.
 
-- Cada wallet dispone de cinco ataques por ventana UTC de seis horas; los intentos fallidos también consumen uno.
-- Cada atacante puede atacar el mismo objetivo una sola vez por ventana.
+- Cada wallet dispone de tantos ataques por ronda UTC fija de seis horas como avatares posea.
+- Cada atacante puede atacar cada parcela una sola vez por ronda; otros atacantes pueden atacar esa misma parcela durante la ronda.
 - El atacante necesita un avatar soulbound, pero no necesita parcelas.
 - La fuerza ofensiva usa el saldo total dividido por avatares; la defensa usa el saldo total del defensor dividido por parcelas.
 - La fuerza se calcula antes de liquidar la producción pendiente.
