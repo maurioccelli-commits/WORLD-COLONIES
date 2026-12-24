@@ -39,7 +39,7 @@ async function main() {
   const managerOwner = await manager.owner();
   const vaultOwner = await vault.owner();
   if (managerOwner.toLowerCase() !== operator.address.toLowerCase() || vaultOwner.toLowerCase() !== operator.address.toLowerCase()) {
-    throw new Error("The signer must be the owner of both SeasonManager and PrizeVault to configure a new season.");
+    throw new Error("This legacy helper cannot execute owner-only calls through the 2-of-3 Safe. The deployed game is Safe-owned; do not transfer ownership to the operator. A Safe-compatible future-season setup workflow is still pending.");
   }
   const count = await manager.seasonCount();
   const now = BigInt((await ethers.provider.getBlock("latest")).timestamp);
