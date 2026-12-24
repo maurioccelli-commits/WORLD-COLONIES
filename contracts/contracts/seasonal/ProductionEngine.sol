@@ -14,10 +14,12 @@ interface IProductionSeasonManager {
         external
         view
         returns (address token, uint64 startTime, uint64 endTime);
+    function currentSeasonPhase(uint256 seasonId) external view returns (uint8);
 }
 
 interface IProductionSeasonToken {
     function mintEligibleForProduction(address account, uint256 amount) external;
+    function combatControllers(address account) external view returns (bool);
 }
 
 /// @notice Accrues fixed hourly production per soulbound parcel and mints it to its permanent owner.
@@ -40,6 +42,8 @@ contract ProductionEngine is ReentrancyGuard {
     error BatchTooLarge();
     error NotLandOwner();
     error NothingToClaim();
+    error ClaimsPausedDuringTotalWar();
+    error CombatSettlementUnavailable();
 
     event ProductionSettledForCombat(address indexed landOwner, uint256 indexed landId, uint256 tokensMinted);
 
@@ -69,6 +73,9 @@ contract ProductionEngine is ReentrancyGuard {
     /// @notice Claims complete production hours for up to 50 parcels owned by the caller.
     /// @dev During the season only full hours are claimable; the final fraction is settled pro rata at season end.
     function claimProduction(uint256[] calldata landIds) external nonReentrant {
+        // Phase 3 accumulates production but temporarily disables player claims.
+        // Final settlement remains available after the season ends.
+        if (seasonManager.currentSeasonPhase(seasonId) == 3) revert ClaimsPausedDuringTotalWar();
         uint256 length = landIds.length;
         if (length == 0) revert EmptyBatch();
         if (length > MAX_LANDS_PER_CLAIM) revert BatchTooLarge();
@@ -93,6 +100,10 @@ contract ProductionEngine is ReentrancyGuard {
     /// @notice Public settlement used by CombatEngine before locking a parcel's newly accrued production.
     /// @dev Anyone may trigger it, but the newly minted eligible tokens always go to the permanent land owner.
     function settleForCombat(uint256 landId) external nonReentrant returns (address landOwner, uint256 amount) {
+        uint8 phase = seasonManager.currentSeasonPhase(seasonId);
+        if ((phase != 2 && phase != 3) || !seasonToken.combatControllers(msg.sender)) {
+            revert CombatSettlementUnavailable();
+        }
         landOwner = landNFT.ownerOf(landId);
         (,, amount) = _settleLand(landId, landOwner);
         if (amount != 0) {
