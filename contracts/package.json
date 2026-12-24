@@ -10,7 +10,9 @@
     "test:web": "node ../web/validate.js",
     "create:season": "hardhat run scripts/create-season.js --network worldchainSepolia",
     "benchmark:ranking": "hardhat run scripts/benchmark-ranking.js",
-    "verify:sepolia": "hardhat run scripts/verify-sepolia.js --network worldchainSepolia"
+    "verify:sepolia": "hardhat run scripts/verify-sepolia.js --network worldchainSepolia",
+    "prepare:season-modules": "hardhat run scripts/deploy-season-modules.js --network worldchainSepolia",
+    "test:safe-batch": "node --test scripts/safe-transaction-builder.test.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
