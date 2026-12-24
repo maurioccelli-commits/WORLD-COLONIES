@@ -382,3 +382,24 @@ La regla anterior determina el resultado económico de la comparación de fuerza
 - El límite de asignación de reserva permite hasta 1.760 tokens por parcela (1.600 para nivel 5 y 10% adicional defensivo); la fuerza efectiva siempre queda limitada por el tope de cada parcela.
 - Se agregaron pruebas de integración para el cálculo de defensa de una parcela de nivel 2 dentro de una cartera con parcelas de distintos niveles, y se ajustó la prueba de límite defensivo de 110% para el requisito del nivel 2.
 - Pendiente: ejecutar CI de esta revisión. Sin despliegues ni transacciones en redes.
+
+
+## Motor de eventos y token individual por temporada — 24-12-2026
+
+### Decisiones de arquitectura
+- Cada temporada tiene un ERC-20 propio, desplegado por `SeasonManager.createSeason`. La dirección del token, el ID y la ventana temporal quedan registrados en `SeasonManager.seasons(seasonId)`. No se comparte ni se reutiliza el token entre temporadas.
+- Los módulos de producción, ranking, combate y progresión se construyen para un `seasonId` y resuelven/verifican la dirección del token de esa temporada. El token comprueba además que los módulos autorizados corresponden a su propio manager/temporada. La configuración debe rechazar cruces entre temporadas.
+- `SeasonManager` ya ofrece duración por temporada: 15 días por defecto y una sobrecarga que admite de 1 a 90 días. Inicio y final son inmutables después de crear la temporada y las temporadas no pueden solaparse. Una duración diferente se decide al crear la siguiente temporada; no se extenderá ni acortará retroactivamente una temporada ya iniciada.
+
+### Motor de eventos
+- `SeasonEventEngine` registra eventos por `seasonId`, con tipo, inicio, fin, parámetro y estado habilitado. Limita cada temporada a 32 eventos y valida que el intervalo esté dentro de la temporada.
+- La primera clase implementada es `ProductionMultiplier`; 10.000 BPS = producción normal y 20.000 BPS = X2. El contrato evita solapamientos de eventos de multiplicador habilitados y no permite cambiar el evento una vez iniciado. El propietario puede deshabilitar un evento antes de su inicio.
+- El script `deploy-season-modules.js` despliega una instancia de `SeasonEventEngine` por temporada, con el mismo propietario administrativo que los demás módulos.
+- **Límite actual importante:** el motor ya puede programar y consultar el multiplicador, pero `ProductionEngine` todavía no aplica ese multiplicador al cálculo de producción. X2 no debe anunciarse ni activarse como funcional hasta implementar y probar el cálculo exacto por intervalos, incluyendo reclamos que atraviesen el comienzo/final del evento, fracciones de hora, cierre de temporada y liquidación de combate.
+- El motor queda extensible para futuros tipos de eventos. La duración variable de temporadas se gestiona en `SeasonManager` al crear cada temporada; no se modifica el final inmutable mediante un evento.
+
+### Pruebas añadidas
+- `SeasonEventEngine.test.js`: programación X2 y lectura dentro/fuera de ventana, rechazo de solapamientos, ventanas inválidas, multiplicadores fuera de rango, deshabilitación previa y control de propietario.
+- `SeasonManager.test.js`: token distinto por temporada, duración corta y larga, y rechazo de duraciones fuera del rango 1–90 días.
+- Estas pruebas se agregaron a la suite Hardhat. La CI del nuevo commit debe completarse antes de considerar aprobados los cambios.
+- No se desplegó ningún contrato en Sepolia/Mainnet ni se ejecutaron transacciones de usuario.
