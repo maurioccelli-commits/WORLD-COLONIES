@@ -18,3 +18,11 @@ test("overall status prioritizes failures and does not call missing modules heal
  assert.equal(health.summarize({a:{status:"SIN COMPROBAR"}}),health.STATUS.UNCHECKED);
  assert.equal(health.summarize({}),health.STATUS.UNCHECKED);
 });
+
+test("administrative health dashboard covers every player-facing and operational module",()=>{
+ const keys=health.MODULES.map(item=>item.key);
+ assert.equal(new Set(keys).size,keys.length,"module keys must be unique");
+ for(const key of ["rpc","wallet","tokens","players","adminAssets","season","parcels","avatars","production","refresh","globe","attacks","ranking","finalization","rewards","prizes"]) {
+  assert.ok(keys.includes(key),"missing health indicator for "+key);
+ }
+});
