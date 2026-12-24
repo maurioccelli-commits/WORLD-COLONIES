@@ -22,4 +22,9 @@ test("attack availability is derived from the player's avatar count, not a fixed
  const over=availability(8n,6n);
  assert.equal(over.remaining,0n);
  assert.equal(over.exhausted,true);
+ assert.match(source,/combatAttackAvailability\(used,avatarCount\)/);
+ assert.match(source,/attackAvailability\.remaining/);
+ assert.match(source,/attackAvailability\.exhausted/);
+ assert.doesNotMatch(source,/Number\(used\)\s*>=\s*5/);
+ assert.doesNotMatch(source,/5-Number\(used\)/);
 });
