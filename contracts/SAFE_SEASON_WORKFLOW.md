@@ -1,5 +1,7 @@
 # Preparación segura de temporadas futuras
 
+> **Alcance:** esta guía describe el modo futuro con propietario Safe. En la etapa actual, si `SeasonManager` pertenece a una billetera individual, `create-season.js` crea la temporada directamente y `deploy-season-modules.js` despliega y configura los módulos con esa misma billetera; no genera lotes Safe ni requiere tres firmantes. Para el modo Safe, se conserva el procedimiento de abajo.
+
 Este flujo está limitado a **World Chain Sepolia (chainId 4801)**. No despliega ni ejecuta nada en Mainnet.
 
 ## Separación de responsabilidades
