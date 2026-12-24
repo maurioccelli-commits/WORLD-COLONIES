@@ -1,3 +1,5 @@
+let combatActionInFlight=false;
+
 async function refreshCombat(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat,currentToken=token,currentAvatarNFT=avatarNFT,currentManager=manager;
  if(!currentCombat){
@@ -10,8 +12,8 @@ async function refreshCombat(signal){
  if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
  setText("attacksUsed",Number(used)+" / 5");setText("attacksLeft",String(Math.max(0,5-Number(used))));
  setText("attackPower",fmt(reserves.freeBalance,tokenDecimals));setText("attackReserved",fmt(reserves.activeAttack,tokenDecimals));setText("defenseReserved",fmt(reserves.defense,tokenDecimals));setText("defenseLands",String(ownedIds.length));
- const active=Number(phase)===2;setDisabled("assignAttackBtn",!active||avatarCount===0n||BigInt(reserves.activeAttack)>0n);setDisabled("setDefenseBtn",!active||ownedIds.length===0);
- if($("attackBtn"))$("attackBtn").disabled=Number(used)>=5||!active||BigInt(reserves.activeAttack)===0n;
+ const active=Number(phase)===2;setDisabled("assignAttackBtn",combatActionInFlight||!active||avatarCount===0n||BigInt(reserves.activeAttack)>0n);setDisabled("setDefenseBtn",combatActionInFlight||!active||ownedIds.length===0);
+ if($("attackBtn"))$("attackBtn").disabled=combatActionInFlight||Number(used)>=5||!active||BigInt(reserves.activeAttack)===0n;
 }
 
 async function pollAttackEvents(signal){
@@ -60,8 +62,12 @@ function renderAttackFeed(){
 }
 
 async function assignAttackReserve(){
+ if(combatActionInFlight)return;
+ if(refreshAllInFlight)refreshAllPending=true;
+ combatActionInFlight=true;setDisabled("assignAttackBtn",true);setDisabled("setDefenseBtn",true);
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat;
  const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ let confirmed=false;
  try{
   if(!currentCombat)throw Error("El combate no está habilitado.");
   const raw=String($("attackReserveAmount")?.value||"").trim();
@@ -71,16 +77,21 @@ async function assignAttackReserve(){
   log("Reserva de ataque enviada · "+tx.hash);
   const receipt=await tx.wait();
   if(Number(receipt.status)!==1)throw Object.assign(new Error("La reserva de ataque fue revertida"),{receipt});
-  if(!isCurrent())return;
-  log("Tokens bloqueados para ataque durante 6 horas.");
-  $("attackReserveAmount").value="";
-  await refreshAll();
+  confirmed=true;
+  if(isCurrent()){log("Tokens bloqueados para ataque durante 6 horas.");$("attackReserveAmount").value="";}
  }catch(e){if(isCurrent())log("Reserva de ataque: "+(e.shortMessage||e.message||String(e)));}
+ finally{combatActionInFlight=false;}
+ const refreshNeeded=confirmed||refreshAllPending;refreshAllPending=false;
+ if(refreshNeeded&&wallet&&manager)await refreshAll().catch(e=>log("No se pudo actualizar tras reservar ataque: "+(e.message||String(e))));
 }
 
 async function setDefenseReserve(){
+ if(combatActionInFlight)return;
+ if(refreshAllInFlight)refreshAllPending=true;
+ combatActionInFlight=true;setDisabled("assignAttackBtn",true);setDisabled("setDefenseBtn",true);
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat;
  const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ let confirmed=false;
  try{
   if(!currentCombat)throw Error("El combate no está habilitado.");
   const raw=String($("defenseReserveAmount")?.value||"").trim();
@@ -90,23 +101,28 @@ async function setDefenseReserve(){
   log("Actualización de defensa enviada · "+tx.hash);
   const receipt=await tx.wait();
   if(Number(receipt.status)!==1)throw Object.assign(new Error("La actualización de defensa fue revertida"),{receipt});
-  if(!isCurrent())return;
-  log("Reserva general de defensa actualizada.");
-  $("defenseReserveAmount").value="";
-  await refreshAll();
+  confirmed=true;
+  if(isCurrent()){log("Reserva general de defensa actualizada.");$("defenseReserveAmount").value="";}
  }catch(e){if(isCurrent())log("Reserva de defensa: "+(e.shortMessage||e.message||String(e)));}
+ finally{combatActionInFlight=false;}
+ const refreshNeeded=confirmed||refreshAllPending;refreshAllPending=false;
+ if(refreshNeeded&&wallet&&manager)await refreshAll().catch(e=>log("No se pudo actualizar tras cambiar defensa: "+(e.message||String(e))));
 }
 
 async function attackLand(){
+ if(combatActionInFlight)return;
+ if(refreshAllInFlight)refreshAllPending=true;
+ combatActionInFlight=true;setDisabled("attackBtn",true);setDisabled("targetAttackBtn",true);
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat;
  const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ let confirmed=false;
  try{
   if(!currentCombat)throw Error("El combate no está habilitado.");
   const targetInput=$("targetLand");
   if(!targetInput)throw Error("Seleccioná una parcela desde el globo para iniciar el ataque.");
   const id=Number(targetInput.value);
   if(!Number.isInteger(id)||id<=0)throw Error("Ingresá un ID de parcela válido.");
-  setDisabled("targetAttackBtn",true);$("targetAttackBtn").style.display="none";
+  $("targetAttackBtn").style.display="none";
   notice("targetNotice","Ataque enviado. Esperando confirmación de la red…","warn");
   const tx=await currentCombat.attack(id);
   const receipt=await tx.wait();
@@ -116,18 +132,22 @@ async function attackLand(){
    try{const parsed=currentCombat.interface.parseLog(entry);if(parsed&&parsed.name==="AttackResolved"){resolved=parsed.args;break}}catch{}
   }
   if(!resolved)throw Error("La transacción se confirmó, pero no se encontró el resultado del ataque en el evento on-chain.");
-  if(!isCurrent())return;
+  confirmed=true;
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   const stolen=BigInt(resolved.stolenAmount);
   if(stolen>0n)notice("targetNotice","¡Ataque exitoso! Robaste "+fmtExact(stolen,tokenDecimals)+" "+tokenSymbol+".","good");
   else notice("targetNotice","Ataque ejecutado: falló. No se robó producción.","warn");
   log(stolen>0n?"Ataque exitoso · "+fmtExact(stolen,tokenDecimals)+" "+tokenSymbol+" robados.":"Ataque fallido · sin botín.");
-  await refreshAll();
-  if(isCurrent())await refreshLiveViews();
  }catch(e){
   if(isCurrent()){
    const message=e.shortMessage||e.reason||e.message||"Ataque rechazado.";
-   notice("targetNotice","No se pudo ejecutar el ataque: "+message,"warn");
-   log(message);
+   notice("targetNotice","No se pudo ejecutar el ataque: "+message,"warn");log(message);
   }
+ }finally{combatActionInFlight=false;}
+ const refreshNeeded=confirmed||refreshAllPending;refreshAllPending=false;
+ if(refreshNeeded&&wallet&&manager){
+  await refreshAll().catch(e=>log("No se pudo actualizar tras el ataque: "+(e.message||String(e))));
+  if(isCurrent())await refreshLiveViews().catch(()=>{});
  }
 }
+
