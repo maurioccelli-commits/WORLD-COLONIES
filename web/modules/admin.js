@@ -10,6 +10,8 @@ const ADMIN_HEALTH_MODULES=[
 ];
 const adminHealthRecords={};
 let adminHealthRunning=false;
+let adminOwnerAddress=null;
+let manualPrizeCandidate=null;
 function adminHealthContract(address,abi){return new ethers.Contract(address,abi,readProvider||provider)}
 function healthStatusClass(status){return status==="OK"?"ok":status==="FALLO"?"fail":status==="DEGRADADO"?"warn":""}
 function renderAdminHealth(){
@@ -47,6 +49,7 @@ async function initializeAdminPanel(){
  try{
   const access=new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)"],provider);
   const owner=await access.owner();
+  adminOwnerAddress=owner;
   let accessMode="propietario directo";
   let authorized=owner.toLowerCase()===wallet.toLowerCase();
   if(!authorized){
@@ -60,7 +63,7 @@ async function initializeAdminPanel(){
   }
   if(!authorized)return false;
   $("adminTab")?.classList.remove("hidden");
-  setText("adminAccessStatus","Acceso de solo lectura verificado: "+accessMode+".");
+  setText("adminAccessStatus","Acceso verificado: "+accessMode+". Para firmar operaciones, conectá la propia Safe.");
   renderAdminHealth();
   runAllHealthChecks().catch(e=>log("Diagnóstico administrativo: "+(e.message||String(e))));
   return true;
@@ -150,4 +153,50 @@ async function runAllHealthChecks(){
   renderAdminHealth();
  }
  adminHealthRunning=false;setDisabled("runAllHealthBtn",false);renderAdminHealth();
+}
+
+async function inspectManualPrize(){
+ try{
+  if(!vault)throw Error("PrizeVault no está configurado.");
+  const field=$("manualPrizeWallet"),recipient=(field?.value||"").trim();
+  if(!ethers.isAddress(recipient))throw Error("Ingresá una billetera válida.");
+  const [finalized,amount,claimed]=await Promise.all([
+   vault.seasonFinalized(seasonId),vault.prizeAmount(seasonId,recipient),vault.prizeClaimed(seasonId,recipient)
+  ]);
+  manualPrizeCandidate=null;
+  setDisabled("manualPrizePayBtn",true);
+  if(!finalized)throw Error("El reparto de esta temporada todavía no terminó on-chain.");
+  if(claimed)throw Error("Este premio ya fue entregado. No se puede pagar por segunda vez.");
+  if(BigInt(amount)===0n)throw Error("Esta billetera no tiene un premio asignado en el ranking final.");
+  manualPrizeCandidate={recipient:ethers.getAddress(recipient),amount:BigInt(amount)};
+  const canExecute=adminOwnerAddress&&wallet&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase();
+  setText("manualPrizeStatus","Premio verificado: "+fmt(amount,18)+" WLD. "+(canExecute?"La Safe está conectada y puede proponer/confirmar la operación.":"Solo lectura: conectá la propia Safe para ejecutar el pago."));
+  setDisabled("manualPrizePayBtn",!canExecute);
+ }catch(e){
+  manualPrizeCandidate=null;setDisabled("manualPrizePayBtn",true);
+  setText("manualPrizeStatus",e.shortMessage||e.message||String(e));
+ }
+}
+async function manualPayPrize(){
+ try{
+  if(!manualPrizeCandidate)throw Error("Primero verificá una billetera beneficiaria.");
+  const owner=await (new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)"],provider)).owner();
+  if(!wallet||wallet.toLowerCase()!==owner.toLowerCase())throw Error("Para ejecutar el pago debés conectar la propia Safe, no una cuenta firmante individual.");
+  const recipient=manualPrizeCandidate.recipient;
+  const [finalized,amount,claimed]=await Promise.all([
+   vault.seasonFinalized(seasonId),vault.prizeAmount(seasonId,recipient),vault.prizeClaimed(seasonId,recipient)
+  ]);
+  if(!finalized||claimed||BigInt(amount)===0n||BigInt(amount)!==manualPrizeCandidate.amount)throw Error("El premio cambió o ya fue reclamado. Volvé a verificar antes de continuar.");
+  if(!window.confirm("Confirmá la entrega manual de "+fmt(amount,18)+" WLD a "+recipient+". El contrato solo permite pagar el importe ya asignado y bloquea duplicados."))return;
+  setDisabled("manualPrizePayBtn",true);
+  const tx=await vault.claimPrizeFor(seasonId,recipient);
+  await tx.wait();
+  log("Entrega manual de premio confirmada on-chain a "+recipient+".");
+  manualPrizeCandidate=null;
+  setText("manualPrizeStatus","Pago confirmado. El contrato registró la entrega y bloqueó un segundo cobro.");
+  await refreshAll();
+ }catch(e){
+  setText("manualPrizeStatus",e.shortMessage||e.message||String(e));
+  setDisabled("manualPrizePayBtn",true);
+ }
 }
