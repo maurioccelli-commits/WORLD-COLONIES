@@ -28,7 +28,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    const start = now + 100;
+    const start = Math.ceil((now + 100) / (6 * 60 * 60)) * (6 * 60 * 60) + 100;
     await manager.createSeason("Season 1", "S1", start);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
@@ -224,6 +224,18 @@ describe("CombatEngine deterministic avatar combat", function () {
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
     await expect(combat.connect(attacker).attack(1))
       .to.be.revertedWithCustomError(combat, "InvalidTarget");
+  });
+
+  it("releases defense reserve six hours after assignment", async function () {
+    const { attacker, production, combat, token, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
+    await combat.connect(attacker).setDefenseReserve(ethers.parseUnits("10", 18));
+    expect(await token.activeDefenseReserveOf(attacker.address)).to.equal(ethers.parseUnits("10", 18));
+    expect(await token.freeBalanceOf(attacker.address)).to.equal(0);
+    await moveTo(start + 3600 + 6 * 60 * 60 + 1);
+    expect(await token.activeDefenseReserveOf(attacker.address)).to.equal(0);
+    expect(await token.freeBalanceOf(attacker.address)).to.equal(ethers.parseUnits("10", 18));
   });
 
   it("uses the current six-hour UTC-aligned window", async function () {
