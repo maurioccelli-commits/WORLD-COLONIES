@@ -265,6 +265,7 @@ async function configureSeasonProgression(){
  try{
   assertSafeAssetExecution();
   if(!progression)throw Error("LandProgression no está configurado para la temporada seleccionada.");
+  if(!adminAssetController)throw Error("AdminAssetController no está configurado.");
   const address=( $("adminProgressionAddress")?.value||"").trim();
   if(!ethers.isAddress(address))throw Error("Ingresá la dirección válida del contrato LandProgression.");
   const candidate=new ethers.Contract(address,["function owner() view returns(address)","function seasonId() view returns(uint256)"],readProvider||provider);
@@ -284,7 +285,7 @@ async function previewLandGrant(){
   const level=Number($("grantLandLevel")?.value);
   const specialization=Number($("grantLandType")?.value);
   if(landId<1n||!Number.isInteger(level)||level<1||level>5||![0,1,2].includes(specialization))throw Error("Revisá el número de parcela, tipo y nivel (1 a 5).");
-  if(!land||!progression)throw Error("NFT de parcelas o progresión de temporada no configurados.");
+  if(!land||!progression||!adminAssetController)throw Error("NFT de parcelas, controlador administrativo o progresión no configurados.");
   const nftRead=new ethers.Contract(addr("landNFT"),["function exists(uint256) view returns(bool)","function MAX_LANDS() view returns(uint256)"],readProvider||provider);
   const [exists,max,controllerOwner,controllerProgression]=await Promise.all([
    nftRead.exists(landId),nftRead.MAX_LANDS(),adminAssetController.owner(),adminAssetController.progressionForSeason(seasonId)
@@ -318,6 +319,7 @@ async function executeLandGrant(){
 async function previewAvatarGrant(){
  try{
   avatarGrantCandidate=null;setDisabled("grantAvatarsBtn",true);
+  if(!adminAssetController||!avatarNFT)throw Error("NFT de avatares o controlador administrativo no configurados.");
   const recipient=await registeredRecipient($("grantAvatarWallet")?.value);
   const quantity=Number($("grantAvatarQuantity")?.value);
   if(!Number.isInteger(quantity)||quantity<1||quantity>100)throw Error("La cantidad de avatares debe ser de 1 a 100 por operación.");
