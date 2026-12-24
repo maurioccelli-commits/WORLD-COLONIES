@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
+import "@openzeppelin/contracts/access/Ownable.sol";
+
 interface IProgressionLand {
     function ownerOf(uint256 tokenId) external view returns (address);
     function landCountOf(address account) external view returns (uint256);
