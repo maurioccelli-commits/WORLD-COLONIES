@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("CombatEngine deterministic avatar combat", function () {
-  async function fixture() {
+  async function fixture(startInPhaseTwo = true) {
     const [owner, attacker, defender, outsider] = await ethers.getSigners();
 
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
@@ -54,18 +54,22 @@ describe("CombatEngine deterministic avatar combat", function () {
     );
     await manager.setSeasonModule(1, await combat.getAddress(), false, true);
 
-    // Start combat fixtures at the beginning of phase 2. Mint parcels only now,
-    // so test production offsets remain small and deterministic.
-    const phaseTwoStart = start + 2 * 24 * 60 * 60;
-    await moveTo(phaseTwoStart);
-    for (let landId = 1; landId <= 14; landId++) {
-      await landMinter.mint(
-        landId === 1 || landId % 2 === 1 ? attacker.address : defender.address,
-        landId
-      );
+    // Normal combat fixtures start in phase 2 so production offsets remain small.
+    // A dedicated fixture option keeps parcels pre-minted to test the phase-1 gate.
+    let gameplayStart;
+    if (startInPhaseTwo) {
+      const phaseTwoStart = start + 2 * 24 * 60 * 60;
+      await moveTo(phaseTwoStart);
+      for (let landId = 1; landId <= 14; landId++) {
+        await landMinter.mint(
+          landId === 1 || landId % 2 === 1 ? attacker.address : defender.address,
+          landId
+        );
+      }
+      gameplayStart = (await ethers.provider.getBlock("latest")).timestamp;
+    } else {
+      gameplayStart = start;
     }
-    const latest = await ethers.provider.getBlock("latest");
-    const gameplayStart = latest.timestamp;
 
     return {
       owner, attacker, defender, outsider, land, avatarNFT, avatarMinter,
@@ -77,6 +81,18 @@ describe("CombatEngine deterministic avatar combat", function () {
     await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
     await ethers.provider.send("evm_mine", []);
   }
+
+
+  it("rejects attacks during the production-only first phase", async function () {
+    const { attacker, combat, start } = await fixture(false);
+    await moveTo(start + 3600);
+    expect(await combat.seasonManager().then(async address => {
+      const manager = await ethers.getContractAt("SeasonManager", address);
+      return manager.currentSeasonPhase(1);
+    })).to.equal(1);
+    await expect(combat.connect(attacker).attack(2))
+      .to.be.revertedWithCustomError(combat, "AttacksNotEnabled");
+  });
 
   it("uses avatar count for attack force and parcel count for defense force", async function () {
     const { attacker, defender, avatarMinter, token, production, combat, start, rate } = await fixture();
