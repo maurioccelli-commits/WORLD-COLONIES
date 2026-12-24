@@ -17,6 +17,8 @@ interface IGrantProgression {
     function adminSetParcel(uint256 landId, uint8 level, Specialization specialization) external;
     function owner() external view returns (address);
     function seasonId() external view returns (uint256);
+    function owner() external view returns (address);
+    function seasonId() external view returns (uint256);
 }
 
 /// @notice Multisig-owned, atomic administrative grants for registered players.
@@ -33,9 +35,12 @@ contract AdminAssetController is Ownable {
     error InvalidSpecialization();
     error ProgressionAlreadyConfigured();
     error InvalidProgression();
+    error ProgressionAlreadyConfigured();
+    error InvalidProgression();
 
     event LandGranted(address indexed administrator, address indexed recipient, uint256 indexed landId, uint8 level, uint8 specialization);
     event AvatarsGranted(address indexed administrator, address indexed recipient, uint256 quantity, uint256 firstTokenId);
+    event SeasonProgressionConfigured(uint256 indexed seasonId, address indexed progression);
     event SeasonProgressionConfigured(uint256 indexed seasonId, address indexed progression);
 
     constructor(address initialOwner, address registry_, address landNFT_, address avatarNFT_, uint256 initialSeasonId, address initialProgression)
