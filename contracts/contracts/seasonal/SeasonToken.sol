@@ -15,6 +15,10 @@ interface ISeasonClock {
         returns (address token, uint64 startTime, uint64 endTime);
 }
 
+interface IRankingFinality {
+    function finalized() external view returns (bool);
+}
+
 /// @notice Tradable season ERC-20 with a separate, non-transferable eligibility ledger.
 /// @dev Ordinary outgoing transfers consume the sender's eligible balance first.
 contract SeasonToken is ERC20 {
@@ -30,6 +34,7 @@ contract SeasonToken is ERC20 {
     mapping(address => uint256) public attackReserveOf;
     mapping(address => uint64) public attackReserveUntil;
     mapping(address => uint256) public defenseReserveOf;
+    bool public productionFinalized;
 
     struct Checkpoint {
         uint64 timestamp;
@@ -53,6 +58,8 @@ contract SeasonToken is ERC20 {
     error InsufficientFreeBalance();
     error AttackReserveStillActive();
     error InvalidAttackExpiry();
+    error ProductionAlreadyFinalized();
+    error SeasonClosing();
 
     event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
     event EligibleMint(address indexed account, uint256 amount);
@@ -106,9 +113,17 @@ contract SeasonToken is ERC20 {
     /// @dev Only the authorized production module can call this. The module must cap accrual at endTime.
     function mintEligibleForProduction(address account, uint256 amount) external {
         if (!minters[msg.sender]) revert OnlyMinter();
+        if (productionFinalized) revert ProductionAlreadyFinalized();
         (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
         if (block.timestamp < startTime) revert SeasonNotStarted();
         _mintEligible(account, amount);
+    }
+
+    /// @notice Permanently closes production minting after every parcel has been settled.
+    function markProductionFinalized() external {
+        if (!minters[msg.sender]) revert OnlyMinter();
+        if (productionFinalized) revert ProductionAlreadyFinalized();
+        productionFinalized = true;
     }
 
     function _mintEligible(address account, uint256 amount) internal {
@@ -259,6 +274,9 @@ contract SeasonToken is ERC20 {
 
     function _update(address from, address to, uint256 value) internal override {
         bool ordinaryTransfer = from != address(0) && to != address(0) && from != to && !_movingEligible;
+        if (ordinaryTransfer && block.timestamp >= _seasonEnd() && !IRankingFinality(rankingEngine).finalized()) {
+            revert SeasonClosing();
+        }
         if (ordinaryTransfer && value > freeBalanceOf(from)) {
             revert LockedTokens();
         }
@@ -271,6 +289,10 @@ contract SeasonToken is ERC20 {
                 emit EligibilityConsumed(from, consumed, eligibleBalanceOf[from]);
             }
         }
+    }
+
+    function _seasonEnd() internal view returns (uint64 endTime) {
+        (,, endTime) = ISeasonClock(seasonManager).seasons(seasonId);
     }
 
     function _increaseEligible(address account, uint256 amount) internal {
