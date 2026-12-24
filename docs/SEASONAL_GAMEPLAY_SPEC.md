@@ -1,14 +1,15 @@
 # Especificación de juego por temporadas — WORLD COLONIES
 
 > **ACLARACIÓN VIGENTE DE COMBATE Y COSTOS DE MEJORA — 24-12-2026**
-> - **Recargo de parcelas especializadas:** al subir de nivel una parcela minera o defensiva, se suma un recargo del 25% sobre el costo base de esa mejora. Se calcula de manera independiente para cada subida, no se acumula ni se capitaliza con los recargos anteriores. Con costos base de 100 / 200 / 400 / 800 / 1.600, los recargos son 25 / 50 / 100 / 200 / 400 y los costos totales de cada mejora son 125 / 250 / 500 / 1.000 / 2.000. Aplica por igual a las especializaciones minera y defensiva. Es un costo de progresión separado de la fuerza defensiva y de los tokens requeridos para alcanzar el 100% de protección.
+> - **Costos de mejora de parcela:** las subidas 1→2, 2→3, 3→4 y 4→5 cuestan 10, 20, 40 y 80 CLY respectivamente. Si la parcela tiene especialización minera o defensiva, se agrega un 25% al costo base de esa subida: 12,5; 25; 50 y 100 CLY respectivamente. El recargo se calcula sobre el costo base de cada mejora, no se acumula ni se capitaliza, y no modifica los tokens necesarios para la protección.
+> - **Costo de protección:** depende únicamente del nivel de la parcela, no de que sea común, minera o defensiva. Los tokens necesarios para alcanzar el 100% son: nivel 1 = 100; nivel 2 = 200; nivel 3 = 400; nivel 4 = 800; nivel 5 = 1.600. La especialización defensiva puede habilitar un máximo de 110%; la minera no. El 25% de recargo no se aplica a los costos de protección.
 
 >
 > Esta aclaración prevalece sobre las menciones históricas contradictorias más abajo, incluidas las que indiquen cinco ataques por jugador, división ofensiva entre cinco o distribución defensiva entre todas las parcelas sin distinguir nivel.
 > - Fuerza ofensiva individual: `F_A = T_A / N_A`, donde `T_A` es la reserva ofensiva activa y `N_A` la cantidad de avatares de combate. Cada token equivale a 1 punto porcentual antes de distribuir. No existe divisor fijo de cinco.
 > - Para parcelas de **nivel 1 solamente**, fuerza defensiva individual: `F_D = T_D / N_{P1}`, donde `T_D` es la reserva defensiva activa y `N_{P1}` la cantidad de parcelas de nivel 1 del jugador. Cada token equivale a 1 punto porcentual y el máximo de cada parcela de nivel 1 es 100%.
 > - Ejemplos defensivos de nivel 1: 1 parcela/100 tokens = 100%; 2 parcelas/200 tokens = 100% cada una; 4 parcelas/100 tokens = 25% cada una.
-> - No extrapolar la fórmula defensiva de nivel 1 a parcelas de niveles 2–5. La tabla registrada de protección al 100% por nivel es: común 100/200/300/400/500; minera o defensiva 100/200/400/800/1.600. La especialización defensiva puede habilitar máximo 110%; la minera no.
+> - No extrapolar la fórmula de distribución defensiva de nivel 1 a parcelas de niveles 2–5. El requisito de tokens para alcanzar 100% de protección depende del nivel, y es igual para parcelas comunes, mineras y defensivas: niveles 1–5 = 100/200/400/800/1.600. La especialización defensiva puede habilitar máximo 110%; la minera no.
 > - La cantidad de ataques disponibles por ronda corresponde a los avatares habilitados. Las rondas fijas son 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3); no es un cooldown móvil.
 > - Las reservas ofensiva y defensiva son explícitas, bloqueadas mientras están asignadas y mutuamente excluyentes. Un token no puede contarse en ambas reservas ni en el saldo libre.
 >
