@@ -260,6 +260,29 @@ describe("CombatEngine deterministic avatar combat", function () {
       .to.equal(ethers.parseUnits("1760", 18));
   });
 
+  it("uses the linear protection thresholds for parcels without specialization", async function () {
+    const { defender, token, production, progression, start } = await fixture();
+    await moveTo(start + 4 * 60 * 60);
+    await production.connect(defender).claimProduction([2, 4, 6, 8, 10, 12, 14]);
+
+    const levels = [
+      { level: 2, required: 200, cost: "10" },
+      { level: 3, required: 300, cost: "20" },
+      { level: 4, required: 400, cost: "40" },
+      { level: 5, required: 500, cost: "80" }
+    ];
+    for (const entry of levels) {
+      const before = await token.balanceOf(defender.address);
+      await progression.connect(defender).upgradeLand(2, 0);
+      const after = await token.balanceOf(defender.address);
+      expect(before - after).to.equal(ethers.parseUnits(entry.cost, 18));
+      expect(await progression.defenseTokensFor100PercentOf(2))
+        .to.equal(ethers.parseUnits(String(entry.required), 18));
+    }
+    expect(await progression.maximumDefenseReservePerParcelOf(defender.address))
+      .to.equal(ethers.parseUnits("500", 18));
+  });
+
   it("releases defense reserve six hours after assignment", async function () {
     const { attacker, production, combat, token, start } = await fixture();
     await moveTo(start + 3600);
