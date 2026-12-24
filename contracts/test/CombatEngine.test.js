@@ -303,4 +303,17 @@ describe("CombatEngine deterministic avatar combat", function () {
         ethers.parseUnits("60", 18), ethers.parseUnits("100", 18), 0);
   });
 
+  it("ignores unassigned wallet balances for both attack and defense force", async function () {
+    const { attacker, defender, production, combat, start, rate } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
+    await production.connect(defender).claimProduction([4, 6, 8, 10, 12, 14]);
+    await expect(combat.connect(attacker).attack(2))
+      .to.be.revertedWithCustomError(combat, "AttackerNeedsAttackReserve");
+    await combat.connect(attacker).assignAttack(rate);
+    await expect(combat.connect(attacker).attack(2))
+      .to.emit(combat, "AttackResolved")
+      .withArgs(1, attacker.address, defender.address, 2, rate, rate, 0, rate / 2n);
+  });
+
 });
