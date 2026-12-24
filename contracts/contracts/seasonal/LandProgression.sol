@@ -52,7 +52,7 @@ contract LandProgression is Ownable {
     error SpecializationLocked();
 
     event AdminControllerConfigured(address indexed controller);
-    event AdminParcelAssigned(address indexed administrator, address indexed owner, uint256 indexed landId, uint8 level, Specialization specialization);
+    event AdminParcelAssigned(address indexed controller, address indexed owner, uint256 indexed landId, uint8 level, Specialization specialization);
 
     event LandUpgraded(
         address indexed owner,
@@ -103,7 +103,7 @@ contract LandProgression is Ownable {
         }
         _levelOf[landId] = level;
         specializationOf[landId] = specialization;
-        emit AdminParcelAssigned(tx.origin, parcelOwner, landId, level, specialization);
+        emit AdminParcelAssigned(msg.sender, parcelOwner, landId, level, specialization);
     }
 
     /// @notice Upgrades one parcel. The player chooses specialization only on level 1 -> 2.
