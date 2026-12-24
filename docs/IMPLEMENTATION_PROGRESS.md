@@ -218,3 +218,14 @@
 - Se agregó `contracts/scripts/finalize-season.js` y `npm run finalize:season`, limitado a Sepolia y protegido por `CONFIRM_SEASON_FINALIZATION=YES`. Falta desplegar/configurar un keeper/cron monitorizado; el contrato no puede generar la transacción que lo despierta.
 - Se agregó `.github/workflows/season-finalizer.yml`: consulta cada cinco minutos en `main`, evita ejecuciones simultáneas y solo envía transacciones si el secreto `CONFIRM_SEASON_FINALIZATION` vale `YES`. Requiere además configurar la clave operadora, RPC y variables de temporada. Aún no está activo porque el PR sigue Draft y no está fusionado en `main`; no se configuraron secretos ni variables desde aquí.
 - CI del commit de código `df724496` aprobó todos los pasos, incluidos tests Hardhat, compilación, validaciones de frontend/scripts/Safe/Devnet y ranking-stress. La última actualización incluye el workflow keeper y su CI completa está aprobada: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51678550927. Sin despliegues ni transacciones ejecutadas.
+
+
+## Endurecimiento de permisos de emisión — 24-12-2026
+
+- Revisión interna detectó que `SeasonToken` aceptaba a cualquier módulo marcado como minter para acuñar tokens, liquidar producción final y marcarla como terminada. La configuración prevista solo autorizaba a `ProductionEngine`, pero el contrato no imponía esa exclusividad.
+- Se corrigió `SeasonToken`: existe un único `productionEngine`; al autorizar un segundo minter distinto, la configuración revierte con `ProductionEngineAlreadyConfigured`. Las funciones `mintEligible`, `mintEligibleForProduction` y `markProductionFinalized` exigen que el llamador sea ese motor único y siga autorizado.
+- Se agregó una prueba de regresión que intenta autorizar un segundo minter y ejecutar las tres operaciones desde una cuenta no autorizada. Debe comprobar también que el motor legítimo siga siendo el único y que el suministro no cambie.
+- La configuración del motor sigue siendo administrada por `SeasonManager` y solo puede modificarse antes del inicio de la temporada, como ya exige el contrato.
+- CI disparada para el commit `6710875bdf49ff63c07624e70df7ff0fcbc2aff1`: ejecución [Contracts CI #981](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51680664579), actualmente en curso al redactar esta nota. No se declara la corrección validada hasta que termine.
+- Revisión adicional de código en curso: permisos de combate, progresión, ranking, premios, NFTs, ventas, scripts y flujos administrativos. Esta revisión no es una auditoría independiente ni una garantía de ausencia de vulnerabilidades.
+- No se desplegó, no se fusionó y no se ejecutaron transacciones en ninguna red.
