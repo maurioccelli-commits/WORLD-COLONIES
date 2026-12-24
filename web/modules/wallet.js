@@ -57,6 +57,8 @@ async function connectWallet(){
   land=new ethers.Contract(addr("landNFT"),LAND_ABI,signer);
   sale=new ethers.Contract(addr("landSale"),SALE_ABI,signer);
   avatarNFT=configured("combatAvatarNFT")?new ethers.Contract(addr("combatAvatarNFT"),AVATAR_NFT_ABI,signer):null;
+  playerRegistry=configured("playerRegistry")?new ethers.Contract(addr("playerRegistry"),PLAYER_REGISTRY_ABI,signer):null;
+  adminAssetController=configured("adminAssetController")?new ethers.Contract(addr("adminAssetController"),ADMIN_ASSET_CONTROLLER_ABI,signer):null;
   avatarSale=configured("combatAvatarSale")?new ethers.Contract(addr("combatAvatarSale"),AVATAR_SALE_ABI,signer):null;
   vault=configured("prizeVault")?new ethers.Contract(addr("prizeVault"),VAULT_ABI,signer):null;
   await loadSeasonOptions();
@@ -76,6 +78,7 @@ async function connectWallet(){
   else notice("combatNotice","Combate determinista conectado. Cada resultado aparece tras confirmarse on-chain.","good");
   log("Conectada "+wallet+" · temporada "+seasonId);
   await refreshAll();
+  await refreshPlayerRegistration().catch(e=>log("Registro de jugador: "+(e.message||String(e))));
   clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshAll().catch(()=>{});},45000);
   clearInterval(liveRefreshTimer);liveRefreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshLiveViews().catch(()=>{});},15000);
   await initializeAdminPanel().catch(e=>log("Panel administrativo: "+(e.message||String(e))));
@@ -105,7 +108,7 @@ if(window.ethereum&&typeof window.ethereum.on==="function"){
   if(!Array.isArray(accounts)||accounts.length===0){
    walletSessionEpoch+=1;
    refreshCoordinator.invalidate();clearTimeout(walletReconnectTimer);
-   wallet=null;signer=null;manager=null;land=null;sale=null;token=null;production=null;combat=null;ranking=null;wld=null;
+   wallet=null;signer=null;manager=null;land=null;sale=null;avatarNFT=null;avatarSale=null;playerRegistry=null;adminAssetController=null;token=null;production=null;combat=null;ranking=null;wld=null;
    hideAdminPanel();
    clearInterval(refreshTimer);clearInterval(liveRefreshTimer);
    setText("walletState","Billetera desconectada");setText("refreshStatus","Esperando billetera");$("connectBtn").textContent="Conectar billetera";
