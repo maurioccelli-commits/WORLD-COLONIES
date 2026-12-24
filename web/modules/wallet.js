@@ -78,8 +78,8 @@ async function connectWallet(){
   await refreshAll();
   clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshAll().catch(()=>{});},45000);
   clearInterval(liveRefreshTimer);liveRefreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshLiveViews().catch(()=>{});},15000);
+  await initializeAdminPanel().catch(e=>log("Panel administrativo: "+(e.message||String(e))));
   await initPublicLive(seasonId);
-  await initializeAdminPanel();
  }catch(e){
   const details={stage:connectStage,message:e?.message||String(e),shortMessage:e?.shortMessage,code:e?.code,info:e?.info?.error?.message,providerError:e?.error?.message,data:e?.data};
   const msg=e?.shortMessage||e?.info?.error?.message||e?.error?.message||e?.message||String(e);
