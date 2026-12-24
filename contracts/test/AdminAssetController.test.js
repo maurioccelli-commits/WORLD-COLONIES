@@ -23,7 +23,7 @@ describe("Registered player administration and atomic asset grants", function ()
     const Controller = await ethers.getContractFactory("AdminAssetController");
     const controller = await Controller.deploy(
       owner.address, await registry.getAddress(), await land.getAddress(),
-      await avatar.getAddress(), await progression.getAddress()
+      await avatar.getAddress(), 1, await progression.getAddress()
     );
     await land.setPlayerRegistry(await registry.getAddress());
     await avatar.setPlayerRegistry(await registry.getAddress());
@@ -44,7 +44,7 @@ describe("Registered player administration and atomic asset grants", function ()
 
   it("atomically grants a common parcel with any valid level to a registered player", async function () {
     const { owner, player, land, progression, controller } = await fixture();
-    await expect(controller.connect(owner).grantLand(player.address, 18000, 5, 0))
+    await expect(controller.connect(owner).grantLand(1, player.address, 18000, 5, 0))
       .to.emit(controller, "LandGranted")
       .withArgs(owner.address, player.address, 18000, 5, 0);
     expect(await land.ownerOf(18000)).to.equal(player.address);
@@ -55,10 +55,10 @@ describe("Registered player administration and atomic asset grants", function ()
 
   it("supports mining and defensive specializations at levels 1 through 5", async function () {
     const { owner, player, progression, controller } = await fixture();
-    await controller.connect(owner).grantLand(player.address, 1, 1, 1);
-    await controller.connect(owner).grantLand(player.address, 2, 3, 1);
-    await controller.connect(owner).grantLand(player.address, 3, 4, 2);
-    await controller.connect(owner).grantLand(player.address, 4, 5, 2);
+    await controller.connect(owner).grantLand(1, player.address, 1, 1, 1);
+    await controller.connect(owner).grantLand(1, player.address, 2, 3, 1);
+    await controller.connect(owner).grantLand(1, player.address, 3, 4, 2);
+    await controller.connect(owner).grantLand(1, player.address, 4, 5, 2);
     expect(await progression.levelOf(1)).to.equal(1);
     expect(await progression.specializationOf(1)).to.equal(1);
     expect(await progression.levelOf(2)).to.equal(3);
@@ -72,16 +72,16 @@ describe("Registered player administration and atomic asset grants", function ()
 
   it("rejects unregistered recipients, invalid levels, invalid types and duplicate parcel IDs", async function () {
     const { owner, player, unregistered, controller } = await fixture();
-    await expect(controller.connect(owner).grantLand(unregistered.address, 1, 1, 0))
+    await expect(controller.connect(owner).grantLand(1, unregistered.address, 1, 1, 0))
       .to.be.revertedWithCustomError(controller, "PlayerNotRegistered");
-    await expect(controller.connect(owner).grantLand(player.address, 1, 0, 0))
+    await expect(controller.connect(owner).grantLand(1, player.address, 1, 0, 0))
       .to.be.revertedWithCustomError(controller, "InvalidLevel");
-    await expect(controller.connect(owner).grantLand(player.address, 1, 6, 0))
+    await expect(controller.connect(owner).grantLand(1, player.address, 1, 6, 0))
       .to.be.revertedWithCustomError(controller, "InvalidLevel");
-    await expect(controller.connect(owner).grantLand(player.address, 1, 1, 3))
+    await expect(controller.connect(owner).grantLand(1, player.address, 1, 1, 3))
       .to.be.revertedWithCustomError(controller, "InvalidSpecialization");
-    await controller.connect(owner).grantLand(player.address, 1, 1, 0);
-    await expect(controller.connect(owner).grantLand(player.address, 1, 2, 1))
+    await controller.connect(owner).grantLand(1, player.address, 1, 1, 0);
+    await expect(controller.connect(owner).grantLand(1, player.address, 1, 2, 1))
       .to.be.revertedWithCustomError(controller, "ParcelAlreadyMinted");
   });
 
@@ -114,7 +114,7 @@ describe("Registered player administration and atomic asset grants", function ()
     const season = await manager.seasons(1);
     const SeasonToken = await ethers.getContractAt("SeasonToken", season.token);
     await manager.setSeasonModule(1, await progression.getAddress(), false, true);
-    await controller.connect(owner).grantLand(player.address, 77, 1, 1);
+    await controller.connect(owner).grantLand(1, player.address, 77, 1, 1);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
     await ethers.provider.send("evm_mine", []);
