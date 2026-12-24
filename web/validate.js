@@ -4,23 +4,39 @@ const path = require("node:path");
 
 const htmlPath = path.join(__dirname, "index.html");
 const html = fs.readFileSync(htmlPath, "utf8");
-const scriptSources = [...html.matchAll(/<script\s+src=["']([^"']+)["']/gi)]
-  .map(match => match[1]);
-const localScripts = scriptSources
-  .filter(source => source.startsWith("./"))
-  .map(source => path.resolve(__dirname, source));
+const scriptSources = [...html.matchAll(/<script\s+src=["']([^"']+)["']/gi)].map(match => match[1]);
+const localScripts = scriptSources.filter(source => source.startsWith("./")).map(source => path.resolve(__dirname, source));
+const expectedOrder = [
+  "config.js",
+  "modules/refresh-coordinator.js",
+  "modules/core.js",
+  "modules/season-wallet.js",
+  "modules/parcels.js",
+  "modules/combat-ranking.js",
+  "modules/globe.js"
+];
+const actualOrder = localScripts.map(file => path.relative(__dirname, file).replace(/\\/g, "/"));
 
-if (localScripts.length === 0) {
-  throw new Error("No local application scripts found in web/index.html");
+if (html.match(/<script>([\s\S]*?)<\/script>/i)) {
+  throw new Error("Application code must stay in external modules, not return to one large inline script.");
+}
+if (JSON.stringify(actualOrder) !== JSON.stringify(expectedOrder)) {
+  throw new Error("Frontend modules are missing or loaded in the wrong order: " + actualOrder.join(", "));
 }
 
+const sources = [];
 for (const scriptPath of localScripts) {
   if (!fs.existsSync(scriptPath)) {
     throw new Error("Missing local application script: " + path.relative(__dirname, scriptPath));
   }
   const source = fs.readFileSync(scriptPath, "utf8");
   new vm.Script(source, { filename: path.relative(process.cwd(), scriptPath) });
+  sources.push(source);
 }
 
+// Parse the scripts together as well: this catches duplicate top-level const/let declarations
+// that would fail when classic browser scripts share the page's global lexical scope.
+new vm.Script(sources.join("\n;\n"), { filename: "web:combined-classic-scripts" });
+
 require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
-console.log("Validated " + localScripts.length + " local application scripts loaded by web/index.html.");
+console.log("Validated " + localScripts.length + " ordered frontend scripts and their shared global scope.");
