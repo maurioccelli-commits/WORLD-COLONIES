@@ -129,7 +129,7 @@ async function main() {
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
   if (productionRate <= 0n) throw new Error("TOKENS_PER_LAND_PER_HOUR debe ser mayor que cero.");
 
-  console.log("Preflight correcto. Se desplegarán tres contratos y se configurarán bajo el propietario actual.", {
+  console.log("Preflight correcto. Se desplegarán cuatro contratos y se configurarán bajo el propietario actual.", {
     chainId: 4801, seasonId: seasonId.toString(), adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner", operator: operator.address
   });
   const ranking = await deploy("RankingEngine", [managerAddress, seasonId, 30]);
@@ -138,6 +138,10 @@ async function main() {
   console.log("ProductionEngine desplegado:", await production.getAddress());
   const progression = await deploy("LandProgression", [landAddress, managerAddress, season.token, seasonId, adminOwnerAddress, controllerAddress]);
   console.log("LandProgression desplegado:", await progression.getAddress());
+  // One event scheduler per season. Production integration is deliberately gated
+  // until interval-weighted accrual is implemented and tested end-to-end.
+  const eventEngine = await deploy("SeasonEventEngine", [adminOwnerAddress, managerAddress]);
+  console.log("SeasonEventEngine desplegado:", await eventEngine.getAddress());
 
   const [rankingManager, rankingSeason, productionLand, productionSeason, progressionOwner, progressionController] = await Promise.all([
     ranking.seasonManager(), ranking.seasonId(), production.landNFT(), production.seasonId(), progression.owner(), progression.adminController()
@@ -154,6 +158,7 @@ async function main() {
   const rankingAddress = await ranking.getAddress();
   const productionAddress = await production.getAddress();
   const progressionAddress = await progression.getAddress();
+  const eventEngineAddress = await eventEngine.getAddress();
   const transactions = [
     createSafeTransaction(managerAddress, managerInterface, "setSeasonRankingEngine", [seasonId.toString(), rankingAddress]),
     createSafeTransaction(vaultAddress, vaultInterface, "setRankingEngine", [seasonId.toString(), rankingAddress]),
@@ -166,7 +171,7 @@ async function main() {
     const batch = createSafeBatch({
       chainId: 4801, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
       name: "WORLD COLONIES · Configurar temporada " + seasonId,
-      description: "Seis llamadas administrativas. Revisar direcciones, calendario y parámetros. Requiere el umbral configurado de la Safe.",
+      description: "Seis llamadas administrativas de los módulos existentes. El motor de eventos queda desplegado con la Safe como propietaria; su integración con producción está pendiente. Requiere el umbral configurado de la Safe.",
       transactions
     });
     writeBatch(batch, batchOutput);
@@ -184,13 +189,13 @@ async function main() {
     seasonStart: Number(season.startTime), seasonEnd: Number(season.endTime),
     adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner",
     deployedBy: operator.address,
-    contracts: { rankingEngine: rankingAddress, productionEngine: productionAddress, landProgression: progressionAddress },
+    contracts: { rankingEngine: rankingAddress, productionEngine: productionAddress, landProgression: progressionAddress, seasonEventEngine: eventEngineAddress },
     productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
     prizeScheduleBps: APPROVED_PRIZE_SCHEDULE_BPS,
     safeBatchTransactions: ownerIsSafe ? transactions.length : 0,
     broadcastAdministrativeTransactions: !ownerIsSafe
   }, null, 2));
-  if (ownerIsSafe) console.log("Los tres contratos ya están desplegados, pero todavía NO están conectados a la temporada. Importá el JSON en Safe Transaction Builder y ejecutalo con el umbral configurado.");
+  if (ownerIsSafe) console.log("Los módulos de temporada ya están desplegados, pero todavía NO están conectados a la temporada. Importá el JSON en Safe Transaction Builder y ejecutalo con el umbral configurado.");
   else console.log("Los módulos quedaron desplegados y configurados por el propietario individual.");
 }
 
