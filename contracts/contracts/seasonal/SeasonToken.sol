@@ -274,9 +274,11 @@ contract SeasonToken is ERC20 {
 
     function _update(address from, address to, uint256 value) internal override {
         bool ordinaryTransfer = from != address(0) && to != address(0) && from != to && !_movingEligible;
-        if (ordinaryTransfer && block.timestamp >= _seasonEnd() && !IRankingFinality(rankingEngine).finalized()) {
-            revert SeasonClosing();
-        }
+        if (
+            ordinaryTransfer &&
+            block.timestamp >= _seasonEnd() &&
+            (rankingEngine == address(0) || !IRankingFinality(rankingEngine).finalized())
+        ) revert SeasonClosing();
         if (ordinaryTransfer && value > freeBalanceOf(from)) {
             revert LockedTokens();
         }
