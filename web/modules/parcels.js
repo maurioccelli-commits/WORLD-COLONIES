@@ -218,9 +218,9 @@ async function buyLand(landId){
  let action="Compra",confirmed=false;
  try{
   const price=await currentSale.landPrice();
-  if(!isCurrent())return;
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   const allowance=await currentWld.allowance(requestedWallet,addr("landSale"));
-  if(!isCurrent())return;
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   if(allowance<price){
    action="Aprobación";
    log("Aprobando exactamente el precio de una parcela. Esto todavía no compra ni transfiere WLD…");
@@ -228,10 +228,10 @@ async function buyLand(landId){
    log("Aprobación enviada · "+approvalTx.hash);
    const approvalReceipt=await approvalTx.wait();
    if(Number(approvalReceipt.status)!==1)throw Object.assign(new Error("Aprobación revertida"),{receipt:approvalReceipt});
-   if(!isCurrent())return;
+   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
    log("Aprobación confirmada. Ahora se enviará la compra como una transacción separada.");
   }
-  if(!isCurrent())return;
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   action="Compra";
   log("Comprando la parcela #"+landId+"…");
   const tx=await currentSale.buyLand(Number(landId));
