@@ -74,7 +74,7 @@ describe("PrizeVault", function () {
 
     await vault.connect(playerB).claimPrize(1);
     await vault.connect(playerA).claimPrize(1);
-    expect(await wld.balanceOf(playerB.address)).to.equal(200);
+    expect(await wld.balanceOf(playerB.address)).to.equal(175);
     expect(await wld.balanceOf(playerA.address)).to.equal(175);
     expect(await vault.totalAccounted()).to.equal(650);
 
@@ -96,9 +96,9 @@ describe("PrizeVault", function () {
     await expect(vault.connect(owner).claimPrizeFor(1, playerA.address))
       .to.emit(vault, "AdminPrizeClaimed")
       .withArgs(1, owner.address, playerA.address, 175);
-    expect(await wld.balanceOf(playerA.address)).to.equal(150);
+    expect(await wld.balanceOf(playerA.address)).to.equal(175);
     expect(await vault.prizeClaimed(1, playerA.address)).to.equal(true);
-    expect(await vault.totalAccounted()).to.equal(850);
+    expect(await vault.totalAccounted()).to.equal(825);
 
     await expect(vault.connect(playerA).claimPrize(1))
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
@@ -138,7 +138,7 @@ describe("PrizeVault", function () {
     const tokenSigner = await ethers.getSigner(tokenAddress);
     const players = [];
 
-    for (let i = 0; i < 105; i++) {
+    for (let i = 0; i < 205; i++) {
       const digest = ethers.keccak256(ethers.toUtf8Bytes("prize-cutoff-tie-" + i));
       const account = ethers.getAddress("0x" + digest.slice(-40));
       players.push(account);
@@ -158,15 +158,15 @@ describe("PrizeVault", function () {
     }
 
     expect(await ranking.finalized()).to.equal(true);
-    expect(await ranking.winnerCount()).to.equal(105);
+    expect(await ranking.winnerCount()).to.equal(205);
     expect(await vault.seasonFinalized(1)).to.equal(true);
     let allocated = 0n;
     for (const account of players) {
       const amount = await vault.prizeAmount(1, account);
-      expect(amount).to.equal(9);
+      expect(amount).to.equal(4);
       allocated += amount;
     }
-    expect(allocated).to.equal(945);
+    expect(allocated).to.equal(820);
     expect(await vault.totalAccounted()).to.equal(1000);
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(1000);
 
