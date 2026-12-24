@@ -415,4 +415,4 @@ La reserva defensiva activa se reparte en partes iguales entre todas las parcela
 - La liquidación de producción previa a un combate solo se acepta en fases 2 y 3 y desde una dirección registrada como `combatController` en el token de esa temporada.
 - `CombatEngine.attack` solo puede ejecutarse en fases 2 y 3; fase 1 es exclusivamente productiva.
 - El script `deploy-season-modules.js` despliega el `CombatEngine` específico de temporada y debe autorizarlo en el token mediante `SeasonManager.setSeasonModule(seasonId, combatEngine, false, true)`. Para el despliegue se requiere `COMBAT_AVATAR_NFT_ADDRESS`.
-- Estas reglas tienen pruebas unitarias/de integración añadidas, pero no se consideran verificadas hasta que CI termine correctamente sobre el commit final.
+- Estas reglas tienen pruebas unitarias/de integración aprobadas por CI: 110 pruebas de contratos y compilación de 46 archivos Solidity en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51676175919 (commit de código `37ae332e`). La verificación operacional en Sepolia y la auditoría independiente siguen pendientes.
