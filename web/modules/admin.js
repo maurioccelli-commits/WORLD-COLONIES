@@ -182,7 +182,8 @@ async function runHealthProbe(key){
  }
  if(key==="prizes"){
   if(!vault)return {configured:false,detail:"PrizeVault no está configurado."};
-  const [pool,finalized,schedule,progress,seasonData]=await timeout(Promise.all([vault.prizePool(seasonId),vault.seasonFinalized(seasonId),vault.prizeScheduleLength(seasonId),vault.allocationProgress(seasonId),manager.seasons(seasonId)]));
+  const [pool,finalized,schedule,progress,seasonData,rankingAddress]=await timeout(Promise.all([vault.prizePool(seasonId),vault.seasonFinalized(seasonId),vault.prizeScheduleLength(seasonId),vault.allocationProgress(seasonId),manager.seasons(seasonId),vault.rankingEngineOf(seasonId)]));
+  if(rankingAddress===zero)throw Error("PrizeVault no tiene un RankingEngine configurado para esta temporada.");
   const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
   const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
   const detail="PrizeVault responde. Pozo: "+fmt(pool,18)+" WLD; reparto finalizado: "+(finalized?"sí":"no")+"; posiciones: "+schedule+"; avance: "+progress.nextGroupStart+" grupos, cursor de lectura "+progress.scanCursor+", cursor de pago "+progress.payoutCursor+".";
@@ -401,6 +402,6 @@ async function continueSeasonFinalization(){
   await runOneHealthCheck("prizes");
  }catch(e){
   setText("seasonFinalizationStatus",e.shortMessage||e.message||String(e));
-  setDisabled("continueSeasonFinalizationBtn",true);
+  await refreshSeasonFinalizationStatus().catch(()=>setDisabled("continueSeasonFinalizationBtn",true));
  }
 }
