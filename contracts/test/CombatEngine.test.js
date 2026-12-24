@@ -22,7 +22,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const start = now + 100;
-    await manager["createSeason(string,string,uint64,uint64)"]("Season 1", "S1", start, 3);
+    await manager["createSeason(string,string,uint64,uint64)"]("Season 1", "S1", start, 6);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
 
@@ -56,7 +56,7 @@ describe("CombatEngine deterministic avatar combat", function () {
 
     // Start combat fixtures at the beginning of phase 2. Mint parcels only now,
     // so test production offsets remain small and deterministic.
-    const phaseTwoStart = start + 24 * 60 * 60;
+    const phaseTwoStart = start + 2 * 24 * 60 * 60;
     await moveTo(phaseTwoStart);
     for (let landId = 1; landId <= 14; landId++) {
       await landMinter.mint(
