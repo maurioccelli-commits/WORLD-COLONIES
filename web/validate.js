@@ -51,7 +51,7 @@ const missingHandlers = [...new Set(inlineHandlers)].filter(name => !declaredFun
 if (missingHandlers.length) {
   throw new Error("Visible controls reference missing functions: " + missingHandlers.join(", "));
 }
-const elementIds = [...html.matchAll(/\\bid=["\x27]([^"\x27]+)["\x27]/g)].map(match => match[1]);
+const elementIds = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
 const duplicateIds = elementIds.filter((id, index) => elementIds.indexOf(id) !== index);
 if (duplicateIds.length) throw new Error("Duplicate HTML element IDs: " + [...new Set(duplicateIds)].join(", "));
 if (!elementIds.includes("refreshStatus")) throw new Error("The independent refresh status indicator is missing.");
