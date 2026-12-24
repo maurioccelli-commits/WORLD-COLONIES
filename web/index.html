@@ -1298,7 +1298,8 @@ async function selectGlobeLand(id){
   const phase=Number(await manager.seasonState(seasonId));
   if(mine&&progression){
    const level=parcelLevel;const specialization=parcelSpecialization;
-   const cost=ethers.parseUnits(String(10*Math.pow(2,level-1)),tokenDecimals);
+    selectedUpgradeLevel=level;
+    const cost=upgradeCostFor(level,specialization);
    $("targetUpgradePanel").style.display=phase===2&&level<5?"":"none";
    $("specializationChoice").style.display=level===1?"":"none";
    $("specializationFixed").style.display=level>1?"":"none";
