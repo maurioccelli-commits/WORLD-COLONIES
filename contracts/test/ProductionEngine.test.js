@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("ProductionEngine", function () {
-  async function fixture() {
+  async function fixture(durationDays) {
     const [owner, playerA, playerB, outsider] = await ethers.getSigners();
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await NFT.deploy(owner.address);
@@ -10,7 +10,8 @@ describe("ProductionEngine", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const start = now + 100;
-    await manager.createSeason("Season 1", "S1", start);
+    if (durationDays === undefined) await manager.createSeason("Season 1", "S1", start);
+    else await manager["createSeason(string,string,uint64,uint64)"]("Season 1", "S1", start, durationDays);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
 
@@ -155,6 +156,25 @@ describe("ProductionEngine", function () {
     const { playerA, engine } = await fixture();
     await expect(engine.connect(playerA).claimProduction([1]))
       .to.be.revertedWithCustomError(engine, "NothingToClaim");
+  });
+
+
+  it("blocks player claims during total war but permits final settlement after season end", async function () {
+    const { playerA, outsider, manager, engine, token, start } = await fixture(3);
+    const season = await manager.seasons(1);
+
+    await moveTo(start + 2 * 24 * 60 * 60);
+    expect(await manager.currentSeasonPhase(1)).to.equal(3);
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "ClaimsPausedDuringTotalWar");
+    await expect(engine.connect(outsider).settleForCombat(1))
+      .to.be.revertedWithCustomError(engine, "CombatSettlementUnavailable");
+
+    await moveTo(Number(season.endTime));
+    expect(await manager.currentSeasonPhase(1)).to.equal(4);
+    await engine.connect(playerA).claimProduction([1]);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.be.greaterThan(0n);
+    expect(await engine.lastClaimedAt(1)).to.equal(season.endTime);
   });
 
   it("enforces batch limits", async function () {
