@@ -208,19 +208,3 @@ async function buySelectedLand(){
  if(!saleAvailable){notice("targetNotice","La venta no está disponible en este momento.");return;}
  await buyLand(id);
 }
-
-async function claimAllProduction(){
- try{
-  if(!production)throw Error("ProductionEngine no configurado.");
-  const ready=[];
-  for(let i=0;i<ownedIds.length;i+=50){
-   const batch=ownedIds.slice(i,i+50);
-   const pending=await Promise.all(batch.map(id=>production.pendingProduction(id)));
-   for(let j=0;j<batch.length;j++)if(pending[j].amount>0n)ready.push(batch[j]);
-  }
-  if(!ready.length)throw Error("Todavía no hay una hora completa de producción para reclamar.");
-  for(let i=0;i<ready.length;i+=50){const batch=ready.slice(i,i+50);log("Reclamando producción de "+batch.length+" parcelas…");await(await production.claimProduction(batch)).wait()}
-  log("Producción acreditada como saldo elegible.");await refreshAll();
- }catch(e){log(e.shortMessage||e.message||"No se pudo reclamar la producción.");}
-}
-
