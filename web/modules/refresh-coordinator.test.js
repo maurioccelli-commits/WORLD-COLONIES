@@ -10,26 +10,24 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const [a,b] = await Promise.all([coordinator.run("balance",shared),coordinator.run("balance",shared)]);
   assert.equal(a,"ok"); assert.equal(b,"ok"); assert.equal(calls,1);
   assert.equal(coordinator.getState("balance").state,"fresh");
-
   const retrying = create({ timeoutMs:100,retries:1,retryDelayMs:1 });
   let attempts=0;
   assert.equal(await retrying.run("ranking",async()=>{attempts+=1;if(attempts===1)throw Error("temporary");return 42;}),42);
   assert.equal(attempts,2); assert.equal(retrying.getState("ranking").state,"fresh");
-
   const partial=await retrying.runMany({parcels:async()=>"ready",feed:async()=>{throw Error("offline");}});
   assert.equal(partial.complete,false);
   assert.equal(partial.results.find(x=>x.key==="parcels").status,"fulfilled");
   assert.equal(partial.results.find(x=>x.key==="feed").status,"rejected");
-
   const timed=create({timeoutMs:5,retries:0});
-  await assert.rejects(timed.run("slow",()=>sleep(30)),error=>error.code==="REFRESH_TIMEOUT");
+  let timedOutSignal;
+  await assert.rejects(timed.run("slow",signal=>{timedOutSignal=signal;return sleep(30);}),error=>error.code==="REFRESH_TIMEOUT");
   assert.equal(timed.getState("slow").state,"error");
-
+  assert.equal(timedOutSignal.aborted,true,"timed out tasks must receive cancellation signal");
   const stale=create({timeoutMs:100,retries:0});
   let release;
   const pending=stale.run("session",()=>new Promise(resolve=>{release=resolve;}));
   await sleep(0); stale.invalidate(); release("old-session");
   await assert.rejects(pending,error=>error.code==="STALE_REFRESH");
   assert.equal(stale.getState("session").state,"pending");
-  console.log("Refresh coordinator tests passed: coalescing, retry, partial failure, timeout, stale-session rejection.");
+  console.log("Refresh coordinator tests passed: coalescing, retry, partial failure, timeout cancellation signal, stale-session rejection.");
 })().catch(error=>{console.error(error);process.exitCode=1;});
