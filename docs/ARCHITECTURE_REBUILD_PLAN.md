@@ -307,4 +307,4 @@ La carga objetivo se definirá con perfiles realistas (sesiones concurrentes, fr
 5. Diseño de modularización del arnés Devnet.
 6. Propuesta de extracción del frontend en módulos ES sin cambiar comportamiento.
 
-**Estado actual:** fase 0 iniciada. La rama aislada existe. No se ha refactorizado ni desplegado código de ejecución todavía.
+**Estado actual:** fase 0 documentada y primera etapa de implementación realizada en `architecture/modular-foundation`: frontend separado en módulos, coordinador de refrescos, recuperación de sesión y Devnet modularizado. Consultar `docs/IMPLEMENTATION_PROGRESS.md` para el avance y las pruebas. No se ha fusionado ni desplegado.
