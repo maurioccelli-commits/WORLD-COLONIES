@@ -1,11 +1,12 @@
 let avatarPurchaseInFlight=false;
 
-async function refreshAvatarApproval(){
+async function refreshAvatarApproval(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentWld=wld,currentAvatarSale=avatarSale;
- if(!requestedWallet||!currentWld||!currentAvatarSale)return;
+ if(!requestedWallet||!currentWld||!currentAvatarSale||signal?.aborted)return;
  const allowance=await currentWld.allowance(requestedWallet,addr("combatAvatarSale"));
+ if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
  const price=await currentAvatarSale.AVATAR_PRICE();
- if(sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
+ if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
  const panel=$("avatarApprovalPanel"),status=$("avatarApprovalStatus"),button=$("revokeAvatarApprovalBtn");
  if(!panel||!status||!button)return;
  panel.style.display=allowance>0n?"block":"none";
@@ -14,8 +15,9 @@ async function refreshAvatarApproval(){
  button.disabled=avatarPurchaseInFlight;
 }
 
-async function refreshAvatarSale(){
+async function refreshAvatarSale(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentAvatarSale=avatarSale,currentAvatarNFT=avatarNFT,currentWld=wld;
+ if(signal?.aborted)return;
  if(!currentAvatarSale||!currentAvatarNFT||!currentWld||!requestedWallet){
   setText("avatarOwnedCount","0 avatares");
   setText("avatarPrice","—");setText("avatarTotalMinted","—");setText("avatarPurchaseTotal","—");
@@ -27,7 +29,7 @@ async function refreshAvatarSale(){
   const [price,started,isPaused,owned,totalMinted]=await Promise.all([
    currentAvatarSale.AVATAR_PRICE(),currentAvatarSale.saleStarted(),currentAvatarSale.paused(),currentAvatarNFT.avatarCountOf(requestedWallet),currentAvatarNFT.totalMinted()
   ]);
-  if(sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
+  if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
   const quantity=readAvatarQuantity(),total=quantity>0n?price*quantity:0n;
   setText("avatarOwnedCount",owned.toString()+" avatares");
   setText("avatarPrice",fmt(price,18)+" WLD");
@@ -38,9 +40,9 @@ async function refreshAvatarSale(){
   if(!started)notice("avatarSaleNotice","La venta de avatares todavía no fue activada.");
   else if(isPaused)notice("avatarSaleNotice","La venta de avatares está pausada temporalmente.");
   else notice("avatarSaleNotice","Venta activa: "+fmt(price,18)+" WLD por avatar. No hay límite de avatares por billetera.","good");
-  await refreshAvatarApproval();
+  await refreshAvatarApproval(signal);
  }catch(e){
-  if(sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
+  if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
   setDisabled("buyAvatarsBtn",true);
   notice("avatarSaleNotice","No se pudo consultar la venta de avatares: "+(e.shortMessage||e.message||String(e)));
   log("Avatares: "+(e.shortMessage||e.message||String(e)));
