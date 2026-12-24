@@ -47,8 +47,22 @@ async function initializeAdminPanel(){
  try{
   const access=new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)"],provider);
   const owner=await access.owner();
-  if(owner.toLowerCase()!==wallet.toLowerCase())return false;
+  let accessMode="propietario directo";
+  let authorized=owner.toLowerCase()===wallet.toLowerCase();
+  if(!authorized){
+   try{
+    const code=await provider.getCode(owner);
+    const safe=new ethers.Contract(owner,["function getOwners() view returns(address[])","function getThreshold() view returns(uint256)"],provider);
+    const [owners,threshold]=await Promise.all([safe.getOwners(),safe.getThreshold()]);
+    authorized=code!=="0x"&&owners.length===3&&BigInt(threshold)===2n&&owners.some(account=>account.toLowerCase()===wallet.toLowerCase());
+    if(authorized)accessMode="firmante de multisig 2-de-3";
+   }catch(_){authorized=false;}
+  }
+  if(!authorized)return false;
   $("adminTab")?.classList.remove("hidden");
+  setText("adminAccessStatus","Acceso de solo lectura verificado: "+accessMode+".");
+  renderAdminHealth();
+  runAllHealthChecks().catch(e=>log("Diagnóstico administrativo: "+(e.message||String(e))));
   return true;
  }catch(e){log("No se pudo verificar el acceso administrativo: "+(e.shortMessage||e.message||String(e)));return false;}
 }
