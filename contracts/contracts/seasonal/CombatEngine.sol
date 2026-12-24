@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "./CombatMath.sol";
+import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface ICombatLand {
     function ownerOf(uint256 tokenId) external view returns (address);
@@ -15,6 +16,7 @@ interface ICombatAvatarRegistry {
 
 interface ICombatLandProgression {
     function defenseCapOf(uint256 landId) external view returns (uint256);
+    function defenseTokensForFullProtectionOf(uint256 landId) external view returns (uint256);
     function maximumDefenseReserveOf(address player) external view returns (uint256);
 }
 
@@ -137,7 +139,7 @@ contract CombatEngine is ReentrancyGuard {
     }
 
     /// @notice Sets the player's general defense reserve; zero releases all defensive CLY.
-    /// @dev The reserve is divided equally across every parcel owned by the player.
+    /// @dev The reserve is divided equally across every parcel owned by the player; each parcel then converts its share to a level-based defense percentage.
     function setDefenseReserve(uint256 amount) external {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (landNFT.landCountOf(msg.sender) == 0) revert DefenderNeedsParcel();
@@ -199,10 +201,12 @@ contract CombatEngine is ReentrancyGuard {
         if (defenderParcelCount == 0) revert DefenderNeedsParcel();
 
         attackForce = CombatMath.forcePerUnit(assignedAttack, avatarCount);
-        defenseForce = CombatMath.forcePerUnit(
+        uint256 defenseShare = CombatMath.forcePerUnit(
             seasonToken.activeDefenseReserveOf(defender),
             defenderParcelCount
         );
+        uint256 tokensForFullProtection = landProgression.defenseTokensForFullProtectionOf(landId);
+        defenseForce = Math.mulDiv(defenseShare, 100 * 1e18, tokensForFullProtection);
         uint256 parcelDefenseCap = landProgression.defenseCapOf(landId);
         if (defenseForce > parcelDefenseCap) defenseForce = parcelDefenseCap;
     }
