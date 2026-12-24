@@ -152,7 +152,7 @@ Las rondas son fijas a las 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UT
 
 #### Diferencia pendiente entre regla aprobada y código
 
-El cálculo defensivo por reparto entre todas las parcelas y escalado por nivel está implementado en `CombatEngine` y `LandProgression`, con una prueba de cartera mixta. La CI de esta revisión debe confirmar compilación y pruebas. Siguen pendientes otras verificaciones del combate: disponibilidad real por avatar/ronda, rondas fijas en horario argentino, reservas exclusivas, integración Sepolia, gas y auditoría independiente. No declarar el combate completo ni desplegarlo hasta cerrar esas brechas.
+La defensa igualitaria por nivel está implementada en `CombatEngine` y `LandProgression`. La revisión siguiente sustituye el límite fijo de cinco ataques por capacidad equivalente a la cantidad de avatares y alinea las rondas con el horario argentino (UTC−3). La CI de esa revisión está pendiente. Aún faltan pruebas de reservas exclusivas, integración real en Sepolia, medición de gas y auditoría independiente. No declarar el combate completo ni desplegarlo hasta cerrar esas brechas.
 
 El contrato está en `contracts/contracts/seasonal/CombatEngine.sol`; la matemática está en `contracts/contracts/seasonal/CombatMath.sol`. No está desplegado ni auditado.
 
@@ -284,7 +284,7 @@ La implementación vigente debe ser síncrona y determinista. La documentación 
 - El botín usa la fórmula determinista aprobada; no hay RNG ni porcentaje fijo.
 - La liquidación del botín conserva tokens y elegibilidad en una sola transacción.
 
-El cálculo de defensa igualitaria por nivel ya está incorporado en el contrato y cuenta con prueba de integración para una cartera mixta; la CI de la revisión actual aún debe aprobarse. El combate no está desplegado ni auditado. Faltan pruebas y verificaciones de disponibilidad por avatar, rondas fijas, reservas exclusivas, integración real en Sepolia, medición de gas y revisión independiente.
+El cálculo de defensa igualitaria por nivel ya está incorporado y cuenta con prueba de integración para una cartera mixta. La CI de esa revisión aprobó 99 pruebas de contratos. La capacidad por avatar y la alineación horaria argentina se implementaron después y requieren su propia CI. El combate no está desplegado ni auditado. Faltan pruebas de reservas exclusivas, integración real en Sepolia, medición de gas y revisión independiente.
 
 ## 17. Estado de RankingEngine — primera implementación
 
