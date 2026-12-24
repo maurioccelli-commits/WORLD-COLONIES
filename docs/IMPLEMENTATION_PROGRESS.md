@@ -10,8 +10,13 @@
 - El antiguo bloque JavaScript incrustado en `web/index.html` se separó en archivos por responsabilidad:
   - `core.js`: configuración, contratos ABI, estado compartido y utilidades.
   - `season-wallet.js`: temporadas y conexión de billetera.
-  - `parcels.js`: parcelas, producción, compras y autorizaciones.
-  - `combat-ranking.js`: combate, ranking, resultados y premios.
+  - `parcels.js`: propiedad, compras y paneles de parcelas.
+  - `production.js`: reclamación y acciones de producción.
+  - `avatars.js`: paneles, disponibilidad y autorizaciones de avatares.
+  - `combat.js`: estado de combate y feed de ataques.
+  - `ranking.js`: clasificación personal y pública.
+  - `rewards.js`: cierre de temporada y reclamo de premios.
+  - `live-data.js`: coordinación de datos públicos.
   - `globe.js`: globo, selección de parcelas y ciclo de vida de la interfaz.
   - `refresh-coordinator.js`: coordinación de lecturas y recuperación.
 - `web/index.html` conserva la estructura visual y carga los módulos en un orden explícito.
