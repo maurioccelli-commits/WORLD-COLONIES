@@ -96,16 +96,17 @@ async function main() {
   }
   if (seasonId <= 0n) throw new Error("SEASON_ID debe ser el identificador confirmado de la temporada recién creada.");
 
-  const manager = new ethers.Contract(managerAddress, MANAGER_ABI, ethers.provider);
-  const vault = new ethers.Contract(vaultAddress, VAULT_ABI, ethers.provider);
-  const controller = new ethers.Contract(controllerAddress, CONTROLLER_ABI, ethers.provider);
+  const adminRunner = ownerIsSafe ? ethers.provider : operator;
+  const manager = new ethers.Contract(managerAddress, MANAGER_ABI, adminRunner);
+  const vault = new ethers.Contract(vaultAddress, VAULT_ABI, adminRunner);
+  const controller = new ethers.Contract(controllerAddress, CONTROLLER_ABI, adminRunner);
   const batchOutput = ownerIsSafe ? assertOutputAvailable("configure-season-" + seasonId + ".json") : null;
   const [managerOwner, vaultOwner, controllerOwner, controllerLand, existingProgression, season] = await Promise.all([
     manager.owner(), vault.owner(), controller.owner(), controller.landNFT(),
     controller.progressionForSeason(seasonId), manager.seasons(seasonId)
   ]);
   for (const [label, owner] of [["SeasonManager", managerOwner], ["PrizeVault", vaultOwner], ["AdminAssetController", controllerOwner]]) {
-    if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a la Safe configurada.");
+    if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a ADMIN_OWNER_ADDRESS.");
   }
   if (controllerLand.toLowerCase() !== landAddress.toLowerCase()) throw new Error("El NFT de parcelas del controlador no coincide con LAND_NFT_ADDRESS.");
   if (existingProgression !== ethers.ZeroAddress) throw new Error("Esta temporada ya tiene una progresión configurada en AdminAssetController.");
@@ -114,7 +115,7 @@ async function main() {
   const minimumRemaining = BigInt(process.env.MIN_SEASON_SETUP_REMAINING_SECONDS || "3600");
   if (minimumRemaining < 900n) throw new Error("MIN_SEASON_SETUP_REMAINING_SECONDS no puede ser inferior a 15 minutos.");
   if (!latest || BigInt(season.startTime) <= BigInt(latest.timestamp) + minimumRemaining) {
-    throw new Error("La temporada ya comenzó o no queda margen suficiente para desplegar y configurar con la Safe. Se requiere al menos " + minimumRemaining + " segundos.");
+    throw new Error("La temporada ya comenzó o no queda margen suficiente para desplegar y configurar. Se requiere al menos " + minimumRemaining + " segundos.");
   }
   const token = new ethers.Contract(season.token, TOKEN_ABI, ethers.provider);
   const [tokenSeasonId, tokenManager, currentRanking, vaultRanking, scheduleConfigured] = await Promise.all([
