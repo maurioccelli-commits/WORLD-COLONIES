@@ -4,9 +4,9 @@
 >
 > La fuerza no se calcula automáticamente con todos los tokens de la wallet. El jugador asigna los CLY expresamente:
 > - **Ataque:** los CLY asignados quedan bloqueados durante 6 horas y se reparten por igual entre todos los avatares comprados. Al terminar el período se liberan y dejan de aportar fuerza hasta una nueva asignación.
-> - **Defensa:** los CLY asignados a la reserva general quedan bloqueados mientras permanezcan asignados y se reparten por igual entre todas las parcelas del jugador.
+> - **Defensa:** los CLY asignados a la reserva general quedan bloqueados durante 6 horas desde la última asignación o actualización y se reparten por igual entre todas las parcelas del jugador.
 > - Las parcelas empiezan en nivel 1. Mejorarlas cuesta 10, 20, 40 y 80 CLY, que se queman. Al mejorar de nivel 1 a 2 elegís una especialización: ninguna, minera o defensiva. La especialización no se cambia durante la temporada. Cada nueva temporada reinicia los niveles y las especializaciones.
-> - **Liberación al cierre:** la reserva de ataque se desbloquea al cumplir las 6 horas y, si la temporada termina antes, al cierre de temporada. La reserva de defensa también se libera automáticamente al finalizar la temporada.
+> - **Liberación:** las reservas de ataque y defensa se desbloquean a las 6 horas de su última asignación o, si la temporada termina antes, al cierre. Esto no altera la elegibilidad de los tokens.
 > - Un token no puede estar asignado a ataque y defensa al mismo tiempo. Los tokens bloqueados no se pueden gastar ni transferir; los tokens sin asignar no dan fuerza.
 > - Cada token asignado aporta 1 punto porcentual antes de dividir la reserva entre avatares o parcelas.
 > - Defensa máxima por parcela: 100%; solo una parcela con especialización defensiva elegida al mejorar de nivel 1 a 2 puede llegar al 110%. Nunca se admite más del 110%.
@@ -46,8 +46,9 @@ Por tanto, no es posible aumentar el ranking de una wallet reuniendo tokens gana
 
 ## 4. Ataques y defensa
 
-- Cada jugador dispone de cinco intentos de ataque cada seis horas.
-- Los ataques fallidos consumen un intento; los intentos no utilizados no se acumulan.
+- Cada avatar concede un ataque por ronda fija de seis horas. El total de ataques disponibles por jugador equivale a sus avatares.
+- Un jugador solo puede atacar una misma parcela una vez por ronda, pero puede atacar distintas parcelas del mismo propietario. Otro jugador sí puede atacar esa misma parcela durante la ronda.
+- Al comenzar la siguiente ronda, el atacante puede volver a atacar la misma parcela. Los ataques fallidos consumen un intento; los no utilizados no se acumulan. El ancla horaria exacta de las rondas se confirmará.
 - No se puede atacar una parcela propia ni una parcela sin producción pendiente.
 - Todos los tokens del saldo total cuentan para fuerza de ataque y defensa, independientemente de su procedencia. Los tokens comprados o recibidos por transferencias ordinarias no generan elegibilidad para ranking ni premios.
 - La escala base es 1 token asignado = 1 punto porcentual (1%). La fuerza se distribuye entre los avatares del atacante y la defensa entre las parcelas del defensor: 100 tokens equivalen a 100% solo con 1 avatar atacante o 1 parcela defensora.
