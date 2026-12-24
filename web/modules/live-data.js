@@ -47,3 +47,17 @@ async function refreshLiveViews(){
  }
  return {complete:false,skipped:true};
 }
+
+window.addEventListener("online",()=>{
+ refreshCoordinator.invalidate();
+ if(wallet&&manager)refreshAll().catch(e=>log("Reconexión: "+(e.message||String(e))));
+ refreshLiveViews().catch(e=>log("Datos públicos: "+(e.message||String(e))));
+});
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState!=="visible")return;
+ refreshCoordinator.invalidate();
+ if(wallet&&manager)refreshAll().catch(e=>log("Reanudación: "+(e.message||String(e))));
+ refreshLiveViews().catch(e=>log("Datos públicos: "+(e.message||String(e))));
+});
+initPublicLive().catch(()=>{});
+liveRefreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshPublicLiveViews().catch(()=>{});},15000);
