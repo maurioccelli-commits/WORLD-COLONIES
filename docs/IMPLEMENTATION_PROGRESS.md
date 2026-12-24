@@ -206,3 +206,14 @@
 - Se añadieron pruebas para el bloqueo de ataques en fase 1, ataques activos en fase 3, pausa de reclamaciones y liquidación final tras el cierre.
 - `deploy-season-modules.js` ahora despliega también `CombatEngine` y añade su autorización al lote Safe (7 llamadas) o la configura directamente cuando el propietario es una EOA. Requiere `COMBAT_AVATAR_NFT_ADDRESS` y verifica todos los vínculos de temporada del motor de combate.
 - CI aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51676175919 (commit de código `37ae332e`): 110 pruebas de contratos, compilación de 46 archivos Solidity, validación de 16 scripts frontend, 5 pruebas de salud/refresco, 2 pruebas Safe Transaction Builder y 7 validaciones Devnet. Ranking-stress procesó 18.050 participantes en Hardhat local. Este benchmark no garantiza gas ni rendimiento en World Chain. La guía y documentación recibieron después ajustes documentales; hay otra ejecución CI en curso sobre el head actualizado. Sin despliegues ni transacciones en redes.
+
+
+### Cierre global y snapshot final del ranking — implementación en rama
+
+- `SeasonalLandNFT` registra `highestMintedLandId` para recorrer el rango real emitido sin depender de que los IDs sean contiguos.
+- `ProductionEngine.finalizeSeason(1..100)` recorre parcelas en lotes persistentes después de `endTime`, liquida la producción hasta el segundo exacto de cierre, incluye la fracción de hora y agrupa los créditos por propietario dentro de cada lote.
+- Los reclamos de jugadores quedan cerrados al final de temporada. Durante el cierre, SeasonToken bloquea transferencias ordinarias hasta que RankingEngine finalice la instantánea.
+- La última tanda marca `productionFinalized` en ProductionEngine y SeasonToken y comienza RankingEngine en la misma transacción, después de acreditar todas las parcelas.
+- RankingEngine acepta las puntuaciones de liquidación posteriores a `endTime`, pero solo hasta iniciar la instantánea. La finalización y los empates grandes se procesan en lotes de 100.
+- Se agregó `contracts/scripts/finalize-season.js` y `npm run finalize:season`, limitado a Sepolia y protegido por `CONFIRM_SEASON_FINALIZATION=YES`. Falta desplegar/configurar un keeper/cron monitorizado; el contrato no puede generar la transacción que lo despierta.
+- Pendiente: ejecutar CI sobre el último commit, corregir cualquier fallo y luego preparar pruebas end-to-end en Sepolia con autorización expresa. Sin despliegues ni transacciones ejecutadas.
