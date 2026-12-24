@@ -1,0 +1,108 @@
+"use strict";
+
+const { ethers } = require("hardhat");
+
+const MANAGER_ABI = [
+  "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"
+];
+const TOKEN_ABI = [
+  "function rankingEngine() view returns(address)",
+  "function productionFinalized() view returns(bool)"
+];
+const PRODUCTION_ABI = [
+  "function productionFinalized() view returns(bool)",
+  "function finalizationCursor() view returns(uint256)",
+  "function finalizeSeason(uint256 maxLandIds)"
+];
+const RANKING_ABI = [
+  "function finalized() view returns(bool)",
+  "function finalizationStarted() view returns(bool)",
+  "function winnerCount() view returns(uint256)",
+  "function continueFinalization(uint256 maxEntries)"
+];
+
+async function main() {
+  const network = await ethers.provider.getNetwork();
+  if (Number(network.chainId) !== 4801) {
+    throw new Error("Este ejecutor de cierre está limitado a World Chain Sepolia (4801). No permite Mainnet.");
+  }
+  if (process.env.CONFIRM_SEASON_FINALIZATION !== "YES") {
+    throw new Error("Para enviar las transacciones, configurá CONFIRM_SEASON_FINALIZATION=YES después de revisar temporada y direcciones.");
+  }
+
+  const [operator] = await ethers.getSigners();
+  const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
+  const seasonId = BigInt(process.env.SEASON_ID || "0");
+  const productionAddress = process.env.PRODUCTION_ENGINE_ADDRESS;
+  for (const [name, value] of [
+    ["SEASON_MANAGER_ADDRESS", managerAddress],
+    ["PRODUCTION_ENGINE_ADDRESS", productionAddress]
+  ]) {
+    if (!value || !ethers.isAddress(value) || (await ethers.provider.getCode(value)) === "0x") {
+      throw new Error(name + " debe ser una dirección desplegada válida.");
+    }
+  }
+  if (seasonId <= 0n) throw new Error("SEASON_ID debe ser positivo.");
+
+  const manager = new ethers.Contract(managerAddress, MANAGER_ABI, ethers.provider);
+  const season = await manager.seasons(seasonId);
+  if (season.token === ethers.ZeroAddress) throw new Error("La temporada indicada no existe.");
+  const latest = await ethers.provider.getBlock("latest");
+  if (!latest || BigInt(latest.timestamp) < BigInt(season.endTime)) {
+    throw new Error("La temporada todavía no llegó a su timestamp de cierre.");
+  }
+
+  const token = new ethers.Contract(season.token, TOKEN_ABI, ethers.provider);
+  const rankingAddress = await token.rankingEngine();
+  if (rankingAddress === ethers.ZeroAddress) throw new Error("La temporada no tiene RankingEngine configurado.");
+
+  const production = new ethers.Contract(productionAddress, PRODUCTION_ABI, operator);
+  const ranking = new ethers.Contract(rankingAddress, RANKING_ABI, operator);
+  const tokenProduction = await token.productionFinalized();
+  if (tokenProduction !== await production.productionFinalized()) {
+    throw new Error("El estado de cierre de ProductionEngine y SeasonToken no coincide. Se detiene para revisión.");
+  }
+
+  console.log("Cierre de temporada", {
+    chainId: Number(network.chainId),
+    seasonId: seasonId.toString(),
+    seasonEnd: new Date(Number(season.endTime) * 1000).toISOString(),
+    token: season.token,
+    productionEngine: productionAddress,
+    rankingEngine: rankingAddress,
+    operator: operator.address
+  });
+
+  while (!(await production.productionFinalized())) {
+    const tx = await production.finalizeSeason(100);
+    const receipt = await tx.wait();
+    console.log("Lote de producción confirmado", {
+      transactionHash: receipt.hash,
+      nextLandId: (await production.finalizationCursor()).toString()
+    });
+  }
+
+  while (!(await ranking.finalized())) {
+    if (!(await ranking.finalizationStarted())) {
+      throw new Error("Producción finalizada, pero la instantánea del ranking no se inició. Revisar configuración.");
+    }
+    const tx = await ranking.continueFinalization(100);
+    const receipt = await tx.wait();
+    console.log("Lote de ranking confirmado", {
+      transactionHash: receipt.hash,
+      winnersProcessed: (await ranking.winnerCount()).toString()
+    });
+  }
+
+  console.log("Temporada cerrada y ranking congelado.", {
+    seasonId: seasonId.toString(),
+    winners: (await ranking.winnerCount()).toString(),
+    productionFinalized: await production.productionFinalized(),
+    rankingFinalized: await ranking.finalized()
+  });
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
