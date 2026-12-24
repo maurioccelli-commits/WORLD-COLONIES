@@ -1182,7 +1182,7 @@ async function selectGlobeLand(id){
   return;
  }
  try{
-   const owner=await land.ownerOf(id).catch(()=>null);
+   const owner=await land.ownerOf(id);
   if(!owner){
    setText("targetLandState","Disponible");setText("targetStatus","Disponible");setText("targetAccumulated","0 "+tokenSymbol);
    updateTargetBuyButton();return;
@@ -1217,9 +1217,10 @@ async function selectGlobeLand(id){
    setDisabled("upgradeLandBtn",level>=5||await token.freeBalanceOf(wallet)<cost);
   }else $("targetUpgradePanel").style.display="none";
   const [used,avatarCount,activeAttack]=combat?await Promise.all([combat.attacksUsedInCurrentWindow(wallet),avatarNFT.avatarCountOf(wallet),token.activeAttackReserveOf(wallet)]):[0n,0n,0n];
-  const canAttack=!mine&&!!combat&&phase===2&&used<avatarCount&&activeAttack>0n&&accumulated>0n;
-  setDisabled("targetAttackBtn",!canAttack);$("targetAttackBtn").style.display=canAttack?"":"none";
-  if(!mine&&combat&&!canAttack)notice("targetNotice",accumulated===0n?"Esta parcela no tiene producción disponible para robar.":phase!==2?"Los ataques no están habilitados en esta fase.":used>=avatarCount?"Ya utilizaste todos los ataques disponibles para tus avatares en esta ronda.":activeAttack===0n?"Primero asigná CLY a la reserva de ataque; quedarán bloqueados durante 6 horas.":"No se puede atacar en este momento.","warn");
+  const canAttack=!mine&&!!combat&&phase===2&&avatarCount>0n&&used<avatarCount&&activeAttack>0n&&accumulated>0n;
+  const showAttack=!mine&&!!combat;
+  setDisabled("targetAttackBtn",!canAttack);$("targetAttackBtn").style.display=showAttack?"":"none";
+  if(!mine&&combat&&!canAttack)notice("targetNotice",avatarCount===0n?"Necesitás al menos un avatar de combate para atacar.":phase!==2?"Los ataques no están habilitados en esta fase.":used>=avatarCount?"Ya utilizaste todos los ataques disponibles para tus avatares en esta ronda.":activeAttack===0n?"Primero asigná CLY a la reserva de ataque; quedarán bloqueados durante 6 horas.":accumulated===0n?"Esta parcela todavía no tiene producción disponible para robar.":"No se puede atacar en este momento.","warn");
  }catch(e){
   setText("targetLandState","No disponible");setText("targetStatus","Error");updateTargetBuyButton();$("targetAttackBtn").style.display="none";
   notice("targetNotice","No se pudieron consultar los datos de esta parcela.");
