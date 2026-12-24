@@ -16,4 +16,5 @@ test("overall status prioritizes failures and does not call missing modules heal
  assert.equal(health.summarize({a:{status:"SIN CONFIGURAR"}}),health.STATUS.UNCONFIGURED);
  assert.equal(health.summarize({a:{status:"OK"},b:{status:"SIN CONFIGURAR"}}),health.STATUS.DEGRADED);
  assert.equal(health.summarize({a:{status:"SIN COMPROBAR"}}),health.STATUS.UNCHECKED);
+ assert.equal(health.summarize({}),health.STATUS.UNCHECKED);
 });
