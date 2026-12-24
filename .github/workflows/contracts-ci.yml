@@ -8,6 +8,7 @@ on:
       - "web/**"
       - "devnet/**"
       - ".github/workflows/contracts-ci.yml"
+      - ".github/workflows/sepolia-integration.yml"
       - ".github/workflows/season-finalizer.yml"
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - "web/**"
       - "devnet/**"
       - ".github/workflows/contracts-ci.yml"
+      - ".github/workflows/sepolia-integration.yml"
 
 jobs:
   hardhat:
