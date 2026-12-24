@@ -112,3 +112,11 @@
 - Las rondas fijas son 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3). La cantidad de ataques disponibles por ronda corresponde a los avatares habilitados; no se documenta un límite fijo general de cinco.
 - Se conserva la fórmula de botín `R = P × 0.50 × ((F_A − F_D) / F_A)`, solo si `F_A > F_D`; el empate favorece al defensor y el robo mueve elegibilidad sin acuñar tokens.
 - **Pendiente de implementación/verificación:** revisar el contrato y sus pruebas para confirmar los divisores por cantidad de avatares y parcelas de nivel 1, las reglas de niveles superiores, reservas exclusivas, disponibilidad por avatar y rondas fijas. La documentación no certifica que el contrato ya cumpla. No se ejecutaron pruebas, despliegues ni transacciones al registrar esta actualización.
+
+## Recargo de mejora de parcelas especializadas documentado (24-12-2026)
+
+- Se documentó la regla aprobada: cada subida de nivel de una parcela especializada minera o defensiva lleva un recargo del 25% sobre el costo base de esa mejora.
+- El recargo se calcula por separado en cada subida; no se acumula ni se capitaliza con recargos anteriores.
+- Para costos base de 100 / 200 / 400 / 800 / 1.600, los recargos son 25 / 50 / 100 / 200 / 400 y los costos totales por mejora son 125 / 250 / 500 / 1.000 / 2.000.
+- Esta regla es independiente de la fórmula de fuerza defensiva y de los tokens necesarios para alcanzar el 100% de protección.
+- Cambio documental únicamente. No se modificaron contratos ni se ejecutaron pruebas, despliegues o transacciones.
