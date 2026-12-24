@@ -93,20 +93,66 @@ Tasa, fracciones, límite de acumulación y tratamiento de compras a mitad de te
 
 ### 2.6 CombatEngine
 
-La implementación vigente está en `contracts/contracts/seasonal/CombatEngine.sol`. Resuelve cada ataque de forma síncrona y determinista; no requiere proveedor de aleatoriedad.
+La regla económica aprobada para el combate es **determinista y síncrona**: el resultado se calcula y liquida dentro de la misma transacción. No hay proveedor de aleatoriedad, oráculo, semilla externa ni sorteo.
 
-- Cinco intentos por wallet en ventanas alineadas a UTC de seis horas.
-- Cada atacante puede atacar un mismo objetivo una sola vez por ventana. Los intentos válidos consumen intento aunque la fuerza no supere la defensa y el botín sea cero.
-- El atacante necesita al menos un NFT de combate, pero no necesita poseer parcelas. La cantidad se consulta on-chain mediante `CombatAvatarNFT.avatarCountOf(wallet)`.
-- La fuerza ofensiva se calcula con el saldo total `balanceOf(attacker)` dividido entre sus avatares. La fuerza defensiva usa el saldo total `balanceOf(defender)` dividido entre sus parcelas. Todos los tokens cuentan para combate, sin importar su procedencia; la elegibilidad se mantiene separada para ranking y premios.
-- Las fuerzas se calculan antes de liquidar la producción pendiente del objetivo, para impedir que el botín fortalezca la defensa durante el mismo ataque.
-- La producción disponible `P` se liquida al propietario de la parcela. El botín es `R = P × 0.50 × ((F_A − F_D) / F_A)` únicamente cuando `F_A > F_D`; si `F_A <= F_D`, `R = 0`.
-- La liquidación bloquea la elegibilidad de la producción recién acreditada, mueve exactamente `R` al atacante y libera al defensor el remanente. La operación es atómica y no acuña tokens por el robo.
-- `CombatMath.forcePerUnit` y `CombatMath.calculateLoot` están integradas en el motor. La fuerza conserva precisión de punto fijo de 18 decimales y el botín se redondea hacia abajo a la unidad mínima del token.
-- `CombatAvatarNFT` y `CombatAvatarSale` implementan avatares ERC-721 soulbound, precio fijo 2,50 WLD y reparto 70/20/10. La venta no impone límite por wallet.
-- Pruebas de integración cubren distribución por avatares/parcelas, atacante sin parcelas, ausencia de avatar, empate/defensa superior, consumo de intentos y límite por objetivo.
+#### Fuerza de ataque: reserva distribuida entre cinco ataques
 
-El código compila y la suite de 56 pruebas pasa en CI (commit `fb74d2a7`). Sigue sin estar desplegado ni auditado; no habilitar ventas con WLD real ni combate de producción hasta completar revisión de seguridad, pruebas de estrés y despliegue de prueba.
+Cada wallet dispone de un máximo de **cinco intentos de ataque por ventana fija de seis horas**. La fuerza ofensiva por ataque se obtiene dividiendo la reserva ofensiva total asignada entre cinco:
+
+`F_A = T_A / 5`
+
+Donde `T_A` es el total de tokens ofensivos asignados a la reserva. Un token equivale a un punto porcentual de fuerza antes de distribuir la reserva entre los cinco ataques.
+
+| Reserva ofensiva total | Fuerza por ataque |
+|---:|---:|
+| 100 tokens | 20% |
+| 200 tokens | 40% |
+| 300 tokens | 60% |
+| 400 tokens | 80% |
+| 500 tokens | 100% |
+
+La fuerza máxima de un ataque es 100%. La tabla representa la fuerza por ataque resultante de la reserva dividida entre cinco; no significa que cada uno de los cinco intentos pueda reutilizar el total de la reserva.
+
+#### Fuerza defensiva y resolución
+
+- La defensa se calcula a partir de la reserva defensiva asignada y se distribuye entre las parcelas del defensor; la parcela objetivo aplica su propio límite defensivo.
+- Un token defensivo equivale a un punto porcentual de fuerza, con límite general de 100%; las mejoras defensivas aprobadas pueden elevar el límite de la parcela especializada hasta 110%.
+- El atacante gana únicamente cuando `F_A > F_D`. Si `F_A <= F_D`, gana el defensor y no hay robo. El empate favorece siempre al defensor.
+- Las fuerzas se toman como snapshot antes de liquidar la producción pendiente del objetivo, para impedir que el botín fortalezca la defensa durante el mismo ataque.
+- Cada atacante puede atacar un mismo objetivo una sola vez por ventana fija de seis horas. El límite de cinco intentos es global por wallet, no cinco intentos por parcela; los intentos válidos consumen intento aunque no superen la defensa y el botín sea cero. Los intentos no se acumulan para la siguiente ventana.
+
+#### Fórmula y tabla de botín
+
+`R = P × 0.50 × ((F_A − F_D) / F_A)`
+
+Se aplica solo cuando `F_A > F_D`; en caso contrario, `R = 0`.
+
+- `P` es la producción acumulada disponible y liquidable en la parcela en el instante del ataque, no la producción original ni una cantidad histórica anterior.
+- El botín máximo es el 50% de `P`, cuando la defensa es 0%.
+- Se conserva la precisión de las fuerzas durante el cálculo y se redondea hacia abajo únicamente el resultado final a la unidad mínima del token.
+- No hay un límite global acumulado de robo por parcela; cada atacante está limitado por su propia regla de intentos por objetivo y ventana.
+
+Tabla de referencia cuando la fuerza atacante es 100%:
+
+| Fuerza defensiva | Porcentaje de P robado |
+|---:|---:|
+| 0% | 50% |
+| 25% | 37,5% |
+| 50% | 25% |
+| 75% | 12,5% |
+| 100% | 0% |
+
+#### Liquidación
+
+La producción se liquida al propietario de la parcela y el robo válido transfiere exactamente `R` de elegibilidad del defensor al atacante. El remanente queda para el defensor. El movimiento es atómico y no acuña tokens por el robo.
+
+#### Diferencia pendiente entre regla aprobada y código
+
+En la revisión de esta rama, `CombatMath.calculateLoot` implementa la fórmula de botín descrita y `CombatEngine` resuelve de forma síncrona. Sin embargo, el código actual calcula la fuerza ofensiva como `activeAttackReserve / avatarCount`, mientras que la regla aprobada documentada arriba es `T_A / 5`. Por tanto, **la tabla de reserva ofensiva todavía no está implementada fielmente en el contrato**. No declarar el combate conforme ni desplegarlo hasta corregir esta diferencia y añadir pruebas que cubran los cinco valores de la tabla.
+
+También debe verificarse que el contador de cinco intentos y el bloqueo de repetición por objetivo utilicen exactamente la ventana fija aprobada para el juego. El comportamiento del código debe cotejarse con la definición vigente de rondas antes de producción.
+
+El contrato vigente está en `contracts/contracts/seasonal/CombatEngine.sol`; la matemática está en `contracts/contracts/seasonal/CombatMath.sol`. No está desplegado ni auditado.
 
 ### 2.7 RankingEngine
 
