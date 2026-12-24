@@ -184,7 +184,9 @@ describe("ProductionEngine", function () {
 
     await moveTo(Number(season.endTime));
     expect(await manager.currentSeasonPhase(1)).to.equal(4);
-    await engine.connect(playerA).claimProduction([1]);
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "ClaimsClosedAfterSeason");
+    await closeSeason(engine);
     expect(await token.eligibleBalanceOf(playerA.address)).to.be.greaterThan(0n);
     expect(await engine.lastClaimedAt(1)).to.equal(season.endTime);
   });
