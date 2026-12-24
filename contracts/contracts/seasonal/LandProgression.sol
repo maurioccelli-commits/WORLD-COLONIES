@@ -122,6 +122,7 @@ contract LandProgression {
     function maximumDefenseReserveOf(address player) external view returns (uint256) {
         uint256 count = landNFT.landCountOf(player);
         if (count == 0) return 0;
-        return 110 * TOKEN * count;
+        uint256 perParcelMaximum = defensiveParcelCountOf[player] == 0 ? 100 * TOKEN : 110 * TOKEN;
+        return perParcelMaximum * count;
     }
 }
