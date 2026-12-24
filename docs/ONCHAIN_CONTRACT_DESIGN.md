@@ -113,21 +113,26 @@ La reserva ofensiva activa se distribuye equitativamente entre todos los avatare
 
 La cantidad de avatares determina la cantidad de ataques disponibles por ronda. No se aplica un límite fijo general de cinco ataques.
 
-#### Fuerza defensiva por parcela de nivel 1
+#### Fuerza defensiva por parcela: todos los niveles
 
-Para parcelas de nivel 1 solamente, la reserva defensiva activa se distribuye equitativamente entre todas las parcelas de nivel 1 del jugador:
+La reserva defensiva activa se reparte en partes iguales entre **todas las parcelas del jugador**, sin separar por nivel o especialización.
 
-`F_D = T_D / N_{P1}`
+- `T_D`: reserva defensiva activa total.
+- `N_P`: cantidad total de parcelas del jugador.
+- `S_D = T_D / N_P`: tokens asignados a cada parcela.
+- `Q_L`: requisito de tokens para alcanzar 100% según el nivel de esa parcela.
+- `F_D = (S_D / Q_L) × 100`: defensa individual antes del tope.
 
-`T_D` es la reserva defensiva activa y `N_{P1}` la cantidad de parcelas de nivel 1 del jugador. Cada token equivale a un punto porcentual. Cada parcela de nivel 1 tiene un máximo de 100%.
+| Nivel | Tokens para 100% |
+|---:|---:|
+| 1 | 100 |
+| 2 | 200 |
+| 3 | 400 |
+| 4 | 800 |
+| 5 | 1.600 |
 
-| Parcelas nivel 1 | Reserva defensiva | Tokens por parcela | Defensa por parcela |
-|---:|---:|---:|---:|
-| 1 | 100 | 100 | 100% |
-| 2 | 200 | 100 | 100% |
-| 4 | 100 | 25 | 25% |
+Ejemplo: con 4 parcelas y 400 tokens, cada una recibe 100 tokens; una parcela nivel 1 alcanza 100%, nivel 2 alcanza 50% y nivel 3 alcanza 25%. La especialización defensiva puede habilitar un máximo de 110%; las demás mantienen 100%.
 
-Esta fórmula de distribución se documenta exclusivamente para parcelas de nivel 1. No extrapolarla a niveles 2–5. Los tokens necesarios para alcanzar el 100% de protección dependen únicamente del nivel de la parcela y son iguales para parcelas comunes, mineras y defensivas: niveles 1–5 = 100/200/400/800/1.600 tokens. La especialización defensiva puede habilitar un máximo de 110%; la minera no. Los detalles de distribución de reservas para niveles superiores deben seguir sus reglas específicas aprobadas y no se deducen de los ejemplos de nivel 1.
 
 **Regla de costo de mejora especializada:** las subidas de nivel cuestan 10, 20, 40 y 80 CLY (1→2, 2→3, 3→4 y 4→5). Si la parcela es minera o defensiva, se agrega un 25% sobre el costo base de cada subida: los costos finales son 12,5; 25; 50 y 100 CLY respectivamente. El recargo se calcula por separado en cada mejora, sin acumularse ni capitalizarse. No se aplica a los tokens de protección. Estos últimos dependen únicamente del nivel de la parcela y son iguales para parcelas comunes, mineras y defensivas: 100/200/400/800/1.600 tokens para los niveles 1–5.
 
@@ -147,7 +152,7 @@ Las rondas son fijas a las 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UT
 
 #### Diferencia pendiente entre regla aprobada y código
 
-La documentación de reglas no certifica que el contrato actual ya implemente estos cálculos. Debe revisarse `CombatEngine` para confirmar el divisor ofensivo por cantidad de avatares, el divisor defensivo por cantidad de parcelas de nivel 1, las reglas de niveles superiores y la disponibilidad por avatar/ronda fija. Deben añadirse pruebas para cada ejemplo de las tablas, límites, reservas exclusivas, repetición por objetivo y liquidación exacta. No declarar el combate conforme ni desplegarlo hasta cerrar esas brechas.
+El cálculo defensivo por reparto entre todas las parcelas y escalado por nivel está implementado en `CombatEngine` y `LandProgression`, con una prueba de cartera mixta. La CI de esta revisión debe confirmar compilación y pruebas. Siguen pendientes otras verificaciones del combate: disponibilidad real por avatar/ronda, rondas fijas en horario argentino, reservas exclusivas, integración Sepolia, gas y auditoría independiente. No declarar el combate completo ni desplegarlo hasta cerrar esas brechas.
 
 El contrato está en `contracts/contracts/seasonal/CombatEngine.sol`; la matemática está en `contracts/contracts/seasonal/CombatMath.sol`. No está desplegado ni auditado.
 
@@ -272,14 +277,14 @@ No desplegar ni aceptar WLD real hasta resolver parámetros críticos, completar
 La implementación vigente debe ser síncrona y determinista. La documentación histórica sobre callbacks, timeout, bloqueo asíncrono y proveedor mock corresponde a una versión anterior.
 
 - Fuerza ofensiva individual: reserva ofensiva activa dividida entre la cantidad de avatares.
-- Para parcelas de nivel 1, fuerza defensiva individual: reserva defensiva activa dividida entre la cantidad de parcelas de nivel 1. No extrapolar esta fórmula a niveles 2–5.
+- La reserva defensiva activa se divide por igual entre todas las parcelas; cada cuota se convierte en defensa según el requisito de tokens del nivel de la parcela.
 - La cantidad de ataques disponibles por ronda corresponde a los avatares habilitados; no existe límite fijo general de cinco ataques.
 - Cada avatar puede atacar el mismo objetivo una sola vez por ronda fija: 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3).
 - El snapshot de fuerza se toma antes de liquidar la producción pendiente.
 - El botín usa la fórmula determinista aprobada; no hay RNG ni porcentaje fijo.
 - La liquidación del botín conserva tokens y elegibilidad en una sola transacción.
 
-El contrato y sus pruebas deben cotejarse con estas reglas; esta documentación no certifica conformidad. Aún no está desplegado ni auditado. Faltan pruebas específicas de distribución por avatar/parcela de nivel 1, rondas fijas, reservas exclusivas, integración real en Sepolia, medición de gas y revisión independiente.
+El cálculo de defensa igualitaria por nivel ya está incorporado en el contrato y cuenta con prueba de integración para una cartera mixta; la CI de la revisión actual aún debe aprobarse. El combate no está desplegado ni auditado. Faltan pruebas y verificaciones de disponibilidad por avatar, rondas fijas, reservas exclusivas, integración real en Sepolia, medición de gas y revisión independiente.
 
 ## 17. Estado de RankingEngine — primera implementación
 
