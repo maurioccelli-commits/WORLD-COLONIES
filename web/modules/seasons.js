@@ -40,4 +40,8 @@ async function selectSeason(){
  await loadSeasonModules();
  log("Temporada seleccionada: "+seasonId);
  await refreshAll();
+ if($("adminTab")&&!$("adminTab").classList.contains("hidden")){
+  await refreshSeasonFinalizationStatus().catch(e=>log("Estado de cierre: "+(e.message||String(e))));
+  runAllHealthChecks().catch(e=>log("Diagnóstico administrativo: "+(e.message||String(e))));
+ }
 }
