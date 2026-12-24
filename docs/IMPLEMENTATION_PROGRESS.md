@@ -152,3 +152,13 @@
 - Se añadió `combatAttackAvailability` como cálculo puro para evitar límites fijos en la interfaz.
 - Se agregó `web/modules/combat.test.js` y se incorporó a `web/validate.js`; verifica carteras de 1 y 6 avatares, capacidad agotada, valores defensivos si el contador supera la capacidad y que `refreshCombat` use el cálculo dinámico sin referencias al límite fijo 5.
 - CI aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51671117208: 100 pruebas de contratos, validación de frontend y el resto de jobs completados correctamente. No se desplegó ni fusionó.
+
+
+## Modelo administrativo actual y evolución a multisig (24-12-2026)
+
+- Decisión del propietario del proyecto: por ahora la administración queda bajo **una sola billetera**, controlada exclusivamente por el usuario. No se requieren tres billeteras ni una Safe para operar en esta etapa.
+- `web/modules/admin.js` permite acceso y ejecución administrativa cuando la billetera conectada coincide con el propietario on-chain. Si el propietario es una Safe, conserva la verificación 2-de-3 y el acceso de consulta de firmantes; las acciones solo se habilitan al conectar la propia cuenta propietaria.
+- `contracts/scripts/deploy.js` acepta `ADMIN_OWNER_ADDRESS` (opcional; por defecto usa la cuenta operadora). La dirección puede ser una EOA hoy o una cuenta inteligente/Safe en el futuro. La propiedad `Ownable` no depende del tipo de cuenta; `PlayerRegistry`, `AdminAssetController` y los demás controles terminan bajo la misma dirección administradora.
+- No se agrega un contrato multisig propio ni se crean firmantes ficticios. La futura multisig se incorporará usando Safe como propietario de los contratos, sin modificar la lógica del juego ni sus permisos `onlyOwner`.
+- **Pendiente antes de cerrar esta transición:** adaptar `create-season.js` y `deploy-season-modules.js` para ejecutar directamente con la billetera propietaria individual y conservar la generación de lotes Safe cuando el propietario sea una Safe. Hasta entonces, el flujo documentado de temporadas futuras sigue siendo Safe-específico y no debe presentarse como operativo para administración individual.
+- No se desplegó, no se ejecutaron transacciones en Sepolia/Mainnet y no se fusionó el PR. La compatibilidad de propiedad con Safe es una base arquitectónica, no una multisig ya configurada ni auditada.
