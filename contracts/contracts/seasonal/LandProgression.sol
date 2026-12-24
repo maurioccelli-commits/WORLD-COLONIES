@@ -151,6 +151,13 @@ contract LandProgression is Ownable {
         return level == 0 ? 1 : level;
     }
 
+    /// @notice Tokens required for 100% defense at the selected parcel level.
+    /// @dev The requirement is identical for common, mining and defensive specializations.
+    function defenseTokensForFullProtectionOf(uint256 landId) external view returns (uint256) {
+        uint8 level = levelOf(landId);
+        return (uint256(100) << (level - 1)) * TOKEN;
+    }
+
     /// @notice Defense cap for the selected parcel, expressed in 18-decimal percentage points.
     function defenseCapOf(uint256 landId) external view returns (uint256) {
         if (levelOf(landId) >= 2 && specializationOf[landId] == Specialization.Defensive) {
@@ -164,7 +171,8 @@ contract LandProgression is Ownable {
     function maximumDefenseReserveOf(address player) external view returns (uint256) {
         uint256 count = landNFT.landCountOf(player);
         if (count == 0) return 0;
-        uint256 perParcelMaximum = defensiveParcelCountOf[player] == 0 ? 100 * TOKEN : 110 * TOKEN;
-        return perParcelMaximum * count;
+        // Upper bound supports the maximum level (1,600 tokens for 100%) and
+        // defensive specialization (up to 110%) on every owned parcel.
+        return 1_760 * TOKEN * count;
     }
 }
