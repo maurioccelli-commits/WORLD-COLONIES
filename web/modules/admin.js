@@ -174,14 +174,14 @@ async function runHealthProbe(key){
   return {ok:true,detail:"CombatEngine responde. Ventana: "+windowSize+" s; límite por ventana: "+limit+"; próximo ID: "+next+"."};
  }
  if(key==="ranking"){
-  if(!ranking)return {configured:false,detail:"RankingEngine no está configurado para esta temporada."};
+  if(!ranking||!manager)return {configured:false,detail:"RankingEngine no está configurado para esta temporada."};
   const [finalized,started,top,seasonData]=await timeout(Promise.all([ranking.finalized(),ranking.finalizationStarted(),ranking.topEntries(1),manager.seasons(seasonId)]));
   const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
   const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
   return {ok:true,degraded:ended&&!finalized,detail:"RankingEngine responde. Finalizado: "+(finalized?"sí":"no")+"; cierre iniciado: "+(started?"sí":"no")+"; temporada terminada: "+(ended?"sí":"no")+"; entradas consultables: "+top.accounts.length+"."};
  }
  if(key==="prizes"){
-  if(!vault)return {configured:false,detail:"PrizeVault no está configurado."};
+  if(!vault||!manager)return {configured:false,detail:"PrizeVault o SeasonManager no están configurados."};
   const [pool,finalized,schedule,progress,seasonData,rankingAddress]=await timeout(Promise.all([vault.prizePool(seasonId),vault.seasonFinalized(seasonId),vault.prizeScheduleLength(seasonId),vault.allocationProgress(seasonId),manager.seasons(seasonId),vault.rankingEngineOf(seasonId)]));
   if(rankingAddress===zero)throw Error("PrizeVault no tiene un RankingEngine configurado para esta temporada.");
   const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
