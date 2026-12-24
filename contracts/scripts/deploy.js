@@ -207,6 +207,17 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
 
+  const controllerAddress = await adminAssets.getAddress();
+  const [registryOwner, controllerOwner, landController, avatarController, progressionController] = await Promise.all([
+    registry.owner(), adminAssets.owner(), land.adminController(), avatarNFT.adminController(), progression.adminController()
+  ]);
+  if ([registryOwner, controllerOwner].some(owner => owner.toLowerCase() !== adminMultisigAddress.toLowerCase())) {
+    throw new Error("PlayerRegistry and AdminAssetController must be owned by the verified Safe.");
+  }
+  if ([landController, avatarController, progressionController].some(controller => controller.toLowerCase() !== controllerAddress.toLowerCase())) {
+    throw new Error("The NFT and progression admin controllers are not wired consistently.");
+  }
+
   // Transfer every Ownable administrative surface to the verified Safe only after setup is complete.
   const ownableContracts = [manager, vault, land, sale, avatarNFT, avatarSale, progression];
   for (const contract of ownableContracts) {
