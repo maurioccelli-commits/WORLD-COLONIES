@@ -305,7 +305,7 @@ Esta especificación define el cálculo del botín. No declara que el CombatEngi
 ## Registro de jugadores y concesiones administrativas
 
 - `PlayerRegistry` permite que cada wallet se registre por sí misma una sola vez. No hay baja ni reasignación de identidad. La concesión administrativa exige que el destinatario ya esté registrado.
-- `AdminAssetController` es propiedad de la Safe 2-de-3. Es el único controlador autorizado para emitir parcelas y avatares administrativos; cada operación emite eventos y valida el registro del destinatario.
+- `AdminAssetController` termina bajo propiedad de la Safe 2-de-3; el deployer solo conserva propiedad temporal durante el cableado inicial. Es el único controlador autorizado para emitir parcelas y avatares administrativos; cada operación emite eventos y valida el registro del destinatario.
 - La concesión de una parcela es atómica: se emite el NFT soulbound y se asigna su nivel (1–5) y tipo (común, minera o defensiva) en el contrato de progresión de esa temporada. Si falla cualquiera de los pasos, toda la transacción se revierte.
 - Cada parcela conserva su ID único dentro del máximo global de 18.000. No se puede volver a conceder una parcela ya emitida. Las concesiones de avatares aceptan de 1 a 100 por transacción; el contrato de NFT no admite transferencias ni aprobaciones.
 - El controlador puede asociar una sola progresión por temporada. Para temporadas futuras, el nuevo `LandProgression` debe pertenecer a la misma Safe y quedar vinculado por una transacción de la Safe antes de conceder parcelas.
