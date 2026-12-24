@@ -184,6 +184,18 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)).wait();
 
+  const adminAssets = await deployContract("AdminAssetController", [
+    adminMultisigAddress,
+    await registry.getAddress(),
+    await land.getAddress(),
+    await avatarNFT.getAddress(),
+    seasonId,
+    await progression.getAddress()
+  ]);
+  await (await land.setAdminController(await adminAssets.getAddress())).wait();
+  await (await avatarNFT.setAdminController(await adminAssets.getAddress())).wait();
+  await (await progression.setAdminController(await adminAssets.getAddress())).wait();
+
   const combat = await deployContract("CombatEngine", [
     await land.getAddress(),
     await avatarNFT.getAddress(),
