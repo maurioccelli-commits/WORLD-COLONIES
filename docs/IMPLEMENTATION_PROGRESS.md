@@ -169,7 +169,7 @@
 ### Decisiones de arquitectura
 - Cada temporada tiene un ERC-20 propio, desplegado por `SeasonManager.createSeason`. La dirección del token, el ID y la ventana temporal quedan registrados en `SeasonManager.seasons(seasonId)`. No se comparte ni se reutiliza el token entre temporadas.
 - Los módulos de producción, ranking, combate y progresión se construyen para un `seasonId` y resuelven/verifican la dirección del token de esa temporada. El token comprueba además que los módulos autorizados corresponden a su propio manager/temporada. La configuración debe rechazar cruces entre temporadas.
-- `SeasonManager` ya ofrece duración por temporada: 15 días por defecto y una sobrecarga que admite de 1 a 90 días. Inicio y final son inmutables después de crear la temporada y las temporadas no pueden solaparse. Una duración diferente se decide al crear la siguiente temporada; no se extenderá ni acortará retroactivamente una temporada ya iniciada.
+- `SeasonManager` ya ofrece duración por temporada: 15 días por defecto y una sobrecarga que admite días enteros positivos sin máximo fijo de 90 días. Inicio y final son inmutables después de crear la temporada y las temporadas no pueden solaparse. Una duración diferente se decide al crear la siguiente temporada; no se extenderá ni acortará retroactivamente una temporada ya iniciada.
 
 ### Motor de eventos
 - `SeasonEventEngine` registra eventos por `seasonId`, con tipo, inicio, fin, parámetro y estado habilitado. Limita cada temporada a 32 eventos y valida que el intervalo esté dentro de la temporada.
@@ -180,7 +180,7 @@
 
 ### Pruebas añadidas
 - `SeasonEventEngine.test.js`: programación X2 y lectura dentro/fuera de ventana, rechazo de solapamientos, ventanas inválidas, multiplicadores fuera de rango, deshabilitación previa y control de propietario.
-- `SeasonManager.test.js`: token distinto por temporada, duración corta y larga, y rechazo de duraciones fuera del rango 1–90 días.
+- `SeasonManager.test.js`: token distinto por temporada, duración corta y larga, y rechazo de duración cero y de desbordamiento del timestamp.
 - Estas pruebas se agregaron a la suite Hardhat. La CI del nuevo commit debe completarse antes de considerar aprobados los cambios.
 - No se desplegó ningún contrato en Sepolia/Mainnet ni se ejecutaron transacciones de usuario.
 
@@ -196,3 +196,13 @@
 - El script create-season.js acepta SEASON_DURATION_DAYS; si se omite, usa 15. La creación directa y los lotes Safe incluyen el mismo valor.
 - Se añadieron pruebas para duraciones de 5, 10, 30 y 365 días, límites exactos de transición, temporada predeterminada y rechazo de duración cero.
 - La implementación debe pasar CI antes de considerarse validada. No se despliega ni fusiona automáticamente.
+
+
+### Integración de las fases de temporada — 24-12-2026
+
+- `ProductionEngine.claimProduction` bloquea reclamaciones en fase 3; mantiene reclamaciones habilitadas en fases 1 y 2 y permite liquidar la producción final después del cierre.
+- `ProductionEngine.settleForCombat` queda limitado a fases 2 y 3 y exige que quien lo llame sea un controlador de combate autorizado en el token de esa temporada. Esto evita que un usuario eluda la pausa de reclamaciones de Guerra total llamando directamente a la función de liquidación.
+- `CombatEngine.attack` rechaza ataques en fase 1 y los permite en fases 2 y 3.
+- Se añadieron pruebas para el bloqueo de ataques en fase 1, ataques activos en fase 3, pausa de reclamaciones y liquidación final tras el cierre.
+- `deploy-season-modules.js` ahora despliega también `CombatEngine` y añade su autorización al lote Safe (7 llamadas) o la configura directamente cuando el propietario es una EOA. Requiere `COMBAT_AVATAR_NFT_ADDRESS` y verifica todos los vínculos de temporada del motor de combate.
+- Pendiente: ejecutar CI sobre el último commit, revisar el flujo completo de despliegue y realizar pruebas de extremo a extremo en Sepolia cuando se autorice. Sin despliegues ni transacciones en redes.
