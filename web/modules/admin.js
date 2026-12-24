@@ -9,6 +9,7 @@ const ADMIN_HEALTH_MODULES=[
  {key:"production",label:"Producción"},
  {key:"attacks",label:"Ataques y defensa"},
  {key:"ranking",label:"Ranking"},
+ {key:"finalization",label:"Cierre de temporada"},
  {key:"prizes",label:"Premios"}
 ];
 const adminHealthRecords={};
@@ -179,6 +180,17 @@ async function runHealthProbe(key){
   const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
   const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
   return {ok:true,degraded:ended&&!finalized,detail:"RankingEngine responde. Finalizado: "+(finalized?"sí":"no")+"; cierre iniciado: "+(started?"sí":"no")+"; temporada terminada: "+(ended?"sí":"no")+"; entradas consultables: "+top.accounts.length+"."};
+ }
+ if(key==="finalization"){
+  if(!vault||!manager)return {configured:false,detail:"PrizeVault o SeasonManager no están configurados."};
+  const [seasonData,finalized,rankingAddress,progress]=await timeout(Promise.all([manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rankingEngineOf(seasonId),vault.allocationProgress(seasonId)]));
+  if(rankingAddress===zero)throw Error("No hay RankingEngine configurado para esta temporada.");
+  const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
+  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
+  const rank=new ethers.Contract(rankingAddress,["function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function heapLength() view returns(uint256)"],readProvider||provider);
+  const [rankingFinalized,winners,remaining]=await timeout(Promise.all([rank.finalized(),rank.winnerCount(),rank.heapLength()]));
+  const pending=ended&&!finalized;
+  return {ok:true,degraded:pending,detail:"Temporada terminada: "+(ended?"sí":"no")+"; ranking: "+(rankingFinalized?"cerrado":"pendiente")+"; ganadores: "+winners+"; entradas restantes: "+remaining+"; cursor de reparto: "+progress.payoutCursor+"; premios: "+(finalized?"finalizados":"pendientes")+"."};
  }
  if(key==="prizes"){
   if(!vault||!manager)return {configured:false,detail:"PrizeVault o SeasonManager no están configurados."};
