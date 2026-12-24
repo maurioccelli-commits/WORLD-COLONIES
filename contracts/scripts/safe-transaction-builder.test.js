@@ -3,12 +3,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { Interface } = require("ethers");
-const { createSafeBatch, createSafeTransaction } = require("./safe-transaction-builder");
+const { createSafeBatch, createSafeTransaction, calculateSafeBatchChecksum } = require("./safe-transaction-builder");
 
 const safe = "0x0000000000000000000000000000000000000001";
 const target = "0x0000000000000000000000000000000000000002";
 
-test("creates an importable Safe Transaction Builder batch with readable ABI calls", () => {
+test("creates an importable Safe Transaction Builder batch with readable ABI calls and valid checksum", () => {
   const iface = new Interface(["function setPrizeSchedule(uint256 seasonId,uint16[] sharesBps)"]);
   const tx = createSafeTransaction(target, iface, "setPrizeSchedule", [7n, [2000, 1500, 1000]]);
   assert.equal(tx.to, target);
@@ -28,6 +28,13 @@ test("creates an importable Safe Transaction Builder batch with readable ABI cal
   assert.equal(batch.meta.createdFromSafeAddress, safe);
   assert.equal(batch.meta.createdFromOwnerAddress, "");
   assert.equal(batch.transactions.length, 1);
+  const withoutChecksum = { ...batch, meta: { ...batch.meta } };
+  delete withoutChecksum.meta.checksum;
+  assert.equal(batch.meta.checksum, calculateSafeBatchChecksum(withoutChecksum));
+  assert.match(batch.meta.checksum, /^0x[0-9a-f]{64}$/);
+
+  const tampered = { ...withoutChecksum, transactions: [{ ...tx, value: "1" }] };
+  assert.notEqual(batch.meta.checksum, calculateSafeBatchChecksum(tampered));
 });
 
 test("rejects invalid addresses, missing methods, and incomplete batches", () => {
