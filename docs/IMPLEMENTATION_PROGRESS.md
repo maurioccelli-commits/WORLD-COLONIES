@@ -151,4 +151,4 @@
 - `web/modules/combat.js` ya no muestra el máximo fijo de cinco ataques. El contador, los ataques restantes y el estado del botón se derivan de `avatarCountOf(wallet)` y `attacksUsedInWindow(wallet)`.
 - Se añadió `combatAttackAvailability` como cálculo puro para evitar límites fijos en la interfaz.
 - Se agregó `web/modules/combat.test.js` y se incorporó a `web/validate.js`; verifica carteras de 1 y 6 avatares, capacidad agotada, valores defensivos si el contador supera la capacidad y que `refreshCombat` use el cálculo dinámico sin referencias al límite fijo 5.
-- CI de esta modificación de interfaz pendiente. No se desplegó ni fusionó.
+- CI aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51671117208: 100 pruebas de contratos, validación de frontend y el resto de jobs completados correctamente. No se desplegó ni fusionó.
