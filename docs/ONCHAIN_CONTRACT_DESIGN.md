@@ -394,3 +394,16 @@ La reserva defensiva activa se reparte en partes iguales entre todas las parcela
 - `SeasonManager.test.js`: token distinto por temporada, duración corta y larga, y rechazo de duraciones fuera del rango 1–90 días.
 - Estas pruebas se agregaron a la suite Hardhat. La CI del nuevo commit debe completarse antes de considerar aprobados los cambios.
 - No se desplegó ningún contrato en Sepolia/Mainnet ni se ejecutaron transacciones de usuario.
+
+
+## Duración configurable y fases automáticas de temporada — 24-12-2026
+
+- La duración se configura al crear cada temporada como una cantidad positiva de días enteros, sin máximo fijo de 90 días. El valor predeterminado, si no se indica otro, es 15 días.
+- El contrato calcula automáticamente tres fases iguales en tiempo exacto: **Producción**, **Producción + ataques** y **Guerra total**. Las transiciones ocurren al cumplirse un tercio y dos tercios de la duración total.
+- Ejemplos: 5 días = 40 horas por fase; 10 días = 80 horas por fase; 30 días = 10 días por fase.
+- Las fechas de inicio y fin son inmutables después de crear la temporada. La duración de una temporada activa no puede cambiarse; se configura la siguiente temporada de forma independiente.
+- Cada temporada sigue teniendo su propio token ERC-20, sin reutilización ni mezcla entre temporadas.
+- SeasonManager expone phaseAt(seasonId, timestamp) y currentSeasonPhase(seasonId) para consultar la fase derivada del calendario.
+- El script create-season.js acepta SEASON_DURATION_DAYS; si se omite, usa 15. La creación directa y los lotes Safe incluyen el mismo valor.
+- Se añadieron pruebas para duraciones de 5, 10, 30 y 365 días, límites exactos de transición, temporada predeterminada y rechazo de duración cero.
+- La implementación debe pasar CI antes de considerarse validada. No se despliega ni fusiona automáticamente.
