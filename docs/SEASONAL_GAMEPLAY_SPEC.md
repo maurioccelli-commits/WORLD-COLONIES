@@ -429,7 +429,7 @@ La regla anterior determina el resultado económico de la comparación de fuerza
 - **Fase 2 — Producción + ataques:** la producción continúa; se habilitan los ataques; se permiten reclamaciones.
 - **Fase 3 — Guerra total:** la producción continúa y los ataques siguen habilitados; se bloquean las reclamaciones. La producción no retirada queda expuesta a los ataques hasta el cierre.
 - Al terminar la temporada se liquida únicamente la producción acumulada hasta el timestamp exacto de cierre. El bloqueo de reclamaciones corresponde a la fase 3, no a una modificación retroactiva del cierre.
-- La implementación actual de SeasonManager calcula y expone la fase según el timestamp. La aplicación efectiva de los bloqueos y habilitaciones se implementa en ProductionEngine y CombatEngine; su validación completa depende de la suite CI y de revisar la configuración de despliegue de ambos módulos.
+- La aplicación efectiva de las fases se implementó en ProductionEngine y CombatEngine: reclamaciones en fases 1–2, ataques en fases 2–3, pausa de reclamaciones en fase 3 y liquidación final después del cierre. La CI aprobó 110 pruebas de contratos en el commit de código `37ae332e`; falta la verificación operacional en Sepolia y la auditoría independiente.
 
 
 ### Integración contractual de las fases — actualización 24-12-2026
