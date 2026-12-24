@@ -38,6 +38,8 @@ function renderAdminHealth(){
  }
 }
 function hideAdminPanel(){
+ manualPrizeCandidate=null;
+ const pay=$("manualPrizePayBtn");if(pay)pay.disabled=true;
  const tab=$("adminTab");if(tab)tab.classList.add("hidden");
  if(document.body.classList.contains("world-view"))document.body.classList.remove("world-view");
  if($("page-admin"))$("page-admin").classList.remove("active");
@@ -168,7 +170,7 @@ async function inspectManualPrize(){
   if(!finalized)throw Error("El reparto de esta temporada todavía no terminó on-chain.");
   if(claimed)throw Error("Este premio ya fue entregado. No se puede pagar por segunda vez.");
   if(BigInt(amount)===0n)throw Error("Esta billetera no tiene un premio asignado en el ranking final.");
-  manualPrizeCandidate={recipient:ethers.getAddress(recipient),amount:BigInt(amount)};
+  manualPrizeCandidate={seasonId,recipient:ethers.getAddress(recipient),amount:BigInt(amount)};
   const canExecute=adminOwnerAddress&&wallet&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase();
   setText("manualPrizeStatus","Premio verificado: "+fmt(amount,18)+" WLD. "+(canExecute?"La Safe está conectada y puede proponer/confirmar la operación.":"Solo lectura: conectá la propia Safe para ejecutar el pago."));
   setDisabled("manualPrizePayBtn",!canExecute);
@@ -182,6 +184,7 @@ async function manualPayPrize(){
   if(!manualPrizeCandidate)throw Error("Primero verificá una billetera beneficiaria.");
   const owner=await (new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)"],provider)).owner();
   if(!wallet||wallet.toLowerCase()!==owner.toLowerCase())throw Error("Para ejecutar el pago debés conectar la propia Safe, no una cuenta firmante individual.");
+  if(manualPrizeCandidate.seasonId!==seasonId)throw Error("La temporada cambió. Volvé a verificar el premio.");
   const recipient=manualPrizeCandidate.recipient;
   const [finalized,amount,claimed]=await Promise.all([
    vault.seasonFinalized(seasonId),vault.prizeAmount(seasonId,recipient),vault.prizeClaimed(seasonId,recipient)
