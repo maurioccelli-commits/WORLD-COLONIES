@@ -141,6 +141,6 @@
 - Se mantiene la restricción de un ataque por atacante y parcela objetivo dentro de la misma ronda.
 - El índice de ronda usa el desfase horario argentino UTC−3: los cambios se producen exactamente a las 22:00, 04:00, 10:00 y 16:00 hora argentina. No es un cooldown móvil ni una ventana alineada a medianoche UTC.
 - La reserva de ataque sigue siendo un bloqueo separado de seis horas desde su asignación; no se cambia esa regla al ajustar el calendario de rondas.
-- Se actualizaron las pruebas para demostrar que seis avatares permiten seis intentos y que el límite cambia al comenzar la siguiente ronda fija.
+- Se actualizaron las pruebas para demostrar que seis avatares permiten seis intentos, que el límite cambia al comenzar la siguiente ronda y que el índice cambia exactamente en el segundo de inicio de cada ronda argentina.
 - CI anterior, commit `c2430603aed17b5531f44c9005b4abe1765ad170`: 99 pruebas de contratos aprobadas; ambos jobs (Hardhat y ranking-stress) aprobados. CI de la nueva modificación de rondas/capacidad aún pendiente.
 - Sin despliegues ni transacciones en redes. PR #6 permanece Draft.
