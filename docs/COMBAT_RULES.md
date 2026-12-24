@@ -1,38 +1,77 @@
 # Reglas aprobadas de combate — WORLD COLONIES
 
-**Estado:** reglas económicas recuperadas de las decisiones del 22 y 23 de diciembre de 2026. Esta especificación es la referencia funcional; no debe inferirse una regla diferente a partir de una implementación antigua.
+**Estado:** especificación funcional actualizada el 24-12-2026. Esta referencia prevalece sobre fórmulas antiguas que dividan la reserva ofensiva entre cinco o utilicen el saldo total sin considerar las reservas explícitas.
 
 ## 1. Resolución determinista
 
 Cada ataque se resuelve inmediatamente y de forma síncrona en la misma transacción on-chain. No se utiliza proveedor de aleatoriedad, oráculo, semilla externa ni sorteo.
 
-## 2. Reserva ofensiva y fuerza por ataque
+## 2. Reserva ofensiva y fuerza individual por avatar
 
-Cada wallet tiene un máximo de cinco intentos por ventana fija de seis horas. La reserva ofensiva total se divide entre cinco:
+La reserva ofensiva activa se distribuye equitativamente entre todos los avatares de combate del jugador. No existe divisor fijo de cinco.
 
-`F_A = T_A / 5`
+`F_A = T_A / N_A`
 
-`T_A` es la cantidad total de tokens asignados a la reserva ofensiva. Un token equivale a un punto porcentual antes de dividir entre los cinco ataques.
+- `T_A`: total de tokens asignados a la reserva ofensiva activa.
+- `N_A`: cantidad de avatares de combate del jugador.
+- Cada token asignado equivale a 1 punto porcentual de fuerza antes de distribuir la reserva.
+- Todos los avatares reciben la misma cantidad de tokens y, por tanto, la misma fuerza individual.
+- La cantidad de avatares determina cuántos ataques puede realizar el jugador en la ronda, conforme a las reglas de disponibilidad por avatar. No se impone un límite fijo de cinco ataques.
 
-| Reserva ofensiva total | Fuerza por ataque |
-|---:|---:|
-| 100 tokens | 20% |
-| 200 tokens | 40% |
-| 300 tokens | 60% |
-| 400 tokens | 80% |
-| 500 tokens | 100% |
+| Avatares | Reserva ofensiva | Tokens por avatar | Fuerza por avatar |
+|---:|---:|---:|---:|
+| 1 | 100 | 100 | 100% |
+| 2 | 200 | 100 | 100% |
+| 2 | 100 | 50 | 50% |
+| 4 | 100 | 25 | 25% |
+| 10 | 100 | 10 | 10% |
 
-La fuerza máxima de un ataque es 100%.
+La reserva queda bloqueada mientras esté asignada; no puede gastarse ni asignarse a defensa. No se cuenta dos veces.
 
-## 3. Defensa y resultado
+## 3. Reserva defensiva y fuerza por parcela — nivel 1
 
-La reserva defensiva se distribuye entre las parcelas del defensor. Cada parcela aplica su límite defensivo individual. La equivalencia base es 1 token defensivo = 1 punto porcentual, con límite general de 100%; las mejoras defensivas aprobadas pueden elevar el límite de una parcela especializada hasta 110%.
+Para parcelas de **nivel 1 solamente**, la reserva defensiva activa se distribuye equitativamente entre todas las parcelas de nivel 1 que posee el jugador.
 
-- Atacante gana solo si `F_A > F_D`.
-- Defensor gana si `F_A <= F_D`; el empate favorece al defensor.
-- La fuerza se determina antes de liquidar la producción del objetivo.
+`F_D = T_D / N_{P1}`
 
-## 4. Fórmula del botín
+- `T_D`: total de tokens asignados a la reserva defensiva activa.
+- `N_{P1}`: cantidad de parcelas de nivel 1 del jugador.
+- Cada token asignado equivale a 1 punto porcentual de fuerza defensiva.
+- Cada parcela recibe la misma cantidad de tokens y la misma fuerza.
+- El máximo de defensa de una parcela de nivel 1 es 100%.
+
+| Parcelas nivel 1 | Reserva defensiva | Tokens por parcela | Defensa por parcela |
+|---:|---:|---:|---:|
+| 1 | 100 | 100 | 100% |
+| 2 | 200 | 100 | 100% |
+| 4 | 100 | 25 | 25% |
+
+**Alcance:** esta fórmula y esta tabla describen exclusivamente parcelas de nivel 1. No se debe extrapolar esta distribución a parcelas de niveles 2–5 sin aplicar la tabla y las reglas específicas aprobadas para esos niveles.
+
+La reserva defensiva queda bloqueada mientras esté asignada; no puede gastarse ni asignarse a ataque. Una misma unidad de token no puede estar simultáneamente en ambas reservas ni en el saldo libre.
+
+## 4. Tabla de protección por nivel registrada
+
+La tabla registrada para alcanzar el 100% de protección según nivel y tipo de parcela es:
+
+| Nivel | Parcela común | Parcela minera o defensiva |
+|---:|---:|---:|
+| 1 | 100 | 100 |
+| 2 | 200 | 200 |
+| 3 | 300 | 400 |
+| 4 | 400 | 800 |
+| 5 | 500 | 1.600 |
+
+La especialización defensiva puede habilitar un máximo de 110%; la especialización minera no habilita ese máximo. Esta tabla de protección por nivel no sustituye la fórmula de distribución de la reserva entre parcelas de nivel 1. Los cálculos y reglas de distribución de niveles 2–5 deben respetar la especificación específica aprobada y no inferirse de la tabla de nivel 1.
+
+## 5. Resultado del combate
+
+- El atacante gana únicamente si `F_A > F_D`.
+- El defensor gana si `F_A <= F_D`; el empate favorece al defensor.
+- La fuerza defensiva aplicable es la de la parcela objetivo.
+- Las fuerzas se determinan antes de liquidar la producción pendiente del objetivo.
+
+## 6. Fórmula del botín
 
 `R = P × 0.50 × ((F_A − F_D) / F_A)`, solo cuando `F_A > F_D`.
 
@@ -50,30 +89,31 @@ Si `F_A <= F_D`, `R = 0`.
 | 75% | 12,5% |
 | 100% | 0% |
 
-## 5. Límites de intentos
+## 7. Límites y rondas
 
-- Máximo cinco intentos por wallet en cada ventana fija de seis horas.
-- Cada atacante puede atacar cada parcela objetivo una sola vez dentro de esa ventana.
+- La cantidad de ataques disponibles por ronda se corresponde con la cantidad de avatares habilitados del jugador; no existe un límite fijo general de cinco ataques.
+- Cada avatar puede atacar una parcela objetivo como máximo una vez dentro de la ronda fija.
+- Las rondas son fijas: 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3).
+- No es un cooldown móvil de seis horas.
 - No existe un límite acumulado global de robo por parcela.
-- Un intento válido consume intento aunque el atacante no supere la defensa y robe cero.
-- Los intentos no se acumulan entre ventanas.
+- Un intento válido consume la disponibilidad de ataque de ese avatar aunque no supere la defensa y robe cero.
 
-La ventana debe ser la ronda fija aprobada para el juego; no debe convertirse en un cooldown móvil de seis horas.
-
-## 6. Liquidación
+## 8. Liquidación
 
 El ataque liquida la producción disponible al propietario de la parcela. Si hay robo, mueve exactamente `R` de elegibilidad del defensor al atacante; el remanente queda al defensor. La operación es atómica y el robo no acuña tokens.
 
-## 7. Brecha detectada en el contrato actual
+## 9. Brechas de implementación que deben verificarse
 
-En la rama `architecture/modular-foundation`, `CombatMath.calculateLoot` implementa la fórmula de botín, pero `CombatEngine` calcula actualmente la fuerza ofensiva dividiendo la reserva activa por la cantidad de avatares. La regla aprobada exige dividir la reserva total entre cinco. La tabla de 100/200/300/400/500 tokens aún no está implementada fielmente en el contrato.
+La documentación anterior no certifica que el contrato actual ya cumpla estas reglas. La implementación debe:
+- calcular la fuerza ofensiva como reserva activa dividida por cantidad de avatares;
+- calcular, para parcelas de nivel 1, la fuerza defensiva como reserva activa dividida por cantidad de parcelas de nivel 1;
+- aplicar los límites y reglas específicos de nivel/especialización sin extrapolar la fórmula de nivel 1;
+- eliminar cualquier contador global fijo de cinco ataques y aplicar disponibilidad por avatar y las rondas fijas;
+- probar las filas de las tablas anteriores, el empate a favor del defensor, la conservación de reservas y la liquidación exacta del botín.
 
-Por lo tanto:
-- Esta documentación registra la regla acordada, no certifica que el contrato ya la cumpla.
-- Corregir el cálculo del contrato y agregar pruebas específicas para cada fila de la tabla antes de desplegar.
-- Verificar también el anclaje de las ventanas de seis horas contra las rondas fijas vigentes.
+No declarar el combate conforme ni desplegarlo hasta que el código y las pruebas reflejen estas reglas.
 
-## 8. Referencias de implementación
+## 10. Referencias de implementación
 
 - `contracts/contracts/seasonal/CombatEngine.sol`
 - `contracts/contracts/seasonal/CombatMath.sol`
