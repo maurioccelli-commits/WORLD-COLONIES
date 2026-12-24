@@ -1125,7 +1125,7 @@ async function selectGlobeLand(id){
   const activeAttack=combat?await token.activeAttackReserveOf(wallet):0n;
   const canAttack=!mine&&!!combat&&phase===2&&used<5&&activeAttack>0n&&accumulated>0n;
   setDisabled("targetAttackBtn",!canAttack);$("targetAttackBtn").style.display=canAttack?"":"none";
-  if(!mine&&combat&&!canAttack)notice("targetNotice",accumulated===0n?"Esta parcela no tiene producción disponible para robar.":phase!==2?"Los ataques no están habilitados en esta fase.":"Ya utilizaste tus cinco ataques de esta ventana.","warn");
+  if(!mine&&combat&&!canAttack)notice("targetNotice",accumulated===0n?"Esta parcela no tiene producción disponible para robar.":phase!==2?"Los ataques no están habilitados en esta fase.":used>=5?"Ya utilizaste tus cinco ataques de esta ventana.":activeAttack===0n?"Primero asigná CLY a la reserva de ataque; quedarán bloqueados durante 6 horas.":"No se puede atacar en este momento.","warn");
  }catch(e){
   setText("targetLandState","No disponible");setText("targetStatus","Error");updateTargetBuyButton();$("targetAttackBtn").style.display="none";
   notice("targetNotice","No se pudieron consultar los datos de esta parcela.");
