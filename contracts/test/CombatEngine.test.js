@@ -392,6 +392,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     await moveTo(start + 22 * 3600);
     await production.connect(attacker).claimProduction([1]);
     await production.connect(defender).claimProduction([2, 4, 6, 8, 10, 12, 14]);
+    await moveTo(start + 23 * 3600);
     const transferAmount = ethers.parseUnits("30", 18);
     await token.connect(attacker).transfer(defender.address, transferAmount);
     await progression.connect(defender).upgradeLand(2, 2);
@@ -401,11 +402,11 @@ describe("CombatEngine deterministic avatar combat", function () {
 
     const defensiveAttack = await combat.connect(attacker).attack(2);
     await expect(defensiveAttack).to.emit(combat, "AttackResolved")
-      .withArgs(1, attacker.address, defender.address, 2, ethers.parseUnits("220", 18),
+      .withArgs(1, attacker.address, defender.address, 2, ethers.parseUnits("10", 18),
         ethers.parseUnits("60", 18), ethers.parseUnits("110", 18), 0);
     const basicAttack = await combat.connect(attacker).attack(4);
     await expect(basicAttack).to.emit(combat, "AttackResolved")
-      .withArgs(2, attacker.address, defender.address, 4, ethers.parseUnits("220", 18),
+      .withArgs(2, attacker.address, defender.address, 4, ethers.parseUnits("10", 18),
         ethers.parseUnits("60", 18), ethers.parseUnits("100", 18), 0);
   });
 
