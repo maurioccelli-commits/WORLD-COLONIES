@@ -112,7 +112,7 @@ La escala base y la distribución por avatares/parcelas quedan aprobadas. La imp
 - Un mismo atacante puede atacar cada parcela objetivo una sola vez por ronda, aunque tenga más avatares.
 - El registro de repetición se identifica por atacante + ID de parcela + ronda.
 - Un atacante sí puede atacar distintas parcelas del mismo propietario; otros jugadores también pueden atacar la misma parcela durante esa ronda.
-- Las rondas son globales y fijas, alineadas a UTC mediante el tiempo de bloque. Al comenzar una nueva ronda se habilita volver a atacar la misma parcela.
+- Las rondas son globales y fijas de seis horas, determinadas por el tiempo de bloque y no por el momento del ataque. El ancla horaria exacta de las rondas debe confirmarse; al comenzar una nueva ronda se habilita volver a atacar la misma parcela.
 - Los ataques no utilizados no se acumulan para la ronda siguiente.
 - No se permite atacar parcelas propias.
 
@@ -305,7 +305,7 @@ La tasa numérica, el límite de acumulación y la economía total de emisión s
 
 La implementación vigente es síncrona y determinista; no requiere aleatoriedad externa. Los párrafos históricos sobre espera de callbacks, timeout, bloqueo asíncrono y porcentaje fijo no describen la versión actual.
 
-- Cada wallet dispone de tantos ataques por ronda UTC fija de seis horas como avatares posea.
+- Cada wallet dispone de tantos ataques por ronda fija de seis horas como avatares posea.
 - Cada atacante puede atacar cada parcela una sola vez por ronda; otros atacantes pueden atacar esa misma parcela durante la ronda.
 - El atacante necesita un avatar soulbound, pero no necesita parcelas.
 - La fuerza ofensiva usa el saldo total dividido por avatares; la defensa usa el saldo total del defensor dividido por parcelas.
