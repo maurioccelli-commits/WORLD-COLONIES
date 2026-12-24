@@ -228,7 +228,7 @@ La contabilidad del botín debe escoger un modelo único: tokens custodiados en 
 5. Toda salida consume primero elegibilidad del emisor.
 6. Cada intervalo de producción se reclama como máximo una vez.
 7. El defensor pierde exactamente lo que el atacante recibe; el suministro no aumenta.
-8. No más de cinco intentos por jugador y ventana.
+8. La disponibilidad de ataques por ronda corresponde a los avatares habilitados; cada avatar solo puede atacar una vez al mismo objetivo por ronda fija.
 9. No hay cambios de elegibilidad después del límite de temporada.
 10. El heap coincide con el orden real de puntuaciones en simulaciones aleatorias.
 11. Ninguna posición cobra dos veces ni un administrador puede cambiar ganadores.
@@ -267,17 +267,17 @@ No desplegar ni aceptar WLD real hasta resolver parámetros críticos, completar
 
 ## 16. Estado vigente de CombatEngine
 
-La implementación vigente es síncrona y determinista. La documentación histórica sobre callbacks, timeout, bloqueo asíncrono y proveedor mock corresponde a una versión anterior y no describe el contrato actual.
+La implementación vigente debe ser síncrona y determinista. La documentación histórica sobre callbacks, timeout, bloqueo asíncrono y proveedor mock corresponde a una versión anterior.
 
-- Cinco ataques por wallet en ventanas UTC de seis horas; fallidos consumen intento.
-- Un atacante necesita avatar soulbound, pero no parcelas.
-- Fuerza ofensiva: saldo total dividido por cantidad de avatares.
-- Fuerza defensiva: saldo total del defensor dividido por cantidad de parcelas.
+- Fuerza ofensiva individual: reserva ofensiva activa dividida entre la cantidad de avatares.
+- Para parcelas de nivel 1, fuerza defensiva individual: reserva defensiva activa dividida entre la cantidad de parcelas de nivel 1. No extrapolar esta fórmula a niveles 2–5.
+- La cantidad de ataques disponibles por ronda corresponde a los avatares habilitados; no existe límite fijo general de cinco ataques.
+- Cada avatar puede atacar el mismo objetivo una sola vez por ronda fija: 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3).
 - El snapshot de fuerza se toma antes de liquidar la producción pendiente.
 - El botín usa la fórmula determinista aprobada; no hay RNG ni porcentaje fijo.
 - La liquidación del botín conserva tokens y elegibilidad en una sola transacción.
 
-El contrato y sus pruebas unitarias están en CI, pero aún no están desplegados ni auditados. Faltan integración real en Sepolia, estrés/gas específico del combate y revisión independiente.
+El contrato y sus pruebas deben cotejarse con estas reglas; esta documentación no certifica conformidad. Aún no está desplegado ni auditado. Faltan pruebas específicas de distribución por avatar/parcela de nivel 1, rondas fijas, reservas exclusivas, integración real en Sepolia, medición de gas y revisión independiente.
 
 ## 17. Estado de RankingEngine — primera implementación
 
