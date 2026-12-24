@@ -58,3 +58,76 @@ function renderAttackFeed(){
   row.append(line,time);host.appendChild(row);
  }
 }
+
+async function assignAttackReserve(){
+ const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat;
+ const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ try{
+  if(!currentCombat)throw Error("El combate no está habilitado.");
+  const raw=String($("attackReserveAmount")?.value||"").trim();
+  if(!raw||!Number.isFinite(Number(raw))||Number(raw)<=0)throw Error("Ingresá una cantidad positiva de CLY.");
+  const amount=ethers.parseUnits(raw,tokenDecimals);
+  const tx=await currentCombat.assignAttack(amount);
+  log("Reserva de ataque enviada · "+tx.hash);
+  const receipt=await tx.wait();
+  if(Number(receipt.status)!==1)throw Object.assign(new Error("La reserva de ataque fue revertida"),{receipt});
+  if(!isCurrent())return;
+  log("Tokens bloqueados para ataque durante 6 horas.");
+  $("attackReserveAmount").value="";
+  await refreshAll();
+ }catch(e){if(isCurrent())log("Reserva de ataque: "+(e.shortMessage||e.message||String(e)));}
+}
+
+async function setDefenseReserve(){
+ const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat;
+ const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ try{
+  if(!currentCombat)throw Error("El combate no está habilitado.");
+  const raw=String($("defenseReserveAmount")?.value||"").trim();
+  if(raw===""||!Number.isFinite(Number(raw))||Number(raw)<0)throw Error("Ingresá una cantidad válida; cero retira toda la reserva.");
+  const amount=ethers.parseUnits(raw,tokenDecimals);
+  const tx=await currentCombat.setDefenseReserve(amount);
+  log("Actualización de defensa enviada · "+tx.hash);
+  const receipt=await tx.wait();
+  if(Number(receipt.status)!==1)throw Object.assign(new Error("La actualización de defensa fue revertida"),{receipt});
+  if(!isCurrent())return;
+  log("Reserva general de defensa actualizada.");
+  $("defenseReserveAmount").value="";
+  await refreshAll();
+ }catch(e){if(isCurrent())log("Reserva de defensa: "+(e.shortMessage||e.message||String(e)));}
+}
+
+async function attackLand(){
+ const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat;
+ const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ try{
+  if(!currentCombat)throw Error("El combate no está habilitado.");
+  const targetInput=$("targetLand");
+  if(!targetInput)throw Error("Seleccioná una parcela desde el globo para iniciar el ataque.");
+  const id=Number(targetInput.value);
+  if(!Number.isInteger(id)||id<=0)throw Error("Ingresá un ID de parcela válido.");
+  setDisabled("targetAttackBtn",true);$("targetAttackBtn").style.display="none";
+  notice("targetNotice","Ataque enviado. Esperando confirmación de la red…","warn");
+  const tx=await currentCombat.attack(id);
+  const receipt=await tx.wait();
+  if(Number(receipt.status)!==1)throw Object.assign(new Error("El ataque fue revertido"),{receipt});
+  let resolved=null;
+  for(const entry of receipt.logs||[]){
+   try{const parsed=currentCombat.interface.parseLog(entry);if(parsed&&parsed.name==="AttackResolved"){resolved=parsed.args;break}}catch{}
+  }
+  if(!resolved)throw Error("La transacción se confirmó, pero no se encontró el resultado del ataque en el evento on-chain.");
+  if(!isCurrent())return;
+  const stolen=BigInt(resolved.stolenAmount);
+  if(stolen>0n)notice("targetNotice","¡Ataque exitoso! Robaste "+fmtExact(stolen,tokenDecimals)+" "+tokenSymbol+".","good");
+  else notice("targetNotice","Ataque ejecutado: falló. No se robó producción.","warn");
+  log(stolen>0n?"Ataque exitoso · "+fmtExact(stolen,tokenDecimals)+" "+tokenSymbol+" robados.":"Ataque fallido · sin botín.");
+  await refreshAll();
+  if(isCurrent())await refreshLiveViews();
+ }catch(e){
+  if(isCurrent()){
+   const message=e.shortMessage||e.reason||e.message||"Ataque rechazado.";
+   notice("targetNotice","No se pudo ejecutar el ataque: "+message,"warn");
+   log(message);
+  }
+ }
+}
