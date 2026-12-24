@@ -55,6 +55,7 @@ async function main() {
 
   await ethers.provider.send("evm_setNextBlockTimestamp", [Number(now + 86400n)]);
   await ethers.provider.send("evm_mine", []);
+  await (await batcher.markProductionFinalized()).wait();
   const finalizeTx = await ranking.finalize();
   const finalizeReceipt = await finalizeTx.wait();
   const winners = Number(await ranking.winnerCount());
