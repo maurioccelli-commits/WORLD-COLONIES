@@ -210,7 +210,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     await combat.connect(outsider).assignAttack(ethers.parseUnits("10", 18));
 
     await combat.connect(attacker).attack(2);
-    await moveTo(start + 7202);
+    await moveTo(start + 7210);
     await expect(combat.connect(outsider).attack(2))
       .to.emit(combat, "AttackResolved")
       .withArgs(2, outsider.address, defender.address, 2,
