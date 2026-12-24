@@ -231,3 +231,12 @@
 - No se desplegó, no se fusionó y no se ejecutaron transacciones en ninguna red.
 
 - **Resultado final CI #981:** aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51680664579. Compilación de 46 archivos Solidity, **112 pruebas de contratos aprobadas**, validación web, scripts, Safe Transaction Builder y Devnet (7/7); ranking-stress completó 18.050 participantes en Hardhat local. La prueba nueva de exclusividad del motor de producción pasó. Esta CI validó el commit de código `6710875bdf49ff63c07624e70df7ff0fcbc2aff1`; el commit posterior `1050e253f512eb51a1cc4c0e26c5e6635182e637` solo añadió documentación.
+
+## Revisión de dependencias y endurecimiento de CI — 24-12-2026
+
+- Se actualizaron las dependencias de contratos OpenZeppelin a 5.6.1 y el compilador Solidity a 0.8.39, manteniendo el objetivo EVM Cancun. También se fijaron versiones corregidas de dependencias transitivas usadas por Hardhat: glob, diff, minimatch, serialize-javascript, cookie y tmp.
+- La instalación de CI usa `npm ci` con los lockfiles para reproducir las mismas versiones; se retiró el paso que intentaba escribir automáticamente cambios de dependencias en la rama y se redujeron permisos del workflow.
+- La ejecución CI [51685593028](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51685593028) terminó correctamente: 112 pruebas de contratos, validaciones web y Safe, validaciones Devnet y ranking-stress completados. Devnet informó cero vulnerabilidades en npm audit.
+- El análisis automático del paquete de contratos sigue informando 10 vulnerabilidades de gravedad baja en la cadena antigua de compatibilidad Ethers v5 que llega a través de Hardhat 2. No se forzó Hardhat 3 porque implica un cambio mayor que debe migrarse y probarse por separado. Se deja como pendiente explícito, no como riesgo resuelto.
+- Se observaron avisos de paquetes obsoletos y APIs Node antiguas en dependencias transitivas; no se eliminaron a ciegas. La siguiente etapa debe determinar si cada paquete sigue siendo requerido, y migrar o retirar el componente padre antes de quitarlo.
+- La CI aprobada es una validación automatizada, no una auditoría independiente ni garantía absoluta de seguridad. Sin despliegues, fusiones ni transacciones.
