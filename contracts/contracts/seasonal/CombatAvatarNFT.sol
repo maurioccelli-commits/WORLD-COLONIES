@@ -29,7 +29,7 @@ contract CombatAvatarNFT is ERC721, Ownable {
     event SaleConfigured(address indexed saleAddress);
     event PlayerRegistryConfigured(address indexed registry);
     event AdminControllerConfigured(address indexed controller);
-    event AdminAvatarsGranted(address indexed administrator, address indexed recipient, uint256 quantity, uint256 firstTokenId);
+    event AdminAvatarsGranted(address indexed controller, address indexed recipient, uint256 quantity, uint256 firstTokenId);
     event AvatarMinted(uint256 indexed tokenId, address indexed owner, uint64 mintedTimestamp);
 
     constructor(address initialOwner)
@@ -76,7 +76,7 @@ contract CombatAvatarNFT is ERC721, Ownable {
             _safeMint(recipient, tokenId);
             emit AvatarMinted(tokenId, recipient, timestamp);
         }
-        emit AdminAvatarsGranted(tx.origin, recipient, quantity, firstTokenId);
+        emit AdminAvatarsGranted(msg.sender, recipient, quantity, firstTokenId);
     }
 
     function approve(address, uint256) public pure override {
