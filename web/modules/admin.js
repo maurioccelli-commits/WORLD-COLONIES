@@ -12,6 +12,7 @@ const ADMIN_HEALTH_MODULES=[
 const adminHealthRecords={};
 let adminHealthRunning=false;
 let adminOwnerAddress=null;
+let adminSafeVerified=false;
 let manualPrizeCandidate=null;
 function adminHealthContract(address,abi){return new ethers.Contract(address,abi,readProvider||provider)}
 function healthStatusClass(status){return status==="OK"?"ok":status==="FALLO"?"fail":status==="DEGRADADO"?"warn":""}
@@ -53,15 +54,18 @@ async function initializeAdminPanel(){
   const access=new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)"],provider);
   const owner=await access.owner();
   adminOwnerAddress=owner;
-  let accessMode="propietario directo";
+  adminSafeVerified=false;
+  let accessMode="propietario directo (solo lectura)";
   let authorized=owner.toLowerCase()===wallet.toLowerCase();
   if(!authorized){
    try{
     const code=await provider.getCode(owner);
     const safe=new ethers.Contract(owner,["function getOwners() view returns(address[])","function getThreshold() view returns(uint256)"],provider);
-    const [owners,threshold]=await Promise.all([safe.getOwners(),safe.getThreshold()]);
-    authorized=code!=="0x"&&owners.length===3&&BigInt(threshold)===2n&&owners.some(account=>account.toLowerCase()===wallet.toLowerCase());
-    if(authorized)accessMode="firmante de multisig 2-de-3";
+    const [owners,threshold,modules]=await Promise.all([safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)]);
+    const uniqueOwners=new Set(owners.map(account=>account.toLowerCase())).size===3;
+    adminSafeVerified=code!=="0x"&&owners.length===3&&uniqueOwners&&BigInt(threshold)===2n&&modules[0].length===0;
+    authorized=adminSafeVerified&&owners.some(account=>account.toLowerCase()===wallet.toLowerCase());
+    if(authorized)accessMode="firmante de multisig Safe 2-de-3 sin módulos";
    }catch(_){authorized=false;}
   }
   if(!authorized)return false;
@@ -190,7 +194,7 @@ async function inspectManualPrize(){
   if(claimed)throw Error("Este premio ya fue entregado. No se puede pagar por segunda vez.");
   if(BigInt(amount)===0n)throw Error("Esta billetera no tiene un premio asignado en el ranking final.");
   manualPrizeCandidate={seasonId,recipient:ethers.getAddress(recipient),amount:BigInt(amount)};
-  const canExecute=adminOwnerAddress&&wallet&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase();
+  const canExecute=adminSafeVerified&&adminOwnerAddress&&wallet&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase();
   setText("manualPrizeStatus","Premio verificado: "+fmt(amount,18)+" WLD. "+(canExecute?"La Safe está conectada y puede proponer/confirmar la operación.":"Solo lectura: conectá la propia Safe para ejecutar el pago."));
   setDisabled("manualPrizePayBtn",!canExecute);
  }catch(e){
@@ -202,7 +206,7 @@ async function manualPayPrize(){
  try{
   if(!manualPrizeCandidate)throw Error("Primero verificá una billetera beneficiaria.");
   const owner=await (new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)"],provider)).owner();
-  if(!wallet||wallet.toLowerCase()!==owner.toLowerCase())throw Error("Para ejecutar el pago debés conectar la propia Safe, no una cuenta firmante individual.");
+  if(!adminSafeVerified||!wallet||wallet.toLowerCase()!==owner.toLowerCase())throw Error("Para ejecutar el pago debés conectar la propia Safe 2-de-3 verificada, no una cuenta firmante individual.");
   if(manualPrizeCandidate.seasonId!==seasonId)throw Error("La temporada cambió. Volvé a verificar el premio.");
   const recipient=manualPrizeCandidate.recipient;
   const [finalized,amount,claimed]=await Promise.all([
