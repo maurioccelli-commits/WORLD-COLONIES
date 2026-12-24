@@ -420,10 +420,8 @@ async function refreshSeasonWinnersReview(){
   const count=Number(winnerCount),visible=Math.min(count,30);
   if(!visible){container.textContent="El ranking finalizó sin ganadores registrados.";return;}
   const rows=await Promise.all(Array.from({length:visible},async(_,index)=>{
-   const [winner,amount,claimed]=await Promise.all([
-    ranking.winnerAt(index),vault.prizeAmount(seasonId,(await ranking.winnerAt(index))[0]).catch(()=>0n),Promise.resolve(false)
-   ]);
-   const paid=await vault.prizeClaimed(seasonId,winner[0]);
+   const winner=await ranking.winnerAt(index);
+   const [amount,paid]=await Promise.all([vault.prizeAmount(seasonId,winner[0]),vault.prizeClaimed(seasonId,winner[0])]);
    return {rank:index+1,account:winner[0],score:winner[1],amount,claimed:paid};
   }));
   const table=document.createElement("table");table.className="adminWinnersTable";
