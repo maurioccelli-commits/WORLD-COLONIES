@@ -1,0 +1,35 @@
+const express = require("express");
+function createRpcProxyRouter({ runtime, logger, config, fetchImpl = fetch }) {
+  const router = express.Router();
+  const rate = new Map();
+  router.post("/", express.raw({ type: "*/*", limit: "5mb" }), async (req, res) => {
+    if (!runtime.isReady()) return res.status(503).json({ error: "devnet_not_ready" });
+    const ip = req.ip || req.socket.remoteAddress, now = Date.now();
+    const entry = rate.get(ip) || { start: now, count: 0 };
+    if (now - entry.start > 60000) { entry.start = now; entry.count = 0; }
+    entry.count += 1; rate.set(ip, entry);
+    if (entry.count > 1200) return res.status(429).json({ error: "rpc_rate_limited" });
+    try {
+      const payload = JSON.parse(req.body.toString("utf8"));
+      const items = Array.isArray(payload) ? payload : [payload];
+      const forbidden = items.filter(item => item && typeof item.method === "string" &&
+        (item.method === "eth_sendTransaction" || item.method === "eth_sign" ||
+         item.method.startsWith("personal_") || item.method.startsWith("hardhat_") ||
+         item.method.startsWith("evm_") || item.method.startsWith("miner_") ||
+         item.method.startsWith("anvil_") || item.method.startsWith("debug_")));
+      if (forbidden.length) {
+        const denied = forbidden.map(item => ({ jsonrpc: "2.0", id: item.id ?? null, error: { code: -32601, message: "Method disabled on public devnet RPC; submit signed raw transactions only." } }));
+        return res.type("application/json").send(Array.isArray(payload) ? denied : denied[0]);
+      }
+      const upstream = await fetchImpl(config.RPC_URL, {
+        method: "POST", headers: { "content-type": "application/json" }, body: req.body
+      });
+      res.status(upstream.status).type(upstream.headers.get("content-type") || "application/json").send(Buffer.from(await upstream.arrayBuffer()));
+    } catch (error) {
+      logger.log("RPC_PROXY_ERROR", { error: error.message });
+      res.status(400).json({ error: "invalid_or_unavailable_rpc" });
+    }
+  });
+  return router;
+}
+module.exports = { createRpcProxyRouter };
