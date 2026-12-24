@@ -129,6 +129,8 @@ Para parcelas de nivel 1 solamente, la reserva defensiva activa se distribuye eq
 
 Esta fórmula se documenta exclusivamente para nivel 1. No extrapolarla a niveles 2–5. La tabla registrada de protección al 100% por nivel es: común, niveles 1–5 = 100/200/300/400/500; minera o defensiva, niveles 1–5 = 100/200/400/800/1.600. La especialización defensiva puede habilitar un máximo de 110%; la minera no. Los detalles de distribución de reservas para niveles superiores deben seguir sus reglas específicas aprobadas y no se deducen de los ejemplos de nivel 1.
 
+**Regla de costo de mejora especializada:** cuando una parcela minera o defensiva sube de nivel, el costo de esa mejora es su costo base más un recargo del 25% calculado sobre ese mismo costo base. El recargo se aplica de forma independiente en cada subida y no se acumula ni se capitaliza. Para costos base 100 / 200 / 400 / 800 / 1.600, el recargo es 25 / 50 / 100 / 200 / 400 y el costo total de cada mejora es 125 / 250 / 500 / 1.000 / 2.000. La regla aplica a ambas especializaciones y no debe confundirse con el cálculo de fuerza o protección defensiva.
+
 Las reservas de ataque y defensa son exclusivas: los tokens bloqueados en una no pueden gastarse, transferirse ni asignarse a la otra.
 
 #### Resultado y fórmula del botín
