@@ -57,6 +57,8 @@ jobs:
         run: npm run test:safe-batch
       - name: Install isolated Devnet dependencies
         run: npm install --prefix ../devnet --no-audit --no-fund
+      - name: Audit isolated Devnet dependencies
+        run: npm audit --prefix ../devnet || true
       - name: Validate modular Devnet host
         run: node --check ../devnet/server.js && find ../devnet/src -type f -name "*.js" -print0 | xargs -0 -n1 node --check && node --test ../devnet/test/*.test.js
   ranking-stress:
