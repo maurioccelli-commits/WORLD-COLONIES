@@ -2,25 +2,24 @@
   "use strict";
   function createRefreshCoordinator(options) {
     const config = Object.assign({ timeoutMs: 12000, retries: 1, retryDelayMs: 300, onState: null }, options || {});
-    const inFlight = new Map();
-    const states = new Map();
+    const inFlight = new Map(), states = new Map();
     let generation = 0;
     function publish(key, state, details) {
       const record = Object.assign({ key, state, updatedAt: Date.now() }, details || {});
       states.set(key, record);
-      if (typeof config.onState === "function") {
-        try { config.onState(record); } catch (_) { /* Observers cannot break refresh work. */ }
-      }
+      if (typeof config.onState === "function") { try { config.onState(record); } catch (_) {} }
       return record;
     }
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     async function withTimeout(task, timeoutMs) {
+      const controller = new AbortController();
       let timer;
       try {
         return await Promise.race([
-          Promise.resolve().then(task),
+          Promise.resolve().then(() => task(controller.signal)),
           new Promise((_, reject) => {
             timer = setTimeout(() => {
+              controller.abort();
               const error = new Error("La consulta excedió el tiempo permitido.");
               error.code = "REFRESH_TIMEOUT";
               reject(error);
@@ -33,8 +32,7 @@
       if (typeof key !== "string" || !key) return Promise.reject(new TypeError("Refresh key is required."));
       if (typeof task !== "function") return Promise.reject(new TypeError("Refresh task must be a function."));
       if (inFlight.has(key)) return inFlight.get(key);
-      const opts = Object.assign({}, config, overrides || {});
-      const startedGeneration = generation;
+      const opts = Object.assign({}, config, overrides || {}), startedGeneration = generation;
       publish(key, "loading");
       const promise = (async function () {
         let lastError;
