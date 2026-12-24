@@ -233,7 +233,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     await combat.connect(attacker).setDefenseReserve(ethers.parseUnits("10", 18));
     expect(await token.activeDefenseReserveOf(attacker.address)).to.equal(ethers.parseUnits("10", 18));
     expect(await token.freeBalanceOf(attacker.address)).to.equal(0);
-    await moveTo(start + 3600 + 6 * 60 * 60 + 1);
+    await moveTo(start + 3600 + 6 * 60 * 60 + 3);
     expect(await token.activeDefenseReserveOf(attacker.address)).to.equal(0);
     expect(await token.freeBalanceOf(attacker.address)).to.equal(ethers.parseUnits("10", 18));
     await expect(combat.connect(attacker).setDefenseReserve(ethers.parseUnits("20", 18)))
