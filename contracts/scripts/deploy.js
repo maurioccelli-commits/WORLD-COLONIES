@@ -133,7 +133,10 @@ async function main() {
   await (await vault.setRankingEngine(seasonId, await ranking.getAddress())).wait();
   await (await vault.setPrizeSchedule(seasonId, schedule.slice(0, maxWinners))).wait();
 
+  const registry = await deployContract("PlayerRegistry", [adminMultisigAddress]);
+
   const land = await deployContract("SeasonalLandNFT", [deployer.address]);
+  await (await land.setPlayerRegistry(await registry.getAddress())).wait();
   const landDeploymentReceipt = await land.deploymentTransaction().wait();
   const deploymentBlock = landDeploymentReceipt.blockNumber;
   const sale = await deployContract("SeasonalLandSale", [
@@ -150,6 +153,7 @@ async function main() {
   await (await land.setSale(await sale.getAddress())).wait();
 
   const avatarNFT = await deployContract("CombatAvatarNFT", [deployer.address]);
+  await (await avatarNFT.setPlayerRegistry(await registry.getAddress())).wait();
   const avatarSale = await deployContract("CombatAvatarSale", [
     deployer.address,
     wld,
@@ -174,7 +178,8 @@ async function main() {
     await land.getAddress(),
     await manager.getAddress(),
     (await manager.seasons(seasonId)).token,
-    seasonId
+    seasonId,
+    deployer.address
   ]);
   await (await manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)).wait();
 
@@ -190,7 +195,7 @@ async function main() {
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
 
   // Transfer every Ownable administrative surface to the verified Safe only after setup is complete.
-  const ownableContracts = [manager, vault, land, sale, avatarNFT, avatarSale];
+  const ownableContracts = [manager, vault, land, sale, avatarNFT, avatarSale, progression];
   for (const contract of ownableContracts) {
     await (await contract.transferOwnership(adminMultisigAddress)).wait();
     if ((await contract.owner()).toLowerCase() !== adminMultisigAddress.toLowerCase()) {
@@ -210,6 +215,8 @@ async function main() {
     seasonStart: seasonStart.toString(),
     seasonDurationSeconds: 15 * 24 * 60 * 60,
     deploymentBlock,
+    playerRegistry: await registry.getAddress(),
+    adminAssetController: await adminAssets.getAddress(),
     landNFT: await land.getAddress(),
     landSale: await sale.getAddress(),
     combatAvatarNFT: await avatarNFT.getAddress(),
