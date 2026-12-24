@@ -52,7 +52,7 @@ La reserva defensiva queda bloqueada mientras esté asignada; no puede gastarse 
 
 ## 4. Tabla de protección por nivel registrada
 
-La tabla registrada para alcanzar el 100% de protección según nivel y tipo de parcela es:
+La siguiente es la tabla de **costos base de mejora por nivel y tipo de parcela**. No representa tokens de defensa ni requisitos para alcanzar el 100% de protección:
 
 | Nivel | Parcela común | Parcela minera o defensiva |
 |---:|---:|---:|
@@ -62,13 +62,13 @@ La tabla registrada para alcanzar el 100% de protección según nivel y tipo de 
 | 4 | 400 | 800 |
 | 5 | 500 | 1.600 |
 
-La especialización defensiva puede habilitar un máximo de 110%; la especialización minera no habilita ese máximo. Esta tabla de protección por nivel no sustituye la fórmula de distribución de la reserva entre parcelas de nivel 1. Los cálculos y reglas de distribución de niveles 2–5 deben respetar la especificación específica aprobada y no inferirse de la tabla de nivel 1.
+La especialización defensiva puede habilitar un máximo de 110%; la especialización minera no habilita ese máximo. Esta tabla corresponde exclusivamente al costo base de las mejoras. No debe utilizarse para calcular fuerza defensiva ni tokens necesarios para alcanzar el 100% de protección. La fórmula defensiva aprobada aquí solo cubre parcelas de nivel 1; la regla de defensa para niveles 2–5 debe documentarse por separado.
 
 ### Recargo de mejora para parcelas especializadas
 
 Al subir de nivel una parcela con especialización **minera o defensiva**, se aplica un **recargo del 25% sobre el costo base de esa mejora**. El recargo se calcula únicamente sobre el costo base correspondiente al nivel al que se mejora; no se acumula con recargos de niveles anteriores ni se capitaliza. Por lo tanto, el costo total de cada mejora especializada es el costo base de esa mejora más su 25% adicional.
 
-| Costo base de la mejora | Recargo (25%) | Total de esa mejora |
+| Costo base de mejora especializada | Recargo del 25% | Costo total de esa mejora |
 |---:|---:|---:|
 | 100 | 25 | 125 |
 | 200 | 50 | 250 |
