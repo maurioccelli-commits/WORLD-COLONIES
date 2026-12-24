@@ -133,3 +133,14 @@
 - Se mantiene el tope de 100%, salvo parcelas con especialización defensiva que pueden alcanzar 110%. `maximumDefenseReserveOf` permite una reserva máxima de 1.760 tokens por parcela como límite superior técnico; la fuerza efectiva se limita individualmente.
 - Se añadió una prueba de cartera mixta para verificar el reparto global y la conversión por nivel. La prueba del tope defensivo se ajustó para el requisito de nivel 2.
 - Estado de verificación: cambios documentales y de contratos guardados en `architecture/modular-foundation`; CI todavía no visible para estos commits. No se fusionó ni desplegó; no hubo transacciones en redes.
+
+
+## Capacidad de ataque por avatar y rondas fijas de Argentina (24-12-2026)
+
+- Se eliminó el límite global fijo de cinco ataques por ronda. La capacidad de cada jugador ahora es igual a la cantidad de avatares que posee; cada intento válido consume una unidad de esa capacidad.
+- Se mantiene la restricción de un ataque por atacante y parcela objetivo dentro de la misma ronda.
+- El índice de ronda usa el desfase horario argentino UTC−3: los cambios se producen exactamente a las 22:00, 04:00, 10:00 y 16:00 hora argentina. No es un cooldown móvil ni una ventana alineada a medianoche UTC.
+- La reserva de ataque sigue siendo un bloqueo separado de seis horas desde su asignación; no se cambia esa regla al ajustar el calendario de rondas.
+- Se actualizaron las pruebas para demostrar que seis avatares permiten seis intentos y que el límite cambia al comenzar la siguiente ronda fija.
+- CI anterior, commit `c2430603aed17b5531f44c9005b4abe1765ad170`: 99 pruebas de contratos aprobadas; ambos jobs (Hardhat y ranking-stress) aprobados. CI de la nueva modificación de rondas/capacidad aún pendiente.
+- Sin despliegues ni transacciones en redes. PR #6 permanece Draft.
