@@ -185,7 +185,7 @@ async function main() {
   await (await manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)).wait();
 
   const adminAssets = await deployContract("AdminAssetController", [
-    adminMultisigAddress,
+    deployer.address,
     await registry.getAddress(),
     await land.getAddress(),
     await avatarNFT.getAddress(),
@@ -211,20 +211,27 @@ async function main() {
   const [registryOwner, controllerOwner, landController, avatarController, progressionController] = await Promise.all([
     registry.owner(), adminAssets.owner(), land.adminController(), avatarNFT.adminController(), progression.adminController()
   ]);
-  if ([registryOwner, controllerOwner].some(owner => owner.toLowerCase() !== adminMultisigAddress.toLowerCase())) {
-    throw new Error("PlayerRegistry and AdminAssetController must be owned by the verified Safe.");
+  if (registryOwner.toLowerCase() !== adminMultisigAddress.toLowerCase() || controllerOwner.toLowerCase() !== deployer.address.toLowerCase()) {
+    throw new Error("PlayerRegistry must be Safe-owned and the temporary grant controller must remain with the deployer until final ownership transfer.");
   }
   if ([landController, avatarController, progressionController].some(controller => controller.toLowerCase() !== controllerAddress.toLowerCase())) {
     throw new Error("The NFT and progression admin controllers are not wired consistently.");
   }
 
   // Transfer every Ownable administrative surface to the verified Safe only after setup is complete.
-  const ownableContracts = [manager, vault, land, sale, avatarNFT, avatarSale, progression];
+  const ownableContracts = [manager, vault, land, sale, avatarNFT, avatarSale, progression, adminAssets];
   for (const contract of ownableContracts) {
     await (await contract.transferOwnership(adminMultisigAddress)).wait();
     if ((await contract.owner()).toLowerCase() !== adminMultisigAddress.toLowerCase()) {
       throw new Error("Could not verify Safe ownership transfer for " + await contract.getAddress());
     }
+  }
+
+  const [finalRegistryOwner, finalControllerOwner, finalProgressionOwner] = await Promise.all([
+    registry.owner(), adminAssets.owner(), progression.owner()
+  ]);
+  if ([finalRegistryOwner, finalControllerOwner, finalProgressionOwner].some(owner => owner.toLowerCase() !== adminMultisigAddress.toLowerCase())) {
+    throw new Error("Registry, grant controller and progression must all finish under the verified Safe.");
   }
 
   const addresses = {
