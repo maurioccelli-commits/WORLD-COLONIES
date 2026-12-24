@@ -110,7 +110,7 @@ contract LandProgression is Ownable {
     }
 
     /// @notice Upgrades one parcel. The player chooses specialization only on level 1 -> 2.
-    /// @dev Costs are 10, 20, 40 and 80 CLY; the payment is burned atomically.
+    /// @dev Base costs are 10, 20, 40 and 80 CLY. Mining/defensive parcels pay a 25% surcharge on each upgrade; payment is burned atomically.
     function upgradeLand(uint256 landId, Specialization specialization) external {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
@@ -134,7 +134,9 @@ contract LandProgression is Ownable {
             revert SpecializationLocked();
         }
 
-        uint256 cost = (uint256(10) << (currentLevel - 1)) * TOKEN;
+        uint256 baseCost = (uint256(10) << (currentLevel - 1)) * TOKEN;
+        bool isSpecialized = specializationOf[landId] != Specialization.None;
+        uint256 cost = isSpecialized ? (baseCost * 12_500) / 10_000 : baseCost;
         seasonToken.burnFree(msg.sender, cost);
         uint8 newLevel = currentLevel + 1;
         _levelOf[landId] = newLevel;
