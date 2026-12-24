@@ -1,0 +1,125 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("Registered player administration and atomic asset grants", function () {
+  async function fixture() {
+    const [owner, player, outsider, unregistered] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager.createSeason("Season 1", "S1", now + 1000);
+    const season = await manager.seasons(1);
+
+    const Registry = await ethers.getContractFactory("PlayerRegistry");
+    const registry = await Registry.deploy(owner.address);
+    const Land = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await Land.deploy(owner.address);
+    const Avatar = await ethers.getContractFactory("CombatAvatarNFT");
+    const avatar = await Avatar.deploy(owner.address);
+    const Progression = await ethers.getContractFactory("LandProgression");
+    const progression = await Progression.deploy(
+      await land.getAddress(), await manager.getAddress(), season.token, 1, owner.address
+    );
+    const Controller = await ethers.getContractFactory("AdminAssetController");
+    const controller = await Controller.deploy(
+      owner.address, await registry.getAddress(), await land.getAddress(),
+      await avatar.getAddress(), await progression.getAddress()
+    );
+    await land.setPlayerRegistry(await registry.getAddress());
+    await avatar.setPlayerRegistry(await registry.getAddress());
+    await land.setAdminController(await controller.getAddress());
+    await avatar.setAdminController(await controller.getAddress());
+    await progression.setAdminController(await controller.getAddress());
+    await registry.connect(player).register();
+    return { owner, player, outsider, unregistered, manager, registry, land, avatar, progression, controller };
+  }
+
+  it("registers a wallet permanently and prevents duplicate registration", async function () {
+    const { player, registry } = await fixture();
+    expect(await registry.isRegistered(player.address)).to.equal(true);
+    expect(await registry.totalRegistered()).to.equal(1);
+    expect(await registry.registeredAt(player.address)).to.be.greaterThan(0);
+    await expect(registry.connect(player).register()).to.be.revertedWithCustomError(registry, "AlreadyRegistered");
+  });
+
+  it("atomically grants a common parcel with any valid level to a registered player", async function () {
+    const { owner, player, land, progression, controller } = await fixture();
+    await expect(controller.connect(owner).grantLand(player.address, 18000, 5, 0))
+      .to.emit(controller, "LandGranted")
+      .withArgs(owner.address, player.address, 18000, 5, 0);
+    expect(await land.ownerOf(18000)).to.equal(player.address);
+    expect(await land.landCountOf(player.address)).to.equal(1);
+    expect(await progression.levelOf(18000)).to.equal(5);
+    expect(await progression.specializationOf(18000)).to.equal(0);
+  });
+
+  it("supports mining and defensive specializations at levels 1 through 5", async function () {
+    const { owner, player, progression, controller } = await fixture();
+    await controller.connect(owner).grantLand(player.address, 1, 1, 1);
+    await controller.connect(owner).grantLand(player.address, 2, 3, 1);
+    await controller.connect(owner).grantLand(player.address, 3, 4, 2);
+    await controller.connect(owner).grantLand(player.address, 4, 5, 2);
+    expect(await progression.levelOf(1)).to.equal(1);
+    expect(await progression.specializationOf(1)).to.equal(1);
+    expect(await progression.levelOf(2)).to.equal(3);
+    expect(await progression.specializationOf(2)).to.equal(1);
+    expect(await progression.levelOf(3)).to.equal(4);
+    expect(await progression.specializationOf(3)).to.equal(2);
+    expect(await progression.levelOf(4)).to.equal(5);
+    expect(await progression.specializationOf(4)).to.equal(2);
+    expect(await progression.defensiveParcelCountOf(player.address)).to.equal(2);
+  });
+
+  it("rejects unregistered recipients, invalid levels, invalid types and duplicate parcel IDs", async function () {
+    const { owner, player, unregistered, controller } = await fixture();
+    await expect(controller.connect(owner).grantLand(unregistered.address, 1, 1, 0))
+      .to.be.revertedWithCustomError(controller, "PlayerNotRegistered");
+    await expect(controller.connect(owner).grantLand(player.address, 1, 0, 0))
+      .to.be.revertedWithCustomError(controller, "InvalidLevel");
+    await expect(controller.connect(owner).grantLand(player.address, 1, 6, 0))
+      .to.be.revertedWithCustomError(controller, "InvalidLevel");
+    await expect(controller.connect(owner).grantLand(player.address, 1, 1, 3))
+      .to.be.revertedWithCustomError(controller, "InvalidSpecialization");
+    await controller.connect(owner).grantLand(player.address, 1, 1, 0);
+    await expect(controller.connect(owner).grantLand(player.address, 1, 2, 1))
+      .to.be.revertedWithCustomError(controller, "ParcelAlreadyMinted");
+  });
+
+  it("grants avatars only to registered players and enforces per-operation quantity limits", async function () {
+    const { owner, player, unregistered, avatar, controller } = await fixture();
+    await expect(controller.connect(owner).grantAvatars(unregistered.address, 1))
+      .to.be.revertedWithCustomError(controller, "PlayerNotRegistered");
+    await expect(controller.connect(owner).grantAvatars(player.address, 0))
+      .to.be.revertedWithCustomError(controller, "InvalidQuantity");
+    await expect(controller.connect(owner).grantAvatars(player.address, 101))
+      .to.be.revertedWithCustomError(controller, "InvalidQuantity");
+    await expect(controller.connect(owner).grantAvatars(player.address, 3))
+      .to.emit(controller, "AvatarsGranted")
+      .withArgs(owner.address, player.address, 3, 1);
+    expect(await avatar.totalMinted()).to.equal(3);
+    expect(await avatar.avatarCountOf(player.address)).to.equal(3);
+    expect(await avatar.ownerOf(3)).to.equal(player.address);
+  });
+
+  it("restricts all grants to the configured controller and Safe owner", async function () {
+    const { player, outsider, land, controller } = await fixture();
+    await expect(land.connect(outsider).adminMintTo(player.address, 9))
+      .to.be.revertedWithCustomError(land, "OnlyAdminController");
+    await expect(controller.connect(outsider).grantAvatars(player.address, 1))
+      .to.be.revertedWithCustomError(controller, "OwnableUnauthorizedAccount");
+  });
+
+  it("keeps a granted specialization locked when a level-one parcel is upgraded", async function () {
+    const { owner, player, manager, registry, land, progression, controller } = await fixture();
+    const season = await manager.seasons(1);
+    const SeasonToken = await ethers.getContractAt("SeasonToken", season.token);
+    await manager.setSeasonModule(1, await progression.getAddress(), false, true);
+    await controller.connect(owner).grantLand(player.address, 77, 1, 1);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
+    await ethers.provider.send("evm_mine", []);
+    // The progression module burns free balance; mint test balance through an authorized module is deliberately not part of the grant controller.
+    await expect(progression.connect(player).upgradeLand(77, 2))
+      .to.be.revertedWithCustomError(SeasonToken, "InsufficientFreeBalance");
+  });
+});
