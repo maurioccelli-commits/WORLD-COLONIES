@@ -73,6 +73,35 @@ describe("PrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
   });
 
+  it("allows the owner to manually deliver only an already allocated prize once", async function () {
+    const { owner, playerA, playerB, manager, wld, vault, production, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2, 3]);
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await vault.finalizeSeason(1);
+
+    await expect(vault.connect(owner).claimPrizeFor(1, playerA.address))
+      .to.emit(vault, "AdminPrizeClaimed")
+      .withArgs(1, owner.address, playerA.address, 150);
+    expect(await wld.balanceOf(playerA.address)).to.equal(150);
+    expect(await vault.prizeClaimed(1, playerA.address)).to.equal(true);
+    expect(await vault.totalAccounted()).to.equal(850);
+
+    await expect(vault.connect(playerA).claimPrize(1))
+      .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
+    await expect(vault.connect(owner).claimPrizeFor(1, playerA.address))
+      .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
+    await expect(vault.connect(owner).claimPrizeFor(1, playerB.address))
+      .to.be.revertedWithCustomError(vault, "NoPrize");
+    await expect(vault.connect(owner).claimPrizeFor(1, ethers.ZeroAddress))
+      .to.be.revertedWithCustomError(vault, "ZeroAddress");
+    await expect(vault.connect(playerB).claimPrizeFor(1, playerB.address))
+      .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount");
+  });
+
   it("splits the combined first and second place prizes equally on a tie", async function () {
     const { playerA, playerB, manager, vault, production, start } = await fixture();
     await moveTo(start + 3600);
