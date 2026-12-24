@@ -137,7 +137,10 @@ contract CombatEngine is ReentrancyGuard {
     function assignAttack(uint256 amount) external {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (avatarNFT.avatarCountOf(msg.sender) == 0) revert AttackerNeedsAvatar();
-        seasonToken.reserveAttack(msg.sender, amount, uint64(block.timestamp + ATTACK_WINDOW));
+        (,, uint64 seasonEnd) = seasonManager.seasons(seasonId);
+        uint64 expiresAt = uint64(block.timestamp + ATTACK_WINDOW);
+        if (expiresAt > seasonEnd) expiresAt = seasonEnd;
+        seasonToken.reserveAttack(msg.sender, amount, expiresAt);
     }
 
     /// @notice Sets the player's general defense reserve; zero releases all defensive CLY.
