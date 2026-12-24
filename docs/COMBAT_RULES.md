@@ -118,16 +118,16 @@ Si `F_A <= F_D`, `R = 0`.
 
 El ataque liquida la producción disponible al propietario de la parcela. Si hay robo, mueve exactamente `R` de elegibilidad del defensor al atacante; el remanente queda al defensor. La operación es atómica y el robo no acuña tokens.
 
-## 9. Brechas de implementación que deben verificarse
+## 9. Estado de implementación y verificaciones pendientes
 
-La documentación anterior no certifica que el contrato actual ya cumpla estas reglas. La implementación debe:
-- calcular la fuerza ofensiva como reserva activa dividida por cantidad de avatares;
-- repartir la reserva defensiva activa en partes iguales entre todas las parcelas del jugador;
-- convertir la parte de cada parcela en porcentaje de defensa usando el requisito de tokens de su nivel (100/200/400/800/1.600 para niveles 1–5) y aplicar el tope de su especialización;
-- eliminar cualquier contador global fijo de cinco ataques y aplicar disponibilidad por avatar y las rondas fijas;
-- probar las filas de las tablas anteriores, el empate a favor del defensor, la conservación de reservas y la liquidación exacta del botín.
+Ya están implementados en `CombatEngine` y `LandProgression`:
+- fuerza ofensiva dividida entre la cantidad de avatares;
+- reserva defensiva repartida en partes iguales entre todas las parcelas y convertida a defensa según el nivel;
+- capacidad de ataques por ronda igual a la cantidad de avatares, sin límite fijo general de cinco;
+- rondas fijas alineadas con 22:00, 04:00, 10:00 y 16:00 de Argentina (UTC−3), no ventanas UTC ni cooldown móvil;
+- restricción de un intento por atacante y parcela objetivo dentro de cada ronda.
 
-No declarar el combate conforme ni desplegarlo hasta que el código y las pruebas reflejen estas reglas.
+La CI del commit `c2430603aed17b5531f44c9005b4abe1765ad170` aprobó 99 pruebas de contratos y ambos trabajos de CI. La implementación de capacidad por avatar y rondas fijas está en una revisión posterior y su CI debe confirmarse antes de considerar cerrada esta etapa. Siguen pendientes pruebas de navegador/Safe App, pruebas adicionales de reservas exclusivas, integración real en Sepolia, medición de gas y auditoría independiente. No desplegar ni declarar el combate listo para producción hasta cerrar esas verificaciones.
 
 ## 10. Referencias de implementación
 
