@@ -47,7 +47,6 @@ interface ICombatSeasonToken {
 /// @notice Deterministic synchronous combat using avatar-normalized attack force and parcel-normalized defense.
 contract CombatEngine is ReentrancyGuard {
     uint256 public constant ATTACK_WINDOW = 6 hours;
-    uint8 public constant MAX_ATTACKS_PER_WINDOW = 5;
 
     struct Attack {
         address attacker;
@@ -71,7 +70,7 @@ contract CombatEngine is ReentrancyGuard {
     uint256 public nextAttackId = 1;
     mapping(uint256 => Attack) public attacks;
     mapping(address => uint256) public attackWindowOf;
-    mapping(address => uint8) public attacksUsedInWindow;
+    mapping(address => uint256) public attacksUsedInWindow;
     mapping(address => mapping(uint256 => uint256)) public lastAttackWindowPlusOne;
 
     error ZeroAddress();
@@ -158,7 +157,7 @@ contract CombatEngine is ReentrancyGuard {
 
     /// @notice Resolves an attack immediately against production currently available on a target parcel.
     /// @dev A player needs a soulbound avatar, but does not need to own any parcels.
-    ///      All valid attempts consume one of five attempts in the UTC-aligned six-hour window.
+    ///      Each owned avatar grants one attack per fixed UTC-aligned six-hour round.
     function attack(uint256 landId) external nonReentrant returns (uint256 attackId) {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
 
@@ -216,7 +215,8 @@ contract CombatEngine is ReentrancyGuard {
             attackWindowOf[attacker] = window;
             attacksUsedInWindow[attacker] = 0;
         }
-        if (attacksUsedInWindow[attacker] >= MAX_ATTACKS_PER_WINDOW) {
+        uint256 avatarLimit = avatarNFT.avatarCountOf(attacker);
+        if (attacksUsedInWindow[attacker] >= avatarLimit) {
             revert AttackLimitReached();
         }
 
