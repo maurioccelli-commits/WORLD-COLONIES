@@ -69,6 +69,6 @@ Comprobar cuidadosamente direcciones, `seasonId`, los permisos de los dos módul
 - Ningún script solicita firmas de la Safe ni envía las llamadas administrativas.
 - El paso 2 sí envía tres transacciones de despliegue desde la cuenta operadora y consume gas.
 - Si la temporada empieza antes de terminar la configuración, el script se detiene; no se intenta una configuración retroactiva.
-- Los archivos JSON se generan localmente y se excluyen de Git. No compartir archivos que incluyan información privada añadida manualmente.
+- Los archivos JSON incluyen el checksum de integridad compatible con Transaction Builder, se generan localmente y se excluyen de Git. No compartir archivos que incluyan información privada añadida manualmente.
 - La CI prueba la estructura y legibilidad ABI del formato JSON, pero todavía no se ha hecho una importación real en la interfaz de Safe ni una ejecución en Sepolia. Esa prueba visual sigue pendiente.
 - No usar estos scripts para Mainnet ni interpretar su éxito como auditoría de seguridad.
