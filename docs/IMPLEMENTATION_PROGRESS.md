@@ -108,15 +108,15 @@
 
 - La fuerza ofensiva por avatar se calcula como reserva ofensiva activa dividida entre la cantidad de avatares: `F_A = T_A / N_A`. No existe divisor fijo de cinco. Se documentaron ejemplos para 1, 2, 4 y 10 avatares.
 - Para parcelas de nivel 1, la fuerza defensiva por parcela se calcula como reserva defensiva activa dividida entre la cantidad de parcelas de nivel 1: `F_D = T_D / N_{P1}`. Se documentaron los ejemplos aprobados: 1 parcela/100 tokens = 100%; 2 parcelas/200 tokens = 100% cada una; 4 parcelas/100 tokens = 25% cada una.
-- La fórmula defensiva documentada aquí se limita expresamente a nivel 1. No se extrapola a niveles 2–5. También se registra por separado la tabla de protección al 100% por nivel: común 100/200/300/400/500; minera o defensiva 100/200/400/800/1.600. La especialización defensiva puede habilitar un máximo de 110%; la minera no.
+- La fórmula de distribución defensiva documentada aquí se limita expresamente a nivel 1. No se extrapola a niveles 2–5. El requisito de tokens para alcanzar 100% de protección depende únicamente del nivel y es igual para parcelas comunes, mineras y defensivas: 100/200/400/800/1.600 para niveles 1–5. La especialización defensiva puede habilitar un máximo de 110%; la minera no.
 - Las rondas fijas son 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3). La cantidad de ataques disponibles por ronda corresponde a los avatares habilitados; no se documenta un límite fijo general de cinco.
 - Se conserva la fórmula de botín `R = P × 0.50 × ((F_A − F_D) / F_A)`, solo si `F_A > F_D`; el empate favorece al defensor y el robo mueve elegibilidad sin acuñar tokens.
 - **Pendiente de implementación/verificación:** revisar el contrato y sus pruebas para confirmar los divisores por cantidad de avatares y parcelas de nivel 1, las reglas de niveles superiores, reservas exclusivas, disponibilidad por avatar y rondas fijas. La documentación no certifica que el contrato ya cumpla. No se ejecutaron pruebas, despliegues ni transacciones al registrar esta actualización.
 
-## Recargo de mejora de parcelas especializadas documentado (24-12-2026)
+## Costos de mejora y protección de parcelas documentados (24-12-2026)
 
-- Se documentó la regla aprobada: cada subida de nivel de una parcela especializada minera o defensiva lleva un recargo del 25% sobre el costo base de esa mejora.
-- El recargo se calcula por separado en cada subida; no se acumula ni se capitaliza con recargos anteriores.
-- Para costos base de 100 / 200 / 400 / 800 / 1.600, los recargos son 25 / 50 / 100 / 200 / 400 y los costos totales por mejora son 125 / 250 / 500 / 1.000 / 2.000.
-- Esta regla es independiente de la fórmula de fuerza defensiva y de los tokens necesarios para alcanzar el 100% de protección.
+- Costos base de mejora por subida: nivel 1→2 = 10 CLY; 2→3 = 20 CLY; 3→4 = 40 CLY; 4→5 = 80 CLY.
+- Si la parcela es minera o defensiva, cada mejora suma un 25% sobre su costo base: 12,5; 25; 50 y 100 CLY respectivamente. Se calcula de forma independiente en cada subida, sin acumulación ni capitalización.
+- Los tokens necesarios para alcanzar el 100% de protección dependen únicamente del nivel de la parcela y son iguales para parcelas comunes, mineras y defensivas: niveles 1–5 = 100/200/400/800/1.600 tokens.
+- La especialización defensiva puede habilitar un máximo de 110%; la minera no. Ese límite no altera el costo de mejora ni aplica un recargo a los tokens de protección.
 - Cambio documental únicamente. No se modificaron contratos ni se ejecutaron pruebas, despliegues o transacciones.
