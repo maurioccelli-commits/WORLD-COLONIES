@@ -259,42 +259,4 @@ async function attackSelectedLand(){
  await attackLand();
 }
 
-window.addEventListener("online",()=>{
- refreshCoordinator.invalidate();
- if(wallet&&manager)refreshAll().catch(e=>log("Reconexión: "+(e.message||String(e))));
- refreshLiveViews().catch(e=>log("Datos públicos: "+(e.message||String(e))));
-});
-document.addEventListener("visibilitychange",()=>{
- if(document.visibilityState!=="visible")return;
- refreshCoordinator.invalidate();
- if(wallet&&manager)refreshAll().catch(e=>log("Reanudación: "+(e.message||String(e))));
- refreshLiveViews().catch(e=>log("Datos públicos: "+(e.message||String(e))));
-});
-function reconnectAfterWalletEvent(reason){
- walletSessionEpoch+=1;
- refreshCoordinator.invalidate();
- clearTimeout(walletReconnectTimer);
- if(walletConnectionInProgress)return;
- walletReconnectTimer=setTimeout(()=>{
-  log("La billetera cambió ("+reason+"). Actualizando la conexión automáticamente…");
-  connectWallet().catch(e=>log("No se pudo recuperar la conexión: "+(e.message||String(e))));
- },500);
-}
-if(window.ethereum&&typeof window.ethereum.on==="function"){
- window.ethereum.on("accountsChanged",accounts=>{
-  if(!Array.isArray(accounts)||accounts.length===0){
-   walletSessionEpoch+=1;
-   refreshCoordinator.invalidate();clearTimeout(walletReconnectTimer);
-   wallet=null;signer=null;manager=null;land=null;sale=null;token=null;production=null;combat=null;ranking=null;wld=null;
-   clearInterval(refreshTimer);clearInterval(liveRefreshTimer);
-   setText("walletState","Billetera desconectada");$("connectBtn").textContent="Conectar billetera";
-   return;
-  }
-  reconnectAfterWalletEvent("cambio de cuenta");
- });
- window.ethereum.on("chainChanged",()=>reconnectAfterWalletEvent("cambio de red"));
-}
 initGlobe();
-initPublicLive().catch(()=>{});
-liveRefreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshPublicLiveViews().catch(()=>{});},15000);
-// Wallet account/network changes are handled in place; no page reload is required.
