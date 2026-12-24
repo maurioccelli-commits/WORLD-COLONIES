@@ -153,7 +153,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
     </div>
   </section>
   <section class="panel" style="margin-top:12px">
-    <div class="row"><h3>📡 Actividad on-chain</h3><span class="small muted" id="blockStatus">Sin conexión</span></div>
+    <div class="row"><h3>📡 Actividad on-chain</h3><div class="row" style="gap:8px"><span class="small muted" id="blockStatus">Sin conexión</span><button id="manualRefreshBtn" class="secondary" onclick="manualRefresh()" style="padding:7px 10px">Actualizar</button></div></div>
     <div id="activity" class="log">Esperando conexión con WORLD COLONIES Devnet…</div>
   </section>
 </section>
@@ -174,7 +174,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
       </div>
       <aside class="panel targetPanel" style="padding:13px">
         <div class="row" id="targetHeader"><h3 style="margin:0">Territorio seleccionado</h3><span class="pill" id="targetStatus">Sin selección</span></div>
-        <div id="targetParcelInfo"><div class="eyebrow">Parcela</div><div style="font-size:30px;font-weight:900" id="targetTitle">Elegí una parcela</div></div>
+        <div id="targetParcelInfo"><div class="eyebrow">Parcela</div><div style="font-size:26px;font-weight:900" id="targetTitle">Elegí una parcela</div><div class="small muted" id="targetOwner">Propietario: —</div><div class="small muted" id="targetSpecialization">Tipo: —</div></div>
         <div class="targetStats" id="targetStats">
           <div class="targetStat"><small>Defensa disponible</small><strong id="targetDefense">—</strong></div>
           <div class="targetStat"><small>Producción disponible</small><strong id="targetAccumulated">—</strong></div>
@@ -184,8 +184,9 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
          <div id="targetUpgradePanel" class="notice" style="display:none;margin-top:9px">
            <b>Mejorar parcela</b>
            <div class="small" id="targetUpgradeCost" style="margin:5px 0">Costo: —</div>
-           <label class="small" for="landSpecialization">Especialización (se elige al pasar de nivel 1 a 2)</label>
-           <select id="landSpecialization" class="field" style="width:100%;margin-top:5px;padding:8px"><option value="0">Ninguna</option><option value="1">Minera</option><option value="2">Defensiva</option></select>
+           <div id="specializationChoice"><label class="small" for="landSpecialization">Elegí la especialización (solo al pasar de nivel 1 a 2)</label>
+           <select id="landSpecialization" class="field" style="width:100%;margin-top:5px;padding:8px" onchange="updateUpgradeCostDisplay()"><option value="0">Común</option><option value="1">Minera</option><option value="2">Defensiva</option></select></div>
+           <div class="small" id="specializationFixed" style="display:none"></div>
            <button id="upgradeLandBtn" style="margin-top:8px;width:100%" disabled onclick="upgradeSelectedLand()">Mejorar parcela</button>
          </div>
 
@@ -208,9 +209,10 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         <p class="small muted">Asigná CLY a tu fuerza ofensiva. Los tokens quedan bloqueados durante 6 horas y se distribuyen equitativamente entre todos tus avatares.</p>
         <div class="reserveStats">
           <div class="metric"><small>CLY libres</small><strong id="attackPower">—</strong></div>
-          <div class="metric"><small>Bloqueados para ataque</small><strong id="attackReserved">—</strong></div>
+          <div class="metric"><small>Bloqueados para ataque</small><strong id="attackReserved">—</strong><small id="attackUnlock">Liberación: —</small></div>
           <div class="metric"><small>Ataques usados</small><strong id="attacksUsed">—</strong></div>
           <div class="metric"><small>Ataques restantes</small><strong id="attacksLeft">—</strong></div>
+          <div class="metric"><small>Fuerza por avatar</small><strong id="attackForcePerAvatar">—</strong></div>
         </div>
         <div class="reserveAction">
           <b>Reservar para ataque</b>
@@ -221,20 +223,21 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
       </section>
       <section class="panel">
         <h3>🛡️ Defensa</h3>
-        <p class="small muted">Asigná una reserva general de defensa. Los tokens se distribuyen equitativamente entre todas tus parcelas.</p>
+        <p class="small muted">Asigná una reserva general de defensa. Los tokens se distribuyen equitativamente entre todas tus parcelas y quedan bloqueados durante 6 horas.</p>
         <div class="reserveStats">
-          <div class="metric"><small>Bloqueados para defensa</small><strong id="defenseReserved">—</strong></div>
+          <div class="metric"><small>Bloqueados para defensa</small><strong id="defenseReserved">—</strong><small id="defenseUnlock">Liberación: —</small></div>
           <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
+          <div class="metric"><small>Reserva defensiva por parcela</small><strong id="defenseForcePerLand">—</strong></div>
         </div>
         <div class="reserveAction">
           <b>Reservar para defensa</b>
-          <small>Elegí la reserva total. Se reparte entre tus parcelas. Poné 0 para liberar toda la reserva.</small>
+          <small>Elegí la reserva total. Se reparte entre tus parcelas y se libera automáticamente a las 6 horas. Poné 0 para retirarla antes.</small>
           <input id="defenseReserveAmount" class="field" type="number" min="0" step="any" placeholder="Reserva total de CLY">
           <button id="setDefenseBtn" disabled onclick="setDefenseReserve()">Guardar reserva de defensa</button>
         </div>
       </section>
     </div>
-    <div class="notice" style="margin-top:12px">Los tokens reservados no se pueden transferir ni gastar. Un mismo CLY no puede contar para ataque y defensa al mismo tiempo. La reserva de defensa se libera al terminar la temporada.</div>
+    <div class="notice" style="margin-top:12px">Los tokens reservados no se pueden transferir ni gastar. Un mismo CLY no puede contar para ataque y defensa al mismo tiempo. Las reservas de ataque y defensa se liberan a las 6 horas de asignarse o al finalizar la temporada, lo que ocurra primero.</div>
     <div id="combatNotice" class="notice warn" style="margin-top:10px">Combate disponible cuando el módulo de esta temporada esté conectado.</div>
   </div>
 </section>
@@ -267,7 +270,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         <tr><td>Parcelas</td><td>18.000 máximo · NFT soulbound</td></tr>
         <tr><td>Compra de tierras</td><td>WLD real</td></tr>
         <tr><td>Producción</td><td>Token propio de cada temporada</td></tr>
-        <tr><td>Combate</td><td>5 intentos por wallet cada 6 horas</td></tr>
+        <tr><td>Combate</td><td>1 ataque por avatar en rondas globales: 22:00, 04:00, 10:00 y 16:00 (Argentina)</td></tr>
         <tr><td>Pozo de premios</td><td>70% de las ventas de parcelas</td></tr>
         <tr><td>Desarrollo y operación</td><td>20% de las ventas</td></tr>
         <tr><td>Participación del creador</td><td>10% de las ventas</td></tr>
@@ -304,17 +307,34 @@ const AVATAR_SALE_ABI=["function wld() view returns(address)","function avatarNF
 const AVATAR_NFT_ABI=["function avatarCountOf(address) view returns(uint256)","function totalMinted() view returns(uint256)"];
 const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function freeBalanceOf(address) view returns(uint256)","function activeAttackReserveOf(address) view returns(uint256)","function attackReserveOf(address) view returns(uint256)","function attackReserveUntil(address) view returns(uint64)","function defenseReserveOf(address) view returns(uint256)","function activeDefenseReserveOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
 const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function claimProduction(uint256[])"];
-const LAND_PROGRESSION_ABI=["function levelOf(uint256) view returns(uint8)","function specializationOf(uint256) view returns(uint8)","function defenseCapOf(uint256) view returns(uint256)","function upgradeLand(uint256,uint8)"];
-const COMBAT_ABI=["function attack(uint256) returns(uint256)","function assignAttack(uint256)","function setDefenseReserve(uint256)","function combatReservesOf(address) view returns(uint256 activeAttack,uint256 defense,uint64 attackExpiresAt,uint256 freeBalance)","function attacksUsedInWindow(address) view returns(uint8)","function currentAttackWindow(address) view returns(uint256)","event AttackResolved(uint256 indexed attackId,address indexed attacker,address indexed defender,uint256 landId,uint256 productionAvailable,uint256 attackForce,uint256 defenseForce,uint256 stolenAmount)"];
+const LAND_PROGRESSION_ABI=["function levelOf(uint256) view returns(uint8)","function specializationOf(uint256) view returns(uint8)","function defenseCapOf(uint256) view returns(uint256)","function defenseTokensFor100PercentOf(uint256) view returns(uint256)","function upgradeLand(uint256,uint8)"];
+const COMBAT_ABI=["function attack(uint256) returns(uint256)","function assignAttack(uint256)","function setDefenseReserve(uint256)","function combatReservesOf(address) view returns(uint256 activeAttack,uint256 defense,uint64 attackExpiresAt,uint64 defenseExpiresAt,uint256 freeBalance)","function attacksUsedInWindow(address) view returns(uint256)","function attacksUsedInCurrentWindow(address) view returns(uint256)","function currentAttackWindow(address) view returns(uint256)","function lastAttackWindowPlusOne(address,uint256) view returns(uint256)","event AttackResolved(uint256 indexed attackId,address indexed attacker,address indexed defender,uint256 landId,uint256 productionAvailable,uint256 attackForce,uint256 defenseForce,uint256 stolenAmount)"];
 const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function finalizationStarted() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)","function topEntries(uint256) view returns(address[] accounts,uint256[] entryScores)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,avatarNFT,avatarSale,token,production,progression,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),landEventOwners=new Map(),landEventIndexBlock=0,landEventIndexDeploymentBlock=0,refreshAllInFlight=false,seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[],readProvider,liveCombat,liveRanking,liveToken,liveSeasonId=0,liveTokenDecimals=18,liveTokenSymbol="CLY";
+let provider,signer,wallet,manager,land,sale,avatarNFT,avatarSale,token,production,progression,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),landEventOwners=new Map(),landEventIndexBlock=0,landEventIndexDeploymentBlock=0,refreshAllInFlight=false,refreshAllPromise=null,refreshAllPending=false,refreshPublicLivePromise=null,refreshPublicLivePending=false,selectedUpgradeLevel=0,seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[],readProvider,liveCombat,liveRanking,liveToken,liveSeasonId=0,liveTokenDecimals=18,liveTokenSymbol="CLY";
 
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
 function fmt(value,decimals=18,max=2){return Number(ethers.formatUnits(value,decimals)).toLocaleString("es-AR",{maximumFractionDigits:max})}
 function fmtExact(value,decimals=18){let exact=ethers.formatUnits(value,decimals);if(exact.includes("."))exact=exact.replace(/0+$/,"").replace(/\.$/,"");return exact}
+function upgradeCostFor(level,specialization){
+ const base=(10n<<BigInt(level-1))*10n**BigInt(tokenDecimals);
+ return specialization===0?base:base*125n/100n;
+}
+async function updateUpgradeCostDisplay(){
+ if(!selectedUpgradeLevel)return;
+ const level=selectedUpgradeLevel;
+ const specialization=Number($("landSpecialization")?.value||0);
+ const cost=upgradeCostFor(level,specialization);
+ setText("targetUpgradeCost","Nivel "+level+" → "+(level+1)+" · costo "+fmtExact(cost,tokenDecimals)+" CLY");
+ if(token&&wallet){
+  const free=await token.freeBalanceOf(wallet);
+  if(selectedUpgradeLevel===level&&Number($("landSpecialization")?.value||0)===specialization){
+   setDisabled("upgradeLandBtn",level>=5||free<cost);
+  }
+ }
+}
 function log(message){const el=$("activity");el.textContent=new Date().toLocaleTimeString("es-AR")+" · "+message+"\n"+el.textContent}
 function setText(id,value){const el=$(id);if(el)el.textContent=value}
 function setDisabled(id,value){const el=$(id);if(el)el.disabled=!!value}
@@ -452,8 +472,8 @@ async function connectWallet(){
   else notice("combatNotice","Combate determinista conectado. Cada resultado aparece tras confirmarse on-chain.","good");
   log("Conectada "+wallet+" · temporada "+seasonId);
   await refreshAll();
-  clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshAll().catch(()=>{});},45000);
-  clearInterval(liveRefreshTimer);liveRefreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshLiveViews().catch(()=>{});},15000);
+  clearInterval(refreshTimer);refreshTimer=setInterval(()=>{refreshAll().catch(()=>{});},45000);
+  clearInterval(liveRefreshTimer);liveRefreshTimer=setInterval(()=>{refreshPublicLiveViews().catch(()=>{});},15000);
   await initPublicLive(seasonId);
  }catch(e){
   const details={stage:connectStage,message:e?.message||String(e),shortMessage:e?.shortMessage,code:e?.code,info:e?.info?.error?.message,providerError:e?.error?.message,data:e?.data};
@@ -486,56 +506,101 @@ async function loadOwnedLands(){
 }
 
 async function refreshAll(){
- if(!wallet||!manager||refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return;
+ if(!wallet||!manager)return;
+ if(landPurchaseInFlight||avatarPurchaseInFlight){refreshAllPending=true;return}
+ if(refreshAllPromise){refreshAllPending=true;return refreshAllPromise;}
  refreshAllInFlight=true;
- try{
-  const [block,seasonInfo,seasonState,wb,tb,eb,landTotal,landMax,landCount,price,saleStarted,isPaused,prizePool]=await Promise.all([
-   provider.getBlock("latest"),manager.seasons(seasonId),manager.seasonState(seasonId),wld.balanceOf(wallet),token.balanceOf(wallet),token.eligibleBalanceOf(wallet),land.totalMinted(),land.MAX_LANDS(),land.landCountOf(wallet),sale.landPrice(),sale.saleStarted(),sale.paused(),vault?vault.prizePool(seasonId):0n
-  ]);
-  season=seasonInfo;
-  const now=Number(block.timestamp),start=Number(season.startTime),end=Number(season.endTime);
-  setText("seasonClock",timeString(Math.max(0,now<start?start-now:end-now)));
-  setText("seasonStatus",["Inexistente","Programada","Activa","Finalizada"][Number(seasonState)]||"—");
-  setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(eb,tokenDecimals));
-  setText("landPrice",fmt(price,18)+" WLD");setText("landSupply",Number(landTotal).toLocaleString("es-AR")+" / "+Number(landMax).toLocaleString("es-AR"));globeState.totalMinted=Number(landTotal);globeState.maxLands=Number(landMax);setText("globeCount",Number(landTotal).toLocaleString("es-AR")+" ocupadas · 18.000 parcelas");drawGlobe();
-  setText("ownedCount",Number(landCount)+" parcelas");setText("prizePool",fmt(prizePool,18)+" WLD");
-  const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";
-  if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
-  if(production){const rate=await production.tokensPerLandPerHour();setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
-  saleAvailable=!!saleStarted&&!isPaused&&Number(landTotal)<Number(landMax);
-  await refreshLandApproval().catch(e=>log("No se pudo consultar la autorización: "+(e.shortMessage||e.message||String(e))));
-  await refreshAvatarSale();
-  setDisabled("buyBtn",!saleAvailable);
-  updateTargetBuyButton();
-  if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
-  else if(isPaused)notice("saleNotice","La venta está pausada temporalmente.");
-  else notice("saleNotice","Venta activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
-  ownedIds=await loadOwnedLands();
-  drawGlobe();updateTargetBuyButton();
-  await renderLands();
-  await refreshCombat();
-  await refreshRanking();
-  setText("blockStatus","Bloque #"+block.number);
-  setDisabled("claimAllBtn",!production||ownedIds.length===0);
- }catch(e){log("Error al actualizar: "+(e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e)));}
- finally{refreshAllInFlight=false;}
+ refreshAllPromise=(async()=>{
+  do{
+   refreshAllPending=false;
+   try{
+    const [block,seasonInfo,seasonState,wb,tb,eb,landTotal,landMax,landCount,price,saleStarted,isPaused,prizePool]=await Promise.all([
+     provider.getBlock("latest"),manager.seasons(seasonId),manager.seasonState(seasonId),wld.balanceOf(wallet),token.balanceOf(wallet),token.eligibleBalanceOf(wallet),land.totalMinted(),land.MAX_LANDS(),land.landCountOf(wallet),sale.landPrice(),sale.saleStarted(),sale.paused(),vault?vault.prizePool(seasonId):0n
+    ]);
+    season=seasonInfo;
+    const now=Number(block.timestamp),start=Number(season.startTime),end=Number(season.endTime);
+    setText("seasonClock",timeString(Math.max(0,now<start?start-now:end-now)));
+    setText("seasonStatus",["Inexistente","Programada","Activa","Finalizada"][Number(seasonState)]||"—");
+    setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(eb,tokenDecimals));
+    setText("landPrice",fmt(price,18)+" WLD");setText("landSupply",Number(landTotal).toLocaleString("es-AR")+" / "+Number(landMax).toLocaleString("es-AR"));globeState.totalMinted=Number(landTotal);globeState.maxLands=Number(landMax);setText("globeCount",Number(landTotal).toLocaleString("es-AR")+" ocupadas · 18.000 parcelas");drawGlobe();
+    setText("ownedCount",Number(landCount)+" parcelas");setText("prizePool",fmt(prizePool,18)+" WLD");
+    const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";
+    if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
+    if(production){const rate=await production.tokensPerLandPerHour();setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
+    saleAvailable=!!saleStarted&&!isPaused&&Number(landTotal)<Number(landMax);
+    await refreshLandApproval().catch(e=>log("No se pudo consultar la autorización: "+(e.shortMessage||e.message||String(e))));
+    await refreshAvatarSale();
+    setDisabled("buyBtn",!saleAvailable);
+    updateTargetBuyButton();
+    if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
+    else if(isPaused)notice("saleNotice","La venta está pausada temporalmente.");
+    else notice("saleNotice","Venta activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
+    ownedIds=await loadOwnedLands();
+    drawGlobe();updateTargetBuyButton();
+    const panelTasks=[["parcelas",renderLands],["combate",refreshCombat],["ranking",refreshRanking]];
+     const panelResults=await Promise.allSettled(panelTasks.map(([,run])=>run()));
+     panelResults.forEach((result,index)=>{
+      if(result.status==="rejected"){
+       const error=result.reason||{};
+       log("No se pudo actualizar "+panelTasks[index][0]+": "+(error.shortMessage||error.info?.error?.message||error.message||String(error)));
+      }
+     });
+    setText("blockStatus","Bloque #"+block.number);
+    setDisabled("claimAllBtn",!production||ownedIds.length===0);
+   }catch(e){
+    log("Error al actualizar: "+(e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e)));
+    if(transientRetry===0&&!landPurchaseInFlight&&!avatarPurchaseInFlight){
+     transientRetry=1;
+     refreshAllPending=true;
+     await new Promise(resolve=>setTimeout(resolve,1200));
+    }
+   }
+  }while(refreshAllPending&&!landPurchaseInFlight&&!avatarPurchaseInFlight);
+ })();
+ try{return await refreshAllPromise;}
+ finally{
+  refreshAllInFlight=false;
+  refreshAllPromise=null;
+  if(refreshAllPending&&!landPurchaseInFlight&&!avatarPurchaseInFlight){
+   refreshAllPending=false;
+   queueMicrotask(()=>refreshAll().catch(e=>log("Error al reanudar actualización: "+(e.message||String(e)))));
+  }
+  if(refreshPublicLivePending&&!landPurchaseInFlight&&!avatarPurchaseInFlight){
+   queueMicrotask(resumePendingRefreshes);
+  }
+ }
+}
+function resumePendingRefreshes(){
+ if(refreshAllPending&&!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight){
+  refreshAll().catch(e=>log("Error al reanudar actualización: "+(e.message||String(e))));
+ }
+ if(refreshPublicLivePending&&!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight){
+  refreshPublicLiveViews().catch(e=>log("Error al reanudar datos públicos: "+(e.message||String(e))));
+ }
 }
 
 async function renderLands(){
  const host=$("landList");
  if(!ownedIds.length){host.innerHTML='<div class="empty">Todavía no tenés parcelas. Comprá la próxima parcela cuando la venta esté activa.</div>';return}
  const cards=[];
- const ownerBalance=token&&wallet?await token.balanceOf(wallet):0n;
- const defensePerLand=ownedIds.length?ownerBalance/BigInt(ownedIds.length):0n;
+ const defenseReserve=token&&wallet?await token.activeDefenseReserveOf(wallet):0n;
+ const defensePerLand=ownedIds.length?defenseReserve/BigInt(ownedIds.length):0n;
  const displayIds=ownedIds.slice(0,60);
  for(let offset=0;offset<displayIds.length;offset+=20){
   const batch=displayIds.slice(offset,offset+20);
   const data=await Promise.all(batch.map(async id=>{
-   const [minted,pending]=await Promise.all([land.mintedAt(id),production?production.pendingProduction(id):[0n,0n]]);
-   return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n};
+   const [minted,pending,required,cap]=await Promise.all([
+    land.mintedAt(id),
+    production?production.pendingProduction(id):[0n,0n],
+    progression?progression.defenseTokensFor100PercentOf(id):ethers.parseUnits("100",18),
+    progression?progression.defenseCapOf(id):ethers.parseUnits("100",18)
+   ]);
+   let defensePercent=required>0n?defensePerLand*100n*10n**18n/required:0n;
+   if(defensePercent>cap)defensePercent=cap;
+   return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n,defensePercent};
   }));
   for(const item of data){
-   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><small>Producción disponible</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>Defensa disponible</small><div class="amount">'+fmt(defensePerLand,tokenDecimals)+'%</div><small>'+item.hours.toString()+' horas listas para reclamar</small></article>');
+   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><small>Producción disponible</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>Protección actual</small><div class="amount">'+fmt(item.defensePercent,18,2)+'%</div><small>'+item.hours.toString()+' horas listas para reclamar</small></article>');
   }
  }
  host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo procesa todas en lotes de hasta 50.</div>':"");
@@ -618,7 +683,7 @@ async function revokeAvatarApproval(){
   if(Number(receipt.status)!==1)throw Object.assign(new Error("Revocación revertida"),{receipt});
   log("Autorización de compra de avatares revocada.");
  }catch(e){log(txErrorMessage(e,"Revocación de avatares"));}
- finally{avatarPurchaseInFlight=false;await refreshAvatarSale();}
+ finally{avatarPurchaseInFlight=false;await refreshAvatarSale();resumePendingRefreshes();}
 }
 async function buyAvatars(){
  if(refreshAllInFlight){log("La página está actualizando los datos; esperá unos segundos antes de comprar avatares.");return}
@@ -666,6 +731,7 @@ async function buyAvatars(){
  }
  await refreshAvatarSale().catch(e=>log("No se pudo actualizar el panel de avatares: "+(e.shortMessage||e.message||String(e))));
  if(confirmed)await refreshAll().catch(e=>log("La compra quedó confirmada; falló la actualización visual: "+(e.shortMessage||e.message||String(e))));
+ resumePendingRefreshes();
 }
 
 async function revokeLandApproval(){
@@ -718,6 +784,7 @@ async function buyLand(landId){
   if(buyButton)buyButton.disabled=false;
   if(revokeButton)revokeButton.disabled=false;
   updateTargetBuyButton();
+  resumePendingRefreshes();
  }
  if(confirmed){
   notice("targetNotice","Compra confirmada. Actualizando tus parcelas…","good");
@@ -769,11 +836,17 @@ async function claimAllProduction(){
 
 async function refreshCombat(){
  if(!combat){if($("attackBtn"))$("attackBtn").disabled=true;setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(await token.balanceOf(wallet),tokenDecimals));setText("attackReserved","—");setText("defenseReserved","—");setText("defenseLands",String(ownedIds.length));setDisabled("assignAttackBtn",true);setDisabled("setDefenseBtn",true);return}
- const [used,reserves,avatarCount,phase]=await Promise.all([combat.attacksUsedInWindow(wallet),combat.combatReservesOf(wallet),avatarNFT?avatarNFT.avatarCountOf(wallet):0n,manager.seasonState(seasonId)]);
- setText("attacksUsed",Number(used)+" / 5");setText("attacksLeft",String(Math.max(0,5-Number(used))));
+ const [used,reserves,avatarCount,phase]=await Promise.all([combat.attacksUsedInCurrentWindow(wallet),combat.combatReservesOf(wallet),avatarNFT?avatarNFT.avatarCountOf(wallet):0n,manager.seasonState(seasonId)]);
+ setText("attacksUsed",Number(used)+" / "+Number(avatarCount));setText("attacksLeft",String(Math.max(0,Number(avatarCount)-Number(used))));
  setText("attackPower",fmt(reserves.freeBalance,tokenDecimals));setText("attackReserved",fmt(reserves.activeAttack,tokenDecimals));setText("defenseReserved",fmt(reserves.defense,tokenDecimals));setText("defenseLands",String(ownedIds.length));
+ setText("attackForcePerAvatar",avatarCount>0n?fmt(reserves.activeAttack/avatarCount,tokenDecimals,2)+"%":"—");
+ setText("defenseForcePerLand",ownedIds.length>0?fmt(reserves.defense/BigInt(ownedIds.length),tokenDecimals,2)+" CLY":"—");
+ const now=Number((await provider.getBlock("latest")).timestamp);const attackRemaining=Math.max(0,Number(reserves.attackExpiresAt)-now);const defenseRemaining=Math.max(0,Number(reserves.defenseExpiresAt)-now);
+ const countdown=s=>s<=0?"Liberada":String(Math.floor(s/3600)).padStart(2,"0")+":"+String(Math.floor((s%3600)/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+ setText("attackUnlock",BigInt(reserves.activeAttack)>0n?"Liberación en "+countdown(attackRemaining):"Reserva liberada");
+ setText("defenseUnlock",BigInt(reserves.defense)>0n&&defenseRemaining>0?"Liberación en "+countdown(defenseRemaining):"Reserva liberada");
  const active=Number(phase)===2;setDisabled("assignAttackBtn",!active||avatarCount===0n||BigInt(reserves.activeAttack)>0n);setDisabled("setDefenseBtn",!active||ownedIds.length===0);
- if($("attackBtn"))$("attackBtn").disabled=Number(used)>=5||!active||BigInt(reserves.activeAttack)===0n;
+ if($("attackBtn"))$("attackBtn").disabled=Number(used)>=Number(avatarCount)||!active||BigInt(reserves.activeAttack)===0n;
 }
 
 async function upgradeSelectedLand(){
@@ -781,7 +854,7 @@ async function upgradeSelectedLand(){
   if(!progression||!globeState.selected)throw Error("La progresión de parcelas no está configurada.");
   const id=Number(globeState.selected);const level=Number(await progression.levelOf(id));if(level>=5)throw Error("La parcela ya alcanzó el nivel máximo.");
   const specialization=level===1?Number($("landSpecialization").value):Number(await progression.specializationOf(id));
-  const cost=ethers.parseUnits(String(10*Math.pow(2,level-1)),tokenDecimals);if(await token.freeBalanceOf(wallet)<cost)throw Error("No tenés suficientes CLY libres para mejorar esta parcela.");
+  const cost=upgradeCostFor(level,specialization);if(await token.freeBalanceOf(wallet)<cost)throw Error("No tenés suficientes CLY libres para mejorar esta parcela.");
   const tx=await progression.upgradeLand(id,specialization);log("Mejora de parcela enviada · "+tx.hash);await tx.wait();log("Parcela #"+id+" mejorada al nivel "+(level+1)+".");await refreshAll();await selectGlobeLand(id);
  }catch(e){log("Mejora de parcela: "+(e.shortMessage||e.message||String(e)));}
 }
@@ -925,10 +998,42 @@ function renderAttackFeed(){
  }
 }
 async function refreshPublicLiveViews(){
- if(!readProvider||refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return;
- const tasks=[["ranking público",refreshPublicRanking],["feed de ataques",pollAttackEvents]];
- const results=await Promise.allSettled(tasks.map(([,fn])=>fn()));
- results.forEach((result,i)=>{if(result.status==="rejected"){const e=result.reason||{};log("Error "+tasks[i][0]+": "+(e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e)));}});
+ if(!readProvider)return;
+ if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight){refreshPublicLivePending=true;return}
+ if(refreshPublicLivePromise){refreshPublicLivePending=true;return refreshPublicLivePromise;}
+ refreshPublicLivePromise=(async()=>{
+  do{
+   refreshPublicLivePending=false;
+   const tasks=[["ranking público",refreshPublicRanking],["feed de ataques",pollAttackEvents]];
+   const results=await Promise.allSettled(tasks.map(([,fn])=>fn()));
+   results.forEach((result,i)=>{if(result.status==="rejected"){const e=result.reason||{};log("Error "+tasks[i][0]+": "+(e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e)));}});
+  }while(refreshPublicLivePending&&!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight);
+ })();
+ try{return await refreshPublicLivePromise;}
+ finally{
+  refreshPublicLivePromise=null;
+  if(refreshPublicLivePending&&!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight){
+   refreshPublicLivePending=false;
+   queueMicrotask(()=>refreshPublicLiveViews().catch(e=>log("Error al reanudar datos públicos: "+(e.message||String(e)))));
+  }
+ }
+}
+async function manualRefresh(){
+ const button=$("manualRefreshBtn");
+ if(button){button.disabled=true;button.textContent="Actualizando…";}
+ try{
+  const results=await Promise.allSettled([
+   wallet&&manager?refreshAll():Promise.resolve(),
+   refreshPublicLiveViews()
+  ]);
+  const failed=results.filter(result=>result.status==="rejected");
+  if(failed.length)log("La actualización terminó con errores. Revisá los mensajes anteriores.");
+  else log("Actualización manual completada.");
+ }catch(e){
+  log("No se pudo completar la actualización manual: "+(e.shortMessage||e.message||String(e)));
+ }finally{
+  if(button){button.disabled=false;button.textContent="Actualizar";}
+ }
 }
 async function refreshLiveViews(){
  if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return;
@@ -1156,7 +1261,7 @@ function setGlobeZoom(z){
 }
 async function selectGlobeLand(id){
  globeState.selected=id;drawGlobe();$("targetUpgradePanel").style.display="none";
- setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","—");setText("targetLandState","—");setText("targetStatus","Consultando");
+ setText("targetTitle","#"+id);setText("targetOwner","Propietario: —");setText("targetSpecialization","Tipo: —");setText("targetDefense","—");setText("targetAccumulated","—");setText("targetLandState","—");setText("targetStatus","Consultando");
  notice("targetNotice","Consultando datos de la parcela…");
  $("targetAttackBtn").disabled=true;$("targetAttackBtn").style.display="none";
  setDisabled("targetBuyBtn",true);
@@ -1173,7 +1278,7 @@ async function selectGlobeLand(id){
   return;
  }
  try{
-   const owner=await land.ownerOf(id).catch(()=>null);
+   const owner=await land.ownerOf(id);
   if(!owner){
    setText("targetLandState","Disponible");setText("targetStatus","Disponible");setText("targetAccumulated","0 "+tokenSymbol);
    updateTargetBuyButton();return;
@@ -1181,8 +1286,16 @@ async function selectGlobeLand(id){
   const mine=owner.toLowerCase()===wallet.toLowerCase();
   const [pending,defenseReserve,ownerParcelCount,defenseCap]=await Promise.all([production?production.pendingProduction(id):[0n,0n],token.activeDefenseReserveOf(owner),land.landCountOf(owner),progression?progression.defenseCapOf(id):ethers.parseUnits("100",18)]);
   const accumulated=pending[1]??pending.amount??0n;
-  const rawDefense=ownerParcelCount>0n?defenseReserve/ownerParcelCount:0n;
+  const defenseTokensPerParcel=ownerParcelCount>0n?defenseReserve/ownerParcelCount:0n;
+  const defenseRequirement=progression?await progression.defenseTokensFor100PercentOf(id):ethers.parseUnits("100",18);
+  const rawDefense=defenseRequirement>0n?defenseTokensPerParcel*100n*10n**18n/defenseRequirement:0n;
   const defenseAvailable=rawDefense>defenseCap?defenseCap:rawDefense;
+  const parcelLevel=progression?Number(await progression.levelOf(id)):1;
+  const parcelSpecialization=progression?Number(await progression.specializationOf(id)):0;
+  const parcelType=["Común","Minera","Defensiva"][parcelSpecialization]||"Común";
+  setText("targetTitle","Parcela nivel "+parcelLevel+" · #"+id);
+  setText("targetOwner","Propietario: "+owner);
+  setText("targetSpecialization","Tipo: "+parcelType);
   setText("targetLandState",mine?"Tuya":"Ocupada");
   setText("targetStatus",mine?"Tuya":"Ocupada");updateTargetBuyButton();
   $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
@@ -1191,18 +1304,21 @@ async function selectGlobeLand(id){
   notice("targetNotice",mine?"Esta parcela pertenece a tu colonia.":combat?"Territorio ocupado. Podés iniciar un ataque.":"El combate todavía no está configurado.",mine?"warn":combat?"good":"warn");
   const phase=Number(await manager.seasonState(seasonId));
   if(mine&&progression){
-   const level=Number(await progression.levelOf(id));const specialization=Number(await progression.specializationOf(id));
-   const cost=ethers.parseUnits(String(10*Math.pow(2,level-1)),tokenDecimals);
+   const level=parcelLevel;const specialization=parcelSpecialization;
+    selectedUpgradeLevel=level;
    $("targetUpgradePanel").style.display=phase===2&&level<5?"":"none";
-   $("landSpecialization").value=String(specialization);$("landSpecialization").disabled=level>1;
-   setText("targetUpgradeCost","Nivel "+level+" → "+(level+1)+" · costo "+fmtExact(cost,tokenDecimals)+" CLY");
-   setDisabled("upgradeLandBtn",level>=5||await token.freeBalanceOf(wallet)<cost);
+   $("specializationChoice").style.display=level===1?"":"none";
+   $("specializationFixed").style.display=level>1?"":"none";
+   setText("specializationFixed","Especialización elegida: "+parcelType+" · no se puede cambiar.");
+   $("landSpecialization").value=String(specialization);
+   updateUpgradeCostDisplay();
   }else $("targetUpgradePanel").style.display="none";
-  const used=combat?Number(await combat.attacksUsedInWindow(wallet)):5;
-  const activeAttack=combat?await token.activeAttackReserveOf(wallet):0n;
-  const canAttack=!mine&&!!combat&&phase===2&&used<5&&activeAttack>0n&&accumulated>0n;
-  setDisabled("targetAttackBtn",!canAttack);$("targetAttackBtn").style.display=canAttack?"":"none";
-  if(!mine&&combat&&!canAttack)notice("targetNotice",accumulated===0n?"Esta parcela no tiene producción disponible para robar.":phase!==2?"Los ataques no están habilitados en esta fase.":used>=5?"Ya utilizaste tus cinco ataques de esta ventana.":activeAttack===0n?"Primero asigná CLY a la reserva de ataque; quedarán bloqueados durante 6 horas.":"No se puede atacar en este momento.","warn");
+  const [used,avatarCount,activeAttack,currentWindow,lastTargetWindow]=combat?await Promise.all([combat.attacksUsedInCurrentWindow(wallet),avatarNFT.avatarCountOf(wallet),token.activeAttackReserveOf(wallet),combat.currentAttackWindow(wallet),combat.lastAttackWindowPlusOne(wallet,id)]):[0n,0n,0n,0n,0n];
+  const alreadyAttacked=BigInt(lastTargetWindow)===BigInt(currentWindow)+1n;
+  const canAttack=!mine&&!!combat&&phase===2&&avatarCount>0n&&used<avatarCount&&!alreadyAttacked&&activeAttack>0n&&accumulated>0n;
+  const showAttack=!mine&&!!combat;
+  setDisabled("targetAttackBtn",!canAttack);$("targetAttackBtn").style.display=showAttack?"":"none";
+  if(!mine&&combat&&!canAttack)notice("targetNotice",avatarCount===0n?"Necesitás al menos un avatar de combate para atacar.":phase!==2?"Los ataques no están habilitados en esta fase.":alreadyAttacked?"Ya atacaste esta parcela durante la ronda actual. Podrás volver a atacarla al comenzar la siguiente.":used>=avatarCount?"Ya utilizaste todos los ataques disponibles para tus avatares en esta ronda.":activeAttack===0n?"Primero asigná CLY a la reserva de ataque; quedarán bloqueados durante 6 horas.":accumulated===0n?"Esta parcela todavía no tiene producción disponible para robar.":"No se puede atacar en este momento.","warn");
  }catch(e){
   setText("targetLandState","No disponible");setText("targetStatus","Error");updateTargetBuyButton();$("targetAttackBtn").style.display="none";
   notice("targetNotice","No se pudieron consultar los datos de esta parcela.");
@@ -1216,7 +1332,7 @@ async function attackSelectedLand(){
 
 initGlobe();
 initPublicLive().catch(()=>{});
-liveRefreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshPublicLiveViews().catch(()=>{});},15000);
+liveRefreshTimer=setInterval(()=>{refreshPublicLiveViews().catch(()=>{});},15000);
 // Do not reload the page on wallet events: Zerion emits chainChanged during network switching, and a reload aborts the in-flight connection flow. The user can reconnect manually after changing accounts or networks.
 </script>
 </body>

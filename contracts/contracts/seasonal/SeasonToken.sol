@@ -30,6 +30,7 @@ contract SeasonToken is ERC20 {
     mapping(address => uint256) public attackReserveOf;
     mapping(address => uint64) public attackReserveUntil;
     mapping(address => uint256) public defenseReserveOf;
+    mapping(address => uint64) public defenseReserveUntil;
 
     struct Checkpoint {
         uint64 timestamp;
@@ -62,7 +63,7 @@ contract SeasonToken is ERC20 {
     event EligibleUnlocked(address indexed account, uint256 amount, uint256 remainingLocked);
     event RankingEngineConfigured(address indexed rankingEngine);
     event AttackReserveSet(address indexed account, uint256 amount, uint64 expiresAt);
-    event DefenseReserveSet(address indexed account, uint256 amount);
+    event DefenseReserveSet(address indexed account, uint256 amount, uint64 expiresAt);
     event CombatCostBurned(address indexed account, uint256 amount, uint256 eligibleConsumed);
 
     constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
@@ -176,7 +177,7 @@ contract SeasonToken is ERC20 {
     function freeBalanceOf(address account) public view returns (uint256) {
         uint256 locked = lockedEligibleOf[account];
         if (ISeasonClock(seasonManager).isSeasonActive(seasonId)) {
-            locked += defenseReserveOf[account];
+            if (block.timestamp < defenseReserveUntil[account]) locked += defenseReserveOf[account];
             if (block.timestamp < attackReserveUntil[account]) locked += attackReserveOf[account];
         }
         uint256 balance = balanceOf(account);
@@ -189,9 +190,10 @@ contract SeasonToken is ERC20 {
             ? attackReserveOf[account] : 0;
     }
 
-    /// @notice Defense reserve is automatically released when its season ends.
+    /// @notice Defense reserve expires six hours after its latest assignment, or at season end.
     function activeDefenseReserveOf(address account) external view returns (uint256) {
-        return ISeasonClock(seasonManager).isSeasonActive(seasonId) ? defenseReserveOf[account] : 0;
+        return ISeasonClock(seasonManager).isSeasonActive(seasonId) && block.timestamp < defenseReserveUntil[account]
+            ? defenseReserveOf[account] : 0;
     }
 
     /// @notice Locks CLY for attack for a caller-selected amount and fixed expiry.
@@ -202,7 +204,9 @@ contract SeasonToken is ERC20 {
         if (amount == 0) revert InvalidAmount();
         if (block.timestamp < attackReserveUntil[account]) revert AttackReserveStillActive();
         (,, uint64 seasonEnd) = ISeasonClock(seasonManager).seasons(seasonId);
-        if (expiresAt != block.timestamp + 6 hours || expiresAt > seasonEnd) revert InvalidAttackExpiry();
+        uint64 expectedExpiry = uint64(block.timestamp + 6 hours);
+        if (expectedExpiry > seasonEnd) expectedExpiry = seasonEnd;
+        if (expiresAt != expectedExpiry) revert InvalidAttackExpiry();
         if (amount > freeBalanceOf(account)) revert InsufficientFreeBalance();
         attackReserveOf[account] = amount;
         attackReserveUntil[account] = expiresAt;
@@ -214,10 +218,14 @@ contract SeasonToken is ERC20 {
         if (!combatControllers[msg.sender]) revert OnlyCombatController();
         if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
         if (account == address(0)) revert ZeroAddress();
-        uint256 current = defenseReserveOf[account];
-        if (amount > current && amount - current > freeBalanceOf(account)) revert InsufficientFreeBalance();
+        uint256 currentActive = block.timestamp < defenseReserveUntil[account]
+            ? defenseReserveOf[account] : 0;
+        uint256 availableForReplacement = freeBalanceOf(account) + currentActive;
+        if (amount > availableForReplacement) revert InsufficientFreeBalance();
         defenseReserveOf[account] = amount;
-        emit DefenseReserveSet(account, amount);
+        uint64 expiresAt = amount == 0 ? 0 : uint64(block.timestamp + 6 hours);
+        defenseReserveUntil[account] = expiresAt;
+        emit DefenseReserveSet(account, amount, expiresAt);
     }
 
     /// @notice Burns unreserved CLY for an on-chain game upgrade.

@@ -15,6 +15,7 @@ interface ICombatAvatarRegistry {
 
 interface ICombatLandProgression {
     function defenseCapOf(uint256 landId) external view returns (uint256);
+    function defenseTokensFor100PercentOf(uint256 landId) external view returns (uint256);
     function maximumDefenseReserveOf(address player) external view returns (uint256);
 }
 
@@ -35,6 +36,7 @@ interface ICombatSeasonToken {
     function activeAttackReserveOf(address account) external view returns (uint256);
     function attackReserveUntil(address account) external view returns (uint64);
     function defenseReserveOf(address account) external view returns (uint256);
+    function defenseReserveUntil(address account) external view returns (uint64);
     function activeDefenseReserveOf(address account) external view returns (uint256);
     function freeBalanceOf(address account) external view returns (uint256);
     function reserveAttack(address account, uint256 amount, uint64 expiresAt) external;
@@ -47,7 +49,9 @@ interface ICombatSeasonToken {
 /// @notice Deterministic synchronous combat using avatar-normalized attack force and parcel-normalized defense.
 contract CombatEngine is ReentrancyGuard {
     uint256 public constant ATTACK_WINDOW = 6 hours;
-    uint8 public constant MAX_ATTACKS_PER_WINDOW = 5;
+    // Argentina UTC-3: global rounds begin at 22:00, 04:00, 10:00 and 16:00 local time.
+    // This is equivalent to UTC boundaries at 01:00, 07:00, 13:00 and 19:00.
+    uint256 public constant ROUND_ALIGNMENT_OFFSET = 5 hours;
 
     struct Attack {
         address attacker;
@@ -71,7 +75,7 @@ contract CombatEngine is ReentrancyGuard {
     uint256 public nextAttackId = 1;
     mapping(uint256 => Attack) public attacks;
     mapping(address => uint256) public attackWindowOf;
-    mapping(address => uint8) public attacksUsedInWindow;
+    mapping(address => uint256) public attacksUsedInWindow;
     mapping(address => mapping(uint256 => uint256)) public lastAttackWindowPlusOne;
 
     error ZeroAddress();
@@ -133,7 +137,10 @@ contract CombatEngine is ReentrancyGuard {
     function assignAttack(uint256 amount) external {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (avatarNFT.avatarCountOf(msg.sender) == 0) revert AttackerNeedsAvatar();
-        seasonToken.reserveAttack(msg.sender, amount, uint64(block.timestamp + ATTACK_WINDOW));
+        (,, uint64 seasonEnd) = seasonManager.seasons(seasonId);
+        uint64 expiresAt = uint64(block.timestamp + ATTACK_WINDOW);
+        if (expiresAt > seasonEnd) expiresAt = seasonEnd;
+        seasonToken.reserveAttack(msg.sender, amount, expiresAt);
     }
 
     /// @notice Sets the player's general defense reserve; zero releases all defensive CLY.
@@ -148,17 +155,18 @@ contract CombatEngine is ReentrancyGuard {
     function combatReservesOf(address player)
         external
         view
-        returns (uint256 activeAttack, uint256 defense, uint64 attackExpiresAt, uint256 freeBalance)
+        returns (uint256 activeAttack, uint256 defense, uint64 attackExpiresAt, uint64 defenseExpiresAt, uint256 freeBalance)
     {
         activeAttack = seasonToken.activeAttackReserveOf(player);
         defense = seasonToken.activeDefenseReserveOf(player);
         attackExpiresAt = seasonToken.attackReserveUntil(player);
+        defenseExpiresAt = seasonToken.defenseReserveUntil(player);
         freeBalance = seasonToken.freeBalanceOf(player);
     }
 
     /// @notice Resolves an attack immediately against production currently available on a target parcel.
     /// @dev A player needs a soulbound avatar, but does not need to own any parcels.
-    ///      All valid attempts consume one of five attempts in the UTC-aligned six-hour window.
+    ///      Each owned avatar grants one attack per fixed Argentina-aligned six-hour round.
     function attack(uint256 landId) external nonReentrant returns (uint256 attackId) {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
 
@@ -199,16 +207,18 @@ contract CombatEngine is ReentrancyGuard {
         if (defenderParcelCount == 0) revert DefenderNeedsParcel();
 
         attackForce = CombatMath.forcePerUnit(assignedAttack, avatarCount);
-        defenseForce = CombatMath.forcePerUnit(
+        uint256 defenseTokensPerParcel = CombatMath.forcePerUnit(
             seasonToken.activeDefenseReserveOf(defender),
             defenderParcelCount
         );
+        uint256 requiredForFullDefense = landProgression.defenseTokensFor100PercentOf(landId);
+        defenseForce = CombatMath.defenseForceFromTokens(defenseTokensPerParcel, requiredForFullDefense);
         uint256 parcelDefenseCap = landProgression.defenseCapOf(landId);
         if (defenseForce > parcelDefenseCap) defenseForce = parcelDefenseCap;
     }
 
     function _consumeAttempt(address attacker, uint256 landId) internal {
-        uint256 window = block.timestamp / ATTACK_WINDOW;
+        uint256 window = (block.timestamp + ROUND_ALIGNMENT_OFFSET) / ATTACK_WINDOW;
         if (lastAttackWindowPlusOne[attacker][landId] == window + 1) {
             revert TargetAlreadyAttackedThisWindow();
         }
@@ -216,7 +226,8 @@ contract CombatEngine is ReentrancyGuard {
             attackWindowOf[attacker] = window;
             attacksUsedInWindow[attacker] = 0;
         }
-        if (attacksUsedInWindow[attacker] >= MAX_ATTACKS_PER_WINDOW) {
+        uint256 avatarLimit = avatarNFT.avatarCountOf(attacker);
+        if (attacksUsedInWindow[attacker] >= avatarLimit) {
             revert AttackLimitReached();
         }
 
@@ -267,9 +278,14 @@ contract CombatEngine is ReentrancyGuard {
         );
     }
 
+    function attacksUsedInCurrentWindow(address player) external view returns (uint256) {
+        uint256 window = (block.timestamp + ROUND_ALIGNMENT_OFFSET) / ATTACK_WINDOW;
+        return attackWindowOf[player] == window ? attacksUsedInWindow[player] : 0;
+    }
+
     function currentAttackWindow(address player) external view returns (uint256) {
         // The six-hour window is global; retain the player argument for ABI compatibility.
         player;
-        return block.timestamp / ATTACK_WINDOW;
+        return (block.timestamp + ROUND_ALIGNMENT_OFFSET) / ATTACK_WINDOW;
     }
 }

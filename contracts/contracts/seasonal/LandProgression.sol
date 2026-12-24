@@ -38,6 +38,7 @@ contract LandProgression {
     mapping(uint256 => uint8) private _levelOf;
     mapping(uint256 => Specialization) public specializationOf;
     mapping(address => uint256) public defensiveParcelCountOf;
+    mapping(address => uint256) public maximumDefenseReservePerParcelOf;
 
     error ZeroAddress();
     error InvalidSeason();
@@ -75,7 +76,7 @@ contract LandProgression {
     }
 
     /// @notice Upgrades one parcel. The player chooses specialization only on level 1 -> 2.
-    /// @dev Costs are 10, 20, 40 and 80 CLY; the payment is burned atomically.
+    /// @dev Base costs are 10, 20, 40 and 80 CLY. Either specialization adds 25% to each upgrade; the payment is burned atomically.
     function upgradeLand(uint256 landId, Specialization specialization) external {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
@@ -95,9 +96,18 @@ contract LandProgression {
         }
 
         uint256 cost = (uint256(10) << (currentLevel - 1)) * TOKEN;
+        if (specializationOf[landId] != Specialization.None) {
+            cost = cost * 125 / 100;
+        }
         seasonToken.burnFree(msg.sender, cost);
         uint8 newLevel = currentLevel + 1;
         _levelOf[landId] = newLevel;
+        uint256 requiredDefense = _defenseTokensForLevel(newLevel, specializationOf[landId]);
+        uint256 parcelCap = specializationOf[landId] == Specialization.Defensive ? 110 : 100;
+        uint256 maximumPerParcel = requiredDefense * parcelCap / 100;
+        if (maximumPerParcel > maximumDefenseReservePerParcelOf[msg.sender]) {
+            maximumDefenseReservePerParcelOf[msg.sender] = maximumPerParcel;
+        }
 
         emit LandUpgraded(msg.sender, landId, currentLevel, newLevel, specializationOf[landId], cost);
     }
@@ -107,6 +117,17 @@ contract LandProgression {
         landNFT.ownerOf(landId);
         uint8 level = _levelOf[landId];
         return level == 0 ? 1 : level;
+    }
+
+    /// @notice Tokens required for 100% protection of a parcel at its current level and specialization.
+    function defenseTokensFor100PercentOf(uint256 landId) external view returns (uint256) {
+        return _defenseTokensForLevel(levelOf(landId), specializationOf[landId]);
+    }
+
+    function _defenseTokensForLevel(uint8 level, Specialization specialization) internal pure returns (uint256) {
+        if (level <= 1) return 100 * TOKEN;
+        if (specialization == Specialization.None) return (uint256(100) + uint256(level - 1) * 100) * TOKEN;
+        return (uint256(100) << (level - 1)) * TOKEN;
     }
 
     /// @notice Defense cap for the selected parcel, expressed in 18-decimal percentage points.
@@ -122,7 +143,8 @@ contract LandProgression {
     function maximumDefenseReserveOf(address player) external view returns (uint256) {
         uint256 count = landNFT.landCountOf(player);
         if (count == 0) return 0;
-        uint256 perParcelMaximum = defensiveParcelCountOf[player] == 0 ? 100 * TOKEN : 110 * TOKEN;
+        uint256 perParcelMaximum = maximumDefenseReservePerParcelOf[player];
+        if (perParcelMaximum < 100 * TOKEN) perParcelMaximum = 100 * TOKEN;
         return perParcelMaximum * count;
     }
 }

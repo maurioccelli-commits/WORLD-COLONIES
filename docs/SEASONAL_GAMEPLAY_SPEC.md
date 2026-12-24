@@ -5,15 +5,16 @@
 > Esta actualización sustituye cualquier párrafo anterior de este documento que indique que la fuerza se calcula automáticamente con el saldo total de la wallet o que la distribución es automática sin asignación del jugador.
 >
 > - **Fuerza de ataque:** el jugador asigna expresamente tokens CLY a una reserva de ataque. Esa reserva queda bloqueada durante 6 horas y se distribuye equitativamente entre todos los avatares soulbound que haya comprado. Solo los tokens de esa reserva generan fuerza ofensiva durante el período de bloqueo. Al cumplirse las 6 horas, la reserva se libera y deja de aportar fuerza hasta que el jugador vuelva a asignar tokens.
-> - **Fuerza de defensa:** el jugador asigna expresamente tokens CLY a una reserva general de defensa. La reserva se distribuye equitativamente entre todas las parcelas que posea. Permanece bloqueada mientras esté asignada; al retirarla, los tokens vuelven a estar disponibles.
+> - **Fuerza de defensa:** el jugador asigna expresamente tokens CLY a una reserva general de defensa. La reserva se distribuye equitativamente entre todas las parcelas que posea y queda bloqueada durante 6 horas desde la última asignación o actualización; al expirar, los tokens vuelven a estar disponibles automáticamente.
 > - **Exclusividad:** un mismo token no puede estar simultáneamente en las reservas de ataque y defensa, ni puede gastarse o transferirse mientras esté bloqueado en cualquiera de ellas. Los tokens sin asignar no aportan fuerza a ninguno de los dos lados. La reserva de ataque y la de defensa son independientes de la elegibilidad para ranking y premios.
-> - **Escala:** 1 CLY asignado equivale a 1 punto porcentual de fuerza antes de distribuir la reserva entre las unidades correspondientes. Se conserva precisión de 18 decimales; no se redondea la fuerza antes de compararla.
+> - **Escala ofensiva:** 1 CLY asignado equivale a 1 punto porcentual de fuerza antes de distribuir la reserva entre los avatares. **Protección defensiva:** los CLY necesarios para alcanzar 100% por parcela dependen del nivel y de si tiene especialización, según la tabla de progresión; la reserva se reparte entre las parcelas. Se conserva precisión de 18 decimales; no se redondea la fuerza antes de compararla.
 > - **Topes defensivos por parcela:** una parcela básica, minera o sin especialización tiene un máximo de 100% de defensa. Una parcela que haya elegido especialización defensiva al mejorar de nivel 1 a nivel 2 puede alcanzar un máximo de 110%. El tope se aplica individualmente a cada parcela; nunca puede mostrarse ni utilizarse una defensa superior al 110%.
 > - **Especialización:** todas las parcelas se adquieren básicas. Al mejorar del nivel 1 al 2, el jugador elige minera, defensiva o ninguna. La especialización defensiva es la única que habilita el tope de 110%.
-> - **Progresión de parcela por temporada:** cada parcela comienza en nivel 1. Las mejoras cuestan 10, 20, 40 y 80 CLY respectivamente (niveles 1→2, 2→3, 3→4 y 4→5); el coste se quema on-chain y no vuelve al saldo. Al pasar de nivel 1 a 2 se elige una sola especialización: ninguna, minera o defensiva. La elección queda fijada durante esa temporada. Cada temporada utiliza un módulo de progresión nuevo, por lo que todas las parcelas vuelven a nivel 1 y deben volver a especializarse si se desea el límite defensivo de 110%.
-> - **Cálculo por unidad:** fuerza ofensiva = reserva de ataque activa / cantidad de avatares; fuerza defensiva = reserva general de defensa / cantidad de parcelas, con el tope individual correspondiente.
-> - **Liberación al cierre:** la reserva de ataque se desbloquea al cumplir las 6 horas y, si la temporada termina antes, al cierre de temporada. La reserva de defensa también se libera automáticamente al finalizar la temporada.
-> - **Sin doble contabilización:** reservar tokens para ataque los excluye de defensa y del saldo libre; reservarlos para defensa los excluye de ataque y del saldo libre. La expiración de la reserva de ataque libera los tokens automáticamente al terminar las 6 horas.
+> - **Progresión de parcela por temporada:** cada parcela comienza en nivel 1. Las mejoras tienen un coste base de 10, 20, 40 y 80 CLY (niveles 1→2, 2→3, 3→4 y 4→5). Si se eligió especialización minera o defensiva, cada mejora cuesta 25% adicional sobre su coste base; el recargo se calcula por mejora y no se acumula. El coste se quema on-chain. Al pasar de nivel 1 a 2 se elige una sola especialización: ninguna, minera o defensiva. La elección queda fijada durante esa temporada.
+> - **Cálculo por unidad:** la reserva ofensiva activa se divide equitativamente entre los avatares. La reserva defensiva se divide equitativamente entre las parcelas y la fuerza de cada parcela se normaliza según los CLY requeridos para alcanzar 100% en su nivel y especialización; luego se aplica el tope individual correspondiente.
+> - **Tokens para alcanzar 100% de protección por parcela:** sin especialización: nivel 1 = 100, nivel 2 = 200, nivel 3 = 300, nivel 4 = 400, nivel 5 = 500 CLY. Con especialización minera o defensiva: nivel 1 = 100, nivel 2 = 200, nivel 3 = 400, nivel 4 = 800, nivel 5 = 1.600 CLY. La especialización defensiva conserva el tope máximo de 110%; la minera no habilita ese tope.
+> - **Liberación:** tanto la reserva de ataque como la de defensa se desbloquean automáticamente a las 6 horas de su asignación más reciente. Si la temporada termina antes, ambas se liberan al cierre. La liberación no modifica ni crea elegibilidad: los tokens conservan el estado elegible/no elegible que ya tenían.
+> - **Sin doble contabilización:** reservar tokens para ataque los excluye de defensa y del saldo libre; reservarlos para defensa los excluye de ataque y del saldo libre. La expiración de cualquiera de las reservas libera los tokens automáticamente al terminar las 6 horas.
 >
 
 **Estado:** diseño funcional en definición. Esta especificación distingue reglas acordadas, parámetros pendientes y componentes ya implementados en contratos aún no desplegados ni auditados.
@@ -84,7 +85,7 @@ Reglas acordadas:
 - Un jugador puede atacar parcelas de otros jugadores.
 - Cada ataque tiene una fuerza calculada automáticamente a partir del saldo total de tokens de temporada del atacante (`balanceOf`), incluidos tokens comprados y obtenidos jugando.
 - Escala base aprobada: **cada token que cuenta para combate equivale a 1 punto porcentual (1%) de fuerza**, tanto en ataque como en defensa.
-- La fuerza ofensiva por avatar se calcula tomando el saldo total del atacante y distribuyéndolo entre sus avatares de combate; la fuerza defensiva por parcela se calcula tomando el saldo total del defensor y distribuyéndolo entre sus parcelas. Por tanto, 100 tokens equivalen a 100% únicamente con 1 avatar atacante o 1 parcela defensora. Con más avatares o parcelas, se aplica la distribución correspondiente.
+- La fuerza ofensiva utiliza la reserva de ataque activa distribuida equitativamente entre los avatares. La defensa utiliza la reserva general distribuida equitativamente entre las parcelas; la asignación de cada parcela se convierte a porcentaje comparándola con su requisito de 100% según nivel y especialización: común 100/200/300/400/500 CLY; minera o defensiva 100/200/400/800/1.600 CLY. La parcela defensiva conserva un tope de 110%; la minera y la común, 100%.
 - Se incluyen todos los tokens del saldo total, sin importar su procedencia: comprados, obtenidos jugando, recibidos o transferidos. La elegibilidad para ranking y premios se calcula por separado y no aumenta por compras ni transferencias ordinarias.
 - El botín no se calcula aplicando un porcentaje fijo de la fuerza de ataque. Se determina mediante la comparación directa entre la fuerza atacante y la fuerza defensiva, conforme a la fórmula aprobada en la sección «Regla aprobada: comparación de fuerzas y cálculo del botín».
 - Si la fuerza de ataque es igual o inferior a la defensa, el botín es cero. Si la supera, el botín se calcula con la fórmula aprobada; no hay una tirada aleatoria de éxito.
@@ -95,7 +96,7 @@ Reglas acordadas:
 
 ### Regla de simetría atacante/defensor
 
-La fuerza ofensiva y defensiva utiliza el saldo TOTAL de tokens (`balanceOf`), incluidos todos los tokens sin importar su procedencia. El saldo elegible se utiliza exclusivamente para ranking y premios. La escala base aprobada es 1 token asignado = 1 punto porcentual (1%). Para el ataque, el saldo se distribuye entre los avatares de combate del atacante; para la defensa, se distribuye entre las parcelas del defensor. Así, 100 tokens equivalen a 100% solo con un avatar atacante o una parcela defensora. La fórmula contractual debe conservar esta escala y aplicar correctamente los respectivos denominadores.
+La fuerza ofensiva y defensiva utiliza exclusivamente las reservas explícitamente asignadas; el saldo libre no aporta fuerza. La reserva de ataque se divide entre los avatares. La reserva defensiva se divide entre las parcelas y cada asignación se normaliza con el requisito de tokens para 100% del nivel y especialización de esa parcela. Los tokens cuentan independientemente de su procedencia; la elegibilidad sigue separada para ranking y premios.
 - Los valores de ataque y defensa se expresan en la misma unidad y precisión. La regla económica aprobada compara directamente ambas fuerzas para calcular el botín; no se utiliza una probabilidad base del 50% ni límites de probabilidad aleatoria.
 - La fuerza se calcula antes de liquidar la producción pendiente de la parcela objetivo. La producción aún no reclamada de ninguna parcela no aumenta la fuerza ni la defensa; así se evita que el botín que está siendo atacado fortalezca al propio defensor durante el cálculo.
 - Se usa precisión de cálculo ampliada para evitar que la división entera redondee a cero saldos pequeños.
@@ -108,11 +109,12 @@ La escala base y la distribución por avatares/parcelas quedan aprobadas. La imp
 
 ### Límite de ataques acordado
 
-- **5 ataques por jugador cada período de 6 horas**, equivalentes a un máximo de 20 intentos por día.
-- Los intentos fallidos también consumen un ataque.
-- Los ataques no utilizados no se acumulan para el siguiente período.
-- El contador es por jugador, no por parcela.
-- Los períodos se determinan usando tiempo de bloque, no el reloj del dispositivo. Falta fijar si las ventanas de seis horas serán globales (por ejemplo, alineadas a UTC) o móviles desde el primer ataque del jugador.
+- **Cada avatar concede un ataque por ronda fija de seis horas**; el máximo de ataques de cada jugador en la ronda equivale a sus avatares disponibles.
+- Un mismo atacante puede atacar cada parcela objetivo una sola vez por ronda, aunque tenga más avatares.
+- El registro de repetición se identifica por atacante + ID de parcela + ronda.
+- Un atacante sí puede atacar distintas parcelas del mismo propietario; otros jugadores también pueden atacar la misma parcela durante esa ronda.
+- Las rondas son globales y fijas de seis horas, según el horario de Argentina (UTC−3 por ahora): 22:00–04:00, 04:00–10:00, 10:00–16:00 y 16:00–22:00. En el contrato equivalen a límites UTC 01:00, 07:00, 13:00 y 19:00. Al comenzar una nueva ronda se habilita volver a atacar la misma parcela.
+- Los ataques no utilizados no se acumulan para la ronda siguiente.
 - No se permite atacar parcelas propias.
 
 ### Parámetros de combate aún pendientes
@@ -254,7 +256,7 @@ El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/rese
 6. Ataques para robar tokens acumulados de parcelas rivales.
 7. La fuerza ofensiva se calcula automáticamente a partir del saldo total de tokens, incluidos los comprados.
 8. La defensa se calcula automáticamente a partir del saldo total de tokens del defensor, incluidos los comprados, y se reparte equitativamente entre sus parcelas.
-9. Cinco ataques por jugador cada seis horas; fallos también consumen intento; no hay acumulación.
+9. Un ataque por avatar en cada ronda fija de seis horas; un mismo atacante solo puede repetir objetivo en la ronda siguiente; no hay acumulación.
 10. Ranking mediante instantánea en el segundo exacto de finalización.
 11. Solo cuentan tokens ganados jugando y conservados en la wallet al snapshot; comprar en Uniswap no cuenta y vender tokens ganados reduce el saldo elegible.
 12. Los premios se reparten según el ranking final.
@@ -304,8 +306,8 @@ La tasa numérica, el límite de acumulación y la economía total de emisión s
 
 La implementación vigente es síncrona y determinista; no requiere aleatoriedad externa. Los párrafos históricos sobre espera de callbacks, timeout, bloqueo asíncrono y porcentaje fijo no describen la versión actual.
 
-- Cada wallet dispone de cinco ataques por ventana UTC de seis horas; los intentos fallidos también consumen uno.
-- Cada atacante puede atacar el mismo objetivo una sola vez por ventana.
+- Cada wallet dispone de tantos ataques por ronda fija de seis horas como avatares posea.
+- Cada atacante puede atacar cada parcela una sola vez por ronda; otros atacantes pueden atacar esa misma parcela durante la ronda.
 - El atacante necesita un avatar soulbound, pero no necesita parcelas.
 - La fuerza ofensiva usa el saldo total dividido por avatares; la defensa usa el saldo total del defensor dividido por parcelas.
 - La fuerza se calcula antes de liquidar la producción pendiente.

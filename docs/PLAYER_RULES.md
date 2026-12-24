@@ -4,12 +4,14 @@
 >
 > La fuerza no se calcula automáticamente con todos los tokens de la wallet. El jugador asigna los CLY expresamente:
 > - **Ataque:** los CLY asignados quedan bloqueados durante 6 horas y se reparten por igual entre todos los avatares comprados. Al terminar el período se liberan y dejan de aportar fuerza hasta una nueva asignación.
-> - **Defensa:** los CLY asignados a la reserva general quedan bloqueados mientras permanezcan asignados y se reparten por igual entre todas las parcelas del jugador.
-> - Las parcelas empiezan en nivel 1. Mejorarlas cuesta 10, 20, 40 y 80 CLY, que se queman. Al mejorar de nivel 1 a 2 elegís una especialización: ninguna, minera o defensiva. La especialización no se cambia durante la temporada. Cada nueva temporada reinicia los niveles y las especializaciones.
-> - **Liberación al cierre:** la reserva de ataque se desbloquea al cumplir las 6 horas y, si la temporada termina antes, al cierre de temporada. La reserva de defensa también se libera automáticamente al finalizar la temporada.
+> - **Defensa:** los CLY asignados a la reserva general quedan bloqueados durante 6 horas desde la última asignación o actualización y se reparten por igual entre todas las parcelas del jugador.
+> - Las parcelas empiezan en nivel 1. El coste base de mejora es 10, 20, 40 y 80 CLY. Si elegís especialización minera o defensiva, cada mejora cuesta 25% más sobre el coste base de ese nivel; no es acumulativo. El coste se quema. La especialización se elige al pasar de nivel 1 a 2 y no se cambia durante la temporada.
+> - **Liberación:** las reservas de ataque y defensa se desbloquean a las 6 horas de su última asignación o, si la temporada termina antes, al cierre. Esto no altera la elegibilidad de los tokens.
 > - Un token no puede estar asignado a ataque y defensa al mismo tiempo. Los tokens bloqueados no se pueden gastar ni transferir; los tokens sin asignar no dan fuerza.
-> - Cada token asignado aporta 1 punto porcentual antes de dividir la reserva entre avatares o parcelas.
+> - En ataque, cada CLY asignado aporta 1 punto porcentual antes de dividir la reserva entre avatares. En defensa, los CLY necesarios para alcanzar 100% dependen del nivel y de la especialización de cada parcela.
 > - Defensa máxima por parcela: 100%; solo una parcela con especialización defensiva elegida al mejorar de nivel 1 a 2 puede llegar al 110%. Nunca se admite más del 110%.
+> - Tokens para 100% de protección: sin especialización, niveles 1–5 requieren 100, 200, 300, 400 y 500 CLY; con especialización minera o defensiva requieren 100, 200, 400, 800 y 1.600 CLY. La especialización defensiva permite un tope de 110%; la minera mantiene el tope de 100%.
+
 > - Las parcelas empiezan básicas. En la mejora de nivel 1 a 2 se elige especialización minera, defensiva o ninguna.
 >
 
@@ -46,11 +48,12 @@ Por tanto, no es posible aumentar el ranking de una wallet reuniendo tokens gana
 
 ## 4. Ataques y defensa
 
-- Cada jugador dispone de cinco intentos de ataque cada seis horas.
-- Los ataques fallidos consumen un intento; los intentos no utilizados no se acumulan.
+- Cada avatar concede un ataque por ronda global fija de seis horas: 22:00–04:00, 04:00–10:00, 10:00–16:00 y 16:00–22:00, hora de Argentina (UTC−3 por ahora). El total de ataques disponibles por jugador equivale a sus avatares.
+- Un jugador solo puede atacar una misma parcela una vez por ronda, pero puede atacar distintas parcelas del mismo propietario. Otro jugador sí puede atacar esa misma parcela durante la ronda.
+- Al comenzar la siguiente ronda, el atacante puede volver a atacar la misma parcela. Los ataques fallidos consumen un intento; los no utilizados no se acumulan. El ancla horaria exacta de las rondas se confirmará.
 - No se puede atacar una parcela propia ni una parcela sin producción pendiente.
 - Todos los tokens del saldo total cuentan para fuerza de ataque y defensa, independientemente de su procedencia. Los tokens comprados o recibidos por transferencias ordinarias no generan elegibilidad para ranking ni premios.
-- La escala base es 1 token asignado = 1 punto porcentual (1%). La fuerza se distribuye entre los avatares del atacante y la defensa entre las parcelas del defensor: 100 tokens equivalen a 100% solo con 1 avatar atacante o 1 parcela defensora.
+- La fuerza ofensiva se obtiene de la reserva asignada dividida entre avatares. Para defensa, cada parcela necesita 100/200/300/400/500 CLY según nivel si es común, o 100/200/400/800/1.600 CLY si es minera o defensiva, para alcanzar 100%. La defensiva puede llegar a 110%; la minera y común, a 100%.
 - Se puede atacar con un avatar sin poseer parcelas.
 - La defensa depende del saldo total de tokens del defensor, incluidos todos los tokens sin importar su procedencia. La escala base es 1 token = 1% de fuerza, distribuida entre las parcelas del defensor.
 - La producción objetivo queda bloqueada mientras se espera la resolución. Los tokens bloqueados no se pueden transferir.
