@@ -14,7 +14,7 @@ const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasonCount() view returns(uint256)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
-  "function createSeason(string tokenName,string tokenSymbol,uint64 startTime) returns(uint256 seasonId,address tokenAddress)"
+  "function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)"
 ];
 
 async function assertSafe(provider, safeAddress) {
@@ -81,13 +81,13 @@ async function main() {
   }
   if (startTime > 0xffffffffffffffffn) throw new Error("La fecha de inicio excede el límite uint64.");
 
-  const seasonId = count + 1n;
+  const durationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");\n  if (durationDays < 1n || durationDays > 0xffffffffffffffffn / 86400n) throw new Error("SEASON_DURATION_DAYS debe ser un entero positivo que quepa en el calendario uint64.");\n  const seasonId = count + 1n;
   const tokenName = process.env.SEASON_TOKEN_NAME || "WORLD COLONIES Season " + seasonId;
   const tokenSymbol = process.env.SEASON_TOKEN_SYMBOL || "WC-S" + seasonId;
   if (!tokenName.trim() || !tokenSymbol.trim()) throw new Error("El nombre y símbolo de la temporada no pueden estar vacíos.");
 
   if (!ownerIsSafe) {
-    const tx = await manager.connect(operator).createSeason(tokenName, tokenSymbol, startTime);
+    const tx = await manager.connect(operator).createSeason(tokenName, tokenSymbol, startTime, durationDays);
     const receipt = await tx.wait();
     const confirmedSeasonId = await manager.seasonCount();
     console.log(JSON.stringify({
@@ -105,7 +105,7 @@ async function main() {
       creatorAddress,
       name: "WORLD COLONIES · Crear temporada " + seasonId,
       description: "Única operación: SeasonManager.createSeason. Revisar nombre, símbolo y timestamp antes de solicitar las dos firmas.",
-      transactions: [createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "createSeason", [tokenName, tokenSymbol, startTime.toString()])]
+      transactions: [createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "createSeason", [tokenName, tokenSymbol, startTime.toString(), durationDays.toString()])]
     });
     writeBatch(batch, "create-season-" + seasonId + ".json");
     console.log(JSON.stringify({
