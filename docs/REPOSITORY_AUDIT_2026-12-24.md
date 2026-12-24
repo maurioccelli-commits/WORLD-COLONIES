@@ -100,6 +100,8 @@ Criterio: conservar endpoints, chainId, respuestas, restricciones y comportamien
 ## 7. Estado
 
 - Rama aislada creada desde `devnet-online`.
-- Documento de arquitectura modular añadido.
-- Auditoría estructural documentada con evidencia del árbol y del head de PR #5.
-- Todavía no se ha cambiado código de ejecución ni se han ejecutado pruebas locales.
+- Documento de arquitectura y auditoría estructural incorporados.
+- Frontend separado en módulos por responsabilidad; coordinador de refrescos integrado.
+- Servidor Devnet separado en módulos de rutas, configuración, logging y runtime.
+- Pruebas CI de contratos, frontend y módulos Devnet ejecutadas; el estado actualizado y las evidencias se registran en `docs/IMPLEMENTATION_PROGRESS.md`.
+- No se ha fusionado ni desplegado código.
