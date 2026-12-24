@@ -124,6 +124,11 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 </nav>
 
 <section id="page-colony" class="page active">
+  <section class="panel" style="margin-bottom:12px">
+    <div class="row"><h3>🪪 Registro de jugador</h3><span class="pill">On-chain</span></div>
+    <p class="small muted">Registrá esta billetera una sola vez. El registro es permanente y permite recibir concesiones administrativas de parcelas y avatares.</p>
+    <div class="healthActions"><button id="registerPlayerBtn" onclick="registerPlayer()" disabled>Registrar esta billetera</button><span id="playerRegistrationStatus" class="small muted" role="status" aria-live="polite">Conectá tu billetera para consultar el registro.</span></div>
+  </section>
   <div class="layout">
     <section class="panel">
       <div class="row"><h3>🪐 Mis parcelas</h3><span class="pill" id="ownedCount">0 parcelas</span></div>
@@ -294,9 +299,37 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
     <div class="notice" id="manualPrizeStatus" style="margin-top:9px" role="status" aria-live="polite">Primero verificá el premio del ganador. La ejecución requiere conectar la propia Safe 2-de-3.</div>
   </section>
   <section class="panel" style="margin-top:12px">
-    <h3>🎛️ Operaciones administrativas</h3>
-    <div class="notice warn"><b>Asignación de parcelas y avatares temporalmente bloqueada.</b><br>Los contratos actuales solo permiten emitir estos NFT mediante sus contratos de venta. Son intransferibles y todavía no existe un registro on-chain de jugadores ni un mecanismo administrativo de concesión auditado. No se habilitarán botones que puedan aparentar una entrega sin ejecutarla de forma segura.</div>
-    <div class="notice" style="margin-top:9px"><b>Correcciones y premios manuales:</b> requieren un flujo contractual con registro de jugadores, autorización multifirma, verificación del ranking final e idempotencia para impedir pagos duplicados. El panel no permitirá modificar resultados ni enviar premios por fuera de ese flujo.</div>
+    <h3>🎛️ Concesión administrativa de parcelas</h3>
+    <p class="small muted">Solo se puede conceder a una billetera registrada. La parcela se emite y su nivel/especialización se asignan en una sola operación contractual.</p>
+    <label class="small" for="grantLandWallet">Billetera del jugador registrado</label>
+    <input id="grantLandWallet" class="field" placeholder="0x…">
+    <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px">
+      <div><label class="small" for="grantLandId">Número de parcela</label><input id="grantLandId" class="field" type="number" min="1" max="18000" placeholder="1"></div>
+      <div><label class="small" for="grantLandType">Tipo</label><select id="grantLandType" class="field"><option value="0">Común</option><option value="1">Minera</option><option value="2">Defensiva</option></select></div>
+      <div><label class="small" for="grantLandLevel">Nivel</label><select id="grantLandLevel" class="field"><option value="1">Nivel 1</option><option value="2">Nivel 2</option><option value="3">Nivel 3</option><option value="4">Nivel 4</option><option value="5">Nivel 5</option></select></div>
+    </div>
+    <div class="healthActions" style="margin-top:9px"><button class="secondary" onclick="previewLandGrant()">Verificar concesión</button><button id="grantLandBtn" disabled onclick="executeLandGrant()">Conceder parcela</button></div>
+    <div id="adminGrantStatus" class="notice" style="margin-top:9px" role="status" aria-live="polite">Esperando verificación.</div>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <h3>🛡️ Concesión administrativa de avatares</h3>
+    <p class="small muted">Solo se emiten para billeteras registradas. Máximo 100 avatares por operación; los NFT son intransferibles.</p>
+    <label class="small" for="grantAvatarWallet">Billetera del jugador registrado</label>
+    <input id="grantAvatarWallet" class="field" placeholder="0x…">
+    <label class="small" for="grantAvatarQuantity">Cantidad de avatares (1–100)</label>
+    <input id="grantAvatarQuantity" class="field" type="number" min="1" max="100" value="1">
+    <div class="healthActions" style="margin-top:9px"><button class="secondary" onclick="previewAvatarGrant()">Verificar concesión</button><button id="grantAvatarsBtn" disabled onclick="executeAvatarGrant()">Conceder avatares</button></div>
+    <div id="adminAvatarStatus" class="notice" style="margin-top:9px" role="status" aria-live="polite">Esperando verificación.</div>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <h3>🧭 Vincular progresión de una temporada</h3>
+    <p class="small muted">Necesario al crear temporadas futuras. El contrato verifica que la progresión corresponda a la temporada elegida y pertenezca a la Safe.</p>
+    <input id="adminProgressionAddress" class="field" placeholder="Dirección del LandProgression de esta temporada">
+    <button class="secondary" style="margin-top:8px" onclick="configureSeasonProgression()">Vincular progresión</button>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <h3>Correcciones de cierre</h3>
+    <div class="notice warn">La entrega manual de premios ya asignados está disponible arriba. No se permite cambiar ganadores, puntuaciones ni importes por decisión discrecional: cualquier disputa de ranking necesita evidencia y un procedimiento contractual revisado.</div>
   </section>
 </section>
 
