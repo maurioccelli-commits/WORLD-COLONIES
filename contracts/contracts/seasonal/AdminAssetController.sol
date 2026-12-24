@@ -52,7 +52,9 @@ contract AdminAssetController is Ownable {
         registry = IGrantRegistry(registry_);
         landNFT = IGrantLandNFT(landNFT_);
         avatarNFT = IGrantAvatarNFT(avatarNFT_);
-        _setSeasonProgression(initialSeasonId, initialProgression);
+        if (IGrantProgression(initialProgression).seasonId() != initialSeasonId) revert InvalidProgression();
+        progressionForSeason[initialSeasonId] = initialProgression;
+        emit SeasonProgressionConfigured(initialSeasonId, initialProgression);
     }
 
     function setSeasonProgression(uint256 seasonId_, address progression_) external onlyOwner {
