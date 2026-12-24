@@ -55,6 +55,11 @@ jobs:
           npm update diff
           npm ls diff --all
           npm audit || true
+      - name: Test patched minimatch override
+        run: |
+          npm update minimatch
+          npm ls minimatch --all
+          npm audit || true
       - name: Compile contracts
         run: npm run compile
       - name: Run unit tests
