@@ -41,10 +41,10 @@ describe("Registered player administration and atomic asset grants", function ()
     await registry.transferOwnership(outsider.address);
     await progression.transferOwnership(outsider.address);
     await controller.transferOwnership(outsider.address);
-    await controller.connect(outsider).grantLand(1, player.address, 18001, 3, 2);
-    expect(await land.ownerOf(18001)).to.equal(player.address);
-    expect(await progression.levelOf(18001)).to.equal(3);
-    expect(await progression.specializationOf(18001)).to.equal(2);
+    await controller.connect(outsider).grantLand(1, player.address, 17999, 3, 2);
+    expect(await land.ownerOf(17999)).to.equal(player.address);
+    expect(await progression.levelOf(17999)).to.equal(3);
+    expect(await progression.specializationOf(17999)).to.equal(2);
     await expect(controller.connect(owner).grantLand(1, player.address, 18002, 1, 0))
       .to.be.revertedWithCustomError(controller, "OwnableUnauthorizedAccount");
   });
