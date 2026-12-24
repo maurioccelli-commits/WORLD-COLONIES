@@ -249,11 +249,12 @@ async function buyLand(landId){
   if(revokeButton)revokeButton.disabled=false;
   if(isCurrent())updateTargetBuyButton();
  }
- if(isCurrent()&&(confirmed||refreshAllPending)){
-  refreshAllPending=false;
-  if(confirmed)notice("targetNotice","Compra confirmada. Actualizando tus parcelas…","good");
+ const refreshNeeded=confirmed||refreshAllPending;
+ refreshAllPending=false;
+ if(refreshNeeded&&wallet&&manager){
+  if(confirmed&&isCurrent())notice("targetNotice","Compra confirmada. Actualizando tus parcelas…","good");
   await refreshAll().catch(e=>log("No se pudo actualizar la pantalla después de la compra: "+(e.shortMessage||e.message||String(e))));
-  if(confirmed)await refreshLandApproval().catch(e=>log("No se pudo actualizar la autorización: "+(e.shortMessage||e.message||String(e))));
+  if(confirmed&&isCurrent())await refreshLandApproval().catch(e=>log("No se pudo actualizar la autorización: "+(e.message||String(e))));
   if(isCurrent())updateTargetBuyButton();
  }
 }
