@@ -88,13 +88,13 @@ async function buyAvatars(){
  let action="Compra de avatares",confirmed=false;
  try{
   const [price,started,isPaused]=await Promise.all([currentSale.AVATAR_PRICE(),currentSale.saleStarted(),currentSale.paused()]);
-  if(!isCurrent())return;
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   if(!started)throw Error("La venta de avatares todavía no está activa.");
   if(isPaused)throw Error("La venta de avatares está pausada.");
   if(price===0n||quantity>ethers.MaxUint256/price)throw Error("La cantidad supera el máximo técnico de esta transacción.");
   const total=price*quantity;
   const allowance=await currentWld.allowance(requestedWallet,addr("combatAvatarSale"));
-  if(!isCurrent())return;
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   if(allowance<total){
    action="Aprobación de avatares";
    log("Autorizando exactamente "+fmt(total,18)+" WLD para la compra de "+quantity.toString()+" avatar(es)…");
@@ -102,7 +102,7 @@ async function buyAvatars(){
    log("Aprobación de avatares enviada · "+approvalTx.hash);
    const approvalReceipt=await approvalTx.wait();
    if(Number(approvalReceipt.status)!==1)throw Object.assign(new Error("Aprobación de avatares revertida"),{receipt:approvalReceipt});
-   if(!isCurrent())return;
+   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
    log("Aprobación confirmada. Se enviará la compra en una transacción separada.");
   }
   action="Compra de avatares";
@@ -111,7 +111,7 @@ async function buyAvatars(){
   const receipt=await tx.wait();
   if(Number(receipt.status)!==1)throw Object.assign(new Error("Compra de avatares revertida"),{receipt});
   confirmed=true;
-  if(!isCurrent())return;
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   let purchased=null;
   for(const entry of receipt.logs||[]){
    try{const parsed=currentSale.interface.parseLog(entry);if(parsed&&parsed.name==="AvatarsPurchased"){purchased=parsed.args;break}}catch{}
