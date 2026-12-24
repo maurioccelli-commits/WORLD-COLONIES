@@ -5,7 +5,7 @@ const { createConfigRouter } = require("./routes/config");
 const { createFaucetRouter } = require("./routes/faucet");
 const { createRpcProxyRouter } = require("./routes/rpc-proxy");
 
-function createApp({ runtime, logger, config, ethers }) {
+function createApp({ runtime, logger, config, ethers, fetchImpl }) {
   const app = express();
   app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
@@ -18,7 +18,7 @@ function createApp({ runtime, logger, config, ethers }) {
   app.use(createStatusRouter(logger, runtime, config));
   app.use(createConfigRouter(runtime, config));
   app.use(createFaucetRouter({ runtime, logger, config, ethers }));
-  app.use(createRpcProxyRouter({ runtime, logger, config }));
+  app.use(createRpcProxyRouter({ runtime, logger, config, fetchImpl }));
   app.use(express.static(config.WEB, { index: "index.html" }));
   return app;
 }
