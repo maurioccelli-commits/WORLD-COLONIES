@@ -52,8 +52,10 @@ async function main() {
   const season = await manager.seasons(seasonId);
   if (season.token === ethers.ZeroAddress) throw new Error("La temporada indicada no existe.");
   const latest = await ethers.provider.getBlock("latest");
-  if (!latest || BigInt(latest.timestamp) < BigInt(season.endTime)) {
-    throw new Error("La temporada todavía no llegó a su timestamp de cierre.");
+  if (!latest) throw new Error("No se pudo leer el último bloque.");
+  if (BigInt(latest.timestamp) < BigInt(season.endTime)) {
+    console.log("La temporada todavía está activa; el keeper volverá a comprobarla en su próxima ejecución.");
+    return;
   }
 
   const token = new ethers.Contract(season.token, TOKEN_ABI, ethers.provider);
