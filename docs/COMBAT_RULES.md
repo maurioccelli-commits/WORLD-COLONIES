@@ -65,7 +65,7 @@ Los tokens necesarios para alcanzar el **100% de protección** dependen únicame
 | 4 | 800 |
 | 5 | 1.600 |
 
-La especialización defensiva puede habilitar un máximo de 110%; la especialización minera no habilita ese máximo. Esta tabla es exclusivamente de protección: no representa costos de mejora. La fórmula de distribución defensiva documentada en esta sección solo cubre parcelas de nivel 1; no debe extrapolarse a niveles 2–5.
+La especialización defensiva puede habilitar un máximo de 110%; las especializaciones minera y común mantienen 100%. Esta tabla es exclusivamente de protección: no representa costos de mejora. La reserva se reparte entre todas las parcelas y luego se escala por el requisito de nivel.
 
 ### Recargo de mejora para parcelas especializadas
 
