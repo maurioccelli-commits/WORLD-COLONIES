@@ -1,22 +1,4 @@
-const ADMIN_HEALTH_MODULES=[
- {key:"rpc",label:"Conectividad RPC"},
- {key:"wallet",label:"Billetera y sesión"},
- {key:"tokens",label:"Economía y tokens"},
- {key:"admin",label:"Seguridad administrativa"},
- {key:"players",label:"Registro de jugadores"},
- {key:"adminAssets",label:"Concesiones administrativas"},
- {key:"season",label:"Temporadas"},
- {key:"parcels",label:"Parcelas y ventas"},
- {key:"avatars",label:"Avatares"},
- {key:"production",label:"Producción"},
- {key:"refresh",label:"Actualización de datos"},
- {key:"globe",label:"Globo y mapa"},
- {key:"attacks",label:"Ataques y defensa"},
- {key:"ranking",label:"Ranking"},
- {key:"finalization",label:"Cierre de temporada"},
- {key:"rewards",label:"Consulta de recompensas"},
- {key:"prizes",label:"Premios"}
-];
+const ADMIN_HEALTH_MODULES=WCAdminHealth.MODULES;
 const adminHealthRecords={};
 let adminHealthRunning=false;
 let adminOwnerAddress=null;
