@@ -293,8 +293,10 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 </main>
 <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
 <script src="./config.js"></script>
+<script src="./modules/refresh-coordinator.js"></script>
 <script>
 const cfg=window.WORLD_COLONIES_CONFIG||{};
+const refreshCoordinator=window.WCRefreshCoordinator.create({timeoutMs:15000,retries:1,retryDelayMs:350});
 const zero="0x0000000000000000000000000000000000000000";
 const $=id=>document.getElementById(id);
 const MANAGER_ABI=["function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)","function seasonState(uint256) view returns(uint8)","function nextSeasonForSale() view returns(uint256)"];
@@ -309,7 +311,7 @@ const COMBAT_ABI=["function attack(uint256) returns(uint256)","function assignAt
 const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function finalizationStarted() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)","function topEntries(uint256) view returns(address[] accounts,uint256[] entryScores)"];
 const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
 const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,avatarNFT,avatarSale,token,production,progression,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),landEventOwners=new Map(),landEventIndexBlock=0,landEventIndexDeploymentBlock=0,refreshAllInFlight=false,seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[],readProvider,liveCombat,liveRanking,liveToken,liveSeasonId=0,liveTokenDecimals=18,liveTokenSymbol="CLY";
+let provider,signer,wallet,manager,land,sale,avatarNFT,avatarSale,token,production,progression,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),landEventOwners=new Map(),landEventIndexBlock=0,landEventIndexDeploymentBlock=0,refreshAllInFlight=false,refreshAllPending=false,walletConnectionInProgress=false,walletReconnectTimer=null,seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[],readProvider,liveCombat,liveRanking,liveToken,liveSeasonId=0,liveTokenDecimals=18,liveTokenSymbol="CLY";
 
 function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
 function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
@@ -389,6 +391,8 @@ async function requestDevnetFaucet(){
  finally{const button=$("faucetBtn");if(button)button.disabled=false;}
 }
 async function connectWallet(){
+ if(walletConnectionInProgress)return;
+ walletConnectionInProgress=true;
  let connectStage="provider_detection";
  try{
   if(!window.ethereum)throw Error("Abrí WORLD COLONIES desde una billetera compatible con World Chain.");
@@ -460,6 +464,8 @@ async function connectWallet(){
   const msg=e?.shortMessage||e?.info?.error?.message||e?.error?.message||e?.message||String(e);
   log("Conexión: "+msg+" · etapa="+connectStage+" · detalle="+JSON.stringify(details));
   notice("saleNotice",msg||"No se pudo conectar.");
+ }finally{
+  walletConnectionInProgress=false;
  }
 }
 
@@ -486,7 +492,8 @@ async function loadOwnedLands(){
 }
 
 async function refreshAll(){
- if(!wallet||!manager||refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return;
+ if(!wallet||!manager)return;
+ if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight){refreshAllPending=true;return}
  refreshAllInFlight=true;
  try{
   const [block,seasonInfo,seasonState,wb,tb,eb,landTotal,landMax,landCount,price,saleStarted,isPaused,prizePool]=await Promise.all([
@@ -517,8 +524,18 @@ async function refreshAll(){
   await refreshRanking();
   setText("blockStatus","Bloque #"+block.number);
   setDisabled("claimAllBtn",!production||ownedIds.length===0);
- }catch(e){log("Error al actualizar: "+(e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e)));}
- finally{refreshAllInFlight=false;}
+ }catch(e){
+  const message=e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e);
+  log("Error al actualizar: "+message);
+  notice("saleNotice","No se pudieron actualizar todos los datos. Se volverá a intentar automáticamente. "+message);
+ }
+ finally{
+  refreshAllInFlight=false;
+  if(refreshAllPending&&!landPurchaseInFlight&&!avatarPurchaseInFlight){
+   refreshAllPending=false;
+   setTimeout(()=>refreshAll().catch(e=>log("No se pudo reanudar la actualización: "+(e.message||String(e)))),0);
+  }
+ }
 }
 
 async function renderLands(){
@@ -925,15 +942,33 @@ function renderAttackFeed(){
  }
 }
 async function refreshPublicLiveViews(){
- if(!readProvider||refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return;
- const tasks=[["ranking público",refreshPublicRanking],["feed de ataques",pollAttackEvents]];
- const results=await Promise.allSettled(tasks.map(([,fn])=>fn()));
- results.forEach((result,i)=>{if(result.status==="rejected"){const e=result.reason||{};log("Error "+tasks[i][0]+": "+(e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e)));}});
+ if(!readProvider)return {complete:false,skipped:true};
+ if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return {complete:false,skipped:true};
+ const outcome=await refreshCoordinator.runMany({
+  "ranking público":()=>refreshPublicRanking(),
+  "feed de ataques":()=>pollAttackEvents()
+ });
+ for(const item of outcome.results){
+  if(item.status==="rejected"){
+   const e=item.reason||{};
+   log("Error "+item.key+": "+(e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e)));
+  }
+ }
+ if(!outcome.complete)log("Actualización parcial: las secciones que fallaron volverán a intentarlo sin bloquear las demás.");
+ return outcome;
 }
 async function refreshLiveViews(){
- if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return;
- if(liveRanking||liveCombat){await refreshPublicLiveViews();return}
- if(wallet&&manager)await Promise.allSettled([refreshRanking(),pollAttackEvents()]);
+ if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return {complete:false,skipped:true};
+ if(liveRanking||liveCombat)return refreshPublicLiveViews();
+ if(wallet&&manager){
+  const outcome=await refreshCoordinator.runMany({
+   "ranking personal":()=>refreshRanking(),
+   "feed de ataques":()=>pollAttackEvents()
+  });
+  if(!outcome.complete)log("Actualización parcial de datos personales; se reintentará automáticamente.");
+  return outcome;
+ }
+ return {complete:false,skipped:true};
 }
 
 async function finalizeSeason(){
@@ -1214,6 +1249,39 @@ async function attackSelectedLand(){
  await attackLand();
 }
 
+window.addEventListener("online",()=>{
+ refreshCoordinator.invalidate();
+ if(wallet&&manager)refreshAll().catch(e=>log("Reconexión: "+(e.message||String(e))));
+ refreshLiveViews().catch(e=>log("Datos públicos: "+(e.message||String(e))));
+});
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState!=="visible")return;
+ refreshCoordinator.invalidate();
+ if(wallet&&manager)refreshAll().catch(e=>log("Reanudación: "+(e.message||String(e))));
+ refreshLiveViews().catch(e=>log("Datos públicos: "+(e.message||String(e))));
+});
+function reconnectAfterWalletEvent(reason){
+ refreshCoordinator.invalidate();
+ clearTimeout(walletReconnectTimer);
+ if(walletConnectionInProgress)return;
+ walletReconnectTimer=setTimeout(()=>{
+  log("La billetera cambió ("+reason+"). Actualizando la conexión automáticamente…");
+  connectWallet().catch(e=>log("No se pudo recuperar la conexión: "+(e.message||String(e))));
+ },500);
+}
+if(window.ethereum&&typeof window.ethereum.on==="function"){
+ window.ethereum.on("accountsChanged",accounts=>{
+  if(!Array.isArray(accounts)||accounts.length===0){
+   refreshCoordinator.invalidate();clearTimeout(walletReconnectTimer);
+   wallet=null;signer=null;manager=null;land=null;sale=null;token=null;production=null;combat=null;ranking=null;wld=null;
+   clearInterval(refreshTimer);clearInterval(liveRefreshTimer);
+   setText("walletState","Billetera desconectada");$("connectBtn").textContent="Conectar billetera";
+   return;
+  }
+  reconnectAfterWalletEvent("cambio de cuenta");
+ });
+ window.ethereum.on("chainChanged",()=>reconnectAfterWalletEvent("cambio de red"));
+}
 initGlobe();
 initPublicLive().catch(()=>{});
 liveRefreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshPublicLiveViews().catch(()=>{});},15000);
