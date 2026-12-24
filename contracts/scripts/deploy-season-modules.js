@@ -41,9 +41,9 @@ async function requireCode(provider, address, label) {
     throw new Error(label + " no es una dirección válida con contrato desplegado.");
   }
 }
-async function assertSafe(provider, safeAddress) {
-  await requireCode(provider, safeAddress, "ADMIN_MULTISIG_ADDRESS");
-  const safe = new ethers.Contract(safeAddress, SAFE_ABI, provider);
+async function assertSafe(provider, adminOwnerAddress) {
+  await requireCode(provider, adminOwnerAddress, "ADMIN_OWNER_ADDRESS");
+  const safe = new ethers.Contract(adminOwnerAddress, SAFE_ABI, provider);
   const [owners, threshold] = await Promise.all([safe.getOwners(), safe.getThreshold()]);
   const [modules] = await safe.getModulesPaginated("0x0000000000000000000000000000000000000001", 10);
   if (owners.length !== 3 || new Set(owners.map(x => x.toLowerCase())).size !== 3 || BigInt(threshold) !== 2n || modules.length !== 0) {
@@ -79,29 +79,33 @@ async function main() {
   const [operator] = await ethers.getSigners();
   if (!operator) throw new Error("Falta DEPLOYER_PRIVATE_KEY para desplegar los módulos sin privilegios administrativos.");
 
-  const safeAddress = process.env.ADMIN_MULTISIG_ADDRESS;
+  const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || operator.address;
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   const vaultAddress = process.env.PRIZE_VAULT_ADDRESS;
   const landAddress = process.env.LAND_NFT_ADDRESS;
   const controllerAddress = process.env.ADMIN_ASSET_CONTROLLER_ADDRESS;
   const seasonId = BigInt(process.env.SEASON_ID || "0");
-  for (const [name, address] of [["ADMIN_MULTISIG_ADDRESS", safeAddress], ["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["LAND_NFT_ADDRESS", landAddress], ["ADMIN_ASSET_CONTROLLER_ADDRESS", controllerAddress]]) {
+  for (const [name, address] of [["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["LAND_NFT_ADDRESS", landAddress], ["ADMIN_ASSET_CONTROLLER_ADDRESS", controllerAddress]]) {
     if (!address || !ethers.isAddress(address)) throw new Error(name + " debe ser una dirección válida.");
-    await requireCode(ethers.provider, address, name);
+    if (name !== "ADMIN_OWNER_ADDRESS") await requireCode(ethers.provider, address, name);
+  }
+  const ownerIsSafe = (await ethers.provider.getCode(adminOwnerAddress)) !== "0x";
+  if (ownerIsSafe) await assertSafe(ethers.provider, adminOwnerAddress);
+  else if (operator.address.toLowerCase() !== adminOwnerAddress.toLowerCase()) {
+    throw new Error("Para administración individual, el operador debe ser la billetera propietaria indicada por ADMIN_OWNER_ADDRESS.");
   }
   if (seasonId <= 0n) throw new Error("SEASON_ID debe ser el identificador confirmado de la temporada recién creada.");
 
-  await assertSafe(ethers.provider, safeAddress);
   const manager = new ethers.Contract(managerAddress, MANAGER_ABI, ethers.provider);
   const vault = new ethers.Contract(vaultAddress, VAULT_ABI, ethers.provider);
   const controller = new ethers.Contract(controllerAddress, CONTROLLER_ABI, ethers.provider);
-  const batchOutput = assertOutputAvailable("configure-season-" + seasonId + ".json");
+  const batchOutput = ownerIsSafe ? assertOutputAvailable("configure-season-" + seasonId + ".json") : null;
   const [managerOwner, vaultOwner, controllerOwner, controllerLand, existingProgression, season] = await Promise.all([
     manager.owner(), vault.owner(), controller.owner(), controller.landNFT(),
     controller.progressionForSeason(seasonId), manager.seasons(seasonId)
   ]);
   for (const [label, owner] of [["SeasonManager", managerOwner], ["PrizeVault", vaultOwner], ["AdminAssetController", controllerOwner]]) {
-    if (owner.toLowerCase() !== safeAddress.toLowerCase()) throw new Error(label + " no pertenece a la Safe configurada.");
+    if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a la Safe configurada.");
   }
   if (controllerLand.toLowerCase() !== landAddress.toLowerCase()) throw new Error("El NFT de parcelas del controlador no coincide con LAND_NFT_ADDRESS.");
   if (existingProgression !== ethers.ZeroAddress) throw new Error("Esta temporada ya tiene una progresión configurada en AdminAssetController.");
@@ -124,14 +128,14 @@ async function main() {
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
   if (productionRate <= 0n) throw new Error("TOKENS_PER_LAND_PER_HOUR debe ser mayor que cero.");
 
-  console.log("Preflight correcto. Se desplegarán tres contratos sin enviar llamadas administrativas a la Safe.", {
-    chainId: 4801, seasonId: seasonId.toString(), safe: safeAddress, operator: operator.address
+  console.log("Preflight correcto. Se desplegarán tres contratos y se configurarán bajo el propietario actual.", {
+    chainId: 4801, seasonId: seasonId.toString(), adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner", operator: operator.address
   });
   const ranking = await deploy("RankingEngine", [managerAddress, seasonId, 30]);
   console.log("RankingEngine desplegado:", await ranking.getAddress());
   const production = await deploy("ProductionEngine", [landAddress, managerAddress, seasonId, productionRate]);
   console.log("ProductionEngine desplegado:", await production.getAddress());
-  const progression = await deploy("LandProgression", [landAddress, managerAddress, season.token, seasonId, safeAddress, controllerAddress]);
+  const progression = await deploy("LandProgression", [landAddress, managerAddress, season.token, seasonId, adminOwnerAddress, controllerAddress]);
   console.log("LandProgression desplegado:", await progression.getAddress());
 
   const [rankingManager, rankingSeason, productionLand, productionSeason, progressionOwner, progressionController] = await Promise.all([
@@ -140,7 +144,7 @@ async function main() {
   if (
     rankingManager.toLowerCase() !== managerAddress.toLowerCase() || BigInt(rankingSeason) !== seasonId ||
     productionLand.toLowerCase() !== landAddress.toLowerCase() || BigInt(productionSeason) !== seasonId ||
-    progressionOwner.toLowerCase() !== safeAddress.toLowerCase() || progressionController.toLowerCase() !== controllerAddress.toLowerCase()
+    progressionOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() || progressionController.toLowerCase() !== controllerAddress.toLowerCase()
   ) throw new Error("La verificación posterior al despliegue no coincide. No se genera el lote Safe.");
 
   const managerInterface = new ethers.Interface(MANAGER_ABI);
@@ -157,27 +161,36 @@ async function main() {
     createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), progressionAddress, false, true]),
     createSafeTransaction(controllerAddress, controllerInterface, "setSeasonProgression", [seasonId.toString(), progressionAddress])
   ];
-  const batch = createSafeBatch({
-    chainId: 4801,
-    safeAddress,
-    creatorAddress: operator.address,
-    name: "WORLD COLONIES · Configurar temporada " + seasonId,
-    description: "Seis llamadas administrativas. Revisar direcciones, calendario y parámetros. Requiere 2 de 3 firmantes de la Safe.",
-    transactions
-  });
-  writeBatch(batch, batchOutput);
-
+  if (ownerIsSafe) {
+    const batch = createSafeBatch({
+      chainId: 4801, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
+      name: "WORLD COLONIES · Configurar temporada " + seasonId,
+      description: "Seis llamadas administrativas. Revisar direcciones, calendario y parámetros. Requiere el umbral configurado de la Safe.",
+      transactions
+    });
+    writeBatch(batch, batchOutput);
+  } else {
+    await (await manager.setSeasonRankingEngine(seasonId, rankingAddress)).wait();
+    await (await vault.setRankingEngine(seasonId, rankingAddress)).wait();
+    await (await vault.setPrizeSchedule(seasonId, APPROVED_PRIZE_SCHEDULE_BPS)).wait();
+    await (await manager.setSeasonModule(seasonId, productionAddress, true, false)).wait();
+    await (await manager.setSeasonModule(seasonId, progressionAddress, false, true)).wait();
+    await (await controller.setSeasonProgression(seasonId, progressionAddress)).wait();
+    console.log("Configuración de temporada ejecutada directamente por la billetera propietaria.");
+  }
   console.log(JSON.stringify({
     chainId: 4801, seasonId: seasonId.toString(), seasonToken: season.token,
     seasonStart: Number(season.startTime), seasonEnd: Number(season.endTime),
-    safe: safeAddress, deployedBy: operator.address,
+    adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner",
+    deployedBy: operator.address,
     contracts: { rankingEngine: rankingAddress, productionEngine: productionAddress, landProgression: progressionAddress },
     productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
     prizeScheduleBps: APPROVED_PRIZE_SCHEDULE_BPS,
-    safeBatchTransactions: transactions.length,
-    broadcastAdministrativeTransactions: false
+    safeBatchTransactions: ownerIsSafe ? transactions.length : 0,
+    broadcastAdministrativeTransactions: !ownerIsSafe
   }, null, 2));
-  console.log("Los tres contratos ya están desplegados, pero todavía NO están conectados a la temporada. La configuración solo se completa al importar y ejecutar el JSON desde la Safe con 2 de 3 firmas.");
+  if (ownerIsSafe) console.log("Los tres contratos ya están desplegados, pero todavía NO están conectados a la temporada. Importá el JSON en Safe Transaction Builder y ejecutalo con el umbral configurado.");
+  else console.log("Los módulos quedaron desplegados y configurados por el propietario individual.");
 }
 
 main().catch(error => {
