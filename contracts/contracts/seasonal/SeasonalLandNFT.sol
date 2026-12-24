@@ -114,6 +114,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
         if (_ownerOf(landId) != address(0)) revert ParcelAlreadyMinted();
 
         totalMinted += 1;
+        if (landId > highestMintedLandId) highestMintedLandId = landId;
         mintedAt[landId] = uint64(block.timestamp);
         landCountOf[recipient] += 1;
         _safeMint(recipient, landId);
