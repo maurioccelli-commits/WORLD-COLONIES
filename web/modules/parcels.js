@@ -94,7 +94,7 @@ async function refreshAll(){
  refreshAllInFlight=true;
  setText("refreshStatus","Actualizando secciones…");
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet;
- const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  refreshAllPromise=(async()=>{
   const first=await refreshCoordinator.runMany({
    "temporada y saldos":signal=>refreshSeasonAndBalances(signal,sessionEpoch,requestedWallet),
@@ -103,10 +103,12 @@ async function refreshAll(){
    "autorización de parcelas":signal=>refreshLandApproval(signal),
    "avatares":signal=>refreshAvatarSale(signal)
   });
+  if(!isCurrent())return {complete:false,stale:true,results:first.results};
   const second=await refreshCoordinator.runMany({
    "mis parcelas":signal=>refreshPlayerParcels(signal,sessionEpoch,requestedWallet),
    "ranking":signal=>refreshRanking(signal)
   });
+  if(!isCurrent())return {complete:false,stale:true,results:[...first.results,...second.results]};
   const results=[...first.results,...second.results];
   const parcelsResult=second.results.find(item=>item.key==="mis parcelas");
   if(parcelsResult?.status==="fulfilled"){
