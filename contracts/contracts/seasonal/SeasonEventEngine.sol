@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import "@openzeppelin/contracts/access/Ownable.sol";
+
+interface IEventSeasonManager {
+    function seasons(uint256 seasonId)
+        external
+        view
+        returns (address token, uint64 startTime, uint64 endTime);
+}
+
+/// @notice Extensible, on-chain schedule of time-bounded events for individual seasons.
+/// @dev This first version records and exposes production multipliers. ProductionEngine
+///      integration is intentionally a separate, tested step; UI state alone never applies an event.
+contract SeasonEventEngine is Ownable {
+    uint256 public constant BPS = 10_000;
+    uint256 public constant MAX_EVENTS_PER_SEASON = 32;
+    uint32 public constant MIN_PRODUCTION_MULTIPLIER_BPS = 10_000;
+    uint32 public constant MAX_PRODUCTION_MULTIPLIER_BPS = 100_000;
+
+    enum EventType {
+        ProductionMultiplier
+    }
+
+    struct SeasonEvent {
+        EventType eventType;
+        uint64 startTime;
+        uint64 endTime;
+        uint32 valueBps;
+        bool enabled;
+    }
+
+    IEventSeasonManager public immutable seasonManager;
+    mapping(uint256 => SeasonEvent[]) private _events;
+
+    error ZeroAddress();
+    error UnknownSeason();
+    error InvalidEventWindow();
+    error InvalidEventValue();
+    error TooManyEvents();
+    error OverlappingEvent();
+    error UnknownEvent();
+
+    event SeasonEventCreated(
+        uint256 indexed seasonId,
+        uint256 indexed eventId,
+        EventType eventType,
+        uint64 startTime,
+        uint64 endTime,
+        uint32 valueBps
+    );
+    event SeasonEventStatusChanged(uint256 indexed seasonId, uint256 indexed eventId, bool enabled);
+
+    constructor(address initialOwner, address seasonManager_) Ownable(initialOwner) {
+        if (initialOwner == address(0) || seasonManager_ == address(0)) revert ZeroAddress();
+        seasonManager = IEventSeasonManager(seasonManager_);
+    }
+
+    /// @notice Schedules a production multiplier event inside an existing season.
+    /// @param multiplierBps 20_000 means X2 production; 10_000 means normal production.
+    function scheduleProductionMultiplier(
+        uint256 seasonId,
+        uint64 startTime,
+        uint64 endTime,
+        uint32 multiplierBps
+    ) external onlyOwner returns (uint256 eventId) {
+        (address token, uint64 seasonStart, uint64 seasonEnd) = seasonManager.seasons(seasonId);
+        if (token == address(0)) revert UnknownSeason();
+        if (
+            startTime < seasonStart ||
+            endTime > seasonEnd ||
+            startTime >= endTime ||
+            startTime <= block.timestamp
+        ) revert InvalidEventWindow();
+        if (
+            multiplierBps < MIN_PRODUCTION_MULTIPLIER_BPS ||
+            multiplierBps > MAX_PRODUCTION_MULTIPLIER_BPS
+        ) revert InvalidEventValue();
+
+        SeasonEvent[] storage list = _events[seasonId];
+        if (list.length >= MAX_EVENTS_PER_SEASON) revert TooManyEvents();
+        for (uint256 i; i < list.length; ++i) {
+            SeasonEvent storage existing = list[i];
+            if (
+                existing.enabled &&
+                existing.eventType == EventType.ProductionMultiplier &&
+                startTime < existing.endTime &&
+                existing.startTime < endTime
+            ) revert OverlappingEvent();
+        }
+
+        eventId = list.length;
+        list.push(SeasonEvent({
+            eventType: EventType.ProductionMultiplier,
+            startTime: startTime,
+            endTime: endTime,
+            valueBps: multiplierBps,
+            enabled: true
+        }));
+        emit SeasonEventCreated(
+            seasonId, eventId, EventType.ProductionMultiplier, startTime, endTime, multiplierBps
+        );
+    }
+
+    /// @notice Allows an administrator to disable a scheduled event, never to rewrite its terms.
+    function setEventEnabled(uint256 seasonId, uint256 eventId, bool enabled) external onlyOwner {
+        SeasonEvent[] storage list = _events[seasonId];
+        if (eventId >= list.length) revert UnknownEvent();
+        SeasonEvent storage item = list[eventId];
+        if (block.timestamp >= item.startTime) revert InvalidEventWindow();
+        item.enabled = enabled;
+        emit SeasonEventStatusChanged(seasonId, eventId, enabled);
+    }
+
+    function eventCount(uint256 seasonId) external view returns (uint256) {
+        return _events[seasonId].length;
+    }
+
+    function getEvent(uint256 seasonId, uint256 eventId) external view returns (SeasonEvent memory) {
+        if (eventId >= _events[seasonId].length) revert UnknownEvent();
+        return _events[seasonId][eventId];
+    }
+
+    /// @notice Returns the active production multiplier, or 1x when no event is active.
+    function productionMultiplierBps(uint256 seasonId) external view returns (uint32) {
+        SeasonEvent[] storage list = _events[seasonId];
+        for (uint256 i; i < list.length; ++i) {
+            SeasonEvent storage item = list[i];
+            if (
+                item.enabled &&
+                item.eventType == EventType.ProductionMultiplier &&
+                block.timestamp >= item.startTime &&
+                block.timestamp < item.endTime
+            ) return item.valueBps;
+        }
+        return uint32(BPS);
+    }
+}
