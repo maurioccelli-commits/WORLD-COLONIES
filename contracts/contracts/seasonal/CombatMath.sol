@@ -10,8 +10,8 @@ library CombatMath {
     error ZeroAttackForce();
     error ZeroForceUnits();
 
-    /// @notice Converts total ERC-20 balance into force per attacking avatar or defending parcel.
-    /// @dev Token balances use 18 decimals. One whole token contributes one percentage point;
+    /// @notice Converts an explicitly assigned combat reserve into force per avatar or parcel.
+    /// @dev Token amounts use 18 decimals. One whole token contributes one percentage point;
     ///      the returned value is percentage points scaled by 1e18. Dividing by unitCount
     ///      distributes the wallet's total force evenly across avatars or parcels without
     ///      reducing precision to whole percentages.
