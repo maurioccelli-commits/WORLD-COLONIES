@@ -1,9 +1,10 @@
-async function loadOwnedLands(){
+async function loadOwnedLands(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentProvider=provider,currentLand=land;
+ const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  const deploymentBlock=Number(cfg.deploymentBlock||0);
  if(!deploymentBlock)throw Error("Falta deploymentBlock en config.js para indexar tus parcelas.");
  const latest=await currentProvider.getBlockNumber();
- if(sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return [];
+ if(!isCurrent())return [];
  if(landEventIndexDeploymentBlock!==deploymentBlock||latest<landEventIndexBlock){
   landEventOwners=new Map();globeOccupiedIds=new Set();
   landEventIndexBlock=deploymentBlock-1;landEventIndexDeploymentBlock=deploymentBlock;
@@ -12,7 +13,7 @@ async function loadOwnedLands(){
  for(let from=landEventIndexBlock+1;from<=latest;from+=chunk){
   const to=Math.min(latest,from+chunk-1);
   const logs=await currentLand.queryFilter(filter,from,to);
-  if(sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return [];
+  if(!isCurrent())return [];
   for(const entry of logs){
    const id=Number(entry.args.landId),owner=entry.args.owner.toLowerCase();
    globeOccupiedIds.add(id);landEventOwners.set(id,owner);
@@ -22,63 +23,124 @@ async function loadOwnedLands(){
  return [...landEventOwners.entries()].filter(([,owner])=>owner===requestedWallet.toLowerCase()).map(([id])=>id).sort((a,b)=>a-b);
 }
 
+async function refreshSeasonAndBalances(signal,sessionEpoch,requestedWallet){
+ const current=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ const currentProvider=provider,currentManager=manager,currentWld=wld,currentToken=token,currentVault=vault;
+ const [block,seasonInfo,seasonState,wb,tb,eb,prizePool]=await Promise.all([
+  currentProvider.getBlock("latest"),currentManager.seasons(seasonId),currentManager.seasonState(seasonId),
+  currentWld.balanceOf(requestedWallet),currentToken.balanceOf(requestedWallet),currentToken.eligibleBalanceOf(requestedWallet),
+  currentVault?currentVault.prizePool(seasonId):0n
+ ]);
+ if(!current())return;
+ season=seasonInfo;
+ const now=Number(block.timestamp),start=Number(seasonInfo.startTime),end=Number(seasonInfo.endTime);
+ setText("seasonClock",timeString(Math.max(0,now<start?start-now:end-now)));
+ setText("seasonStatus",["Inexistente","Programada","Activa","Finalizada"][Number(seasonState)]||"—");
+ setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(eb,tokenDecimals));
+ setText("prizePool",fmt(prizePool,18));setText("blockStatus","Bloque #"+block.number);
+}
+
+async function refreshLandSummary(signal,sessionEpoch,requestedWallet){
+ const current=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ const currentLand=land,currentSale=sale;
+ const [landTotal,landMax,landCount,price,saleStarted,isPaused]=await Promise.all([
+  currentLand.totalMinted(),currentLand.MAX_LANDS(),currentLand.landCountOf(requestedWallet),
+  currentSale.landPrice(),currentSale.saleStarted(),currentSale.paused()
+ ]);
+ if(!current())return;
+ setText("landPrice",fmt(price,18)+" WLD");
+ setText("landSupply",Number(landTotal).toLocaleString("es-AR")+" / "+Number(landMax).toLocaleString("es-AR"));
+ globeState.totalMinted=Number(landTotal);globeState.maxLands=Number(landMax);
+ setText("globeCount",Number(landTotal).toLocaleString("es-AR")+" ocupadas · 18.000 parcelas");
+ setText("ownedCount",Number(landCount)+" parcelas");
+ saleAvailable=!!saleStarted&&!isPaused&&Number(landTotal)<Number(landMax);
+ setDisabled("buyBtn",!saleAvailable);
+ const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";
+ if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}
+ else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
+ if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
+ else if(isPaused)notice("saleNotice","La venta está pausada temporalmente.");
+ else notice("saleNotice","Venta activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
+ drawGlobe();updateTargetBuyButton();
+}
+
+async function refreshProductionSummary(signal,sessionEpoch,requestedWallet){
+ const current=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ const currentProduction=production;
+ if(!currentProduction){if(current())setText("productionRate","—");return}
+ const rate=await currentProduction.tokensPerLandPerHour();
+ if(!current())return;
+ setText("productionRate",fmt(rate,tokenDecimals)+" / h");
+}
+
+async function refreshPlayerParcels(signal,sessionEpoch,requestedWallet){
+ const current=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ const ids=await loadOwnedLands(signal);
+ if(!current())return;
+ ownedIds=ids;
+ drawGlobe();updateTargetBuyButton();
+ await renderLands(signal);
+ if(!current())return;
+ setDisabled("claimAllBtn",!production||ownedIds.length===0);
+}
+
 async function refreshAll(){
- if(!wallet||!manager)return;
- if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight){refreshAllPending=true;return}
+ if(!wallet||!manager)return {complete:false,skipped:true};
+ if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight){
+  refreshAllPending=true;
+  return refreshAllPromise||{complete:false,queued:true};
+ }
  refreshAllInFlight=true;
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet;
- const isCurrentSession=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
- try{
-  const [block,seasonInfo,seasonState,wb,tb,eb,landTotal,landMax,landCount,price,saleStarted,isPaused,prizePool]=await Promise.all([
-   provider.getBlock("latest"),manager.seasons(seasonId),manager.seasonState(seasonId),wld.balanceOf(wallet),token.balanceOf(wallet),token.eligibleBalanceOf(wallet),land.totalMinted(),land.MAX_LANDS(),land.landCountOf(wallet),sale.landPrice(),sale.saleStarted(),sale.paused(),vault?vault.prizePool(seasonId):0n
-  ]);
-  if(!isCurrentSession())return;
-  season=seasonInfo;
-  const now=Number(block.timestamp),start=Number(season.startTime),end=Number(season.endTime);
-  setText("seasonClock",timeString(Math.max(0,now<start?start-now:end-now)));
-  setText("seasonStatus",["Inexistente","Programada","Activa","Finalizada"][Number(seasonState)]||"—");
-  setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(eb,tokenDecimals));
-  setText("landPrice",fmt(price,18)+" WLD");setText("landSupply",Number(landTotal).toLocaleString("es-AR")+" / "+Number(landMax).toLocaleString("es-AR"));globeState.totalMinted=Number(landTotal);globeState.maxLands=Number(landMax);setText("globeCount",Number(landTotal).toLocaleString("es-AR")+" ocupadas · 18.000 parcelas");drawGlobe();
-  setText("ownedCount",Number(landCount)+" parcelas");setText("prizePool",fmt(prizePool,18)+" WLD");
-  const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";
-  if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
-  if(production){const rate=await production.tokensPerLandPerHour();if(!isCurrentSession())return;setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
-  saleAvailable=!!saleStarted&&!isPaused&&Number(landTotal)<Number(landMax);
-  await refreshLandApproval().catch(e=>log("No se pudo consultar la autorización: "+(e.shortMessage||e.message||String(e))));
-  if(!isCurrentSession())return;
-  await refreshAvatarSale();
-  if(!isCurrentSession())return;
-  setDisabled("buyBtn",!saleAvailable);
-  updateTargetBuyButton();
-  if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
-  else if(isPaused)notice("saleNotice","La venta está pausada temporalmente.");
-  else notice("saleNotice","Venta activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
-  ownedIds=await loadOwnedLands();
-  if(!isCurrentSession())return;
-  drawGlobe();updateTargetBuyButton();
-  await renderLands();
-  if(!isCurrentSession())return;
-  await refreshCombat();
-  if(!isCurrentSession())return;
-  await refreshRanking();
-  if(!isCurrentSession())return;
-  setText("blockStatus","Bloque #"+block.number);
-  setDisabled("claimAllBtn",!production||ownedIds.length===0);
- }catch(e){
-  const message=e.shortMessage||e.info?.error?.message||e.error?.message||e.message||String(e);
-  log("Error al actualizar: "+message);
-  notice("saleNotice","No se pudieron actualizar todos los datos. Se volverá a intentar automáticamente. "+message);
- }
- finally{
+ const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ refreshAllPromise=(async()=>{
+  const first=await refreshCoordinator.runMany({
+   "temporada y saldos":signal=>refreshSeasonAndBalances(signal,sessionEpoch,requestedWallet),
+   "resumen de parcelas":signal=>refreshLandSummary(signal,sessionEpoch,requestedWallet),
+   "producción":signal=>refreshProductionSummary(signal,sessionEpoch,requestedWallet),
+   "autorización de parcelas":signal=>refreshLandApproval(signal),
+   "avatares":signal=>refreshAvatarSale(signal)
+  });
+  const second=await refreshCoordinator.runMany({
+   "mis parcelas":signal=>refreshPlayerParcels(signal,sessionEpoch,requestedWallet),
+   "ranking":signal=>refreshRanking(signal)
+  });
+  const results=[...first.results,...second.results];
+  const parcelsResult=second.results.find(item=>item.key==="mis parcelas");
+  if(parcelsResult?.status==="fulfilled"){
+   try{await refreshCoordinator.run("combate",signal=>refreshCombat(signal));results.push({key:"combate",status:"fulfilled"});}
+   catch(reason){results.push({key:"combate",status:"rejected",reason});}
+  }else{
+   results.push({key:"combate",status:"rejected",reason:new Error("No se pudo actualizar el estado de parcelas; se conservó el panel de combate anterior.")});
+  }
+  const complete=results.every(item=>item.status==="fulfilled");
+  const failed=results.filter(item=>item.status==="rejected");
+  if(isCurrent()){
+   const time=new Date().toLocaleTimeString("es-AR");
+   setText("refreshStatus",complete?"Actualizado · "+time:"Actualización parcial · reintentaremos");
+   const status=$("refreshStatus");
+   if(status)status.title=failed.map(item=>item.key+": "+(item.reason?.message||"error")).join("\n");
+   if(failed.length){
+    for(const item of failed)log("No se pudo actualizar "+item.key+": "+(item.reason?.shortMessage||item.reason?.message||String(item.reason)));
+   }
+  }
+  return {complete,results};
+ })();
+ try{return await refreshAllPromise;}
+ catch(error){
+  if(isCurrent()){setText("refreshStatus","Actualización parcial · reintentaremos");log("Error general de actualización: "+(error.message||String(error)));}
+  return {complete:false,error};
+ }finally{
   refreshAllInFlight=false;
+  refreshAllPromise=null;
   if(refreshAllPending&&!landPurchaseInFlight&&!avatarPurchaseInFlight){
    refreshAllPending=false;
-   setTimeout(()=>refreshAll().catch(e=>log("No se pudo reanudar la actualización: "+(e.message||String(e)))),0);
+   queueMicrotask(()=>refreshAll().catch(e=>log("No se pudo reanudar la actualización: "+(e.message||String(e)))));
   }
  }
 }
 
-async function renderLands(){
+async function renderLands(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentToken=token,currentLand=land,currentProduction=production;
  const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  const host=$("landList");
