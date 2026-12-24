@@ -149,7 +149,7 @@ La escala base y la distribución por avatares/parcelas quedan aprobadas. La imp
 
 ## 7. Ranking y cierre de temporada
 
-- El ranking se determina mediante una **instantánea on-chain en el límite temporal de finalización** de la temporada (15 días / 360 horas después de su inicio).
+- El ranking se determina mediante una **instantánea on-chain en el timestamp de finalización configurado para esa temporada**. La duración no se presume fija: puede ser cualquier cantidad positiva de días enteros admitida por SeasonManager.
 - La clasificación no se basa en el total de tokens ERC-20 de la wallet.
 - Solo cuenta el saldo elegible obtenido mediante producción propia y robos exitosos que permanezca en la wallet del jugador al instante de la instantánea.
 - Las compras en Uniswap no cuentan.
