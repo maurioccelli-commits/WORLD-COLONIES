@@ -66,7 +66,7 @@ npx serve web
 El cliente permanece en modo de vista previa sin contratos mientras las direcciones sean cero.
 ## Organización del código
 
-La página carga scripts clásicos separados en este orden: `config.js`, coordinador de refrescos, núcleo, billetera/temporadas, parcelas/producción, combate/ranking y globo. Se mantienen scripts clásicos para conservar los manejadores visuales existentes; las declaraciones compartidas deben ser únicas y respetar el orden validado por `validate.js`.
+La página carga scripts clásicos separados en este orden: `config.js`, coordinador de refrescos, núcleo, billetera/temporadas, parcelas, producción, avatares, combate, ranking, premios, sincronización pública y globo. Se mantienen scripts clásicos para conservar los manejadores visuales existentes; las declaraciones compartidas deben ser únicas y respetar el orden validado por `validate.js`.
 
 La validación se ejecuta desde `contracts/` con `npm run test:web`. Comprueba que los módulos existan, estén cargados en orden, compilen por separado y juntos compartan un ámbito global válido. También ejecuta las pruebas del coordinador de refrescos.
 
