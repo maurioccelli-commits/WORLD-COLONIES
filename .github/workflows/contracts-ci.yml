@@ -84,6 +84,14 @@ jobs:
         run: npm install --prefix ../devnet --no-audit --no-fund
       - name: Audit isolated Devnet dependencies
         run: npm audit --prefix ../devnet || true
+      - name: Upload generated dependency lockfiles
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lockfiles
+          path: |
+            contracts/package-lock.json
+            devnet/package-lock.json
+          if-no-files-found: error
       - name: Validate modular Devnet host
         run: node --check ../devnet/server.js && find ../devnet/src -type f -name "*.js" -print0 | xargs -0 -n1 node --check && node --test ../devnet/test/*.test.js
   ranking-stress:
