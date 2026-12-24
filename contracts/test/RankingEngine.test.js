@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("RankingEngine", function () {
-  async function fixture(maxWinners = 3) {
+  async function fixture(maxWinners = 3, mintParcels = true) {
     const [owner, playerA, playerB, playerC, outsider] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
@@ -21,12 +21,14 @@ describe("RankingEngine", function () {
     const Minter = await ethers.getContractFactory("MockLandMinter");
     const minter = await Minter.deploy(await land.getAddress());
     await land.setSale(await minter.getAddress());
-    await minter.mint(playerA.address, 1);
-    await minter.mint(playerB.address, 2);
-    await minter.mint(playerB.address, 3);
-    await minter.mint(playerC.address, 4);
-    await minter.mint(playerC.address, 6);
-    await minter.mint(playerA.address, 5);
+    if (mintParcels) {
+      await minter.mint(playerA.address, 1);
+      await minter.mint(playerB.address, 2);
+      await minter.mint(playerB.address, 3);
+      await minter.mint(playerC.address, 4);
+      await minter.mint(playerC.address, 6);
+      await minter.mint(playerA.address, 5);
+    }
 
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
@@ -38,6 +40,12 @@ describe("RankingEngine", function () {
   async function moveTo(timestamp) {
     await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
     await ethers.provider.send("evm_mine", []);
+  }
+
+  async function closeSeason(production) {
+    while (!(await production.productionFinalized())) {
+      await production.finalizeSeason(100);
+    }
   }
 
   it("tracks eligible balances and ignores tokens received by ordinary transfer", async function () {
@@ -67,7 +75,7 @@ describe("RankingEngine", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
-    await expect(ranking.finalize()).to.emit(ranking, "RankingFinalized");
+    await closeSeason(production);
     expect(await ranking.finalized()).to.equal(true);
     expect(await ranking.winnerCount()).to.equal(3);
 
@@ -88,7 +96,7 @@ describe("RankingEngine", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
-    await ranking.finalize();
+    await closeSeason(production);
 
     // Three players tie for the two paid positions. All are included so PrizeVault
     // can pool both position shares and divide by three.
@@ -100,7 +108,7 @@ describe("RankingEngine", function () {
   });
 
   it("finalizes an arbitrarily large cutoff tie in bounded batches", async function () {
-    const { token, ranking, manager } = await fixture(2);
+    const { token, ranking, manager, production } = await fixture(2, false);
     const tokenAddress = await token.getAddress();
     await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
     await ethers.provider.send("hardhat_setBalance", [tokenAddress, ethers.toBeHex(ethers.parseEther("1"))]);
@@ -116,7 +124,7 @@ describe("RankingEngine", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
-    await ranking.finalize();
+    await closeSeason(production);
     expect(await ranking.finalized()).to.equal(false);
     expect(await ranking.winnerCount()).to.equal(100);
 
@@ -131,17 +139,22 @@ describe("RankingEngine", function () {
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
   });
 
-  it("does not change ranking scores for claims after season end", async function () {
-    const { playerA, manager, ranking, production, token, start } = await fixture();
+  it("blocks player claims after season end and includes their pending production in the final snapshot", async function () {
+    const { playerA, manager, ranking, production, token } = await fixture();
     const season = await manager.seasons(1);
-    await moveTo(Number(season.endTime) + 1);
-    await production.connect(playerA).claimProduction([1]);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.be.greaterThan(0);
+    await moveTo(Number(season.endTime));
+    await expect(production.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(production, "ClaimsClosedAfterSeason");
     expect(await ranking.scores(playerA.address)).to.equal(0);
+
+    await closeSeason(production);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.be.greaterThan(0);
+    expect(await ranking.scores(playerA.address)).to.equal(await token.eligibleBalanceOf(playerA.address));
+    expect(await ranking.finalizationStarted()).to.equal(true);
   });
 
   it("preserves indexed max-heap invariants through many inserts, increases, decreases and removals", async function () {
-    const { manager, token, ranking, start } = await fixture();
+    const { manager, token, ranking, production, start } = await fixture(3, false);
     const tokenAddress = await token.getAddress();
     await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
     await ethers.provider.send("hardhat_setBalance", [tokenAddress, ethers.toBeHex(ethers.parseEther("1"))]);
@@ -192,7 +205,7 @@ describe("RankingEngine", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
-    await ranking.finalize();
+    await closeSeason(production);
     const winners = [];
     for (let i = 0; i < Number(await ranking.winnerCount()); i++) {
       const winner = await ranking.winnerAt(i);
