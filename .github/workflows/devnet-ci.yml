@@ -8,7 +8,7 @@ on:
       - "web/**"
       - ".github/workflows/devnet-ci.yml"
   push:
-    branches: [devnet-online]
+    branches: [devnet-online, fix/attack-round-avatar-limit]
     paths:
       - "contracts/**"
       - "devnet/**"
