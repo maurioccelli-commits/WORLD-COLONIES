@@ -75,9 +75,9 @@
 
 - Se añadió una pestaña administrativa visible para el propietario directo o los firmantes de una Safe compatible 2-de-3 sin módulos habilitados; el acceso de los firmantes individuales es de solo lectura.
 - El panel incorpora comprobaciones independientes de RPC, seguridad administrativa/multisig, temporadas, parcelas/ventas, avatares, producción, combate, ranking y PrizeVault. Los resultados distinguen OK, DEGRADADO, FALLO, SIN CONFIGURAR y SIN COMPROBAR, con detalle y hora de la última comprobación.
-- Las comprobaciones son de lectura y consultan funciones reales de los contratos configurados. Un módulo no configurado no se presenta como OK.
+- Las comprobaciones son de lectura y consultan funciones reales de los contratos configurados. Se agregaron diagnósticos separados para registro de jugadores y concesiones administrativas; una progresión de temporada sin vincular se informa como DEGRADADO.
 - Se añadieron pruebas unitarias para la clasificación y el resumen de estados.
-- **Limitación contractual detectada:** `SeasonalLandNFT` y `CombatAvatarNFT` solo permiten acuñación por sus contratos de venta y bloquean transferencias; no hay PlayerRegistry. Por tanto, la concesión administrativa de parcelas/avatares a wallets registradas aún no puede ejecutarse de forma segura. El panel lo explica y no ofrece acciones ficticias.
+- **Registro y concesiones administrativas implementados en la rama de trabajo:** `PlayerRegistry` permite el registro permanente de cada wallet. `AdminAssetController`, propiedad de la Safe, solo concede a destinatarios registrados. La concesión de parcelas emite el NFT y asigna tipo/nivel en una sola transacción; los avatares se conceden en lotes de 1–100.
 - La corrección manual de ganadores o puntuaciones sigue bloqueada: no se permite alterar el ranking final. La entrega manual de un premio ya asignado sí está implementada en `PrizeVault` y en la interfaz; requiere temporada finalizada, importe on-chain pendiente y conectar la propia Safe verificada. Los firmantes individuales solo pueden consultar.
 - La vista administrativa admite al propietario directo de `SeasonManager` o a la Safe verificada/firmantes que figuran en ella con umbral 2-de-3 y sin módulos habilitados. Las acciones de pago solo se habilitan cuando la propia Safe está conectada; las cuentas de los firmantes individuales no pueden ejecutarlas.
 
@@ -85,3 +85,14 @@
 - **Salvaguarda contractual de premios:** `PrizeVault.claimPrizeFor(seasonId, winner)` permite al propietario autorizado pagar manualmente solo el importe ya asignado a un ganador tras finalizar la temporada. Comparte el mismo indicador `prizeClaimed`, reduce `totalAccounted`, usa protección anti-reentrada y emite `AdminPrizeClaimed`; no permite modificar ranking ni importe. La ejecución administrativa debe realizarse mediante el propietario/multisig configurado.
 
 - **Propiedad administrativa de despliegue:** el script de Sepolia exige ahora `ADMIN_MULTISIG_ADDRESS` antes de desplegar. Verifica una Safe compatible con tres propietarios distintos, umbral 2 y sin módulos habilitados; completa primero la configuración y luego transfiere la propiedad de SeasonManager, PrizeVault, NFTs y contratos de venta a esa Safe, verificando cada transferencia. La red principal continúa bloqueada.
+
+## Registro y concesiones administrativas (implementación en curso)
+
+- Se agregó `PlayerRegistry`: cada wallet se registra por sí misma una sola vez. No existe una función de baja ni de transferencia del registro.
+- Se agregó `AdminAssetController`, con propiedad inicial de la Safe 2-de-3. Los contratos NFT solo aceptan acuñación administrativa desde este controlador, no desde el owner ni desde el navegador.
+- La concesión de parcela verifica registro, ID único y rango de 18.000; luego acuña el NFT y guarda nivel 1–5 y especialización común/minera/defensiva en la progresión de la temporada dentro de la misma transacción. Si una parte falla, toda la operación revierte.
+- Las concesiones de avatares requieren registro y limitan cada operación a 100 unidades. Los NFT mantienen su carácter soulbound.
+- Las progresiones futuras deben desplegarse bajo propiedad de la Safe y asociarse una sola vez mediante `setSeasonProgression`; el panel verifica la asociación antes de permitir una concesión.
+- La interfaz incluye registro de jugador, previsualización de destinatario y operación, confirmación explícita y ejecución solo cuando la propia Safe está conectada. Los firmantes individuales mantienen acceso de diagnóstico de solo lectura.
+- **Pendiente:** integrar el flujo completo de creación/configuración de temporadas futuras a través de la Safe; el script heredado `create-season.js` aún requiere una revisión de su flujo de autorización para funcionar con la nueva propiedad multifirma. No usarlo como si ya estuviera adaptado.
+- **Pendiente:** pruebas de navegador/Safe App reales y auditoría independiente de los nuevos contratos. No desplegar en Sepolia ni Mainnet hasta terminar esas verificaciones.
