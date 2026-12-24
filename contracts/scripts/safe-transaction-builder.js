@@ -1,10 +1,31 @@
 "use strict";
 
+const { keccak256, toUtf8Bytes } = require("ethers");
+
 function valueForSafeBuilder(value) {
   if (typeof value === "bigint") return value.toString();
   if (Array.isArray(value)) return JSON.stringify(value.map(item => typeof item === "bigint" ? item.toString() : item));
   if (value === null || value === undefined) throw new Error("Safe transaction arguments cannot be null or undefined.");
   return String(value);
+}
+
+function serializeSafeBatch(value) {
+  if (Array.isArray(value)) return "[" + value.map(serializeSafeBatch).join(",") + "]";
+  if (typeof value === "object" && value !== null) {
+    const keys = Object.keys(value).sort();
+    let serialized = "{" + JSON.stringify(keys, (_key, item) => item === undefined ? null : item);
+    for (const key of keys) serialized += serializeSafeBatch(value[key]) + ",";
+    return serialized + "}";
+  }
+  return JSON.stringify(value, (_key, item) => item === undefined ? null : item);
+}
+
+function calculateSafeBatchChecksum(batch) {
+  const normalized = {
+    ...batch,
+    meta: { ...batch.meta, name: null }
+  };
+  return keccak256(toUtf8Bytes(serializeSafeBatch(normalized)));
 }
 
 function createSafeTransaction(to, contractInterface, functionName, args) {
@@ -37,7 +58,7 @@ function createSafeBatch({ chainId, safeAddress, creatorAddress = "", name, desc
   if (!/^0x[0-9a-fA-F]{40}$/.test(safeAddress)) throw new Error("Invalid Safe address.");
   if (creatorAddress && !/^0x[0-9a-fA-F]{40}$/.test(creatorAddress)) throw new Error("Invalid Safe batch creator address.");
   if (!Array.isArray(transactions) || transactions.length === 0) throw new Error("A Safe batch must contain at least one transaction.");
-  return {
+  const batch = {
     version: "1.0",
     chainId: String(chainId),
     createdAt,
@@ -49,6 +70,8 @@ function createSafeBatch({ chainId, safeAddress, creatorAddress = "", name, desc
     },
     transactions
   };
+  batch.meta.checksum = calculateSafeBatchChecksum(batch);
+  return batch;
 }
 
-module.exports = { createSafeBatch, createSafeTransaction };
+module.exports = { createSafeBatch, createSafeTransaction, calculateSafeBatchChecksum, serializeSafeBatch };
