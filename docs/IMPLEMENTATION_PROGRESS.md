@@ -120,5 +120,6 @@
 - Los tokens necesarios para alcanzar el 100% de protección dependen únicamente del nivel de la parcela y son iguales para parcelas comunes, mineras y defensivas: niveles 1–5 = 100/200/400/800/1.600 tokens.
 - La especialización defensiva puede habilitar un máximo de 110%; la minera no. Ese límite no altera el costo de mejora ni aplica un recargo a los tokens de protección.
 - `LandProgression.sol` calcula el costo base de cada subida (10/20/40/80 CLY) y agrega el 25% cuando la parcela tiene especialización minera o defensiva. La tarifa queda registrada en `LandUpgraded` y se quema mediante `SeasonToken.burnFree` en la misma transacción.
-- Se añadieron pruebas en `AdminAssetController.test.js` para verificar las cuatro tarifas especializadas en ambas especializaciones y las cuatro tarifas base de parcelas comunes. La ejecución CI de este commit está pendiente; no declarar pruebas aprobadas hasta recibir el resultado.
-- Cambio limitado a contrato y pruebas locales de CI. No se desplegó ni se ejecutaron transacciones en redes.
+- Se añadieron pruebas en `AdminAssetController.test.js` para verificar las cuatro tarifas especializadas en ambas especializaciones y las cuatro tarifas base de parcelas comunes. Se actualizaron dos pruebas de combate que necesitaban más saldo al aplicarse el nuevo costo especializado.
+- **CI aprobada en el commit `d300a48`:** compilación de 45 archivos Solidity; 98 pruebas de contratos aprobadas; validación frontend, scripts de despliegue, Safe Transaction Builder y Devnet aprobadas; prueba de estrés del ranking con 18.050 participantes aprobada. El benchmark es local de Hardhat, no una garantía de gas/rendimiento en World Chain.
+- No se desplegó ni se ejecutaron transacciones en redes.
