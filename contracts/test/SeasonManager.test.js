@@ -195,26 +195,45 @@ describe("SeasonManager and SeasonToken", function () {
 });
 
 
-  it("creates a distinct ERC-20 token for every season and supports approved variable durations", async function () {
+  it("creates distinct season tokens and accepts configurable whole-day durations without a 90-day cap", async function () {
     const [owner] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    const start1 = now + 100;
-    const oneDay = 24 * 60 * 60;
     const create = manager["createSeason(string,string,uint64,uint64)"];
-    await create("Short Season", "SHORT", start1, oneDay);
-    const first = await manager.seasons(1);
-    expect(first.endTime - first.startTime).to.equal(BigInt(oneDay));
+    const day = 24 * 60 * 60;
+    let startTime = now + 100;
 
-    await create("Long Season", "LONG", first.endTime, 90 * oneDay);
-    const second = await manager.seasons(2);
-    expect(first.token).not.to.equal(second.token);
-    expect(second.endTime - second.startTime).to.equal(BigInt(90 * oneDay));
-    expect(await manager.seasonCount()).to.equal(2);
+    for (const [index, days] of [5, 10, 30, 365].entries()) {
+      await create("Season " + days, "S" + days, startTime, days);
+      const season = await manager.seasons(index + 1);
+      expect(season.endTime - season.startTime).to.equal(BigInt(days * day));
+      if (index > 0) expect(season.token).not.to.equal((await manager.seasons(index)).token);
+      const phase = BigInt(days * day / 3);
+      expect(await manager.phaseAt(index + 1, startTime)).to.equal(1);
+      expect(await manager.phaseAt(index + 1, startTime + Number(phase))).to.equal(2);
+      expect(await manager.phaseAt(index + 1, startTime + Number(phase * 2n))).to.equal(3);
+      expect(await manager.phaseAt(index + 1, Number(season.endTime))).to.equal(4);
+      startTime = Number(season.endTime);
+    }
 
-    await expect(create("Too Short", "BAD", second.endTime, oneDay - 1))
+    await expect(create("Zero", "ZERO", startTime, 0))
       .to.be.revertedWithCustomError(manager, "InvalidSeasonDuration");
-    await expect(create("Too Long", "BAD2", second.endTime, 90 * oneDay + 1))
-      .to.be.revertedWithCustomError(manager, "InvalidSeasonDuration");
+    expect(await manager.seasonCount()).to.equal(4);
   });
+
+  it("keeps the 15-day default while deriving three equal phases", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const startTime = now + 100;
+    await manager.createSeason("Default", "DEF", startTime);
+    const season = await manager.seasons(1);
+    const phase = 5 * 24 * 60 * 60;
+    expect(season.endTime - season.startTime).to.equal(15n * 24n * 60n * 60n);
+    expect(await manager.phaseAt(1, startTime + phase - 1)).to.equal(1);
+    expect(await manager.phaseAt(1, startTime + phase)).to.equal(2);
+    expect(await manager.phaseAt(1, startTime + phase * 2)).to.equal(3);
+  });
+});
