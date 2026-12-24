@@ -416,3 +416,14 @@ La reserva defensiva activa se reparte en partes iguales entre todas las parcela
 - `CombatEngine.attack` solo puede ejecutarse en fases 2 y 3; fase 1 es exclusivamente productiva.
 - El script `deploy-season-modules.js` despliega el `CombatEngine` específico de temporada y debe autorizarlo en el token mediante `SeasonManager.setSeasonModule(seasonId, combatEngine, false, true)`. Para el despliegue se requiere `COMBAT_AVATAR_NFT_ADDRESS`.
 - Estas reglas tienen pruebas unitarias/de integración aprobadas por CI: 110 pruebas de contratos y compilación de 46 archivos Solidity en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51676175919 (commit de código `37ae332e`). La verificación operacional en Sepolia y la auditoría independiente siguen pendientes.
+
+
+## Cierre de temporada: liquidación global y ranking congelado
+
+El timestamp `endTime` es el límite exacto de producción. Al llegar, se bloquean reclamaciones de jugadores, ataques y movimientos de elegibilidad que pudieran alterar la clasificación. ProductionEngine liquida cada parcela hasta `endTime`, incluyendo la fracción proporcional de la última hora y descontando lo ya reclamado/liquidado.
+
+La liquidación recorre los IDs emitidos hasta `SeasonalLandNFT.highestMintedLandId()` en lotes de hasta 100. Los importes se agrupan por propietario dentro de cada lote y se acreditan a su saldo elegible; los lotes posteriores se acumulan en el mismo saldo del usuario. Solo al procesar todas las parcelas se marca `productionFinalized` en ProductionEngine y SeasonToken. En esa misma transacción se inicia RankingEngine con las puntuaciones completas. La instantánea congela cambios de puntuación; conserva el top premiado y todos los empates en el último puesto. La lectura de empates excepcionalmente grandes continúa en lotes de hasta 100, sin permitir cambios de elegibilidad mientras tanto.
+
+`ProductionEngine.finalizeSeason(maxLandIds)` es permissionless y solo funciona después de `endTime`. `RankingEngine.continueFinalization(maxEntries)` también es permissionless después de que la producción se haya marcado finalizada. `SeasonToken` no permite nuevas emisiones de producción una vez completada la liquidación y bloquea transferencias ordinarias durante el intervalo entre el cierre y la instantánea final.
+
+**Límite EVM:** los contratos no pueden iniciar transacciones sin una llamada externa y una liquidación de 18.000 parcelas no cabe en una sola transacción. Se incorpora `scripts/finalize-season.js` como ejecutor/keeper que envía las tandas en Sepolia; el entorno de producción deberá programar y monitorizar ese keeper. Cualquier cuenta puede actuar como fallback permissionless. El resultado y todos los cálculos permanecen on-chain.
