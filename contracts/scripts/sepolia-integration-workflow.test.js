@@ -22,7 +22,11 @@ test("Sepolia workflow passes every required verifier address from the deploymen
     "EXPECTED_ADMIN_OWNER_ADDRESS", "EXPECTED_MOCK_WLD_ADDRESS"
   ];
   for (const key of required) {
-    assert.match(verifier, new RegExp('process\\.env\\.' + key + '\\b'), "verifier requires " + key);
+    if (key === "SEASON_ID") {
+      assert.match(verifier, /process\\.env\\.SEASON_ID\\b/, "verifier requires SEASON_ID");
+    } else {
+      assert.match(verifier, new RegExp('requiredAddress\\(["\\']' + key + '["\\']\\)'), "verifier requires " + key);
+    }
     assert.match(workflow, new RegExp(key + ": data\\."), "workflow must populate " + key);
   }
 });
