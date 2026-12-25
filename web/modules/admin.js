@@ -517,6 +517,9 @@ const ADMIN_OPERATION_MODULES=[
  {id:2,name:"Producción"},{id:3,name:"Combate"},{id:4,name:"Mejoras"},{id:5,name:"Ranking"},
  {id:6,name:"Procesamiento de premios"},{id:7,name:"Cobro de premios"},{id:8,name:"Concesiones administrativas"}
 ];
+const ADMIN_SALE_CONTROL_ABI=[
+ "function saleStarted() view returns(bool)","function paused() view returns(bool)","function startSale()","function resumeSale()"
+];
 const ADMIN_OPERATIONS_ABI=[
  "function getModuleState(uint256,uint8) view returns(uint8)","function isModuleOperational(uint256,uint8) view returns(bool)",
  "function emergencyPaused() view returns(bool)","function activeLandSalesSeason() view returns(uint256)",
@@ -537,7 +540,7 @@ function renderAdminOperations(){
   const r=adminOperationsSnapshot.modules[item.id],card=document.createElement("article");card.className="healthItem";
   const head=document.createElement("div");head.className="healthHead";
   const title=document.createElement("b");title.textContent=item.name;
-  const badge=document.createElement("span");badge.className="healthState "+(r.operational?"ok":r.state===1?"warn":"");badge.textContent=r.operational?"OPERATIVO":labels[r.state]||"DESCONOCIDO";
+  const badge=document.createElement("span");badge.className="healthState "+(adminOperationsSnapshot.emergencyPaused?"warn":r.operational?"ok":r.state===1?"warn":"");badge.textContent=adminOperationsSnapshot.emergencyPaused?"PAUSA GLOBAL":r.operational?"OPERATIVO":labels[r.state]||"DESCONOCIDO";
   head.append(title,badge);
   const detail=document.createElement("div");detail.className="healthDetail";detail.textContent=r.detail;
   const actions=document.createElement("div");actions.className="healthActions";
@@ -599,6 +602,11 @@ async function openAdminSale(kind){
   if(!adminExecutionReady||!signer)throw Error("Conectá la billetera propietaria.");
   const fn=kind==="land"?"openLandSales":"openAvatarSales";
   if(!window.confirm("¿Confirmás la apertura administrativa de la venta de "+(kind==="land"?"parcelas":"avatares")+" para la temporada "+seasonId+"?"))return;
+  const saleAddress=kind==="land"?addr("landSale"):addr("combatAvatarSale");
+  if(!ethers.isAddress(saleAddress)||saleAddress.toLowerCase()===zero.toLowerCase())throw Error("Contrato de venta no configurado.");
+  const saleControl=new ethers.Contract(saleAddress,ADMIN_SALE_CONTROL_ABI,signer);
+  if(!(await saleControl.saleStarted()))await(await saleControl.startSale()).wait();
+  if(await saleControl.paused())await(await saleControl.resumeSale()).wait();
   await(await adminOperationsContract(true)[fn](seasonId)).wait();
   await refreshAdminOperations();log("Apertura de venta "+kind+" confirmada.");
  }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
