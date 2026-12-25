@@ -49,6 +49,7 @@ contract SeasonToken is ERC20 {
     error ZeroAddress();
     error OnlySeasonManager();
     error OnlyMinter();
+    error InvalidModule();
     error OnlyCombatController();
     error SeasonNotActive();
     error SeasonNotStarted();
@@ -93,6 +94,7 @@ contract SeasonToken is ERC20 {
         onlySeasonManager
     {
         if (module == address(0)) revert ZeroAddress();
+        if (module.code.length == 0) revert InvalidModule();
         if (canMint) {
             if (productionEngine != address(0) && productionEngine != module) {
                 revert ProductionEngineAlreadyConfigured();
