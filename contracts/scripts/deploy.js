@@ -35,7 +35,33 @@ async function main() {
     throw new Error(`Unsupported chain ID ${chainId}. This script only deploys to World Chain Sepolia (4801).`);
   }
 
-  // Validate all local configuration before broadcasting any deployment transaction.
+  // Current administration uses one wallet. A future Safe can be supplied
+  // as the same owner address without changing Ownable-based contracts.
+  const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || deployer.address;
+  if (!ethers.isAddress(adminOwnerAddress) || adminOwnerAddress === ethers.ZeroAddress) {
+    throw new Error("ADMIN_OWNER_ADDRESS debe ser una dirección EVM válida y no nula.");
+  }
+
+  const adminOwnerCode = await ethers.provider.getCode(adminOwnerAddress);
+  if (adminOwnerCode !== "0x") {
+    const safe = new ethers.Contract(adminOwnerAddress, [
+      "function getOwners() view returns(address[])",
+      "function getThreshold() view returns(uint256)",
+      "function getModulesPaginated(address,uint256) view returns(address[],address)"
+    ], ethers.provider);
+    let owners, threshold, modules;
+    try {
+      [owners, threshold] = await Promise.all([safe.getOwners(), safe.getThreshold()]);
+      [modules] = await safe.getModulesPaginated("0x0000000000000000000000000000000000000001", 10);
+    } catch {
+      throw new Error("ADMIN_OWNER_ADDRESS tiene código, pero no responde como una Safe compatible.");
+    }
+    if (owners.length !== 3 || new Set(owners.map(owner => owner.toLowerCase())).size !== 3 ||
+        BigInt(threshold) !== 2n || modules.length !== 0) {
+      throw new Error("La Safe administradora debe tener tres propietarios distintos, umbral 2 y ningún módulo habilitado.");
+    }
+  }
+
   const schedule = parsePrizeSchedule();
   const maxWinners = Number(process.env.MAX_WINNERS || 30);
   if (!Number.isInteger(maxWinners) || maxWinners !== 30 || schedule.length !== 30) {
@@ -72,6 +98,8 @@ async function main() {
   console.log("Deploying WORLD COLONIES seasonal core to World Chain Sepolia", {
     chainId,
     deployer: deployer.address,
+    adminOwner: adminOwnerAddress,
+
     wld,
     landPriceWld: process.env.LAND_PRICE_WLD || "10",
     productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
@@ -100,7 +128,10 @@ async function main() {
   await (await vault.setRankingEngine(seasonId, await ranking.getAddress())).wait();
   await (await vault.setPrizeSchedule(seasonId, schedule.slice(0, maxWinners))).wait();
 
+  const registry = await deployContract("PlayerRegistry", [adminOwnerAddress]);
+
   const land = await deployContract("SeasonalLandNFT", [deployer.address]);
+  await (await land.setPlayerRegistry(await registry.getAddress())).wait();
   const landDeploymentReceipt = await land.deploymentTransaction().wait();
   const deploymentBlock = landDeploymentReceipt.blockNumber;
   const sale = await deployContract("SeasonalLandSale", [
@@ -117,6 +148,7 @@ async function main() {
   await (await land.setSale(await sale.getAddress())).wait();
 
   const avatarNFT = await deployContract("CombatAvatarNFT", [deployer.address]);
+  await (await avatarNFT.setPlayerRegistry(await registry.getAddress())).wait();
   const avatarSale = await deployContract("CombatAvatarSale", [
     deployer.address,
     wld,
@@ -137,26 +169,88 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
 
+  // Every deployment includes the season's immutable event calendar. It is
+  // bound before ownership is transferred, and its authority follows manager.owner().
+  const eventEngine = await deployContract("SeasonEventEngine", [
+    deployer.address,
+    await manager.getAddress()
+  ]);
+  await (await manager.setSeasonEventEngine(seasonId, await eventEngine.getAddress())).wait();
+
+  const progression = await deployContract("LandProgression", [
+    await land.getAddress(),
+    await manager.getAddress(),
+    (await manager.seasons(seasonId)).token,
+    seasonId,
+    deployer.address,
+    ethers.ZeroAddress
+  ]);
+  await (await manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)).wait();
+
+  const adminAssets = await deployContract("AdminAssetController", [
+    deployer.address,
+    await registry.getAddress(),
+    await land.getAddress(),
+    await avatarNFT.getAddress(),
+    seasonId,
+    await progression.getAddress()
+  ]);
+  await (await land.setAdminController(await adminAssets.getAddress())).wait();
+  await (await avatarNFT.setAdminController(await adminAssets.getAddress())).wait();
+  await (await progression.setAdminController(await adminAssets.getAddress())).wait();
+
   const combat = await deployContract("CombatEngine", [
     await land.getAddress(),
     await avatarNFT.getAddress(),
     await manager.getAddress(),
     await production.getAddress(),
     (await manager.seasons(seasonId)).token,
+    await progression.getAddress(),
     seasonId
   ]);
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
+
+  const controllerAddress = await adminAssets.getAddress();
+  const [registryOwner, controllerOwner, landController, avatarController, progressionController] = await Promise.all([
+    registry.owner(), adminAssets.owner(), land.adminController(), avatarNFT.adminController(), progression.adminController()
+  ]);
+  if (registryOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() || controllerOwner.toLowerCase() !== deployer.address.toLowerCase()) {
+    throw new Error("PlayerRegistry must belong to ADMIN_OWNER_ADDRESS and the temporary grant controller must remain with the deployer until final ownership transfer.");
+  }
+  if ([landController, avatarController, progressionController].some(controller => controller.toLowerCase() !== controllerAddress.toLowerCase())) {
+    throw new Error("The NFT and progression admin controllers are not wired consistently.");
+  }
+
+  // Transfer every Ownable administrative surface to ADMIN_OWNER_ADDRESS only after setup is complete.
+  const ownableContracts = [manager, vault, land, sale, avatarNFT, avatarSale, progression, adminAssets];
+  for (const contract of ownableContracts) {
+    await (await contract.transferOwnership(adminOwnerAddress)).wait();
+    if ((await contract.owner()).toLowerCase() !== adminOwnerAddress.toLowerCase()) {
+      throw new Error("Could not verify administrative ownership transfer for " + await contract.getAddress());
+    }
+  }
+
+  const [finalRegistryOwner, finalControllerOwner, finalProgressionOwner] = await Promise.all([
+    registry.owner(), adminAssets.owner(), progression.owner()
+  ]);
+  if ([finalRegistryOwner, finalControllerOwner, finalProgressionOwner].some(owner => owner.toLowerCase() !== adminOwnerAddress.toLowerCase())) {
+    throw new Error("Registry, grant controller and progression must all finish under ADMIN_OWNER_ADDRESS.");
+  }
 
   const addresses = {
     network: network.name,
     chainId,
     deployer: deployer.address,
+    adminOwner: adminOwnerAddress,
+    adminMode: (await ethers.provider.getCode(adminOwnerAddress)) === "0x" ? "single-owner" : "smart-account-owner",
     wld,
     mockWldAddress,
     seasonId: seasonId.toString(),
     seasonStart: seasonStart.toString(),
     seasonDurationSeconds: 15 * 24 * 60 * 60,
     deploymentBlock,
+    playerRegistry: await registry.getAddress(),
+    adminAssetController: await adminAssets.getAddress(),
     landNFT: await land.getAddress(),
     landSale: await sale.getAddress(),
     combatAvatarNFT: await avatarNFT.getAddress(),
@@ -165,9 +259,11 @@ async function main() {
     seasonManager: await manager.getAddress(),
     seasonToken: (await manager.seasons(seasonId)).token,
     productionEngine: await production.getAddress(),
+    seasonEventEngine: await eventEngine.getAddress(),
     rankingEngine: await ranking.getAddress(),
     prizeVault: await vault.getAddress(),
     combatEngine: await combat.getAddress(),
+    landProgression: await progression.getAddress(),
     combatStatus: "DEPLOYED TO SEPOLIA; deterministic combat is active only during the configured season window",
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     avatarSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",

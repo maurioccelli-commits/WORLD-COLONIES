@@ -6,8 +6,10 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface IAvatarSaleSeasonRouter {
+    function owner() external view returns (address);
     function nextSeasonForSale() external view returns (uint256);
 }
 
@@ -44,8 +46,15 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     error SaleNotStarted();
     error InvalidQuantity();
     error InvalidPrizeSeason();
+    error AdminOwnerMismatch();
 
     event SaleStarted(uint256 avatarPrice);
+    modifier onlySeasonAdmin() {
+        _checkOwner();
+        if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
+        _;
+    }
+
     event AvatarsPurchased(
         address indexed buyer,
         uint256 indexed prizeSeasonId,
@@ -79,22 +88,23 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         wld = IERC20(wld_);
         avatarNFT = ICombatAvatarNFT(avatarNFT_);
         seasonManager = IAvatarSaleSeasonRouter(seasonManager_);
+        if (seasonManager.owner() != initialOwner) revert AdminOwnerMismatch();
         prizeVault = prizeVault_;
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
     }
 
-    function startSale() external onlyOwner {
+    function startSale() external onlySeasonAdmin {
         if (saleStarted) revert SaleAlreadyStarted();
         saleStarted = true;
         emit SaleStarted(AVATAR_PRICE);
     }
 
-    function pauseSale() external onlyOwner {
+    function pauseSale() external onlySeasonAdmin {
         _pause();
     }
 
-    function resumeSale() external onlyOwner {
+    function resumeSale() external onlySeasonAdmin {
         _unpause();
     }
 
@@ -115,8 +125,8 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         }
 
         uint256 amount = AVATAR_PRICE * quantity;
-        uint256 prizeAmount = (amount * PRIZE_BPS) / BPS_DENOMINATOR;
-        uint256 developmentAmount = (amount * DEVELOPMENT_BPS) / BPS_DENOMINATOR;
+        uint256 prizeAmount = Math.mulDiv(amount, PRIZE_BPS, BPS_DENOMINATOR);
+        uint256 developmentAmount = Math.mulDiv(amount, DEVELOPMENT_BPS, BPS_DENOMINATOR);
         uint256 creatorAmount = amount - prizeAmount - developmentAmount;
         firstTokenId = 0;
 

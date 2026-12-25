@@ -12,15 +12,30 @@ El feed del mundo publica únicamente eventos de combate confirmados. Identifica
 
 ## Reglas principales aprobadas
 
-- Temporada de 18 días de calendario total: preventa de 3 días y ventana on-chain de 15 días (5 preparación, 5 conflicto, 5 guerra total).
-- 18.000 parcelas: 1.500 reservadas para recompensas especiales y 16.500 destinadas a venta.
-- Parcela: 1 WLD. Avatar de combate soulbound: 2,50 WLD, compras ilimitadas por wallet. Se puede combatir sin poseer parcelas.
-- Todos los tokens cuentan para fuerza, sin importar su origen. La elegibilidad para ranking y premios se contabiliza por separado: tokens comprados o recibidos por transferencias ordinarias no otorgan elegibilidad.
-- Fuerza: 1 token asignado equivale a 1 punto porcentual, dividido por la cantidad de avatares atacantes o parcelas defensoras.
-- Cinco ataques por wallet cada seis horas; los fallidos consumen intento y no se acumulan. Un objetivo solo puede atacarse una vez por atacante en cada ventana.
-- Botín determinista: R = P × 0.50 × ((F_A − F_D) / F_A) solo cuando F_A > F_D; de lo contrario es cero. P es la producción acumulada disponible al atacar. Redondeo hacia abajo al final.
-- Venta de parcelas: 70% pozo de premios, 20% desarrollo y operación, 10% creador.
-- Ranking con 30 posiciones. Los empates comparten por igual la suma de los premios de los puestos ocupados. La tabla aprobada suma 100%.
+- El mundo contiene 18.000 parcelas: IDs 1–16.500 para venta e IDs 16.501–18.000 reservados para recompensas especiales.
+- La duración on-chain de cada temporada se configura al crearla; las tres fases tienen la misma duración: Producción, Producción y ataques, y Guerra total.
+- Los ataques se habilitan en las fases 2 y 3. Cada avatar da un intento por ronda fija de seis horas; las rondas argentinas comienzan a las 22:00, 04:00, 10:00 y 16:00. Cada atacante puede atacar un mismo objetivo una sola vez por ronda.
+- La reserva ofensiva queda bloqueada durante seis horas desde su asignación, independientemente del cambio de ronda. Se reparte por igual entre los avatares del atacante.
+- La reserva defensiva se reparte por igual entre todas las parcelas del defensor. Cada parcela convierte su cuota según su nivel: 100, 200, 400, 800 o 1.600 CLY para alcanzar 100% de protección; una parcela defensiva de nivel 2 o superior puede llegar a 110%.
+- Todos los tokens asignados cuentan para la fuerza, cualquiera sea su origen. Los tokens comprados o recibidos por transferencias ordinarias no obtienen elegibilidad para ranking ni premios.
+- Mejoras de parcela: 10, 20, 40 y 80 CLY de costo base por nivel; las parcelas mineras y defensivas pagan un recargo único del 25% sobre cada mejora. No se acumula.
+- Botín determinista: R = P × 0.50 × ((F_A − F_D) / F_A), solo cuando F_A > F_D. P es la producción acumulada disponible al atacar.
+- Los eventos X2 afectan exclusivamente la producción generada dentro de su intervalo. El calendario de eventos se configura antes del inicio y queda congelado al comenzar la temporada.
+- Cada venta de parcela se distribuye: 70% pozo de premios, 20% desarrollo y operación, 10% creador. El ranking tiene 30 posiciones; empates y puestos vacantes se distribuyen según la especificación on-chain aprobada.
+
+## Devnet online de pruebas
+
+**Entorno aislado:** https://world-colonies-devnet.onrender.com/
+
+- Chain ID 31338, red EVM Hardhat; no es World Chain, Sepolia ni Mainnet.
+- WLD ficticio (Mock WLD / mWLD), CLY ficticio y ETH ficticio para gas.
+- Ocho jugadores bot con billeteras independientes, diez parcelas y avatares soulbound.
+- Simulación acelerada: una hora de juego cada 30 segundos; producción, ataques y robos son transacciones on-chain en la devnet.
+- Botón **Saldo de prueba** en la interfaz: entrega 100 ETH ficticios y 1.000 mWLD por wallet cada 30 minutos.
+- Logs JSON automáticos: transacciones, hash, bloque, gas, producción, resultado de ataques y comprobaciones de invariantes.
+- Estado y últimos eventos: `/api/status`; salud: `/healthz`.
+
+**Limitación del plan gratuito:** la cadena es efímera. Reinicios o nuevos despliegues reinician contratos, saldos y bots. El servicio puede suspenderse por inactividad. Persistencia y disponibilidad continua requieren infraestructura paga con disco persistente. No se habilita ni se cobra ningún recurso pago en esta etapa.
 
 ## Arquitectura
 

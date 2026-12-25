@@ -2,10 +2,15 @@ require("dotenv").config();
 require("@nomicfoundation/hardhat-ethers");
 require("@nomicfoundation/hardhat-chai-matchers");
 
+const devnetChainId = Number(process.env.WORLD_COLONIES_DEVNET_CHAIN_ID || 31338);
 const accounts = process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [];
 module.exports = {
-  solidity: { version: "0.8.24", settings: { optimizer: { enabled: true, runs: 300 } } },
+  solidity: { version: "0.8.39", settings: { evmVersion: "cancun", optimizer: { enabled: true, runs: 300 } } },
   networks: {
+    hardhat: {
+      chainId: devnetChainId,
+      accounts: { mnemonic: "test test test test test test test test test test test junk", count: 20 }
+    },
     worldchain: {
       url: process.env.WORLDCHAIN_RPC_URL || "https://worldchain-mainnet.g.alchemy.com/public",
       chainId: 480,
@@ -15,6 +20,11 @@ module.exports = {
       url: process.env.WORLDCHAIN_SEPOLIA_RPC_URL || "https://worldchain-sepolia.g.alchemy.com/public",
       chainId: 4801,
       accounts
+    },
+    localhost: {
+      url: "http://127.0.0.1:8545",
+      chainId: devnetChainId,
+      accounts: { mnemonic: "test test test test test test test test test test test junk", count: 20 }
     }
   }
 };

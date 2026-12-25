@@ -1,45 +1,44 @@
 # Estado del proyecto — WORLD COLONIES
 
-**Actualizado: 23-12-2026.** Este documento es la referencia de estado actual y prevalece sobre los registros históricos más abajo en el historial del repositorio.
+**Actualizado: 24-12-2026.** Esta sección inicial es la referencia vigente. Las notas históricas posteriores pueden describir versiones anteriores y no prevalecen sobre estas reglas.
 
 ## Producto y reglas aprobadas
 
-- Temporada de 18 días de calendario total: preventa de 3 días y ventana on-chain de 15 días (5 preparación, 5 conflicto, 5 guerra total).
-- Mundo de 18.000 parcelas: 1.500 reservadas para recompensas especiales; 16.500 destinadas a venta. No existe un límite artificial de wallets.
-- Parcelas básicas; al mejorar de nivel 1 a 2 se elige especialidad minera, defensiva o ninguna.
-- Parcela 1 WLD; avatar de combate 2,50 WLD, soulbound, no transferible y compras ilimitadas por wallet. Se puede comprar avatar y combatir sin tener parcela.
-- Tokens de temporada: todos los tokens en balance cuentan para fuerza; solo tokens elegibles obtenidos jugando cuentan para ranking y premios.
-- Fuerza por unidad: 1 token asignado = 1 punto porcentual, dividido por cantidad de avatares del atacante o parcelas del defensor.
-- Cinco ataques por wallet en cada ventana UTC de seis horas; intentos fallidos consumen cupo; no se acumulan; un objetivo por atacante por ventana.
-- Fórmula determinista de robo: R = P × 0.50 × ((F_A − F_D) / F_A) cuando F_A > F_D; P es la producción acumulada disponible en el instante del ataque. Máximo 50%, sin RNG, redondeo final hacia abajo.
-- Reparto de cada venta: 70% premios, 20% desarrollo/operación, 10% creador.
-- Ranking de 30 posiciones con tabla exacta aprobada y reparto de empates por grupo. La tabla BPS es [2000,1500,1000,800,700,600,500,400,300,200,150×10,50×10], total 10.000.
+- Mundo de 18.000 parcelas: IDs 1–16.500 para venta e IDs 16.501–18.000 reservados para recompensas especiales. No existe un límite artificial de wallets.
+- Duración de temporada configurable al crearla (15 días por defecto); tres fases de igual duración: Producción, Producción y ataques, y Guerra total.
+- Ataques habilitados en fases 2 y 3. Cada avatar permite un intento por ronda fija de seis horas; las rondas argentinas comienzan a las 22:00, 04:00, 10:00 y 16:00 (UTC−3). Cada atacante puede atacar un objetivo una sola vez por ronda.
+- La reserva ofensiva queda bloqueada seis horas desde su asignación, independientemente del límite fijo de rondas, y se distribuye por igual entre los avatares del atacante.
+- La reserva defensiva se divide por igual entre todas las parcelas del defensor. Cada cuota se normaliza por nivel: 100/200/400/800/1.600 CLY para alcanzar 100%; las parcelas defensivas desde nivel 2 pueden alcanzar 110%.
+- Todos los tokens asignados cuentan para fuerza sin importar su origen. Compras y transferencias ordinarias no generan elegibilidad para ranking ni premios.
+- Mejoras base: 10/20/40/80 CLY. Las especializaciones minera y defensiva aplican un recargo del 25% en cada mejora, sin acumulación.
+- Botín determinista: R = P × 0.50 × ((F_A − F_D) / F_A), solo si F_A > F_D; P es la producción disponible al atacar.
+- X2 afecta exclusivamente la producción generada dentro de su intervalo. Los eventos se configuran antes del inicio y el calendario queda congelado al comenzar la temporada.
+- Venta de parcelas: 70% premios, 20% desarrollo/operación, 10% creador. Ranking de 30 posiciones, con distribución de empates y puestos vacantes conforme a los contratos.
 
 ## Contratos implementados
 
-- SeasonalLandNFT y SeasonalLandSale: parcelas soulbound y reparto de ventas 70/20/10.
-- SeasonManager y SeasonToken: temporadas/token por temporada y saldo elegible separado.
-- ProductionEngine: producción acumulada por parcela, reclamo por lotes de hasta 50 y liquidación hasta el cierre.
-- CombatAvatarNFT y CombatAvatarSale: avatares soulbound, precio fijo 2,50 WLD y compra ilimitada.
-- CombatEngine: ataques síncronos y deterministas, fuerza basada en saldo total, divisor por avatar/parcela, cinco ataques por ventana y liquidación atómica del botín.
-- RankingEngine: heap máximo indexado O(log N), sin máximo artificial de wallets, actualización por cambios de elegibilidad y vista topEntries(30) para consultar el ranking LIVE sin finalizarlo.
-- PrizeVault: tabla exacta de 30 posiciones, validación contra los BPS aprobados, empates que agrupan los puestos ocupados y reclamos únicos. La finalización y la asignación de premios avanzan en lotes de hasta 100 operaciones por transacción; los reclamos se habilitan solo al terminar todo el reparto.
+- SeasonalLandNFT y SeasonalLandSale: parcelas soulbound; IDs de venta 1–16.500 y reserva administrativa 16.501–18.000.
+- SeasonManager y SeasonToken: token independiente por temporada y saldo elegible separado.
+- ProductionEngine: producción por parcela, reclamación por lotes y liquidación exacta hasta `endTime`, incluida fracción proporcional.
+- SeasonEventEngine: calendario de multiplicadores por temporada; autoridad administrativa derivada de `SeasonManager.owner()`; calendario inmutable desde el inicio.
+- CombatAvatarNFT y CombatAvatarSale: avatares soulbound, precio de 2,50 WLD y compra ilimitada por wallet.
+- CombatEngine: combate determinista en fases 2 y 3, capacidad de intentos igual a avatares, rondas argentinas fijas, reservas separadas y defensa normalizada por nivel.
+- LandProgression: niveles 1–5, costos base y recargo especializado del 25%; escala de protección 100/200/400/800/1.600 CLY y tope defensivo de 110%.
+- RankingEngine y PrizeVault: ranking de 30 posiciones, empates, puestos vacantes, procesamiento por lotes y reclamos únicos.
 
 ## Web LIVE
 
 - URL de vista previa: https://world-colonies-visual-preview.onrender.com/
 - Cliente web estático en Render, independiente de los contratos.
-- Ranking: consulta RankingEngine.topEntries(30) cada 15 segundos; objetivo de retraso aproximado máximo de un minuto, sujeto al RPC y a la confirmación de bloques.
-- Feed del mundo: lee el evento on-chain AttackResolved; muestra la dirección completa de atacante y defensor, no usernames. Cantidad robada exacta en CLY o mensaje de fallo.
-- El cliente no inventa resultados: solo presenta ataques confirmados. Si los contratos están sin configurar, la web permanece en vista previa visual.
+- El ranking y el feed muestran información derivada de eventos y lecturas on-chain.
+- La interfaz de parcelas muestra la protección efectiva por parcela a partir de la reserva defensiva activa, el nivel y el tope contractual; no usa el saldo total de la wallet como porcentaje de defensa.
 
 ## Validación automatizada reciente
 
-- Commit 3f6c53491d431167f86dd757b14b8cfc6639a549: Contracts CI run 51411649337 y World Colonies contracts run 51411649330, ambos success.
-- Commit e5eb93f8628169e92bb17215306ef94ebf123404: Contracts CI run 51412624673 y World Colonies contracts run 51412624722, ambos success.
-- Commit 7557b583fcaeff931b8c76d0a96a6d3faa5ba9b8: Contracts CI run 51412650818 y World Colonies contracts run 51412650913, ambos success. Incluye prueba de ranking LIVE.
-- Commit 5cdce1689538950e5ad480d511e2c0a2715a7123: World Colonies contracts run 51414371280 y Contracts CI run 51414371082, ambos success. Hardhat: 77 pruebas passing; benchmark ranking-stress success; validación JavaScript web y scripts de despliegue success.
-- La publicación estática de Render se verificó en estado live; no despliega contratos ni habilita ventas.
+- **CI final aprobada** sobre el head de código `544c5f52fc9a23e37bc9ca96cc2d46a643a8ab68`: 50 archivos Solidity compilados; 132 pruebas Hardhat aprobadas; 16 scripts web validados; 12 pruebas web/admin-health, 2 pruebas Safe Transaction Builder y 6 pruebas de cableado Sepolia/keeper aprobadas; 10 pruebas Devnet aprobadas, incluido el smoke test real; auditoría npm del runtime Devnet con 0 vulnerabilidades; ranking stress con 18.050 participantes en Hardhat local. Ambos jobs completados correctamente: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51715400653.
+- La herramienta de contratos conserva un aviso low de `elliptic` GHSA-848j-6mx2-7j84, sin versión corregida upstream; está documentado junto con sus mitigaciones en `docs/SECURITY_AUDIT_NOTES.md`.
+- El test de liquidación cubre 100 parcelas, 32 ventanas X2 y un grupo de empate grande, ejecutando cuatro tandas de 25 parcelas para evitar agotamiento de gas. El keeper usa 25 por defecto; el contrato acepta hasta 100 si el operador comprueba el gas disponible.
+- Después del commit validado solo se modificó documentación; no hubo cambios de código posteriores a la CI.
 
 ## Pendientes que bloquean producción
 
@@ -57,7 +56,8 @@
 - No se han activado ventas ni se ha utilizado WLD real.
 - Mainnet permanece bloqueada hasta completar implementación económica, pruebas y auditoría independiente.
 - El preview web de Render es un sitio estático; su publicación no despliega contratos ni activa ventas.
-- La administración de tesorería prevista es 2-de-3 con tres claves bajo control exclusivo del usuario; rotación con espera de 24 horas y posibilidad de cancelación durante la espera.
+- El alcance, correcciones y limitaciones de la revisión de seguridad están en [SECURITY_AUDIT_NOTES.md](SECURITY_AUDIT_NOTES.md).
+- La etapa actual usa una billetera administradora individual controlada por el propietario del proyecto. La arquitectura permite migrar a una Safe 2-de-3 en una etapa futura; las EOA firmantes de esa Safe tendrán consulta, pero las operaciones onlyOwner deberán ejecutarse desde la propia Safe.
 
 ## Notas históricas
 
@@ -69,3 +69,14 @@ Las secciones históricas de versiones anteriores pueden contener referencias a 
 - El feed LIVE de ataques vive en la pantalla general del mundo, fuera del panel de parcela seleccionada, y es visible para todos los visitantes. Muestra wallet atacante, wallet defensora y resultado on-chain (importe robado en CLY o fallo); se actualiza por polling público.
 - El panel lateral de parcela seleccionada solo muestra los datos de esa parcela y el resultado de la acción propia. El botón de ataque aparece únicamente cuando la parcela tiene producción disponible, no pertenece al jugador, el combate está en fase activa y quedan intentos. No se muestra el feed global en ese panel.
 - Al confirmar una transacción, la web lee el evento `AttackResolved` del recibo y muestra en ese panel si el ataque tuvo éxito y cuánto CLY se robó, o si falló. Un rechazo/revertimiento se informa como ataque no ejecutado, no como un resultado on-chain.
+
+
+## Devnet online de pruebas
+
+- Servicio Render: https://world-colonies-devnet.onrender.com/ (plan free, región Ohio, servicio Docker independiente).
+- Red EVM aislada chainId 31338, Mock WLD, token de temporada CLY y ETH ficticio para gas.
+- Ocho bots con billeteras independientes; el primer bot controla tres parcelas y los otros siete una cada uno.
+- Simulación automatizada: una hora de juego cada 30 segundos; los bots reclaman producción, atacan y ejecutan auditorías de conservación de suministro y elegibilidad.
+- RPC público limitado a transacciones firmadas; se bloquean eth_sendTransaction, eth_sign, typed-data signing, personal signing y métodos de control/debug. Faucet de prueba entrega 100 ETH ficticios y 1.000 mWLD con cooldown de 30 minutos por wallet y 60 segundos por IP.
+- CI de Devnet y smoke test de despliegue aislado aprobados.
+- Limitación: plan gratuito efímero, sin disco persistente; cada reinicio/redeploy reinicia la cadena. No equivale a disponibilidad 24/7 ni a una red de producción.

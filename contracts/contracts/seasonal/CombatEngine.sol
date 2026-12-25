@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "./CombatMath.sol";
+import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface ICombatLand {
     function ownerOf(uint256 tokenId) external view returns (address);
@@ -13,8 +14,15 @@ interface ICombatAvatarRegistry {
     function avatarCountOf(address account) external view returns (uint256);
 }
 
+interface ICombatLandProgression {
+    function defenseCapOf(uint256 landId) external view returns (uint256);
+    function defenseTokensForFullProtectionOf(uint256 landId) external view returns (uint256);
+    function maximumDefenseReserveOf(address player) external view returns (uint256);
+}
+
 interface ICombatSeasonManager {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function currentSeasonPhase(uint256 seasonId) external view returns (uint8);
     function seasons(uint256 seasonId)
         external
         view
@@ -27,7 +35,13 @@ interface ICombatProduction {
 }
 
 interface ICombatSeasonToken {
-    function balanceOf(address account) external view returns (uint256);
+    function activeAttackReserveOf(address account) external view returns (uint256);
+    function attackReserveUntil(address account) external view returns (uint64);
+    function defenseReserveOf(address account) external view returns (uint256);
+    function activeDefenseReserveOf(address account) external view returns (uint256);
+    function freeBalanceOf(address account) external view returns (uint256);
+    function reserveAttack(address account, uint256 amount, uint64 expiresAt) external;
+    function setDefenseReserve(address account, uint256 amount) external;
     function lockEligible(address account, uint256 amount) external;
     function unlockEligible(address account, uint256 amount) external;
     function moveLockedEligible(address from, address to, uint256 amount) external;
@@ -36,7 +50,7 @@ interface ICombatSeasonToken {
 /// @notice Deterministic synchronous combat using avatar-normalized attack force and parcel-normalized defense.
 contract CombatEngine is ReentrancyGuard {
     uint256 public constant ATTACK_WINDOW = 6 hours;
-    uint8 public constant MAX_ATTACKS_PER_WINDOW = 5;
+    uint256 public constant ATTACK_WINDOW_OFFSET = 5 hours;
 
     struct Attack {
         address attacker;
@@ -54,20 +68,24 @@ contract CombatEngine is ReentrancyGuard {
     ICombatSeasonManager public immutable seasonManager;
     ICombatProduction public immutable productionEngine;
     ICombatSeasonToken public immutable seasonToken;
+    ICombatLandProgression public immutable landProgression;
     uint256 public immutable seasonId;
 
     uint256 public nextAttackId = 1;
     mapping(uint256 => Attack) public attacks;
     mapping(address => uint256) public attackWindowOf;
-    mapping(address => uint8) public attacksUsedInWindow;
+    mapping(address => uint256) public attacksUsedInWindow;
     mapping(address => mapping(uint256 => uint256)) public lastAttackWindowPlusOne;
 
     error ZeroAddress();
     error InvalidConfiguration();
     error SeasonNotActive();
+    error AttacksNotEnabled();
     error InvalidTarget();
     error AttackerNeedsAvatar();
+    error AttackerNeedsAttackReserve();
     error DefenderNeedsParcel();
+    error DefenseReserveTooLarge();
     error NoPendingProduction();
     error AttackLimitReached();
     error TargetAlreadyAttackedThisWindow();
@@ -89,6 +107,7 @@ contract CombatEngine is ReentrancyGuard {
         address seasonManager_,
         address productionEngine_,
         address seasonToken_,
+        address landProgression_,
         uint256 seasonId_
     ) {
         if (
@@ -96,7 +115,8 @@ contract CombatEngine is ReentrancyGuard {
             avatarNFT_ == address(0) ||
             seasonManager_ == address(0) ||
             productionEngine_ == address(0) ||
-            seasonToken_ == address(0)
+            seasonToken_ == address(0) ||
+            landProgression_ == address(0)
         ) revert ZeroAddress();
 
         (address tokenAddress, uint64 startTime, uint64 endTime) =
@@ -108,19 +128,50 @@ contract CombatEngine is ReentrancyGuard {
         seasonManager = ICombatSeasonManager(seasonManager_);
         productionEngine = ICombatProduction(productionEngine_);
         seasonToken = ICombatSeasonToken(seasonToken_);
+        landProgression = ICombatLandProgression(landProgression_);
         seasonId = seasonId_;
+    }
+
+    /// @notice Assigns CLY to attack and locks it for exactly six hours.
+    /// @dev The reserve is divided equally across every soulbound avatar owned by the player.
+    function assignAttack(uint256 amount) external {
+        if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (avatarNFT.avatarCountOf(msg.sender) == 0) revert AttackerNeedsAvatar();
+        seasonToken.reserveAttack(msg.sender, amount, uint64(block.timestamp + ATTACK_WINDOW));
+    }
+
+    /// @notice Sets the player's general defense reserve; zero releases all defensive CLY.
+    /// @dev The reserve is divided equally across every parcel owned by the player; each parcel then converts its share to a level-based defense percentage.
+    function setDefenseReserve(uint256 amount) external {
+        if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (landNFT.landCountOf(msg.sender) == 0) revert DefenderNeedsParcel();
+        if (amount > landProgression.maximumDefenseReserveOf(msg.sender)) revert DefenseReserveTooLarge();
+        seasonToken.setDefenseReserve(msg.sender, amount);
+    }
+
+    function combatReservesOf(address player)
+        external
+        view
+        returns (uint256 activeAttack, uint256 defense, uint64 attackExpiresAt, uint256 freeBalance)
+    {
+        activeAttack = seasonToken.activeAttackReserveOf(player);
+        defense = seasonToken.activeDefenseReserveOf(player);
+        attackExpiresAt = seasonToken.attackReserveUntil(player);
+        freeBalance = seasonToken.freeBalanceOf(player);
     }
 
     /// @notice Resolves an attack immediately against production currently available on a target parcel.
     /// @dev A player needs a soulbound avatar, but does not need to own any parcels.
-    ///      All valid attempts consume one of five attempts in the UTC-aligned six-hour window.
+    ///      Each owned avatar provides one attack attempt per fixed Argentina-time round.
     function attack(uint256 landId) external nonReentrant returns (uint256 attackId) {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+        uint8 phase = seasonManager.currentSeasonPhase(seasonId);
+        if (phase != 2 && phase != 3) revert AttacksNotEnabled();
 
         address defender = landNFT.ownerOf(landId);
         if (defender == msg.sender) revert InvalidTarget();
 
-        (uint256 attackForce, uint256 defenseForce) = _snapshotForces(msg.sender, defender);
+        (uint256 attackForce, uint256 defenseForce) = _snapshotForces(msg.sender, defender, landId);
         _consumeAttempt(msg.sender, landId);
 
         (uint256 productionAvailable, uint256 stolenAmount) =
@@ -139,7 +190,7 @@ contract CombatEngine is ReentrancyGuard {
         attackId = _recordAttack(record);
     }
 
-    function _snapshotForces(address attacker, address defender)
+    function _snapshotForces(address attacker, address defender, uint256 landId)
         internal
         view
         returns (uint256 attackForce, uint256 defenseForce)
@@ -147,18 +198,25 @@ contract CombatEngine is ReentrancyGuard {
         uint256 avatarCount = avatarNFT.avatarCountOf(attacker);
         if (avatarCount == 0) revert AttackerNeedsAvatar();
 
+        uint256 assignedAttack = seasonToken.activeAttackReserveOf(attacker);
+        if (assignedAttack == 0) revert AttackerNeedsAttackReserve();
+
         uint256 defenderParcelCount = landNFT.landCountOf(defender);
         if (defenderParcelCount == 0) revert DefenderNeedsParcel();
 
-        attackForce = CombatMath.forcePerUnit(seasonToken.balanceOf(attacker), avatarCount);
-        defenseForce = CombatMath.forcePerUnit(
-            seasonToken.balanceOf(defender),
+        attackForce = CombatMath.forcePerUnit(assignedAttack, avatarCount);
+        uint256 defenseShare = CombatMath.forcePerUnit(
+            seasonToken.activeDefenseReserveOf(defender),
             defenderParcelCount
         );
+        uint256 tokensForFullProtection = landProgression.defenseTokensForFullProtectionOf(landId);
+        defenseForce = Math.mulDiv(defenseShare, 100 * 1e18, tokensForFullProtection);
+        uint256 parcelDefenseCap = landProgression.defenseCapOf(landId);
+        if (defenseForce > parcelDefenseCap) defenseForce = parcelDefenseCap;
     }
 
     function _consumeAttempt(address attacker, uint256 landId) internal {
-        uint256 window = block.timestamp / ATTACK_WINDOW;
+        uint256 window = (block.timestamp + ATTACK_WINDOW_OFFSET) / ATTACK_WINDOW;
         if (lastAttackWindowPlusOne[attacker][landId] == window + 1) {
             revert TargetAlreadyAttackedThisWindow();
         }
@@ -166,7 +224,8 @@ contract CombatEngine is ReentrancyGuard {
             attackWindowOf[attacker] = window;
             attacksUsedInWindow[attacker] = 0;
         }
-        if (attacksUsedInWindow[attacker] >= MAX_ATTACKS_PER_WINDOW) {
+        uint256 avatarCapacity = avatarNFT.avatarCountOf(attacker);
+        if (attacksUsedInWindow[attacker] >= avatarCapacity) {
             revert AttackLimitReached();
         }
 
@@ -220,6 +279,6 @@ contract CombatEngine is ReentrancyGuard {
     function currentAttackWindow(address player) external view returns (uint256) {
         // The six-hour window is global; retain the player argument for ABI compatibility.
         player;
-        return block.timestamp / ATTACK_WINDOW;
+        return (block.timestamp + ATTACK_WINDOW_OFFSET) / ATTACK_WINDOW;
     }
 }

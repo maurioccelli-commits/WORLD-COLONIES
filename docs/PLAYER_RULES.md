@@ -1,77 +1,60 @@
 # Reglas para jugadores — WORLD COLONIES
 
-## 1. Temporadas y territorio
-
-- Cada temporada dura 15 días exactos (360 horas).
-- El mundo tiene un máximo de 18.000 parcelas.
-- Las parcelas se compran con WLD.
-- Cada parcela se acuña como NFT soulbound: queda vinculada permanentemente a la wallet compradora.
-- Las parcelas no se pueden transferir, vender, regalar, aprobar para operadores ni reasignar a otra wallet.
-- Si se pierde el acceso a la wallet propietaria, el diseño actual no contempla recuperar o trasladar sus parcelas.
-
-## 2. Producción
+## 1. Temporadas y fases
 
 - Cada temporada tiene su propio token ERC-20.
-- Las parcelas generan tokens mientras la temporada está activa.
-- Durante la temporada la producción se reclama por horas completas; los segundos restantes continúan acumulándose. Al cierre, la fracción final de hora se liquida proporcionalmente.
-- El propietario puede reclamar la producción de sus parcelas.
-- Una reclamación posterior al cierre solo puede liquidar lo producido hasta el instante exacto de cierre. No genera producción adicional y no modifica el ranking ya cerrado.
+- La duración se define al crear la temporada. El valor predeterminado es 15 días, pero puede configurarse en días enteros.
+- La temporada se divide en tres fases iguales: **Producción**, **Producción y ataques**, y **Guerra total**.
+- Los ataques se habilitan en las fases 2 y 3. Las reclamaciones normales de producción se permiten en las fases 1 y 2; durante Guerra total se pausan para los jugadores.
+- El cierre ocurre en el timestamp inmutable `endTime`. Después de ese instante se bloquean ataques y reclamaciones de jugadores. El motor liquida automáticamente toda la producción pendiente hasta el segundo exacto de cierre, incluida la fracción de hora.
 
-## 3. Tokens y ranking: regla fundamental de elegibilidad
+## 2. Territorio y mejoras
 
-Los tokens de temporada pueden transferirse, pero **la elegibilidad para el ranking no se transfiere con una transferencia normal**.
+- Hay 18.000 parcelas: IDs 1–16.500 destinados a venta e IDs 16.501–18.000 reservados para recompensas especiales.
+- Las parcelas son NFT soulbound: quedan vinculadas permanentemente a la wallet y no se pueden transferir.
+- Todas las parcelas comienzan en nivel 1. Los costos base de mejora son 10, 20, 40 y 80 CLY para subir hasta los niveles 2, 3, 4 y 5.
+- Al mejorar de nivel 1 a 2 se elige una especialización: ninguna, minera o defensiva. La elección no se puede cambiar durante la temporada.
+- Las parcelas mineras y defensivas pagan un recargo del 25% sobre el costo base de cada mejora. El recargo no se acumula.
+- La protección del 100% requiere 100, 200, 400, 800 o 1.600 CLY según el nivel 1–5. Esta escala es igual para parcelas comunes, mineras y defensivas. Una parcela defensiva desde nivel 2 puede alcanzar un máximo de 110%; las demás tienen un máximo de 100%.
 
-- La producción reclamada acredita saldo elegible.
-- Comprar tokens en Uniswap no acredita elegibilidad.
-- Recibir tokens de otra wallet no acredita elegibilidad.
-- Cuando una wallet envía tokens, el contrato descuenta primero su saldo elegible. La parte elegible transferida pierde esa condición y deja de contar para el ranking.
-- El receptor obtiene los tokens, pero no obtiene la puntuación elegible asociada.
-- Una transferencia posterior tampoco recupera esa elegibilidad.
-- La única excepción es un robo válido ejecutado por el contrato de combate: en ese caso, la cantidad robada puede trasladar su elegibilidad del defensor al atacante.
+## 3. Producción y elegibilidad
 
-Por tanto, no es posible aumentar el ranking de una wallet reuniendo tokens ganados por otras personas mediante transferencias.
+- Cada parcela produce el token de la temporada mientras esta se encuentra activa.
+- La producción normal se reclama por horas completas; los segundos parciales se conservan. En el cierre se liquida proporcionalmente hasta `endTime`.
+- La producción liquidada se acredita al propietario de cada parcela y se acumula por wallet.
+- Todos los tokens cuentan para la fuerza de ataque o defensa cuando se asignan a la reserva correspondiente, independientemente de su origen.
+- La elegibilidad para ranking y premios es independiente del saldo transferible. La producción ganada jugando acredita elegibilidad; las compras y transferencias ordinarias no la crean ni la transfieren.
+- Un robo válido puede mover al atacante la elegibilidad asociada a la cantidad robada, según la contabilidad del contrato.
 
 ## 4. Ataques y defensa
 
-- Cada jugador dispone de cinco intentos de ataque cada seis horas.
-- Los ataques fallidos consumen un intento; los intentos no utilizados no se acumulan.
-- No se puede atacar una parcela propia ni una parcela sin producción pendiente.
-- Todos los tokens del saldo total cuentan para fuerza de ataque y defensa, independientemente de su procedencia. Los tokens comprados o recibidos por transferencias ordinarias no generan elegibilidad para ranking ni premios.
-- La escala base es 1 token asignado = 1 punto porcentual (1%). La fuerza se distribuye entre los avatares del atacante y la defensa entre las parcelas del defensor: 100 tokens equivalen a 100% solo con 1 avatar atacante o 1 parcela defensora.
-- Se puede atacar con un avatar sin poseer parcelas.
-- La defensa depende del saldo total de tokens del defensor, incluidos todos los tokens sin importar su procedencia. La escala base es 1 token = 1% de fuerza, distribuida entre las parcelas del defensor.
-- La producción objetivo queda bloqueada mientras se espera la resolución. Los tokens bloqueados no se pueden transferir.
-- Solo un resultado exitoso puede trasladar elegibilidad mediante robo. En un fallo o expiración, los tokens bloqueados se liberan sin robo.
+- Las rondas son fijas y comienzan a las **22:00, 04:00, 10:00 y 16:00**, hora de Argentina (UTC−3).
+- Cada avatar proporciona un intento de ataque por ronda. Los intentos fallidos consumen el intento y no se acumulan.
+- Un mismo atacante puede atacar cada parcela objetivo una sola vez dentro de la misma ronda. Al comenzar la siguiente ronda puede volver a atacarla.
+- Se puede combatir con un avatar aunque no se posean parcelas.
+- **Reserva de ataque:** el jugador asigna CLY expresamente. La reserva queda bloqueada durante seis horas desde su asignación y se divide por igual entre todos sus avatares. La expiración de esa reserva es independiente del límite fijo de las rondas.
+- **Reserva de defensa:** el jugador asigna una reserva general bloqueada mientras esté activa. Se divide por igual entre todas sus parcelas; después, la cuota de cada parcela se convierte en porcentaje según los tokens requeridos por su nivel y se aplica el tope de protección correspondiente.
+- Los tokens asignados a ataque o defensa no se pueden gastar ni transferir mientras estén bloqueados. Un mismo token no puede respaldar ambas reservas.
+- El contrato calcula la fuerza usando únicamente las reservas asignadas, no el saldo libre de la wallet.
+- No se puede atacar una parcela propia ni una parcela sin producción disponible.
 
-La escala de fuerza aprobada es 1 token = 1% y se distribuye entre los avatares del atacante y las parcelas del defensor. El botín se calcula mediante la comparación directa de fuerzas y la fórmula aprobada: si la fuerza atacante no supera la defensa, no hay botín; si la supera, se aplica la fórmula de la especificación. No se utiliza probabilidad aleatoria para resolver el robo. Antes de habilitar el combate deben estar implementados y probados los denominadores, la precisión, el redondeo y la contabilidad exacta del movimiento del botín.
+## 5. Cálculo del botín
 
-## 5. Venta y premios
+El botín se calcula sobre la producción acumulada que queda disponible en la parcela en el momento del ataque:
 
-Cada compra de parcela se distribuye así:
+`R = P × 0.50 × ((F_A − F_D) / F_A)`
 
-| Destino | Porcentaje |
-|---|---:|
-| Pozo de premios de la temporada asignada | 70% |
-| Desarrollo y operación | 20% |
-| Participación del creador | 10% |
-
-El ranking final se calcula con los saldos elegibles conservados al cierre de la temporada. La tabla porcentual por posición, los desempates y el tratamiento de premios no reclamados se publicarán y fijarán on-chain antes de la temporada correspondiente.
-
-## 6. Transparencia de reglas
-
-Los contratos inteligentes son la fuente de verdad para titularidad, saldos, elegibilidad, producción, ataques, ranking y premios. Las reglas y parámetros aplicables a una temporada deben estar configurados antes de su inicio y no podrán modificarse durante ella.
-
-
-## 7. Cálculo del botín en los ataques
-
-El botín se calcula sobre la producción acumulada que todavía está disponible en la parcela en el momento del ataque, no sobre la producción original.
-
-`Botín = Producción disponible × 50% × ((Fuerza de ataque − Fuerza defensiva) / Fuerza de ataque)`
-
-- Solo hay botín si la fuerza de ataque es estrictamente superior a la fuerza defensiva.
-- Si el ataque iguala o no supera la defensa, el botín es cero.
+- Solo existe botín si la fuerza atacante es estrictamente superior a la defensiva.
+- Si la fuerza atacante iguala o no supera la defensa, el botín es cero.
 - El máximo posible es el 50% de la producción disponible.
-- Cuanto más ajustada sea la victoria, menor será el botín. Una ventaja mínima puede dar un botín muy pequeño.
-- Las fuerzas se comparan con precisión decimal, sin redondearlas previamente.
-- Cada atacante puede atacar el mismo objetivo una sola vez por período. No existe un tope acumulado global de robos por parcela.
-- El importe se descuenta al defensor y se acredita exactamente al atacante; no se crean tokens adicionales.
+- La resolución es determinista y on-chain; no utiliza probabilidad aleatoria.
+- La producción robada se descuenta del defensor y se acredita al atacante sin crear tokens adicionales.
+
+## 6. Eventos y premios
+
+- Un evento X2 duplica únicamente la producción generada durante los segundos en que está activo. No duplica saldos previos, fuerza, botines, compras, mejoras ni premios.
+- El calendario de eventos se configura antes del inicio de la temporada y queda congelado al comenzar. No se pueden añadir, modificar, deshabilitar ni reactivar eventos una vez iniciada la temporada.
+- Cada compra de parcela distribuye el pago: 70% al pozo de premios, 20% a desarrollo y operación, y 10% al creador.
+- El ranking tiene 30 posiciones y utiliza la tabla de porcentajes aprobada on-chain. Los empates comparten los premios de las posiciones ocupadas; los porcentajes de puestos vacantes se redistribuyen entre los participantes efectivos conforme a la regla del contrato.
+- Los contratos son la fuente de verdad para titularidad, producción, reservas, ataques, elegibilidad, ranking y premios.
+

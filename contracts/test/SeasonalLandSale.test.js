@@ -46,6 +46,16 @@ describe("Seasonal land sale", function () {
     return { owner, buyer, development, creator, outsider, wld, manager, ranking, vault, land, sale, price };
   }
 
+  it("blocks stale sale-owner controls after manager ownership changes", async function () {
+    const { owner, outsider, manager, sale } = await deployFixture();
+    await manager.transferOwnership(outsider.address);
+    await expect(sale.connect(owner).pauseSale())
+      .to.be.revertedWithCustomError(sale, "AdminOwnerMismatch");
+    await sale.transferOwnership(outsider.address);
+    await sale.connect(outsider).pauseSale();
+    expect(await sale.paused()).to.equal(true);
+  });
+
   it("splits every purchase 70/20/10, records the season pool and mints the selected parcel", async function () {
     const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
 
@@ -97,20 +107,32 @@ describe("Seasonal land sale", function () {
       .to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
   });
 
-  it("allows the player to choose any free parcel ID", async function () {
+  it("allows purchases only from the 1–16,500 sale range", async function () {
     const { owner, buyer, outsider, land, sale } = await deployFixture();
     await sale.connect(owner).startSale();
-    await sale.connect(buyer).buyLand(9000);
-    expect(await land.ownerOf(9000)).to.equal(buyer.address);
+    await sale.connect(buyer).buyLand(16500);
+    expect(await land.ownerOf(16500)).to.equal(buyer.address);
     expect(await land.totalMinted()).to.equal(1);
-    await expect(sale.connect(outsider).buyLand(9000)).to.be.revertedWithCustomError(sale, "ParcelAlreadySold");
-    await expect(sale.connect(outsider).buyLand(18001)).to.be.revertedWithCustomError(sale, "InvalidLandId");
+    await expect(sale.connect(outsider).buyLand(16500)).to.be.revertedWithCustomError(sale, "ParcelAlreadySold");
+    await expect(sale.connect(outsider).buyLand(16501)).to.be.revertedWithCustomError(sale, "InvalidLandId");
+    await expect(sale.connect(outsider).buyLand(18000)).to.be.revertedWithCustomError(sale, "InvalidLandId");
   });
 
-  it("does not permit minting outside the configured sale", async function () {
-    const { outsider, land } = await deployFixture();
+  it("restricts NFT sale minting to IDs 1–16,500 even if the sale is misconfigured", async function () {
+    const [owner, buyer, outsider] = await ethers.getSigners();
+    const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await LandNFT.deploy(owner.address);
+    await land.setSale(owner.address);
+
     await expect(land.connect(outsider).mintTo(outsider.address, 1))
       .to.be.revertedWithCustomError(land, "OnlySale");
+    await expect(land.mintTo(buyer.address, 16501))
+      .to.be.revertedWithCustomError(land, "InvalidLandId");
+    await expect(land.mintTo(buyer.address, 18000))
+      .to.be.revertedWithCustomError(land, "InvalidLandId");
+
+    await land.mintTo(buyer.address, 16500);
+    expect(await land.ownerOf(16500)).to.equal(buyer.address);
   });
 
   it("locks the sale destination and cannot reconfigure the NFT sale", async function () {
