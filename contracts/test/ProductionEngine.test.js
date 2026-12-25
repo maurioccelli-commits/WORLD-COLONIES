@@ -80,6 +80,27 @@ describe("ProductionEngine", function () {
       .to.be.revertedWithCustomError(engine, "InvalidRate");
   });
 
+  it("finalizes a full 100-land batch with 32 maximum-size X2 windows and a large tie group", async function () {
+    const window = start => ({ start: start + 3600, end: start + 7200, multiplierBps: 100_000 });
+    const { playerA, minter, engine, ranking, token, eventEngine, start } = await fixture(undefined, window);
+    for (let i = 1; i < 32; i++) {
+      const eventStart = start + 3600 + i * 7200;
+      await eventEngine.scheduleProductionMultiplier(1, eventStart, eventStart + 3600, 100_000);
+    }
+    const recipients = Array.from({ length: 97 }, () => ethers.Wallet.createRandom().address);
+    const landIds = Array.from({ length: 97 }, (_, i) => i + 4);
+    await minter.mintMany(recipients, landIds);
+    await moveTo(start + 15 * 24 * 3600 + 1);
+
+    const tx = await engine.finalizeSeason(100);
+    const receipt = await tx.wait();
+    expect(await engine.productionFinalized()).to.equal(true);
+    expect(await ranking.finalized()).to.equal(true);
+    expect(await token.balanceOf(playerA.address)).to.be.gt(0n);
+    expect(await token.balanceOf(recipients[0])).to.be.gt(0n);
+    expect(receipt.gasUsed).to.be.gt(0n);
+  });
+
   it("accrues complete hours and preserves fractional remainder", async function () {
     const { playerA, engine, token, start } = await fixture();
     await moveTo(start + 2 * 3600 + 1800);
