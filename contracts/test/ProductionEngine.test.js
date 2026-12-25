@@ -80,16 +80,16 @@ describe("ProductionEngine", function () {
 
   it("splits an event across separate claims without losing fractional weighted accrual", async function () {
     const { playerA, engine, token, start } = await fixture(undefined, (base) => ({
-      start: base + 1800,
-      end: base + 5400
+      start: base + 1200,
+      end: base + 4800
     }));
     await moveTo(start + 3600);
-    expect((await engine.pendingProduction(1))[1]).to.equal(15n);
+    expect((await engine.pendingProduction(1))[1]).to.equal(13n);
     await engine.connect(playerA).claimProduction([1]);
-    expect(await token.balanceOf(playerA.address)).to.equal(15n);
+    expect(await token.balanceOf(playerA.address)).to.equal(13n);
 
     await moveTo(start + 7200);
-    expect((await engine.pendingProduction(1))[1]).to.equal(15n);
+    expect((await engine.pendingProduction(1))[1]).to.equal(17n);
     await engine.connect(playerA).claimProduction([1]);
     expect(await token.balanceOf(playerA.address)).to.equal(30n);
   });
