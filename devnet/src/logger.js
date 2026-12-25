@@ -4,8 +4,8 @@ function redact(value, key = "") {
   }
   if (typeof value === "string") {
     return value
-      .replace(/Private Key:\\s*0x[a-fA-F0-9]{64}/g, "Private Key: [REDACTED TEST KEY]")
-      .replace(/(mnemonic|seed phrase)\\s*[:=]\\s*[^,;\\n]+/gi, "$1: [REDACTED TEST SECRET]");
+      .replace(/Private Key:\s*0x[a-fA-F0-9]{64}/g, "Private Key: [REDACTED TEST KEY]")
+      .replace(/(mnemonic|seed phrase)\s*[:=]\s*[^,;\n]+/gi, "$1: [REDACTED TEST SECRET]");
   }
   if (Array.isArray(value)) return value.map(item => redact(item));
   if (value && typeof value === "object") {
