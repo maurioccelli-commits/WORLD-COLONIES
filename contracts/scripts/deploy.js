@@ -31,8 +31,9 @@ async function main() {
       "Do not deploy or accept real WLD."
     );
   }
-  if (chainId !== 4801) {
-    throw new Error(`Unsupported chain ID ${chainId}. This script only deploys to World Chain Sepolia (4801).`);
+  const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
+  if (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId) {
+    throw new Error(`Unsupported chain ID ${chainId}. Expected Sepolia chain ID ${expectedSepoliaChainId}.`);
   }
 
   // Current administration uses one wallet. A future Safe can be supplied
