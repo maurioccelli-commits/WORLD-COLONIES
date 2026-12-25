@@ -78,3 +78,27 @@ test("combat health probe degrades when its required production module is not op
  assert.match(admin,/!productionOperational\|\|Number\(productionState\)!==0/);
  assert.match(admin,/Producción no operativa/);
 });
+
+
+test("ranking health probe reports production and ranking dependencies instead of a false healthy state",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/tokenRead\.productionFinalized\(\)/);
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,2\)/);
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,5\)/);
+ assert.match(admin,/productionBlocked/);
+});
+test("prize finalization health checks production, ranking, prize-processing and emergency dependencies",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,5\)/);
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,6\)/);
+ assert.match(admin,/tokenRead\.productionFinalized\(\)/);
+ assert.match(admin,/emergencyPaused/);
+});
+test("reward claim health degrades when the claims module or global state blocks claims",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,7\)/);
+ assert.match(admin,/claimsBlocked/);
+});
