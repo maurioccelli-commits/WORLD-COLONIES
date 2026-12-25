@@ -278,18 +278,21 @@ async function runHealthProbe(key){
    "function getModuleState(uint256,uint8) view returns(uint8)",
    "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"
   ]);
-  const [rate,id,engineManager,engineToken,engineLand,operational,emergencyPaused,moduleState,seasonData]=await timeout(Promise.all([
+  const [rate,id,engineManager,engineToken,engineLand,operational,emergencyPaused,moduleState,seasonData,productionFinalized,latestBlock]=await timeout(Promise.all([
    production.tokensPerLandPerHour(),production.seasonId(),production.seasonManager(),production.seasonToken(),production.landNFT(),
-   managerCheck.isModuleOperational(seasonId,2),managerCheck.emergencyPaused(),managerCheck.getModuleState(seasonId,2),managerCheck.seasons(seasonId)
+   managerCheck.isModuleOperational(seasonId,2),managerCheck.emergencyPaused(),managerCheck.getModuleState(seasonId,2),managerCheck.seasons(seasonId),
+   production.productionFinalized(),(readProvider||provider).getBlock("latest")
   ]));
   if(BigInt(rate)===0n)throw Error("La tasa de producción configurada es cero.");
   if(BigInt(id)!==BigInt(seasonId))throw Error("ProductionEngine pertenece a otra temporada.");
   if(engineManager.toLowerCase()!==addr("seasonManager").toLowerCase())throw Error("ProductionEngine apunta a otro SeasonManager.");
   if(engineToken.toLowerCase()!==seasonData.token.toLowerCase())throw Error("ProductionEngine no está vinculado al token de la temporada.");
   if(engineLand.toLowerCase()!==addr("landNFT").toLowerCase())throw Error("ProductionEngine apunta a otro contrato de parcelas.");
-  const paused=emergencyPaused||!operational||Number(moduleState)!==0;
+  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
+  const pendingClosure=ended&&!productionFinalized;
+  const paused=!productionFinalized&&(emergencyPaused||!operational||Number(moduleState)!==0||pendingClosure);
   const stateLabels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
-  return {ok:true,degraded:paused,detail:"ProductionEngine y dependencias verificadas. Temporada "+id+"; tasa por parcela/hora: "+fmt(rate,tokenDecimals)+" "+tokenSymbol+"; módulo "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
+  return {ok:true,degraded:paused,detail:"ProductionEngine y dependencias verificadas. Temporada "+id+"; tasa por parcela/hora: "+fmt(rate,tokenDecimals)+" "+tokenSymbol+"; liquidación final: "+(productionFinalized?"completa":"pendiente")+(ended?" · temporada cerrada":"")+"; módulo "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
  }
  if(key==="attacks"){
   if(!combat||!manager||!production||!avatarNFT)return {configured:false,detail:"CombatEngine, ProductionEngine, AvatarNFT o SeasonManager no están configurados."};
