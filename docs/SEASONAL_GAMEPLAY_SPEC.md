@@ -477,3 +477,11 @@ Un contrato no puede iniciar una transacción por sí mismo al llegar `endTime`:
 - `SeasonalLandSale` aplica el límite superior 16.500 en cadena y rechaza cualquier compra de un ID reservado, aunque todavía no esté acuñado.
 - `SeasonalLandNFT.adminMintTo`, usado por el controlador administrativo de concesiones, solo admite IDs de la reserva 16.501–18.000. Las parcelas reservadas no se pueden consumir accidentalmente mediante la venta, ni los IDs de venta mediante concesiones administrativas.
 - La unicidad de IDs y el máximo global de 18.000 siguen aplicándose a ambos mecanismos. No se altera la cantidad total ni se crean parcelas adicionales.
+
+
+## Cierre administrativo de temporada y redistribución de premios — 24-12-2026
+
+- Al alcanzar el timestamp inmutable `endTime`, `AdminAssetController.grantLand` y `grantAvatars` rechazan nuevas concesiones para esa temporada. La validación se ejecuta on-chain y no depende de que el cierre global de producción/ranking ya haya terminado.
+- `grantAvatars` recibe explícitamente `seasonId`. El controlador comprueba que la temporada exista y que no haya alcanzado su cierre. Una temporada futura puede recibir concesiones aunque una anterior ya haya terminado.
+- La tabla fija de premios conserva los porcentajes aprobados para los puestos 1.º–30.º. Si hay menos de 30 participantes efectivos, los porcentajes de los puestos vacantes se acumulan y se reparten en partes iguales entre todos los participantes efectivos, además de sus premios por posición. Ejemplo: con 20 participantes, el 5% de los puestos 21.º–30.º se divide en 20 bonificaciones iguales de 0,25% del pozo.
+- Los empates mantienen la regla existente: los participantes empatados comparten por igual los porcentajes de las posiciones que ocupan; cada participante recibe además la misma bonificación por posiciones vacantes. Con 30 o más participantes no se redistribuye ningún porcentaje por vacantes. Las fracciones inferiores a la unidad mínima de WLD permanecen en el vault.
