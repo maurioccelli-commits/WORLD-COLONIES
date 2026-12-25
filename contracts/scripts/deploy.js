@@ -42,6 +42,26 @@ async function main() {
     throw new Error("ADMIN_OWNER_ADDRESS debe ser una dirección EVM válida y no nula.");
   }
 
+  const adminOwnerCode = await ethers.provider.getCode(adminOwnerAddress);
+  if (adminOwnerCode !== "0x") {
+    const safe = new ethers.Contract(adminOwnerAddress, [
+      "function getOwners() view returns(address[])",
+      "function getThreshold() view returns(uint256)",
+      "function getModulesPaginated(address,uint256) view returns(address[],address)"
+    ], ethers.provider);
+    let owners, threshold, modules;
+    try {
+      [owners, threshold] = await Promise.all([safe.getOwners(), safe.getThreshold()]);
+      [modules] = await safe.getModulesPaginated("0x0000000000000000000000000000000000000001", 10);
+    } catch {
+      throw new Error("ADMIN_OWNER_ADDRESS tiene código, pero no responde como una Safe compatible.");
+    }
+    if (owners.length !== 3 || new Set(owners.map(owner => owner.toLowerCase())).size !== 3 ||
+        BigInt(threshold) !== 2n || modules.length !== 0) {
+      throw new Error("La Safe administradora debe tener tres propietarios distintos, umbral 2 y ningún módulo habilitado.");
+    }
+  }
+
   const schedule = parsePrizeSchedule();
   const maxWinners = Number(process.env.MAX_WINNERS || 30);
   if (!Number.isInteger(maxWinners) || maxWinners !== 30 || schedule.length !== 30) {
