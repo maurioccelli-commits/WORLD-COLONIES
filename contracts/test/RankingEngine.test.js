@@ -49,6 +49,14 @@ describe("RankingEngine", function () {
     }
   }
 
+  async function markProductionFinalized(production, token) {
+    const productionAddress = await production.getAddress();
+    await ethers.provider.send("hardhat_impersonateAccount", [productionAddress]);
+    await ethers.provider.send("hardhat_setBalance", [productionAddress, ethers.toBeHex(ethers.parseEther("1"))]);
+    await token.connect(await ethers.getSigner(productionAddress)).markProductionFinalized();
+    await ethers.provider.send("hardhat_stopImpersonatingAccount", [productionAddress]);
+  }
+
   it("excludes balances until a parcel is purchased, then synchronizes the existing balance", async function () {
     const { playerA, token, ranking, land, minter, production, start } = await fixture(3, false);
     const productionAddress = await production.getAddress();
@@ -198,7 +206,7 @@ describe("RankingEngine", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
-    await closeSeason(production);
+    await markProductionFinalized(production, token);
     await ranking.finalize();
     expect(await ranking.finalized()).to.equal(false);
     expect(await ranking.winnerCount()).to.equal(100);
@@ -282,7 +290,7 @@ describe("RankingEngine", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
-    await closeSeason(production);
+    await markProductionFinalized(production, token);
     await ranking.finalize();
     const winners = [];
     for (let i = 0; i < Number(await ranking.winnerCount()); i++) {
