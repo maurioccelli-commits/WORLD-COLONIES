@@ -63,7 +63,14 @@ jobs:
           ADMIN_OWNER_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
           DEVELOPMENT_TREASURY_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
           CREATOR_TREASURY_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+          DEPLOYMENT_REPORT_PATH: "ethereum-sepolia-fork-simulation.json"
         run: npm run simulate:ethereum-sepolia-fork
+      - name: Upload Ethereum Sepolia fork simulation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ethereum-sepolia-fork-simulation
+          path: contracts/ethereum-sepolia-fork-simulation.json
+          if-no-files-found: error
       - name: Install isolated Devnet dependencies
         run: npm ci --prefix ../devnet --no-audit --no-fund
       - name: Audit isolated Devnet dependencies
