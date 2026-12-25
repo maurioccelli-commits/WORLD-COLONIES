@@ -291,32 +291,61 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         uint256 paidPositionsEnd = state.groupEnd < MAX_POSITIONS
             ? state.groupEnd
             : MAX_POSITIONS;
+        _prepareGroupAllocation(seasonId, state, count, paidPositionsEnd);
+        state.payoutCursor = state.nextGroupStart;
+        state.groupReady = true;
+    }
+
+    function _prepareGroupAllocation(
+        uint256 seasonId,
+        AllocationState storage state,
+        uint256 winnerCount,
+        uint256 paidPositionsEnd
+    ) internal view {
+        uint256 groupBudget = _groupPrizeBudget(
+            seasonId,
+            state.nextGroupStart,
+            paidPositionsEnd
+        );
+        uint256 vacantBudget = _vacantPrizeBudget(seasonId, winnerCount);
+
+        state.perWinner = groupBudget / state.groupCount + vacantBudget / winnerCount;
+        state.groupRemainder = groupBudget % state.groupCount;
+        state.vacantRemainder = vacantBudget % winnerCount;
+    }
+
+    function _groupPrizeBudget(uint256 seasonId, uint256 groupStart, uint256 groupEnd)
+        internal
+        view
+        returns (uint256)
+    {
         uint256 sharesBefore;
-        for (uint256 position; position < state.nextGroupStart && position < MAX_POSITIONS; ++position) {
+        for (uint256 position; position < groupStart && position < MAX_POSITIONS; ++position) {
             sharesBefore += _prizeSchedule[seasonId][position];
         }
-        uint256 pooledShareBps;
-        for (uint256 position = state.nextGroupStart; position < paidPositionsEnd; ++position) {
-            pooledShareBps += _prizeSchedule[seasonId][position];
+        uint256 sharesAfter = sharesBefore;
+        for (uint256 position = groupStart; position < groupEnd; ++position) {
+            sharesAfter += _prizeSchedule[seasonId][position];
         }
 
-        // Use cumulative floors so rounding between separate rank groups cannot strand pool units.
-        uint256 groupBudget = Math.mulDiv(prizePool[seasonId], sharesBefore + pooledShareBps, BPS)
+        // Cumulative floors prevent rounding between rank groups from stranding pool units.
+        return Math.mulDiv(prizePool[seasonId], sharesAfter, BPS)
             - Math.mulDiv(prizePool[seasonId], sharesBefore, BPS);
-        uint256 occupiedPositions = count < MAX_POSITIONS ? count : MAX_POSITIONS;
+    }
+
+    function _vacantPrizeBudget(uint256 seasonId, uint256 winnerCount)
+        internal
+        view
+        returns (uint256)
+    {
+        uint256 occupiedPositions = winnerCount < MAX_POSITIONS ? winnerCount : MAX_POSITIONS;
         uint256 occupiedShareBps;
         for (uint256 position; position < occupiedPositions; ++position) {
             occupiedShareBps += _prizeSchedule[seasonId][position];
         }
-        // The unoccupied-position pool (including any cumulative rounding remainder) is shared by all winners.
-        uint256 vacantBudget = prizePool[seasonId]
+        // Vacant-position shares and any final rounding remainder are shared by all actual winners.
+        return prizePool[seasonId]
             - Math.mulDiv(prizePool[seasonId], occupiedShareBps, BPS);
-
-        state.perWinner = groupBudget / state.groupCount + vacantBudget / count;
-        state.groupRemainder = groupBudget % state.groupCount;
-        state.vacantRemainder = vacantBudget % count;
-        state.payoutCursor = state.nextGroupStart;
-        state.groupReady = true;
     }
 
     function _payPreparedGroup(
