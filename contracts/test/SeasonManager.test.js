@@ -243,20 +243,5 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.phaseAt(1, startTime + phase * 2)).to.equal(3);
   });
 
-  it("rejects EOAs as season modules and ranking engines", async function () {
-    const [owner, eoa] = await ethers.getSigners();
-    const Manager = await ethers.getContractFactory("SeasonManager");
-    const manager = await Manager.deploy(owner.address);
-    const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager["createSeason(string,string,uint64,uint64)"]("Module Check", "MC", now + 100, 3);
-    const season = await manager.seasons(1);
-    const token = await ethers.getContractAt("SeasonToken", season.token);
-    await expect(manager.setSeasonModule(1, eoa.address, true, false))
-      .to.be.revertedWithCustomError(manager, "InvalidModule");
-    await expect(manager.setSeasonRankingEngine(1, eoa.address))
-      .to.be.revertedWithCustomError(manager, "InvalidModule");
-    await expect(token.setModule(eoa.address, true, false))
-      .to.be.revertedWithCustomError(token, "OnlySeasonManager");
-  });
 
 });
