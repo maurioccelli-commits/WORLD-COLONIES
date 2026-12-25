@@ -69,8 +69,19 @@ if (/data-tab="reserves"|Ataque y defensa/.test(hudMarkup)) {
 if (!elementIds.includes("section-parcels") || !elementIds.includes("section-avatars")) {
   throw new Error("The Mis parcelas and Mis avatares HUD destinations need real section anchors.");
 }
-if (!sources.some(source => source.includes('const page=tab==="lands"||tab==="avatars"?"colony":tab;'))) {
-  throw new Error("The HUD parcel/avatar destinations are not routed to their colony sections.");
+for (const pageId of ["page-lands", "page-avatars"]) {
+  if (!html.includes(`id="${pageId}" class="page"`)) {
+    throw new Error("The Mis parcelas and Mis avatares destinations must be independent pages.");
+  }
+}
+for (const sectionId of ["section-parcels", "section-avatars"]) {
+  const sectionPattern = new RegExp("<section\\b[^>]*\\bid=[\"']" + sectionId + "[\"']");
+  if (!sectionPattern.test(html)) {
+    throw new Error("The independent parcel and avatar pages must preserve their original content sections.");
+  }
+}
+if (!sources.some(source => source.includes(" const page=tab;"))) {
+  throw new Error("HUD destinations must route directly to their independent pages.");
 }
 
 require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
