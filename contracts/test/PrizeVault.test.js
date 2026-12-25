@@ -59,7 +59,7 @@ describe("PrizeVault", function () {
   }
 
   it("fails closed when manager ownership changes before vault ownership", async function () {
-    const { owner, outsider, manager, vault, sale } = await fixture(false, false);
+    const { owner, outsider, manager, vault, sale } = await fixture(2, false);
     await manager.transferOwnership(outsider.address);
     await expect(vault.connect(owner).setSaleAuthorization(sale.address, false))
       .to.be.revertedWithCustomError(vault, "AdminOwnerMismatch");
