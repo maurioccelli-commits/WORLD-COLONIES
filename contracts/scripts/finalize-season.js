@@ -17,6 +17,8 @@ const PRODUCTION_ABI = [
   "function landNFT() view returns(address)",
   "function productionFinalized() view returns(bool)",
   "function finalizationCursor() view returns(uint256)",
+  "function finalizationMaxIndex() view returns(uint256)",
+  "function finalizationSnapshotTaken() view returns(bool)",
   "function finalizeSeason(uint256 maxLandIds)"
 ];
 const RANKING_ABI = [
@@ -140,7 +142,7 @@ async function main() {
     const receipt = await tx.wait();
     console.log("Lote de producción confirmado", {
       transactionHash: receipt.hash,
-      nextLandId: (await production.finalizationCursor()).toString()
+      nextArrayIndex: (await production.finalizationCursor()).toString(),\n      snapshotTaken: await production.finalizationSnapshotTaken(),\n      snapshotMaxIndex: (await production.finalizationMaxIndex()).toString()
     });
   }
 
