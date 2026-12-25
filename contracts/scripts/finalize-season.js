@@ -7,20 +7,31 @@ const MANAGER_ABI = [
 ];
 const TOKEN_ABI = [
   "function rankingEngine() view returns(address)",
+  "function productionEngine() view returns(address)",
   "function productionFinalized() view returns(bool)"
 ];
 const PRODUCTION_ABI = [
+  "function seasonId() view returns(uint256)",
+  "function seasonManager() view returns(address)",
+  "function landNFT() view returns(address)",
   "function productionFinalized() view returns(bool)",
   "function finalizationCursor() view returns(uint256)",
   "function finalizeSeason(uint256 maxLandIds)"
 ];
 const RANKING_ABI = [
+  "function seasonId() view returns(uint256)",
+  "function seasonManager() view returns(address)",
+  "function seasonEnd() view returns(uint64)",
   "function finalized() view returns(bool)",
   "function finalizationStarted() view returns(bool)",
   "function winnerCount() view returns(uint256)",
   "function continueFinalization(uint256 maxEntries)"
 ];
 const PRIZE_VAULT_ABI = [
+  "function seasonManager() view returns(address)",
+  "function rankingEngineOf(uint256 seasonId) view returns(address)",
+  "function scheduleConfigured(uint256 seasonId) view returns(bool)",
+  "function prizeScheduleLength(uint256 seasonId) view returns(uint256)",
   "function seasonFinalized(uint256 seasonId) view returns(bool)",
   "function finalizeSeason(uint256 seasonId)"
 ];
@@ -60,10 +71,40 @@ async function main() {
 
   const token = new ethers.Contract(season.token, TOKEN_ABI, ethers.provider);
   const rankingAddress = await token.rankingEngine();
+  const tokenProductionEngine = await token.productionEngine();
   if (rankingAddress === ethers.ZeroAddress) throw new Error("La temporada no tiene RankingEngine configurado.");
+  if (tokenProductionEngine.toLowerCase() !== productionAddress.toLowerCase()) {
+    throw new Error("PRODUCTION_ENGINE_ADDRESS no coincide con el motor autorizado por SeasonToken.");
+  }
 
   const production = new ethers.Contract(productionAddress, PRODUCTION_ABI, operator);
   const ranking = new ethers.Contract(rankingAddress, RANKING_ABI, operator);
+  const [productionSeason, productionManager, rankingSeason, rankingManager, rankingEnd] = await Promise.all([
+    production.seasonId(), production.seasonManager(), ranking.seasonId(), ranking.seasonManager(), ranking.seasonEnd()
+  ]);
+  if (
+    BigInt(productionSeason) !== seasonId ||
+    productionManager.toLowerCase() !== managerAddress.toLowerCase() ||
+    BigInt(rankingSeason) !== seasonId ||
+    rankingManager.toLowerCase() !== managerAddress.toLowerCase() ||
+    BigInt(rankingEnd) !== BigInt(season.endTime)
+  ) throw new Error("Los módulos de producción/ranking no pertenecen a la temporada y SeasonManager indicados.");
+
+  const prizeVaultAddress = process.env.PRIZE_VAULT_ADDRESS;
+  if (!prizeVaultAddress || !ethers.isAddress(prizeVaultAddress) || (await ethers.provider.getCode(prizeVaultAddress)) === "0x") {
+    throw new Error("PRIZE_VAULT_ADDRESS debe ser un contrato desplegado: el cierre incluye obligatoriamente la asignación de premios.");
+  }
+  const prizeVault = new ethers.Contract(prizeVaultAddress, PRIZE_VAULT_ABI, operator);
+  const [vaultManager, vaultRanking, scheduleConfigured, scheduleLength] = await Promise.all([
+    prizeVault.seasonManager(), prizeVault.rankingEngineOf(seasonId),
+    prizeVault.scheduleConfigured(seasonId), prizeVault.prizeScheduleLength(seasonId)
+  ]);
+  if (
+    vaultManager.toLowerCase() !== managerAddress.toLowerCase() ||
+    vaultRanking.toLowerCase() !== rankingAddress.toLowerCase() ||
+    !scheduleConfigured || BigInt(scheduleLength) !== 30n
+  ) throw new Error("PrizeVault no está vinculado al manager/ranking de esta temporada o no tiene la tabla aprobada de 30 puestos.");
+
   const tokenProduction = await token.productionFinalized();
   if (tokenProduction !== await production.productionFinalized()) {
     throw new Error("El estado de cierre de ProductionEngine y SeasonToken no coincide. Se detiene para revisión.");
@@ -100,18 +141,11 @@ async function main() {
     });
   }
 
-  let prizeVaultFinalized = null;
-  const prizeVaultAddress = process.env.PRIZE_VAULT_ADDRESS;
-  if (prizeVaultAddress) {
-    if (!ethers.isAddress(prizeVaultAddress) || (await ethers.provider.getCode(prizeVaultAddress)) === "0x") {
-      throw new Error("PRIZE_VAULT_ADDRESS debe ser una dirección desplegada válida.");
-    }
-    const prizeVault = new ethers.Contract(prizeVaultAddress, PRIZE_VAULT_ABI, operator);
-    while (!(await prizeVault.seasonFinalized(seasonId))) {
-      const tx = await prizeVault.finalizeSeason(seasonId);
-      const receipt = await tx.wait();
-      console.log("Lote de asignación de premios confirmado", { transactionHash: receipt.hash });
-    }
+  let prizeVaultFinalized = await prizeVault.seasonFinalized(seasonId);
+  while (!prizeVaultFinalized) {
+    const tx = await prizeVault.finalizeSeason(seasonId);
+    const receipt = await tx.wait();
+    console.log("Lote de asignación de premios confirmado", { transactionHash: receipt.hash });
     prizeVaultFinalized = await prizeVault.seasonFinalized(seasonId);
   }
 
