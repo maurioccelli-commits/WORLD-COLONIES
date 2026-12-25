@@ -340,7 +340,7 @@ body{padding-bottom:104px}
         </select>
       </div>
       <div id="seasonCustomDurationWrap" hidden><label class="small" for="seasonCustomDuration">Días enteros</label>
-        <input id="seasonCustomDuration" class="field" type="number" min="1" step="1" value="45" inputmode="numeric" oninput="previewSeasonCreation()">
+        <input id="seasonCustomDuration" class="field" type="number" min="1" step="1" value="45" inputmode="numeric" oninput="previewSeasonCreation().catch(()=>{})">
       </div>
     </div>
     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
