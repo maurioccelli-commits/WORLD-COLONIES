@@ -18,7 +18,8 @@ function createConfigRouter(runtime, config) {
       seasonContracts: {
         [addresses.seasonId]: {
           productionEngine: addresses.productionEngine, combatEngine: addresses.combatEngine,
-          landProgression: addresses.landProgression, rankingEngine: addresses.rankingEngine
+          landProgression: addresses.landProgression, rankingEngine: addresses.rankingEngine,
+          seasonEventEngine: addresses.seasonEventEngine
         }
       }
     };
