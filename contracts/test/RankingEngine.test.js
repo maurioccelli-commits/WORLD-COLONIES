@@ -35,7 +35,7 @@ describe("RankingEngine", function () {
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
     await manager.setSeasonModule(1, await production.getAddress(), true, false);
 
-    return { owner, playerA, playerB, playerC, outsider, manager, token, ranking, production, land, start };
+    return { owner, playerA, playerB, playerC, outsider, manager, token, ranking, production, land, minter, start };
   }
 
   async function moveTo(timestamp) {
@@ -179,7 +179,7 @@ describe("RankingEngine", function () {
   });
 
   it("finalizes an arbitrarily large cutoff tie in bounded batches", async function () {
-    const { token, ranking, manager, production } = await fixture(2, false);
+    const { token, ranking, manager, production, minter } = await fixture(2, false);
     const tokenAddress = await token.getAddress();
     await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
     await ethers.provider.send("hardhat_setBalance", [tokenAddress, ethers.toBeHex(ethers.parseEther("1"))]);
@@ -190,6 +190,7 @@ describe("RankingEngine", function () {
       const digest = ethers.keccak256(ethers.toUtf8Bytes("large-cutoff-tie-" + i));
       const account = ethers.getAddress("0x" + digest.slice(-40));
       players.push(account);
+      await minter.mint(account, i + 1);
       await ranking.connect(tokenSigner).updateScore(account, 50);
     }
 
@@ -227,7 +228,7 @@ describe("RankingEngine", function () {
   });
 
   it("preserves indexed max-heap invariants through many inserts, increases, decreases and removals", async function () {
-    const { manager, token, ranking, production, start } = await fixture(3, false);
+    const { manager, token, ranking, production, minter, start } = await fixture(3, false);
     const tokenAddress = await token.getAddress();
     await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
     await ethers.provider.send("hardhat_setBalance", [tokenAddress, ethers.toBeHex(ethers.parseEther("1"))]);
@@ -239,6 +240,7 @@ describe("RankingEngine", function () {
       const digest = ethers.keccak256(ethers.toUtf8Bytes("world-colonies-ranking-player-" + i));
       const account = ethers.getAddress("0x" + digest.slice(-40));
       accounts.push(account);
+      await minter.mint(account, i + 1);
       const score = BigInt((i * 7919) % 997 + 1);
       expected.set(account, score);
       await ranking.connect(tokenSigner).updateScore(account, score);
