@@ -126,7 +126,7 @@ async function previewSeasonCreation(){
    "Cierre: "+formatSeasonTimestamp(schedule.endTime)+".",
    "Inicio calculado con 24 h de preparación y sin solapamiento con la temporada anterior."
   ].join("\n"));
-  if(button)button.disabled=!adminExecutionReady;
+  if(button){button.disabled=!adminExecutionReady;button.textContent=adminSafeMode?"Preparar lote Safe 2-de-3":"Crear temporada";}
   return seasonCreationPreview;
  }catch(error){
   seasonCreationPreview=null;setText("seasonCreatorPreview",error.shortMessage||error.message||String(error));
