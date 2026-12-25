@@ -291,4 +291,4 @@
 - Revisión de los controles modulares detectó que la interfaz ya bloqueaba la reactivación de un módulo COMPLETED, pero el contrato todavía permitía que el propietario lo reactivara mediante `setModuleState` o, en ventas, mediante `openLandSales`/`openAvatarSales`.
 - Se endureció `SeasonManager._setModuleState`: una vez que el estado on-chain llega a COMPLETED, ninguna ruta puede devolverlo a ACTIVE, PAUSED o DISABLED. El estado terminal queda impuesto por contrato, no solo por la interfaz.
 - Se añadió prueba para reactivación directa de combate y reapertura explícita de venta de parcelas; ambas deben revertir.
-- CI pendiente para validar compilación y suite completa. No se modificó ningún contrato desplegado ni se envió una transacción.
+- CI aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51852971914: compilación, pruebas de contratos, validación frontend, scripts, Safe, integración Sepolia, simulación local World Chain y ranking-stress completados correctamente. No se modificó ningún contrato desplegado ni se envió una transacción.
