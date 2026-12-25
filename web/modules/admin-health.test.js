@@ -27,6 +27,16 @@ test("administrative health dashboard covers every player-facing and operational
  }
 });
 
+test("ranking health probe checks token linkage, top-30 eligibility and pause state",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/ranking\.topEntries\(30\)/);
+ assert.match(admin,/eligibleBalanceOf\(account\)/);
+ assert.match(admin,/ranking\.seasonToken\(\)/);
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,5\)/);
+ assert.match(admin,/managerCheck\.emergencyPaused\(\)/);
+});
+
 test("overall health cannot be OK until every registered module has been checked",()=>{
  const required=["rpc","wallet","attacks","ranking"];
  assert.equal(health.summarize({rpc:{status:"OK"}},required),health.STATUS.UNCHECKED);
