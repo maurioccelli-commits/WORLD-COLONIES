@@ -126,6 +126,24 @@ describe("ProductionEngine", function () {
     expect(await engine.pendingProduction(1)).to.deep.equal([0n, 0n]);
   });
 
+  it("applies X2 only to accrued production when CombatEngine requests settlement", async function () {
+    const { playerA, outsider, manager, engine, token, start } = await fixture(undefined, (base) => ({
+      start: base + 5 * 24 * 3600 + 3600,
+      end: base + 5 * 24 * 3600 + 2 * 3600
+    }));
+    await manager.setSeasonModule(1, outsider.address, false, true);
+    await moveTo(start + 5 * 24 * 3600 - 3600);
+    await engine.connect(playerA).claimProduction([1]);
+    const balanceBefore = await token.balanceOf(playerA.address);
+
+    await moveTo(start + 5 * 24 * 3600 + 3 * 3600);
+    const preview = await engine.connect(outsider).settleForCombat.staticCall(1);
+    expect(preview[0]).to.equal(playerA.address);
+    expect(preview[1]).to.equal(50n);
+    await engine.connect(outsider).settleForCombat(1);
+    expect(await token.balanceOf(playerA.address)).to.equal(balanceBefore + 50n);
+  });
+
   it("includes only the X2 production interval in global season finalization", async function () {
     const { playerA, manager, engine, token, start } = await fixture(undefined, (base) => ({
       start: base + 10 * 3600,
