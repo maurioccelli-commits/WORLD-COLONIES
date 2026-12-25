@@ -99,11 +99,11 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         emit SaleStarted(AVATAR_PRICE);
     }
 
-    function pauseSale() external onlyOwner {
+    function pauseSale() external onlySeasonAdmin {
         _pause();
     }
 
-    function resumeSale() external onlyOwner {
+    function resumeSale() external onlySeasonAdmin {
         _unpause();
     }
 
