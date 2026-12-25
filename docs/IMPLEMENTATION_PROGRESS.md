@@ -185,7 +185,7 @@
 ### Pruebas añadidas
 - `SeasonEventEngine.test.js`: programación X2 y lectura dentro/fuera de ventana, rechazo de solapamientos, ventanas inválidas, multiplicadores fuera de rango, deshabilitación previa y control de propietario.
 - `SeasonManager.test.js`: token distinto por temporada, duración corta y larga, y rechazo de duración cero y de desbordamiento del timestamp.
-- Estas pruebas se agregaron a la suite Hardhat. La CI del nuevo commit debe completarse antes de considerar aprobados los cambios.
+- CI aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51704093237: 48 archivos Solidity compilados, 120 pruebas de contratos aprobadas, validaciones web/scripts/Safe/Devnet correctas y ranking-stress con 18.050 participantes en Hardhat local.
 - No se desplegó ningún contrato en Sepolia/Mainnet ni se ejecutaron transacciones de usuario.
 
 
