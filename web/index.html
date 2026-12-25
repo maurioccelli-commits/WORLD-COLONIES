@@ -105,7 +105,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 
 /* Persistent bottom HUD navigation */
 body{padding-bottom:104px}
-.hud{position:fixed;z-index:1200;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(760px,calc(100vw - 28px));display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:8px;background:#071522f2;border:1px solid #31556b;border-radius:18px;box-shadow:0 10px 35px #000b;backdrop-filter:blur(16px)}
+.hud{position:fixed;z-index:1200;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(900px,calc(100vw - 28px));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding:8px;background:#071522f2;border:1px solid #31556b;border-radius:18px;box-shadow:0 10px 35px #000b;backdrop-filter:blur(16px)}
 .hud .tab{display:flex;min-width:0;min-height:54px;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 3px;border:1px solid transparent;border-radius:11px;background:transparent;color:#a9bfce;font-size:10px;line-height:1.15;font-weight:750;white-space:normal}
 .hud .tab .hudIcon{font-size:18px;line-height:1.2}
 .hud .tab.active{background:#16444a;border-color:#3d9e98;color:#cafff0}
@@ -114,8 +114,8 @@ body{padding-bottom:104px}
 
 @media(max-width:440px){
  body{padding-bottom:94px}
- .hud{width:calc(100vw - 14px);bottom:max(6px,env(safe-area-inset-bottom));gap:2px;padding:6px;border-radius:15px}
- .hud .tab{min-height:50px;font-size:9px;padding:4px 1px}
+ .hud{width:calc(100vw - 14px);bottom:max(6px,env(safe-area-inset-bottom));gap:1px;padding:5px;border-radius:15px}
+ .hud .tab{min-height:50px;font-size:8px;padding:4px 0}
  .hud .tab .hudIcon{font-size:17px}
 }
 .world-view .wrap>.hud{display:grid!important}
@@ -150,6 +150,7 @@ body{padding-bottom:104px}
   <button class="tab" data-tab="combat" aria-label="Mundo"><span class="hudIcon" aria-hidden="true">🌍</span><span>Mundo</span></button>
   <button class="tab" data-tab="lands" aria-label="Mis parcelas"><span class="hudIcon" aria-hidden="true">🪐</span><span>Mis parcelas</span></button>
   <button class="tab" data-tab="avatars" aria-label="Mis avatares"><span class="hudIcon" aria-hidden="true">🛡️</span><span>Mis avatares</span></button>
+  <button class="tab" data-tab="market" aria-label="Mercado"><span class="hudIcon" aria-hidden="true">🔄</span><span>Mercado</span></button>
   <button class="tab" data-tab="ranking" aria-label="Ranking"><span class="hudIcon" aria-hidden="true">🏆</span><span>Ranking</span></button>
   <button class="tab" data-tab="rules" aria-label="Reglas"><span class="hudIcon" aria-hidden="true">📜</span><span>Reglas</span></button>
   <button class="tab hidden" id="adminTab" data-tab="admin">Administración</button>
@@ -372,6 +373,35 @@ body{padding-bottom:104px}
     <h3>Correcciones de cierre</h3>
     <div class="notice warn">La entrega manual de premios ya asignados está disponible arriba. No se permite cambiar ganadores, puntuaciones ni importes por decisión discrecional: cualquier disputa de ranking necesita evidencia y un procedimiento contractual revisado.</div>
   </section>
+</section>
+
+<section id="page-market" class="page">
+  <div class="layout">
+    <section class="panel">
+      <div class="eyebrow">Mercado de temporada</div>
+      <h3>🔄 Comprar y vender token</h3>
+      <p class="small muted" id="marketSeasonLabel">Temporada seleccionada · Token de temporada</p>
+      <div class="metrics">
+        <div class="metric"><small>Activo del juego</small><strong id="marketTokenSymbol">—</strong></div>
+        <div class="metric"><small>Par de intercambio</small><strong>WLD</strong></div>
+      </div>
+      <div class="action">
+        <button id="buySeasonTokenBtn" disabled onclick="openSeasonTokenMarket('buy')">Comprar token</button>
+        <button id="sellSeasonTokenBtn" class="secondary" disabled onclick="openSeasonTokenMarket('sell')">Vender token</button>
+      </div>
+      <div id="marketNotice" class="notice warn" style="margin-top:12px" role="status" aria-live="polite">Consultando mercado de la temporada…</div>
+    </section>
+    <section class="panel">
+      <h3>ℹ️ Cómo funciona</h3>
+      <ul class="small">
+        <li>El token de cada temporada se intercambia contra WLD real en su pool de Uniswap.</li>
+        <li>Comprar o vender se ejecuta en Uniswap y requiere confirmar la operación desde tu billetera.</li>
+        <li>WORLD COLONIES no añade una comisión propia al intercambio; se aplican las comisiones y condiciones del pool.</li>
+        <li>Los tokens comprados pueden utilizarse en el juego, pero no generan elegibilidad para el ranking.</li>
+      </ul>
+      <div class="notice" style="margin-top:12px">El precio depende de la liquidez disponible y del deslizamiento de la operación. Revisá los importes en Uniswap antes de confirmar.</div>
+    </section>
+  </div>
 </section>
 
 <section id="page-rules" class="page">
