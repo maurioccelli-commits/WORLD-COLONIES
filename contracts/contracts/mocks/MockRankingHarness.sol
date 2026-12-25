@@ -5,15 +5,21 @@ interface IRankingBatchTarget {
     function updateScore(address account, uint256 newScore) external;
 }
 
+contract MockRankingLandNFT {
+    function purchasedLandCountOf(address) external pure returns (uint256) { return 1; }
+}
+
 contract MockRankingSeasonManager {
     address public immutable token;
     uint64 public immutable startTime;
     uint64 public immutable endTime;
+    address public immutable landNFT;
 
     constructor(address token_, uint64 start_, uint64 end_) {
         token = token_;
         startTime = start_;
         endTime = end_;
+        landNFT = address(new MockRankingLandNFT());
     }
 
     function seasons(uint256)
@@ -23,6 +29,8 @@ contract MockRankingSeasonManager {
     {
         return (token, startTime, endTime);
     }
+
+    function seasonLandNFT(uint256) external view returns (address) { return landNFT; }
 
     function isModuleOperational(uint256, uint8) external pure returns (bool) {
         return true;
