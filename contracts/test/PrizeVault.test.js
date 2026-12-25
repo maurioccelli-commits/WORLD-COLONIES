@@ -59,6 +59,16 @@ describe("PrizeVault", function () {
     }
   }
 
+  async function markProductionFinalized(production, manager) {
+    const season = await manager.seasons(1);
+    const token = await ethers.getContractAt("SeasonToken", season.token);
+    const productionAddress = await production.getAddress();
+    await ethers.provider.send("hardhat_impersonateAccount", [productionAddress]);
+    await ethers.provider.send("hardhat_setBalance", [productionAddress, ethers.toBeHex(ethers.parseEther("1"))]);
+    await token.connect(await ethers.getSigner(productionAddress)).markProductionFinalized();
+    await ethers.provider.send("hardhat_stopImpersonatingAccount", [productionAddress]);
+  }
+
   it("fails closed when manager ownership changes before vault ownership", async function () {
     const { owner, outsider, manager, vault, sale } = await fixture(30, false);
     await manager.transferOwnership(outsider.address);
@@ -140,7 +150,7 @@ describe("PrizeVault", function () {
   });
 
   it("finalizes and allocates an arbitrarily large cutoff tie across bounded calls", async function () {
-    const { playerA, ranking, manager, vault, wld, production } = await fixture(30, false);
+    const { playerA, ranking, manager, vault, wld, production, minter } = await fixture(30, false);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
     const tokenAddress = await token.getAddress();
@@ -158,7 +168,7 @@ describe("PrizeVault", function () {
     }
 
     await moveTo(Number(season.endTime));
-    await closeProduction(production);
+    await markProductionFinalized(production, manager);
     await vault.finalizeSeason(1);
     expect(await ranking.finalized()).to.equal(false);
     expect(await vault.seasonFinalized(1)).to.equal(false);
@@ -190,7 +200,7 @@ describe("PrizeVault", function () {
   });
 
   it("adds the vacant 21st-30th shares equally to all 20 actual participants", async function () {
-    const { playerA, sale, ranking, manager, vault, wld, production } = await fixture(30, false);
+    const { playerA, sale, ranking, manager, vault, wld, production, minter } = await fixture(30, false);
     await wld.mint(sale.address, 99000);
     await wld.connect(sale).transfer(await vault.getAddress(), 99000);
     await vault.connect(sale).recordDeposit(1, 99000);
@@ -210,7 +220,7 @@ describe("PrizeVault", function () {
     }
 
     await moveTo(Number(season.endTime));
-    await closeProduction(production);
+    await markProductionFinalized(production, manager);
     await vault.finalizeSeason(1);
 
     const shares = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150)];
