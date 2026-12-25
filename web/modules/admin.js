@@ -3,6 +3,7 @@ const adminHealthRecords={};
 let adminHealthRunning=false;
 let adminOwnerAddress=null;
 let adminExecutionReady=false;
+let adminSafeMode=false;
 let manualPrizeCandidate=null;
 let landGrantCandidate=null;
 let avatarGrantCandidate=null;
@@ -48,6 +49,7 @@ async function initializeAdminPanel(){
   const owner=await access.owner();
   adminOwnerAddress=owner;
   adminExecutionReady=false;
+  adminSafeMode=false;
   let accessMode="propietario individual (solo lectura)";
   let authorized=owner.toLowerCase()===wallet.toLowerCase();
   adminExecutionReady=authorized;
@@ -59,6 +61,7 @@ async function initializeAdminPanel(){
     const [owners,threshold,modules]=await Promise.all([safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)]);
     const uniqueOwners=new Set(owners.map(account=>account.toLowerCase())).size===3;
     adminExecutionReady=owners.length===3&&uniqueOwners&&BigInt(threshold)===2n&&modules[0].length===0;
+    adminSafeMode=adminExecutionReady;
     authorized=adminExecutionReady&&(owner.toLowerCase()===wallet.toLowerCase()||owners.some(account=>account.toLowerCase()===wallet.toLowerCase()));
     if(authorized)accessMode="Safe 2-de-3 verificada"+(owner.toLowerCase()===wallet.toLowerCase()?" conectada":" · firmante autorizado");
    }catch(_){
@@ -565,7 +568,7 @@ function renderAdminOperations(){
  setText("adminOperationsStatus","Temporada "+seasonId+" · pausa global "+(adminOperationsSnapshot.emergencyPaused?"ACTIVA":"inactiva")+
   " · parcelas "+(adminOperationsSnapshot.landSalesSeason||"sin abrir")+" · avatares "+(adminOperationsSnapshot.avatarSalesSeason||"sin abrir")+
   " · consultado "+new Date(adminOperationsSnapshot.checkedAt).toLocaleString("es-AR")+
-  (adminExecutionReady?" · ejecución habilitada.":" · solo lectura; conectá la billetera propietaria para operar."));
+  (adminSafeMode?" · Safe 2-de-3: las acciones generan un lote para importar y firmar.":adminExecutionReady?" · ejecución directa del propietario habilitada.":" · solo lectura; conectá una cuenta autorizada para operar."));
 }
 async function refreshAdminOperations(){
  if(!wallet||!provider||!configured("seasonManager")||!seasonId)return false;
@@ -586,37 +589,96 @@ async function refreshAdminOperations(){
   })};
  renderAdminOperations();return true;
 }
+function serializeAdminSafeBatch(value){
+ if(Array.isArray(value))return "["+value.map(serializeAdminSafeBatch).join(",")+"]";
+ if(typeof value==="object"&&value!==null){
+  const keys=Object.keys(value).sort();
+  let out="{"+JSON.stringify(keys,(_key,item)=>item===undefined?null:item);
+  for(const key of keys)out+=serializeAdminSafeBatch(value[key])+",";
+  return out+"}";
+ }
+ return JSON.stringify(value,(_key,item)=>item===undefined?null:item);
+}
+function createAdminSafeTransaction(descriptor){
+ const iface=new ethers.Interface(descriptor.abi);
+ const fragment=iface.getFunction(descriptor.method);
+ if(!fragment||fragment.inputs.length!==descriptor.args.length)throw Error("No se pudo codificar "+descriptor.method+".");
+ const inputs=fragment.inputs.map((input,index)=>({internalType:input.type,name:input.name||"arg"+index,type:input.type}));
+ const values={};
+ inputs.forEach((input,index)=>{const value=descriptor.args[index];values[input.name]=Array.isArray(value)?JSON.stringify(value.map(x=>typeof x==="bigint"?x.toString():x)):String(value);});
+ return {to:descriptor.to,value:"0",data:null,contractMethod:{inputs,name:fragment.name,payable:fragment.stateMutability==="payable"},contractInputsValues:values};
+}
+function createAdminSafeBatch(descriptors,name,description,chainId){
+ const batch={version:"1.0",chainId:String(chainId),createdAt:Date.now(),
+  meta:{name,description,createdFromSafeAddress:adminOwnerAddress,createdFromOwnerAddress:wallet},
+  transactions:descriptors.map(createAdminSafeTransaction)};
+ const normalized={...batch,meta:{...batch.meta,name:null}};
+ batch.meta.checksum=ethers.keccak256(ethers.toUtf8Bytes(serializeAdminSafeBatch(normalized)));
+ return batch;
+}
+function downloadAdminSafeBatch(){
+ const field=$("safeAdminBatchJson");if(!field?.value)return;
+ const blob=new Blob([field.value],{type:"application/json"});
+ const url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="world-colonies-admin-safe-batch.json";
+ document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+}
+async function submitAdminOperations(descriptors,name,description){
+ if(!adminExecutionReady||!signer)throw Error("Conectá una billetera autorizada.");
+ if(adminSafeMode){
+  const network=await provider.getNetwork();
+  const batch=createAdminSafeBatch(descriptors,name,description,network.chainId);
+  const field=$("safeAdminBatchJson"),panel=$("safeAdminBatchPanel");
+  if(!field||!panel)throw Error("No está disponible el panel de exportación Safe.");
+  field.value=JSON.stringify(batch,null,2);panel.hidden=false;
+  setText("adminOperationsStatus","Lote Safe 2-de-3 preparado. Descargalo e importalo en Safe Transaction Builder; no se ejecutó ninguna transacción.");
+  log("Lote administrativo preparado para Safe Transaction Builder; pendiente de 2 firmas y ejecución.");
+  return false;
+ }
+ for(const item of descriptors){
+  const contract=new ethers.Contract(item.to,item.abi,signer);
+  const tx=await contract[item.method](...item.args);
+  await tx.wait();
+ }
+ await refreshAdminOperations();
+ return true;
+}
 async function setAdminModuleState(id,state){
  try{
-  if(!adminExecutionReady||!signer)throw Error("Conectá la billetera propietaria.");
+  if(!adminExecutionReady||!signer)throw Error("Conectá una billetera autorizada.");
   const item=ADMIN_OPERATION_MODULES[id];
   if(!item||(item.sale&&state!==1))throw Error("Las ventas solo se pausan aquí y se reanudan mediante su apertura específica.");
   const action=state===1?"pausar":"reanudar";
   if(!window.confirm("¿Confirmás "+action+" "+item.name+" en la temporada "+seasonId+"?"))return;
-  await(await adminOperationsContract(true).setModuleState(seasonId,id,state,ethers.id("Admin panel: "+action+" "+item.name))).wait();
-  await refreshAdminOperations();log(item.name+" "+(state===1?"pausado":"reanudado")+" on-chain.");
+  await submitAdminOperations([{to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:"setModuleState",args:[seasonId,id,state,ethers.id("Admin panel: "+action+" "+item.name)]}],
+   "WORLD COLONIES · "+action+" "+item.name,"Cambio de estado del módulo "+item.name+" en temporada "+seasonId+".");
+  if(!adminSafeMode)log(item.name+" "+(state===1?"pausado":"reanudado")+" on-chain.");
  }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
 }
 async function openAdminSale(kind){
  try{
-  if(!adminExecutionReady||!signer)throw Error("Conectá la billetera propietaria.");
+  if(!adminExecutionReady||!signer)throw Error("Conectá una billetera autorizada.");
   const fn=kind==="land"?"openLandSales":"openAvatarSales";
   if(!window.confirm("¿Confirmás la apertura administrativa de la venta de "+(kind==="land"?"parcelas":"avatares")+" para la temporada "+seasonId+"?"))return;
   const saleAddress=kind==="land"?addr("landSale"):addr("combatAvatarSale");
   if(!ethers.isAddress(saleAddress)||saleAddress.toLowerCase()===zero.toLowerCase())throw Error("Contrato de venta no configurado.");
-  const saleControl=new ethers.Contract(saleAddress,ADMIN_SALE_CONTROL_ABI,signer);
-  if(!(await saleControl.saleStarted()))await(await saleControl.startSale()).wait();
-  if(await saleControl.paused())await(await saleControl.resumeSale()).wait();
-  await(await adminOperationsContract(true)[fn](seasonId)).wait();
-  await refreshAdminOperations();log("Apertura de venta "+kind+" confirmada.");
+  const saleRead=new ethers.Contract(saleAddress,ADMIN_SALE_CONTROL_ABI,readProvider||provider);
+  const descriptors=[];
+  if(!(await saleRead.saleStarted()))descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"startSale",args:[]});
+  if(await saleRead.paused())descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"resumeSale",args:[]});
+  descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:fn,args:[seasonId]});
+  await submitAdminOperations(descriptors,"WORLD COLONIES · apertura venta "+kind,
+   "Preparación local de la venta y apertura explícita on-chain de "+kind+" para temporada "+seasonId+".");
+  if(!adminSafeMode)log("Apertura de venta "+kind+" confirmada.");
  }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
 }
 async function toggleAdminEmergencyPause(){
  try{
-  if(!adminExecutionReady||!signer)throw Error("Conectá la billetera propietaria.");
+  if(!adminExecutionReady||!signer)throw Error("Conectá una billetera autorizada.");
   const next=!adminOperationsSnapshot?.emergencyPaused;
   if(!window.confirm(next?"¿Activar la pausa global de emergencia?":"¿Quitar la pausa global? Los módulos individualmente pausados seguirán pausados."))return;
-  await(await adminOperationsContract(true).setEmergencyPause(next,ethers.id("Admin panel: emergency pause "+next))).wait();
-  await refreshAdminOperations();log("Pausa global "+(next?"activada":"desactivada")+" on-chain.");
+  await submitAdminOperations([{to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:"setEmergencyPause",args:[next,ethers.id("Admin panel: emergency pause "+next)]}],
+   "WORLD COLONIES · "+(next?"pausa global":"reanudar pausa global"),"Cambio de pausa global de emergencia.");
+  if(!adminSafeMode)log("Pausa global "+(next?"activada":"desactivada")+" on-chain.");
  }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
 }
