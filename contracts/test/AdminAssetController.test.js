@@ -154,25 +154,47 @@ describe("Registered player administration and atomic asset grants", function ()
 
   it("grants avatars only to registered players and enforces per-operation quantity limits", async function () {
     const { owner, player, unregistered, avatar, controller } = await fixture();
-    await expect(controller.connect(owner).grantAvatars(unregistered.address, 1))
+    await expect(controller.connect(owner).grantAvatars(1, unregistered.address, 1))
       .to.be.revertedWithCustomError(controller, "PlayerNotRegistered");
-    await expect(controller.connect(owner).grantAvatars(player.address, 0))
+    await expect(controller.connect(owner).grantAvatars(1, player.address, 0))
       .to.be.revertedWithCustomError(controller, "InvalidQuantity");
-    await expect(controller.connect(owner).grantAvatars(player.address, 101))
+    await expect(controller.connect(owner).grantAvatars(1, player.address, 101))
       .to.be.revertedWithCustomError(controller, "InvalidQuantity");
-    await expect(controller.connect(owner).grantAvatars(player.address, 3))
+    await expect(controller.connect(owner).grantAvatars(1, player.address, 3))
       .to.emit(controller, "AvatarsGranted")
-      .withArgs(owner.address, player.address, 3, 1);
+      .withArgs(1, owner.address, player.address, 3, 1);
     expect(await avatar.totalMinted()).to.equal(3);
     expect(await avatar.avatarCountOf(player.address)).to.equal(3);
     expect(await avatar.ownerOf(3)).to.equal(player.address);
+  });
+
+  it("blocks parcel and avatar grants at the exact season end while allowing the next season", async function () {
+    const { owner, player, manager, land, avatar, controller } = await fixture();
+    const first = await manager.seasons(1);
+    await manager.createSeason("Season 2", "S2", Number(first.endTime));
+    const second = await manager.seasons(2);
+
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(first.endTime)]);
+    await ethers.provider.send("evm_mine", []);
+
+    await expect(controller.connect(owner).grantLand(1, player.address, 16501, 1, 0))
+      .to.be.revertedWithCustomError(controller, "SeasonAlreadyEnded");
+    await expect(controller.connect(owner).grantAvatars(1, player.address, 1))
+      .to.be.revertedWithCustomError(controller, "SeasonAlreadyEnded");
+
+    await expect(controller.connect(owner).grantAvatars(2, player.address, 2))
+      .to.emit(controller, "AvatarsGranted")
+      .withArgs(2, owner.address, player.address, 2, 1);
+    expect(await avatar.avatarCountOf(player.address)).to.equal(2);
+    expect(await land.totalMinted()).to.equal(0);
+    expect(second.token).not.to.equal(ethers.ZeroAddress);
   });
 
   it("restricts all grants to the configured controller and Safe owner", async function () {
     const { player, outsider, land, controller } = await fixture();
     await expect(land.connect(outsider).adminMintTo(player.address, 9))
       .to.be.revertedWithCustomError(land, "OnlyAdminController");
-    await expect(controller.connect(outsider).grantAvatars(player.address, 1))
+    await expect(controller.connect(outsider).grantAvatars(1, player.address, 1))
       .to.be.revertedWithCustomError(controller, "OwnableUnauthorizedAccount");
   });
 
