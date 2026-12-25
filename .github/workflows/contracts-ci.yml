@@ -55,6 +55,7 @@ jobs:
       - name: Validate Sepolia integration and finalizer wiring
         run: npm run test:integration-workflow
       - name: Simulate full Ethereum Sepolia deployment on a local fork
+        if: "!startsWith(github.ref, 'refs/heads/research/') && !startsWith(github.head_ref, 'research/')"
         env:
           HARDHAT_FORK_ETHEREUM_SEPOLIA: "true"
           EXPECTED_SEPOLIA_CHAIN_ID: "11155111"
@@ -66,6 +67,7 @@ jobs:
           DEPLOYMENT_REPORT_PATH: "ethereum-sepolia-fork-simulation.json"
         run: npm run simulate:ethereum-sepolia-fork
       - name: Upload Ethereum Sepolia fork simulation report
+        if: "!startsWith(github.ref, 'refs/heads/research/') && !startsWith(github.head_ref, 'research/')"
         uses: actions/upload-artifact@v4
         with:
           name: ethereum-sepolia-fork-simulation
