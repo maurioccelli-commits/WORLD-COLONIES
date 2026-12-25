@@ -35,7 +35,7 @@ describe("RankingEngine", function () {
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
     await manager.setSeasonModule(1, await production.getAddress(), true, false);
 
-    return { owner, playerA, playerB, playerC, outsider, manager, token, ranking, production, start };
+    return { owner, playerA, playerB, playerC, outsider, manager, token, ranking, production, land, start };
   }
 
   async function moveTo(timestamp) {
@@ -49,7 +49,7 @@ describe("RankingEngine", function () {
     }
   }
 
-  it("requires a purchased parcel in this season and activates a saved eligible balance immediately", async function () {
+  it("excludes balances from ranking until a parcel is purchased in this season", async function () {
     const { playerA, token, ranking, land, start } = await fixture(3, false);
     const tokenAddress = await token.getAddress();
     await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
@@ -60,12 +60,11 @@ describe("RankingEngine", function () {
     expect(await ranking.scores(playerA.address)).to.equal(0);
     expect(await ranking.heapLength()).to.equal(0);
 
-    const Minter = await ethers.getContractFactory("MockLandMinter");
     const minter = await ethers.getContractAt("MockLandMinter", await land.sale());
     await minter.mint(playerA.address, 1);
-    await ranking.refreshAccount(playerA.address);
+    await ranking.connect(tokenSigner).updateScore(playerA.address, 75);
     expect(await land.purchasedLandCountOf(playerA.address)).to.equal(1);
-    expect(await ranking.scores(playerA.address)).to.equal(0);
+    expect(await ranking.scores(playerA.address)).to.equal(75);
 
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
   });
