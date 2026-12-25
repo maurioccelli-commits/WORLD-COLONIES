@@ -271,18 +271,49 @@ async function runHealthProbe(key){
   return {ok:true,detail:"Globo operativo: lienzo 2D disponible y "+globeState.points.length+" ubicaciones representadas."};
  }
  if(key==="production"){
-  if(!production)return {configured:false,detail:"ProductionEngine no está configurado para esta temporada."};
-  const [rate,id]=await timeout(Promise.all([production.tokensPerLandPerHour(),production.seasonId()]));
+  if(!production||!manager)return {configured:false,detail:"ProductionEngine o SeasonManager no están configurados para esta temporada."};
+  const managerCheck=adminHealthContract(addr("seasonManager"),[
+   "function isModuleOperational(uint256,uint8) view returns(bool)",
+   "function emergencyPaused() view returns(bool)",
+   "function getModuleState(uint256,uint8) view returns(uint8)",
+   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"
+  ]);
+  const [rate,id,engineManager,engineToken,engineLand,operational,emergencyPaused,moduleState,seasonData]=await timeout(Promise.all([
+   production.tokensPerLandPerHour(),production.seasonId(),production.seasonManager(),production.seasonToken(),production.landNFT(),
+   managerCheck.isModuleOperational(seasonId,2),managerCheck.emergencyPaused(),managerCheck.getModuleState(seasonId,2),managerCheck.seasons(seasonId)
+  ]));
   if(BigInt(rate)===0n)throw Error("La tasa de producción configurada es cero.");
-  return {ok:true,detail:"ProductionEngine responde. Temporada "+id+"; tasa por parcela/hora: "+fmt(rate,tokenDecimals)+" "+tokenSymbol+"."};
+  if(BigInt(id)!==BigInt(seasonId))throw Error("ProductionEngine pertenece a otra temporada.");
+  if(engineManager.toLowerCase()!==addr("seasonManager").toLowerCase())throw Error("ProductionEngine apunta a otro SeasonManager.");
+  if(engineToken.toLowerCase()!==seasonData.token.toLowerCase())throw Error("ProductionEngine no está vinculado al token de la temporada.");
+  if(engineLand.toLowerCase()!==addr("landNFT").toLowerCase())throw Error("ProductionEngine apunta a otro contrato de parcelas.");
+  const paused=emergencyPaused||!operational||Number(moduleState)!==0;
+  const stateLabels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+  return {ok:true,degraded:paused,detail:"ProductionEngine y dependencias verificadas. Temporada "+id+"; tasa por parcela/hora: "+fmt(rate,tokenDecimals)+" "+tokenSymbol+"; módulo "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
  }
  if(key==="attacks"){
-  if(!combat)return {configured:false,detail:"CombatEngine no está configurado para esta temporada."};
-  const [windowSize,next,avatarCount]=await timeout(Promise.all([
-   combat.ATTACK_WINDOW(),combat.nextAttackId(),avatarNFT.totalMinted()
+  if(!combat||!manager||!production||!avatarNFT)return {configured:false,detail:"CombatEngine, ProductionEngine, AvatarNFT o SeasonManager no están configurados."};
+  const managerCheck=adminHealthContract(addr("seasonManager"),[
+   "function isModuleOperational(uint256,uint8) view returns(bool)",
+   "function emergencyPaused() view returns(bool)",
+   "function getModuleState(uint256,uint8) view returns(uint8)",
+   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"
+  ]);
+  const [windowSize,next,avatarCount,engineManager,engineSeason,engineProduction,engineToken,engineLand,engineAvatar,operational,emergencyPaused,moduleState,seasonData]=await timeout(Promise.all([
+   combat.ATTACK_WINDOW(),combat.nextAttackId(),avatarNFT.totalMinted(),combat.seasonManager(),combat.seasonId(),
+   combat.productionEngine(),combat.seasonToken(),combat.landNFT(),combat.avatarNFT(),
+   managerCheck.isModuleOperational(seasonId,3),managerCheck.emergencyPaused(),managerCheck.getModuleState(seasonId,3),managerCheck.seasons(seasonId)
   ]));
   if(BigInt(windowSize)!==21600n||BigInt(next)===0n)throw Error("Parámetros de combate inválidos.");
-  return {ok:true,detail:"CombatEngine responde. Ronda fija: "+windowSize+" s; capacidad global derivada de avatares; avatares emitidos: "+avatarCount+"; próximo ID: "+next+"."};
+  if(engineManager.toLowerCase()!==addr("seasonManager").toLowerCase()||BigInt(engineSeason)!==BigInt(seasonId))throw Error("CombatEngine apunta a otro SeasonManager o temporada.");
+  if(engineProduction.toLowerCase()!==(await production.getAddress()).toLowerCase())throw Error("CombatEngine no está vinculado al ProductionEngine configurado.");
+  if(engineToken.toLowerCase()!==seasonData.token.toLowerCase())throw Error("CombatEngine no está vinculado al token de la temporada.");
+  if(engineLand.toLowerCase()!==addr("landNFT").toLowerCase()||engineAvatar.toLowerCase()!==addr("combatAvatarNFT").toLowerCase())throw Error("CombatEngine apunta a contratos NFT distintos de la configuración.");
+  const progressionAddress=await combat.landProgression();
+  if(progressionAddress===zero||await timeout((readProvider||provider).getCode(progressionAddress))==="0x")throw Error("LandProgression no está configurado o no tiene código.");
+  const paused=emergencyPaused||!operational||Number(moduleState)!==0;
+  const stateLabels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+  return {ok:true,degraded:paused,detail:"CombatEngine y dependencias verificadas. Ronda fija: "+windowSize+" s; avatares emitidos: "+avatarCount+"; próximo ID: "+next+"; módulo "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
  }
  if(key==="ranking"){
   if(!ranking||!manager)return {configured:false,detail:"RankingEngine no está configurado para esta temporada."};
