@@ -131,21 +131,22 @@ async function runHealthProbe(key){
  }
  if(key==="adminAssets"){
   if(!configured("adminAssetController")||!adminAssetController)return {configured:false,detail:"Falta AdminAssetController."};
-  const [owner,registry,landAddress,avatarAddress,progressionAddress]=await timeout(Promise.all([adminAssetController.owner(),adminAssetController.registry(),adminAssetController.landNFT(),adminAssetController.avatarNFT(),adminAssetController.progressionForSeason(seasonId)]));
+  const [owner,registry,landAddress,avatarAddress,controllerSeasonManager,progressionAddress]=await timeout(Promise.all([adminAssetController.owner(),adminAssetController.registry(),adminAssetController.landNFT(),adminAssetController.avatarNFT(),adminAssetController.seasonManager(),adminAssetController.progressionForSeason(seasonId)]));
   if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("AdminAssetController no pertenece al administrador configurado.");
-  if(registry.toLowerCase()!==addr("playerRegistry").toLowerCase()||landAddress.toLowerCase()!==addr("landNFT").toLowerCase()||avatarAddress.toLowerCase()!==addr("combatAvatarNFT").toLowerCase())throw Error("Las direcciones del controlador no coinciden con la configuración del juego.");
+  if(controllerSeasonManager.toLowerCase()!==addr("seasonManager").toLowerCase()||registry.toLowerCase()!==addr("playerRegistry").toLowerCase()||landAddress.toLowerCase()!==addr("landNFT").toLowerCase()||avatarAddress.toLowerCase()!==addr("combatAvatarNFT").toLowerCase())throw Error("Las direcciones del controlador no coinciden con la configuración del juego.");
   if(progressionAddress===zero)return {ok:true,degraded:true,detail:"Controlador administrativo conectado, pero la progresión de esta temporada aún no está vinculada."};
-  const progressionCheck=new ethers.Contract(progressionAddress,["function owner() view returns(address)","function adminController() view returns(address)","function seasonId() view returns(uint256)"],readProvider||provider);
-  const [registryOwner,landController,avatarController,progressionController,progressionOwner,progressionSeason]=await timeout(Promise.all([
+  const progressionCheck=new ethers.Contract(progressionAddress,["function owner() view returns(address)","function adminController() view returns(address)","function seasonId() view returns(uint256)","function seasonManager() view returns(address)"],readProvider||provider);
+  const [registryOwner,landController,avatarController,progressionController,progressionOwner,progressionSeason,progressionSeasonManager]=await timeout(Promise.all([
    (new ethers.Contract(registry,["function owner() view returns(address)"],readProvider||provider)).owner(),
    (new ethers.Contract(landAddress,["function adminController() view returns(address)"],readProvider||provider)).adminController(),
    (new ethers.Contract(avatarAddress,["function adminController() view returns(address)"],readProvider||provider)).adminController(),
    progressionCheck.adminController(),
    progressionCheck.owner(),
-   progressionCheck.seasonId()
+   progressionCheck.seasonId(),
+   progressionCheck.seasonManager()
   ]));
   const controllerAddress=await adminAssetController.getAddress();
-  if(registryOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||progressionOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(progressionSeason)!==BigInt(seasonId)||[landController,avatarController,progressionController].some(value=>value.toLowerCase()!==controllerAddress.toLowerCase()))throw Error("Las autorizaciones entre Safe, registro, NFT y progresión no coinciden.");
+  if(registryOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||progressionOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(progressionSeason)!==BigInt(seasonId)||progressionSeasonManager.toLowerCase()!==controllerSeasonManager.toLowerCase()||[landController,avatarController,progressionController].some(value=>value.toLowerCase()!==controllerAddress.toLowerCase()))throw Error("Las autorizaciones entre Safe, registro, NFT y progresión no coinciden.");
   return {ok:true,detail:"Concesiones atómicas operativas. Registro y contratos bajo Safe; parcelas nivel 1–5 y especialización común/minera/defensiva; avatares con límite por operación."};
  }
  if(key==="season"){
@@ -333,9 +334,9 @@ async function configureSeasonProgression(){
   const address=( $("adminProgressionAddress")?.value||"").trim();
   if(!ethers.isAddress(address))throw Error("Ingresá la dirección válida del contrato LandProgression.");
   const candidate=new ethers.Contract(address,["function owner() view returns(address)","function seasonId() view returns(uint256)","function seasonManager() view returns(address)","function landNFT() view returns(address)","function adminController() view returns(address)"],readProvider||provider);
-  const [owner,configuredSeason,candidateLand,candidateController,current]=await Promise.all([candidate.owner(),candidate.seasonId(),candidate.landNFT(),candidate.adminController(),adminAssetController.progressionForSeason(seasonId)]);
+  const [owner,configuredSeason,candidateSeasonManager,candidateLand,candidateController,current]=await Promise.all([candidate.owner(),candidate.seasonId(),candidate.seasonManager(),candidate.landNFT(),candidate.adminController(),adminAssetController.progressionForSeason(seasonId)]);
   if(current!==zero)throw Error("Esta temporada ya tiene una progresión vinculada. No se puede reemplazar.");
-  if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(configuredSeason)!==BigInt(seasonId)||candidateLand.toLowerCase()!==addr("landNFT").toLowerCase()||candidateController.toLowerCase()!==(await adminAssetController.getAddress()).toLowerCase())throw Error("El contrato debe pertenecer al administrador, corresponder a esta temporada y estar enlazado al NFT/controlador correctos.");
+  if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(configuredSeason)!==BigInt(seasonId)||candidateSeasonManager.toLowerCase()!==addr("seasonManager").toLowerCase()||candidateLand.toLowerCase()!==addr("landNFT").toLowerCase()||candidateController.toLowerCase()!==(await adminAssetController.getAddress()).toLowerCase())throw Error("El contrato debe pertenecer al administrador, corresponder a esta temporada y estar enlazado al NFT/controlador correctos.");
   const tx=await adminAssetController.setSeasonProgression(seasonId,address);await tx.wait();
   setText("adminGrantStatus","Progresión de temporada vinculada correctamente. Ya podés conceder parcelas.");
   await runOneHealthCheck("adminAssets");
@@ -391,6 +392,9 @@ async function previewAvatarGrant(){
   const recipient=await registeredRecipient($("grantAvatarWallet")?.value);
   const quantity=Number($("grantAvatarQuantity")?.value);
   if(!Number.isInteger(quantity)||quantity<1||quantity>100)throw Error("La cantidad de avatares debe ser de 1 a 100 por operación.");
+  const grantSeason=await manager.seasons(seasonId);
+  const latestBlock=await provider.getBlock("latest");
+  if(grantSeason.token===zero||latestBlock.timestamp>=Number(grantSeason.endTime))throw Error("La temporada seleccionada ya cerró o no existe.");
   avatarGrantCandidate={recipient,quantity,seasonId};
   setText("adminAvatarStatus","Concesión verificada: "+quantity+" avatares para la billetera registrada "+recipient+".");
   setDisabled("grantAvatarsBtn",!(adminExecutionReady&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase()));
