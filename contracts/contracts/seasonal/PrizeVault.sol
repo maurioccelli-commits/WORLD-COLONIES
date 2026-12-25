@@ -209,7 +209,6 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
         AllocationState storage state = _allocation[seasonId];
         uint256 count = ranking.winnerCount();
-        uint256 vacantBonusPerWinner = _vacantBonusPerWinner(seasonId, count);
         uint256 steps;
 
         while (
@@ -223,7 +222,6 @@ contract PrizeVault is Ownable, ReentrancyGuard {
                     ranking,
                     state,
                     count,
-                    vacantBonusPerWinner,
                     maxSteps - steps
                 );
                 steps += scanned;
@@ -252,7 +250,6 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         IPrizeRanking ranking,
         AllocationState storage state,
         uint256 count,
-        uint256 vacantBonusPerWinner,
         uint256 maxSteps
     ) internal returns (uint256 processed, bool groupComplete) {
         if (state.groupCount == 0) {
@@ -284,7 +281,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
             pooledShareBps += _prizeSchedule[seasonId][position];
         }
         uint256 tiedPositionPrize = ((prizePool[seasonId] * pooledShareBps) / BPS) / state.groupCount;
-        state.perWinner = tiedPositionPrize + vacantBonusPerWinner;
+        state.perWinner = tiedPositionPrize + _vacantBonusPerWinner(seasonId, count);
         state.payoutCursor = state.nextGroupStart;
         state.groupReady = true;
     }
