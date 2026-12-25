@@ -97,14 +97,15 @@ describe("Seasonal land sale", function () {
       .to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
   });
 
-  it("allows the player to choose any free parcel ID", async function () {
+  it("allows purchases only from the 1–16,500 sale range", async function () {
     const { owner, buyer, outsider, land, sale } = await deployFixture();
     await sale.connect(owner).startSale();
-    await sale.connect(buyer).buyLand(9000);
-    expect(await land.ownerOf(9000)).to.equal(buyer.address);
+    await sale.connect(buyer).buyLand(16500);
+    expect(await land.ownerOf(16500)).to.equal(buyer.address);
     expect(await land.totalMinted()).to.equal(1);
-    await expect(sale.connect(outsider).buyLand(9000)).to.be.revertedWithCustomError(sale, "ParcelAlreadySold");
-    await expect(sale.connect(outsider).buyLand(18001)).to.be.revertedWithCustomError(sale, "InvalidLandId");
+    await expect(sale.connect(outsider).buyLand(16500)).to.be.revertedWithCustomError(sale, "ParcelAlreadySold");
+    await expect(sale.connect(outsider).buyLand(16501)).to.be.revertedWithCustomError(sale, "InvalidLandId");
+    await expect(sale.connect(outsider).buyLand(18000)).to.be.revertedWithCustomError(sale, "InvalidLandId");
   });
 
   it("does not permit minting outside the configured sale", async function () {
