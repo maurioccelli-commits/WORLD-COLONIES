@@ -785,8 +785,8 @@ async function refreshAdminOperations(){
    let canOpen=true;
    let operational=ops[x.id];
    if(x.sale==="land"){
-    const stop=Math.min(end,start+7*86400);canOpen=now<stop&&now<end&&state!==3;
-    detail+=" Ventana de parcelas "+(now<start?"programada":now<stop?"en curso":"cerrada")+".";
+    const stop=end;canOpen=now<end&&state!==3;
+    detail+=" Venta de parcelas "+(now<start?"programada":now<end?"abierta hasta el cierre":"cerrada")+".";
     if(!landLocal.configured){operational=false;detail+=" Contrato de venta local sin comprobar.";}
     else{operational=operational&&landLocal.started&&!landLocal.paused;detail+=" Contrato local: "+(!landLocal.started?"sin iniciar":landLocal.paused?"pausado":"iniciado y activo")+".";}
    }else if(x.sale==="avatar"){
