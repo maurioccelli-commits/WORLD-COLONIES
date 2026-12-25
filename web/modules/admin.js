@@ -72,6 +72,7 @@ async function initializeAdminPanel(){
   refreshSeasonFinalizationStatus().catch(e=>log("Cierre de temporada: "+(e.message||String(e))));
   refreshSeasonWinnersReview().catch(e=>log("Ranking final: "+(e.message||String(e))));
   runAllHealthChecks().catch(e=>log("Diagnóstico administrativo: "+(e.message||String(e))));
+  refreshAdminOperations().catch(e=>log("Controles modulares: "+(e.message||String(e))));
   return true;
  }catch(e){log("No se pudo verificar el acceso administrativo: "+(e.shortMessage||e.message||String(e)));return false;}
 }
@@ -510,3 +511,97 @@ function invalidateManualPrizePreview(){
 ["grantLandType","grantLandLevel"].forEach(id=>$(id)?.addEventListener("change",invalidateLandGrantPreview));
 ["grantAvatarWallet","grantAvatarQuantity"].forEach(id=>$(id)?.addEventListener("input",invalidateAvatarGrantPreview));
 $("manualPrizeWallet")?.addEventListener("input",invalidateManualPrizePreview);
+
+const ADMIN_OPERATION_MODULES=[
+ {id:0,name:"Venta de parcelas",sale:"land"},{id:1,name:"Venta de avatares",sale:"avatar"},
+ {id:2,name:"Producción"},{id:3,name:"Combate"},{id:4,name:"Mejoras"},{id:5,name:"Ranking"},
+ {id:6,name:"Procesamiento de premios"},{id:7,name:"Cobro de premios"},{id:8,name:"Concesiones administrativas"}
+];
+const ADMIN_OPERATIONS_ABI=[
+ "function getModuleState(uint256,uint8) view returns(uint8)","function isModuleOperational(uint256,uint8) view returns(bool)",
+ "function emergencyPaused() view returns(bool)","function activeLandSalesSeason() view returns(uint256)",
+ "function activeAvatarSalesSeason() view returns(uint256)","function seasons(uint256) view returns(address,uint64,uint64)",
+ "function openLandSales(uint256)","function openAvatarSales(uint256)","function setModuleState(uint256,uint8,uint8,bytes32)",
+ "function setEmergencyPause(bool,bytes32)"
+];
+let adminOperationsSnapshot=null;
+function adminOperationsContract(write=false){
+ if(!configured("seasonManager"))throw Error("SeasonManager no configurado.");
+ return new ethers.Contract(addr("seasonManager"),ADMIN_OPERATIONS_ABI,write?signer:(readProvider||provider));
+}
+function renderAdminOperations(){
+ const grid=$("adminOperationsGrid");if(!grid)return;grid.replaceChildren();
+ if(!adminOperationsSnapshot){setText("adminOperationsStatus","Sin consulta de estados.");return;}
+ const labels=["ACTIVO","PAUSADO","DESHABILITADO","COMPLETADO"];
+ for(const item of ADMIN_OPERATION_MODULES){
+  const r=adminOperationsSnapshot.modules[item.id],card=document.createElement("article");card.className="healthItem";
+  const head=document.createElement("div");head.className="healthHead";
+  const title=document.createElement("b");title.textContent=item.name;
+  const badge=document.createElement("span");badge.className="healthState "+(r.operational?"ok":r.state===1?"warn":"");badge.textContent=r.operational?"OPERATIVO":labels[r.state]||"DESCONOCIDO";
+  head.append(title,badge);
+  const detail=document.createElement("div");detail.className="healthDetail";detail.textContent=r.detail;
+  const actions=document.createElement("div");actions.className="healthActions";
+  const btn=document.createElement("button");btn.className="secondary";btn.disabled=!adminExecutionReady;
+  if(item.sale){
+   btn.textContent=r.state===1?"Reanudar venta":item.sale==="land"?"Abrir venta de parcelas":"Abrir venta de avatares";
+   btn.disabled=btn.disabled||!r.canOpen;btn.addEventListener("click",()=>openAdminSale(item.sale));
+  }else{
+   btn.textContent=r.state===0?"Pausar módulo":"Reanudar módulo";
+   btn.addEventListener("click",()=>setAdminModuleState(item.id,r.state===0?1:0));
+  }
+  actions.append(btn);card.append(head,detail,actions);grid.append(card);
+ }
+ const global=$("adminEmergencyPauseBtn");
+ if(global){global.textContent=adminOperationsSnapshot.emergencyPaused?"Quitar pausa global":"Activar pausa global";global.disabled=!adminExecutionReady;}
+ setText("adminOperationsStatus","Temporada "+seasonId+" · pausa global "+(adminOperationsSnapshot.emergencyPaused?"ACTIVA":"inactiva")+
+  " · parcelas "+(adminOperationsSnapshot.landSalesSeason||"sin abrir")+" · avatares "+(adminOperationsSnapshot.avatarSalesSeason||"sin abrir")+
+  " · consultado "+new Date(adminOperationsSnapshot.checkedAt).toLocaleString("es-AR")+
+  (adminExecutionReady?" · ejecución habilitada.":" · solo lectura; conectá la billetera propietaria para operar."));
+}
+async function refreshAdminOperations(){
+ if(!wallet||!provider||!configured("seasonManager")||!seasonId)return false;
+ const m=adminOperationsContract();
+ const [paused,landSale,avatarSale,seasonInfo,states,ops]=await Promise.all([
+  m.emergencyPaused(),m.activeLandSalesSeason(),m.activeAvatarSalesSeason(),m.seasons(seasonId),
+  Promise.all(ADMIN_OPERATION_MODULES.map(x=>m.getModuleState(seasonId,x.id))),
+  Promise.all(ADMIN_OPERATION_MODULES.map(x=>m.isModuleOperational(seasonId,x.id)))
+ ]);
+ const now=Math.floor(Date.now()/1000),start=Number(seasonInfo[1]),end=Number(seasonInfo[2]);
+ adminOperationsSnapshot={emergencyPaused:paused,landSalesSeason:Number(landSale),avatarSalesSeason:Number(avatarSale),checkedAt:Date.now(),
+  modules:ADMIN_OPERATION_MODULES.map(x=>{
+   const state=Number(states[x.id]);let detail=state===0?"Habilitado.":state===1?"Pausado; el estado y el trabajo pendiente se conservan.":state===2?"Deshabilitado.":"Completado.";
+   let canOpen=true;
+   if(x.sale==="land"){const stop=Math.min(end,start+7*86400);canOpen=now<stop&&now<end;detail+=" Ventana de parcelas "+(now<start?"programada":now<stop?"en curso":"cerrada")+".";
+   }else if(x.sale==="avatar"){canOpen=now>=start+7*86400&&now<end;detail+=" Avatares "+(now<start+7*86400?"aún no elegibles":now<end?"elegibles desde día ocho":"temporada cerrada")+".";}
+   return {state,operational:ops[x.id],detail,canOpen};
+  })};
+ renderAdminOperations();return true;
+}
+async function setAdminModuleState(id,state){
+ try{
+  if(!adminExecutionReady||!signer)throw Error("Conectá la billetera propietaria.");
+  const item=ADMIN_OPERATION_MODULES[id];if(!item||item.sale)throw Error("Usá la apertura específica de ventas.");
+  const action=state===1?"pausar":"reanudar";
+  if(!window.confirm("¿Confirmás "+action+" "+item.name+" en la temporada "+seasonId+"?"))return;
+  await(await adminOperationsContract(true).setModuleState(seasonId,id,state,ethers.id("Admin panel: "+action+" "+item.name))).wait();
+  await refreshAdminOperations();log(item.name+" "+(state===1?"pausado":"reanudado")+" on-chain.");
+ }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
+}
+async function openAdminSale(kind){
+ try{
+  if(!adminExecutionReady||!signer)throw Error("Conectá la billetera propietaria.");
+  const fn=kind==="land"?"openLandSales":"openAvatarSales";
+  if(!window.confirm("¿Confirmás la apertura administrativa de la venta de "+(kind==="land"?"parcelas":"avatares")+" para la temporada "+seasonId+"?"))return;
+  await(await adminOperationsContract(true)[fn](seasonId)).wait();
+  await refreshAdminOperations();log("Apertura de venta "+kind+" confirmada.");
+ }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
+}
+async function toggleAdminEmergencyPause(){
+ try{
+  if(!adminExecutionReady||!signer)throw Error("Conectá la billetera propietaria.");
+  const next=!adminOperationsSnapshot?.emergencyPaused;
+  if(!window.confirm(next?"¿Activar la pausa global de emergencia?":"¿Quitar la pausa global? Los módulos individualmente pausados seguirán pausados."))return;
+  await(await adminOperationsContract(true).setEmergencyPause(next,ethers.id("Admin panel: emergency pause "+next))).wait();
+  await refreshAdminOperations();log("Pausa global "+(next?"activada":"desactivada")+" on-chain.");
+ }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
+}
