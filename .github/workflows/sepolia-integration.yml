@@ -26,6 +26,8 @@ jobs:
     env:
       DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
       WORLDCHAIN_SEPOLIA_RPC_URL: ${{ secrets.WORLDCHAIN_SEPOLIA_RPC_URL }}
+      # Optional repository variable; defaults to the deployer when unset.
+      ADMIN_OWNER_ADDRESS: ${{ vars.ADMIN_OWNER_ADDRESS }}
       # Deliberately unset WLD_TOKEN_ADDRESS: this test deploys MockWLD only.
       WLD_TOKEN_ADDRESS: ""
     steps:
