@@ -58,6 +58,16 @@ describe("PrizeVault", function () {
     }
   }
 
+  it("fails closed when manager ownership changes before vault ownership", async function () {
+    const { owner, outsider, manager, vault, sale } = await fixture(false, false);
+    await manager.transferOwnership(outsider.address);
+    await expect(vault.connect(owner).setSaleAuthorization(sale.address, false))
+      .to.be.revertedWithCustomError(vault, "AdminOwnerMismatch");
+    await vault.transferOwnership(outsider.address);
+    await vault.connect(outsider).setSaleAuthorization(sale.address, false);
+    expect(await vault.authorizedSales(sale.address)).to.equal(false);
+  });
+
   it("pays only the finalized ranking and allows each winner to claim once", async function () {
     const { playerA, playerB, manager, wld, vault, production, start } = await fixture();
     await moveTo(start + 3600);
