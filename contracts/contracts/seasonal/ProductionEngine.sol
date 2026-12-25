@@ -6,7 +6,8 @@ interface IProductionLand {
     function ownerOf(uint256 tokenId) external view returns (address);
     function exists(uint256 landId) external view returns (bool);
     function mintedAt(uint256 tokenId) external view returns (uint64);
-    function highestMintedLandId() external view returns (uint256);
+    function existingLandIdsLength() external view returns (uint256);
+    function existingLandIdAt(uint256 index) external view returns (uint16);
 }
 
 interface IProductionSeasonManager {
@@ -47,8 +48,10 @@ contract ProductionEngine is ReentrancyGuard {
     mapping(uint256 => uint64) public lastClaimedAt;
     mapping(uint256 => uint256) public productionRemainderNumerator;
 
-    // The cursor walks the actual minted ID range, including gaps, in bounded calls.
-    uint256 public finalizationCursor = 1;
+    // Cursor and immutable snapshot are array indexes, not token IDs.
+    uint256 public finalizationCursor;
+    uint256 public finalizationMaxIndex;
+    bool public finalizationSnapshotTaken;
     bool public productionFinalized;
 
     error ZeroAddress();
@@ -68,8 +71,8 @@ contract ProductionEngine is ReentrancyGuard {
 
     event ProductionSettledForCombat(address indexed landOwner, uint256 indexed landId, uint256 tokensMinted);
     event SeasonProductionFinalizationProgress(
-        uint256 nextLandId,
-        uint256 highestLandId,
+        uint256 nextArrayIndex,
+        uint256 finalizationMaxIndex,
         uint256 accountsCredited,
         uint256 tokensMinted,
         bool completed
@@ -159,7 +162,11 @@ contract ProductionEngine is ReentrancyGuard {
             revert InvalidFinalizationBatch();
         }
 
-        uint256 highest = landNFT.highestMintedLandId();
+        if (!finalizationSnapshotTaken) {
+            finalizationMaxIndex = landNFT.existingLandIdsLength();
+            finalizationSnapshotTaken = true;
+        }
+        uint256 snapshotMax = finalizationMaxIndex;
         uint256 cursor = finalizationCursor;
         uint256 processed;
         address[] memory accounts = new address[](maxLandIds);
@@ -170,12 +177,10 @@ contract ProductionEngine is ReentrancyGuard {
         uint64 cachedFrom = type(uint64).max;
         uint256 cachedWeightedSeconds;
 
-        while (cursor <= highest && processed < maxLandIds) {
-            uint256 landId = cursor;
+        while (cursor < snapshotMax && processed < maxLandIds) {
+            uint256 landId = uint256(landNFT.existingLandIdAt(cursor));
             ++cursor;
             ++processed;
-
-            if (!landNFT.exists(landId)) continue;
             (address landOwner, uint256 amount, uint64 from, uint256 weightedSeconds) =
                 _settleLandForFinalization(landId, seasonStart, seasonEnd, cachedFrom, cachedWeightedSeconds);
             if (from < seasonEnd && from != cachedFrom) {
@@ -201,7 +206,7 @@ contract ProductionEngine is ReentrancyGuard {
             seasonToken.mintEligibleForProduction(accounts[i], amounts[i]);
         }
 
-        bool completed = cursor > highest;
+        bool completed = cursor >= snapshotMax;
         if (completed) {
             // Production closure is independent from ranking. A paused or failing ranking
             // must never roll back the final production credits or keep production unfinished.
