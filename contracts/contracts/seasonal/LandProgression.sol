@@ -9,6 +9,7 @@ interface IProgressionLand {
 }
 
 interface IProgressionSeasonManager {
+    function owner() external view returns (address);
     function isSeasonActive(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId)
         external
@@ -52,6 +53,7 @@ contract LandProgression is Ownable {
     error MaxLevelReached();
     error InvalidSpecialization();
     error SpecializationLocked();
+    error AdminOwnerMismatch();
 
     event AdminControllerConfigured(address indexed controller);
     event AdminParcelAssigned(address indexed controller, address indexed owner, uint256 indexed landId, uint8 level, Specialization specialization);
@@ -65,10 +67,17 @@ contract LandProgression is Ownable {
         uint256 tokenCost
     );
 
+    modifier onlySeasonAdmin() {
+        _checkOwner();
+        if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
+        _;
+    }
+
     constructor(address landNFT_, address seasonManager_, address seasonToken_, uint256 seasonId_, address initialOwner, address adminController_) Ownable(initialOwner) {
         if (landNFT_ == address(0) || seasonManager_ == address(0) || seasonToken_ == address(0) || initialOwner == address(0)) {
             revert ZeroAddress();
         }
+        if (IProgressionSeasonManager(seasonManager_).owner() != initialOwner) revert AdminOwnerMismatch();
         (address tokenAddress, uint64 startTime, uint64 endTime) =
             IProgressionSeasonManager(seasonManager_).seasons(seasonId_);
         if (
@@ -84,7 +93,7 @@ contract LandProgression is Ownable {
         if (adminController_ != address(0)) adminController = adminController_;
     }
 
-    function setAdminController(address controller_) external onlyOwner {
+    function setAdminController(address controller_) external onlySeasonAdmin {
         if (adminController != address(0)) revert AdminControllerAlreadyConfigured();
         if (controller_ == address(0)) revert ZeroAddress();
         adminController = controller_;
