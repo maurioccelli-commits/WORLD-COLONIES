@@ -4,6 +4,10 @@ pragma solidity ^0.8.24;
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "./SeasonToken.sol";
 
+interface ISeasonEventEngineConfig {
+    function seasonManager() external view returns (address);
+}
+
 /// @notice Creates sequential, non-overlapping seasons with configurable whole-day durations.
 /// @dev Each season is divided into three equal, timestamp-based gameplay phases.
 contract SeasonManager is Ownable {
