@@ -13,7 +13,7 @@ El feed del mundo publica únicamente eventos de combate confirmados. Identifica
 ## Reglas principales aprobadas
 
 - El mundo contiene 18.000 parcelas: IDs 1–16.500 para venta e IDs 16.501–18.000 reservados para recompensas especiales.
-- Cada temporada despliega contratos NFT independientes de parcelas y avatares. Los IDs visibles reinician en cada colección: `PLOT S1 00001`, `PLOT S2 00001`, etc. Cada NFT de parcelas mantiene su propio array compacto de IDs locales realmente acuñados; ProductionEngine liquida exclusivamente ese array y congela su longitud al iniciar el cierre.
+- Cada temporada despliega contratos NFT independientes de parcelas y avatares, con nombre y símbolo propios (`WORLD COLONIES PLOT S1` / `PLOT-S1`, `WORLD COLONIES AVATAR S1` / `AVATAR-S1`). Los IDs visibles reinician en cada colección: `PLOT S1 00001`, `PLOT S2 00001`, etc. Cada NFT de parcelas mantiene su propio array compacto de IDs locales realmente acuñados; ProductionEngine liquida exclusivamente ese array y congela su longitud al iniciar el cierre.
 - La duración on-chain de cada temporada se configura al crearla; las tres fases tienen la misma duración: Producción, Producción y ataques, y Guerra total.
 - Los ataques se habilitan en las fases 2 y 3. Cada avatar da un intento por ronda fija de seis horas; las rondas argentinas comienzan a las 22:00, 04:00, 10:00 y 16:00. Cada atacante puede atacar un mismo objetivo una sola vez por ronda.
 - La reserva ofensiva queda bloqueada durante seis horas desde su asignación, independientemente del cambio de ronda. Se reparte por igual entre los avatares del atacante.
