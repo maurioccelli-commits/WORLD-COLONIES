@@ -47,6 +47,8 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         uint256 groupEnd;
         uint256 payoutCursor;
         uint256 perWinner;
+        uint256 groupRemainder;
+        uint256 vacantRemainder;
         uint256 allocated;
         bool groupReady;
     }
@@ -289,12 +291,30 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         uint256 paidPositionsEnd = state.groupEnd < MAX_POSITIONS
             ? state.groupEnd
             : MAX_POSITIONS;
+        uint256 sharesBefore;
+        for (uint256 position; position < state.nextGroupStart && position < MAX_POSITIONS; ++position) {
+            sharesBefore += _prizeSchedule[seasonId][position];
+        }
         uint256 pooledShareBps;
         for (uint256 position = state.nextGroupStart; position < paidPositionsEnd; ++position) {
             pooledShareBps += _prizeSchedule[seasonId][position];
         }
-        uint256 tiedPositionPrize = Math.mulDiv(prizePool[seasonId], pooledShareBps, BPS) / state.groupCount;
-        state.perWinner = tiedPositionPrize + _vacantBonusPerWinner(seasonId, count);
+
+        // Use cumulative floors so rounding between separate rank groups cannot strand pool units.
+        uint256 groupBudget = Math.mulDiv(prizePool[seasonId], sharesBefore + pooledShareBps, BPS)
+            - Math.mulDiv(prizePool[seasonId], sharesBefore, BPS);
+        uint256 occupiedPositions = count < MAX_POSITIONS ? count : MAX_POSITIONS;
+        uint256 occupiedShareBps;
+        for (uint256 position; position < occupiedPositions; ++position) {
+            occupiedShareBps += _prizeSchedule[seasonId][position];
+        }
+        // The unoccupied-position pool (including any cumulative rounding remainder) is shared by all winners.
+        uint256 vacantBudget = prizePool[seasonId]
+            - Math.mulDiv(prizePool[seasonId], occupiedShareBps, BPS);
+
+        state.perWinner = groupBudget / state.groupCount + vacantBudget / count;
+        state.groupRemainder = groupBudget % state.groupCount;
+        state.vacantRemainder = vacantBudget % count;
         state.payoutCursor = state.nextGroupStart;
         state.groupReady = true;
     }
@@ -307,8 +327,11 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     ) internal returns (uint256 processed) {
         while (state.payoutCursor < state.groupEnd && processed < maxSteps) {
             (address winner,) = ranking.winnerAt(state.payoutCursor);
-            prizeAmount[seasonId][winner] += state.perWinner;
-            state.allocated += state.perWinner;
+            uint256 amount = state.perWinner;
+            if (state.payoutCursor - state.nextGroupStart < state.groupRemainder) ++amount;
+            if (state.payoutCursor < state.vacantRemainder) ++amount;
+            prizeAmount[seasonId][winner] += amount;
+            state.allocated += amount;
             ++state.payoutCursor;
             ++processed;
         }
