@@ -49,24 +49,26 @@ describe("RankingEngine", function () {
     }
   }
 
-  it("excludes balances from ranking until a parcel is purchased in this season", async function () {
-    const { playerA, token, ranking, land, start } = await fixture(3, false);
-    const tokenAddress = await token.getAddress();
-    await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
-    await ethers.provider.send("hardhat_setBalance", [tokenAddress, ethers.toBeHex(ethers.parseEther("1"))]);
-    const tokenSigner = await ethers.getSigner(tokenAddress);
+  it("excludes balances until a parcel is purchased, then synchronizes the existing balance", async function () {
+    const { playerA, token, ranking, land, minter, production, start } = await fixture(3, false);
+    const productionAddress = await production.getAddress();
+    await ethers.provider.send("hardhat_impersonateAccount", [productionAddress]);
+    await ethers.provider.send("hardhat_setBalance", [productionAddress, ethers.toBeHex(ethers.parseEther("1"))]);
+    const productionSigner = await ethers.getSigner(productionAddress);
+    await moveTo(start);
+    await token.connect(productionSigner).mintEligible(playerA.address, 75);
 
-    await ranking.connect(tokenSigner).updateScore(playerA.address, 75);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(75);
     expect(await ranking.scores(playerA.address)).to.equal(0);
     expect(await ranking.heapLength()).to.equal(0);
 
-    const minter = await ethers.getContractAt("MockLandMinter", await land.sale());
     await minter.mint(playerA.address, 1);
-    await ranking.connect(tokenSigner).updateScore(playerA.address, 75);
+    await ranking.refreshAccount(playerA.address);
     expect(await land.purchasedLandCountOf(playerA.address)).to.equal(1);
     expect(await ranking.scores(playerA.address)).to.equal(75);
+    expect(await ranking.heapLength()).to.equal(1);
 
-    await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
+    await ethers.provider.send("hardhat_stopImpersonatingAccount", [productionAddress]);
   });
 
   it("tracks eligible balances and ignores tokens received by ordinary transfer", async function () {
