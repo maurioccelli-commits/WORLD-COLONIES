@@ -35,9 +35,10 @@
 
 ## Validación automatizada reciente
 
-- CI de contratos aprobada sobre el commit de código `05eb4993f886ad911c45454944fefd3acbc0fddc`: 49 archivos Solidity compilados; 126 pruebas Hardhat aprobadas; 16 scripts frontend validados; pruebas Safe Transaction Builder y cableado de integración Sepolia aprobados; 12 pruebas web/admin-health, 2 pruebas Safe Transaction Builder, 4 pruebas de cableado de integración/keeper y 10 pruebas Devnet (incluido el smoke test real); auditoría npm del runtime Devnet con 0 vulnerabilidades; ranking stress con 18.050 participantes en Hardhat local. Run: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51713973072.
+- **CI final aprobada** sobre el head de código `544c5f52fc9a23e37bc9ca96cc2d46a643a8ab68`: 50 archivos Solidity compilados; 132 pruebas Hardhat aprobadas; 16 scripts web validados; 12 pruebas web/admin-health, 2 pruebas Safe Transaction Builder y 6 pruebas de cableado Sepolia/keeper aprobadas; 10 pruebas Devnet aprobadas, incluido el smoke test real; auditoría npm del runtime Devnet con 0 vulnerabilidades; ranking stress con 18.050 participantes en Hardhat local. Ambos jobs completados correctamente: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51715400653.
 - La herramienta de contratos conserva un aviso low de `elliptic` GHSA-848j-6mx2-7j84, sin versión corregida upstream; está documentado junto con sus mitigaciones en `docs/SECURITY_AUDIT_NOTES.md`.
-- La última revisión añade además una prueba de rechazo de multiplicadores de producción superiores a 10x; su CI final está pendiente de completarse antes de merge.
+- El test de liquidación cubre 100 parcelas, 32 ventanas X2 y un grupo de empate grande, ejecutando cuatro tandas de 25 parcelas para evitar agotamiento de gas. El keeper usa 25 por defecto; el contrato acepta hasta 100 si el operador comprueba el gas disponible.
+- Después del commit validado solo se modificó documentación; no hubo cambios de código posteriores a la CI.
 
 ## Pendientes que bloquean producción
 
