@@ -49,6 +49,15 @@ describe("SeasonEventEngine", function () {
     await expect(engine.scheduleProductionMultiplier(1, start + 3600, start + 10_800, 30_000))
       .to.be.revertedWithCustomError(engine, "OverlappingEvent");
   });
+  it("rejects re-enabling a future event when another enabled event now overlaps it", async function () {
+    const { engine, seasonStart } = await fixture();
+    const start = seasonStart + 3600;
+    await engine.scheduleProductionMultiplier(1, start, start + 7200, 20_000);
+    await engine.setEventEnabled(1, 0, false);
+    await engine.scheduleProductionMultiplier(1, start + 3600, start + 10_800, 30_000);
+    await expect(engine.setEventEnabled(1, 0, true))
+      .to.be.revertedWithCustomError(engine, "OverlappingEvent");
+  });
   it("rejects events outside the season, past events and invalid multipliers", async function () {
     const { engine, seasonStart, now, manager } = await fixture();
     const season = await manager.seasons(1);
