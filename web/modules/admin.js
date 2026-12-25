@@ -371,6 +371,8 @@ async function runHealthProbe(key){
    managerCheck.isModuleOperational(seasonId,6),managerCheck.getModuleState(seasonId,6),
    managerCheck.emergencyPaused()
   ]));
+  if(finalized&&!rankingFinalized)throw Error("PrizeVault figura finalizado, pero RankingEngine no.");
+  if(rankingFinalized&&!productionFinalized)throw Error("RankingEngine figura finalizado sin que ProductionEngine haya cerrado la producción.");
   const pending=ended&&!finalized;
   const blocked=!finalized&&(!prizeOperational||Number(prizeState)!==0||emergencyPaused);
   const rankingBlocked=!rankingFinalized&&(!rankingOperational||Number(rankingState)!==0||emergencyPaused);
@@ -399,6 +401,8 @@ async function runHealthProbe(key){
    managerCheck.isModuleOperational(seasonId,6),managerCheck.getModuleState(seasonId,6),
    managerCheck.emergencyPaused()
   ]));
+  if(finalized&&!rankingFinalized)throw Error("PrizeVault figura finalizado, pero RankingEngine no.");
+  if(rankingFinalized&&!productionFinalized)throw Error("RankingEngine figura finalizado sin producción liquidada.");
   const labels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
   const blocked=!finalized&&(!prizeOperational||Number(prizeState)!==0||emergencyPaused);
   const rankingBlocked=!rankingFinalized&&(!rankingOperational||Number(rankingState)!==0||emergencyPaused);
