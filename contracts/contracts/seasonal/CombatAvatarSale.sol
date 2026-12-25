@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface IAvatarSaleSeasonRouter {
     function nextSeasonForSale() external view returns (uint256);
@@ -115,8 +116,8 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         }
 
         uint256 amount = AVATAR_PRICE * quantity;
-        uint256 prizeAmount = (amount * PRIZE_BPS) / BPS_DENOMINATOR;
-        uint256 developmentAmount = (amount * DEVELOPMENT_BPS) / BPS_DENOMINATOR;
+        uint256 prizeAmount = Math.mulDiv(amount, PRIZE_BPS, BPS_DENOMINATOR);
+        uint256 developmentAmount = Math.mulDiv(amount, DEVELOPMENT_BPS, BPS_DENOMINATOR);
         uint256 creatorAmount = amount - prizeAmount - developmentAmount;
         firstTokenId = 0;
 
