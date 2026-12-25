@@ -71,6 +71,23 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.nextSeasonForSale()).to.equal(0);
   });
 
+  it("rejects ranking contracts that are not bound to this season and manager", async function () {
+    const [owner, eoa] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager.createSeason("Ranking Binding", "RB", now + 100);
+    await expect(manager.setSeasonRankingEngine(1, eoa.address))
+      .to.be.revertedWithCustomError(manager, "InvalidRankingEngine");
+
+    const otherManager = await Manager.deploy(owner.address);
+    await otherManager.createSeason("Other Ranking", "OR", now + 100);
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const foreignRanking = await Ranking.deploy(await otherManager.getAddress(), 1, 30);
+    await expect(manager.setSeasonRankingEngine(1, await foreignRanking.getAddress()))
+      .to.be.revertedWithCustomError(manager, "InvalidRankingEngine");
+  });
+
   it("rejects externally owned accounts as privileged token modules", async function () {
     const [owner, eoa] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
