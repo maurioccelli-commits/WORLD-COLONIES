@@ -20,8 +20,24 @@ function createRpcProxyRouter({ runtime, logger, config, fetchImpl = fetch }) {
         (/^(eth_sendTransaction|eth_sign|eth_signTransaction|eth_signTypedData(?:_v[0-9]+)?)$/i.test(item.method) ||
          /^(personal_|hardhat_|evm_|miner_|anvil_|debug_|admin_)/i.test(item.method)));
       if (forbidden.length) {
-        const denied = forbidden.map(item => ({ jsonrpc: "2.0", id: item.id ?? null, error: { code: -32601, message: "Method disabled on public devnet RPC; submit signed raw transactions only." } }));
-        return res.type("application/json").send(Array.isArray(payload) ? denied : denied[0]);
+        const message = "Batch rejected because it contains a disabled method.";
+        if (Array.isArray(payload)) {
+          const denied = items
+            .filter(item => item && item.id !== undefined && item.id !== null)
+            .map(item => ({
+              jsonrpc: "2.0",
+              id: item.id,
+              error: forbidden.includes(item)
+                ? { code: -32601, message: "Method disabled on public devnet RPC; submit signed raw transactions only." }
+                : { code: -32600, message }
+            }));
+          return res.type("application/json").send(denied);
+        }
+        return res.type("application/json").send({
+          jsonrpc: "2.0",
+          id: payload.id ?? null,
+          error: { code: -32601, message: "Method disabled on public devnet RPC; submit signed raw transactions only." }
+        });
       }
       const upstream = await fetchImpl(config.RPC_URL, {
         method: "POST", headers: { "content-type": "application/json" }, body: req.body
