@@ -92,13 +92,20 @@ describe("ProductionEngine", function () {
     await minter.mintMany(recipients, landIds);
     await moveTo(start + 15 * 24 * 3600 + 1);
 
-    const tx = await engine.finalizeSeason(100);
-    const receipt = await tx.wait();
+    let batches = 0;
+    let maximumGasUsed = 0n;
+    while (!(await engine.productionFinalized())) {
+      const tx = await engine.finalizeSeason(25);
+      const receipt = await tx.wait();
+      batches += 1;
+      if (receipt.gasUsed > maximumGasUsed) maximumGasUsed = receipt.gasUsed;
+    }
+    expect(batches).to.equal(4);
+    expect(maximumGasUsed).to.be.gt(0n);
     expect(await engine.productionFinalized()).to.equal(true);
     expect(await ranking.finalized()).to.equal(true);
     expect(await token.balanceOf(playerA.address)).to.be.gt(0n);
     expect(await token.balanceOf(recipients[0])).to.be.gt(0n);
-    expect(receipt.gasUsed).to.be.gt(0n);
   });
 
   it("accrues complete hours and preserves fractional remainder", async function () {
