@@ -58,13 +58,16 @@ const duplicateIds = elementIds.filter((id, index) => elementIds.indexOf(id) !==
 if (duplicateIds.length) throw new Error("Duplicate HTML element IDs: " + [...new Set(duplicateIds)].join(", "));
 if (!elementIds.includes("refreshStatus")) throw new Error("The independent refresh status indicator is missing.");
 const hudMarkup = html.match(/<nav class="hud"[\s\S]*?<\/nav>/)?.[0] || "";
-const expectedHudTabs = ["colony", "combat", "lands", "avatars", "ranking", "rules"];
+const expectedHudTabs = ["colony", "combat", "lands", "avatars", "market", "ranking", "rules"];
 const actualHudTabs = [...hudMarkup.matchAll(/data-tab="([^"]+)"/g)].map(match => match[1]).filter(tab => tab !== "admin");
 if (JSON.stringify(actualHudTabs) !== JSON.stringify(expectedHudTabs)) {
   throw new Error("Bottom HUD navigation is incorrect: " + actualHudTabs.join(", "));
 }
 if (/data-tab="reserves"|Ataque y defensa/.test(hudMarkup)) {
   throw new Error("Attack/defense must not appear as a bottom HUD destination.");
+}
+if (!html.includes('id="page-market" class="page"') || !elementIds.includes("buySeasonTokenBtn") || !elementIds.includes("sellSeasonTokenBtn")) {
+  throw new Error("The season-token market must have its own HUD page and buy/sell actions.");
 }
 if (!elementIds.includes("section-parcels") || !elementIds.includes("section-avatars")) {
   throw new Error("The Mis parcelas and Mis avatares HUD destinations need real section anchors.");
@@ -82,6 +85,10 @@ for (const sectionId of ["section-parcels", "section-avatars"]) {
 }
 if (!sources.some(source => source.includes(" const page=tab;"))) {
   throw new Error("HUD destinations must route directly to their independent pages.");
+}
+
+if (!html.includes("WORLD COLONIES no añade una comisión propia")) {
+  throw new Error("The market page must state that the game adds no direct swap fee.");
 }
 
 require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
