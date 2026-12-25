@@ -111,7 +111,7 @@ body{padding-bottom:104px}
 .hud .tab.active{background:#16444a;border-color:#3d9e98;color:#cafff0}
 .hud .tab.hidden{display:none!important}
 .hud #adminTab:not(.hidden){position:absolute;right:0;bottom:calc(100% + 8px);width:auto;min-height:36px;padding:7px 12px;background:#1a3046;border:1px solid #35536b;color:#e6f5fa}
-#section-parcels,#section-avatars{scroll-margin-top:16px;scroll-margin-bottom:110px}
+
 @media(max-width:440px){
  body{padding-bottom:94px}
  .hud{width:calc(100vw - 14px);bottom:max(6px,env(safe-area-inset-bottom));gap:2px;padding:6px;border-radius:15px}
@@ -161,6 +161,13 @@ body{padding-bottom:104px}
     <p class="small muted">Registrá esta billetera una sola vez. El registro es permanente y permite recibir concesiones administrativas de parcelas y avatares.</p>
     <div class="healthActions"><button id="registerPlayerBtn" onclick="registerPlayer()" disabled>Registrar esta billetera</button><span id="playerRegistrationStatus" class="small muted" role="status" aria-live="polite">Conectá tu billetera para consultar el registro.</span></div>
   </section>
+  <section class="panel" style="margin-top:12px">
+    <div class="row"><h3>📡 Actividad on-chain</h3><span class="small muted" id="blockStatus">Sin conexión</span></div>
+    <div id="activity" class="log">Esperando conexión con WORLD COLONIES Devnet…</div>
+  </section>
+</section>
+
+<section id="page-lands" class="page">
   <div class="layout">
     <section class="panel" id="section-parcels">
       <div class="row"><h3>🪐 Mis parcelas</h3><span class="pill" id="ownedCount">0 parcelas</span></div>
@@ -187,6 +194,10 @@ body{padding-bottom:104px}
       <p class="small muted">Cada NFT es soulbound: queda vinculado permanentemente a la wallet compradora y no puede transferirse ni venderse.</p><div class="notice" id="marketNotice" style="margin-top:10px">Mercado de temporada: pool Uniswap pendiente de creación.</div><a id="marketLink" class="pill hidden" href="#" target="_blank" rel="noopener noreferrer" style="margin-top:9px;text-decoration:none">Abrir mercado en Uniswap</a>
     </section>
   </div>
+
+</section>
+
+<section id="page-avatars" class="page">
   <section class="panel" id="section-avatars" style="margin-top:12px">
     <div class="row"><h3>🛡️ Avatares de combate</h3><span class="pill" id="avatarOwnedCount">0 avatares</span></div>
     <p class="small muted">Cada avatar es soulbound, queda vinculado a tu billetera y habilita participar en combate. Podés comprar más de uno; no existe un límite por billetera.</p>
@@ -205,11 +216,9 @@ body{padding-bottom:104px}
       <button id="revokeAvatarApprovalBtn" class="danger" style="margin-top:9px" onclick="revokeAvatarApproval()">Revocar autorización</button>
     </div>
   </section>
-  <section class="panel" style="margin-top:12px">
-    <div class="row"><h3>📡 Actividad on-chain</h3><span class="small muted" id="blockStatus">Sin conexión</span></div>
-    <div id="activity" class="log">Esperando conexión con WORLD COLONIES Devnet…</div>
-  </section>
+
 </section>
+
 
 <section id="page-combat" class="page">
   <section class="panel">
