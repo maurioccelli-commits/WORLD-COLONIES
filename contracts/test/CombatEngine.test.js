@@ -24,6 +24,9 @@ describe("CombatEngine deterministic avatar combat", function () {
     const start = now + 100;
     await manager["createSeason(string,string,uint64,uint64)"]("Season 1", "S1", start, 6);
     const season = await manager.seasons(1);
+    await land.configureSeasonIdentity(1);
+    await avatarNFT.configureSeasonIdentity(1);
+    await manager.setSeasonAvatarNFT(1, await avatarNFT.getAddress());
     const token = await ethers.getContractAt("SeasonToken", season.token);
 
     const Production = await ethers.getContractFactory("ProductionEngine");
