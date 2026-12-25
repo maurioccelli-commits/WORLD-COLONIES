@@ -29,7 +29,9 @@ const VAULT_ABI = [
 const TOKEN_ABI = [
   "function seasonId() view returns(uint256)",
   "function seasonManager() view returns(address)",
-  "function rankingEngine() view returns(address)"
+  "function rankingEngine() view returns(address)",
+  "function productionEngine() view returns(address)",
+  "function productionFinalized() view returns(bool)"
 ];
 const CONTROLLER_ABI = [
   "function owner() view returns(address)",
@@ -137,12 +139,16 @@ async function main() {
     throw new Error("La temporada ya comenzó o no queda margen suficiente para desplegar y configurar. Se requiere al menos " + minimumRemaining + " segundos.");
   }
   const token = new ethers.Contract(season.token, TOKEN_ABI, ethers.provider);
-  const [tokenSeasonId, tokenManager, currentRanking, vaultRanking, scheduleConfigured] = await Promise.all([
-    token.seasonId(), token.seasonManager(), token.rankingEngine(), vault.rankingEngineOf(seasonId), vault.scheduleConfigured(seasonId)
+  const [tokenSeasonId, tokenManager, currentRanking, currentProduction, productionFinalized, vaultRanking, scheduleConfigured] = await Promise.all([
+    token.seasonId(), token.seasonManager(), token.rankingEngine(), token.productionEngine(),
+    token.productionFinalized(), vault.rankingEngineOf(seasonId), vault.scheduleConfigured(seasonId)
   ]);
   if (BigInt(tokenSeasonId) !== seasonId || tokenManager.toLowerCase() !== managerAddress.toLowerCase()) throw new Error("El token de temporada no coincide con el manager o seasonId indicado.");
-  if (currentRanking !== ethers.ZeroAddress || vaultRanking !== ethers.ZeroAddress || scheduleConfigured) {
-    throw new Error("La temporada ya tiene configuración de ranking o premios. Se detiene para evitar duplicados.");
+  if (
+    currentRanking !== ethers.ZeroAddress || currentProduction !== ethers.ZeroAddress ||
+    vaultRanking !== ethers.ZeroAddress || scheduleConfigured || productionFinalized
+  ) {
+    throw new Error("La temporada ya tiene configuración de ranking/producción/premios o fue finalizada. Se detiene para evitar duplicados.");
   }
 
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
