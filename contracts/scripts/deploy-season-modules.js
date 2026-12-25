@@ -15,6 +15,7 @@ const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
   "function setSeasonRankingEngine(uint256 seasonId,address rankingEngine)",
+  "function setSeasonEventEngine(uint256 seasonId,address eventEngine)",
   "function setSeasonModule(uint256 seasonId,address module,bool canMint,bool canMoveEligible)"
 ];
 const VAULT_ABI = [
@@ -174,6 +175,7 @@ async function main() {
   const eventEngineAddress = await eventEngine.getAddress();
   const transactions = [
     createSafeTransaction(managerAddress, managerInterface, "setSeasonRankingEngine", [seasonId.toString(), rankingAddress]),
+    createSafeTransaction(managerAddress, managerInterface, "setSeasonEventEngine", [seasonId.toString(), eventEngineAddress]),
     createSafeTransaction(vaultAddress, vaultInterface, "setRankingEngine", [seasonId.toString(), rankingAddress]),
     createSafeTransaction(vaultAddress, vaultInterface, "setPrizeSchedule", [seasonId.toString(), APPROVED_PRIZE_SCHEDULE_BPS]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), productionAddress, true, false]),
@@ -185,12 +187,13 @@ async function main() {
     const batch = createSafeBatch({
       chainId: 4801, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
       name: "WORLD COLONIES · Configurar temporada " + seasonId,
-      description: "Siete llamadas administrativas: ranking, premios, producción, progresión, controlador administrativo y autorización del CombatEngine como controlador de combate de esta temporada. El motor de eventos queda desplegado, pero su multiplicador aún no se aplica a producción. Requiere el umbral configurado de la Safe.",
+      description: "Ocho llamadas administrativas: ranking, motor de eventos, premios, producción, progresión, controlador administrativo y autorización del CombatEngine. El motor de eventos queda conectado a la producción por intervalos. Requiere el umbral configurado de la Safe.",
       transactions
     });
     writeBatch(batch, batchOutput);
   } else {
     await (await manager.setSeasonRankingEngine(seasonId, rankingAddress)).wait();
+    await (await manager.setSeasonEventEngine(seasonId, eventEngineAddress)).wait();
     await (await vault.setRankingEngine(seasonId, rankingAddress)).wait();
     await (await vault.setPrizeSchedule(seasonId, APPROVED_PRIZE_SCHEDULE_BPS)).wait();
     await (await manager.setSeasonModule(seasonId, productionAddress, true, false)).wait();
@@ -212,7 +215,7 @@ async function main() {
     safeBatchTransactions: ownerIsSafe ? transactions.length : 0,
     broadcastAdministrativeTransactions: !ownerIsSafe
   }, null, 2));
-  if (ownerIsSafe) console.log("Los módulos de temporada ya están desplegados, pero todavía NO están conectados a la temporada. Importá el JSON en Safe Transaction Builder y ejecutalo con el umbral configurado.");
+  if (ownerIsSafe) console.log("Los módulos de temporada están desplegados, pero requieren ejecutar el lote Safe para conectarlos a la temporada. Importá el JSON en Safe Transaction Builder y ejecutalo con el umbral configurado.");
   else console.log("Los módulos quedaron desplegados y configurados por el propietario individual.");
 }
 
