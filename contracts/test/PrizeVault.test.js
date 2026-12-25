@@ -171,12 +171,16 @@ describe("PrizeVault", function () {
     expect(await ranking.winnerCount()).to.equal(205);
     expect(await vault.seasonFinalized(1)).to.equal(true);
     let allocated = 0n;
+    const payouts = [];
     for (const account of players) {
       const amount = await vault.prizeAmount(1, account);
-      expect(amount).to.equal(4);
+      expect(amount === 4n || amount === 5n).to.equal(true);
+      payouts.push(amount);
       allocated += amount;
     }
-    expect(allocated).to.equal(820);
+    expect(payouts.filter(amount => amount === 5n)).to.have.length(180);
+    expect(payouts.filter(amount => amount === 4n)).to.have.length(25);
+    expect(allocated).to.equal(1000);
     expect(await vault.totalAccounted()).to.equal(1000);
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(1000);
 
