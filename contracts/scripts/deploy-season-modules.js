@@ -85,7 +85,7 @@ async function main() {
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   const vaultAddress = process.env.PRIZE_VAULT_ADDRESS;
   const landAddress = process.env.LAND_NFT_ADDRESS;
-  const avatarAddress = process.env.COMBAT_AVATAR_NFT_ADDRESS;
+  const avatarAddress = process.env.AVATAR_NFT_ADDRESS || process.env.COMBAT_AVATAR_NFT_ADDRESS;
   const controllerAddress = process.env.ADMIN_ASSET_CONTROLLER_ADDRESS;
   const seasonId = BigInt(process.env.SEASON_ID || "0");
   for (const [name, address] of [["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["LAND_NFT_ADDRESS", landAddress], ["COMBAT_AVATAR_NFT_ADDRESS", avatarAddress], ["ADMIN_ASSET_CONTROLLER_ADDRESS", controllerAddress]]) {
