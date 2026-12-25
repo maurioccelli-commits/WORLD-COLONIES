@@ -14,19 +14,21 @@ const SAFE_ABI = [
 const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
+  "function seasonLandNFT(uint256) view returns(address)",
+  "function seasonAvatarNFT(uint256) view returns(address)",
+  "function eventEngineForSeason(uint256) view returns(address)",
+  "function setSeasonAvatarNFT(uint256 seasonId,address avatarNFT)",
   "function setSeasonRankingEngine(uint256 seasonId,address rankingEngine)",
   "function setSeasonEventEngine(uint256 seasonId,address eventEngine)",
-  "function eventEngineForSeason(uint256 seasonId) view returns(address)",
-  "function seasonLandNFT(uint256 seasonId) view returns(address)",
-  "function seasonAvatarNFT(uint256 seasonId) view returns(address)",
-  "function setSeasonAvatarNFT(uint256 seasonId,address avatarNFT)",
   "function setSeasonModule(uint256 seasonId,address module,bool canMint,bool canMoveEligible)",
   "function setSeasonClosureModules(uint256 seasonId,address productionEngine,address prizeVault)"
 ];
 const VAULT_ABI = [
   "function owner() view returns(address)",
+  "function wld() view returns(address)",
   "function rankingEngineOf(uint256) view returns(address)",
   "function scheduleConfigured(uint256) view returns(bool)",
+  "function setSaleAuthorization(address sale,bool authorized)",
   "function setRankingEngine(uint256 seasonId,address rankingEngine)",
   "function setPrizeSchedule(uint256 seasonId,uint16[] sharesBps)"
 ];
@@ -35,25 +37,29 @@ const TOKEN_ABI = [
   "function seasonManager() view returns(address)",
   "function rankingEngine() view returns(address)",
   "function productionEngine() view returns(address)",
-  "function productionFinalized() view returns(bool)"
+  "function productionFinalized() view returns(bool)",
+  "function combatControllers(address) view returns(bool)"
 ];
-const CONTROLLER_ABI = [
+const REGISTRY_ABI = ["function owner() view returns(address)"];
+const NFT_CONFIG_ABI = [
+  "function setAdminController(address controller)",
   "function owner() view returns(address)",
-  "function landNFT() view returns(address)",
-  "function avatarNFT() view returns(address)",
-  "function registry() view returns(address)",
-  "function progressionForSeason(uint256) view returns(address)",
-  "function setSeasonProgression(uint256 seasonId,address progression)"
+  "function sale() view returns(address)",
+  "function playerRegistry() view returns(address)",
+  "function seasonId() view returns(uint256)",
+  "function seasonIdentityConfigured() view returns(bool)",
+  "function transferOwnership(address newOwner)"
 ];
+const PROGRESSION_CONFIG_ABI = ["function setAdminController(address controller)"];
 
 async function requireCode(provider, address, label) {
   if (!ethers.isAddress(address) || (await provider.getCode(address)) === "0x") {
-    throw new Error(label + " no es una dirección válida con contrato desplegado.");
+    throw new Error(label + " debe ser una dirección válida con contrato desplegado.");
   }
 }
-async function assertSafe(provider, adminOwnerAddress) {
-  await requireCode(provider, adminOwnerAddress, "ADMIN_OWNER_ADDRESS");
-  const safe = new ethers.Contract(adminOwnerAddress, SAFE_ABI, provider);
+async function assertSafe(provider, address) {
+  await requireCode(provider, address, "ADMIN_OWNER_ADDRESS");
+  const safe = new ethers.Contract(address, SAFE_ABI, provider);
   const [owners, threshold] = await Promise.all([safe.getOwners(), safe.getThreshold()]);
   const [modules] = await safe.getModulesPaginated("0x0000000000000000000000000000000000000001", 10);
   if (owners.length !== 3 || new Set(owners.map(x => x.toLowerCase())).size !== 3 || BigInt(threshold) !== 2n || modules.length !== 0) {
@@ -85,21 +91,28 @@ async function deploy(name, args) {
 
 async function main() {
   const network = await ethers.provider.getNetwork();
-  if (Number(network.chainId) !== 4801) throw new Error("El despliegue de módulos está limitado a World Chain Sepolia (4801). Mainnet bloqueada.");
+  if (Number(network.chainId) !== 4801) throw new Error("El despliegue de temporadas está limitado a World Chain Sepolia (4801). Mainnet bloqueada.");
   const [operator] = await ethers.getSigners();
-  if (!operator) throw new Error("Falta DEPLOYER_PRIVATE_KEY para desplegar los módulos sin privilegios administrativos.");
+  if (!operator) throw new Error("Falta DEPLOYER_PRIVATE_KEY para desplegar los contratos.");
 
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || operator.address;
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   const vaultAddress = process.env.PRIZE_VAULT_ADDRESS;
-  const landAddress = process.env.LAND_NFT_ADDRESS;
-  const avatarAddress = process.env.AVATAR_NFT_ADDRESS || process.env.COMBAT_AVATAR_NFT_ADDRESS;
   const registryAddress = process.env.PLAYER_REGISTRY_ADDRESS;
-  const controllerAddress = process.env.ADMIN_ASSET_CONTROLLER_ADDRESS;
+  const wldAddress = process.env.WLD_TOKEN_ADDRESS;
+  const developmentTreasury = process.env.DEVELOPMENT_TREASURY_ADDRESS;
+  const creatorTreasury = process.env.CREATOR_TREASURY_ADDRESS;
   const seasonId = BigInt(process.env.SEASON_ID || "0");
-  for (const [name, address] of [["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["LAND_NFT_ADDRESS", landAddress], ["AVATAR_NFT_ADDRESS", avatarAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress], ["ADMIN_ASSET_CONTROLLER_ADDRESS", controllerAddress]]) {
-    if (!address || !ethers.isAddress(address)) throw new Error(name + " debe ser una dirección válida.");
-    if (name !== "ADMIN_OWNER_ADDRESS") await requireCode(ethers.provider, address, name);
+  for (const [name, address] of [
+    ["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress],
+    ["PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress],
+    ["WLD_TOKEN_ADDRESS", wldAddress], ["DEVELOPMENT_TREASURY_ADDRESS", developmentTreasury],
+    ["CREATOR_TREASURY_ADDRESS", creatorTreasury]
+  ]) {
+    if (!address || !ethers.isAddress(address) || address === ethers.ZeroAddress) throw new Error(name + " debe ser una dirección EVM válida y no nula.");
+  }
+  for (const [name, address] of [["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress], ["WLD_TOKEN_ADDRESS", wldAddress]]) {
+    await requireCode(ethers.provider, address, name);
   }
   const ownerIsSafe = (await ethers.provider.getCode(adminOwnerAddress)) !== "0x";
   if (ownerIsSafe) await assertSafe(ethers.provider, adminOwnerAddress);
@@ -108,50 +121,22 @@ async function main() {
   }
   if (seasonId <= 0n) throw new Error("SEASON_ID debe ser el identificador confirmado de la temporada recién creada.");
 
-  const adminRunner = ownerIsSafe ? ethers.provider : operator;
-  const manager = new ethers.Contract(managerAddress, MANAGER_ABI, adminRunner);
-  const vault = new ethers.Contract(vaultAddress, VAULT_ABI, adminRunner);
-  const controller = new ethers.Contract(controllerAddress, CONTROLLER_ABI, adminRunner);
   const batchOutput = ownerIsSafe ? assertOutputAvailable("configure-season-" + seasonId + ".json") : null;
-  const [managerOwner, vaultOwner, controllerOwner, controllerLand, controllerAvatar, controllerRegistry, existingProgression, existingEventEngine, season] = await Promise.all([
-    manager.owner(), vault.owner(), controller.owner(), controller.landNFT(), controller.avatarNFT(), controller.registry(),
-    controller.progressionForSeason(seasonId), manager.eventEngineForSeason(seasonId), manager.seasons(seasonId)
+  const manager = new ethers.Contract(managerAddress, MANAGER_ABI, ownerIsSafe ? ethers.provider : operator);
+  const vault = new ethers.Contract(vaultAddress, VAULT_ABI, ownerIsSafe ? ethers.provider : operator);
+  const [managerOwner, vaultOwner, registryOwner, vaultWld, season, registeredLandNFT, registeredAvatarNFT, existingEventEngine] = await Promise.all([
+    manager.owner(), vault.owner(), new ethers.Contract(registryAddress, REGISTRY_ABI, ethers.provider).owner(),
+    vault.wld(), manager.seasons(seasonId), manager.seasonLandNFT(seasonId), manager.seasonAvatarNFT(seasonId),
+    manager.eventEngineForSeason(seasonId)
   ]);
-  for (const [label, owner] of [["SeasonManager", managerOwner], ["PrizeVault", vaultOwner], ["AdminAssetController", controllerOwner]]) {
+  for (const [label, owner] of [["SeasonManager", managerOwner], ["PrizeVault", vaultOwner], ["PlayerRegistry", registryOwner]]) {
     if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a ADMIN_OWNER_ADDRESS.");
   }
-  if (
-    controllerLand.toLowerCase() !== landAddress.toLowerCase() ||
-    controllerAvatar.toLowerCase() !== avatarAddress.toLowerCase() ||
-    controllerRegistry.toLowerCase() !== registryAddress.toLowerCase()
-  ) throw new Error("Las direcciones de NFT y registro del controlador no coinciden con la configuración.");
-  const registryAbi = [
-    "function playerRegistry() view returns(address)",
-    "function seasonId() view returns(uint256)",
-    "function seasonIdentityConfigured() view returns(bool)"
-  ];
-  const [landRegistry, avatarRegistry, landSeasonId, avatarSeasonId, landIdentityConfigured, avatarIdentityConfigured, registeredLandNFT, registeredAvatarNFT] = await Promise.all([
-    new ethers.Contract(landAddress, registryAbi, ethers.provider).playerRegistry(),
-    new ethers.Contract(avatarAddress, registryAbi, ethers.provider).playerRegistry(),
-    new ethers.Contract(landAddress, registryAbi, ethers.provider).seasonId(),
-    new ethers.Contract(avatarAddress, registryAbi, ethers.provider).seasonId(),
-    new ethers.Contract(landAddress, registryAbi, ethers.provider).seasonIdentityConfigured(),
-    new ethers.Contract(avatarAddress, registryAbi, ethers.provider).seasonIdentityConfigured(),
-    manager.seasonLandNFT(seasonId), manager.seasonAvatarNFT(seasonId)
-  ]);
-  if (landRegistry.toLowerCase() !== registryAddress.toLowerCase() || avatarRegistry.toLowerCase() !== registryAddress.toLowerCase()) {
-    throw new Error("Los NFT no usan el PlayerRegistry indicado.");
-  }
-  if (!landIdentityConfigured || !avatarIdentityConfigured || BigInt(landSeasonId) !== seasonId || BigInt(avatarSeasonId) !== seasonId) {
-    throw new Error("Los NFT deben ser colecciones nuevas, configuradas con el ID exacto de esta temporada; no se permite reutilizar colecciones anteriores.");
-  }
-  if ((registeredLandNFT !== ethers.ZeroAddress && registeredLandNFT.toLowerCase() !== landAddress.toLowerCase()) ||
-      (registeredAvatarNFT !== ethers.ZeroAddress && registeredAvatarNFT.toLowerCase() !== avatarAddress.toLowerCase())) {
-    throw new Error("SeasonManager ya tiene registrada otra colección NFT para esta temporada; no se permite reemplazarla ni reutilizarla.");
-  }
-  if (existingProgression !== ethers.ZeroAddress) throw new Error("Esta temporada ya tiene una progresión configurada en AdminAssetController.");
-  if (existingEventEngine !== ethers.ZeroAddress) throw new Error("Esta temporada ya tiene un motor de eventos configurado.");
+  if (vaultWld.toLowerCase() !== wldAddress.toLowerCase()) throw new Error("WLD_TOKEN_ADDRESS no coincide con PrizeVault.wld().");
   if (season.token === ethers.ZeroAddress) throw new Error("SEASON_ID no existe en SeasonManager.");
+  if (registeredLandNFT !== ethers.ZeroAddress || registeredAvatarNFT !== ethers.ZeroAddress || existingEventEngine !== ethers.ZeroAddress) {
+    throw new Error("La temporada ya tiene colecciones NFT o motor de eventos registrados. No se reutilizan ni reemplazan contratos.");
+  }
   const latest = await ethers.provider.getBlock("latest");
   const minimumRemaining = BigInt(process.env.MIN_SEASON_SETUP_REMAINING_SECONDS || "3600");
   if (minimumRemaining < 900n) throw new Error("MIN_SEASON_SETUP_REMAINING_SECONDS no puede ser inferior a 15 minutos.");
@@ -164,112 +149,164 @@ async function main() {
     token.productionFinalized(), vault.rankingEngineOf(seasonId), vault.scheduleConfigured(seasonId)
   ]);
   if (BigInt(tokenSeasonId) !== seasonId || tokenManager.toLowerCase() !== managerAddress.toLowerCase()) throw new Error("El token de temporada no coincide con el manager o seasonId indicado.");
-  if (
-    currentRanking !== ethers.ZeroAddress || currentProduction !== ethers.ZeroAddress ||
-    vaultRanking !== ethers.ZeroAddress || scheduleConfigured || productionFinalized
-  ) {
+  if (currentRanking !== ethers.ZeroAddress || currentProduction !== ethers.ZeroAddress || vaultRanking !== ethers.ZeroAddress || scheduleConfigured || productionFinalized) {
     throw new Error("La temporada ya tiene configuración de ranking/producción/premios o fue finalizada. Se detiene para evitar duplicados.");
   }
 
+  const landPrice = ethers.parseUnits(process.env.LAND_PRICE_WLD || "10", 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
-  if (productionRate <= 0n) throw new Error("TOKENS_PER_LAND_PER_HOUR debe ser mayor que cero.");
+  if (landPrice <= 0n || productionRate <= 0n) throw new Error("LAND_PRICE_WLD y TOKENS_PER_LAND_PER_HOUR deben ser mayores que cero.");
 
-  console.log("Preflight correcto. Se desplegarán cinco contratos y se configurarán bajo el propietario actual.", {
-    chainId: 4801, seasonId: seasonId.toString(), adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner", operator: operator.address
+  console.log("Preflight correcto. Se desplegarán colecciones NFT, ventas y módulos exclusivos de la temporada.", {
+    chainId: 4801, seasonId: seasonId.toString(), adminOwner: adminOwnerAddress,
+    adminMode: ownerIsSafe ? "Safe" : "single-owner", operator: operator.address
   });
+
+  // Every season receives fresh NFT contracts. Local IDs restart at 1 inside each collection.
+  const land = await deploy("SeasonalLandNFT", [operator.address]);
+  await (await land.configureSeasonIdentity(seasonId)).wait();
+  await (await land.setPlayerRegistry(registryAddress)).wait();
+  const avatarNFT = await deploy("CombatAvatarNFT", [operator.address]);
+  await (await avatarNFT.configureSeasonIdentity(seasonId)).wait();
+  await (await avatarNFT.setPlayerRegistry(registryAddress)).wait();
+
+  const landSale = await deploy("SeasonalLandSale", [
+    adminOwnerAddress, wldAddress, await land.getAddress(), managerAddress, vaultAddress,
+    developmentTreasury, creatorTreasury, landPrice
+  ]);
+  await (await land.setSale(await landSale.getAddress())).wait();
+  const avatarSale = await deploy("CombatAvatarSale", [
+    adminOwnerAddress, wldAddress, await avatarNFT.getAddress(), managerAddress, vaultAddress,
+    developmentTreasury, creatorTreasury
+  ]);
+  await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
+
   const ranking = await deploy("RankingEngine", [managerAddress, seasonId, 30]);
-  console.log("RankingEngine desplegado:", await ranking.getAddress());
-  const production = await deploy("ProductionEngine", [landAddress, managerAddress, seasonId, productionRate]);
-  console.log("ProductionEngine desplegado:", await production.getAddress());
-  const progression = await deploy("LandProgression", [landAddress, managerAddress, season.token, seasonId, adminOwnerAddress, controllerAddress]);
-  console.log("LandProgression desplegado:", await progression.getAddress());
-  // One immutable event calendar per season; ProductionEngine applies its
-  // interval-weighted multipliers to every claim and final settlement.
+  const production = await deploy("ProductionEngine", [await land.getAddress(), managerAddress, seasonId, productionRate]);
+  const progression = await deploy("LandProgression", [
+    await land.getAddress(), managerAddress, season.token, seasonId, adminOwnerAddress, ethers.ZeroAddress
+  ]);
   const eventEngine = await deploy("SeasonEventEngine", [adminOwnerAddress, managerAddress]);
-  console.log("SeasonEventEngine desplegado:", await eventEngine.getAddress());
   const combat = await deploy("CombatEngine", [
-    landAddress, avatarAddress, managerAddress, await production.getAddress(),
+    await land.getAddress(), await avatarNFT.getAddress(), managerAddress, await production.getAddress(),
     season.token, await progression.getAddress(), seasonId
   ]);
-  console.log("CombatEngine desplegado:", await combat.getAddress());
+  const controller = await deploy("AdminAssetController", [
+    adminOwnerAddress, registryAddress, await land.getAddress(), await avatarNFT.getAddress(),
+    seasonId, await progression.getAddress()
+  ]);
 
-  const [rankingManager, rankingSeason, productionLand, productionSeason, progressionOwner, progressionController,
-    combatLand, combatAvatar, combatManager, combatProduction, combatToken, combatProgression, combatSeason] = await Promise.all([
-    ranking.seasonManager(), ranking.seasonId(), production.landNFT(), production.seasonId(), progression.owner(), progression.adminController(),
-    combat.landNFT(), combat.avatarNFT(), combat.seasonManager(), combat.productionEngine(), combat.seasonToken(),
-    combat.landProgression(), combat.seasonId()
+  // NFT owners become the season administrator after the operator completes one-time wiring.
+  await (await land.transferOwnership(adminOwnerAddress)).wait();
+  await (await avatarNFT.transferOwnership(adminOwnerAddress)).wait();
+
+  const [landSeason, avatarSeason, landRegistry, avatarRegistry, landSaleAddress, avatarSaleAddress,
+    controllerLand, controllerAvatar, controllerRegistry, progressionOwner, progressionSeason, progressionLand,
+    productionLand, productionSeason, combatLand, combatAvatar, combatSeason] = await Promise.all([
+    land.seasonId(), avatarNFT.seasonId(), land.playerRegistry(), avatarNFT.playerRegistry(),
+    land.sale(), avatarNFT.sale(), controller.landNFT(), controller.avatarNFT(), controller.registry(),
+    progression.owner(), progression.seasonId(), progression.landNFT(), production.landNFT(), production.seasonId(),
+    combat.landNFT(), combat.avatarNFT(), combat.seasonId()
   ]);
   if (
-    rankingManager.toLowerCase() !== managerAddress.toLowerCase() || BigInt(rankingSeason) !== seasonId ||
-    productionLand.toLowerCase() !== landAddress.toLowerCase() || BigInt(productionSeason) !== seasonId ||
-    progressionOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() || progressionController.toLowerCase() !== controllerAddress.toLowerCase() ||
-    combatLand.toLowerCase() !== landAddress.toLowerCase() || combatAvatar.toLowerCase() !== avatarAddress.toLowerCase() ||
-    combatManager.toLowerCase() !== managerAddress.toLowerCase() || combatProduction.toLowerCase() !== (await production.getAddress()).toLowerCase() ||
-    combatToken.toLowerCase() !== season.token.toLowerCase() || combatProgression.toLowerCase() !== (await progression.getAddress()).toLowerCase() ||
-    BigInt(combatSeason) !== seasonId
-  ) throw new Error("La verificación posterior al despliegue no coincide. No se genera el lote Safe.");
+    landSeason !== seasonId || avatarSeason !== seasonId || landRegistry.toLowerCase() !== registryAddress.toLowerCase() ||
+    avatarRegistry.toLowerCase() !== registryAddress.toLowerCase() || landSaleAddress.toLowerCase() !== (await landSale.getAddress()).toLowerCase() ||
+    avatarSaleAddress.toLowerCase() !== (await avatarSale.getAddress()).toLowerCase() ||
+    controllerLand.toLowerCase() !== (await land.getAddress()).toLowerCase() ||
+    controllerAvatar.toLowerCase() !== (await avatarNFT.getAddress()).toLowerCase() ||
+    controllerRegistry.toLowerCase() !== registryAddress.toLowerCase() ||
+    progressionOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() || progressionSeason !== seasonId ||
+    progressionLand.toLowerCase() !== (await land.getAddress()).toLowerCase() ||
+    productionLand.toLowerCase() !== (await land.getAddress()).toLowerCase() || productionSeason !== seasonId ||
+    combatLand.toLowerCase() !== (await land.getAddress()).toLowerCase() ||
+    combatAvatar.toLowerCase() !== (await avatarNFT.getAddress()).toLowerCase() || combatSeason !== seasonId
+  ) throw new Error("La verificación posterior al despliegue no coincide. No se prepara la configuración Safe.");
 
   const managerInterface = new ethers.Interface(MANAGER_ABI);
   const vaultInterface = new ethers.Interface(VAULT_ABI);
-  const controllerInterface = new ethers.Interface(CONTROLLER_ABI);
+  const landInterface = new ethers.Interface(NFT_CONFIG_ABI);
+  const avatarInterface = new ethers.Interface(NFT_CONFIG_ABI);
+  const progressionInterface = new ethers.Interface(PROGRESSION_CONFIG_ABI);
   const rankingAddress = await ranking.getAddress();
   const productionAddress = await production.getAddress();
   const progressionAddress = await progression.getAddress();
-  const eventEngineAddress = await eventEngine.getAddress();
-  const transactions = [];
-  if (registeredAvatarNFT === ethers.ZeroAddress) {
-    transactions.push(createSafeTransaction(managerAddress, managerInterface, "setSeasonAvatarNFT", [seasonId.toString(), avatarAddress]));
-  }
-  transactions.push(
+  const eventAddress = await eventEngine.getAddress();
+  const combatAddress = await combat.getAddress();
+  const controllerAddress = await controller.getAddress();
+  const landAddress = await land.getAddress();
+  const avatarAddress = await avatarNFT.getAddress();
+  const landSaleAddress = await landSale.getAddress();
+  const avatarSaleAddress = await avatarSale.getAddress();
+
+  const transactions = [
+    createSafeTransaction(managerAddress, managerInterface, "setSeasonAvatarNFT", [seasonId.toString(), avatarAddress]),
+    createSafeTransaction(vaultAddress, vaultInterface, "setSaleAuthorization", [landSaleAddress, true]),
+    createSafeTransaction(vaultAddress, vaultInterface, "setSaleAuthorization", [avatarSaleAddress, true]),
+    createSafeTransaction(landAddress, landInterface, "setAdminController", [controllerAddress]),
+    createSafeTransaction(avatarAddress, avatarInterface, "setAdminController", [controllerAddress]),
+    createSafeTransaction(progressionAddress, progressionInterface, "setAdminController", [controllerAddress]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonRankingEngine", [seasonId.toString(), rankingAddress]),
-    createSafeTransaction(managerAddress, managerInterface, "setSeasonEventEngine", [seasonId.toString(), eventEngineAddress]),
+    createSafeTransaction(managerAddress, managerInterface, "setSeasonEventEngine", [seasonId.toString(), eventAddress]),
     createSafeTransaction(vaultAddress, vaultInterface, "setRankingEngine", [seasonId.toString(), rankingAddress]),
     createSafeTransaction(vaultAddress, vaultInterface, "setPrizeSchedule", [seasonId.toString(), APPROVED_PRIZE_SCHEDULE_BPS]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), productionAddress, true, false]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), progressionAddress, false, true]),
-    createSafeTransaction(controllerAddress, controllerInterface, "setSeasonProgression", [seasonId.toString(), progressionAddress]),
-    createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), await combat.getAddress(), false, true]),
+    createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), combatAddress, false, true]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonClosureModules", [seasonId.toString(), productionAddress, vaultAddress])
-  );
+  ];
+
   if (ownerIsSafe) {
     const batch = createSafeBatch({
       chainId: 4801, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
-      name: "WORLD COLONIES · Configurar temporada " + seasonId,
-      description: "Configuración administrativa de ranking, eventos, premios, producción, progresión, CombatEngine y cierre. Incluye el registro del NFT de avatares si todavía no está registrado. Requiere el umbral configurado de la Safe.",
+      name: "WORLD COLONIES · Desplegar y configurar temporada " + seasonId,
+      description: "Catorce operaciones administrativas: registrar avatar NFT, autorizar ventas, enlazar controladores, configurar ranking/eventos/producción/combate y registrar cierre. Las colecciones NFT y módulos ya están desplegados y sus direcciones verificadas. Requiere dos de tres firmas.",
       transactions
     });
     writeBatch(batch, batchOutput);
   } else {
-    if (registeredAvatarNFT === ethers.ZeroAddress) await (await manager.setSeasonAvatarNFT(seasonId, avatarAddress)).wait();
+    await (await manager.setSeasonAvatarNFT(seasonId, avatarAddress)).wait();
+    await (await vault.setSaleAuthorization(landSaleAddress, true)).wait();
+    await (await vault.setSaleAuthorization(avatarSaleAddress, true)).wait();
+    await (await land.setAdminController(controllerAddress)).wait();
+    await (await avatarNFT.setAdminController(controllerAddress)).wait();
+    await (await progression.setAdminController(controllerAddress)).wait();
     await (await manager.setSeasonRankingEngine(seasonId, rankingAddress)).wait();
-    await (await manager.setSeasonEventEngine(seasonId, eventEngineAddress)).wait();
+    await (await manager.setSeasonEventEngine(seasonId, eventAddress)).wait();
     await (await vault.setRankingEngine(seasonId, rankingAddress)).wait();
     await (await vault.setPrizeSchedule(seasonId, APPROVED_PRIZE_SCHEDULE_BPS)).wait();
     await (await manager.setSeasonModule(seasonId, productionAddress, true, false)).wait();
     await (await manager.setSeasonModule(seasonId, progressionAddress, false, true)).wait();
-    await (await controller.setSeasonProgression(seasonId, progressionAddress)).wait();
-    await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
+    await (await manager.setSeasonModule(seasonId, combatAddress, false, true)).wait();
     await (await manager.setSeasonClosureModules(seasonId, productionAddress, vaultAddress)).wait();
-    const combatAuthorized = await token.combatControllers(await combat.getAddress());
-    if (!combatAuthorized) throw new Error("CombatEngine no quedó autorizado como controlador de combate de la temporada.");
+    if (!(await token.combatControllers(combatAddress))) throw new Error("CombatEngine no quedó autorizado como controlador de combate de la temporada.");
     console.log("Configuración de temporada ejecutada directamente por la billetera propietaria.");
   }
+
   console.log(JSON.stringify({
     chainId: 4801, seasonId: seasonId.toString(), seasonToken: season.token,
     seasonStart: Number(season.startTime), seasonEnd: Number(season.endTime),
     adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner",
     deployedBy: operator.address,
-    contracts: { rankingEngine: rankingAddress, productionEngine: productionAddress, landProgression: progressionAddress, seasonEventEngine: eventEngineAddress, combatEngine: await combat.getAddress() },
+    collections: {
+      landNFT: landAddress, avatarNFT: avatarAddress,
+      landCollection: "PLOT S" + seasonId, avatarCollection: "AVATAR S" + seasonId
+    },
+    sales: { landSale: landSaleAddress, avatarSale: avatarSaleAddress, landPriceWld: process.env.LAND_PRICE_WLD || "10", avatarPriceWld: "2.5" },
+    adminAssetController: controllerAddress,
+    contracts: {
+      rankingEngine: rankingAddress, productionEngine: productionAddress,
+      landProgression: progressionAddress, seasonEventEngine: eventAddress, combatEngine: combatAddress
+    },
     productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
     prizeScheduleBps: APPROVED_PRIZE_SCHEDULE_BPS,
     safeBatchTransactions: ownerIsSafe ? transactions.length : 0,
     broadcastAdministrativeTransactions: !ownerIsSafe
   }, null, 2));
-  if (ownerIsSafe) console.log("Los módulos de temporada están desplegados, pero requieren ejecutar el lote Safe para conectarlos a la temporada. Importá el JSON en Safe Transaction Builder y ejecutalo con el umbral configurado.");
-  else console.log("Los módulos quedaron desplegados y configurados por el propietario individual.");
+  if (ownerIsSafe) console.log("Los contratos nuevos están desplegados; importá el JSON en Safe Transaction Builder y ejecutalo con dos de los tres firmantes. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
+  else console.log("Los contratos de la temporada quedaron desplegados y configurados. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
 }
 
 main().catch(error => {
-  console.error("No se pudieron preparar los módulos de la temporada:", error.shortMessage || error.message || error);
+  console.error("No se pudo desplegar/preparar la temporada:", error.shortMessage || error.message || error);
   process.exitCode = 1;
 });
