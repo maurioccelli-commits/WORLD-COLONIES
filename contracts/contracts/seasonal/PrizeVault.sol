@@ -146,6 +146,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
                 || ranking.seasonId() != seasonId
                 || ranking.seasonManager() != address(seasonManager)
                 || ranking.seasonEnd() != endTime
+                || ranking.maxWinners() != MAX_POSITIONS
         ) revert InvalidRankingEngine();
         if (scheduleConfigured[seasonId] && _prizeSchedule[seasonId].length < ranking.maxWinners()) revert InvalidSchedule();
         rankingEngineOf[seasonId] = rankingEngine;
