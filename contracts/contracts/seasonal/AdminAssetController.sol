@@ -42,6 +42,7 @@ contract AdminAssetController is Ownable {
     error InvalidProgression();
     error InvalidSeason();
     error SeasonAlreadyEnded();
+    error ConfigurationLocked();
 
     event LandGranted(address indexed administrator, address indexed recipient, uint256 indexed landId, uint8 level, uint8 specialization);
     event AvatarsGranted(uint256 indexed seasonId, address indexed administrator, address indexed recipient, uint256 quantity, uint256 firstTokenId);
@@ -72,6 +73,9 @@ contract AdminAssetController is Ownable {
     function _setSeasonProgression(uint256 seasonId_, address progression_) internal {
         if (seasonId_ == 0 || progression_ == address(0)) revert InvalidProgression();
         if (progressionForSeason[seasonId_] != address(0)) revert ProgressionAlreadyConfigured();
+        (address seasonToken, uint64 startTime,) = seasonManager.seasons(seasonId_);
+        if (seasonToken == address(0)) revert InvalidSeason();
+        if (block.timestamp >= startTime) revert ConfigurationLocked();
         IGrantProgression candidate = IGrantProgression(progression_);
         if (candidate.seasonId() != seasonId_ || candidate.seasonManager() != address(seasonManager) || candidate.owner() != owner() || candidate.landNFT() != address(landNFT) || candidate.adminController() != address(this)) revert InvalidProgression();
         progressionForSeason[seasonId_] = progression_;
