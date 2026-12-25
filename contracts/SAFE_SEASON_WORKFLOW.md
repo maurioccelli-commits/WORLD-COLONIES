@@ -87,3 +87,8 @@ CONFIRM_SEASON_FINALIZATION=YES SEASON_MANAGER_ADDRESS=0x... PRODUCTION_ENGINE_A
 ```
 
 PRIZE_VAULT_ADDRESS es opcional; si se informa, el script también procesa la asignación de premios después de finalizar el ranking. El script envía transacciones reales a Sepolia; no se ejecuta durante la preparación ni se debe usar en Mainnet. Para producción debe existir un keeper/cron monitorizado que lo dispare al cierre. La blockchain no inicia transacciones por sí sola; cualquier cuenta también puede continuar los lotes permissionless.
+
+
+### Verificación del motor de eventos
+
+El verificador de integración de Sepolia requiere `SEASON_EVENT_ENGINE_ADDRESS`. Comprueba que `SeasonManager.eventEngineForSeason(SEASON_ID)` apunte a esa dirección, que el motor apunte al mismo `SeasonManager`, que `owner()` refleje dinámicamente `SeasonManager.owner()` y que `CombatEngine.landProgression()` coincida con la progresión configurada. La autoridad del motor de eventos no se transfiere por separado: sigue automáticamente al propietario de `SeasonManager`.
