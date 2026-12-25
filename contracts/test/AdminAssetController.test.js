@@ -184,9 +184,9 @@ describe("Registered player administration and atomic asset grants", function ()
     await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
     await ethers.provider.send("evm_mine", []);
     // The progression module burns free balance; mint test balance through an authorized module is deliberately not part of the grant controller.
-    await expect(progression.connect(player).upgradeLand(77, 2))
+    await expect(progression.connect(player).upgradeLand(16505, 2))
       .to.be.revertedWithCustomError(progression, "SpecializationLocked");
-    await expect(progression.connect(player).upgradeLand(77, 1))
+    await expect(progression.connect(player).upgradeLand(16505, 1))
       .to.be.revertedWithCustomError(SeasonToken, "InsufficientFreeBalance");
   });
 
@@ -221,9 +221,9 @@ describe("Registered player administration and atomic asset grants", function ()
     await expect(controller.connect(owner).setSeasonProgression(2, await progression2.getAddress()))
       .to.be.revertedWithCustomError(controller, "ProgressionAlreadyConfigured");
     const player = (await ethers.getSigners())[1];
-    await controller.connect(owner).grantLand(2, player.address, 5, 2, 1);
-    expect(await land.ownerOf(5)).to.equal(player.address);
-    expect(await progression2.levelOf(5)).to.equal(2);
+    await controller.connect(owner).grantLand(2, player.address, 16506, 2, 1);
+    expect(await land.ownerOf(16506)).to.equal(player.address);
+    expect(await progression2.levelOf(16506)).to.equal(2);
   });
 
   it("charges the 25% surcharge on every upgrade of mining and defensive parcels", async function () {
