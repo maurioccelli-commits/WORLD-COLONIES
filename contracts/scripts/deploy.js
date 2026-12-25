@@ -307,15 +307,17 @@ async function main() {
     "function operatorFeeScalar() view returns (uint32)",
     "function operatorFeeConstant() view returns (uint64)"
   ], ethers.provider);
-  let operatorFeeScalar;
-  let operatorFeeConstant;
-  try {
-    [operatorFeeScalar, operatorFeeConstant] = await Promise.all([
-      l1Block.operatorFeeScalar(),
-      l1Block.operatorFeeConstant()
-    ]);
-  } catch (error) {
-    throw new Error("Could not read World Chain operator-fee parameters from the L1Block predeploy: " + error.message);
+  let operatorFeeScalar = 0n;
+  let operatorFeeConstant = 0n;
+  if (localWorldChainFork) {
+    try {
+      [operatorFeeScalar, operatorFeeConstant] = await Promise.all([
+        l1Block.operatorFeeScalar(),
+        l1Block.operatorFeeConstant()
+      ]);
+    } catch (error) {
+      throw new Error("Could not read World Chain operator-fee parameters from the L1Block predeploy: " + error.message);
+    }
   }
 
   let transactionCount = 0;
