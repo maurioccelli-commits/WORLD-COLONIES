@@ -21,6 +21,7 @@ contract SeasonManager is Ownable {
 
     uint256 public seasonCount;
     mapping(uint256 => Season) public seasons;
+    mapping(uint256 => address) public eventEngineForSeason;
 
     error ZeroAddress();
     error InvalidStartTime();
@@ -30,9 +31,12 @@ contract SeasonManager is Ownable {
     error UnknownSeason();
     error ConfigurationLocked();
     error RankingEngineAlreadyConfigured();
+    error EventEngineAlreadyConfigured();
+    error InvalidEventEngine();
 
     event SeasonCreated(uint256 indexed seasonId, address indexed token, uint64 startTime, uint64 endTime);
     event SeasonRankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
+    event SeasonEventEngineConfigured(uint256 indexed seasonId, address indexed eventEngine);
     event SeasonModuleConfigured(uint256 indexed seasonId, address indexed module, bool canMint, bool canMoveEligible);
 
     constructor(address initialOwner) Ownable(initialOwner) {
@@ -115,6 +119,18 @@ contract SeasonManager is Ownable {
         if (block.timestamp >= season.startTime) revert ConfigurationLocked();
         SeasonToken(season.token).setModule(module, canMint, canMoveEligible);
         emit SeasonModuleConfigured(seasonId, module, canMint, canMoveEligible);
+    }
+
+    /// @notice Binds the season's immutable event schedule before the season starts.
+    function setSeasonEventEngine(uint256 seasonId, address eventEngine) external onlyOwner {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (eventEngine == address(0) || eventEngine.code.length == 0) revert InvalidEventEngine();
+        if (ISeasonEventEngineConfig(eventEngine).seasonManager() != address(this)) revert InvalidEventEngine();
+        if (eventEngineForSeason[seasonId] != address(0)) revert EventEngineAlreadyConfigured();
+        eventEngineForSeason[seasonId] = eventEngine;
+        emit SeasonEventEngineConfigured(seasonId, eventEngine);
     }
 
     function setSeasonRankingEngine(uint256 seasonId, address rankingEngine) external onlyOwner {
