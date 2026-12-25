@@ -25,6 +25,7 @@ describe("Seasonal land sale", function () {
 
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);
+    await land.configureSeasonIdentity(1);
 
     const price = ethers.parseUnits("10", 18);
     const Sale = await ethers.getContractFactory("SeasonalLandSale");
@@ -110,6 +111,7 @@ describe("Seasonal land sale", function () {
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);
+    await land.configureSeasonIdentity(1);
     const Sale = await ethers.getContractFactory("SeasonalLandSale");
     const sale = await Sale.deploy(
       owner.address,
