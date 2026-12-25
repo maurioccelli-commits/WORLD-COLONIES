@@ -13,6 +13,7 @@ interface IGrantAvatarNFT {
     function adminMintTo(address recipient, uint256 quantity) external returns (uint256);
 }
 interface IGrantSeasonManager {
+    function owner() external view returns (address);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
 }
 interface IGrantProgression {
@@ -43,10 +44,16 @@ contract AdminAssetController is Ownable {
     error InvalidSeason();
     error SeasonAlreadyEnded();
     error ConfigurationLocked();
+    error AdminOwnerMismatch();
 
     event LandGranted(address indexed administrator, address indexed recipient, uint256 indexed landId, uint8 level, uint8 specialization);
     event AvatarsGranted(uint256 indexed seasonId, address indexed administrator, address indexed recipient, uint256 quantity, uint256 firstTokenId);
     event SeasonProgressionConfigured(uint256 indexed seasonId, address indexed progression);
+
+    modifier onlySeasonAdmin() {
+        if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
+        _;
+    }
 
     constructor(address initialOwner, address registry_, address landNFT_, address avatarNFT_, uint256 initialSeasonId, address initialProgression)
         Ownable(initialOwner)
@@ -60,13 +67,14 @@ contract AdminAssetController is Ownable {
         IGrantProgression initial = IGrantProgression(initialProgression);
         if (initial.seasonId() != initialSeasonId || initial.landNFT() != landNFT_ || initial.owner() != initialOwner || initial.seasonManager() == address(0)) revert InvalidProgression();
         seasonManager = IGrantSeasonManager(initial.seasonManager());
+        if (seasonManager.owner() != initialOwner) revert AdminOwnerMismatch();
         (address seasonToken,,) = seasonManager.seasons(initialSeasonId);
         if (seasonToken == address(0)) revert InvalidSeason();
         progressionForSeason[initialSeasonId] = initialProgression;
         emit SeasonProgressionConfigured(initialSeasonId, initialProgression);
     }
 
-    function setSeasonProgression(uint256 seasonId_, address progression_) external onlyOwner {
+    function setSeasonProgression(uint256 seasonId_, address progression_) external onlySeasonAdmin {
         _setSeasonProgression(seasonId_, progression_);
     }
 
@@ -105,7 +113,7 @@ contract AdminAssetController is Ownable {
         emit LandGranted(msg.sender, recipient, landId, level, specialization);
     }
 
-    function grantAvatars(uint256 seasonId_, address recipient, uint256 quantity) external onlyOwner returns (uint256 firstTokenId) {
+    function grantAvatars(uint256 seasonId_, address recipient, uint256 quantity) external onlySeasonAdmin returns (uint256 firstTokenId) {
         if (recipient == address(0)) revert ZeroAddress();
         if (!registry.isRegistered(recipient)) revert PlayerNotRegistered();
         if (quantity == 0 || quantity > 100) revert InvalidQuantity();
