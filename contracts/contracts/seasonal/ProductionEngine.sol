@@ -17,6 +17,12 @@ interface IProductionSeasonManager {
         view
         returns (address token, uint64 startTime, uint64 endTime);
     function currentSeasonPhase(uint256 seasonId) external view returns (uint8);
+    function eventEngineForSeason(uint256 seasonId) external view returns (address);
+}
+
+interface IProductionEventEngine {
+    function weightedProductionSeconds(uint256 seasonId, uint64 from, uint64 to)
+        external view returns (uint256);
 }
 
 interface IProductionSeasonToken {
@@ -35,14 +41,17 @@ contract ProductionEngine is ReentrancyGuard {
     uint256 public constant SECONDS_PER_HOUR = 1 hours;
     uint256 public constant MAX_LANDS_PER_CLAIM = 50;
     uint256 public constant MAX_LAND_IDS_PER_FINALIZATION = 100;
+    uint256 public constant PRODUCTION_DENOMINATOR = SECONDS_PER_HOUR * 10_000;
 
     IProductionLand public immutable landNFT;
     IProductionSeasonManager public immutable seasonManager;
     IProductionSeasonToken public immutable seasonToken;
     uint256 public immutable seasonId;
     uint256 public immutable tokensPerLandPerHour;
+    IProductionEventEngine public immutable eventEngine;
 
     mapping(uint256 => uint64) public lastClaimedAt;
+    mapping(uint256 => uint256) public productionRemainderNumerator;
 
     // The cursor walks the actual minted ID range, including gaps, in bounded calls.
     uint256 public finalizationCursor = 1;
@@ -91,6 +100,8 @@ contract ProductionEngine is ReentrancyGuard {
         landNFT = IProductionLand(landNFT_);
         seasonManager = IProductionSeasonManager(seasonManager_);
         seasonToken = IProductionSeasonToken(tokenAddress);
+        address eventEngineAddress = IProductionSeasonManager(seasonManager_).eventEngineForSeason(seasonId_);
+        if (eventEngineAddress != address(0)) eventEngine = IProductionEventEngine(eventEngineAddress);
         seasonId = seasonId_;
         tokensPerLandPerHour = rate_;
     }
@@ -210,23 +221,23 @@ contract ProductionEngine is ReentrancyGuard {
         uint256 cutoff = block.timestamp < seasonEnd ? block.timestamp : seasonEnd;
         if (cutoff <= from) return (0, 0, 0);
 
-        elapsedSeconds = cutoff - from;
-        completeHours = elapsedSeconds / SECONDS_PER_HOUR;
-        uint256 remainderSeconds = elapsedSeconds % SECONDS_PER_HOUR;
-        amount = completeHours * tokensPerLandPerHour;
-
+        uint256 availableSeconds = cutoff - from;
+        completeHours = availableSeconds / SECONDS_PER_HOUR;
+        uint256 settleTo;
         if (cutoff == seasonEnd) {
-            // Final partial hour is accrued pro rata at the exact season end timestamp.
-            if (remainderSeconds != 0) {
-                amount += Math.mulDiv(tokensPerLandPerHour, remainderSeconds, SECONDS_PER_HOUR);
-            }
-            lastClaimedAt[landId] = seasonEnd;
-        } else if (completeHours != 0) {
-            // During phases 1 and 2, only complete hours are claimable.
-            lastClaimedAt[landId] = uint64(from + completeHours * SECONDS_PER_HOUR);
+            // Finalization includes the final partial hour at the exact season end.
+            settleTo = cutoff;
         } else {
-            elapsedSeconds = 0;
+            // During phases 1 and 2, only complete elapsed hours are claimable.
+            if (completeHours == 0) return (0, 0, 0);
+            settleTo = from + completeHours * SECONDS_PER_HOUR;
         }
+        elapsedSeconds = settleTo - from;
+        uint256 weightedSeconds = _weightedProductionSeconds(uint64(from), uint64(settleTo));
+        uint256 numerator = tokensPerLandPerHour * weightedSeconds + productionRemainderNumerator[landId];
+        amount = numerator / PRODUCTION_DENOMINATOR;
+        productionRemainderNumerator[landId] = numerator % PRODUCTION_DENOMINATOR;
+        lastClaimedAt[landId] = uint64(settleTo);
     }
 
     function pendingProduction(uint256 landId)
@@ -241,14 +252,20 @@ contract ProductionEngine is ReentrancyGuard {
         if (lastClaimedAt[landId] > from) from = lastClaimedAt[landId];
         uint256 cutoff = block.timestamp < seasonEnd ? block.timestamp : seasonEnd;
         if (cutoff > from) {
-            uint256 elapsedSeconds = cutoff - from;
-            completeHours = elapsedSeconds / SECONDS_PER_HOUR;
-            uint256 remainderSeconds = elapsedSeconds % SECONDS_PER_HOUR;
-            amount = completeHours * tokensPerLandPerHour;
-            if (cutoff == seasonEnd && remainderSeconds != 0) {
-                amount += Math.mulDiv(tokensPerLandPerHour, remainderSeconds, SECONDS_PER_HOUR);
+            uint256 availableSeconds = cutoff - from;
+            completeHours = availableSeconds / SECONDS_PER_HOUR;
+            uint256 settleTo = cutoff == seasonEnd ? cutoff : from + completeHours * SECONDS_PER_HOUR;
+            if (settleTo > from) {
+                uint256 weightedSeconds = _weightedProductionSeconds(uint64(from), uint64(settleTo));
+                uint256 numerator = tokensPerLandPerHour * weightedSeconds + productionRemainderNumerator[landId];
+                amount = numerator / PRODUCTION_DENOMINATOR;
             }
         }
+    }
+
+    function _weightedProductionSeconds(uint64 from, uint64 to) internal view returns (uint256) {
+        if (address(eventEngine) == address(0)) return uint256(to - from) * 10_000;
+        return eventEngine.weightedProductionSeconds(seasonId, from, to);
     }
 
     function _seasonEnd() internal view returns (uint64 endTime) {
