@@ -29,6 +29,7 @@ describe("PrizeVault", function () {
     const Minter = await ethers.getContractFactory("MockLandMinter");
     const minter = await Minter.deploy(await land.getAddress());
     await land.setSale(await minter.getAddress());
+    await manager.setSeasonLandNFT(1, await land.getAddress());
     if (mintParcels) {
       await minter.mint(playerA.address, 1);
       await minter.mint(playerB.address, 2);
@@ -152,6 +153,7 @@ describe("PrizeVault", function () {
       const digest = ethers.keccak256(ethers.toUtf8Bytes("prize-cutoff-tie-" + i));
       const account = ethers.getAddress("0x" + digest.slice(-40));
       players.push(account);
+      await minter.mint(account, i + 1);
       await ranking.connect(tokenSigner).updateScore(account, 100);
     }
 
@@ -203,6 +205,7 @@ describe("PrizeVault", function () {
       const digest = ethers.keccak256(ethers.toUtf8Bytes("twenty-prize-player-" + i));
       const account = ethers.getAddress("0x" + digest.slice(-40));
       players.push(account);
+      await minter.mint(account, i + 1);
       await ranking.connect(tokenSigner).updateScore(account, 1000 - i);
     }
 
