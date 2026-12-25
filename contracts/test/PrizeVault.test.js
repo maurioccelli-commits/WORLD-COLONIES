@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("PrizeVault", function () {
-  async function fixture(maxWinners = 2, mintParcels = true) {
+  async function fixture(maxWinners = 30, mintParcels = true) {
     const [owner, playerA, playerB, sale, outsider] = await ethers.getSigners();
 
     const MockWLD = await ethers.getContractFactory("MockWLD");
@@ -240,6 +240,16 @@ describe("PrizeVault", function () {
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await expect(vault.setRankingEngine(1, await wrongRanking.getAddress()))
       .to.be.revertedWithCustomError(vault, "InvalidRankingEngine");
+  });
+
+  it("rejects a RankingEngine configured with fewer than the approved 30 positions", async function () {
+    const { owner, wld, manager } = await fixture();
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const shortRanking = await Ranking.deploy(await manager.getAddress(), 1, 29);
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const freshVault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    await expect(freshVault.setRankingEngine(1, await shortRanking.getAddress()))
+      .to.be.revertedWithCustomError(freshVault, "InvalidRankingEngine");
   });
 
   it("accepts a 30-entry schedule and exposes the configured position count", async function () {
