@@ -6,11 +6,18 @@ on:
     paths:
       - "contracts/**"
       - "web/**"
+      - "devnet/**"
       - ".github/workflows/contracts-ci.yml"
+      - ".github/workflows/sepolia-integration.yml"
+      - ".github/workflows/season-finalizer.yml"
   pull_request:
     paths:
       - "contracts/**"
+      - "web/**"
+      - "devnet/**"
       - ".github/workflows/contracts-ci.yml"
+      - ".github/workflows/sepolia-integration.yml"
+      - ".github/workflows/season-finalizer.yml"
 
 jobs:
   hardhat:
@@ -26,9 +33,15 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install --include=optional --no-audit --no-fund
+        run: npm ci --include=optional --no-audit --no-fund
       - name: Verify Hardhat native runtime
         run: npm ls @nomicfoundation/edr-linux-x64-gnu
+      - name: Verify patched OpenZeppelin and compiler dependencies
+        run: npm ls @openzeppelin/contracts solc tmp --all
+      - name: Verify reviewed dependency overrides
+        run: |
+          npm ls glob diff minimatch serialize-javascript cookie solc tmp --all
+          npm audit --audit-level=high
       - name: Compile contracts
         run: npm run compile
       - name: Run unit tests
@@ -36,7 +49,25 @@ jobs:
       - name: Validate web client JavaScript
         run: npm run test:web
       - name: Validate deployment scripts
-        run: node --check scripts/deploy.js && node --check scripts/create-season.js && node --check scripts/benchmark-ranking.js && node --check scripts/verify-sepolia.js
+        run: node --check scripts/deploy.js && node --check scripts/deploy-devnet.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/verify-sepolia.js && node --check scripts/sepolia-integration-workflow.test.js
+      - name: Test Safe Transaction Builder batches
+        run: npm run test:safe-batch
+      - name: Validate Sepolia integration and finalizer wiring
+        run: npm run test:integration-workflow
+      - name: Install isolated Devnet dependencies
+        run: npm ci --prefix ../devnet --no-audit --no-fund
+      - name: Audit isolated Devnet dependencies
+        run: npm audit --prefix ../devnet --audit-level=high
+      - name: Upload generated dependency lockfiles
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lockfiles
+          path: |
+            contracts/package-lock.json
+            devnet/package-lock.json
+          if-no-files-found: error
+      - name: Validate modular Devnet host
+        run: node --check ../devnet/server.js && find ../devnet/src -type f -name "*.js" -print0 | xargs -0 -n1 node --check && node --test ../devnet/test/*.test.js
   ranking-stress:
     runs-on: ubuntu-latest
     defaults:
@@ -50,7 +81,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install --include=optional --no-audit --no-fund
+        run: npm ci --include=optional --no-audit --no-fund
       - name: Compile contracts
         run: npm run compile
       - name: Stress indexed ranking above the parcel cap
@@ -58,4 +89,3 @@ jobs:
           RANKING_BENCHMARK_PARTICIPANTS: 18050
           RANKING_BENCHMARK_BATCH_SIZE: 10
         run: npm run benchmark:ranking
-

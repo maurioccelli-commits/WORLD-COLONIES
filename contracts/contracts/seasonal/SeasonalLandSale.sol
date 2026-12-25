@@ -6,8 +6,10 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface ISaleSeasonRouter {
+    function owner() external view returns (address);
     function nextSeasonForSale() external view returns (uint256);
 }
 
@@ -30,6 +32,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     uint256 public constant PRIZE_BPS = 7_000;
     uint256 public constant DEVELOPMENT_BPS = 2_000;
     uint256 public constant BPS_DENOMINATOR = 10_000;
+    uint256 public constant MAX_SALE_LAND_ID = 16_500;
 
     IERC20 public immutable wld;
     ISeasonalLandNFT public immutable landNFT;
@@ -49,8 +52,15 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     error InvalidLandId();
     error ParcelAlreadySold();
     error InvalidPrizeSeason();
+    error AdminOwnerMismatch();
 
     event SaleStarted(uint256 indexed landPrice);
+    modifier onlySeasonAdmin() {
+        _checkOwner();
+        if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
+        _;
+    }
+
     event LandPurchased(
         address indexed buyer,
         uint256 indexed landId,
@@ -85,6 +95,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         wld = IERC20(wld_);
         landNFT = ISeasonalLandNFT(landNFT_);
         seasonManager = ISaleSeasonRouter(seasonManager_);
+        if (seasonManager.owner() != initialOwner) revert AdminOwnerMismatch();
         prizeVault = prizeVault_;
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
@@ -92,18 +103,18 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     }
 
     /// @notice Starts the sale once. Price and destinations are immutable.
-    function startSale() external onlyOwner {
+    function startSale() external onlySeasonAdmin {
         if (saleStarted) revert SaleAlreadyStarted();
         saleStarted = true;
         emit SaleStarted(landPrice);
     }
 
     /// @notice Emergency pause; cannot change price, destinations, or collected funds.
-    function pauseSale() external onlyOwner {
+    function pauseSale() external onlySeasonAdmin {
         _pause();
     }
 
-    function resumeSale() external onlyOwner {
+    function resumeSale() external onlySeasonAdmin {
         _unpause();
     }
 
@@ -111,7 +122,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     function buyLand(uint256 landId) external nonReentrant whenNotPaused returns (uint256 mintedLandId) {
         if (!saleStarted) revert SaleNotStarted();
         if (landNFT.totalMinted() >= landNFT.MAX_LANDS()) revert SoldOut();
-        if (landId == 0 || landId > landNFT.MAX_LANDS()) revert InvalidLandId();
+        if (landId == 0 || landId > MAX_SALE_LAND_ID) revert InvalidLandId();
         if (landNFT.exists(landId)) revert ParcelAlreadySold();
 
         uint256 prizeSeasonId = seasonManager.nextSeasonForSale();
@@ -120,8 +131,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         }
 
         uint256 amount = landPrice;
-        uint256 prizeAmount = (amount * PRIZE_BPS) / BPS_DENOMINATOR;
-        uint256 developmentAmount = (amount * DEVELOPMENT_BPS) / BPS_DENOMINATOR;
+        uint256 prizeAmount = Math.mulDiv(amount, PRIZE_BPS, BPS_DENOMINATOR);
+        uint256 developmentAmount = Math.mulDiv(amount, DEVELOPMENT_BPS, BPS_DENOMINATOR);
         // Creator receives the remainder so the split always equals the exact payment.
         uint256 creatorAmount = amount - prizeAmount - developmentAmount;
 

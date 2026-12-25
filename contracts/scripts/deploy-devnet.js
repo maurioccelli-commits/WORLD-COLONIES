@@ -138,11 +138,19 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
 
+  const eventEngine = await deployContract("SeasonEventEngine", [
+    deployer.address,
+    await manager.getAddress()
+  ]);
+  await (await manager.setSeasonEventEngine(seasonId, await eventEngine.getAddress())).wait();
+
   const progression = await deployContract("LandProgression", [
     await land.getAddress(),
     await manager.getAddress(),
     (await manager.seasons(seasonId)).token,
-    seasonId
+    seasonId,
+    deployer.address,
+    ethers.ZeroAddress
   ]);
   await (await manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)).wait();
 
@@ -191,6 +199,7 @@ async function main() {
     seasonManager: await manager.getAddress(),
     seasonToken: (await manager.seasons(seasonId)).token,
     productionEngine: await production.getAddress(),
+    seasonEventEngine: await eventEngine.getAddress(),
     rankingEngine: await ranking.getAddress(),
     prizeVault: await vault.getAddress(),
     combatEngine: await combat.getAddress(),

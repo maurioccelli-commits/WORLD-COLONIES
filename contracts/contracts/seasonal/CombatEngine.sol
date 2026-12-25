@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "./CombatMath.sol";
+import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface ICombatLand {
     function ownerOf(uint256 tokenId) external view returns (address);
@@ -15,11 +16,13 @@ interface ICombatAvatarRegistry {
 
 interface ICombatLandProgression {
     function defenseCapOf(uint256 landId) external view returns (uint256);
+    function defenseTokensForFullProtectionOf(uint256 landId) external view returns (uint256);
     function maximumDefenseReserveOf(address player) external view returns (uint256);
 }
 
 interface ICombatSeasonManager {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function currentSeasonPhase(uint256 seasonId) external view returns (uint8);
     function seasons(uint256 seasonId)
         external
         view
@@ -47,7 +50,7 @@ interface ICombatSeasonToken {
 /// @notice Deterministic synchronous combat using avatar-normalized attack force and parcel-normalized defense.
 contract CombatEngine is ReentrancyGuard {
     uint256 public constant ATTACK_WINDOW = 6 hours;
-    uint8 public constant MAX_ATTACKS_PER_WINDOW = 5;
+    uint256 public constant ATTACK_WINDOW_OFFSET = 5 hours;
 
     struct Attack {
         address attacker;
@@ -71,12 +74,13 @@ contract CombatEngine is ReentrancyGuard {
     uint256 public nextAttackId = 1;
     mapping(uint256 => Attack) public attacks;
     mapping(address => uint256) public attackWindowOf;
-    mapping(address => uint8) public attacksUsedInWindow;
+    mapping(address => uint256) public attacksUsedInWindow;
     mapping(address => mapping(uint256 => uint256)) public lastAttackWindowPlusOne;
 
     error ZeroAddress();
     error InvalidConfiguration();
     error SeasonNotActive();
+    error AttacksNotEnabled();
     error InvalidTarget();
     error AttackerNeedsAvatar();
     error AttackerNeedsAttackReserve();
@@ -137,7 +141,7 @@ contract CombatEngine is ReentrancyGuard {
     }
 
     /// @notice Sets the player's general defense reserve; zero releases all defensive CLY.
-    /// @dev The reserve is divided equally across every parcel owned by the player.
+    /// @dev The reserve is divided equally across every parcel owned by the player; each parcel then converts its share to a level-based defense percentage.
     function setDefenseReserve(uint256 amount) external {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (landNFT.landCountOf(msg.sender) == 0) revert DefenderNeedsParcel();
@@ -158,9 +162,11 @@ contract CombatEngine is ReentrancyGuard {
 
     /// @notice Resolves an attack immediately against production currently available on a target parcel.
     /// @dev A player needs a soulbound avatar, but does not need to own any parcels.
-    ///      All valid attempts consume one of five attempts in the UTC-aligned six-hour window.
+    ///      Each owned avatar provides one attack attempt per fixed Argentina-time round.
     function attack(uint256 landId) external nonReentrant returns (uint256 attackId) {
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+        uint8 phase = seasonManager.currentSeasonPhase(seasonId);
+        if (phase != 2 && phase != 3) revert AttacksNotEnabled();
 
         address defender = landNFT.ownerOf(landId);
         if (defender == msg.sender) revert InvalidTarget();
@@ -199,16 +205,18 @@ contract CombatEngine is ReentrancyGuard {
         if (defenderParcelCount == 0) revert DefenderNeedsParcel();
 
         attackForce = CombatMath.forcePerUnit(assignedAttack, avatarCount);
-        defenseForce = CombatMath.forcePerUnit(
+        uint256 defenseShare = CombatMath.forcePerUnit(
             seasonToken.activeDefenseReserveOf(defender),
             defenderParcelCount
         );
+        uint256 tokensForFullProtection = landProgression.defenseTokensForFullProtectionOf(landId);
+        defenseForce = Math.mulDiv(defenseShare, 100 * 1e18, tokensForFullProtection);
         uint256 parcelDefenseCap = landProgression.defenseCapOf(landId);
         if (defenseForce > parcelDefenseCap) defenseForce = parcelDefenseCap;
     }
 
     function _consumeAttempt(address attacker, uint256 landId) internal {
-        uint256 window = block.timestamp / ATTACK_WINDOW;
+        uint256 window = (block.timestamp + ATTACK_WINDOW_OFFSET) / ATTACK_WINDOW;
         if (lastAttackWindowPlusOne[attacker][landId] == window + 1) {
             revert TargetAlreadyAttackedThisWindow();
         }
@@ -216,7 +224,8 @@ contract CombatEngine is ReentrancyGuard {
             attackWindowOf[attacker] = window;
             attacksUsedInWindow[attacker] = 0;
         }
-        if (attacksUsedInWindow[attacker] >= MAX_ATTACKS_PER_WINDOW) {
+        uint256 avatarCapacity = avatarNFT.avatarCountOf(attacker);
+        if (attacksUsedInWindow[attacker] >= avatarCapacity) {
             revert AttackLimitReached();
         }
 
@@ -270,6 +279,6 @@ contract CombatEngine is ReentrancyGuard {
     function currentAttackWindow(address player) external view returns (uint256) {
         // The six-hour window is global; retain the player argument for ABI compatibility.
         player;
-        return block.timestamp / ATTACK_WINDOW;
+        return (block.timestamp + ATTACK_WINDOW_OFFSET) / ATTACK_WINDOW;
     }
 }

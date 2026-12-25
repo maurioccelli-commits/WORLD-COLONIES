@@ -10,11 +10,15 @@
     "test:web": "node ../web/validate.js",
     "create:season": "hardhat run scripts/create-season.js --network worldchainSepolia",
     "benchmark:ranking": "hardhat run scripts/benchmark-ranking.js",
-    "verify:sepolia": "hardhat run scripts/verify-sepolia.js --network worldchainSepolia"
+    "verify:sepolia": "hardhat run scripts/verify-sepolia.js --network worldchainSepolia",
+    "prepare:season-modules": "hardhat run scripts/deploy-season-modules.js --network worldchainSepolia",
+    "test:safe-batch": "node --test scripts/safe-transaction-builder.test.js",
+    "test:integration-workflow": "node --test scripts/sepolia-integration-workflow.test.js",
+    "finalize:season": "hardhat run scripts/finalize-season.js --network worldchainSepolia"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
-    "@openzeppelin/contracts": "5.2.0",
+    "@openzeppelin/contracts": "5.6.1",
     "chai": "^4.5.0",
     "dotenv": "^16.4.7",
     "ethers": "^6.13.5",
@@ -23,5 +27,14 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "glob": "14.0.6",
+    "diff": "8.0.3",
+    "minimatch": "11.0.22",
+    "serialize-javascript": "7.1.3",
+    "cookie": "0.7.2",
+    "solc": "0.8.39",
+    "tmp": "0.2.7"
   }
 }

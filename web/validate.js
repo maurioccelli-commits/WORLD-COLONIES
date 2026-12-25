@@ -4,16 +4,62 @@ const path = require("node:path");
 
 const htmlPath = path.join(__dirname, "index.html");
 const html = fs.readFileSync(htmlPath, "utf8");
-const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
-  .map(match => match[1].trim())
-  .filter(Boolean);
+const scriptSources = [...html.matchAll(/<script\s+src=["']([^"']+)["']/gi)].map(match => match[1]);
+const localScripts = scriptSources.filter(source => source.startsWith("./")).map(source => path.resolve(__dirname, source));
+const expectedOrder = [
+  "config.js",
+  "modules/refresh-coordinator.js",
+  "modules/core.js",
+  "modules/seasons.js",
+  "modules/tokens.js",
+  "modules/wallet.js",
+  "modules/parcels.js",
+  "modules/production.js",
+  "modules/avatars.js",
+  "modules/combat.js",
+  "modules/ranking.js",
+  "modules/rewards.js",
+  "modules/live-data.js",
+  "modules/globe.js",
+  "modules/admin-health.js",
+  "modules/admin.js"
+];
+const actualOrder = localScripts.map(file => path.relative(__dirname, file).replace(/\\/g, "/"));
 
-if (inlineScripts.length === 0) {
-  throw new Error("No inline application script found in web/index.html");
+if (html.match(/<script>([\s\S]*?)<\/script>/i)) {
+  throw new Error("Application code must stay in external modules, not return to one large inline script.");
+}
+if (JSON.stringify(actualOrder) !== JSON.stringify(expectedOrder)) {
+  throw new Error("Frontend modules are missing or loaded in the wrong order: " + actualOrder.join(", "));
 }
 
-for (let index = 0; index < inlineScripts.length; index += 1) {
-  new vm.Script(inlineScripts[index], { filename: "web/index.html:inline-script-" + (index + 1) });
+const sources = [];
+for (const scriptPath of localScripts) {
+  if (!fs.existsSync(scriptPath)) {
+    throw new Error("Missing local application script: " + path.relative(__dirname, scriptPath));
+  }
+  const source = fs.readFileSync(scriptPath, "utf8");
+  new vm.Script(source, { filename: path.relative(process.cwd(), scriptPath) });
+  sources.push(source);
 }
 
-console.log("Validated " + inlineScripts.length + " inline script(s) in web/index.html");
+// Parse the scripts together as well: this catches duplicate top-level const/let declarations
+// that would fail when classic browser scripts share the page's global lexical scope.
+new vm.Script(sources.join("\n;\n"), { filename: "web:combined-classic-scripts" });
+
+const declaredFunctions = new Set([...sources.join("\n").matchAll(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm)].map(match => match[1]));
+const inlineHandlers = [...html.matchAll(/\bon(?:click|change|input|keyup|keydown|submit)\s*=\s*["']\s*([A-Za-z_$][\w$]*)\s*\(/gi)].map(match => match[1]);
+const missingHandlers = [...new Set(inlineHandlers)].filter(name => !declaredFunctions.has(name));
+if (missingHandlers.length) {
+  throw new Error("Visible controls reference missing functions: " + missingHandlers.join(", "));
+}
+const elementIds = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
+const duplicateIds = elementIds.filter((id, index) => elementIds.indexOf(id) !== index);
+if (duplicateIds.length) throw new Error("Duplicate HTML element IDs: " + [...new Set(duplicateIds)].join(", "));
+if (!elementIds.includes("refreshStatus")) throw new Error("The independent refresh status indicator is missing.");
+
+require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
+require(path.join(__dirname, "modules", "combat.test.js"));
+require(path.join(__dirname, "modules", "parcels.test.js"));
+require(path.join(__dirname, "modules", "admin-health.test.js"));
+console.log("Validated " + localScripts.length + " ordered frontend scripts and their shared global scope.");

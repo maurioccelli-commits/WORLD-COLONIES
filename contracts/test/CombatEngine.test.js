@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("CombatEngine deterministic avatar combat", function () {
-  async function fixture() {
+  async function fixture(startInPhaseTwo = true) {
     const [owner, attacker, defender, outsider] = await ethers.getSigners();
 
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
@@ -10,13 +10,6 @@ describe("CombatEngine deterministic avatar combat", function () {
     const LandMinter = await ethers.getContractFactory("MockLandMinter");
     const landMinter = await LandMinter.deploy(await land.getAddress());
     await land.setSale(await landMinter.getAddress());
-    for (let landId = 1; landId <= 14; landId++) {
-      await landMinter.mint(
-        landId === 1 || landId % 2 === 1 ? attacker.address : defender.address,
-        landId
-      );
-    }
-
     const AvatarNFT = await ethers.getContractFactory("CombatAvatarNFT");
     const avatarNFT = await AvatarNFT.deploy(owner.address);
     const AvatarMinter = await ethers.getContractFactory("MockAvatarMinter");
@@ -29,7 +22,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const start = now + 100;
-    await manager.createSeason("Season 1", "S1", start);
+    await manager["createSeason(string,string,uint64,uint64)"]("Season 1", "S1", start, 6);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
 
@@ -45,7 +38,7 @@ describe("CombatEngine deterministic avatar combat", function () {
 
     const Progression = await ethers.getContractFactory("LandProgression");
     const progression = await Progression.deploy(
-      await land.getAddress(), await manager.getAddress(), await token.getAddress(), 1
+      await land.getAddress(), await manager.getAddress(), await token.getAddress(), 1, owner.address, ethers.ZeroAddress
     );
     await manager.setSeasonModule(1, await progression.getAddress(), false, true);
 
@@ -61,9 +54,26 @@ describe("CombatEngine deterministic avatar combat", function () {
     );
     await manager.setSeasonModule(1, await combat.getAddress(), false, true);
 
+    // Normal combat fixtures start in phase 2 so production offsets remain small.
+    // A dedicated fixture option keeps parcels pre-minted to test the phase-1 gate.
+    let gameplayStart;
+    if (startInPhaseTwo) {
+      const phaseTwoStart = start + 2 * 24 * 60 * 60;
+      await moveTo(phaseTwoStart);
+      for (let landId = 1; landId <= 14; landId++) {
+        await landMinter.mint(
+          landId === 1 || landId % 2 === 1 ? attacker.address : defender.address,
+          landId
+        );
+      }
+      gameplayStart = (await ethers.provider.getBlock("latest")).timestamp;
+    } else {
+      gameplayStart = start;
+    }
+
     return {
       owner, attacker, defender, outsider, land, avatarNFT, avatarMinter,
-      manager, token, production, progression, combat, start, rate
+      manager, token, production, progression, combat, start: gameplayStart, rate
     };
   }
 
@@ -71,6 +81,15 @@ describe("CombatEngine deterministic avatar combat", function () {
     await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
     await ethers.provider.send("evm_mine", []);
   }
+
+
+  it("rejects attacks during the production-only first phase", async function () {
+    const { attacker, manager, combat, start } = await fixture(false);
+    await moveTo(start + 3600);
+    expect(await manager.currentSeasonPhase(1)).to.equal(1);
+    await expect(combat.connect(attacker).attack(2))
+      .to.be.revertedWithCustomError(combat, "AttacksNotEnabled");
+  });
 
   it("uses avatar count for attack force and parcel count for defense force", async function () {
     const { attacker, defender, avatarMinter, token, production, combat, start, rate } = await fixture();
@@ -97,6 +116,22 @@ describe("CombatEngine deterministic avatar combat", function () {
     expect(attack.stolenAmount).to.equal(expectedLoot);
     expect(await token.eligibleBalanceOf(attacker.address)).to.equal(ethers.parseUnits("60", 18) + expectedLoot);
     expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseUnits("60", 18) + rate - expectedLoot);
+  });
+
+
+  it("continues to allow attacks during total war while player claims are paused", async function () {
+    const { attacker, defender, manager, production, combat, start, rate } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(attacker).claimProduction([1]);
+
+    const [, phaseTwoEnd] = await manager.phaseBoundaries(1);
+    await moveTo(Number(phaseTwoEnd) + 1);
+    expect(await manager.currentSeasonPhase(1)).to.equal(3);
+    await combat.connect(attacker).assignAttack(rate);
+
+    await expect(combat.connect(attacker).attack(2))
+      .to.emit(combat, "AttackResolved")
+      .withArgs(1, attacker.address, defender.address, 2, rate * 48n, rate, 0, rate * 24n);
   });
 
   it("allows a player with an avatar but no parcels to attack", async function () {
@@ -181,21 +216,22 @@ describe("CombatEngine deterministic avatar combat", function () {
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
   });
 
-  it("limits each attacker to one attempt per target and five attempts per six-hour window", async function () {
-    const { attacker, production, combat, start } = await fixture();
+  it("limits each attacker to one attempt per target and one attempt per avatar each fixed round", async function () {
+    const { attacker, avatarMinter, production, combat, start } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
+    await avatarMinter.mint(attacker.address, 5); // Six avatars provide six attempts.
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
 
     await combat.connect(attacker).attack(2);
     await expect(combat.connect(attacker).attack(2))
       .to.be.revertedWithCustomError(combat, "TargetAlreadyAttackedThisWindow");
 
-    for (const landId of [4, 6, 8, 10]) {
+    for (const landId of [4, 6, 8, 10, 12]) {
       await combat.connect(attacker).attack(landId);
     }
-    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(5);
-    await expect(combat.connect(attacker).attack(12))
+    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(6);
+    await expect(combat.connect(attacker).attack(14))
       .to.be.revertedWithCustomError(combat, "AttackLimitReached");
   });
 
@@ -208,14 +244,14 @@ describe("CombatEngine deterministic avatar combat", function () {
       .to.be.revertedWithCustomError(combat, "InvalidTarget");
   });
 
-  it("uses the current six-hour UTC-aligned window", async function () {
+  it("uses fixed six-hour rounds beginning at 22:00, 04:00, 10:00 and 16:00 Argentina time", async function () {
     const { attacker, production, token, combat, start } = await fixture();
     await moveTo(start + 3600);
     await production.connect(attacker).claimProduction([1]);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
     const firstWindow = await combat.currentAttackWindow(attacker.address);
     await combat.connect(attacker).attack(2);
-    const nextWindowStart = (Number(firstWindow) + 1) * 6 * 60 * 60;
+    const nextWindowStart = (Number(firstWindow) + 1) * 6 * 60 * 60 - 5 * 60 * 60;
     // Ensure at least one complete production hour has accrued since the previous settlement.
     const reserveExpiry = await token.attackReserveUntil(attacker.address);
     await moveTo(Math.max(nextWindowStart + 1, Number(reserveExpiry) + 1));
@@ -224,6 +260,21 @@ describe("CombatEngine deterministic avatar combat", function () {
     await combat.connect(attacker).attack(2);
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
   });
+  it("changes rounds exactly at 22:00, 04:00, 10:00 and 16:00 Argentina time", async function () {
+    const { combat } = await fixture();
+    const latest = await ethers.provider.getBlock("latest");
+    const sixHours = 6 * 60 * 60;
+    const argentinaOffset = 5 * 60 * 60;
+    const currentWindow = await combat.currentAttackWindow(ethers.ZeroAddress);
+    const nextBoundary = (Number(currentWindow) + 1) * sixHours - argentinaOffset;
+
+    await moveTo(nextBoundary - 1);
+    expect(await combat.currentAttackWindow(ethers.ZeroAddress)).to.equal(currentWindow);
+    await moveTo(nextBoundary);
+    expect(await combat.currentAttackWindow(ethers.ZeroAddress)).to.equal(currentWindow + 1n);
+    expect(latest.timestamp).to.be.lessThan(nextBoundary);
+  });
+
   it("locks attack reserves for six hours and releases them automatically", async function () {
     const { attacker, token, production, combat, start } = await fixture();
     await moveTo(start + 3600);
@@ -265,9 +316,26 @@ describe("CombatEngine deterministic avatar combat", function () {
     expect(await token.defenseReserveOf(attacker.address)).to.equal(0);
   });
 
+
+  it("splits defense reserve equally across all parcels, then scales each parcel by its level", async function () {
+    const { attacker, defender, production, progression, combat, start } = await fixture();
+    await moveTo(start + 3 * 3600);
+    await production.connect(attacker).claimProduction([1]);
+    await production.connect(defender).claimProduction([4, 6, 8, 10, 12, 14]);
+    await progression.connect(defender).upgradeLand(2, 1); // Common level 2: 200 tokens for 100%.
+    await combat.connect(defender).setDefenseReserve(ethers.parseUnits("60", 18));
+    await combat.connect(attacker).assignAttack(ethers.parseUnits("10", 18));
+    const share = ethers.parseUnits("60", 18) / 7n;
+    const expectedLevel2Defense = share / 2n;
+    await expect(combat.connect(attacker).attack(2))
+      .to.emit(combat, "AttackResolved")
+      .withArgs(1, attacker.address, defender.address, 2, ethers.parseUnits("30", 18),
+        ethers.parseUnits("10", 18), expectedLevel2Defense, (ethers.parseUnits("30", 18) * (ethers.parseUnits("10", 18) - expectedLevel2Defense)) / (ethers.parseUnits("10", 18) * 2n));
+  });
+
   it("starts parcels at level 1 and only defensive specialization raises the cap to 110%", async function () {
     const { attacker, defender, token, production, progression, start } = await fixture();
-    await moveTo(start + 3600);
+    await moveTo(start + 2 * 3600);
     expect(await progression.levelOf(1)).to.equal(1);
     expect(await progression.defenseCapOf(1)).to.equal(ethers.parseUnits("100", 18));
     await production.connect(attacker).claimProduction([1, 3]);
@@ -278,7 +346,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     expect(await progression.levelOf(3)).to.equal(2);
     expect(await progression.defenseCapOf(1)).to.equal(ethers.parseUnits("110", 18));
     expect(await progression.defenseCapOf(3)).to.equal(ethers.parseUnits("100", 18));
-    expect(await token.totalSupply()).to.equal(supplyBefore - ethers.parseUnits("20", 18));
+    expect(await token.totalSupply()).to.equal(supplyBefore - ethers.parseUnits("25", 18));
     await expect(progression.connect(defender).upgradeLand(1, 2))
       .to.be.revertedWithCustomError(progression, "NotLandOwner");
     await expect(progression.connect(attacker).upgradeLand(1, 1))
@@ -287,23 +355,23 @@ describe("CombatEngine deterministic avatar combat", function () {
 
   it("caps defensive force at 110% only on a defensively specialized parcel", async function () {
     const { attacker, defender, token, avatarMinter, production, progression, combat, start } = await fixture();
-    await moveTo(start + 15 * 3600);
-    await production.connect(attacker).claimProduction([1]);
+    await moveTo(start + 32 * 3600);
+    await production.connect(attacker).claimProduction([1, 3]);
     await production.connect(defender).claimProduction([6, 8, 10, 12, 14]);
-    const transferAmount = ethers.parseUnits("30", 18);
+    const transferAmount = ethers.parseUnits("32.5", 18);
     await token.connect(attacker).transfer(defender.address, transferAmount);
     await progression.connect(defender).upgradeLand(2, 2);
-    await combat.connect(defender).setDefenseReserve(ethers.parseUnits("770", 18));
+    await combat.connect(defender).setDefenseReserve(ethers.parseUnits("1540", 18));
     await avatarMinter.mint(attacker.address, 1);
     await combat.connect(attacker).assignAttack(ethers.parseUnits("120", 18));
 
     const defensiveAttack = await combat.connect(attacker).attack(2);
     await expect(defensiveAttack).to.emit(combat, "AttackResolved")
-      .withArgs(1, attacker.address, defender.address, 2, ethers.parseUnits("150", 18),
+      .withArgs(1, attacker.address, defender.address, 2, ethers.parseUnits("320", 18),
         ethers.parseUnits("60", 18), ethers.parseUnits("110", 18), 0);
     const basicAttack = await combat.connect(attacker).attack(4);
     await expect(basicAttack).to.emit(combat, "AttackResolved")
-      .withArgs(2, attacker.address, defender.address, 4, ethers.parseUnits("150", 18),
+      .withArgs(2, attacker.address, defender.address, 4, ethers.parseUnits("320", 18),
         ethers.parseUnits("60", 18), ethers.parseUnits("100", 18), 0);
   });
 
