@@ -17,6 +17,7 @@ interface ISeasonEventEngineConfig {
 
 interface ISeasonProductionClosure {
     function seasonId() external view returns (uint256);
+    function landNFT() external view returns (address);
     function seasonManager() external view returns (address);
     function productionFinalized() external view returns (bool);
 }
@@ -55,6 +56,7 @@ contract SeasonManager is Ownable {
     uint256 public activeLandSalesSeason;
     uint256 public activeAvatarSalesSeason;
     mapping(uint256 => address) public productionEngineForSeason;
+    mapping(uint256 => address) public seasonLandNFT;
     mapping(uint256 => address) public prizeVaultForSeason;
 
     error ZeroAddress();
@@ -210,23 +212,25 @@ contract SeasonManager is Ownable {
         }
         ISeasonProductionClosure production = ISeasonProductionClosure(productionEngine);
         ISeasonPrizeClosure vault = ISeasonPrizeClosure(prizeVault);
-        if (production.seasonId() != seasonId || production.seasonManager() != address(this) || vault.seasonManager() != address(this)) {
+        address landAddress = production.landNFT();
+        if (production.seasonId() != seasonId || production.seasonManager() != address(this) || vault.seasonManager() != address(this) || landAddress == address(0) || landAddress.code.length == 0) {
             revert InvalidClosureModules();
         }
         productionEngineForSeason[seasonId] = productionEngine;
+        seasonLandNFT[seasonId] = landAddress;
         prizeVaultForSeason[seasonId] = prizeVault;
         emit SeasonClosureModulesConfigured(seasonId, productionEngine, prizeVault);
     }
 
-    /// @notice Explicitly opens parcel sales for the first seven days of a season.
-    /// @dev Opening may be scheduled before startTime; purchases remain time-gated.
+    /// @notice Explicitly opens parcel sales for the full season.
+    /// @dev Opening may be scheduled before startTime; purchases remain time-gated until endTime.
     function openLandSales(uint256 seasonId) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.endTime || block.timestamp >= uint256(season.startTime) + LAND_SALES_WINDOW) revert SaleWindowClosed();
+        if (block.timestamp >= season.endTime) revert SaleWindowClosed();
         _requirePreviousSeasonFinalized(seasonId);
         uint256 previousOpen = activeLandSalesSeason;
-        if (previousOpen != 0 && previousOpen != seasonId && block.timestamp < uint256(seasons[previousOpen].startTime) + LAND_SALES_WINDOW) {
+        if (previousOpen != 0 && previousOpen != seasonId && block.timestamp < seasons[previousOpen].endTime) {
             revert AnotherSaleWindowActive();
         }
         activeLandSalesSeason = seasonId;
@@ -285,8 +289,7 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         return activeLandSalesSeason == seasonId && !emergencyPaused &&
             getModuleState(seasonId, Module.LandSales) == ModuleState.Active &&
-            block.timestamp >= season.startTime && block.timestamp < season.endTime &&
-            block.timestamp < uint256(season.startTime) + LAND_SALES_WINDOW;
+            block.timestamp >= season.startTime && block.timestamp < season.endTime;
     }
 
     function isAvatarSalesWindowOpen(uint256 seasonId) external view returns (bool) {
