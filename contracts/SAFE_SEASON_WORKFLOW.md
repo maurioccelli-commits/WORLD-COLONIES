@@ -16,7 +16,7 @@ Los scripts verifican la red, código de contratos, propiedad de la Safe, tres f
 
 Configurar en el entorno local:
 
-- `ADMIN_MULTISIG_ADDRESS`: dirección de la Safe 2-de-3.
+- `ADMIN_OWNER_ADDRESS`: dirección de la Safe 2-de-3 (en el modo actual individual se usa la billetera propietaria y no se ejecuta este flujo Safe).
 - `SEASON_MANAGER_ADDRESS`: SeasonManager ya desplegado y propiedad de esa Safe.
 - Opcional: `SEASON_START_DELAY_SECONDS` (por defecto 86400 = 24 horas).
 - Opcional: `SEASON_TOKEN_NAME`, `SEASON_TOKEN_SYMBOL` y `SEASON_DURATION_DAYS` (días enteros positivos, sin máximo fijo de 90 días; por defecto 15).
@@ -37,8 +37,8 @@ Después de confirmarse, consultar `SeasonManager.seasonCount()` y `SeasonManage
 Configurar:
 
 - `DEPLOYER_PRIVATE_KEY`: clave de una cuenta operadora que pagará el gas de los cinco despliegues. Nunca pegarla en el JSON ni compartirla.
-- `ADMIN_MULTISIG_ADDRESS`.
-- `SEASON_MANAGER_ADDRESS`, `PRIZE_VAULT_ADDRESS`, `LAND_NFT_ADDRESS`, `COMBAT_AVATAR_NFT_ADDRESS`.
+- `ADMIN_OWNER_ADDRESS`.
+- `SEASON_MANAGER_ADDRESS`, `PRIZE_VAULT_ADDRESS`, `LAND_NFT_ADDRESS`, `AVATAR_NFT_ADDRESS` (también se acepta `COMBAT_AVATAR_NFT_ADDRESS`), `PLAYER_REGISTRY_ADDRESS`.
 - `ADMIN_ASSET_CONTROLLER_ADDRESS`: controlador administrativo ya propiedad de la Safe.
 - `SEASON_ID`: ID confirmado en el paso anterior.
 - Opcional: `TOKENS_PER_LAND_PER_HOUR` (por defecto 10; validar el parámetro antes de ejecutar).
@@ -88,9 +88,9 @@ En Sepolia, después de revisar temporada, direcciones y saldo de gas, se puede 
 CONFIRM_SEASON_FINALIZATION=YES SEASON_MANAGER_ADDRESS=0x... PRODUCTION_ENGINE_ADDRESS=0x... PRIZE_VAULT_ADDRESS=0x... SEASON_ID=1 npm run finalize:season
 ```
 
-PRIZE_VAULT_ADDRESS es opcional; si se informa, el script también procesa la asignación de premios después de finalizar el ranking. El script envía transacciones reales a Sepolia; no se ejecuta durante la preparación ni se debe usar en Mainnet. Para producción debe existir un keeper/cron monitorizado que lo dispare al cierre. La blockchain no inicia transacciones por sí sola; cualquier cuenta también puede continuar los lotes permissionless.
+`PRIZE_VAULT_ADDRESS` es obligatorio: el ejecutor verifica que corresponda al mismo SeasonManager y RankingEngine y que tenga la tabla aprobada de 30 puestos; procesa también la asignación de premios después de finalizar el ranking. El script envía transacciones reales a Sepolia; no se ejecuta durante la preparación ni se debe usar en Mainnet. Para producción debe existir un keeper/cron monitorizado que lo dispare al cierre. La blockchain no inicia transacciones por sí sola; cualquier cuenta también puede continuar los lotes permissionless.
 
 
 ### Verificación del motor de eventos
 
-El verificador de integración de Sepolia requiere `SEASON_EVENT_ENGINE_ADDRESS`. Comprueba que `SeasonManager.eventEngineForSeason(SEASON_ID)` apunte a esa dirección, que el motor apunte al mismo `SeasonManager`, que `owner()` refleje dinámicamente `SeasonManager.owner()` y que `CombatEngine.landProgression()` coincida con la progresión configurada. La autoridad del motor de eventos no se transfiere por separado: sigue automáticamente al propietario de `SeasonManager`.
+El verificador de integración de Sepolia requiere `SEASON_EVENT_ENGINE_ADDRESS`. Comprueba que `SeasonManager.eventEngineForSeason(SEASON_ID)` apunte a esa dirección, que el motor apunte al mismo `SeasonManager`, que `owner()` refleje dinámicamente `SeasonManager.owner()` y que `CombatEngine.landProgression()` coincida con la progresión configurada. La autoridad del motor de eventos no se transfiere por separado: sigue automáticamente al propietario de `SeasonManager`. La progresión de cada temporada también debe quedar vinculada al controlador administrativo antes de `startTime`; el contrato rechaza ese enlace desde el instante de inicio.
