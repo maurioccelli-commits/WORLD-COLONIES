@@ -125,7 +125,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         emit SaleAuthorizationChanged(sale, authorized);
     }
 
-    function setRankingEngine(uint256 seasonId, address rankingEngine) external onlyOwner {
+    function setRankingEngine(uint256 seasonId, address rankingEngine) external onlySeasonAdmin {
         _requireBeforeSeasonStart(seasonId);
         if (rankingEngine == address(0)) revert ZeroAddress();
         if (rankingEngineOf[seasonId] != address(0)) revert RankingAlreadyConfigured();
@@ -144,7 +144,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
     /// @notice Fixes the per-position prize schedule before the season starts.
     /// @dev The approved 30-position schedule totals 100%; vacant-position shares are redistributed equally to actual participants.
-    function setPrizeSchedule(uint256 seasonId, uint16[] calldata sharesBps) external onlyOwner {
+    function setPrizeSchedule(uint256 seasonId, uint16[] calldata sharesBps) external onlySeasonAdmin {
         _requireBeforeSeasonStart(seasonId);
         if (scheduleConfigured[seasonId]) revert ScheduleAlreadyConfigured();
         if (sharesBps.length != MAX_POSITIONS) revert InvalidSchedule();
