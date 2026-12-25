@@ -122,6 +122,25 @@ contract SeasonEventEngine is Ownable {
         return _events[seasonId][eventId];
     }
 
+    /// @notice Integrates the production multiplier over [from, to), weighted in basis-point-seconds.
+    /// @dev Overlapping enabled events are forbidden, so each second receives exactly one multiplier.
+    function weightedProductionSeconds(uint256 seasonId, uint64 from, uint64 to)
+        external view returns (uint256 weightedSeconds)
+    {
+        if (to <= from) return 0;
+        uint256 duration = uint256(to) - from;
+        weightedSeconds = duration * BPS;
+        SeasonEvent[] storage list = _events[seasonId];
+        for (uint256 i; i < list.length; ++i) {
+            SeasonEvent storage item = list[i];
+            if (!item.enabled || item.eventType != EventType.ProductionMultiplier) continue;
+            uint256 overlapStart = from > item.startTime ? from : item.startTime;
+            uint256 overlapEnd = to < item.endTime ? to : item.endTime;
+            if (overlapEnd <= overlapStart) continue;
+            weightedSeconds += (overlapEnd - overlapStart) * (uint256(item.valueBps) - BPS);
+        }
+    }
+
     /// @notice Returns the active production multiplier, or 1x when no event is active.
     function productionMultiplierBps(uint256 seasonId) external view returns (uint32) {
         SeasonEvent[] storage list = _events[seasonId];
