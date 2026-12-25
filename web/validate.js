@@ -74,8 +74,11 @@ for (const pageId of ["page-lands", "page-avatars"]) {
     throw new Error("The Mis parcelas and Mis avatares destinations must be independent pages.");
   }
 }
-if (!html.includes('<section id="section-parcels"') || !html.includes('<section id="section-avatars"')) {
-  throw new Error("The independent parcel and avatar pages must preserve their original content sections.");
+for (const sectionId of ["section-parcels", "section-avatars"]) {
+  const sectionPattern = new RegExp("<section\\b[^>]*\\bid=[\"']" + sectionId + "[\"']");
+  if (!sectionPattern.test(html)) {
+    throw new Error("The independent parcel and avatar pages must preserve their original content sections.");
+  }
 }
 if (!sources.some(source => source.includes(" const page=tab;"))) {
   throw new Error("HUD destinations must route directly to their independent pages.");
