@@ -284,3 +284,11 @@
 - Limitado a World Chain Sepolia (chain ID 4801), como el script existente. No habilita Mainnet.
 - Se añadieron pruebas unitarias para presets, valores personalizados, límites uint64, cálculo de fases y separación de temporadas.
 - Pendiente: CI y validación manual de importación Safe. Esta modificación no envió transacciones ni desplegó contratos.
+
+
+## Estado COMPLETED terminal en los módulos (25-12-2026)
+
+- Revisión de los controles modulares detectó que la interfaz ya bloqueaba la reactivación de un módulo COMPLETED, pero el contrato todavía permitía que el propietario lo reactivara mediante `setModuleState` o, en ventas, mediante `openLandSales`/`openAvatarSales`.
+- Se endureció `SeasonManager._setModuleState`: una vez que el estado on-chain llega a COMPLETED, ninguna ruta puede devolverlo a ACTIVE, PAUSED o DISABLED. El estado terminal queda impuesto por contrato, no solo por la interfaz.
+- Se añadió prueba para reactivación directa de combate y reapertura explícita de venta de parcelas; ambas deben revertir.
+- CI pendiente para validar compilación y suite completa. No se modificó ningún contrato desplegado ni se envió una transacción.

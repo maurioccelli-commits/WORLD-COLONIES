@@ -257,6 +257,9 @@ contract SeasonManager is Ownable {
 
     function _setModuleState(uint256 seasonId, Module module, ModuleState newState, bytes32 reasonHash) internal {
         ModuleState previous = getModuleState(seasonId, module);
+        // COMPLETED is terminal: neither a direct state change nor an explicit sale-opening
+        // function may silently reactivate a module after it has been completed.
+        if (previous == ModuleState.Completed) revert InvalidModuleState();
         if (previous == newState && moduleStateConfigured[seasonId][module]) revert InvalidModuleState();
         moduleStates[seasonId][module] = newState;
         moduleStateConfigured[seasonId][module] = true;

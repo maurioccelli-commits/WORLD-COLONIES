@@ -64,4 +64,13 @@ describe("SeasonManager modular operations", function () {
     await expect(manager.setModuleState(1, 0, 0, ethers.ZeroHash))
       .to.be.revertedWithCustomError(manager, "UseExplicitSaleOpening");
   });
+  it("treats COMPLETED as terminal, including through explicit sale-opening functions", async function () {
+    const { manager } = await fixture();
+    await manager.setModuleState(1, 3, 3, ethers.id("combat completed"));
+    await expect(manager.setModuleState(1, 3, 0, ethers.id("try to reopen combat")))
+      .to.be.revertedWithCustomError(manager, "InvalidModuleState");
+    await manager.setModuleState(1, 0, 3, ethers.id("land sales completed"));
+    await expect(manager.openLandSales(1))
+      .to.be.revertedWithCustomError(manager, "InvalidModuleState");
+  });
 });
