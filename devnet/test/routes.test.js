@@ -99,14 +99,20 @@ test("public RPC proxy blocks unlocked signing and debug methods", async () => {
   });
   runtime.ready = true;
   await withServer(app, async base => {
-    const response = await fetch(base + "/", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "eth_sendTransaction", params: [] })
-    });
-    const result = await response.json();
-    assert.equal(response.status, 200);
-    assert.equal(result.error.code, -32601);
+    for (const method of [
+      "eth_sendTransaction", "eth_sign", "eth_signTransaction",
+      "eth_signTypedData_v4", "personal_sign", "hardhat_setBalance",
+      "evm_setNextBlockTimestamp", "debug_traceTransaction", "admin_nodeInfo"
+    ]) {
+      const response = await fetch(base + "/", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: method, method, params: [] })
+      });
+      const result = await response.json();
+      assert.equal(response.status, 200, method);
+      assert.equal(result.error.code, -32601, method);
+    }
     assert.equal(forwarded, 0);
   });
 });
