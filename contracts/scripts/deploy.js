@@ -1,4 +1,6 @@
 const { ethers } = require("hardhat");
+const fs = require("node:fs");
+const path = require("node:path");
 
 const APPROVED_PRIZE_SCHEDULE_BPS = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)];
 
@@ -311,6 +313,13 @@ async function main() {
     totalExecutionCostEth: ethers.formatEther(totalExecutionCostWei),
     note: "Measured from mined receipts on the connected chain. On HARDHAT_FORK_ETHEREUM_SEPOLIA=true this is a local fork simulation; no public-chain transaction is broadcast."
   };
+
+  if (process.env.DEPLOYMENT_REPORT_PATH) {
+    const reportPath = path.resolve(process.env.DEPLOYMENT_REPORT_PATH);
+    fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+    fs.writeFileSync(reportPath, JSON.stringify(addresses, null, 2) + "\\n", { mode: 0o600 });
+    console.log("Deployment execution report written to", reportPath);
+  }
 
   console.log(JSON.stringify(addresses, null, 2));
   console.log("Deployment is incomplete by design: both sales remain paused/not started; no mainnet deployment.");
