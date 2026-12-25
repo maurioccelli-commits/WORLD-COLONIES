@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/utils/math/Math.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
@@ -280,7 +281,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         for (uint256 position = state.nextGroupStart; position < paidPositionsEnd; ++position) {
             pooledShareBps += _prizeSchedule[seasonId][position];
         }
-        uint256 tiedPositionPrize = ((prizePool[seasonId] * pooledShareBps) / BPS) / state.groupCount;
+        uint256 tiedPositionPrize = Math.mulDiv(prizePool[seasonId], pooledShareBps, BPS) / state.groupCount;
         state.perWinner = tiedPositionPrize + _vacantBonusPerWinner(seasonId, count);
         state.payoutCursor = state.nextGroupStart;
         state.groupReady = true;
@@ -365,7 +366,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         for (uint256 position = winnerCount; position < MAX_POSITIONS; ++position) {
             vacantShareBps += _prizeSchedule[seasonId][position];
         }
-        return ((prizePool[seasonId] * vacantShareBps) / BPS) / winnerCount;
+        return Math.mulDiv(prizePool[seasonId], vacantShareBps, BPS) / winnerCount;
     }
 
     function _approvedPrizeShareBps(uint256 position) internal pure returns (uint16) {
