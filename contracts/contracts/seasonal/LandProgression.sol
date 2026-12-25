@@ -87,6 +87,7 @@ contract LandProgression is Ownable {
         if (IProgressionSeasonManager(seasonManager_).owner() != initialOwner) revert AdminOwnerMismatch();
         (address tokenAddress, uint64 startTime, uint64 endTime) =
             IProgressionSeasonManager(seasonManager_).seasons(seasonId_);
+        if (!IProgressionSeasonCollection(landNFT_).seasonIdentityConfigured() || IProgressionSeasonCollection(landNFT_).seasonId() != seasonId_) revert InvalidSeason();
         if (
             tokenAddress != seasonToken_ ||
             IProgressionSeasonToken(seasonToken_).seasonId() != seasonId_ ||
