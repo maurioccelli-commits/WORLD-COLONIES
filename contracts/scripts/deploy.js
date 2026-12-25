@@ -27,14 +27,15 @@ async function main() {
   const network = await ethers.provider.getNetwork();
   const chainId = Number(network.chainId);
 
-  if (chainId === 480) {
+  const localWorldChainFork = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true" && network.name === "hardhat" && chainId === 480;
+  if (chainId === 480 && !localWorldChainFork) {
     throw new Error(
       "MAINNET BLOCKED: WORLD COLONIES is not audited; the approved 30-place prize schedule and tie allocation require CI verification and independent audit. " +
       "Do not deploy or accept real WLD."
     );
   }
   const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
-  if (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId) {
+  if (!localWorldChainFork && (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId)) {
     throw new Error(`Unsupported chain ID ${chainId}. Expected Sepolia chain ID ${expectedSepoliaChainId}.`);
   }
 
@@ -109,7 +110,7 @@ async function main() {
   const latest = await ethers.provider.getBlock("latest");
   const seasonStart = BigInt(latest.timestamp) + seasonDelay;
 
-  console.log("Deploying WORLD COLONIES seasonal core to", chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia", {
+  console.log("Deploying WORLD COLONIES seasonal core to", localWorldChainFork ? "LOCAL World Chain Mainnet fork (no public transactions)" : (chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia"), {
     chainId,
     deployer: deployer.address,
     adminOwner: adminOwnerAddress,
@@ -290,29 +291,108 @@ async function main() {
   };
 
   const simulationEndBlock = await ethers.provider.getBlockNumber();
+  const forkRpcUrl = process.env.WORLDCHAIN_MAINNET_FORK_URL || process.env.WORLDCHAIN_RPC_URL || "https://worldchain-mainnet.g.alchemy.com/public";
+  const liveWorldChainProvider = new ethers.JsonRpcProvider(forkRpcUrl, 480);
+  const feeHistory = await liveWorldChainProvider.send("eth_feeHistory", ["0xA", "latest", [50]]);
+  const nextBaseFeeWei = BigInt(feeHistory.baseFeePerGas[feeHistory.baseFeePerGas.length - 1]);
+  const lastMedianTip = BigInt(feeHistory.reward[feeHistory.reward.length - 1][0]);
+  const estimatedGasPriceWei = nextBaseFeeWei + lastMedianTip;
+
+  const gasPriceOracleAddress = "0x420000000000000000000000000000000000000F";
+  const l1BlockAddress = "0x4200000000000000000000000000000000000015";
+  const gasOracle = new ethers.Contract(gasPriceOracleAddress, [
+    "function getL1Fee(bytes) view returns (uint256)"
+  ], ethers.provider);
+  const l1Block = new ethers.Contract(l1BlockAddress, [
+    "function operatorFeeScalar() view returns (uint32)",
+    "function operatorFeeConstant() view returns (uint64)"
+  ], ethers.provider);
+  let operatorFeeScalar;
+  let operatorFeeConstant;
+  try {
+    [operatorFeeScalar, operatorFeeConstant] = await Promise.all([
+      l1Block.operatorFeeScalar(),
+      l1Block.operatorFeeConstant()
+    ]);
+  } catch (error) {
+    throw new Error("Could not read World Chain operator-fee parameters from the L1Block predeploy: " + error.message);
+  }
+
   let transactionCount = 0;
   let totalGasUsed = 0n;
   let totalExecutionCostWei = 0n;
+  let totalL1FeeWei = 0n;
+  let totalOperatorFeeWei = 0n;
+  const transactionFees = [];
   for (let blockNumber = simulationStartBlock + 1; blockNumber <= simulationEndBlock; blockNumber++) {
     const block = await ethers.provider.getBlock(blockNumber);
     if (!block) throw new Error("Could not read deployment simulation block " + blockNumber);
     for (const transactionHash of block.transactions) {
-      const receipt = await ethers.provider.getTransactionReceipt(transactionHash);
-      if (!receipt || receipt.status !== 1) throw new Error("Missing or failed deployment receipt: " + transactionHash);
+      const [receipt, transaction] = await Promise.all([
+        ethers.provider.getTransactionReceipt(transactionHash),
+        ethers.provider.getTransaction(transactionHash)
+      ]);
+      if (!receipt || receipt.status !== 1 || !transaction) throw new Error("Missing or failed deployment receipt/transaction: " + transactionHash);
+
+      const unsignedTransaction = ethers.Transaction.from({
+        type: transaction.type,
+        chainId: transaction.chainId,
+        nonce: transaction.nonce,
+        gasLimit: transaction.gasLimit,
+        to: transaction.to,
+        value: transaction.value,
+        data: transaction.data,
+        accessList: transaction.accessList,
+        gasPrice: transaction.gasPrice,
+        maxFeePerGas: transaction.maxFeePerGas,
+        maxPriorityFeePerGas: transaction.maxPriorityFeePerGas
+      });
+      const l1FeeWei = await gasOracle.getL1Fee(unsignedTransaction.unsignedSerialized);
+      const operatorFeeWei = BigInt(operatorFeeConstant) + receipt.gasUsed * BigInt(operatorFeeScalar) * 100n;
+      const executionFeeWei = receipt.gasUsed * estimatedGasPriceWei;
+
       transactionCount++;
       totalGasUsed += receipt.gasUsed;
-      totalExecutionCostWei += receipt.gasUsed * (receipt.gasPrice ?? receipt.effectiveGasPrice ?? 0n);
+      totalExecutionCostWei += executionFeeWei;
+      totalL1FeeWei += l1FeeWei;
+      totalOperatorFeeWei += operatorFeeWei;
+      transactionFees.push({
+        hash: transactionHash,
+        gasUsed: receipt.gasUsed.toString(),
+        executionFeeWei: executionFeeWei.toString(),
+        l1FeeWei: l1FeeWei.toString(),
+        operatorFeeWei: operatorFeeWei.toString(),
+        totalFeeWei: (executionFeeWei + l1FeeWei + operatorFeeWei).toString()
+      });
     }
   }
+  const totalEstimatedFeeWei = totalExecutionCostWei + totalL1FeeWei + totalOperatorFeeWei;
   addresses.executionReport = {
     firstExecutionBlock: simulationStartBlock + 1,
     lastExecutionBlock: simulationEndBlock,
     transactionCount,
     totalGasUsed: totalGasUsed.toString(),
+    feeSnapshot: {
+      nextBaseFeeWei: nextBaseFeeWei.toString(),
+      medianPriorityFeeWei: lastMedianTip.toString(),
+      estimatedExecutionGasPriceWei: estimatedGasPriceWei.toString(),
+      operatorFeeScalar: operatorFeeScalar.toString(),
+      operatorFeeConstantWei: operatorFeeConstant.toString(),
+      feeOracle: gasPriceOracleAddress,
+      l1Block: l1BlockAddress
+    },
     totalExecutionCostWei: totalExecutionCostWei.toString(),
     totalExecutionCostEth: ethers.formatEther(totalExecutionCostWei),
-    note: "Measured from mined receipts on the connected chain. On HARDHAT_FORK_ETHEREUM_SEPOLIA=true this is a local fork simulation; no public-chain transaction is broadcast."
+    totalL1FeeWei: totalL1FeeWei.toString(),
+    totalL1FeeEth: ethers.formatEther(totalL1FeeWei),
+    totalOperatorFeeWei: totalOperatorFeeWei.toString(),
+    totalOperatorFeeEth: ethers.formatEther(totalOperatorFeeWei),
+    totalEstimatedFeeWei: totalEstimatedFeeWei.toString(),
+    totalEstimatedFeeEth: ethers.formatEther(totalEstimatedFeeWei),
+    transactionFees,
+    note: "Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain Mainnet. L1 data fees were queried from the World Chain GasPriceOracle predeploy using each unsigned transaction payload; execution gas was repriced using live World Chain eth_feeHistory. No signed transaction was broadcast to the public chain."
   };
+  await liveWorldChainProvider.destroy();
 
   if (process.env.DEPLOYMENT_REPORT_PATH) {
     const reportPath = path.resolve(process.env.DEPLOYMENT_REPORT_PATH);
