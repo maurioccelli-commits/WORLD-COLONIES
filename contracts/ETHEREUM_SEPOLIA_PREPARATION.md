@@ -28,7 +28,7 @@ The deployment entry point explicitly requires Chain ID 11155111. The verificati
 
 Set `ADMIN_OWNER_ADDRESS` to the intended public administrator address:
 
-`0xB893c1812872C9fAae545c58212b26b5929B96f8`
+`<ADMIN_OWNER_ADDRESS>`
 
 The deployer is a separate transaction-signing account that pays deployment gas. The deployment script transfers the Ownable administration to `ADMIN_OWNER_ADDRESS` after wiring the contracts. The administrator address does not need to expose or provide its private key to this repository.
 
