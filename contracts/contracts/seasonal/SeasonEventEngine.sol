@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import "@openzeppelin/contracts/access/Ownable.sol";
-
 interface IEventSeasonManager {
+    function owner() external view returns (address);
     function seasons(uint256 seasonId)
         external
         view
@@ -12,7 +11,7 @@ interface IEventSeasonManager {
 
 /// @notice Extensible, on-chain schedule of time-bounded events for individual seasons.
 /// @dev ProductionEngine applies these multipliers only to production seconds inside each event window.
-contract SeasonEventEngine is Ownable {
+contract SeasonEventEngine {
     uint256 public constant BPS = 10_000;
     uint256 public constant MAX_EVENTS_PER_SEASON = 32;
     uint32 public constant MIN_PRODUCTION_MULTIPLIER_BPS = 10_000;
@@ -34,6 +33,8 @@ contract SeasonEventEngine is Ownable {
     mapping(uint256 => SeasonEvent[]) private _events;
 
     error ZeroAddress();
+    error InvalidAdminOwner();
+    error Unauthorized();
     error UnknownSeason();
     error InvalidEventWindow();
     error InvalidEventValue();
@@ -51,9 +52,22 @@ contract SeasonEventEngine is Ownable {
     );
     event SeasonEventStatusChanged(uint256 indexed seasonId, uint256 indexed eventId, bool enabled);
 
-    constructor(address initialOwner, address seasonManager_) Ownable(initialOwner) {
+    constructor(address initialOwner, address seasonManager_) {
         if (initialOwner == address(0) || seasonManager_ == address(0)) revert ZeroAddress();
-        seasonManager = IEventSeasonManager(seasonManager_);
+        IEventSeasonManager manager = IEventSeasonManager(seasonManager_);
+        if (manager.owner() != initialOwner) revert InvalidAdminOwner();
+        seasonManager = manager;
+    }
+
+    /// @notice The season manager is the single source of administrative authority.
+    /// @dev Ownership changes on SeasonManager take effect here immediately.
+    function owner() public view returns (address) {
+        return seasonManager.owner();
+    }
+
+    modifier onlyOwner() {
+        if (msg.sender != owner()) revert Unauthorized();
+        _;
     }
 
     /// @notice Schedules a production multiplier event inside an existing season.
@@ -66,6 +80,7 @@ contract SeasonEventEngine is Ownable {
     ) external onlyOwner returns (uint256 eventId) {
         (address token, uint64 seasonStart, uint64 seasonEnd) = seasonManager.seasons(seasonId);
         if (token == address(0)) revert UnknownSeason();
+        if (block.timestamp >= seasonStart) revert InvalidEventWindow();
         if (
             startTime < seasonStart ||
             endTime > seasonEnd ||
@@ -104,6 +119,9 @@ contract SeasonEventEngine is Ownable {
 
     /// @notice Allows an administrator to disable a scheduled event, never to rewrite its terms.
     function setEventEnabled(uint256 seasonId, uint256 eventId, bool enabled) external onlyOwner {
+        (, uint64 seasonStart,) = seasonManager.seasons(seasonId);
+        if (seasonStart == 0) revert UnknownSeason();
+        if (block.timestamp >= seasonStart) revert InvalidEventWindow();
         SeasonEvent[] storage list = _events[seasonId];
         if (eventId >= list.length) revert UnknownEvent();
         SeasonEvent storage item = list[eventId];
