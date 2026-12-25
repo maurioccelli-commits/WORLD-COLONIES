@@ -26,6 +26,8 @@ describe("Combat avatar soulbound sale", function () {
     const AvatarNFT = await ethers.getContractFactory("CombatAvatarNFT");
     const avatarNFT = await AvatarNFT.deploy(owner.address);
     await avatarNFT.configureSeasonIdentity(1);
+    expect(await avatarNFT.name()).to.equal("WORLD COLONIES AVATAR S1");
+    expect(await avatarNFT.symbol()).to.equal("AVATAR-S1");
     await manager.setSeasonAvatarNFT(1, await avatarNFT.getAddress());
 
     const Sale = await ethers.getContractFactory("CombatAvatarSale");
