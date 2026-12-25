@@ -59,7 +59,7 @@ describe("PrizeVault", function () {
   }
 
   it("fails closed when manager ownership changes before vault ownership", async function () {
-    const { owner, outsider, manager, vault, sale } = await fixture(2, false);
+    const { owner, outsider, manager, vault, sale } = await fixture(30, false);
     await manager.transferOwnership(outsider.address);
     await expect(vault.connect(owner).setSaleAuthorization(sale.address, false))
       .to.be.revertedWithCustomError(vault, "AdminOwnerMismatch");
@@ -302,7 +302,7 @@ describe("PrizeVault", function () {
   });
 
   it("redistributes all vacant positions equally when fewer than 30 players participate", async function () {
-    const { playerA, manager, wld, vault, land, minter, production, start } = await fixture(2, false);
+    const { playerA, manager, wld, vault, land, minter, production, start } = await fixture(30, false);
     await minter.mint(playerA.address, 1);
     await moveTo(start + 3600);
     await production.connect(playerA).claimProduction([1]);
