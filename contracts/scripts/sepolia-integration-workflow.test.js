@@ -34,6 +34,13 @@ test("Sepolia workflow passes every required verifier address from the deploymen
   }
 });
 
+test("initial deployment validates a Safe owner before transferring administrative ownership", () => {
+  assert.match(deploy, /getModulesPaginated/);
+  assert.match(deploy, /owners\.length !== 3/);
+  assert.match(deploy, /BigInt\(threshold\) !== 2n/);
+  assert.match(deploy, /modules\.length !== 0/);
+});
+
 test("initial Sepolia deployment creates and binds the season event engine", () => {
   assert.match(deploy, /deployContract\("SeasonEventEngine"/);
   assert.match(deploy, /manager\.setSeasonEventEngine\(seasonId, await eventEngine\.getAddress\(\)\)/);
