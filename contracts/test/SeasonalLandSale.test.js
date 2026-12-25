@@ -94,6 +94,11 @@ describe("Seasonal land sale", function () {
       .withArgs(buyer.address, 1, 1, price, prizeAmount, developmentAmount, creatorAmount);
 
     expect(await land.ownerOf(1)).to.equal(buyer.address);
+    expect(await land.existingLandIdsLength()).to.equal(1n);
+    expect(await land.existingLandIdAt(0)).to.equal(1n);
+    const metadata = JSON.parse(Buffer.from((await land.tokenURI(1)).split(",")[1], "base64").toString("utf8"));
+    expect(metadata.name).to.equal("PLOT S1 00001");
+    expect(metadata.attributes[0].value).to.equal(1);
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(prizeAmount);
     expect(await vault.prizePool(1)).to.equal(prizeAmount);
     expect(await wld.balanceOf(development.address)).to.equal(developmentAmount);
@@ -156,6 +161,19 @@ describe("Seasonal land sale", function () {
 
     await land.mintTo(buyer.address, 16500);
     expect(await land.ownerOf(16500)).to.equal(buyer.address);
+  });
+
+  it("indexes only minted parcel IDs once and keeps the visible ID local to its season", async function () {
+    const { owner, buyer, land, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+    await sale.connect(buyer).buyLand(1);
+    await sale.connect(buyer).buyLand(16500);
+    expect(await land.existingLandIdsLength()).to.equal(2n);
+    expect(await land.existingLandIdAt(0)).to.equal(1n);
+    expect(await land.existingLandIdAt(1)).to.equal(16500n);
+    expect(await land.indexedLandId(1)).to.equal(true);
+    expect(await land.indexedLandId(16500)).to.equal(true);
+    expect(await land.highestMintedLandId()).to.equal(16500n);
   });
 
   it("locks the sale destination and cannot reconfigure the NFT sale", async function () {
