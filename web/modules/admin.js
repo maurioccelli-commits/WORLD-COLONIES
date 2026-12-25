@@ -92,11 +92,11 @@ function selectedSeasonDuration(){
 }
 function formatSeasonTimestamp(value){
  const date=new Date(Number(value)*1000);
- if(!Number.isFinite(date.getTime()))throw Error("La fecha calculada está fuera del rango que puede mostrar el navegador.");
+ if(!Number.isFinite(date.getTime()))return "timestamp Unix "+String(value);
  return date.toLocaleString("es-AR",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Argentina/Buenos_Aires"});
 }
 function formatPhaseDuration(seconds){
- const hours=Number(seconds/3600n),days=Math.floor(hours/24),remaining=hours%24;
+ const hours=seconds/3600n,days=hours/24n,remaining=hours%24n;
  return days?days+" d "+remaining+" h":hours+" h";
 }
 let seasonCreationPreview=null;
