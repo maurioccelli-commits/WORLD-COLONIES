@@ -65,6 +65,45 @@ describe("RankingEngine", function () {
     expect(await ranking.scores(playerC.address)).to.equal(10);
   });
 
+  it("keeps DEX transfers and eligible ranking scores synchronized during a global emergency pause and after resume", async function () {
+    const { owner, playerA, playerB, outsider, manager, token, ranking, production, start } = await fixture();
+    await moveTo(start + 3600);
+    await production.connect(playerA).claimProduction([1]);
+    await production.connect(playerB).claimProduction([2, 3]);
+
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(10);
+    expect(await ranking.scores(playerA.address)).to.equal(10);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(20);
+    expect(await ranking.scores(playerB.address)).to.equal(20);
+
+    await manager.setEmergencyPause(true, ethers.id("global emergency pause"));
+    expect(await manager.isModuleOperational(1, 5)).to.equal(false);
+
+    // Model a DEX sale: the seller transfers eligible tokens to the pool.
+    await token.connect(playerA).transfer(outsider.address, 4);
+    // Model a later purchase: pool inventory reaches a buyer as ordinary, non-eligible tokens.
+    await token.connect(outsider).transfer(playerB.address, 4);
+
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(6);
+    expect(await ranking.scores(playerA.address)).to.equal(6);
+    expect(await token.eligibleBalanceOf(outsider.address)).to.equal(0);
+    expect(await ranking.scores(outsider.address)).to.equal(0);
+    expect(await token.balanceOf(playerB.address)).to.equal(24);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(20);
+    expect(await ranking.scores(playerB.address)).to.equal(20);
+
+    await manager.setEmergencyPause(false, ethers.id("global emergency pause lifted"));
+    expect(await manager.isModuleOperational(1, 5)).to.equal(true);
+
+    // Resuming does not restore sold eligibility or promote purchased tokens.
+    for (const account of [playerA.address, playerB.address, outsider.address]) {
+      expect(await ranking.scores(account)).to.equal(await token.eligibleBalanceOf(account));
+    }
+    const live = await ranking.topEntries(3);
+    expect(live.accounts).to.include(playerA.address);
+    expect(live.entryScores).to.include(6n);
+  });
+
   it("finalizes the configured top N after the season closes", async function () {
     const { playerA, playerB, playerC, manager, token, ranking, production, start } = await fixture();
     await moveTo(start + 3600);
