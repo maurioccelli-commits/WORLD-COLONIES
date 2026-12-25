@@ -291,25 +291,32 @@ async function main() {
   };
 
   const simulationEndBlock = await ethers.provider.getBlockNumber();
-  const forkRpcUrl = process.env.WORLDCHAIN_MAINNET_FORK_URL || process.env.WORLDCHAIN_RPC_URL || "https://worldchain-mainnet.g.alchemy.com/public";
-  const liveWorldChainProvider = new ethers.JsonRpcProvider(forkRpcUrl, 480);
-  const feeHistory = await liveWorldChainProvider.send("eth_feeHistory", ["0xA", "latest", [50]]);
-  const nextBaseFeeWei = BigInt(feeHistory.baseFeePerGas[feeHistory.baseFeePerGas.length - 1]);
-  const lastMedianTip = BigInt(feeHistory.reward[feeHistory.reward.length - 1][0]);
-  const estimatedGasPriceWei = nextBaseFeeWei + lastMedianTip;
-
   const gasPriceOracleAddress = "0x420000000000000000000000000000000000000F";
   const l1BlockAddress = "0x4200000000000000000000000000000000000015";
-  const gasOracle = new ethers.Contract(gasPriceOracleAddress, [
-    "function getL1Fee(bytes) view returns (uint256)"
-  ], ethers.provider);
-  const l1Block = new ethers.Contract(l1BlockAddress, [
-    "function operatorFeeScalar() view returns (uint32)",
-    "function operatorFeeConstant() view returns (uint64)"
-  ], ethers.provider);
+  let liveWorldChainProvider = null;
+  let nextBaseFeeWei = 0n;
+  let lastMedianTip = 0n;
+  let estimatedGasPriceWei = 0n;
   let operatorFeeScalar = 0n;
   let operatorFeeConstant = 0n;
+  let gasOracle = null;
+
   if (localWorldChainFork) {
+    const forkRpcUrl = process.env.WORLDCHAIN_MAINNET_FORK_URL || process.env.WORLDCHAIN_RPC_URL || "https://worldchain-mainnet.g.alchemy.com/public";
+    liveWorldChainProvider = new ethers.JsonRpcProvider(forkRpcUrl, 480);
+    const feeHistory = await liveWorldChainProvider.send("eth_feeHistory", ["0xA", "latest", [50]]);
+    nextBaseFeeWei = BigInt(feeHistory.baseFeePerGas[feeHistory.baseFeePerGas.length - 1]);
+    lastMedianTip = BigInt(feeHistory.reward[feeHistory.reward.length - 1][0]);
+    estimatedGasPriceWei = nextBaseFeeWei + lastMedianTip;
+
+    gasOracle = new ethers.Contract(gasPriceOracleAddress, [
+      "function getL1Fee(bytes) view returns (uint256)",
+      "function getOperatorFee(uint256) view returns (uint256)"
+    ], ethers.provider);
+    const l1Block = new ethers.Contract(l1BlockAddress, [
+      "function operatorFeeScalar() view returns (uint32)",
+      "function operatorFeeConstant() view returns (uint64)"
+    ], ethers.provider);
     try {
       [operatorFeeScalar, operatorFeeConstant] = await Promise.all([
         l1Block.operatorFeeScalar(),
@@ -336,22 +343,31 @@ async function main() {
       ]);
       if (!receipt || receipt.status !== 1 || !transaction) throw new Error("Missing or failed deployment receipt/transaction: " + transactionHash);
 
-      const unsignedTransaction = ethers.Transaction.from({
-        type: transaction.type,
-        chainId: transaction.chainId,
-        nonce: transaction.nonce,
-        gasLimit: transaction.gasLimit,
-        to: transaction.to,
-        value: transaction.value,
-        data: transaction.data,
-        accessList: transaction.accessList,
-        gasPrice: transaction.gasPrice,
-        maxFeePerGas: transaction.maxFeePerGas,
-        maxPriorityFeePerGas: transaction.maxPriorityFeePerGas
-      });
-      const l1FeeWei = await gasOracle.getL1Fee(unsignedTransaction.unsignedSerialized);
-      const operatorFeeWei = BigInt(operatorFeeConstant) + receipt.gasUsed * BigInt(operatorFeeScalar) * 100n;
-      const executionFeeWei = receipt.gasUsed * estimatedGasPriceWei;
+      let executionFeeWei;
+      let l1FeeWei = 0n;
+      let operatorFeeWei = 0n;
+      if (localWorldChainFork) {
+        const unsignedTransaction = ethers.Transaction.from({
+          type: transaction.type,
+          chainId: transaction.chainId,
+          nonce: transaction.nonce,
+          gasLimit: transaction.gasLimit,
+          to: transaction.to,
+          value: transaction.value,
+          data: transaction.data,
+          accessList: transaction.accessList,
+          gasPrice: transaction.gasPrice,
+          maxFeePerGas: transaction.maxFeePerGas,
+          maxPriorityFeePerGas: transaction.maxPriorityFeePerGas
+        });
+        [l1FeeWei, operatorFeeWei] = await Promise.all([
+          gasOracle.getL1Fee(unsignedTransaction.unsignedSerialized),
+          gasOracle.getOperatorFee(receipt.gasUsed)
+        ]);
+        executionFeeWei = receipt.gasUsed * estimatedGasPriceWei;
+      } else {
+        executionFeeWei = receipt.gasUsed * (receipt.gasPrice ?? receipt.effectiveGasPrice ?? 0n);
+      }
 
       transactionCount++;
       totalGasUsed += receipt.gasUsed;
@@ -375,13 +391,15 @@ async function main() {
     transactionCount,
     totalGasUsed: totalGasUsed.toString(),
     feeSnapshot: {
-      nextBaseFeeWei: nextBaseFeeWei.toString(),
-      medianPriorityFeeWei: lastMedianTip.toString(),
-      estimatedExecutionGasPriceWei: estimatedGasPriceWei.toString(),
-      operatorFeeScalar: operatorFeeScalar.toString(),
-      operatorFeeConstantWei: operatorFeeConstant.toString(),
-      feeOracle: gasPriceOracleAddress,
-      l1Block: l1BlockAddress
+      ...(localWorldChainFork ? {
+        nextBaseFeeWei: nextBaseFeeWei.toString(),
+        medianPriorityFeeWei: lastMedianTip.toString(),
+        estimatedExecutionGasPriceWei: estimatedGasPriceWei.toString(),
+        operatorFeeScalar: operatorFeeScalar.toString(),
+        operatorFeeConstantWei: operatorFeeConstant.toString(),
+        feeOracle: gasPriceOracleAddress,
+        l1Block: l1BlockAddress
+      } : { executionPricing: "actual local-fork receipt gasPrice; not repriced" })
     },
     totalExecutionCostWei: totalExecutionCostWei.toString(),
     totalExecutionCostEth: ethers.formatEther(totalExecutionCostWei),
@@ -392,9 +410,11 @@ async function main() {
     totalEstimatedFeeWei: totalEstimatedFeeWei.toString(),
     totalEstimatedFeeEth: ethers.formatEther(totalEstimatedFeeWei),
     transactionFees,
-    note: "Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain Mainnet. L1 data fees were queried from the World Chain GasPriceOracle predeploy using each unsigned transaction payload; execution gas was repriced using live World Chain eth_feeHistory. No signed transaction was broadcast to the public chain."
+    note: localWorldChainFork
+      ? "Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain Mainnet. L1 data fees and operator fees were queried from the World Chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live World Chain eth_feeHistory. No signed transaction was broadcast to the public chain."
+      : "Ethereum Sepolia local-fork simulation report; this report does not estimate World Chain fees."
   };
-  await liveWorldChainProvider.destroy();
+  if (liveWorldChainProvider) await liveWorldChainProvider.destroy();
 
   if (process.env.DEPLOYMENT_REPORT_PATH) {
     const reportPath = path.resolve(process.env.DEPLOYMENT_REPORT_PATH);
