@@ -21,7 +21,7 @@ test("Sepolia workflow passes every required verifier address from the deploymen
     "AVATAR_SALE_ADDRESS", "PRODUCTION_ENGINE_ADDRESS",
     "RANKING_ENGINE_ADDRESS", "COMBAT_ENGINE_ADDRESS",
     "LAND_PROGRESSION_ADDRESS", "SEASON_EVENT_ENGINE_ADDRESS",
-    "EXPECTED_ADMIN_OWNER_ADDRESS", "EXPECTED_MOCK_WLD_ADDRESS"
+    "EXPECTED_ADMIN_OWNER_ADDRESS", "EXPECTED_WLD_TOKEN_ADDRESS"
   ];
   for (const key of required) {
     if (key === "SEASON_ID") {
