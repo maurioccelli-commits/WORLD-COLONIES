@@ -103,6 +103,31 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 
 @media(max-width:520px){.healthGrid{grid-template-columns:1fr}}
 
+/* Persistent bottom HUD navigation */
+body{padding-bottom:104px}
+.hud{position:fixed;z-index:1200;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(760px,calc(100vw - 28px));display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:8px;background:#071522f2;border:1px solid #31556b;border-radius:18px;box-shadow:0 10px 35px #000b;backdrop-filter:blur(16px)}
+.hud .tab{display:flex;min-width:0;min-height:54px;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 3px;border:1px solid transparent;border-radius:11px;background:transparent;color:#a9bfce;font-size:10px;line-height:1.15;font-weight:750;white-space:normal}
+.hud .tab .hudIcon{font-size:18px;line-height:1.2}
+.hud .tab.active{background:#16444a;border-color:#3d9e98;color:#cafff0}
+.hud .tab.hidden{display:none!important}
+.hud #adminTab:not(.hidden){position:absolute;right:0;bottom:calc(100% + 8px);width:auto;min-height:36px;padding:7px 12px;background:#1a3046;border:1px solid #35536b;color:#e6f5fa}
+#section-parcels,#section-avatars{scroll-margin-top:16px;scroll-margin-bottom:110px}
+@media(max-width:440px){
+ body{padding-bottom:94px}
+ .hud{width:calc(100vw - 14px);bottom:max(6px,env(safe-area-inset-bottom));gap:2px;padding:6px;border-radius:15px}
+ .hud .tab{min-height:50px;font-size:9px;padding:4px 1px}
+ .hud .tab .hudIcon{font-size:17px}
+}
+.world-view .wrap>.hud{display:grid!important}
+.world-view #page-combat .targetPanel{bottom:96px}
+.world-view #page-combat .globeHint{bottom:92px}
+.world-view #page-combat .globeControls{bottom:88px}
+@media(max-width:700px){
+ .world-view #page-combat .targetPanel{bottom:145px;max-height:30dvh}
+ .world-view #page-combat .globeHint{bottom:92px}
+ .world-view #page-combat .globeControls{bottom:88px}
+}
+
 </style>
 </head>
 <body>
@@ -120,12 +145,13 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
   <div class="stat"><small>Token de temporada</small><strong id="tokenBalance">—</strong><em id="tokenSymbol">—</em></div>
   <div class="stat"><small>Saldo elegible · ranking</small><strong id="eligibleBalance">—</strong><em>Elegibilidad de ranking separada</em></div>
 </section>
-<nav class="tabs">
-  <button class="tab active" data-tab="colony">Mi colonia</button>
-  <button class="tab" data-tab="combat">Mapa de combate</button>
-  <button class="tab" data-tab="reserves">Ataque y defensa</button>
-  <button class="tab" data-tab="ranking">Ranking y premios</button>
-  <button class="tab" data-tab="rules">Reglas</button>
+<nav class="hud" aria-label="Navegación principal">
+  <button class="tab active" data-tab="colony" aria-label="Mi colonia"><span class="hudIcon" aria-hidden="true">🏡</span><span>Mi colonia</span></button>
+  <button class="tab" data-tab="combat" aria-label="Mundo"><span class="hudIcon" aria-hidden="true">🌍</span><span>Mundo</span></button>
+  <button class="tab" data-tab="lands" aria-label="Mis parcelas"><span class="hudIcon" aria-hidden="true">🪐</span><span>Mis parcelas</span></button>
+  <button class="tab" data-tab="avatars" aria-label="Mis avatares"><span class="hudIcon" aria-hidden="true">🛡️</span><span>Mis avatares</span></button>
+  <button class="tab" data-tab="ranking" aria-label="Ranking"><span class="hudIcon" aria-hidden="true">🏆</span><span>Ranking</span></button>
+  <button class="tab" data-tab="rules" aria-label="Reglas"><span class="hudIcon" aria-hidden="true">📜</span><span>Reglas</span></button>
   <button class="tab hidden" id="adminTab" data-tab="admin">Administración</button>
 </nav>
 
@@ -136,7 +162,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
     <div class="healthActions"><button id="registerPlayerBtn" onclick="registerPlayer()" disabled>Registrar esta billetera</button><span id="playerRegistrationStatus" class="small muted" role="status" aria-live="polite">Conectá tu billetera para consultar el registro.</span></div>
   </section>
   <div class="layout">
-    <section class="panel">
+    <section class="panel" id="section-parcels">
       <div class="row"><h3>🪐 Mis parcelas</h3><span class="pill" id="ownedCount">0 parcelas</span></div>
       <div id="landList" class="lands"><div class="empty">Conectá tu billetera para consultar tus parcelas.</div></div>
       <div class="action"><button id="claimAllBtn" disabled onclick="claimAllProduction()">Reclamar producción disponible</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button><span id="refreshStatus" class="small muted" role="status" aria-live="polite">Esperando billetera</span></div>
@@ -161,7 +187,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
       <p class="small muted">Cada NFT es soulbound: queda vinculado permanentemente a la wallet compradora y no puede transferirse ni venderse.</p><div class="notice" id="marketNotice" style="margin-top:10px">Mercado de temporada: pool Uniswap pendiente de creación.</div><a id="marketLink" class="pill hidden" href="#" target="_blank" rel="noopener noreferrer" style="margin-top:9px;text-decoration:none">Abrir mercado en Uniswap</a>
     </section>
   </div>
-  <section class="panel" style="margin-top:12px">
+  <section class="panel" id="section-avatars" style="margin-top:12px">
     <div class="row"><h3>🛡️ Avatares de combate</h3><span class="pill" id="avatarOwnedCount">0 avatares</span></div>
     <p class="small muted">Cada avatar es soulbound, queda vinculado a tu billetera y habilita participar en combate. Podés comprar más de uno; no existe un límite por billetera.</p>
     <div class="metrics">

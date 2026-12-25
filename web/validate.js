@@ -57,6 +57,21 @@ const elementIds = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => mat
 const duplicateIds = elementIds.filter((id, index) => elementIds.indexOf(id) !== index);
 if (duplicateIds.length) throw new Error("Duplicate HTML element IDs: " + [...new Set(duplicateIds)].join(", "));
 if (!elementIds.includes("refreshStatus")) throw new Error("The independent refresh status indicator is missing.");
+const hudMarkup = html.match(/<nav class="hud"[\s\S]*?<\/nav>/)?.[0] || "";
+const expectedHudTabs = ["colony", "combat", "lands", "avatars", "ranking", "rules"];
+const actualHudTabs = [...hudMarkup.matchAll(/data-tab="([^"]+)"/g)].map(match => match[1]).filter(tab => tab !== "admin");
+if (JSON.stringify(actualHudTabs) !== JSON.stringify(expectedHudTabs)) {
+  throw new Error("Bottom HUD navigation is incorrect: " + actualHudTabs.join(", "));
+}
+if (/data-tab="reserves"|Ataque y defensa/.test(hudMarkup)) {
+  throw new Error("Attack/defense must not appear as a bottom HUD destination.");
+}
+if (!elementIds.includes("section-parcels") || !elementIds.includes("section-avatars")) {
+  throw new Error("The Mis parcelas and Mis avatares HUD destinations need real section anchors.");
+}
+if (!sources.some(source => source.includes('const page=tab==="lands"||tab==="avatars"?"colony":tab;'))) {
+  throw new Error("The HUD parcel/avatar destinations are not routed to their colony sections.");
+}
 
 require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
 require(path.join(__dirname, "modules", "combat.test.js"));
