@@ -33,3 +33,11 @@ test("overall health cannot be OK until every registered module has been checked
  assert.equal(health.summarize({rpc:{status:"OK"},wallet:{status:"OK"},attacks:{status:"OK"},ranking:{status:"OK"}},required),health.STATUS.OK);
  assert.equal(health.summarize({rpc:{status:"OK"},wallet:{status:"OK"},attacks:{status:"FALLO"},ranking:{status:"OK"}},required),health.STATUS.FAIL);
 });
+
+test("combat health probe uses avatar-based capacity and no removed fixed-limit getter",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/combat\.ATTACK_WINDOW\(\)/);
+ assert.match(admin,/avatarNFT\.totalMinted\(\)/);
+ assert.doesNotMatch(admin,/MAX_ATTACKS_PER_WINDOW/);
+});
