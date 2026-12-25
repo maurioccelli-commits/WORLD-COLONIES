@@ -6,6 +6,7 @@ import "./SeasonToken.sol";
 
 interface ISeasonEventEngineConfig {
     function seasonManager() external view returns (address);
+    function owner() external view returns (address);
 }
 
 /// @notice Creates sequential, non-overlapping seasons with configurable whole-day durations.
@@ -131,7 +132,8 @@ contract SeasonManager is Ownable {
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.startTime) revert ConfigurationLocked();
         if (eventEngine == address(0) || eventEngine.code.length == 0) revert InvalidEventEngine();
-        if (ISeasonEventEngineConfig(eventEngine).seasonManager() != address(this)) revert InvalidEventEngine();
+        ISeasonEventEngineConfig eventConfig = ISeasonEventEngineConfig(eventEngine);
+        if (eventConfig.seasonManager() != address(this) || eventConfig.owner() != owner()) revert InvalidEventEngine();
         if (eventEngineForSeason[seasonId] != address(0)) revert EventEngineAlreadyConfigured();
         eventEngineForSeason[seasonId] = eventEngine;
         emit SeasonEventEngineConfigured(seasonId, eventEngine);
