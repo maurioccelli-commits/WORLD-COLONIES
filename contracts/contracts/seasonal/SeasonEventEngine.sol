@@ -11,8 +11,7 @@ interface IEventSeasonManager {
 }
 
 /// @notice Extensible, on-chain schedule of time-bounded events for individual seasons.
-/// @dev This first version records and exposes production multipliers. ProductionEngine
-///      integration is intentionally a separate, tested step; UI state alone never applies an event.
+/// @dev ProductionEngine applies these multipliers only to production seconds inside each event window.
 contract SeasonEventEngine is Ownable {
     uint256 public constant BPS = 10_000;
     uint256 public constant MAX_EVENTS_PER_SEASON = 32;
