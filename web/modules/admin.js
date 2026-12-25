@@ -325,8 +325,10 @@ async function runHealthProbe(key){
   ]));
   if(rankToken.toLowerCase()!==seasonData.token.toLowerCase()||BigInt(rankSeasonId)!==BigInt(seasonId))throw Error("RankingEngine está vinculado a un token o temporada distintos de SeasonManager.");
   if(Number(maxWinners)!==30)throw Error("RankingEngine no tiene configuradas las 30 posiciones aprobadas.");
-  const tokenRead=new ethers.Contract(seasonData.token,["function eligibleBalanceOf(address) view returns(uint256)"],readProvider||provider);
-  const eligibleBalances=await timeout(Promise.all(top.accounts.map(account=>tokenRead.eligibleBalanceOf(account))));
+  const tokenRead=new ethers.Contract(seasonData.token,["function eligibleBalanceOf(address) view returns(uint256)","function productionFinalized() view returns(bool)"],readProvider||provider);
+  const [eligibleBalances,productionFinalized]=await timeout(Promise.all([
+   Promise.all(top.accounts.map(account=>tokenRead.eligibleBalanceOf(account))),tokenRead.productionFinalized()
+  ]));
   for(let i=0;i<top.accounts.length;i++){
    if(BigInt(top.entryScores[i])!==BigInt(eligibleBalances[i]))throw Error("Elegibilidad desincronizada en el ranking para "+top.accounts[i]+": puntaje "+top.entryScores[i]+"; ledger "+eligibleBalances[i]+".");
   }
@@ -335,17 +337,20 @@ async function runHealthProbe(key){
    "function emergencyPaused() view returns(bool)",
    "function getModuleState(uint256,uint8) view returns(uint8)"
   ]);
-  const [operational,emergencyPaused,moduleState,latestBlock]=await timeout(Promise.all([
+  const [operational,emergencyPaused,moduleState,productionOperational,productionState,latestBlock]=await timeout(Promise.all([
    managerCheck.isModuleOperational(seasonId,5),managerCheck.emergencyPaused(),managerCheck.getModuleState(seasonId,5),
+   managerCheck.isModuleOperational(seasonId,2),managerCheck.getModuleState(seasonId,2),
    (readProvider||provider).getBlock("latest")
   ]));
   const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
-  const blocked=!operational&&!finalized;
+  const blocked=!finalized&&(!operational||Number(moduleState)!==0||emergencyPaused);
+  const productionBlocked=!productionFinalized&&(!productionOperational||Number(productionState)!==0||emergencyPaused);
   const stateLabels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
-  const detail="RankingEngine operativo. Vinculación temporada/token: correcta; elegibilidad sincronizada en las "+top.accounts.length+" entradas principales; módulo "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+
+  const detail="RankingEngine y ledger verificados. Elegibilidad sincronizada en las "+top.accounts.length+" entradas principales; producción finalizada: "+(productionFinalized?"sí":"no")+"; módulo Ranking "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+
+   "; módulo Producción "+(stateLabels[Number(productionState)]||"DESCONOCIDO")+
    (emergencyPaused?" · pausa global activa":"")+
-   "; finalizado: "+(finalized?"sí":"no")+"; cierre iniciado: "+(started?"sí":"no")+"; temporada terminada: "+(ended?"sí":"no")+".";
-  return {ok:true,degraded:blocked||(ended&&!finalized),detail};
+   "; ranking finalizado: "+(finalized?"sí":"no")+"; cierre iniciado: "+(started?"sí":"no")+"; temporada terminada: "+(ended?"sí":"no")+".";
+  return {ok:true,degraded:blocked||productionBlocked||(ended&&(!productionFinalized||!finalized)),detail};
  }
  if(key==="finalization"){
   if(!vault||!manager)return {configured:false,detail:"PrizeVault o SeasonManager no están configurados."};
@@ -354,9 +359,25 @@ async function runHealthProbe(key){
   const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
   const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
   const rank=new ethers.Contract(rankingAddress,["function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function heapLength() view returns(uint256)"],readProvider||provider);
-  const [rankingFinalized,winners,remaining]=await timeout(Promise.all([rank.finalized(),rank.winnerCount(),rank.heapLength()]));
+  const tokenRead=new ethers.Contract(seasonData.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
+  const managerCheck=adminHealthContract(addr("seasonManager"),[
+   "function isModuleOperational(uint256,uint8) view returns(bool)",
+   "function emergencyPaused() view returns(bool)",
+   "function getModuleState(uint256,uint8) view returns(uint8)"
+  ]);
+  const [rankingFinalized,winners,remaining,productionFinalized,rankingOperational,rankingState,prizeOperational,prizeState,emergencyPaused]=await timeout(Promise.all([
+   rank.finalized(),rank.winnerCount(),rank.heapLength(),tokenRead.productionFinalized(),
+   managerCheck.isModuleOperational(seasonId,5),managerCheck.getModuleState(seasonId,5),
+   managerCheck.isModuleOperational(seasonId,6),managerCheck.getModuleState(seasonId,6),
+   managerCheck.emergencyPaused()
+  ]));
   const pending=ended&&!finalized;
-  return {ok:true,degraded:pending,detail:"Temporada terminada: "+(ended?"sí":"no")+"; ranking: "+(rankingFinalized?"cerrado":"pendiente")+"; ganadores: "+winners+"; entradas restantes: "+remaining+"; cursor de reparto: "+progress.payoutCursor+"; premios: "+(finalized?"finalizados":"pendientes")+"."};
+  const blocked=!finalized&&(!prizeOperational||Number(prizeState)!==0||emergencyPaused);
+  const rankingBlocked=!rankingFinalized&&(!rankingOperational||Number(rankingState)!==0||emergencyPaused);
+  const productionBlocked=ended&&!productionFinalized;
+  const labels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+  const detail="Temporada terminada: "+(ended?"sí":"no")+"; producción liquidada: "+(productionFinalized?"sí":"no")+"; ranking: "+(rankingFinalized?"cerrado":"pendiente")+"; ganadores: "+winners+"; entradas restantes: "+remaining+"; módulo Ranking "+(labels[Number(rankingState)]||"DESCONOCIDO")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"; cursor de reparto: "+progress.payoutCursor+"; premios: "+(finalized?"finalizados":"pendientes")+".";
+  return {ok:true,degraded:pending||blocked||rankingBlocked||productionBlocked,detail};
  }
  if(key==="prizes"){
   if(!vault||!manager)return {configured:false,detail:"PrizeVault o SeasonManager no están configurados."};
@@ -365,18 +386,45 @@ async function runHealthProbe(key){
   if(Number(schedule)!==30)throw Error("El reparto de premios no tiene las 30 posiciones aprobadas.");
   const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
   const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
-  const detail="PrizeVault responde. Pozo: "+fmt(pool,18)+" WLD; reparto finalizado: "+(finalized?"sí":"no")+"; posiciones: "+schedule+"; avance: "+progress.nextGroupStart+" grupos, cursor de lectura "+progress.scanCursor+", cursor de pago "+progress.payoutCursor+".";
-  return {ok:true,degraded:ended&&!finalized,detail};
+  const rank=new ethers.Contract(rankingAddress,["function finalized() view returns(bool)"],readProvider||provider);
+  const tokenRead=new ethers.Contract(seasonData.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
+  const managerCheck=adminHealthContract(addr("seasonManager"),[
+   "function isModuleOperational(uint256,uint8) view returns(bool)",
+   "function emergencyPaused() view returns(bool)",
+   "function getModuleState(uint256,uint8) view returns(uint8)"
+  ]);
+  const [rankingFinalized,productionFinalized,rankingOperational,rankingState,prizeOperational,prizeState,emergencyPaused]=await timeout(Promise.all([
+   rank.finalized(),tokenRead.productionFinalized(),
+   managerCheck.isModuleOperational(seasonId,5),managerCheck.getModuleState(seasonId,5),
+   managerCheck.isModuleOperational(seasonId,6),managerCheck.getModuleState(seasonId,6),
+   managerCheck.emergencyPaused()
+  ]));
+  const labels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+  const blocked=!finalized&&(!prizeOperational||Number(prizeState)!==0||emergencyPaused);
+  const rankingBlocked=!rankingFinalized&&(!rankingOperational||Number(rankingState)!==0||emergencyPaused);
+  const detail="PrizeVault responde. Pozo: "+fmt(pool,18)+" WLD; producción liquidada: "+(productionFinalized?"sí":"no")+"; ranking: "+(rankingFinalized?"cerrado":"pendiente")+"; módulo Ranking "+(labels[Number(rankingState)]||"DESCONOCIDO")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"; reparto finalizado: "+(finalized?"sí":"no")+"; posiciones: "+schedule+"; avance: "+progress.nextGroupStart+" grupos, cursor de lectura "+progress.scanCursor+", cursor de pago "+progress.payoutCursor+".";
+  return {ok:true,degraded:blocked||rankingBlocked||(ended&&(!productionFinalized||!finalized)),detail};
  }
-
  if(key==="rewards"){
-  if(!vault||!ranking)return {configured:false,detail:"PrizeVault o RankingEngine no están configurados para esta temporada."};
-  const [finalized,rankingFinalized,pool,schedule,rankCount]=await timeout(Promise.all([
-   vault.seasonFinalized(seasonId),ranking.finalized(),vault.prizePool(seasonId),vault.prizeScheduleLength(seasonId),ranking.winnerCount()
+  if(!vault||!ranking||!manager)return {configured:false,detail:"PrizeVault, RankingEngine o SeasonManager no están configurados para esta temporada."};
+  const [finalized,rankingFinalized,pool,schedule,rankCount,seasonData]=await timeout(Promise.all([
+   vault.seasonFinalized(seasonId),ranking.finalized(),vault.prizePool(seasonId),vault.prizeScheduleLength(seasonId),ranking.winnerCount(),manager.seasons(seasonId)
   ]));
   if(Number(schedule)!==30)throw Error("El reparto no contiene las 30 posiciones aprobadas.");
   if(finalized&&!rankingFinalized)throw Error("PrizeVault figura finalizado, pero RankingEngine no.");
-  return {ok:true,degraded:!finalized&&rankingFinalized,detail:"Recompensas consultables. Pozo "+fmt(pool,18)+" WLD; "+schedule+" posiciones; "+rankCount+" ganadores calculados; reparto "+(finalized?"finalizado":"pendiente") +"."};
+  const managerCheck=adminHealthContract(addr("seasonManager"),[
+   "function isModuleOperational(uint256,uint8) view returns(bool)",
+   "function emergencyPaused() view returns(bool)",
+   "function getModuleState(uint256,uint8) view returns(uint8)"
+  ]);
+  const [claimsOperational,claimsState,emergencyPaused]=await timeout(Promise.all([
+   managerCheck.isModuleOperational(seasonId,7),managerCheck.getModuleState(seasonId,7),managerCheck.emergencyPaused()
+  ]));
+  const labels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+  const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
+  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
+  const claimsBlocked=!claimsOperational||Number(claimsState)!==0||emergencyPaused;
+  return {ok:true,degraded:claimsBlocked||(!finalized&&ended),detail:"Recompensas consultables. Pozo "+fmt(pool,18)+" WLD; "+schedule+" posiciones; "+rankCount+" ganadores calculados; reparto "+(finalized?"finalizado":"pendiente")+"; módulo de cobro "+(labels[Number(claimsState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
  }
  throw Error("Comprobación desconocida.");
 }
