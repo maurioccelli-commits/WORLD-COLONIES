@@ -17,6 +17,19 @@ describe("SeasonEventEngine", function () {
     await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
     await ethers.provider.send("evm_mine", []);
   }
+  it("binds only to its own season manager and can be configured once", async function () {
+    const { owner, manager, engine, seasonStart } = await fixture();
+    const OtherManager = await ethers.getContractFactory("SeasonManager");
+    const otherManager = await OtherManager.deploy(owner.address);
+    const OtherEngine = await ethers.getContractFactory("SeasonEventEngine");
+    const wrongEngine = await OtherEngine.deploy(owner.address, await otherManager.getAddress());
+    await expect(manager.setSeasonEventEngine(1, await wrongEngine.getAddress()))
+      .to.be.revertedWithCustomError(manager, "InvalidEventEngine");
+    await manager.setSeasonEventEngine(1, await engine.getAddress());
+    expect(await manager.eventEngineForSeason(1)).to.equal(await engine.getAddress());
+    await expect(manager.setSeasonEventEngine(1, await engine.getAddress()))
+      .to.be.revertedWithCustomError(manager, "EventEngineAlreadyConfigured");
+  });
   it("schedules an X2 production event and exposes it only in its active window", async function () {
     const { engine, seasonStart } = await fixture();
     const start = seasonStart + 3600, end = start + 7200;
