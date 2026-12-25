@@ -34,6 +34,8 @@ const TOKEN_ABI = [
 const CONTROLLER_ABI = [
   "function owner() view returns(address)",
   "function landNFT() view returns(address)",
+  "function avatarNFT() view returns(address)",
+  "function registry() view returns(address)",
   "function progressionForSeason(uint256) view returns(address)",
   "function setSeasonProgression(uint256 seasonId,address progression)"
 ];
@@ -86,9 +88,10 @@ async function main() {
   const vaultAddress = process.env.PRIZE_VAULT_ADDRESS;
   const landAddress = process.env.LAND_NFT_ADDRESS;
   const avatarAddress = process.env.AVATAR_NFT_ADDRESS || process.env.COMBAT_AVATAR_NFT_ADDRESS;
+  const registryAddress = process.env.PLAYER_REGISTRY_ADDRESS;
   const controllerAddress = process.env.ADMIN_ASSET_CONTROLLER_ADDRESS;
   const seasonId = BigInt(process.env.SEASON_ID || "0");
-  for (const [name, address] of [["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["LAND_NFT_ADDRESS", landAddress], ["COMBAT_AVATAR_NFT_ADDRESS", avatarAddress], ["ADMIN_ASSET_CONTROLLER_ADDRESS", controllerAddress]]) {
+  for (const [name, address] of [["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["LAND_NFT_ADDRESS", landAddress], ["AVATAR_NFT_ADDRESS", avatarAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress], ["ADMIN_ASSET_CONTROLLER_ADDRESS", controllerAddress]]) {
     if (!address || !ethers.isAddress(address)) throw new Error(name + " debe ser una dirección válida.");
     if (name !== "ADMIN_OWNER_ADDRESS") await requireCode(ethers.provider, address, name);
   }
@@ -104,14 +107,26 @@ async function main() {
   const vault = new ethers.Contract(vaultAddress, VAULT_ABI, adminRunner);
   const controller = new ethers.Contract(controllerAddress, CONTROLLER_ABI, adminRunner);
   const batchOutput = ownerIsSafe ? assertOutputAvailable("configure-season-" + seasonId + ".json") : null;
-  const [managerOwner, vaultOwner, controllerOwner, controllerLand, existingProgression, existingEventEngine, season] = await Promise.all([
-    manager.owner(), vault.owner(), controller.owner(), controller.landNFT(),
+  const [managerOwner, vaultOwner, controllerOwner, controllerLand, controllerAvatar, controllerRegistry, existingProgression, existingEventEngine, season] = await Promise.all([
+    manager.owner(), vault.owner(), controller.owner(), controller.landNFT(), controller.avatarNFT(), controller.registry(),
     controller.progressionForSeason(seasonId), manager.eventEngineForSeason(seasonId), manager.seasons(seasonId)
   ]);
   for (const [label, owner] of [["SeasonManager", managerOwner], ["PrizeVault", vaultOwner], ["AdminAssetController", controllerOwner]]) {
     if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a ADMIN_OWNER_ADDRESS.");
   }
-  if (controllerLand.toLowerCase() !== landAddress.toLowerCase()) throw new Error("El NFT de parcelas del controlador no coincide con LAND_NFT_ADDRESS.");
+  if (
+    controllerLand.toLowerCase() !== landAddress.toLowerCase() ||
+    controllerAvatar.toLowerCase() !== avatarAddress.toLowerCase() ||
+    controllerRegistry.toLowerCase() !== registryAddress.toLowerCase()
+  ) throw new Error("Las direcciones de NFT y registro del controlador no coinciden con la configuración.");
+  const registryAbi = ["function playerRegistry() view returns(address)"];
+  const [landRegistry, avatarRegistry] = await Promise.all([
+    new ethers.Contract(landAddress, registryAbi, ethers.provider).playerRegistry(),
+    new ethers.Contract(avatarAddress, registryAbi, ethers.provider).playerRegistry()
+  ]);
+  if (landRegistry.toLowerCase() !== registryAddress.toLowerCase() || avatarRegistry.toLowerCase() !== registryAddress.toLowerCase()) {
+    throw new Error("Los NFT no usan el PlayerRegistry indicado.");
+  }
   if (existingProgression !== ethers.ZeroAddress) throw new Error("Esta temporada ya tiene una progresión configurada en AdminAssetController.");
   if (existingEventEngine !== ethers.ZeroAddress) throw new Error("Esta temporada ya tiene un motor de eventos configurado.");
   if (season.token === ethers.ZeroAddress) throw new Error("SEASON_ID no existe en SeasonManager.");
