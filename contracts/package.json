@@ -14,7 +14,9 @@
     "prepare:season-modules": "hardhat run scripts/deploy-season-modules.js --network worldchainSepolia",
     "test:safe-batch": "node --test scripts/safe-transaction-builder.test.js",
     "test:integration-workflow": "node --test scripts/sepolia-integration-workflow.test.js",
-    "finalize:season": "hardhat run scripts/finalize-season.js --network worldchainSepolia"
+    "finalize:season": "hardhat run scripts/finalize-season.js --network worldchainSepolia",
+    "deploy:ethereum-sepolia": "hardhat run scripts/deploy-ethereum-sepolia.js --network ethereumSepolia",
+    "verify:ethereum-sepolia": "hardhat run scripts/verify-ethereum-sepolia.js --network ethereumSepolia"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
