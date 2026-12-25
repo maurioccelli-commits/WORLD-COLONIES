@@ -10,6 +10,7 @@ const workflow = fs.readFileSync(path.join(root, ".github/workflows/sepolia-inte
 const deploy = fs.readFileSync(path.join(__dirname, "deploy.js"), "utf8");
 const verifier = fs.readFileSync(path.join(__dirname, "verify-sepolia.js"), "utf8");
 const finalizer = fs.readFileSync(path.join(__dirname, "finalize-season.js"), "utf8");
+const keeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/season-finalizer.yml"), "utf8");
 
 test("Sepolia workflow passes every required verifier address from the deployment report", () => {
   const required = [
@@ -53,4 +54,12 @@ test("keeper refuses a mismatched production engine and requires the configured 
   assert.match(finalizer, /PRIZE_VAULT_ADDRESS debe ser un contrato desplegado/);
   assert.match(finalizer, /prizeVault\.rankingEngineOf\(seasonId\)/);
   assert.match(finalizer, /BigInt\(scheduleLength\) !== 30n/);
+});
+
+test("scheduled keeper is main-only and disabled without explicit confirmation", () => {
+  assert.ok(keeperWorkflow.includes("if: github.ref == 'refs/heads/main'"));
+  assert.ok(keeperWorkflow.includes("CONFIRM_SEASON_FINALIZATION: ${{ secrets.CONFIRM_SEASON_FINALIZATION }}"));
+  assert.ok(keeperWorkflow.includes('cron: "*/5 * * * *"'));
+  assert.ok(finalizer.includes('process.env.CONFIRM_SEASON_FINALIZATION !== "YES"'));
+  assert.ok(finalizer.includes("chainId) !== 4801"));
 });
