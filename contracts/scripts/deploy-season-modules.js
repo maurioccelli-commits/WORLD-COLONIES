@@ -200,7 +200,7 @@ async function main() {
   await (await land.transferOwnership(adminOwnerAddress)).wait();
   await (await avatarNFT.transferOwnership(adminOwnerAddress)).wait();
 
-  const [landSeason, avatarSeason, landRegistry, avatarRegistry, landSaleAddress, avatarSaleAddress,
+  const [landSeason, avatarSeason, landRegistry, avatarRegistry, configuredLandSale, configuredAvatarSale,
     controllerLand, controllerAvatar, controllerRegistry, progressionOwner, progressionSeason, progressionLand,
     productionLand, productionSeason, combatLand, combatAvatar, combatSeason] = await Promise.all([
     land.seasonId(), avatarNFT.seasonId(), land.playerRegistry(), avatarNFT.playerRegistry(),
@@ -210,8 +210,8 @@ async function main() {
   ]);
   if (
     landSeason !== seasonId || avatarSeason !== seasonId || landRegistry.toLowerCase() !== registryAddress.toLowerCase() ||
-    avatarRegistry.toLowerCase() !== registryAddress.toLowerCase() || landSaleAddress.toLowerCase() !== (await landSale.getAddress()).toLowerCase() ||
-    avatarSaleAddress.toLowerCase() !== (await avatarSale.getAddress()).toLowerCase() ||
+    avatarRegistry.toLowerCase() !== registryAddress.toLowerCase() || configuredLandSale.toLowerCase() !== (await landSale.getAddress()).toLowerCase() ||
+    configuredAvatarSale.toLowerCase() !== (await avatarSale.getAddress()).toLowerCase() ||
     controllerLand.toLowerCase() !== (await land.getAddress()).toLowerCase() ||
     controllerAvatar.toLowerCase() !== (await avatarNFT.getAddress()).toLowerCase() ||
     controllerRegistry.toLowerCase() !== registryAddress.toLowerCase() ||
