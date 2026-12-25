@@ -261,6 +261,10 @@ describe("Registered player administration and atomic asset grants", function ()
     const land2 = await Land.deploy(owner.address);
     await land2.configureSeasonIdentity(2);
     await land2.setPlayerRegistry(await registry.getAddress());
+    const Minter = await ethers.getContractFactory("MockLandMinter");
+    const minter2 = await Minter.deploy(await land2.getAddress());
+    await land2.setSale(await minter2.getAddress());
+    await minter2.mint(player.address, 1);
     const Avatar = await ethers.getContractFactory("CombatAvatarNFT");
     const avatar2 = await Avatar.deploy(owner.address);
     await avatar2.configureSeasonIdentity(2);
@@ -283,6 +287,11 @@ describe("Registered player administration and atomic asset grants", function ()
     await controller2.connect(owner).grantLand(2, player.address, 16501, 2, 1);
     expect(await controller2.seasonId()).to.equal(2n);
     expect(await land2.ownerOf(16501)).to.equal(player.address);
+    expect(await land2.existingLandIdsLength()).to.equal(2n);
+    expect(await land2.existingLandIdAt(0)).to.equal(1n);
+    expect(await land2.existingLandIdAt(1)).to.equal(16501n);
+    const metadata = JSON.parse(Buffer.from((await land2.tokenURI(1)).split(",")[1], "base64").toString("utf8"));
+    expect(metadata.name).to.equal("PLOT S2 00001");
     expect(await progression2.levelOf(16501)).to.equal(2);
   });
 
