@@ -2,9 +2,9 @@
 
 Isolated EVM chain for browser/mobile integration and automated gameplay tests.
 
-- Fixed Fixed Chain ID 31338; fake ETH gas, unrestricted Mock WLD and seasonal CLY.
+- Fixed Chain ID 31338; fake ETH gas, unrestricted Mock WLD and seasonal CLY.
 - Eight deterministic test bots. Bot 1 owns three parcels; the others own one.
-- Fake-token land and avatar sales start only on this private-purpose test chain.
+- Fake-token land and avatar sales start only on this private-purpose test chain. The host explicitly clears `WLD_TOKEN_ADDRESS` before deployment so only a locally deployed MockWLD can be used.
 - Simulation advances one game hour every 30 seconds.
 - Structured JSON logs record deploys, transactions, receipts, gas, production, attacks and invariant checks.
 - HTTP: /healthz, /api/status, /config.js; POST / is JSON-RPC. The public RPC accepts signed raw transactions, blocks unlocked-account signing and debug/time-control methods, and applies a per-IP request limit. Private test keys are redacted from application logs. The web UI exposes a **Saldo de prueba** button on fixed chain 31338; it grants 100 fake ETH for gas and 1,000 Mock WLD, with a 30-minute per-wallet cooldown.
