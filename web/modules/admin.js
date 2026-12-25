@@ -601,7 +601,7 @@ async function refreshAdminOperations(){
     else{operational=operational&&landLocal.started&&!landLocal.paused;detail+=" Contrato local: "+(!landLocal.started?"sin iniciar":landLocal.paused?"pausado":"iniciado y activo")+".";}
    }else if(x.sale==="avatar"){
     canOpen=now>=start+7*86400&&now<end&&state!==3;
-    detail+=" Avatares "+(now<start+7*86400?"aún no elegibles":now<end?"elegibles desde día ocho":"temporada cerrada")+".";}
+    detail+=" Avatares "+(now<start+7*86400?"aún no elegibles":now<end?"elegibles desde día ocho":"temporada cerrada")+".";
     if(!avatarLocal.configured){operational=false;detail+=" Contrato de venta local sin comprobar.";}
     else{operational=operational&&avatarLocal.started&&!avatarLocal.paused;detail+=" Contrato local: "+(!avatarLocal.started?"sin iniciar":avatarLocal.paused?"pausado":"iniciado y activo")+".";}
    }
