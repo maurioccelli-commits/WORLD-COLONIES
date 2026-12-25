@@ -355,15 +355,13 @@ describe("ProductionEngine", function () {
       .to.be.revertedWithCustomError(engine, "InvalidFinalizationBatch");
     await engine.finalizeSeason(100);
 
-    expect(await engine.productionFinalized()).to.equal(false);
-    expect(await engine.finalizationCursor()).to.equal(101n);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(7200n);
-    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(3600n);
-
-    await engine.finalizeSeason(100);
+    // Four real parcels are settled in one batch even though the largest local ID is 101.
     expect(await engine.productionFinalized()).to.equal(true);
-    expect(await token.productionFinalized()).to.equal(true);
+    expect(await engine.finalizationCursor()).to.equal(5n);
+    expect(await engine.finalizationMaxIndex()).to.equal(4n);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(7200n);
     expect(await token.eligibleBalanceOf(playerB.address)).to.equal(7200n);
+    expect(await token.productionFinalized()).to.equal(true);
     expect(await engine.lastClaimedAt(1)).to.equal(season.endTime);
     expect(await engine.lastClaimedAt(2)).to.equal(season.endTime);
     expect(await engine.lastClaimedAt(3)).to.equal(season.endTime);
