@@ -16,7 +16,7 @@
 - Privileged SeasonToken modules must be deployed contracts; externally owned accounts are rejected. The ranking engine must identify the same season, manager and season token.
 - Administrative actions in AdminAssetController, PrizeVault, both sales and LandProgression now fail closed unless their Ownable owner matches SeasonManager.owner(). During a migration, transfer the dependent Ownable contracts first and SeasonManager last; SeasonEventEngine follows manager ownership dynamically.
 - Future-season progression linkage is locked at the exact season start.
-- Production arithmetic is bounded against the maximum supported 10x multiplier and season duration; event-engine weighted seconds above that bound are rejected.
+- Production arithmetic is bounded against the maximum supported 10x multiplier and season duration; event-engine weighted seconds above that bound are rejected. A worst-case benchmark showed that asking one transaction to finalize 100 unique parcels with 32 X2 windows and a large ranking tie can run out of gas. The contract still accepts batches up to 100, but the keeper now defaults to 25 IDs per transaction (configurable from 1 to 100); the regression test finalizes all 100 parcels in four bounded batches.
 - Prize and sale percentage calculations use full-precision `Math.mulDiv`.
 - Initial deployment now deploys and links `SeasonEventEngine`; the Sepolia workflow passes every address required by its read-only verifier.
 - Future-season setup checks the existing controller, avatar NFT, land NFT and player registry links and refuses duplicate production/ranking/prize configuration.
@@ -43,6 +43,7 @@ These require external access or real network actions and are deliberately not r
 5. GitHub Secret Scanning alert status and branch-protection settings. The available GitHub integration did not grant access to those protected endpoints; the changed-file patch scan is not a substitute.
 6. Production keeper activation, monitoring and alert delivery. The keeper remains gated by explicit secrets/variables and only runs from `main`.
 7. A scripted, resumable admin-owner migration helper. The contracts now fail closed on partial migration, but the owner must transfer each Ownable contract and verify it before transferring SeasonManager last.
+8. A gas benchmark on World Chain Sepolia for the worst-case production/ranking batches. The current 25-ID keeper default is conservative based on Hardhat local testing, not a network gas guarantee.
 
 ## Explicit design behavior
 
