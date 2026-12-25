@@ -109,11 +109,11 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     }
 
     /// @notice Emergency pause; cannot change price, destinations, or collected funds.
-    function pauseSale() external onlyOwner {
+    function pauseSale() external onlySeasonAdmin {
         _pause();
     }
 
-    function resumeSale() external onlyOwner {
+    function resumeSale() external onlySeasonAdmin {
         _unpause();
     }
 
