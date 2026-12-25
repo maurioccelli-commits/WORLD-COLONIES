@@ -301,7 +301,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         AllocationState storage state,
         uint256 winnerCount,
         uint256 paidPositionsEnd
-    ) internal view {
+    ) internal {
         uint256 groupBudget = _groupPrizeBudget(
             seasonId,
             state.nextGroupStart,
