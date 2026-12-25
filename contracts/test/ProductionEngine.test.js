@@ -126,6 +126,19 @@ describe("ProductionEngine", function () {
     expect(await engine.pendingProduction(1)).to.deep.equal([0n, 0n]);
   });
 
+  it("includes only the X2 production interval in global season finalization", async function () {
+    const { playerA, manager, engine, token, start } = await fixture(undefined, (base) => ({
+      start: base + 10 * 3600,
+      end: base + 11 * 3600
+    }));
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime) + 1);
+    expect((await engine.pendingProduction(1))[1]).to.equal(36_010n);
+    await closeSeason(engine);
+    // Two parcels owned by playerA each receive 3,600 normal hours plus one extra X2 hour.
+    expect(await token.balanceOf(playerA.address)).to.equal(72_020n);
+  });
+
   it("settles the final fractional hour pro rata at season close", async function () {
     const { playerA, manager, land, minter, engine, token, start } = await fixture();
     await moveTo(start + 1000);
