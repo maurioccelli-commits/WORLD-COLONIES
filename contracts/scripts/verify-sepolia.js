@@ -27,7 +27,8 @@ async function main() {
     avatarSale: requiredAddress("AVATAR_SALE_ADDRESS"),
     production: requiredAddress("PRODUCTION_ENGINE_ADDRESS"),
     ranking: requiredAddress("RANKING_ENGINE_ADDRESS"),
-    combat: requiredAddress("COMBAT_ENGINE_ADDRESS")
+    combat: requiredAddress("COMBAT_ENGINE_ADDRESS"),
+    eventEngine: requiredAddress("SEASON_EVENT_ENGINE_ADDRESS")
   };
 
   const manager = await ethers.getContractAt("SeasonManager", addresses.manager);
@@ -42,6 +43,7 @@ async function main() {
   const production = await ethers.getContractAt("ProductionEngine", addresses.production);
   const ranking = await ethers.getContractAt("RankingEngine", addresses.ranking);
   const combat = await ethers.getContractAt("CombatEngine", addresses.combat);
+  const eventEngine = await ethers.getContractAt("SeasonEventEngine", addresses.eventEngine);
 
   const season = await manager.seasons(seasonId);
   if (season.token === ethers.ZeroAddress) throw new Error("Season does not exist.");
@@ -110,6 +112,9 @@ async function main() {
     ["PrizeVault authorizes avatar sale", await vault.authorizedSales(addresses.avatarSale)],
     ["production module is authorized to mint", await token.minters(addresses.production)],
     ["combat module is authorized to move eligibility", await token.combatControllers(addresses.combat)],
+    ["season manager points to expected event engine", (await manager.eventEngineForSeason(seasonId)).toLowerCase() === addresses.eventEngine.toLowerCase()],
+    ["event engine points to expected season manager", (await eventEngine.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
+    ["event engine owner follows season manager owner", (await eventEngine.owner()).toLowerCase() === adminOwner.toLowerCase()],
     ["production uses expected season", (await production.seasonId()) === seasonId],
     ["production uses expected land NFT", (await production.landNFT()).toLowerCase() === addresses.land.toLowerCase()],
     ["production uses expected manager", (await production.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
@@ -119,6 +124,7 @@ async function main() {
     ["combat uses expected avatar NFT", (await combat.avatarNFT()).toLowerCase() === addresses.avatar.toLowerCase()],
     ["combat uses expected production engine", (await combat.productionEngine()).toLowerCase() === addresses.production.toLowerCase()],
     ["combat uses expected season token", (await combat.seasonToken()).toLowerCase() === season.token.toLowerCase()],
+    ["combat uses expected land progression", (await combat.landProgression()).toLowerCase() === addresses.progression.toLowerCase()],
     ["land sale remains stopped", !(await landSale.saleStarted())],
     ["avatar sale remains stopped", !(await avatarSale.saleStarted())],
     ["ranking is not prematurely finalized", !(await ranking.finalized())]
