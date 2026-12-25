@@ -56,6 +56,16 @@ contract CombatAvatarNFT is ERC721, Ownable {
         emit SeasonIdentityConfigured(seasonId_);
     }
 
+    function name() public view override returns (string memory) {
+        if (!seasonIdentityConfigured) return "WORLD COLONIES AVATAR";
+        return string.concat("WORLD COLONIES AVATAR S", seasonId.toString());
+    }
+
+    function symbol() public view override returns (string memory) {
+        if (!seasonIdentityConfigured) return "AVATAR";
+        return string.concat("AVATAR-S", seasonId.toString());
+    }
+
     function tokenURI(uint256 tokenId) public view override returns (string memory) {
         if (_ownerOf(tokenId) == address(0)) revert ERC721NonexistentToken(tokenId);
         if (!seasonIdentityConfigured) revert InvalidSeasonIdentity();
