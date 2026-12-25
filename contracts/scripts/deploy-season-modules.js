@@ -16,6 +16,7 @@ const MANAGER_ABI = [
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
   "function setSeasonRankingEngine(uint256 seasonId,address rankingEngine)",
   "function setSeasonEventEngine(uint256 seasonId,address eventEngine)",
+  "function eventEngineForSeason(uint256 seasonId) view returns(address)",
   "function setSeasonModule(uint256 seasonId,address module,bool canMint,bool canMoveEligible)"
 ];
 const VAULT_ABI = [
@@ -103,15 +104,16 @@ async function main() {
   const vault = new ethers.Contract(vaultAddress, VAULT_ABI, adminRunner);
   const controller = new ethers.Contract(controllerAddress, CONTROLLER_ABI, adminRunner);
   const batchOutput = ownerIsSafe ? assertOutputAvailable("configure-season-" + seasonId + ".json") : null;
-  const [managerOwner, vaultOwner, controllerOwner, controllerLand, existingProgression, season] = await Promise.all([
+  const [managerOwner, vaultOwner, controllerOwner, controllerLand, existingProgression, existingEventEngine, season] = await Promise.all([
     manager.owner(), vault.owner(), controller.owner(), controller.landNFT(),
-    controller.progressionForSeason(seasonId), manager.seasons(seasonId)
+    controller.progressionForSeason(seasonId), manager.eventEngineForSeason(seasonId), manager.seasons(seasonId)
   ]);
   for (const [label, owner] of [["SeasonManager", managerOwner], ["PrizeVault", vaultOwner], ["AdminAssetController", controllerOwner]]) {
     if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a ADMIN_OWNER_ADDRESS.");
   }
   if (controllerLand.toLowerCase() !== landAddress.toLowerCase()) throw new Error("El NFT de parcelas del controlador no coincide con LAND_NFT_ADDRESS.");
   if (existingProgression !== ethers.ZeroAddress) throw new Error("Esta temporada ya tiene una progresión configurada en AdminAssetController.");
+  if (existingEventEngine !== ethers.ZeroAddress) throw new Error("Esta temporada ya tiene un motor de eventos configurado.");
   if (season.token === ethers.ZeroAddress) throw new Error("SEASON_ID no existe en SeasonManager.");
   const latest = await ethers.provider.getBlock("latest");
   const minimumRemaining = BigInt(process.env.MIN_SEASON_SETUP_REMAINING_SECONDS || "3600");
