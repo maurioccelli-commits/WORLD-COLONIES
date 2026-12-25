@@ -87,18 +87,13 @@ describe("Registered player administration and atomic asset grants", function ()
       .to.be.revertedWithCustomError(controller, "OwnableUnauthorizedAccount");
   });
 
-  it("rejects an initial progression not owned by the configured Safe", async function () {
-    const { owner, outsider, registry, land, avatar, manager } = await fixture();
+  it("rejects a progression owned by an address different from SeasonManager", async function () {
+    const { outsider, land, manager } = await fixture();
     const season = await manager.seasons(1);
     const Progression = await ethers.getContractFactory("LandProgression");
-    const rogueProgression = await Progression.deploy(
+    await expect(Progression.deploy(
       await land.getAddress(), await manager.getAddress(), season.token, 1, outsider.address, ethers.ZeroAddress
-    );
-    const Controller = await ethers.getContractFactory("AdminAssetController");
-    await expect(Controller.deploy(
-      owner.address, await registry.getAddress(), await land.getAddress(),
-      await avatar.getAddress(), 1, await rogueProgression.getAddress()
-    )).to.be.revertedWithCustomError(Controller, "InvalidProgression");
+    )).to.be.revertedWithCustomError(Progression, "AdminOwnerMismatch");
   });
 
   it("registers a wallet permanently and prevents duplicate registration", async function () {
