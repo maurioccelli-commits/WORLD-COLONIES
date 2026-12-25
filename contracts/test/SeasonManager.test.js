@@ -3,7 +3,7 @@ const { ethers } = require("hardhat");
 
 describe("SeasonManager and SeasonToken", function () {
   async function deployFixture() {
-    const [owner, producer, combat, playerA, playerB, outsider] = await ethers.getSigners();
+    const [owner, _producer, _combat, playerA, playerB, outsider] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
@@ -17,8 +17,11 @@ describe("SeasonManager and SeasonToken", function () {
     const Ranking = await ethers.getContractFactory("RankingEngine");
     const ranking = await Ranking.deploy(await manager.getAddress(), 1, 3);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
-    await manager.setSeasonModule(1, producer.address, true, false);
-    await manager.setSeasonModule(1, combat.address, false, true);
+    const Module = await ethers.getContractFactory("MockSeasonModule");
+    const producer = await Module.deploy();
+    const combat = await Module.deploy();
+    await manager.setSeasonModule(1, await producer.getAddress(), true, false);
+    await manager.setSeasonModule(1, await combat.getAddress(), false, true);
     return { owner, producer, combat, playerA, playerB, outsider, manager, token, ranking, start };
   }
 
@@ -68,12 +71,24 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.nextSeasonForSale()).to.equal(0);
   });
 
+  it("rejects externally owned accounts as privileged token modules", async function () {
+    const [owner, eoa] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager.createSeason("Module Safety", "SAFE", now + 100);
+    await expect(manager.setSeasonModule(1, eoa.address, true, false))
+      .to.be.revertedWithCustomError(manager, "InvalidModule");
+    await expect(manager.setSeasonModule(1, eoa.address, false, true))
+      .to.be.revertedWithCustomError(manager, "InvalidModule");
+  });
+
   it("mints eligible tokens only through an authorized production module", async function () {
     const { producer, playerA, outsider, manager, token, start } = await deployFixture();
     await moveTo(start);
     await expect(token.connect(outsider).mintEligible(playerA.address, 100))
       .to.be.revertedWithCustomError(token, "OnlyMinter");
-    await token.connect(producer).mintEligible(playerA.address, 100);
+    await producer.mintEligible(await token.getAddress(), playerA.address, 100);
     expect(await token.balanceOf(playerA.address)).to.equal(100);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(100);
     expect(await token.totalSupply()).to.equal(100);
@@ -82,7 +97,7 @@ describe("SeasonManager and SeasonToken", function () {
   it("consumes eligible balance first on ordinary outgoing transfers", async function () {
     const { producer, playerA, playerB, manager, token, start } = await deployFixture();
     await moveTo(start);
-    await token.connect(producer).mintEligible(playerA.address, 100);
+    await producer.mintEligible(await token.getAddress(), playerA.address, 100);
     await token.connect(playerA).transfer(playerB.address, 40);
     expect(await token.balanceOf(playerA.address)).to.equal(60);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
@@ -93,9 +108,9 @@ describe("SeasonManager and SeasonToken", function () {
   it("moves eligibility without minting when combat succeeds", async function () {
     const { producer, combat, playerA, playerB, manager, token, start } = await deployFixture();
     await moveTo(start);
-    await token.connect(producer).mintEligible(playerA.address, 100);
+    await producer.mintEligible(await token.getAddress(), playerA.address, 100);
     const supplyBefore = await token.totalSupply();
-    await token.connect(combat).moveEligible(playerA.address, playerB.address, 25);
+    await combat.moveEligible(await token.getAddress(), playerA.address, playerB.address, 25);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(75);
     expect(await token.eligibleBalanceOf(playerB.address)).to.equal(25);
     expect(await token.balanceOf(playerA.address)).to.equal(75);
@@ -106,7 +121,7 @@ describe("SeasonManager and SeasonToken", function () {
   it("conserves total supply and total eligibility across ordinary transfers and authorized combat moves", async function () {
     const { producer, combat, playerA, playerB, outsider, token, start } = await deployFixture();
     await moveTo(start);
-    await token.connect(producer).mintEligible(playerA.address, 1000);
+    await producer.mintEligible(await token.getAddress(), playerA.address, 1000);
     const supplyBefore = await token.totalSupply();
     const eligibleBefore =
       await token.eligibleBalanceOf(playerA.address)
@@ -117,7 +132,7 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(750);
     expect(await token.eligibleBalanceOf(playerB.address)).to.equal(0);
 
-    await token.connect(combat).moveEligible(playerA.address, playerB.address, 100);
+    await combat.moveEligible(await token.getAddress(), playerA.address, playerB.address, 100);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(650);
     expect(await token.eligibleBalanceOf(playerB.address)).to.equal(100);
 
@@ -134,8 +149,8 @@ describe("SeasonManager and SeasonToken", function () {
   it("prevents transfers of locked eligible tokens and preserves eligibility through unlock", async function () {
     const { producer, combat, playerA, playerB, token, start } = await deployFixture();
     await moveTo(start);
-    await token.connect(producer).mintEligible(playerA.address, 100);
-    await token.connect(combat).lockEligible(playerA.address, 60);
+    await producer.mintEligible(await token.getAddress(), playerA.address, 100);
+    await combat.lockEligible(await token.getAddress(), playerA.address, 60);
 
     await expect(token.connect(playerA).transfer(playerB.address, 41))
       .to.be.revertedWithCustomError(token, "LockedTokens");
@@ -143,7 +158,7 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
     expect(await token.lockedEligibleOf(playerA.address)).to.equal(60);
 
-    await token.connect(combat).unlockEligible(playerA.address, 60);
+    await combat.unlockEligible(await token.getAddress(), playerA.address, 60);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
     expect(await token.lockedEligibleOf(playerA.address)).to.equal(0);
     expect(await token.eligibleBalanceOf(playerB.address)).to.equal(0);
@@ -152,10 +167,10 @@ describe("SeasonManager and SeasonToken", function () {
   it("moves locked eligibility without minting and releases only the remaining lock", async function () {
     const { producer, combat, playerA, playerB, token, start } = await deployFixture();
     await moveTo(start);
-    await token.connect(producer).mintEligible(playerA.address, 100);
+    await producer.mintEligible(await token.getAddress(), playerA.address, 100);
     const supplyBefore = await token.totalSupply();
-    await token.connect(combat).lockEligible(playerA.address, 80);
-    await token.connect(combat).moveLockedEligible(playerA.address, playerB.address, 30);
+    await combat.lockEligible(await token.getAddress(), playerA.address, 80);
+    await combat.moveLockedEligible(await token.getAddress(), playerA.address, playerB.address, 30);
 
     expect(await token.totalSupply()).to.equal(supplyBefore);
     expect(await token.balanceOf(playerA.address)).to.equal(70);
@@ -164,7 +179,7 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await token.eligibleBalanceOf(playerB.address)).to.equal(30);
     expect(await token.lockedEligibleOf(playerA.address)).to.equal(50);
 
-    await token.connect(combat).unlockEligible(playerA.address, 50);
+    await combat.unlockEligible(await token.getAddress(), playerA.address, 50);
     expect(await token.lockedEligibleOf(playerA.address)).to.equal(0);
     expect(await token.eligibleBalanceOf(playerA.address) + await token.eligibleBalanceOf(playerB.address))
       .to.equal(supplyBefore);
@@ -173,14 +188,14 @@ describe("SeasonManager and SeasonToken", function () {
   it("keeps the end-time historical balance stable after later transfers", async function () {
     const { producer, playerA, playerB, manager, token, start } = await deployFixture();
     await moveTo(start);
-    await token.connect(producer).mintEligible(playerA.address, 100);
+    await producer.mintEligible(await token.getAddress(), playerA.address, 100);
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime) - 2);
     await token.connect(playerA).transfer(playerB.address, 10);
     await moveTo(Number(season.endTime));
     await expect(token.connect(playerA).transfer(playerB.address, 10))
       .to.be.revertedWithCustomError(token, "SeasonClosing");
-    await token.connect(producer).markProductionFinalized();
+    await producer.markProductionFinalized(await token.getAddress());
     const ranking = await ethers.getContractAt("RankingEngine", await token.rankingEngine());
     await ranking.finalize();
     await token.connect(playerA).transfer(playerB.address, 10);
@@ -192,12 +207,12 @@ describe("SeasonManager and SeasonToken", function () {
   it("blocks production minting and combat eligibility movement after season end", async function () {
     const { producer, combat, playerA, playerB, manager, token, start } = await deployFixture();
     await moveTo(start);
-    await token.connect(producer).mintEligible(playerA.address, 100);
+    await producer.mintEligible(await token.getAddress(), playerA.address, 100);
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
-    await expect(token.connect(producer).mintEligible(playerA.address, 1))
+    await expect(producer.mintEligible(await token.getAddress(), playerA.address, 1))
       .to.be.revertedWithCustomError(token, "SeasonNotActive");
-    await expect(token.connect(combat).moveEligible(playerA.address, playerB.address, 1))
+    await expect(combat.moveEligible(await token.getAddress(), playerA.address, playerB.address, 1))
       .to.be.revertedWithCustomError(token, "SeasonNotActive");
   });
 
