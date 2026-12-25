@@ -467,3 +467,13 @@ Un contrato no puede iniciar una transacción por sí mismo al llegar `endTime`:
 - `contracts/scripts/finalize-season.js` y el comando `npm run finalize:season` ejecutan las tandas secuencialmente en World Chain Sepolia, con confirmación explícita `CONFIRM_SEASON_FINALIZATION=YES`. El script es el ejecutor/keeper; no cambia las reglas ni calcula saldos fuera de la cadena.
 
 **Requisito operativo antes de producción:** se agregó `.github/workflows/season-finalizer.yml`, que consulta cada cinco minutos en `main` y ejecuta las tandas cuando se configura el keeper. Solo queda habilitado con el secreto `CONFIRM_SEASON_FINALIZATION=YES`, la clave operadora, el RPC y las variables de dirección/temporada. La automatización todavía no está activa: el PR no está fusionado en `main` y esos secretos/variables no se han configurado aquí. El fallback es que cualquier cuenta pueda continuar el proceso. On-chain, el cálculo, los créditos, el cursor y la instantánea son ejecutados y verificados por los contratos.
+
+
+## Distribución inmutable de parcelas: venta y reserva de recompensas — 24-12-2026
+
+- El suministro total de parcelas es de **18.000** IDs.
+- La venta pública solo puede acuñar IDs **1–16.500**, inclusive: exactamente 16.500 parcelas.
+- La reserva de recompensas especiales comprende IDs **16.501–18.000**, inclusive: exactamente 1.500 parcelas.
+- `SeasonalLandSale` aplica el límite superior 16.500 en cadena y rechaza cualquier compra de un ID reservado, aunque todavía no esté acuñado.
+- `SeasonalLandNFT.adminMintTo`, usado por el controlador administrativo de concesiones, solo admite IDs de la reserva 16.501–18.000. Las parcelas reservadas no se pueden consumir accidentalmente mediante la venta, ni los IDs de venta mediante concesiones administrativas.
+- La unicidad de IDs y el máximo global de 18.000 siguen aplicándose a ambos mecanismos. No se altera la cantidad total ni se crean parcelas adicionales.
