@@ -90,6 +90,7 @@ async function main() {
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
   if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
 
+  const simulationStartBlock = await ethers.provider.getBlockNumber();
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
   let wld;
   let mockWldAddress = null;
@@ -284,6 +285,31 @@ async function main() {
       prizeScheduleBps: schedule,
       maxWinners
     }
+  };
+
+  const simulationEndBlock = await ethers.provider.getBlockNumber();
+  let transactionCount = 0;
+  let totalGasUsed = 0n;
+  let totalExecutionCostWei = 0n;
+  for (let blockNumber = simulationStartBlock + 1; blockNumber <= simulationEndBlock; blockNumber++) {
+    const block = await ethers.provider.getBlock(blockNumber);
+    if (!block) throw new Error("Could not read deployment simulation block " + blockNumber);
+    for (const transactionHash of block.transactions) {
+      const receipt = await ethers.provider.getTransactionReceipt(transactionHash);
+      if (!receipt || receipt.status !== 1) throw new Error("Missing or failed deployment receipt: " + transactionHash);
+      transactionCount++;
+      totalGasUsed += receipt.gasUsed;
+      totalExecutionCostWei += receipt.gasUsed * (receipt.gasPrice ?? receipt.effectiveGasPrice ?? 0n);
+    }
+  }
+  addresses.executionReport = {
+    firstExecutionBlock: simulationStartBlock + 1,
+    lastExecutionBlock: simulationEndBlock,
+    transactionCount,
+    totalGasUsed: totalGasUsed.toString(),
+    totalExecutionCostWei: totalExecutionCostWei.toString(),
+    totalExecutionCostEth: ethers.formatEther(totalExecutionCostWei),
+    note: "Measured from mined receipts on the connected chain. On HARDHAT_FORK_ETHEREUM_SEPOLIA=true this is a local fork simulation; no public-chain transaction is broadcast."
   };
 
   console.log(JSON.stringify(addresses, null, 2));
