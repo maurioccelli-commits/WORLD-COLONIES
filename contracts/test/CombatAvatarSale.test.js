@@ -78,6 +78,8 @@ describe("Combat avatar soulbound sale", function () {
 
     expect(await avatarNFT.ownerOf(1)).to.equal(buyer.address);
     expect(await avatarNFT.ownerOf(2)).to.equal(buyer.address);
+    const metadata = JSON.parse(Buffer.from((await avatarNFT.tokenURI(1)).split(",")[1], "base64").toString("utf8"));
+    expect(metadata.name).to.equal("AVATAR S1 00001");
     expect(await avatarNFT.avatarCountOf(buyer.address)).to.equal(2);
     expect(await avatarNFT.totalMinted()).to.equal(2);
     expect(await vault.prizePool(1)).to.equal(prize);
