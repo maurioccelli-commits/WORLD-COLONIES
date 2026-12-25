@@ -117,6 +117,31 @@ test("public RPC proxy blocks unlocked signing and debug methods", async () => {
   });
 });
 
+test("RPC proxy returns a response for every item in a rejected mixed batch", async () => {
+  let forwarded = 0;
+  const { app, runtime } = makeApp({
+    fetchImpl: async () => { forwarded += 1; throw new Error("must not forward"); }
+  });
+  runtime.ready = true;
+  await withServer(app, async base => {
+    const response = await fetch(base + "/", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify([
+        { jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] },
+        { jsonrpc: "2.0", id: 2, method: "eth_signTypedData_v4", params: [] }
+      ])
+    });
+    const result = await response.json();
+    assert.equal(result.length, 2);
+    assert.equal(result[0].id, 1);
+    assert.equal(result[0].error.code, -32600);
+    assert.equal(result[1].id, 2);
+    assert.equal(result[1].error.code, -32601);
+    assert.equal(forwarded, 0);
+  });
+});
+
 test("public RPC proxy forwards allowed read methods to the isolated local chain", async () => {
   let target = "";
   const { app, runtime } = makeApp({
