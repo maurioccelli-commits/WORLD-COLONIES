@@ -10,8 +10,9 @@ function requiredAddress(name) {
 
 async function main() {
   const chainId = Number((await ethers.provider.getNetwork()).chainId);
-  if (chainId !== 4801) {
-    throw new Error("Read-only integration verification is restricted to World Chain Sepolia (4801).");
+  const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
+  if (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId) {
+    throw new Error("Read-only integration verification refused: unexpected Sepolia chain ID " + chainId + ".");
   }
 
   const seasonId = BigInt(process.env.SEASON_ID || "1");
