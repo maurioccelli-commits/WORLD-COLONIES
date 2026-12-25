@@ -34,7 +34,7 @@ function renderAdminHealth(){
 }
 function hideAdminPanel(){
  adminExecutionReady=false;adminOwnerAddress=null;
- manualPrizeCandidate=null;landGrantCandidate=null;avatarGrantCandidate=null;
+ manualPrizeCandidate=null;landGrantCandidate=null;avatarGrantCandidate=null;seasonCreationPreview=null;
  const pay=$("manualPrizePayBtn");if(pay)pay.disabled=true;
  const tab=$("adminTab");if(tab)tab.classList.add("hidden");
  if(document.body.classList.contains("world-view"))document.body.classList.remove("world-view");
@@ -75,9 +75,88 @@ async function initializeAdminPanel(){
   refreshSeasonFinalizationStatus().catch(e=>log("Cierre de temporada: "+(e.message||String(e))));
   refreshSeasonWinnersReview().catch(e=>log("Ranking final: "+(e.message||String(e))));
   runAllHealthChecks().catch(e=>log("Diagnóstico administrativo: "+(e.message||String(e))));
+  previewSeasonCreation().catch(()=>{});
   refreshAdminOperations().catch(e=>log("Controles modulares: "+(e.message||String(e))));
   return true;
  }catch(e){log("No se pudo verificar el acceso administrativo: "+(e.shortMessage||e.message||String(e)));return false;}
+}
+function updateSeasonDurationMode(){
+ const preset=$("seasonDurationPreset"),wrap=$("seasonCustomDurationWrap");
+ if(wrap)wrap.hidden=preset?.value!=="custom";
+ previewSeasonCreation().catch(error=>setText("seasonCreatorPreview",error.message||String(error)));
+}
+function selectedSeasonDuration(){
+ const preset=$("seasonDurationPreset");
+ return WCSeasonCreator.parseDurationDays(preset?.value==="custom"?$("seasonCustomDuration")?.value:preset?.value||"15");
+}
+function formatSeasonTimestamp(value){
+ const date=new Date(Number(value)*1000);
+ if(!Number.isFinite(date.getTime()))throw Error("La fecha calculada está fuera del rango que puede mostrar el navegador.");
+ return date.toLocaleString("es-AR",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Argentina/Buenos_Aires"});
+}
+function formatPhaseDuration(seconds){
+ const hours=Number(seconds/3600n),days=Math.floor(hours/24),remaining=hours%24;
+ return days?days+" d "+remaining+" h":hours+" h";
+}
+let seasonCreationPreview=null;
+async function previewSeasonCreation(){
+ const button=$("prepareSeasonCreationBtn");if(button)button.disabled=true;
+ try{
+  if(!provider||!configured("seasonManager"))throw Error("SeasonManager o proveedor RPC no configurados.");
+  const network=await provider.getNetwork();
+  if(Number(network.chainId)!==4801)throw Error("El creador web está habilitado solo en World Chain Sepolia (4801). Red actual: "+network.chainId+".");
+  const c=new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)","function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"],readProvider||provider);
+  const [owner,count,block]=await Promise.all([c.owner(),c.seasonCount(),(readProvider||provider).getBlock("latest")]);
+  if(!block)throw Error("No se pudo consultar el último bloque.");
+  if(!adminOwnerAddress||owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("El propietario de SeasonManager cambió. Volvé a verificar el acceso administrativo.");
+  const previous=count>0n?await c.seasons(count):null;
+  const schedule=WCSeasonCreator.buildSchedule(BigInt(block.timestamp),previous?BigInt(previous.endTime):0n,selectedSeasonDuration());
+  const id=BigInt(count)+1n,phase=formatPhaseDuration(schedule.phaseDurationSeconds);
+  seasonCreationPreview={id,schedule,owner,chainId:BigInt(network.chainId)};
+  const name=$("seasonTokenName"),symbol=$("seasonTokenSymbol");
+  if(name&&!name.dataset.userEdited)name.value="WORLD COLONIES Season "+id;
+  if(symbol&&!symbol.dataset.userEdited)symbol.value="WC-S"+id;
+  setText("seasonCreatorPreview",[
+   "Temporada propuesta: #"+id+" · duración: "+schedule.durationDays+" días.",
+   "Inicio: "+formatSeasonTimestamp(schedule.startTime)+".",
+   "Fase 1 · Producción: "+formatSeasonTimestamp(schedule.startTime)+" → "+formatSeasonTimestamp(schedule.phaseOneEnd)+" ("+phase+").",
+   "Fase 2 · Producción + ataques: "+formatSeasonTimestamp(schedule.phaseOneEnd)+" → "+formatSeasonTimestamp(schedule.phaseTwoEnd)+" ("+phase+").",
+   "Fase 3 · Guerra total: "+formatSeasonTimestamp(schedule.phaseTwoEnd)+" → "+formatSeasonTimestamp(schedule.endTime)+" ("+phase+").",
+   "Cierre: "+formatSeasonTimestamp(schedule.endTime)+".",
+   "Inicio calculado con 24 h de preparación y sin solapamiento con la temporada anterior."
+  ].join("\n"));
+  if(button)button.disabled=!adminExecutionReady;
+  return seasonCreationPreview;
+ }catch(error){
+  seasonCreationPreview=null;setText("seasonCreatorPreview",error.shortMessage||error.message||String(error));
+  if(button)button.disabled=true;throw error;
+ }
+}
+async function prepareSeasonCreation(){
+ try{
+  if(!adminExecutionReady||!signer)throw Error("Conectá la billetera propietaria o un firmante Safe autorizado.");
+  const preview=await previewSeasonCreation();
+  const tokenName=($("seasonTokenName")?.value||"").trim(),tokenSymbol=($("seasonTokenSymbol")?.value||"").trim();
+  if(!tokenName||!tokenSymbol)throw Error("El nombre y el símbolo del token no pueden quedar vacíos.");
+  if(tokenName.length>80||tokenSymbol.length>16)throw Error("El nombre admite hasta 80 caracteres y el símbolo hasta 16.");
+  const duration=preview.schedule.durationDays.toString();
+  const descriptor={to:addr("seasonManager"),abi:["function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)"],method:"createSeason(string,string,uint64,uint64)",args:[tokenName,tokenSymbol,preview.schedule.startTime.toString(),duration]};
+  const mode=adminSafeMode?"preparar un lote Safe 2-de-3":"crear la temporada con la billetera propietaria";
+  if(!window.confirm("Se propone la temporada #"+preview.id+" de "+duration+" días, inicio "+formatSeasonTimestamp(preview.schedule.startTime)+" y cierre "+formatSeasonTimestamp(preview.schedule.endTime)+". No se abrirán ventas ni se desplegarán módulos. ¿Confirmás "+mode+"?"))return;
+  setDisabled("prepareSeasonCreationBtn",true);
+  await submitAdminOperations([descriptor],"WORLD COLONIES · Crear temporada "+preview.id,"Crear token propio y temporada #"+preview.id+" de "+duration+" días. Inicio "+preview.schedule.startTime+"; cierre "+preview.schedule.endTime+". Revisar el calendario antes de firmar.");
+  if(adminSafeMode){
+   setText("seasonCreatorPreview","Lote Safe preparado para la temporada #"+preview.id+". No se creó la temporada: descargá el JSON del panel de firma Safe, importalo y ejecutalo con dos firmas.");
+  }else{
+   setText("seasonCreatorPreview","Transacción enviada. Esperando confirmación y verificando el ID y token creados…");
+   const c=new ethers.Contract(addr("seasonManager"),["function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"],readProvider||provider);
+   const countAfter=await c.seasonCount();
+   if(BigInt(countAfter)!==preview.id)throw Error("La transacción se confirmó, pero seasonCount no coincide con el ID propuesto. Revisá el evento SeasonCreated antes de continuar.");
+   const created=await c.seasons(preview.id);
+   setText("seasonCreatorPreview","Temporada #"+preview.id+" creada on-chain. Token: "+created.token+" · inicio: "+formatSeasonTimestamp(created.startTime)+" · cierre: "+formatSeasonTimestamp(created.endTime)+". Las ventas siguen cerradas y faltan desplegar/configurar los módulos.");
+   log("Temporada #"+preview.id+" creada. Confirmar el token y continuar la preparación de módulos.");
+  }
+ }catch(error){setText("seasonCreatorPreview",error.shortMessage||error.message||String(error));if(!adminSafeMode)setDisabled("prepareSeasonCreationBtn",false);}
 }
 async function runHealthProbe(key){
  const timeout=async promise=>{

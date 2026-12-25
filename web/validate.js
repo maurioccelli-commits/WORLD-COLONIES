@@ -22,6 +22,7 @@ const expectedOrder = [
   "modules/live-data.js",
   "modules/globe.js",
   "modules/admin-health.js",
+  "modules/season-creator.js",
   "modules/admin.js"
 ];
 const actualOrder = localScripts.map(file => path.relative(__dirname, file).replace(/\\/g, "/"));
@@ -95,4 +96,5 @@ require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
 require(path.join(__dirname, "modules", "combat.test.js"));
 require(path.join(__dirname, "modules", "parcels.test.js"));
 require(path.join(__dirname, "modules", "admin-health.test.js"));
+require(path.join(__dirname, "modules", "season-creator.test.js"));
 console.log("Validated " + localScripts.length + " ordered frontend scripts and their shared global scope.");

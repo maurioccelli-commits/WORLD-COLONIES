@@ -330,6 +330,30 @@ body{padding-bottom:104px}
     <div class="healthMeta" id="adminHealthCheckedAt" style="margin-top:10px">Todavía no se ejecutaron comprobaciones.</div>
   </section>
 <section class="panel" style="margin-top:12px">
+  <section class="panel" style="margin-top:12px">
+    <h3>🗓️ Creador de temporadas</h3>
+    <p class="small muted">Prepará una nueva temporada con un token propio y calendario inmutable. Las tres fases se calculan automáticamente en partes iguales. La vista previa solo consulta la red; no crea ni despliega nada.</p>
+    <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
+      <div><label class="small" for="seasonDurationPreset">Duración total</label>
+        <select id="seasonDurationPreset" class="field" onchange="updateSeasonDurationMode()">
+          <option value="5">5 días</option><option value="10">10 días</option><option value="15" selected>15 días (predeterminada)</option><option value="30">30 días</option><option value="365">365 días</option><option value="custom">Personalizada</option>
+        </select>
+      </div>
+      <div id="seasonCustomDurationWrap" hidden><label class="small" for="seasonCustomDuration">Días enteros</label>
+        <input id="seasonCustomDuration" class="field" type="number" min="1" step="1" value="45" inputmode="numeric" oninput="previewSeasonCreation()">
+      </div>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
+      <div><label class="small" for="seasonTokenName">Nombre del token</label><input id="seasonTokenName" class="field" maxlength="80" value="WORLD COLONIES Season"></div>
+      <div><label class="small" for="seasonTokenSymbol">Símbolo</label><input id="seasonTokenSymbol" class="field" maxlength="16" value="WC-S"></div>
+    </div>
+    <div class="notice" id="seasonCreatorPreview" style="margin-top:10px;white-space:pre-line" role="status" aria-live="polite">Consultando calendario de la próxima temporada…</div>
+    <div class="healthActions" style="margin-top:9px">
+      <button class="secondary" type="button" onclick="previewSeasonCreation()">Actualizar vista previa</button>
+      <button type="button" id="prepareSeasonCreationBtn" onclick="prepareSeasonCreation()" disabled>Preparar creación</button>
+    </div>
+    <p class="small muted" style="margin-top:8px">La creación no abre ventas ni despliega los módulos del juego. En modo Safe se prepara un JSON para dos firmas; con propietario individual, la billetera solicitará confirmación antes de enviar la transacción. Solo World Chain Sepolia (chain ID 4801).</p>
+  </section>
     <h3>⚙️ Controles administrativos por módulo</h3>
     <p class="small muted">Pausá o reanudá cada módulo sin detener los demás. La pausa global es para emergencias. Parcelas y avatares se abren por separado; avatares no antes del día ocho.</p>
     <div class="healthActions"><button id="adminEmergencyPauseBtn" class="secondary" onclick="toggleAdminEmergencyPause()" disabled>Consultar pausa global…</button><button class="secondary" onclick="refreshAdminOperations()">Actualizar estados</button></div>
@@ -422,7 +446,7 @@ body{padding-bottom:104px}
     <section class="panel">
       <h3>📜 Reglas esenciales</h3>
       <table class="table">
-        <tr><td>Temporada</td><td>15 días exactos · 360 horas</td></tr>
+        <tr><td>Temporada</td><td>Duración elegida al crearla; 15 días por defecto</td></tr>
         <tr><td>Parcelas</td><td>18.000 máximo · NFT soulbound</td></tr>
         <tr><td>Compra de tierras</td><td>WLD real</td></tr>
         <tr><td>Producción</td><td>Token propio de cada temporada</td></tr>
@@ -466,6 +490,7 @@ body{padding-bottom:104px}
 <script src="./modules/live-data.js"></script>
 <script src="./modules/globe.js"></script>
 <script src="./modules/admin-health.js"></script>
+<script src="./modules/season-creator.js"></script>
 <script src="./modules/admin.js"></script>
 </body>
 </html>

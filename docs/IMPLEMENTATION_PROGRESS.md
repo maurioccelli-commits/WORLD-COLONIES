@@ -272,3 +272,15 @@
 
 - La interfaz administrativa prepara lotes JSON compatibles con Safe Transaction Builder cuando el propietario es una Safe 2-de-3; no intenta ejecutar directamente desde la billetera de un firmante. El lote requiere importación, dos firmas y ejecución en Safe.
 - El diagnóstico de ventas combina el estado del módulo en SeasonManager con el estado local de cada contrato de venta. Los módulos COMPLETED no ofrecen reactivación desde la interfaz.
+
+
+## Creador visual de temporadas en Administración (25-12-2026)
+
+- Se añadió un creador visual que reutiliza `SeasonManager.createSeason(name,symbol,startTime,durationDays)`; no añade otro contrato ni modifica temporadas ya creadas.
+- Ofrece variantes de 5, 10, 15, 30 y 365 días, además de duración personalizada en días enteros positivos. El valor inicial es 15 días.
+- La vista previa consulta el último bloque, el contador de temporadas y el cierre anterior. Propone el mayor entre 24 horas de preparación y el final de la temporada anterior, evitando solapamientos.
+- Muestra ID, token, inicio, cierre y las tres fases exactas: Producción, Producción + ataques y Guerra total. Cada fase ocupa un tercio de la duración total.
+- Con propietario individual, requiere confirmación y firma explícita. Con Safe compatible, solo prepara el JSON para Transaction Builder y exige dos firmas. No abre ventas ni despliega módulos automáticamente.
+- Limitado a World Chain Sepolia (chain ID 4801), como el script existente. No habilita Mainnet.
+- Se añadieron pruebas unitarias para presets, valores personalizados, límites uint64, cálculo de fases y separación de temporadas.
+- Pendiente: CI y validación manual de importación Safe. Esta modificación no envió transacciones ni desplegó contratos.
