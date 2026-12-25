@@ -45,11 +45,14 @@
 
 ## Evidencia de pruebas
 
-- Última CI de código completamente aprobada antes del endurecimiento adicional de propiedad y del benchmark de lotes: commit `05eb4993f886ad911c45454944fefd3acbc0fddc`, run [51713973072](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51713973072).
-- Esa ejecución compiló 49 archivos Solidity y aprobó 126 pruebas Hardhat; validó los 16 scripts web, scripts de despliegue, Safe Transaction Builder, cableado de verificación Sepolia y keeper, y pruebas Devnet.
-- El stress test de ranking procesó 18.050 participantes en Hardhat local; no es una garantía de gas en World Chain.
-- El audit npm del runtime Devnet informó cero vulnerabilidades. El toolchain Hardhat conserva un aviso low de `elliptic` sin parche upstream; está documentado en `docs/SECURITY_AUDIT_NOTES.md`.
-- El head actual añade guardas de sincronización de propietario entre SeasonManager y módulos administrativos, y un test de liquidación de 100 parcelas/32 eventos X2 usando lotes conservadores de 25. La CI de ese head debe terminar correctamente antes del merge.
+- **CI final aprobada** sobre el head de código `544c5f52fc9a23e37bc9ca96cc2d46a643a8ab68`: run [51715400653](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51715400653).
+- Compilación de 50 archivos Solidity y 132 pruebas Hardhat aprobadas.
+- 16 scripts web validados; 12 pruebas web/admin-health; 2 pruebas Safe Transaction Builder; 6 pruebas de cableado Sepolia/keeper.
+- 10 pruebas Devnet aprobadas, incluido el smoke test real contra una cadena Hardhat local; audit npm del runtime Devnet con cero vulnerabilidades.
+- Ranking stress procesó 18.050 participantes en Hardhat local. Esto no garantiza gas ni rendimiento en World Chain.
+- El stress de producción liquidó 100 parcelas con 32 ventanas X2 y un grupo de empate grande en cuatro transacciones de 25 IDs. El contrato permite hasta100; el keeper usa25 por defecto.
+- El toolchain Hardhat conserva un aviso low de `elliptic` sin parche upstream, documentado en `docs/SECURITY_AUDIT_NOTES.md`.
+- Los commits posteriores al head validado solo modificaron documentación.
 
 ## Pendiente; no se debe declarar listo para producción
 
@@ -68,7 +71,7 @@
 - No se modificó `main` ni `devnet-online`.
 - Se incorporó en `PrizeVault` una función de pago manual restringida a ganadores e importes ya asignados. No se cambiaron direcciones, claves ni parámetros económicos.
 - No se desplegó Render, Sepolia ni Mainnet.
-- PR #6 sigue en Draft. No fusionar hasta completar la CI del head actual y las validaciones externas que correspondan.
+- PR #6 sigue en Draft. No fusionar hasta decidir y completar las validaciones externas requeridas para el siguiente entorno.
 
 ## Panel administrativo y salud operativa (implementado)
 
