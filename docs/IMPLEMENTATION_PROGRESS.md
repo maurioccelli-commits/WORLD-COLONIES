@@ -254,3 +254,17 @@
 - Se detectó una debilidad en el propio control: `npm audit || true` ocultaba cualquier resultado de seguridad, incluso alertas graves. Se corrigió para que CI permita las alertas bajas conocidas, pero falle ante vulnerabilidades de gravedad alta o crítica. Se aplicó el mismo criterio a Devnet.
 - La auditoría actual sigue mostrando 10 alertas bajas heredadas de la compatibilidad Ethers v5 incluida por Hardhat 2. No se fuerza Hardhat 3: es una migración mayor y debe probarse por separado antes de sustituir la herramienta actual.
 - La CI verde no equivale a una auditoría independiente. No se fusionó, desplegó ni ejecutó ninguna transacción en redes.
+
+
+## Administración modular independiente y cierre desacoplado (25-12-2026)
+
+- SeasonManager define nueve módulos: ventas de parcelas, ventas de avatares, producción, combate, mejoras, ranking, procesamiento de premios, cobro de premios y concesiones administrativas.
+- Cada módulo puede quedar ACTIVE, PAUSED, DISABLED o COMPLETED por temporada. La pausa global bloquea operaciones protegidas sin sobrescribir los estados individuales.
+- Los cambios administrativos registran actor, temporada, módulo, estado anterior/nuevo, timestamp y hash del motivo.
+- Las ventas tienen aperturas separadas: parcelas durante los primeros siete días; avatares desde el día ocho. El día ocho no abre automáticamente la venta de avatares.
+- La siguiente temporada no puede abrir ventas hasta que producción y asignación de premios de la anterior estén finalizadas. No se añade una espera arbitraria.
+- Producción, combate, mejoras, ranking, reparto/cobro de premios y concesiones comprueban su propio estado operativo. Las puntuaciones siguen sincronizadas con los saldos mientras el procesamiento final del ranking está pausado.
+- La finalización de producción ya no inicia el ranking en la misma transacción. El ranking puede iniciarse y continuar de forma independiente, evitando que un fallo del ranking revierta el último lote de producción.
+- finalize-season.js usa lote configurable de producción (1–100, predeterminado 100), inicia ranking en una etapa separada y respeta pausas de producción, ranking y premios.
+- Se añadieron pruebas de apertura explícita, día ocho, pausa/reanudación independiente y pausa global. La compilación y suite completa deben verificarse en CI.
+- Sin despliegues ni transacciones en redes.

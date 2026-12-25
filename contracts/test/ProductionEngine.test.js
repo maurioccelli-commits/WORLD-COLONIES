@@ -103,6 +103,8 @@ describe("ProductionEngine", function () {
     expect(batches).to.equal(4);
     expect(maximumGasUsed).to.be.gt(0n);
     expect(await engine.productionFinalized()).to.equal(true);
+    expect(await ranking.finalized()).to.equal(false);
+    await ranking.finalize();
     expect(await ranking.finalized()).to.equal(true);
     expect(await token.balanceOf(playerA.address)).to.be.gt(0n);
     expect(await token.balanceOf(recipients[0])).to.be.gt(0n);
@@ -364,6 +366,8 @@ describe("ProductionEngine", function () {
     expect(await engine.lastClaimedAt(2)).to.equal(season.endTime);
     expect(await engine.lastClaimedAt(3)).to.equal(season.endTime);
     expect(await engine.lastClaimedAt(101)).to.equal(season.endTime);
+    expect(await ranking.finalizationStarted()).to.equal(false);
+    await ranking.finalize();
     expect(await ranking.finalizationStarted()).to.equal(true);
     await expect(engine.finalizeSeason(100))
       .to.be.revertedWithCustomError(engine, "ProductionAlreadyFinalized");

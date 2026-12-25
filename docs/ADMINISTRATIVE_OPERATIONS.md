@@ -1,0 +1,34 @@
+# Administración modular de WORLD COLONIES
+
+La administración opera mediante el propietario configurado en los contratos. Cada módulo se pausa o reanuda independientemente. La pausa global es una salvaguarda de emergencia y no reemplaza los estados individuales. Ninguna acción administrativa puede alterar retroactivamente balances, producción, botines, elegibilidad, puntuaciones o premios ya determinados por las reglas.
+
+| Índice | Módulo | Alcance |
+|---:|---|---|
+| 0 | LandSales | Compra de parcelas |
+| 1 | AvatarSales | Compra de avatares |
+| 2 | Production | Reclamos, liquidación para combate y cierre |
+| 3 | Combat | Reservas, defensa y ataques |
+| 4 | Upgrades | Mejoras y especializaciones |
+| 5 | Ranking | Inicio y continuación de la instantánea final |
+| 6 | PrizeProcessing | Procesamiento y asignación de premios |
+| 7 | PrizeClaims | Cobro normal o administrativo de premios asignados |
+| 8 | AdminGrants | Concesiones administrativas |
+
+Estados: ACTIVE, PAUSED, DISABLED y COMPLETED. Las ventas comienzan deshabilitadas y solo se activan mediante funciones de apertura específicas.
+
+## Ventas
+- Parcelas: apertura administrativa independiente; compras solo entre startTime y el menor entre startTime + 7 días y endTime.
+- Avatares: apertura administrativa explícita desde startTime + 7 días y hasta endTime.
+- El día ocho es elegibilidad, no apertura automática.
+- La temporada siguiente no abre ventas hasta que la anterior haya terminado producción y asignación de premios. No se inventa una espera fija.
+
+## Pausas y dependencias
+- Los cambios registran actor, temporada, módulo, estado anterior/nuevo, timestamp y hash de motivo.
+- Pausar un módulo no borra cursores ni trabajo pendiente.
+- La pausa global bloquea operaciones protegidas; al quitarla, módulos individualmente pausados siguen pausados.
+- Combate requiere producción operativa para liquidar la producción del objetivo.
+- Ranking requiere producción finalizada; reparto requiere ranking finalizado; cobro requiere asignación finalizada.
+- Las puntuaciones siguen sincronizándose mientras el procesamiento final del ranking está pausado.
+- Producción, ranking y asignación de premios son etapas separadas para que un fallo parcial no revierta otra etapa.
+
+La interfaz debe mostrar estados on-chain y comprobaciones reales por módulo; un panel visual no equivale a una comprobación satisfactoria.

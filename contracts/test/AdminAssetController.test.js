@@ -166,7 +166,10 @@ describe("Registered player administration and atomic asset grants", function ()
   });
 
   it("grants avatars only to registered players and enforces per-operation quantity limits", async function () {
-    const { owner, player, unregistered, avatar, controller } = await fixture();
+    const { owner, player, unregistered, avatar, controller, manager } = await fixture();
+    const season = await manager.seasons(1);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 7 * 24 * 60 * 60]);
+    await ethers.provider.send("evm_mine", []);
     await expect(controller.connect(owner).grantAvatars(1, unregistered.address, 1))
       .to.be.revertedWithCustomError(controller, "PlayerNotRegistered");
     await expect(controller.connect(owner).grantAvatars(1, player.address, 0))
@@ -195,6 +198,10 @@ describe("Registered player administration and atomic asset grants", function ()
     await expect(controller.connect(owner).grantAvatars(1, player.address, 1))
       .to.be.revertedWithCustomError(controller, "SeasonAlreadyEnded");
 
+    await expect(controller.connect(owner).grantAvatars(2, player.address, 2))
+      .to.be.revertedWithCustomError(controller, "AvatarGrantTooEarly");
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(second.startTime) + 7 * 24 * 60 * 60]);
+    await ethers.provider.send("evm_mine", []);
     await expect(controller.connect(owner).grantAvatars(2, player.address, 2))
       .to.emit(controller, "AvatarsGranted")
       .withArgs(2, owner.address, player.address, 2, 1);

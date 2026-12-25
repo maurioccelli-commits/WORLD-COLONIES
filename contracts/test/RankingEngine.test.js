@@ -78,6 +78,8 @@ describe("RankingEngine", function () {
     await expect(token.connect(playerB).transfer(playerA.address, 1))
       .to.be.revertedWithCustomError(token, "SeasonClosing");
     await closeSeason(production);
+    expect(await ranking.finalized()).to.equal(false);
+    await ranking.finalize();
     expect(await ranking.finalized()).to.equal(true);
     expect(await ranking.winnerCount()).to.equal(3);
 
