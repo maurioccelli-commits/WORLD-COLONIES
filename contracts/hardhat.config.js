@@ -4,11 +4,14 @@ require("@nomicfoundation/hardhat-chai-matchers");
 
 const devnetChainId = Number(process.env.WORLD_COLONIES_DEVNET_CHAIN_ID || 31338);
 const accounts = process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [];
+const forkEthereumSepolia = process.env.HARDHAT_FORK_ETHEREUM_SEPOLIA === "true";
+const forkUrl = process.env.ETHEREUM_SEPOLIA_FORK_URL || process.env.ETHEREUM_SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com";
 module.exports = {
   solidity: { version: "0.8.39", settings: { evmVersion: "cancun", optimizer: { enabled: true, runs: 300 } } },
   networks: {
     hardhat: {
-      chainId: devnetChainId,
+      chainId: forkEthereumSepolia ? 11155111 : devnetChainId,
+      ...(forkEthereumSepolia ? { forking: { url: forkUrl } } : {}),
       accounts: { mnemonic: "test test test test test test test test test test test junk", count: 20 }
     },
     worldchain: {
@@ -19,6 +22,11 @@ module.exports = {
     worldchainSepolia: {
       url: process.env.WORLDCHAIN_SEPOLIA_RPC_URL || "https://worldchain-sepolia.g.alchemy.com/public",
       chainId: 4801,
+      accounts
+    },
+    ethereumSepolia: {
+      url: process.env.ETHEREUM_SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com",
+      chainId: 11155111,
       accounts
     },
     localhost: {

@@ -10,8 +10,9 @@ function requiredAddress(name) {
 
 async function main() {
   const chainId = Number((await ethers.provider.getNetwork()).chainId);
-  if (chainId !== 4801) {
-    throw new Error("Read-only integration verification is restricted to World Chain Sepolia (4801).");
+  const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
+  if (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId) {
+    throw new Error("Read-only integration verification refused: unexpected Sepolia chain ID " + chainId + ".");
   }
 
   const seasonId = BigInt(process.env.SEASON_ID || "1");
@@ -60,11 +61,11 @@ async function main() {
   const approvedSchedule = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)];
   const adminOwner = await manager.owner();
   const expectedAdminOwner = requiredAddress("EXPECTED_ADMIN_OWNER_ADDRESS");
-  const expectedMockWld = requiredAddress("EXPECTED_MOCK_WLD_ADDRESS");
+  const expectedWldToken = requiredAddress("EXPECTED_WLD_TOKEN_ADDRESS");
   const checks = [
     ["manager has configured admin owner", ethers.isAddress(adminOwner) && adminOwner !== ethers.ZeroAddress],
     ["manager owner matches deployment configuration", adminOwner.toLowerCase() === expectedAdminOwner.toLowerCase()],
-    ["test deployment uses its isolated MockWLD token", season.token !== ethers.ZeroAddress && (await vault.wld()).toLowerCase() === expectedMockWld.toLowerCase()],
+    ["vault uses the configured WLD token", season.token !== ethers.ZeroAddress && (await vault.wld()).toLowerCase() === expectedWldToken.toLowerCase()],
     ["player registry belongs to admin owner", (await registry.owner()).toLowerCase() === adminOwner.toLowerCase()],
     ["season manager belongs to admin owner", (await manager.owner()).toLowerCase() === adminOwner.toLowerCase()],
     ["prize vault belongs to admin owner", (await vault.owner()).toLowerCase() === adminOwner.toLowerCase()],
@@ -135,7 +136,7 @@ async function main() {
 
   const failures = checks.filter(([, ok]) => !ok);
   console.log(JSON.stringify({
-    network: "World Chain Sepolia",
+    network: chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia",
     chainId,
     seasonId: seasonId.toString(),
     seasonToken: season.token,

@@ -1,4 +1,6 @@
 const { ethers } = require("hardhat");
+const fs = require("node:fs");
+const path = require("node:path");
 
 const APPROVED_PRIZE_SCHEDULE_BPS = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)];
 
@@ -31,10 +33,16 @@ async function main() {
       "Do not deploy or accept real WLD."
     );
   }
-  if (chainId !== 4801) {
-    throw new Error(`Unsupported chain ID ${chainId}. This script only deploys to World Chain Sepolia (4801).`);
+  const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
+  if (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId) {
+    throw new Error(`Unsupported chain ID ${chainId}. Expected Sepolia chain ID ${expectedSepoliaChainId}.`);
   }
 
+  // Ethereum Sepolia preparation requires an explicit administrator address;
+  // never silently make the transaction deployer the owner on this path.
+  if (process.env.REQUIRE_ADMIN_OWNER_ADDRESS === "true" && !process.env.ADMIN_OWNER_ADDRESS) {
+    throw new Error("ADMIN_OWNER_ADDRESS is required for the Ethereum Sepolia deployment.");
+  }
   // Current administration uses one wallet. A future Safe can be supplied
   // as the same owner address without changing Ownable-based contracts.
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || deployer.address;
@@ -68,9 +76,14 @@ async function main() {
     throw new Error("MAX_WINNERS must be 30 and the prize schedule must contain exactly 30 positions.");
   }
 
+  const requireTreasuryAddresses = process.env.REQUIRE_TREASURY_ADDRESSES === "true";
+  if (requireTreasuryAddresses && (!process.env.DEVELOPMENT_TREASURY_ADDRESS || !process.env.CREATOR_TREASURY_ADDRESS)) {
+    throw new Error("DEVELOPMENT_TREASURY_ADDRESS and CREATOR_TREASURY_ADDRESS are required for this deployment.");
+  }
   const developmentTreasury = process.env.DEVELOPMENT_TREASURY_ADDRESS || deployer.address;
   const creatorTreasury = process.env.CREATOR_TREASURY_ADDRESS || deployer.address;
-  if (!ethers.isAddress(developmentTreasury) || !ethers.isAddress(creatorTreasury)) {
+  if (!ethers.isAddress(developmentTreasury) || !ethers.isAddress(creatorTreasury) ||
+      developmentTreasury === ethers.ZeroAddress || creatorTreasury === ethers.ZeroAddress) {
     throw new Error("Development and creator treasury addresses must be valid EVM addresses.");
   }
 
@@ -79,6 +92,7 @@ async function main() {
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
   if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
 
+  const simulationStartBlock = await ethers.provider.getBlockNumber();
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
   let wld;
   let mockWldAddress = null;
@@ -95,7 +109,7 @@ async function main() {
   const latest = await ethers.provider.getBlock("latest");
   const seasonStart = BigInt(latest.timestamp) + seasonDelay;
 
-  console.log("Deploying WORLD COLONIES seasonal core to World Chain Sepolia", {
+  console.log("Deploying WORLD COLONIES seasonal core to", chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia", {
     chainId,
     deployer: deployer.address,
     adminOwner: adminOwnerAddress,
@@ -274,6 +288,38 @@ async function main() {
       maxWinners
     }
   };
+
+  const simulationEndBlock = await ethers.provider.getBlockNumber();
+  let transactionCount = 0;
+  let totalGasUsed = 0n;
+  let totalExecutionCostWei = 0n;
+  for (let blockNumber = simulationStartBlock + 1; blockNumber <= simulationEndBlock; blockNumber++) {
+    const block = await ethers.provider.getBlock(blockNumber);
+    if (!block) throw new Error("Could not read deployment simulation block " + blockNumber);
+    for (const transactionHash of block.transactions) {
+      const receipt = await ethers.provider.getTransactionReceipt(transactionHash);
+      if (!receipt || receipt.status !== 1) throw new Error("Missing or failed deployment receipt: " + transactionHash);
+      transactionCount++;
+      totalGasUsed += receipt.gasUsed;
+      totalExecutionCostWei += receipt.gasUsed * (receipt.gasPrice ?? receipt.effectiveGasPrice ?? 0n);
+    }
+  }
+  addresses.executionReport = {
+    firstExecutionBlock: simulationStartBlock + 1,
+    lastExecutionBlock: simulationEndBlock,
+    transactionCount,
+    totalGasUsed: totalGasUsed.toString(),
+    totalExecutionCostWei: totalExecutionCostWei.toString(),
+    totalExecutionCostEth: ethers.formatEther(totalExecutionCostWei),
+    note: "Measured from mined receipts on the connected chain. On HARDHAT_FORK_ETHEREUM_SEPOLIA=true this is a local fork simulation; no public-chain transaction is broadcast."
+  };
+
+  if (process.env.DEPLOYMENT_REPORT_PATH) {
+    const reportPath = path.resolve(process.env.DEPLOYMENT_REPORT_PATH);
+    fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+    fs.writeFileSync(reportPath, JSON.stringify(addresses, null, 2) + "\n", { mode: 0o600 });
+    console.log("Deployment execution report written to", reportPath);
+  }
 
   console.log(JSON.stringify(addresses, null, 2));
   console.log("Deployment is incomplete by design: both sales remain paused/not started; no mainnet deployment.");
