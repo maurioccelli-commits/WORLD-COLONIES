@@ -14,6 +14,7 @@ interface ISaleSeasonRouter {
     function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
     function isLandSalesWindowOpen(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
+    function seasonLandNFT(uint256 seasonId) external view returns (address);
 }
 
 interface ISeasonTokenRankingView { function rankingEngine() external view returns (address); }
@@ -133,7 +134,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         if (landNFT.exists(landId)) revert ParcelAlreadySold();
 
         uint256 prizeSeasonId = seasonManager.activeLandSalesSeason();
-        if (prizeSeasonId == 0) revert InvalidPrizeSeason();
+        if (prizeSeasonId == 0 || seasonManager.seasonLandNFT(prizeSeasonId) != address(landNFT)) revert InvalidPrizeSeason();
         if (!seasonManager.isModuleOperational(prizeSeasonId, 0) || !seasonManager.isLandSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
         if (!IPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
 
