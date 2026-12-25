@@ -13,9 +13,6 @@ describe("Seasonal land sale", function () {
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await manager.createSeason("Season 1", "S1", now + 1000);
     const season = await manager.seasons(1);
-    await manager.openLandSales(1);
-    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
-    await ethers.provider.send("evm_mine", []);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
     const ranking = await Ranking.deploy(await manager.getAddress(), 1, 1);
@@ -44,6 +41,9 @@ describe("Seasonal land sale", function () {
 
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await land.setSale(await sale.getAddress());
+    await manager.openLandSales(1);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
+    await ethers.provider.send("evm_mine", []);
     await wld.mint(buyer.address, ethers.parseUnits("100", 18));
     await wld.connect(buyer).approve(await sale.getAddress(), ethers.MaxUint256);
 

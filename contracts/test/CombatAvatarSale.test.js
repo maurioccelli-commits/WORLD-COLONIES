@@ -13,9 +13,6 @@ describe("Combat avatar soulbound sale", function () {
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await manager.createSeason("Season 1", "S1", now + 1000);
     const season = await manager.seasons(1);
-    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 7 * 24 * 60 * 60]);
-    await ethers.provider.send("evm_mine", []);
-    await manager.openAvatarSales(1);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
     const ranking = await Ranking.deploy(await manager.getAddress(), 1, 1);
@@ -42,6 +39,9 @@ describe("Combat avatar soulbound sale", function () {
 
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await avatarNFT.setSale(await sale.getAddress());
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 7 * 24 * 60 * 60]);
+    await ethers.provider.send("evm_mine", []);
+    await manager.openAvatarSales(1);
 
     const price = ethers.parseUnits("2.5", 18);
     await wld.mint(buyer.address, ethers.parseUnits("1000", 18));

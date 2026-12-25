@@ -116,7 +116,7 @@ async function main() {
     throw new Error("El estado de cierre de ProductionEngine y SeasonToken no coincide. Se detiene para revisión.");
   }
 
-  if (!(await manager.isModuleOperational(seasonId, 2))) {
+  if (!(await production.productionFinalized()) && !(await manager.isModuleOperational(seasonId, 2))) {
     console.log("Cierre pausado: producción no está operativa. No se envió ninguna transacción.");
     return;
   }

@@ -23,6 +23,10 @@ contract MockRankingSeasonManager {
     {
         return (token, startTime, endTime);
     }
+
+    function isModuleOperational(uint256, uint8) external pure returns (bool) {
+        return true;
+    }
 }
 
 contract RankingUpdateBatcher {

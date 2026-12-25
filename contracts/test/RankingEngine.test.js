@@ -107,6 +107,7 @@ describe("RankingEngine", function () {
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
     await closeSeason(production);
+    await ranking.finalize();
 
     // Three players tie for the two paid positions. All are included so PrizeVault
     // can pool both position shares and divide by three.
@@ -135,6 +136,7 @@ describe("RankingEngine", function () {
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
     await closeSeason(production);
+    await ranking.finalize();
     expect(await ranking.finalized()).to.equal(false);
     expect(await ranking.winnerCount()).to.equal(100);
 
@@ -158,6 +160,7 @@ describe("RankingEngine", function () {
     expect(await ranking.scores(playerA.address)).to.equal(0);
 
     await closeSeason(production);
+    await ranking.finalize();
     expect(await token.eligibleBalanceOf(playerA.address)).to.be.greaterThan(0);
     expect(await ranking.scores(playerA.address)).to.equal(await token.eligibleBalanceOf(playerA.address));
     expect(await ranking.finalizationStarted()).to.equal(true);
@@ -216,6 +219,7 @@ describe("RankingEngine", function () {
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
     await closeSeason(production);
+    await ranking.finalize();
     const winners = [];
     for (let i = 0; i < Number(await ranking.winnerCount()); i++) {
       const winner = await ranking.winnerAt(i);
