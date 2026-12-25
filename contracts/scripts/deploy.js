@@ -74,9 +74,14 @@ async function main() {
     throw new Error("MAX_WINNERS must be 30 and the prize schedule must contain exactly 30 positions.");
   }
 
+  const requireTreasuryAddresses = process.env.REQUIRE_TREASURY_ADDRESSES === "true";
+  if (requireTreasuryAddresses && (!process.env.DEVELOPMENT_TREASURY_ADDRESS || !process.env.CREATOR_TREASURY_ADDRESS)) {
+    throw new Error("DEVELOPMENT_TREASURY_ADDRESS and CREATOR_TREASURY_ADDRESS are required for this deployment.");
+  }
   const developmentTreasury = process.env.DEVELOPMENT_TREASURY_ADDRESS || deployer.address;
   const creatorTreasury = process.env.CREATOR_TREASURY_ADDRESS || deployer.address;
-  if (!ethers.isAddress(developmentTreasury) || !ethers.isAddress(creatorTreasury)) {
+  if (!ethers.isAddress(developmentTreasury) || !ethers.isAddress(creatorTreasury) ||
+      developmentTreasury === ethers.ZeroAddress || creatorTreasury === ethers.ZeroAddress) {
     throw new Error("Development and creator treasury addresses must be valid EVM addresses.");
   }
 
@@ -101,7 +106,7 @@ async function main() {
   const latest = await ethers.provider.getBlock("latest");
   const seasonStart = BigInt(latest.timestamp) + seasonDelay;
 
-  console.log("Deploying WORLD COLONIES seasonal core to World Chain Sepolia", {
+  console.log("Deploying WORLD COLONIES seasonal core to", chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia", {
     chainId,
     deployer: deployer.address,
     adminOwner: adminOwnerAddress,
