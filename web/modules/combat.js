@@ -1,5 +1,7 @@
 let combatActionInFlight=false;
 
+function combatPhaseEnabled(phase){return Number(phase)===2||Number(phase)===3;}
+
 function combatAttackAvailability(used,avatarCount){
  const usedCount=BigInt(used),capacity=BigInt(avatarCount);
  return {used:usedCount,capacity,remaining:capacity>usedCount?capacity-usedCount:0n,exhausted:usedCount>=capacity};
@@ -13,12 +15,12 @@ async function refreshCombat(signal){
   if($("attackBtn"))$("attackBtn").disabled=true;
   setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(balance,tokenDecimals));setText("attackReserved","—");setText("defenseReserved","—");setText("defenseLands",String(ownedIds.length));setDisabled("assignAttackBtn",true);setDisabled("setDefenseBtn",true);return
  }
- const [used,reserves,avatarCount,phase]=await Promise.all([currentCombat.attacksUsedInWindow(requestedWallet),currentCombat.combatReservesOf(requestedWallet),currentAvatarNFT?currentAvatarNFT.avatarCountOf(requestedWallet):0n,currentManager.seasonState(seasonId)]);
+ const [used,reserves,avatarCount,phase]=await Promise.all([currentCombat.attacksUsedInWindow(requestedWallet),currentCombat.combatReservesOf(requestedWallet),currentAvatarNFT?currentAvatarNFT.avatarCountOf(requestedWallet):0n,currentManager.currentSeasonPhase(seasonId)]);
  if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
  const attackAvailability=combatAttackAvailability(used,avatarCount);
  setText("attacksUsed",String(attackAvailability.used)+" / "+String(attackAvailability.capacity));setText("attacksLeft",String(attackAvailability.remaining));
  setText("attackPower",fmt(reserves.freeBalance,tokenDecimals));setText("attackReserved",fmt(reserves.activeAttack,tokenDecimals));setText("defenseReserved",fmt(reserves.defense,tokenDecimals));setText("defenseLands",String(ownedIds.length));
- const active=Number(phase)===2;setDisabled("assignAttackBtn",combatActionInFlight||!active||avatarCount===0n||BigInt(reserves.activeAttack)>0n);setDisabled("setDefenseBtn",combatActionInFlight||!active||ownedIds.length===0);
+ const active=combatPhaseEnabled(phase);setDisabled("assignAttackBtn",combatActionInFlight||!active||avatarCount===0n||BigInt(reserves.activeAttack)>0n);setDisabled("setDefenseBtn",combatActionInFlight||!active||ownedIds.length===0);
  if($("attackBtn"))$("attackBtn").disabled=combatActionInFlight||attackAvailability.exhausted||!active||BigInt(reserves.activeAttack)===0n;
 }
 
