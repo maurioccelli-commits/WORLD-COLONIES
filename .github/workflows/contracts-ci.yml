@@ -49,7 +49,7 @@ jobs:
       - name: Validate web client JavaScript
         run: npm run test:web
       - name: Validate deployment scripts
-        run: node --check scripts/deploy.js && node --check scripts/deploy-devnet.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/verify-sepolia.js && node --check scripts/sepolia-integration-workflow.test.js
+        run: node --check scripts/deploy.js && node --check scripts/deploy-devnet.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/verify-sepolia.js && node --check scripts/deploy-ethereum-sepolia.js && node --check scripts/verify-ethereum-sepolia.js && node --check scripts/ethereum-sepolia-config.test.js && node --check scripts/sepolia-integration-workflow.test.js
       - name: Test Safe Transaction Builder batches
         run: npm run test:safe-batch
       - name: Validate Sepolia integration and finalizer wiring
