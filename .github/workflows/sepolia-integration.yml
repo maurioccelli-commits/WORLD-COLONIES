@@ -67,13 +67,19 @@ jobs:
             SEASON_ID: data.seasonId,
             SEASON_MANAGER_ADDRESS: data.seasonManager,
             PRIZE_VAULT_ADDRESS: data.prizeVault,
+            PLAYER_REGISTRY_ADDRESS: data.playerRegistry,
+            ADMIN_ASSET_CONTROLLER_ADDRESS: data.adminAssetController,
             LAND_NFT_ADDRESS: data.landNFT,
             LAND_SALE_ADDRESS: data.landSale,
             AVATAR_NFT_ADDRESS: data.combatAvatarNFT,
             AVATAR_SALE_ADDRESS: data.combatAvatarSale,
             PRODUCTION_ENGINE_ADDRESS: data.productionEngine,
             RANKING_ENGINE_ADDRESS: data.rankingEngine,
-            COMBAT_ENGINE_ADDRESS: data.combatEngine
+            COMBAT_ENGINE_ADDRESS: data.combatEngine,
+            LAND_PROGRESSION_ADDRESS: data.landProgression,
+            SEASON_EVENT_ENGINE_ADDRESS: data.seasonEventEngine,
+            EXPECTED_ADMIN_OWNER_ADDRESS: data.adminOwner,
+            EXPECTED_MOCK_WLD_ADDRESS: data.mockWldAddress
           };
           for (const [key, value] of Object.entries(values)) {
             if (!value) throw new Error("Deployment report is missing " + key);
