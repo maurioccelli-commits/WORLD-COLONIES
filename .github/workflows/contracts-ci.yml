@@ -17,6 +17,7 @@ on:
       - "devnet/**"
       - ".github/workflows/contracts-ci.yml"
       - ".github/workflows/sepolia-integration.yml"
+      - ".github/workflows/season-finalizer.yml"
 
 jobs:
   hardhat:
@@ -51,6 +52,8 @@ jobs:
         run: node --check scripts/deploy.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/verify-sepolia.js
       - name: Test Safe Transaction Builder batches
         run: npm run test:safe-batch
+      - name: Validate Sepolia integration and finalizer wiring
+        run: npm run test:integration-workflow
       - name: Install isolated Devnet dependencies
         run: npm ci --prefix ../devnet --no-audit --no-fund
       - name: Audit isolated Devnet dependencies
