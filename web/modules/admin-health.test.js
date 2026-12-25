@@ -68,3 +68,13 @@ test("combat health probe verifies every critical dependency and operational mod
  const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
  for(const expression of [/combat\.seasonManager\(\)/,/combat\.seasonId\(\)/,/combat\.productionEngine\(\)/,/combat\.seasonToken\(\)/,/combat\.landNFT\(\)/,/combat\.avatarNFT\(\)/,/combat\.landProgression\(\)/,/managerCheck\.isModuleOperational\(seasonId,3\)/,/managerCheck\.emergencyPaused\(\)/]) assert.match(admin,expression);
 });
+
+
+test("combat health probe degrades when its required production module is not operational",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,2\)/);
+ assert.match(admin,/managerCheck\.getModuleState\(seasonId,2\)/);
+ assert.match(admin,/!productionOperational\|\|Number\(productionState\)!==0/);
+ assert.match(admin,/Producción no operativa/);
+});
