@@ -8,6 +8,7 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 interface IPrizeSeasonManager {
+    function owner() external view returns (address);
     function seasons(uint256 seasonId)
         external
         view
@@ -73,6 +74,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     error InvalidRankingEngine();
     error ScheduleAlreadyConfigured();
     error InvalidSchedule();
+    error AdminOwnerMismatch();
     error OnlyRankingEngine();
     error SeasonNotEnded();
     error ProductionNotFinalized();
@@ -100,6 +102,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         }
         wld = IERC20(wld_);
         seasonManager = IPrizeSeasonManager(seasonManager_);
+        if (seasonManager.owner() != initialOwner) revert AdminOwnerMismatch();
     }
 
     function isSeasonConfigured(uint256 seasonId) external view returns (bool) {
@@ -116,7 +119,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
             && !seasonFinalized[seasonId];
     }
 
-    function setSaleAuthorization(address sale, bool authorized) external onlyOwner {
+    function setSaleAuthorization(address sale, bool authorized) external onlySeasonAdmin {
         if (sale == address(0)) revert ZeroAddress();
         authorizedSales[sale] = authorized;
         emit SaleAuthorizationChanged(sale, authorized);
@@ -337,7 +340,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
     /// @notice Emergency fallback: pays only an already-allocated winner after season finalization.
     /// @dev Does not let the owner change winners or amounts; claimed state and accounting are shared with claimPrize.
-    function claimPrizeFor(uint256 seasonId, address winner) external onlyOwner nonReentrant {
+    function claimPrizeFor(uint256 seasonId, address winner) external onlySeasonAdmin nonReentrant {
         if (!seasonFinalized[seasonId]) revert SeasonNotEnded();
         if (winner == address(0)) revert ZeroAddress();
         if (prizeClaimed[seasonId][winner]) revert AlreadyClaimed();
