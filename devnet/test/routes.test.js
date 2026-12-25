@@ -76,6 +76,22 @@ test("faucet rejects invalid wallet addresses before attempting transfers", asyn
   });
 });
 
+test("faucet applies an IP cooldown before attempting test-token transfers", async () => {
+  const { app, runtime } = makeApp();
+  runtime.ready = true;
+  await withServer(app, async base => {
+    const request = () => fetch(base + "/api/faucet", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ address: "0x000000000000000000000000000000000000dEaD" })
+    });
+    await request();
+    const response = await request();
+    assert.equal(response.status, 429);
+    assert.equal((await response.json()).error, "faucet_ip_cooldown_60s");
+  });
+});
+
 test("public RPC proxy blocks unlocked signing and debug methods", async () => {
   let forwarded = 0;
   const { app, runtime } = makeApp({
