@@ -58,8 +58,9 @@ function createChainRuntime({ spawn, spawnSync, logger, config, onFatal = () => 
         wld: addresses.wld, seasonToken: addresses.seasonToken, seasonManager: addresses.seasonManager,
         landNFT: addresses.landNFT, landSale: addresses.landSale, avatarNFT: addresses.combatAvatarNFT,
         avatarSale: addresses.combatAvatarSale, production: addresses.productionEngine,
-        combat: addresses.combatEngine, progression: addresses.landProgression,
-        ranking: addresses.rankingEngine, prizeVault: addresses.prizeVault
+        eventEngine: addresses.seasonEventEngine, combat: addresses.combatEngine,
+        progression: addresses.landProgression, ranking: addresses.rankingEngine,
+        prizeVault: addresses.prizeVault
       },
       bots: addresses.botAccounts.length
     });
