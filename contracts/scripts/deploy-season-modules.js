@@ -17,6 +17,8 @@ const MANAGER_ABI = [
   "function setSeasonRankingEngine(uint256 seasonId,address rankingEngine)",
   "function setSeasonEventEngine(uint256 seasonId,address eventEngine)",
   "function eventEngineForSeason(uint256 seasonId) view returns(address)",
+  "function seasonLandNFT(uint256 seasonId) view returns(address)",
+  "function seasonAvatarNFT(uint256 seasonId) view returns(address)",
   "function setSeasonModule(uint256 seasonId,address module,bool canMint,bool canMoveEligible)",
   "function setSeasonClosureModules(uint256 seasonId,address productionEngine,address prizeVault)"
 ];
@@ -122,13 +124,28 @@ async function main() {
     controllerAvatar.toLowerCase() !== avatarAddress.toLowerCase() ||
     controllerRegistry.toLowerCase() !== registryAddress.toLowerCase()
   ) throw new Error("Las direcciones de NFT y registro del controlador no coinciden con la configuración.");
-  const registryAbi = ["function playerRegistry() view returns(address)"];
-  const [landRegistry, avatarRegistry] = await Promise.all([
+  const registryAbi = [
+    "function playerRegistry() view returns(address)",
+    "function seasonId() view returns(uint256)",
+    "function seasonIdentityConfigured() view returns(bool)"
+  ];
+  const [landRegistry, avatarRegistry, landSeasonId, avatarSeasonId, landIdentityConfigured, avatarIdentityConfigured, registeredLandNFT, registeredAvatarNFT] = await Promise.all([
     new ethers.Contract(landAddress, registryAbi, ethers.provider).playerRegistry(),
-    new ethers.Contract(avatarAddress, registryAbi, ethers.provider).playerRegistry()
+    new ethers.Contract(avatarAddress, registryAbi, ethers.provider).playerRegistry(),
+    new ethers.Contract(landAddress, registryAbi, ethers.provider).seasonId(),
+    new ethers.Contract(avatarAddress, registryAbi, ethers.provider).seasonId(),
+    new ethers.Contract(landAddress, registryAbi, ethers.provider).seasonIdentityConfigured(),
+    new ethers.Contract(avatarAddress, registryAbi, ethers.provider).seasonIdentityConfigured(),
+    manager.seasonLandNFT(seasonId), manager.seasonAvatarNFT(seasonId)
   ]);
   if (landRegistry.toLowerCase() !== registryAddress.toLowerCase() || avatarRegistry.toLowerCase() !== registryAddress.toLowerCase()) {
     throw new Error("Los NFT no usan el PlayerRegistry indicado.");
+  }
+  if (!landIdentityConfigured || !avatarIdentityConfigured || BigInt(landSeasonId) !== seasonId || BigInt(avatarSeasonId) !== seasonId) {
+    throw new Error("Los NFT deben ser colecciones nuevas, configuradas con el ID exacto de esta temporada; no se permite reutilizar colecciones anteriores.");
+  }
+  if (registeredLandNFT.toLowerCase() !== landAddress.toLowerCase() || registeredAvatarNFT.toLowerCase() !== avatarAddress.toLowerCase()) {
+    throw new Error("SeasonManager no tiene registradas las dos colecciones NFT independientes de esta temporada.");
   }
   if (existingProgression !== ethers.ZeroAddress) throw new Error("Esta temporada ya tiene una progresión configurada en AdminAssetController.");
   if (existingEventEngine !== ethers.ZeroAddress) throw new Error("Esta temporada ya tiene un motor de eventos configurado.");
