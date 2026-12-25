@@ -14,9 +14,11 @@ function createFaucetRouter({ runtime, logger, config, ethers }) {
     ipCooldowns.set(ip, now);
     if (ipCooldowns.size > 5000) {
       for (const [entryIp, timestamp] of ipCooldowns) if (now - timestamp > 60 * 60 * 1000) ipCooldowns.delete(entryIp);
+      while (ipCooldowns.size > 5000) ipCooldowns.delete(ipCooldowns.keys().next().value);
     }
     if (cooldowns.size > 10000) {
       for (const [wallet, timestamp] of cooldowns) if (now - timestamp > 24 * 60 * 60 * 1000) cooldowns.delete(wallet);
+      while (cooldowns.size > 10000) cooldowns.delete(cooldowns.keys().next().value);
     }
     try {
       const deployment = runtime.getDeployment();
