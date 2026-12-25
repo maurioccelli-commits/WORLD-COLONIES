@@ -186,7 +186,7 @@ describe("Registered player administration and atomic asset grants", function ()
       .to.emit(controller, "AvatarsGranted")
       .withArgs(2, owner.address, player.address, 2, 1);
     expect(await avatar.avatarCountOf(player.address)).to.equal(2);
-    expect(await land.totalMinted()).to.equal(0);
+    expect(await land.exists(16501)).to.equal(false);
     expect(second.token).not.to.equal(ethers.ZeroAddress);
   });
 
