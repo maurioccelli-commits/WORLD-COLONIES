@@ -5,7 +5,7 @@ const fs=require("node:fs");
 const vm=require("node:vm");
 const source=fs.readFileSync(require.resolve("./combat.js"),"utf8");
 const context={};
-vm.runInNewContext(source+"\nthis.combatAttackAvailability=combatAttackAvailability;",context);
+vm.runInNewContext(source+"\nthis.combatAttackAvailability=combatAttackAvailability;this.combatPhaseEnabled=combatPhaseEnabled;",context);
 const availability=context.combatAttackAvailability;
 test("attack availability is derived from the player's avatar count, not a fixed cap",()=>{
  const one=availability(0n,1n);
@@ -27,4 +27,17 @@ test("attack availability is derived from the player's avatar count, not a fixed
  assert.match(source,/attackAvailability\.exhausted/);
  assert.doesNotMatch(source,/Number\(used\)\s*>=\s*5/);
  assert.doesNotMatch(source,/5-Number\(used\)/);
+});
+
+test("combat actions are enabled in conflict and total-war phases only",()=>{
+ assert.equal(context.combatPhaseEnabled(1),false);
+ assert.equal(context.combatPhaseEnabled(2),true);
+ assert.equal(context.combatPhaseEnabled(3),true);
+ assert.equal(context.combatPhaseEnabled(4),false);
+ assert.match(source,/currentManager\.currentSeasonPhase\(seasonId\)/);
+});
+test("combat ABI uses uint256 for attacksUsedInWindow and omits removed fixed cap getter",()=>{
+ const core=fs.readFileSync(require.resolve("./core.js"),"utf8");
+ assert.match(core,/attacksUsedInWindow\(address\) view returns\(uint256\)/);
+ assert.doesNotMatch(core,/MAX_ATTACKS_PER_WINDOW/);
 });
