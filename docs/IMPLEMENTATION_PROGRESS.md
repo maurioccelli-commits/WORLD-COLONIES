@@ -45,31 +45,30 @@
 
 ## Evidencia de pruebas
 
-- La ejecución CI del commit `756b12daff5e53acf09e4dec9cf53ad429bb4bf4` completó correctamente:
-  - 83 pruebas de contratos.
-  - Validación de los scripts del frontend modular.
-  - Validación de scripts de despliegue.
-  - Validación de los módulos y pruebas Devnet.
-- La prueba de estrés del ranking también completó correctamente en esa ejecución.
-- El commit posterior `8694092755f01550ea3e2abf27fe02fb43be3b03` añade protección adicional para que una respuesta de una billetera anterior no vuelva a pintar la lista de parcelas; su CI está pendiente de completar.
+- Última CI de código completamente aprobada antes del endurecimiento adicional de propiedad y del benchmark de lotes: commit `05eb4993f886ad911c45454944fefd3acbc0fddc`, run [51713973072](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51713973072).
+- Esa ejecución compiló 49 archivos Solidity y aprobó 126 pruebas Hardhat; validó los 16 scripts web, scripts de despliegue, Safe Transaction Builder, cableado de verificación Sepolia y keeper, y pruebas Devnet.
+- El stress test de ranking procesó 18.050 participantes en Hardhat local; no es una garantía de gas en World Chain.
+- El audit npm del runtime Devnet informó cero vulnerabilidades. El toolchain Hardhat conserva un aviso low de `elliptic` sin parche upstream; está documentado en `docs/SECURITY_AUDIT_NOTES.md`.
+- El head actual añade guardas de sincronización de propietario entre SeasonManager y módulos administrativos, y un test de liquidación de 100 parcelas/32 eventos X2 usando lotes conservadores de 25. La CI de ese head debe terminar correctamente antes del merge.
 
 ## Pendiente; no se debe declarar listo para producción
 
-1. Pruebas de navegador reales con billeteras/proveedores simulados: cambio de cuenta/red, pestaña suspendida, RPC lento, respuesta tardía, compra en curso y recuperación.
-2. Pruebas visuales de la Mini App en móvil y escritorio.
-3. Pruebas de integración del servidor Devnet: health/readiness, faucet, proxy RPC, arranque, apagado y caída de procesos.
-4. Pruebas de carga con perfiles realistas de jugadores y frecuencia de consultas.
-5. Revisión de seguridad de contratos y permisos.
-6. Decidir con métricas si hace falta un indexador/API y trabajadores persistentes compartidos. Hoy no se crea un backend de producción ficticio: el repositorio no contiene uno.
-7. Revisar y resolver contradicciones de documentos históricos contra las últimas reglas aprobadas.
+1. Pruebas de navegador con proveedores y billeteras simulados, y luego con extensiones reales: cambio de cuenta/red, pestaña suspendida, RPC lento, respuesta tardía, compra en curso y recuperación.
+2. Revisión visual de la Mini App en móvil y escritorio.
+3. Prueba de carga con perfiles realistas y medición de gas en World Chain Sepolia; el benchmark local no sustituye mediciones de red.
+4. Importar y ejecutar los lotes Safe reales en la interfaz Safe, si se migra a esa modalidad.
+5. Auditoría independiente de contratos y revisión formal de invariantes antes de Mainnet. La revisión interna y las pruebas de regresión no son una certificación externa.
+6. Revisar GitHub Secret Scanning y reglas de protección de ramas desde una cuenta con permisos; la integración usada aquí no permitió leer esos endpoints protegidos.
+7. Configurar y monitorizar el keeper en `main`, con alertas operativas. Sigue deshabilitado hasta que se configuren explícitamente los secretos y variables.
+8. Medir si hacen falta indexador/API y trabajadores persistentes compartidos; hoy no se crea un backend de producción ficticio.
+9. Para una futura migración de EOA a Safe, transferir los Ownable dependientes y verificar sus propietarios antes de transferir SeasonManager al final. Los contratos fallan cerrados ante una migración parcial; aún no hay un script automático y reanudable.
 
 ## Seguridad de despliegue
 
 - No se modificó `main` ni `devnet-online`.
 - Se incorporó en `PrizeVault` una función de pago manual restringida a ganadores e importes ya asignados. No se cambiaron direcciones, claves ni parámetros económicos.
 - No se desplegó Render, Sepolia ni Mainnet.
-- PR #5 sigue separado y en Draft.
-- PR #6 sigue en Draft. No fusionar hasta completar las pruebas pendientes y revisión humana.
+- PR #6 sigue en Draft. No fusionar hasta completar la CI del head actual y las validaciones externas que correspondan.
 
 ## Panel administrativo y salud operativa (implementado)
 
