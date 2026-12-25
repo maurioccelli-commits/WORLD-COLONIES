@@ -410,7 +410,7 @@ La regla anterior determina el resultado económico de la comparación de fuerza
 ### Pruebas añadidas
 - `SeasonEventEngine.test.js`: programación X2 y lectura dentro/fuera de ventana, rechazo de solapamientos, ventanas inválidas, multiplicadores fuera de rango, deshabilitación previa y control de propietario.
 - `SeasonManager.test.js`: token distinto por temporada, duración corta y larga, y rechazo de duración cero y de desbordamiento del timestamp.
-- Estas pruebas se agregaron a la suite Hardhat. La CI del nuevo commit debe completarse antes de considerar aprobados los cambios.
+- CI aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51704093237: 48 archivos Solidity compilados, 120 pruebas de contratos aprobadas, validaciones web/scripts/Safe/Devnet correctas y ranking-stress con 18.050 participantes en Hardhat local.
 - No se desplegó ningún contrato en Sepolia/Mainnet ni se ejecutaron transacciones de usuario.
 
 
@@ -444,7 +444,7 @@ La regla anterior determina el resultado económico de la comparación de fuerza
 - `CombatEngine.attack` rechaza ataques en fase 1 y permite ataques en fases 2 y 3. La asignación de reservas conserva su ventana propia de seis horas.
 - Las pruebas de combate sitúan las operaciones normales en fase 2 y añaden un caso de ataque durante Guerra total. La prueba de producción verifica el bloqueo en fase 3, el rechazo de liquidación por un llamador no autorizado y la liquidación final después del cierre.
 - La configuración de despliegue todavía debe garantizar que la instancia correcta de `CombatEngine` quede autorizada como controlador de combate para el mismo `seasonId`. No se debe considerar completa la integración operacional hasta verificar ese wiring en el script de despliegue y en pruebas de extremo a extremo.
-- La CI anterior detectó una llamada de prueba de `SeasonEventEngine` que pasaba segundos donde la nueva API espera días y usaba una llamada sobrecargada ambigua. Se corrigió para seleccionar explícitamente la sobrecarga de cuatro argumentos y pasar `7` días. La nueva suite debe ejecutarse sobre el último commit antes de declarar validación.
+- La CI anterior detectó una llamada de prueba de `SeasonEventEngine` que pasaba segundos donde la nueva API espera días y usaba una llamada sobrecargada ambigua. Se corrigió para seleccionar explícitamente la sobrecarga de cuatro argumentos y pasar `7` días. La integración X2 posterior quedó validada por la CI indicada en la sección del motor de eventos.
 - Estos cambios siguen en la rama de trabajo/PR; no hubo despliegue ni transacciones en Sepolia/Mainnet.
 
 
