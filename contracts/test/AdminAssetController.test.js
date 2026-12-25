@@ -250,6 +250,24 @@ describe("Registered player administration and atomic asset grants", function ()
     expect(await progression2.levelOf(16506)).to.equal(2);
   });
 
+  it("locks future progression linkage at the exact season start", async function () {
+    const { owner, manager, land, controller } = await fixture();
+    const first = await manager.seasons(1);
+    await manager.createSeason("Season 2", "S2", Number(first.endTime));
+    const second = await manager.seasons(2);
+    const Progression = await ethers.getContractFactory("LandProgression");
+    const progression2 = await Progression.deploy(
+      await land.getAddress(), await manager.getAddress(), second.token, 2, owner.address,
+      await controller.getAddress()
+    );
+
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(second.startTime)]);
+    await ethers.provider.send("evm_mine", []);
+    await expect(controller.connect(owner).setSeasonProgression(2, await progression2.getAddress()))
+      .to.be.revertedWithCustomError(controller, "ConfigurationLocked");
+    expect(await controller.progressionForSeason(2)).to.equal(ethers.ZeroAddress);
+  });
+
   it("charges the 25% surcharge on every upgrade of mining and defensive parcels", async function () {
     const expectedCosts = ["12.5", "25", "50", "100"];
     for (const specialization of [1, 2]) {
