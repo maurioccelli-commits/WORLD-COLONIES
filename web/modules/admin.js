@@ -195,9 +195,11 @@ async function runHealthProbe(key){
  }
  if(key==="attacks"){
   if(!combat)return {configured:false,detail:"CombatEngine no está configurado para esta temporada."};
-  const [windowSize,limit,next]=await timeout(Promise.all([combat.ATTACK_WINDOW(),combat.MAX_ATTACKS_PER_WINDOW(),combat.nextAttackId()]));
-  if(BigInt(windowSize)===0n||BigInt(limit)===0n)throw Error("Parámetros de combate inválidos.");
-  return {ok:true,detail:"CombatEngine responde. Ventana: "+windowSize+" s; límite por ventana: "+limit+"; próximo ID: "+next+"."};
+  const [windowSize,next,avatarCount]=await timeout(Promise.all([
+   combat.ATTACK_WINDOW(),combat.nextAttackId(),avatarNFT.totalMinted()
+  ]));
+  if(BigInt(windowSize)!==21600n||BigInt(next)===0n)throw Error("Parámetros de combate inválidos.");
+  return {ok:true,detail:"CombatEngine responde. Ronda fija: "+windowSize+" s; capacidad global derivada de avatares; avatares emitidos: "+avatarCount+"; próximo ID: "+next+"."};
  }
  if(key==="ranking"){
   if(!ranking||!manager)return {configured:false,detail:"RankingEngine no está configurado para esta temporada."};
