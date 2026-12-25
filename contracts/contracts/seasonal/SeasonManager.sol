@@ -4,6 +4,12 @@ pragma solidity ^0.8.24;
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "./SeasonToken.sol";
 
+interface ISeasonRankingEngineConfig {
+    function seasonId() external view returns (uint256);
+    function seasonManager() external view returns (address);
+    function seasonToken() external view returns (address);
+}
+
 interface ISeasonEventEngineConfig {
     function seasonManager() external view returns (address);
     function owner() external view returns (address);
@@ -38,6 +44,8 @@ contract SeasonManager is Ownable {
     error RankingEngineAlreadyConfigured();
     error EventEngineAlreadyConfigured();
     error InvalidEventEngine();
+    error InvalidModule();
+    error InvalidRankingEngine();
 
     event SeasonCreated(uint256 indexed seasonId, address indexed token, uint64 startTime, uint64 endTime);
     event SeasonRankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
@@ -122,6 +130,7 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (module == address(0) || module.code.length == 0) revert InvalidModule();
         SeasonToken(season.token).setModule(module, canMint, canMoveEligible);
         emit SeasonModuleConfigured(seasonId, module, canMint, canMoveEligible);
     }
@@ -144,6 +153,13 @@ contract SeasonManager is Ownable {
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.startTime) revert ConfigurationLocked();
         if (rankingEngine == address(0)) revert ZeroAddress();
+        if (rankingEngine.code.length == 0) revert InvalidRankingEngine();
+        ISeasonRankingEngineConfig rankingConfig = ISeasonRankingEngineConfig(rankingEngine);
+        if (
+            rankingConfig.seasonId() != seasonId ||
+            rankingConfig.seasonManager() != address(this) ||
+            rankingConfig.seasonToken() != season.token
+        ) revert InvalidRankingEngine();
         if (SeasonToken(season.token).rankingEngine() != address(0)) revert RankingEngineAlreadyConfigured();
         SeasonToken(season.token).setRankingEngine(rankingEngine);
         emit SeasonRankingEngineConfigured(seasonId, rankingEngine);
