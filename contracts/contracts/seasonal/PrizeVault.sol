@@ -94,6 +94,12 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     event PrizeClaimed(uint256 indexed seasonId, address indexed winner, uint256 amount);
     event AdminPrizeClaimed(uint256 indexed seasonId, address indexed administrator, address indexed winner, uint256 amount);
 
+    modifier onlySeasonAdmin() {
+        _checkOwner();
+        if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
+        _;
+    }
+
     constructor(address initialOwner, address wld_, address seasonManager_)
         Ownable(initialOwner)
     {
