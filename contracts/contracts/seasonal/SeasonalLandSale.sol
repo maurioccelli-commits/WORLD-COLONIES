@@ -9,6 +9,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface ISaleSeasonRouter {
+    function owner() external view returns (address);
     function nextSeasonForSale() external view returns (uint256);
 }
 
@@ -51,8 +52,14 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     error InvalidLandId();
     error ParcelAlreadySold();
     error InvalidPrizeSeason();
+    error AdminOwnerMismatch();
 
     event SaleStarted(uint256 indexed landPrice);
+    modifier onlySeasonAdmin() {
+        if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
+        _;
+    }
+
     event LandPurchased(
         address indexed buyer,
         uint256 indexed landId,
@@ -87,6 +94,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         wld = IERC20(wld_);
         landNFT = ISeasonalLandNFT(landNFT_);
         seasonManager = ISaleSeasonRouter(seasonManager_);
+        if (seasonManager.owner() != initialOwner) revert AdminOwnerMismatch();
         prizeVault = prizeVault_;
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
@@ -94,7 +102,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     }
 
     /// @notice Starts the sale once. Price and destinations are immutable.
-    function startSale() external onlyOwner {
+    function startSale() external onlySeasonAdmin {
         if (saleStarted) revert SaleAlreadyStarted();
         saleStarted = true;
         emit SaleStarted(landPrice);
