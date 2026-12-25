@@ -46,6 +46,7 @@ async function main() {
   }
 
   const [operator] = await ethers.getSigners();
+  if (!operator) throw new Error("Falta DEPLOYER_PRIVATE_KEY para pagar el gas de las tandas de cierre.");
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   const seasonId = BigInt(process.env.SEASON_ID || "0");
   const productionAddress = process.env.PRODUCTION_ENGINE_ADDRESS;
