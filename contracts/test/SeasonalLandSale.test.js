@@ -108,10 +108,21 @@ describe("Seasonal land sale", function () {
     await expect(sale.connect(outsider).buyLand(18000)).to.be.revertedWithCustomError(sale, "InvalidLandId");
   });
 
-  it("does not permit minting outside the configured sale", async function () {
-    const { outsider, land } = await deployFixture();
+  it("restricts NFT sale minting to IDs 1–16,500 even if the sale is misconfigured", async function () {
+    const [owner, buyer, outsider] = await ethers.getSigners();
+    const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await LandNFT.deploy(owner.address);
+    await land.setSale(owner.address);
+
     await expect(land.connect(outsider).mintTo(outsider.address, 1))
       .to.be.revertedWithCustomError(land, "OnlySale");
+    await expect(land.mintTo(buyer.address, 16501))
+      .to.be.revertedWithCustomError(land, "InvalidLandId");
+    await expect(land.mintTo(buyer.address, 18000))
+      .to.be.revertedWithCustomError(land, "InvalidLandId");
+
+    await land.mintTo(buyer.address, 16500);
+    expect(await land.ownerOf(16500)).to.equal(buyer.address);
   });
 
   it("locks the sale destination and cannot reconfigure the NFT sale", async function () {
