@@ -21,6 +21,11 @@ module.exports = {
       chainId: 4801,
       accounts
     },
+    ethereumSepolia: {
+      url: process.env.ETHEREUM_SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com",
+      chainId: 11155111,
+      accounts
+    },
     localhost: {
       url: "http://127.0.0.1:8545",
       chainId: devnetChainId,
