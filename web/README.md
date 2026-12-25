@@ -78,13 +78,23 @@ Los módulos de avatares, combate, ranking y sincronización pública se mantien
 
 ## Administración y salvaguarda de premios
 
-- La pestaña de administración solo se muestra a la cuenta propietaria de `SeasonManager` o a una cuenta que figure entre los tres propietarios de una Safe compatible con umbral 2.
-- El panel de salud es de solo lectura y consulta directamente los contratos configurados. Una dirección en cero se informa como SIN CONFIGURAR, nunca como OK.
-- La entrega manual de premios requiere que el reparto on-chain de la temporada esté finalizado y que la wallet tenga un premio asignado todavía no reclamado. Para ejecutar, se debe conectar la propia Safe; un firmante individual solo puede consultar.
-- El script de despliegue de Sepolia exige `ADMIN_MULTISIG_ADDRESS` y valida tres propietarios distintos, umbral 2 y ausencia de módulos Safe antes de transferir la propiedad de los contratos administrativos.
-- Las concesiones manuales de parcelas/avatares y las correcciones del ranking no están habilitadas: requieren PlayerRegistry y funciones contractuales específicas, auditables y compatibles con los NFT soulbound. No se simulan desde el frontend.
+- La pestaña de administración solo se muestra a la cuenta propietaria de `SeasonManager` o a un firmante de una Safe compatible con tres propietarios distintos, umbral 2 y ningún módulo habilitado.
+- **Etapa actual:** la administración usa una billetera individual propietaria. Esa cuenta puede ejecutar las operaciones contractuales autorizadas. Si el propietario es una Safe futura, los firmantes individuales pueden consultar, pero las operaciones deben ejecutarse desde la propia Safe; no se intenta enviar una llamada `onlyOwner` desde la EOA de un firmante.
+- El panel de salud consulta los contratos y módulos reales. Una dirección en cero se informa como SIN CONFIGURAR, nunca como OK; cada resultado muestra detalle y hora de comprobación.
+- La entrega manual de premios exige que el ranking y la asignación on-chain estén finalizados, que exista un importe asignado y que no haya sido cobrado. `claimPrizeFor` paga exactamente ese importe y comparte el bloqueo contra doble cobro con el reclamo normal.
+- El despliegue usa `ADMIN_OWNER_ADDRESS`; si se omite, la cuenta operadora queda como propietaria. El mismo campo admite una Safe compatible para una etapa futura. No se requiere `ADMIN_MULTISIG_ADDRESS` en la etapa individual.
+- Las concesiones manuales de parcelas y avatares sí están implementadas mediante `AdminAssetController`, con verificación de `PlayerRegistry`, límites y comprobaciones contractuales.
 
 ## Registro y administración de activos
+
+- La pestaña Mi colonia permite registrar la wallet en `PlayerRegistry`. El registro es permanente y se consulta on-chain.
+- La pestaña Administración permite verificar destinatario, ID libre de parcela, tipo y nivel antes de ejecutar. `AdminAssetController.grantLand` realiza el mint y la asignación de progresión atómicamente.
+- Tipos de parcela: común (0), minera (1) y defensiva (2). Niveles admitidos: 1 a 5. Los avatares se conceden en lotes de 1 a 100 por operación.
+- Con propietario individual, las concesiones se ejecutan desde esa wallet. Si el propietario es una Safe, la interfaz de firmantes es de consulta y las llamadas administrativas deben prepararse/ejecutarse desde la Safe.
+- La progresión de cada temporada futura debe desplegarse y vincularse antes de su `startTime`. El contrato bloquea el enlace desde el inicio y valida que la progresión pertenezca al mismo manager, temporada, NFT, propietario y controlador.
+- El panel permite continuar el cierre de temporada en lotes de hasta 100 pasos mediante `PrizeVault.processSeasonFinalization`. No modifica el ranking: solo completa el procesamiento ya definido por contrato.
+
+
 
 - La pestaña Mi colonia permite registrar la wallet en `PlayerRegistry`. El registro es permanente y se consulta on-chain.
 - La pestaña Administración permite verificar destinatario, ID libre de parcela, tipo y nivel antes de ejecutar. La operación de parcela usa `AdminAssetController.grantLand`, que realiza el mint y la asignación de progresión atómicamente.
