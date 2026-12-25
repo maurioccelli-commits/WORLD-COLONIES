@@ -126,6 +126,9 @@ async function main() {
   const manager = await deployContract("SeasonManager", [deployer.address]);
   const seasonTx = await manager.createSeason("WORLD COLONIES Season 1", "WC-S1", seasonStart);
   await seasonTx.wait();
+  // createSeason deploys the season-specific ERC-20 internally; keep its cost separate
+  // from the reusable game contracts and their configuration transactions.
+  const seasonTokenCreationTxHash = seasonTx.hash.toLowerCase();
   const seasonId = await manager.seasonCount();
 
   const ranking = await deployContract("RankingEngine", [
@@ -333,6 +336,10 @@ async function main() {
   let totalL1FeeWei = 0n;
   let totalOperatorFeeWei = 0n;
   const transactionFees = [];
+  const feeBreakdown = {
+    seasonTokenCreation: { transactionCount: 0, gasUsed: 0n, executionFeeWei: 0n, l1FeeWei: 0n, operatorFeeWei: 0n },
+    gameContractsAndConfiguration: { transactionCount: 0, gasUsed: 0n, executionFeeWei: 0n, l1FeeWei: 0n, operatorFeeWei: 0n }
+  };
   for (let blockNumber = simulationStartBlock + 1; blockNumber <= simulationEndBlock; blockNumber++) {
     const block = await ethers.provider.getBlock(blockNumber);
     if (!block) throw new Error("Could not read deployment simulation block " + blockNumber);
@@ -369,6 +376,16 @@ async function main() {
         executionFeeWei = receipt.gasUsed * (receipt.gasPrice ?? receipt.effectiveGasPrice ?? 0n);
       }
 
+      const category = transactionHash.toLowerCase() === seasonTokenCreationTxHash
+        ? "seasonTokenCreation"
+        : "gameContractsAndConfiguration";
+      const categoryTotals = feeBreakdown[category];
+      categoryTotals.transactionCount++;
+      categoryTotals.gasUsed += receipt.gasUsed;
+      categoryTotals.executionFeeWei += executionFeeWei;
+      categoryTotals.l1FeeWei += l1FeeWei;
+      categoryTotals.operatorFeeWei += operatorFeeWei;
+
       transactionCount++;
       totalGasUsed += receipt.gasUsed;
       totalExecutionCostWei += executionFeeWei;
@@ -376,6 +393,7 @@ async function main() {
       totalOperatorFeeWei += operatorFeeWei;
       transactionFees.push({
         hash: transactionHash,
+        category,
         gasUsed: receipt.gasUsed.toString(),
         executionFeeWei: executionFeeWei.toString(),
         l1FeeWei: l1FeeWei.toString(),
@@ -385,6 +403,23 @@ async function main() {
     }
   }
   const totalEstimatedFeeWei = totalExecutionCostWei + totalL1FeeWei + totalOperatorFeeWei;
+  const serializedFeeBreakdown = Object.fromEntries(
+    Object.entries(feeBreakdown).map(([category, totals]) => {
+      const executionFeeWei = totals.executionFeeWei;
+      const l1FeeWei = totals.l1FeeWei;
+      const operatorFeeWei = totals.operatorFeeWei;
+      const totalFeeWei = executionFeeWei + l1FeeWei + operatorFeeWei;
+      return [category, {
+        transactionCount: totals.transactionCount,
+        gasUsed: totals.gasUsed.toString(),
+        executionFeeWei: executionFeeWei.toString(),
+        l1FeeWei: l1FeeWei.toString(),
+        operatorFeeWei: operatorFeeWei.toString(),
+        totalFeeWei: totalFeeWei.toString(),
+        totalFeeEth: ethers.formatEther(totalFeeWei)
+      }];
+    })
+  );
   addresses.executionReport = {
     firstExecutionBlock: simulationStartBlock + 1,
     lastExecutionBlock: simulationEndBlock,
@@ -409,6 +444,7 @@ async function main() {
     totalOperatorFeeEth: ethers.formatEther(totalOperatorFeeWei),
     totalEstimatedFeeWei: totalEstimatedFeeWei.toString(),
     totalEstimatedFeeEth: ethers.formatEther(totalEstimatedFeeWei),
+    feeBreakdown: serializedFeeBreakdown,
     transactionFees,
     note: localWorldChainFork
       ? "Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain Mainnet. L1 data fees and operator fees were queried from the World Chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live World Chain eth_feeHistory. No signed transaction was broadcast to the public chain."
