@@ -13,10 +13,8 @@ function createRpcProxyRouter({ runtime, logger, config, fetchImpl = fetch }) {
       const payload = JSON.parse(req.body.toString("utf8"));
       const items = Array.isArray(payload) ? payload : [payload];
       const forbidden = items.filter(item => item && typeof item.method === "string" &&
-        (item.method === "eth_sendTransaction" || item.method === "eth_sign" ||
-         item.method.startsWith("personal_") || item.method.startsWith("hardhat_") ||
-         item.method.startsWith("evm_") || item.method.startsWith("miner_") ||
-         item.method.startsWith("anvil_") || item.method.startsWith("debug_")));
+        (/^(eth_sendTransaction|eth_sign|eth_signTransaction|eth_signTypedData(?:_v[134])?)$/i.test(item.method) ||
+         /^(personal_|hardhat_|evm_|miner_|anvil_|debug_|admin_)/i.test(item.method)));
       if (forbidden.length) {
         const denied = forbidden.map(item => ({ jsonrpc: "2.0", id: item.id ?? null, error: { code: -32601, message: "Method disabled on public devnet RPC; submit signed raw transactions only." } }));
         return res.type("application/json").send(Array.isArray(payload) ? denied : denied[0]);
