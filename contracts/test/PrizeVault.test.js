@@ -26,6 +26,7 @@ describe("PrizeVault", function () {
 
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await NFT.deploy(owner.address);
+    await land.configureSeasonIdentity(1);
     const Minter = await ethers.getContractFactory("MockLandMinter");
     const minter = await Minter.deploy(await land.getAddress());
     await land.setSale(await minter.getAddress());
