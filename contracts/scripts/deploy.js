@@ -317,7 +317,7 @@ async function main() {
   if (process.env.DEPLOYMENT_REPORT_PATH) {
     const reportPath = path.resolve(process.env.DEPLOYMENT_REPORT_PATH);
     fs.mkdirSync(path.dirname(reportPath), { recursive: true });
-    fs.writeFileSync(reportPath, JSON.stringify(addresses, null, 2) + "\\n", { mode: 0o600 });
+    fs.writeFileSync(reportPath, JSON.stringify(addresses, null, 2) + "\n", { mode: 0o600 });
     console.log("Deployment execution report written to", reportPath);
   }
 
