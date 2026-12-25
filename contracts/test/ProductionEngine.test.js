@@ -55,6 +55,21 @@ describe("ProductionEngine", function () {
     }
   }
 
+  it("rejects non-contract dependencies and production rates that could overflow accrual", async function () {
+    const [owner, outsider] = await ethers.getSigners();
+    const NFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await NFT.deploy(owner.address);
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager.createSeason("Rate Guard", "RG", now + 100);
+    const Engine = await ethers.getContractFactory("ProductionEngine");
+    await expect(Engine.deploy(outsider.address, await manager.getAddress(), 1, 10))
+      .to.be.revertedWithCustomError(Engine, "InvalidSeason");
+    await expect(Engine.deploy(await land.getAddress(), await manager.getAddress(), 1, ethers.MaxUint256))
+      .to.be.revertedWithCustomError(Engine, "InvalidRate");
+  });
+
   it("accrues complete hours and preserves fractional remainder", async function () {
     const { playerA, engine, token, start } = await fixture();
     await moveTo(start + 2 * 3600 + 1800);
