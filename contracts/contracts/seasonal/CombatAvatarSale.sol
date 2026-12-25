@@ -24,6 +24,8 @@ interface IAvatarPrizeVaultRecorder {
 interface ICombatAvatarNFT {
     function mintTo(address recipient, uint256 quantity) external;
     function totalMinted() external view returns (uint256);
+    function seasonId() external view returns (uint256);
+    function seasonIdentityConfigured() external view returns (bool);
 }
 
 /// @notice Primary soulbound-avatar sale. Fixed price and immutable 70/20/10 destinations.
