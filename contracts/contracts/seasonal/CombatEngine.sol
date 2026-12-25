@@ -5,6 +5,11 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "./CombatMath.sol";
 import "@openzeppelin/contracts/utils/math/Math.sol";
 
+interface ICombatSeasonCollectionIdentity {
+    function seasonId() external view returns (uint256);
+    function seasonIdentityConfigured() external view returns (bool);
+}
+
 interface ICombatLand {
     function ownerOf(uint256 tokenId) external view returns (address);
     function landCountOf(address account) external view returns (uint256);
@@ -124,6 +129,7 @@ contract CombatEngine is ReentrancyGuard {
         (address tokenAddress, uint64 startTime, uint64 endTime) =
             ICombatSeasonManager(seasonManager_).seasons(seasonId_);
         if (tokenAddress != seasonToken_ || endTime <= startTime) revert InvalidConfiguration();
+        if (!ICombatSeasonCollectionIdentity(landNFT_).seasonIdentityConfigured() || ICombatSeasonCollectionIdentity(landNFT_).seasonId() != seasonId_ || !ICombatSeasonCollectionIdentity(avatarNFT_).seasonIdentityConfigured() || ICombatSeasonCollectionIdentity(avatarNFT_).seasonId() != seasonId_) revert InvalidConfiguration();
 
         landNFT = ICombatLand(landNFT_);
         avatarNFT = ICombatAvatarRegistry(avatarNFT_);
