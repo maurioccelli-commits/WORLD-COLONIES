@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("ProductionEngine", function () {
-  async function fixture(durationDays) {
+  async function fixture(durationDays, eventWindow) {
     const [owner, playerA, playerB, outsider] = await ethers.getSigners();
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await NFT.deploy(owner.address);
@@ -22,6 +22,17 @@ describe("ProductionEngine", function () {
     await minter.mint(playerA.address, 2);
     await minter.mint(playerB.address, 3);
 
+    let eventEngine;
+    if (eventWindow) {
+      const window = typeof eventWindow === "function" ? eventWindow(start) : eventWindow;
+      const EventEngine = await ethers.getContractFactory("SeasonEventEngine");
+      eventEngine = await EventEngine.deploy(owner.address, await manager.getAddress());
+      await manager.setSeasonEventEngine(1, await eventEngine.getAddress());
+      await eventEngine.scheduleProductionMultiplier(
+        1, window.start, window.end, window.multiplierBps || 20_000
+      );
+    }
+
     const Ranking = await ethers.getContractFactory("RankingEngine");
     const ranking = await Ranking.deploy(await manager.getAddress(), 1, 3);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
@@ -30,7 +41,7 @@ describe("ProductionEngine", function () {
     const engine = await Engine.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
     await manager.setSeasonModule(1, await engine.getAddress(), true, false);
 
-    return { owner, playerA, playerB, outsider, land, minter, manager, token, ranking, engine, start };
+    return { owner, playerA, playerB, outsider, land, minter, manager, token, ranking, engine, eventEngine, start };
   }
 
   async function moveTo(timestamp) {
@@ -51,6 +62,36 @@ describe("ProductionEngine", function () {
     expect(await token.balanceOf(playerA.address)).to.equal(20);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(20);
     expect(await engine.lastClaimedAt(1)).to.equal(BigInt(start + 2 * 3600));
+  });
+
+  it("applies X2 only to the production seconds inside the event window", async function () {
+    const { playerA, engine, token, eventEngine, start } = await fixture(undefined, (base) => ({
+      start: base + 3600,
+      end: base + 2 * 3600
+    }));
+    expect(await eventEngine.productionMultiplierBps(1)).to.equal(10_000);
+    await moveTo(start + 3 * 3600);
+    expect(await eventEngine.productionMultiplierBps(1)).to.equal(10_000);
+    expect((await engine.pendingProduction(1))[1]).to.equal(40n);
+    await engine.connect(playerA).claimProduction([1]);
+    // One normal hour + one X2 hour + one normal hour = four base production hours.
+    expect(await token.balanceOf(playerA.address)).to.equal(40n);
+  });
+
+  it("splits an event across separate claims without losing fractional weighted accrual", async function () {
+    const { playerA, engine, token, start } = await fixture(undefined, (base) => ({
+      start: base + 1800,
+      end: base + 5400
+    }));
+    await moveTo(start + 3600);
+    expect((await engine.pendingProduction(1))[1]).to.equal(15n);
+    await engine.connect(playerA).claimProduction([1]);
+    expect(await token.balanceOf(playerA.address)).to.equal(15n);
+
+    await moveTo(start + 7200);
+    expect((await engine.pendingProduction(1))[1]).to.equal(15n);
+    await engine.connect(playerA).claimProduction([1]);
+    expect(await token.balanceOf(playerA.address)).to.equal(30n);
   });
 
   it("claims multiple parcels independently and rejects another wallet", async function () {
