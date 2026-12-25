@@ -49,7 +49,7 @@ contract ProductionEngine is ReentrancyGuard {
     mapping(uint256 => uint256) public productionRemainderNumerator;
 
     // Cursor and immutable snapshot are array indexes, not token IDs.
-    uint256 public finalizationCursor;
+    uint256 public finalizationCursor = 1;
     uint256 public finalizationMaxIndex;
     bool public finalizationSnapshotTaken;
     bool public productionFinalized;
@@ -177,8 +177,8 @@ contract ProductionEngine is ReentrancyGuard {
         uint64 cachedFrom = type(uint64).max;
         uint256 cachedWeightedSeconds;
 
-        while (cursor < snapshotMax && processed < maxLandIds) {
-            uint256 landId = uint256(landNFT.existingLandIdAt(cursor));
+        while (cursor <= snapshotMax && processed < maxLandIds) {
+            uint256 landId = uint256(landNFT.existingLandIdAt(cursor - 1));
             ++cursor;
             ++processed;
             (address landOwner, uint256 amount, uint64 from, uint256 weightedSeconds) =
@@ -206,7 +206,7 @@ contract ProductionEngine is ReentrancyGuard {
             seasonToken.mintEligibleForProduction(accounts[i], amounts[i]);
         }
 
-        bool completed = cursor >= snapshotMax;
+        bool completed = cursor > snapshotMax;
         if (completed) {
             // Production closure is independent from ranking. A paused or failing ranking
             // must never roll back the final production credits or keep production unfinished.
