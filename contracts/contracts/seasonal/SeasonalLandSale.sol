@@ -30,6 +30,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     uint256 public constant PRIZE_BPS = 7_000;
     uint256 public constant DEVELOPMENT_BPS = 2_000;
     uint256 public constant BPS_DENOMINATOR = 10_000;
+    uint256 public constant MAX_SALE_LAND_ID = 16_500;
 
     IERC20 public immutable wld;
     ISeasonalLandNFT public immutable landNFT;
@@ -111,7 +112,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     function buyLand(uint256 landId) external nonReentrant whenNotPaused returns (uint256 mintedLandId) {
         if (!saleStarted) revert SaleNotStarted();
         if (landNFT.totalMinted() >= landNFT.MAX_LANDS()) revert SoldOut();
-        if (landId == 0 || landId > landNFT.MAX_LANDS()) revert InvalidLandId();
+        if (landId == 0 || landId > MAX_SALE_LAND_ID) revert InvalidLandId();
         if (landNFT.exists(landId)) revert ParcelAlreadySold();
 
         uint256 prizeSeasonId = seasonManager.nextSeasonForSale();
