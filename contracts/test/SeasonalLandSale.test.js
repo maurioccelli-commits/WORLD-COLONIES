@@ -46,6 +46,16 @@ describe("Seasonal land sale", function () {
     return { owner, buyer, development, creator, outsider, wld, manager, ranking, vault, land, sale, price };
   }
 
+  it("blocks stale sale-owner controls after manager ownership changes", async function () {
+    const { owner, outsider, manager, sale } = await deployFixture();
+    await manager.transferOwnership(outsider.address);
+    await expect(sale.connect(owner).pauseSale())
+      .to.be.revertedWithCustomError(sale, "AdminOwnerMismatch");
+    await sale.transferOwnership(outsider.address);
+    await sale.connect(outsider).pauseSale();
+    expect(await sale.paused()).to.equal(true);
+  });
+
   it("splits every purchase 70/20/10, records the season pool and mints the selected parcel", async function () {
     const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
 
