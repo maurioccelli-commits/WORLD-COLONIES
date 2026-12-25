@@ -166,6 +166,9 @@ contract ProductionEngine is ReentrancyGuard {
         uint256[] memory amounts = new uint256[](maxLandIds);
         uint256 accountCount;
         uint256 totalMinted;
+        (, uint64 seasonStart, uint64 seasonEnd) = seasonManager.seasons(seasonId);
+        uint64 cachedFrom = type(uint64).max;
+        uint256 cachedWeightedSeconds;
 
         while (cursor <= highest && processed < maxLandIds) {
             uint256 landId = cursor;
@@ -173,8 +176,12 @@ contract ProductionEngine is ReentrancyGuard {
             ++processed;
 
             if (!landNFT.exists(landId)) continue;
-            address landOwner = landNFT.ownerOf(landId);
-            (,, uint256 amount) = _settleLand(landId);
+            (address landOwner, uint256 amount, uint64 from, uint256 weightedSeconds) =
+                _settleLandForFinalization(landId, seasonStart, seasonEnd, cachedFrom, cachedWeightedSeconds);
+            if (from < seasonEnd && from != cachedFrom) {
+                cachedFrom = from;
+                cachedWeightedSeconds = weightedSeconds;
+            }
             if (amount == 0) continue;
 
             uint256 accountIndex;
@@ -238,6 +245,28 @@ contract ProductionEngine is ReentrancyGuard {
         amount = numerator / PRODUCTION_DENOMINATOR;
         productionRemainderNumerator[landId] = numerator % PRODUCTION_DENOMINATOR;
         lastClaimedAt[landId] = uint64(settleTo);
+    }
+
+    function _settleLandForFinalization(
+        uint256 landId,
+        uint64 seasonStart,
+        uint64 seasonEnd,
+        uint64 cachedFrom,
+        uint256 cachedWeightedSeconds
+    ) internal returns (address landOwner, uint256 amount, uint64 from, uint256 weightedSeconds) {
+        landOwner = landNFT.ownerOf(landId);
+        from = landNFT.mintedAt(landId);
+        if (from < seasonStart) from = seasonStart;
+        if (lastClaimedAt[landId] > from) from = lastClaimedAt[landId];
+        if (from >= seasonEnd) return (landOwner, 0, from, 0);
+
+        weightedSeconds = from == cachedFrom
+            ? cachedWeightedSeconds
+            : _weightedProductionSeconds(from, seasonEnd);
+        uint256 numerator = tokensPerLandPerHour * weightedSeconds + productionRemainderNumerator[landId];
+        amount = numerator / PRODUCTION_DENOMINATOR;
+        productionRemainderNumerator[landId] = numerator % PRODUCTION_DENOMINATOR;
+        lastClaimedAt[landId] = seasonEnd;
     }
 
     function pendingProduction(uint256 landId)
