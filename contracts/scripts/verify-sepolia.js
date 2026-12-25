@@ -57,8 +57,12 @@ async function main() {
 
   const approvedSchedule = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)];
   const adminOwner = await manager.owner();
+  const expectedAdminOwner = requiredAddress("EXPECTED_ADMIN_OWNER_ADDRESS");
+  const expectedMockWld = requiredAddress("EXPECTED_MOCK_WLD_ADDRESS");
   const checks = [
     ["manager has configured admin owner", ethers.isAddress(adminOwner) && adminOwner !== ethers.ZeroAddress],
+    ["manager owner matches deployment configuration", adminOwner.toLowerCase() === expectedAdminOwner.toLowerCase()],
+    ["test deployment uses its isolated MockWLD token", season.token !== ethers.ZeroAddress && (await vault.wldToken()).toLowerCase() === expectedMockWld.toLowerCase()],
     ["player registry belongs to admin owner", (await registry.owner()).toLowerCase() === adminOwner.toLowerCase()],
     ["season manager belongs to admin owner", (await manager.owner()).toLowerCase() === adminOwner.toLowerCase()],
     ["prize vault belongs to admin owner", (await vault.owner()).toLowerCase() === adminOwner.toLowerCase()],
