@@ -19,6 +19,7 @@ const MANAGER_ABI = [
   "function eventEngineForSeason(uint256 seasonId) view returns(address)",
   "function seasonLandNFT(uint256 seasonId) view returns(address)",
   "function seasonAvatarNFT(uint256 seasonId) view returns(address)",
+  "function setSeasonAvatarNFT(uint256 seasonId,address avatarNFT)",
   "function setSeasonModule(uint256 seasonId,address module,bool canMint,bool canMoveEligible)",
   "function setSeasonClosureModules(uint256 seasonId,address productionEngine,address prizeVault)"
 ];
@@ -144,8 +145,9 @@ async function main() {
   if (!landIdentityConfigured || !avatarIdentityConfigured || BigInt(landSeasonId) !== seasonId || BigInt(avatarSeasonId) !== seasonId) {
     throw new Error("Los NFT deben ser colecciones nuevas, configuradas con el ID exacto de esta temporada; no se permite reutilizar colecciones anteriores.");
   }
-  if (registeredLandNFT.toLowerCase() !== landAddress.toLowerCase() || registeredAvatarNFT.toLowerCase() !== avatarAddress.toLowerCase()) {
-    throw new Error("SeasonManager no tiene registradas las dos colecciones NFT independientes de esta temporada.");
+  if ((registeredLandNFT !== ethers.ZeroAddress && registeredLandNFT.toLowerCase() !== landAddress.toLowerCase()) ||
+      (registeredAvatarNFT !== ethers.ZeroAddress && registeredAvatarNFT.toLowerCase() !== avatarAddress.toLowerCase())) {
+    throw new Error("SeasonManager ya tiene registrada otra colección NFT para esta temporada; no se permite reemplazarla ni reutilizarla.");
   }
   if (existingProgression !== ethers.ZeroAddress) throw new Error("Esta temporada ya tiene una progresión configurada en AdminAssetController.");
   if (existingEventEngine !== ethers.ZeroAddress) throw new Error("Esta temporada ya tiene un motor de eventos configurado.");
@@ -214,7 +216,11 @@ async function main() {
   const productionAddress = await production.getAddress();
   const progressionAddress = await progression.getAddress();
   const eventEngineAddress = await eventEngine.getAddress();
-  const transactions = [
+  const transactions = [];
+  if (registeredAvatarNFT === ethers.ZeroAddress) {
+    transactions.push(createSafeTransaction(managerAddress, managerInterface, "setSeasonAvatarNFT", [seasonId.toString(), avatarAddress]));
+  }
+  transactions.push(
     createSafeTransaction(managerAddress, managerInterface, "setSeasonRankingEngine", [seasonId.toString(), rankingAddress]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonEventEngine", [seasonId.toString(), eventEngineAddress]),
     createSafeTransaction(vaultAddress, vaultInterface, "setRankingEngine", [seasonId.toString(), rankingAddress]),
@@ -224,16 +230,17 @@ async function main() {
     createSafeTransaction(controllerAddress, controllerInterface, "setSeasonProgression", [seasonId.toString(), progressionAddress]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), await combat.getAddress(), false, true]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonClosureModules", [seasonId.toString(), productionAddress, vaultAddress])
-  ];
+  );
   if (ownerIsSafe) {
     const batch = createSafeBatch({
       chainId: 4801, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
       name: "WORLD COLONIES · Configurar temporada " + seasonId,
-      description: "Nueve llamadas administrativas: ranking, eventos, premios, producción, progresión, controlador, CombatEngine y referencias para verificar el cierre de producción y premios. Requiere el umbral configurado de la Safe.",
+      description: "Configuración administrativa de ranking, eventos, premios, producción, progresión, CombatEngine y cierre. Incluye el registro del NFT de avatares si todavía no está registrado. Requiere el umbral configurado de la Safe.",
       transactions
     });
     writeBatch(batch, batchOutput);
   } else {
+    if (registeredAvatarNFT === ethers.ZeroAddress) await (await manager.setSeasonAvatarNFT(seasonId, avatarAddress)).wait();
     await (await manager.setSeasonRankingEngine(seasonId, rankingAddress)).wait();
     await (await manager.setSeasonEventEngine(seasonId, eventEngineAddress)).wait();
     await (await vault.setRankingEngine(seasonId, rankingAddress)).wait();
