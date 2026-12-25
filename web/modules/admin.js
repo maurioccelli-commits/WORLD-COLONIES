@@ -523,6 +523,15 @@ const ADMIN_OPERATION_MODULES=[
 const ADMIN_SALE_CONTROL_ABI=[
  "function saleStarted() view returns(bool)","function paused() view returns(bool)","function startSale()","function resumeSale()"
 ];
+async function readAdminSaleStatus(configKey){
+ try{
+  const address=addr(configKey);
+  if(!ethers.isAddress(address)||address.toLowerCase()===zero.toLowerCase())return {configured:false,started:false,paused:true};
+  const sale=new ethers.Contract(address,ADMIN_SALE_CONTROL_ABI,readProvider||provider);
+  const [started,paused]=await Promise.all([sale.saleStarted(),sale.paused()]);
+  return {configured:true,started,paused};
+ }catch(_){return {configured:false,started:false,paused:true};}
+}
 const ADMIN_OPERATIONS_ABI=[
  "function getModuleState(uint256,uint8) view returns(uint8)","function isModuleOperational(uint256,uint8) view returns(bool)",
  "function emergencyPaused() view returns(bool)","function activeLandSalesSeason() view returns(uint256)",
@@ -547,7 +556,7 @@ function renderAdminOperations(){
   head.append(title,badge);
   const detail=document.createElement("div");detail.className="healthDetail";detail.textContent=r.detail;
   const actions=document.createElement("div");actions.className="healthActions";
-  const btn=document.createElement("button");btn.className="secondary";btn.disabled=!adminExecutionReady;
+  const btn=document.createElement("button");btn.className="secondary";btn.disabled=!adminExecutionReady||r.state===3;
   if(item.sale){
    if(r.state===0){
     btn.textContent="Pausar venta";
@@ -558,7 +567,7 @@ function renderAdminOperations(){
     btn.addEventListener("click",()=>openAdminSale(item.sale));
    }
   }else{
-   btn.textContent=r.state===0?"Pausar módulo":"Reanudar módulo";
+   btn.textContent=r.state===0?"Pausar módulo":r.state===2?"Activar módulo":r.state===3?"Completado":"Reanudar módulo";
    btn.addEventListener("click",()=>setAdminModuleState(item.id,r.state===0?1:0));
   }
   actions.append(btn);card.append(head,detail,actions);grid.append(card);
@@ -573,19 +582,30 @@ function renderAdminOperations(){
 async function refreshAdminOperations(){
  if(!wallet||!provider||!configured("seasonManager")||!seasonId)return false;
  const m=adminOperationsContract();
- const [paused,landSale,avatarSale,seasonInfo,states,ops]=await Promise.all([
+ const [paused,landSale,avatarSale,seasonInfo,states,ops,landLocal,avatarLocal]=await Promise.all([
   m.emergencyPaused(),m.activeLandSalesSeason(),m.activeAvatarSalesSeason(),m.seasons(seasonId),
   Promise.all(ADMIN_OPERATION_MODULES.map(x=>m.getModuleState(seasonId,x.id))),
-  Promise.all(ADMIN_OPERATION_MODULES.map(x=>m.isModuleOperational(seasonId,x.id)))
+  Promise.all(ADMIN_OPERATION_MODULES.map(x=>m.isModuleOperational(seasonId,x.id))),
+  readAdminSaleStatus("landSale"),readAdminSaleStatus("combatAvatarSale")
  ]);
  const now=Math.floor(Date.now()/1000),start=Number(seasonInfo[1]),end=Number(seasonInfo[2]);
  adminOperationsSnapshot={emergencyPaused:paused,landSalesSeason:Number(landSale),avatarSalesSeason:Number(avatarSale),checkedAt:Date.now(),
   modules:ADMIN_OPERATION_MODULES.map(x=>{
    const state=Number(states[x.id]);let detail=state===0?"Habilitado.":state===1?"Pausado; el estado y el trabajo pendiente se conservan.":state===2?"Deshabilitado.":"Completado.";
    let canOpen=true;
-   if(x.sale==="land"){const stop=Math.min(end,start+7*86400);canOpen=now<stop&&now<end;detail+=" Ventana de parcelas "+(now<start?"programada":now<stop?"en curso":"cerrada")+".";
-   }else if(x.sale==="avatar"){canOpen=now>=start+7*86400&&now<end;detail+=" Avatares "+(now<start+7*86400?"aún no elegibles":now<end?"elegibles desde día ocho":"temporada cerrada")+".";}
-   return {state,operational:ops[x.id],detail,canOpen};
+   let operational=ops[x.id];
+   if(x.sale==="land"){
+    const stop=Math.min(end,start+7*86400);canOpen=now<stop&&now<end&&state!==3;
+    detail+=" Ventana de parcelas "+(now<start?"programada":now<stop?"en curso":"cerrada")+".";
+    if(!landLocal.configured){operational=false;detail+=" Contrato de venta local sin comprobar.";}
+    else{operational=operational&&landLocal.started&&!landLocal.paused;detail+=" Contrato local: "+(!landLocal.started?"sin iniciar":landLocal.paused?"pausado":"iniciado y activo")+".";}
+   }else if(x.sale==="avatar"){
+    canOpen=now>=start+7*86400&&now<end&&state!==3;
+    detail+=" Avatares "+(now<start+7*86400?"aún no elegibles":now<end?"elegibles desde día ocho":"temporada cerrada")+".";}
+    if(!avatarLocal.configured){operational=false;detail+=" Contrato de venta local sin comprobar.";}
+    else{operational=operational&&avatarLocal.started&&!avatarLocal.paused;detail+=" Contrato local: "+(!avatarLocal.started?"sin iniciar":avatarLocal.paused?"pausado":"iniciado y activo")+".";}
+   }
+   return {state,operational,detail,canOpen};
   })};
  renderAdminOperations();return true;
 }

@@ -268,3 +268,7 @@
 - finalize-season.js usa lote configurable de producción (1–100, predeterminado 100), inicia ranking en una etapa separada y respeta pausas de producción, ranking y premios.
 - Se añadieron pruebas de apertura explícita, día ocho, pausa/reanudación independiente y pausa global. La compilación y suite completa deben verificarse en CI.
 - Sin despliegues ni transacciones en redes.
+
+
+- La interfaz administrativa prepara lotes JSON compatibles con Safe Transaction Builder cuando el propietario es una Safe 2-de-3; no intenta ejecutar directamente desde la billetera de un firmante. El lote requiere importación, dos firmas y ejecución en Safe.
+- El diagnóstico de ventas combina el estado del módulo en SeasonManager con el estado local de cada contrato de venta. Los módulos COMPLETED no ofrecen reactivación desde la interfaz.
