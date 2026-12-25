@@ -142,7 +142,9 @@ async function main() {
     const receipt = await tx.wait();
     console.log("Lote de producción confirmado", {
       transactionHash: receipt.hash,
-      nextArrayIndex: (await production.finalizationCursor()).toString(),\n      snapshotTaken: await production.finalizationSnapshotTaken(),\n      snapshotMaxIndex: (await production.finalizationMaxIndex()).toString()
+      nextArrayIndex: (await production.finalizationCursor()).toString(),
+      snapshotTaken: await production.finalizationSnapshotTaken(),
+      snapshotMaxIndex: (await production.finalizationMaxIndex()).toString()
     });
   }
 
