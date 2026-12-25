@@ -51,3 +51,20 @@ test("combat health probe uses avatar-based capacity and no removed fixed-limit 
  assert.match(admin,/avatarNFT\.totalMinted\(\)/);
  assert.doesNotMatch(admin,/MAX_ATTACKS_PER_WINDOW/);
 });
+
+
+test("production health probe verifies season, token, land and operational module state",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/production\.seasonManager\(\)/);
+ assert.match(admin,/production\.seasonToken\(\)/);
+ assert.match(admin,/production\.landNFT\(\)/);
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,2\)/);
+ assert.match(admin,/managerCheck\.emergencyPaused\(\)/);
+});
+
+test("combat health probe verifies every critical dependency and operational module state",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ for(const expression of [/combat\.seasonManager\(\)/,/combat\.seasonId\(\)/,/combat\.productionEngine\(\)/,/combat\.seasonToken\(\)/,/combat\.landNFT\(\)/,/combat\.avatarNFT\(\)/,/combat\.landProgression\(\)/,/managerCheck\.isModuleOperational\(seasonId,3\)/,/managerCheck\.emergencyPaused\(\)/]) assert.match(admin,expression);
+});
