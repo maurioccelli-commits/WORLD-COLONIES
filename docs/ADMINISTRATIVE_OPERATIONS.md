@@ -26,6 +26,9 @@ Estados: ACTIVE, PAUSED, DISABLED y COMPLETED. Las ventas comienzan deshabilitad
 - Los cambios registran actor, temporada, módulo, estado anterior/nuevo, timestamp y hash de motivo.
 - Pausar un módulo no borra cursores ni trabajo pendiente.
 - La pausa global bloquea operaciones protegidas; al quitarla, módulos individualmente pausados siguen pausados.
+- La pausa global no congela el ERC-20 de temporada: las transferencias ordinarias y las ventas/swaps en DEX pueden continuar. Bloquear el mercado durante una emergencia se considera una sanción innecesaria a los jugadores.
+- En una transferencia ordinaria, el token consume primero la elegibilidad libre del vendedor; los tokens recibidos por una transferencia normal no adquieren elegibilidad. El cambio del ledger elegible y la actualización del puntaje del ranking ocurren en la misma transacción.
+- Al reanudar, las funciones que dependan de elegibilidad deben consultar el ledger vigente (`eligibleBalanceOf`) y no una copia previa a la pausa. El puntaje indexado debe coincidir con ese ledger; no se restaura elegibilidad por el mero hecho de quitar la pausa. La prueba de RankingEngine cubre ventas y compras simuladas durante la pausa y verifica la igualdad tras reanudar.
 - Combate requiere producción operativa para liquidar la producción del objetivo.
 - Ranking requiere producción finalizada; reparto requiere ranking finalizado; cobro requiere asignación finalizada.
 - Las puntuaciones siguen sincronizándose mientras el procesamiento final del ranking está pausado.
