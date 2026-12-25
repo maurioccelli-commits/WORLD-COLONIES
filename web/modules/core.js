@@ -29,6 +29,16 @@ function short(addr){return addr?addr.slice(0,6)+"…"+addr.slice(-4):"—"}
 function timeString(seconds){if(seconds<=0)return "00:00:00";const d=Math.floor(seconds/86400),h=Math.floor(seconds%86400/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return d?d+"d "+h+"h "+m+"m":String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
 function notice(id,msg,kind="warn"){const el=$(id);el.textContent=msg;el.className="notice "+kind}
 function addr(name){return cfg.contracts?.[name]||zero}
-function switchTab(tab){document.body.classList.toggle("world-view",tab==="combat");document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+tab));if(tab==="combat"){requestAnimationFrame(()=>{resizeGlobe();drawGlobe()})}}
+function switchTab(tab){
+ const page=tab==="lands"||tab==="avatars"?"colony":tab;
+ document.body.classList.toggle("world-view",page==="combat");
+ document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+ document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));
+ if(page==="combat")requestAnimationFrame(()=>{resizeGlobe();drawGlobe()});
+ if(tab==="lands"||tab==="avatars"){
+  const section=$(tab==="lands"?"section-parcels":"section-avatars");
+  requestAnimationFrame(()=>section?.scrollIntoView({behavior:"smooth",block:"start"}));
+ }else if(page==="colony")window.scrollTo({top:0,behavior:"smooth"});
+}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 
