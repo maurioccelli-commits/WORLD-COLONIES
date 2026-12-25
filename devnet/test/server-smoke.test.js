@@ -20,7 +20,12 @@ test("modular Devnet server boots, serves RPC and shuts down cleanly", { timeout
   const entry = path.resolve(__dirname, "../server.js");
   const child = spawn(process.execPath, [entry], {
     cwd: path.resolve(__dirname, "../../contracts"),
-    env: { ...process.env, PORT: String(port), WORLD_COLONIES_DEVNET_CHAIN_ID: "31338" },
+    env: {
+      ...process.env,
+      PORT: String(port),
+      WORLD_COLONIES_DEVNET_CHAIN_ID: "31338",
+      WLD_TOKEN_ADDRESS: "0x000000000000000000000000000000000000dEaD"
+    },
     stdio: ["ignore", "pipe", "pipe"]
   });
   let output = "";
@@ -43,6 +48,8 @@ test("modular Devnet server boots, serves RPC and shuts down cleanly", { timeout
     assert.equal(configResponse.status, 200);
     const configScript = await configResponse.text();
     assert.match(configScript, /"chainId":31338/);
+    assert.match(configScript, /"seasonEventEngine":"0x[0-9a-fA-F]{40}"/);
+    assert.doesNotMatch(configScript, /0x000000000000000000000000000000000000dEaD/i);
 
     const readResponse = await fetch(base + "/", {
       method: "POST", headers: { "content-type": "application/json" },
