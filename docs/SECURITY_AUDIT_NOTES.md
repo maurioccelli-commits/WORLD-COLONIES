@@ -14,6 +14,7 @@
 ## Fixes applied during this review
 
 - Privileged SeasonToken modules must be deployed contracts; externally owned accounts are rejected. The ranking engine must identify the same season, manager and season token.
+- Administrative actions in AdminAssetController, PrizeVault, both sales and LandProgression now fail closed unless their Ownable owner matches SeasonManager.owner(). During a migration, transfer the dependent Ownable contracts first and SeasonManager last; SeasonEventEngine follows manager ownership dynamically.
 - Future-season progression linkage is locked at the exact season start.
 - Production arithmetic is bounded against the maximum supported 10x multiplier and season duration; event-engine weighted seconds above that bound are rejected.
 - Prize and sale percentage calculations use full-precision `Math.mulDiv`.
@@ -41,6 +42,7 @@ These require external access or real network actions and are deliberately not r
 4. Independent third-party Solidity audit and formal verification.
 5. GitHub Secret Scanning alert status and branch-protection settings. The available GitHub integration did not grant access to those protected endpoints; the changed-file patch scan is not a substitute.
 6. Production keeper activation, monitoring and alert delivery. The keeper remains gated by explicit secrets/variables and only runs from `main`.
+7. A scripted, resumable admin-owner migration helper. The contracts now fail closed on partial migration, but the owner must transfer each Ownable contract and verify it before transferring SeasonManager last.
 
 ## Explicit design behavior
 
