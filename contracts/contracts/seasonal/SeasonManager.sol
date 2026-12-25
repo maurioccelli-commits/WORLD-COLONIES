@@ -218,6 +218,8 @@ contract SeasonManager is Ownable {
         if (landNFT == address(0) || landNFT.code.length == 0 || seasonLandNFT[seasonId] != address(0)) {
             revert InvalidClosureModules();
         }
+        ISeasonCollectionIdentity identity = ISeasonCollectionIdentity(landNFT);
+        if (!identity.seasonIdentityConfigured() || identity.seasonId() != seasonId) revert InvalidClosureModules();
         seasonLandNFT[seasonId] = landNFT;
     }
 
@@ -244,6 +246,8 @@ contract SeasonManager is Ownable {
         if (production.seasonId() != seasonId || production.seasonManager() != address(this) || vault.seasonManager() != address(this) || landAddress == address(0) || landAddress.code.length == 0) {
             revert InvalidClosureModules();
         }
+        ISeasonCollectionIdentity landIdentity = ISeasonCollectionIdentity(landAddress);
+        if (!landIdentity.seasonIdentityConfigured() || landIdentity.seasonId() != seasonId) revert InvalidClosureModules();
         productionEngineForSeason[seasonId] = productionEngine;
         if (seasonLandNFT[seasonId] != address(0) && seasonLandNFT[seasonId] != landAddress) revert InvalidClosureModules();
         seasonLandNFT[seasonId] = landAddress;
