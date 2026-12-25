@@ -149,6 +149,14 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
 
+  // Every deployment includes the season's immutable event calendar. It is
+  // bound before ownership is transferred, and its authority follows manager.owner().
+  const eventEngine = await deployContract("SeasonEventEngine", [
+    deployer.address,
+    await manager.getAddress()
+  ]);
+  await (await manager.setSeasonEventEngine(seasonId, await eventEngine.getAddress())).wait();
+
   const progression = await deployContract("LandProgression", [
     await land.getAddress(),
     await manager.getAddress(),
@@ -231,6 +239,7 @@ async function main() {
     seasonManager: await manager.getAddress(),
     seasonToken: (await manager.seasons(seasonId)).token,
     productionEngine: await production.getAddress(),
+    seasonEventEngine: await eventEngine.getAddress(),
     rankingEngine: await ranking.getAddress(),
     prizeVault: await vault.getAddress(),
     combatEngine: await combat.getAddress(),
