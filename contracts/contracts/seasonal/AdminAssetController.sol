@@ -12,11 +12,15 @@ interface IGrantLandNFT {
 interface IGrantAvatarNFT {
     function adminMintTo(address recipient, uint256 quantity) external returns (uint256);
 }
+interface IGrantSeasonManager {
+    function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
+}
 interface IGrantProgression {
     enum Specialization { None, Mining, Defensive }
     function adminSetParcel(uint256 landId, uint8 level, Specialization specialization) external;
     function owner() external view returns (address);
     function seasonId() external view returns (uint256);
+    function seasonManager() external view returns (address);
     function landNFT() external view returns (address);
     function adminController() external view returns (address);
 }
@@ -26,6 +30,7 @@ contract AdminAssetController is Ownable {
     IGrantRegistry public immutable registry;
     IGrantLandNFT public immutable landNFT;
     IGrantAvatarNFT public immutable avatarNFT;
+    IGrantSeasonManager public immutable seasonManager;
     mapping(uint256 => address) public progressionForSeason;
 
     error ZeroAddress();
@@ -35,9 +40,11 @@ contract AdminAssetController is Ownable {
     error InvalidSpecialization();
     error ProgressionAlreadyConfigured();
     error InvalidProgression();
+    error InvalidSeason();
+    error SeasonAlreadyEnded();
 
     event LandGranted(address indexed administrator, address indexed recipient, uint256 indexed landId, uint8 level, uint8 specialization);
-    event AvatarsGranted(address indexed administrator, address indexed recipient, uint256 quantity, uint256 firstTokenId);
+    event AvatarsGranted(uint256 indexed seasonId, address indexed administrator, address indexed recipient, uint256 quantity, uint256 firstTokenId);
     event SeasonProgressionConfigured(uint256 indexed seasonId, address indexed progression);
 
     constructor(address initialOwner, address registry_, address landNFT_, address avatarNFT_, uint256 initialSeasonId, address initialProgression)
@@ -50,7 +57,10 @@ contract AdminAssetController is Ownable {
         landNFT = IGrantLandNFT(landNFT_);
         avatarNFT = IGrantAvatarNFT(avatarNFT_);
         IGrantProgression initial = IGrantProgression(initialProgression);
-        if (initial.seasonId() != initialSeasonId || initial.landNFT() != landNFT_ || initial.owner() != initialOwner) revert InvalidProgression();
+        if (initial.seasonId() != initialSeasonId || initial.landNFT() != landNFT_ || initial.owner() != initialOwner || initial.seasonManager() == address(0)) revert InvalidProgression();
+        seasonManager = IGrantSeasonManager(initial.seasonManager());
+        (address seasonToken,,) = seasonManager.seasons(initialSeasonId);
+        if (seasonToken == address(0)) revert InvalidSeason();
         progressionForSeason[initialSeasonId] = initialProgression;
         emit SeasonProgressionConfigured(initialSeasonId, initialProgression);
     }
@@ -63,7 +73,7 @@ contract AdminAssetController is Ownable {
         if (seasonId_ == 0 || progression_ == address(0)) revert InvalidProgression();
         if (progressionForSeason[seasonId_] != address(0)) revert ProgressionAlreadyConfigured();
         IGrantProgression candidate = IGrantProgression(progression_);
-        if (candidate.seasonId() != seasonId_ || candidate.owner() != owner() || candidate.landNFT() != address(landNFT) || candidate.adminController() != address(this)) revert InvalidProgression();
+        if (candidate.seasonId() != seasonId_ || candidate.seasonManager() != address(seasonManager) || candidate.owner() != owner() || candidate.landNFT() != address(landNFT) || candidate.adminController() != address(this)) revert InvalidProgression();
         progressionForSeason[seasonId_] = progression_;
         emit SeasonProgressionConfigured(seasonId_, progression_);
     }
@@ -73,6 +83,9 @@ contract AdminAssetController is Ownable {
         if (!registry.isRegistered(recipient)) revert PlayerNotRegistered();
         if (level == 0 || level > 5) revert InvalidLevel();
         if (specialization > 2) revert InvalidSpecialization();
+        (address seasonToken,, uint64 endTime) = seasonManager.seasons(seasonId_);
+        if (seasonToken == address(0)) revert InvalidSeason();
+        if (block.timestamp >= endTime) revert SeasonAlreadyEnded();
         address progressionAddress = progressionForSeason[seasonId_];
         if (progressionAddress == address(0)) revert InvalidProgression();
         IGrantProgression progression = IGrantProgression(progressionAddress);
@@ -80,6 +93,7 @@ contract AdminAssetController is Ownable {
             progression.owner() != owner() ||
             progression.adminController() != address(this) ||
             progression.seasonId() != seasonId_ ||
+            progression.seasonManager() != address(seasonManager) ||
             progression.landNFT() != address(landNFT)
         ) revert InvalidProgression();
         landNFT.adminMintTo(recipient, landId);
@@ -87,11 +101,14 @@ contract AdminAssetController is Ownable {
         emit LandGranted(msg.sender, recipient, landId, level, specialization);
     }
 
-    function grantAvatars(address recipient, uint256 quantity) external onlyOwner returns (uint256 firstTokenId) {
+    function grantAvatars(uint256 seasonId_, address recipient, uint256 quantity) external onlyOwner returns (uint256 firstTokenId) {
         if (recipient == address(0)) revert ZeroAddress();
         if (!registry.isRegistered(recipient)) revert PlayerNotRegistered();
         if (quantity == 0 || quantity > 100) revert InvalidQuantity();
+        (address seasonToken,, uint64 endTime) = seasonManager.seasons(seasonId_);
+        if (seasonToken == address(0)) revert InvalidSeason();
+        if (block.timestamp >= endTime) revert SeasonAlreadyEnded();
         firstTokenId = avatarNFT.adminMintTo(recipient, quantity);
-        emit AvatarsGranted(msg.sender, recipient, quantity, firstTokenId);
+        emit AvatarsGranted(seasonId_, msg.sender, recipient, quantity, firstTokenId);
     }
 }
