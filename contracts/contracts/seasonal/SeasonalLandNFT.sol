@@ -68,6 +68,16 @@ contract SeasonalLandNFT is ERC721, Ownable {
         emit SeasonIdentityConfigured(seasonId_);
     }
 
+    function name() public view override returns (string memory) {
+        if (!seasonIdentityConfigured) return "WORLD COLONIES PLOT";
+        return string.concat("WORLD COLONIES PLOT S", seasonId.toString());
+    }
+
+    function symbol() public view override returns (string memory) {
+        if (!seasonIdentityConfigured) return "PLOT";
+        return string.concat("PLOT-S", seasonId.toString());
+    }
+
     function existingLandIdsLength() external view returns (uint256) {
         return _existingLandIds.length;
     }
