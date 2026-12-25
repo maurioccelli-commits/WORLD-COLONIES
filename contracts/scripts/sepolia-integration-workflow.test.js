@@ -8,6 +8,7 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "../..");
 const workflow = fs.readFileSync(path.join(root, ".github/workflows/sepolia-integration.yml"), "utf8");
 const deploy = fs.readFileSync(path.join(__dirname, "deploy.js"), "utf8");
+const moduleSetup = fs.readFileSync(path.join(__dirname, "deploy-season-modules.js"), "utf8");
 const verifier = fs.readFileSync(path.join(__dirname, "verify-sepolia.js"), "utf8");
 const finalizer = fs.readFileSync(path.join(__dirname, "finalize-season.js"), "utf8");
 const keeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/season-finalizer.yml"), "utf8");
@@ -54,6 +55,17 @@ test("keeper refuses a mismatched production engine and requires the configured 
   assert.match(finalizer, /PRIZE_VAULT_ADDRESS debe ser un contrato desplegado/);
   assert.match(finalizer, /prizeVault\.rankingEngineOf\(seasonId\)/);
   assert.match(finalizer, /BigInt\(scheduleLength\) !== 30n/);
+});
+
+test("future season setup validates the controller, NFT and registry links and prevents duplicates", () => {
+  assert.ok(moduleSetup.includes("PLAYER_REGISTRY_ADDRESS"));
+  assert.ok(moduleSetup.includes("controllerAvatar"));
+  assert.ok(moduleSetup.includes("controllerRegistry"));
+  assert.ok(moduleSetup.includes("landRegistry"));
+  assert.ok(moduleSetup.includes("avatarRegistry"));
+  assert.ok(moduleSetup.includes("currentProduction !== ethers.ZeroAddress"));
+  assert.ok(moduleSetup.includes("existingProgression"));
+  assert.ok(moduleSetup.includes("existingEventEngine"));
 });
 
 test("scheduled keeper is main-only and disabled without explicit confirmation", () => {
