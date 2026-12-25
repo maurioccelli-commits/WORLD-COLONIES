@@ -36,6 +36,11 @@ async function main() {
     throw new Error(`Unsupported chain ID ${chainId}. Expected Sepolia chain ID ${expectedSepoliaChainId}.`);
   }
 
+  // Ethereum Sepolia preparation requires an explicit administrator address;
+  // never silently make the transaction deployer the owner on this path.
+  if (process.env.REQUIRE_ADMIN_OWNER_ADDRESS === "true" && !process.env.ADMIN_OWNER_ADDRESS) {
+    throw new Error("ADMIN_OWNER_ADDRESS is required for the Ethereum Sepolia deployment.");
+  }
   // Current administration uses one wallet. A future Safe can be supplied
   // as the same owner address without changing Ownable-based contracts.
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || deployer.address;
