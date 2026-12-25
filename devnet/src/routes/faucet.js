@@ -2,12 +2,22 @@ const express = require("express");
 function createFaucetRouter({ runtime, logger, config, ethers }) {
   const router = express.Router();
   const cooldowns = new Map();
+  const ipCooldowns = new Map();
   router.post("/api/faucet", express.json({ limit: "10kb" }), async (req, res) => {
     if (!runtime.isReady()) return res.status(503).json({ error: "devnet_not_ready" });
     const address = req.body && req.body.address;
     if (!ethers.isAddress(address || "")) return res.status(400).json({ error: "invalid_wallet_address" });
-    const key = address.toLowerCase(), now = Date.now(), last = cooldowns.get(key) || 0;
+    const key = address.toLowerCase(), now = Date.now(), ip = req.ip || req.socket.remoteAddress;
+    const last = cooldowns.get(key) || 0, lastIp = ipCooldowns.get(ip) || 0;
+    if (now - lastIp < 60 * 1000) return res.status(429).json({ error: "faucet_ip_cooldown_60s" });
     if (now - last < 30 * 60 * 1000) return res.status(429).json({ error: "faucet_cooldown_30m" });
+    ipCooldowns.set(ip, now);
+    if (ipCooldowns.size > 5000) {
+      for (const [entryIp, timestamp] of ipCooldowns) if (now - timestamp > 60 * 60 * 1000) ipCooldowns.delete(entryIp);
+    }
+    if (cooldowns.size > 10000) {
+      for (const [wallet, timestamp] of cooldowns) if (now - timestamp > 24 * 60 * 60 * 1000) cooldowns.delete(wallet);
+    }
     try {
       const deployment = runtime.getDeployment();
       if (!deployment) return res.status(503).json({ error: "devnet_not_ready" });
