@@ -12,7 +12,7 @@ interface IAvatarSaleSeasonRouter {
     function owner() external view returns (address);
     function activeAvatarSalesSeason() external view returns (uint256);
     function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
-    function isAvatarSalesWindowOpen(uint256 seasonId) external view returns (bool);
+    function isAvatarSalesWindowOpen(uint256 seasonId) external view returns (bool);\n    function seasonAvatarNFT(uint256 seasonId) external view returns (address);
 }
 
 interface IAvatarPrizeVaultRecorder {
@@ -123,7 +123,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         if (quantity == 0) revert InvalidQuantity();
 
         uint256 prizeSeasonId = seasonManager.activeAvatarSalesSeason();
-        if (prizeSeasonId == 0) revert InvalidPrizeSeason();
+        if (prizeSeasonId == 0) revert InvalidPrizeSeason();\n        if (seasonManager.seasonAvatarNFT(prizeSeasonId) != address(avatarNFT) || !avatarNFT.seasonIdentityConfigured() || avatarNFT.seasonId() != prizeSeasonId) revert InvalidPrizeSeason();
         if (!seasonManager.isModuleOperational(prizeSeasonId, 1) || !seasonManager.isAvatarSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
         if (!IAvatarPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
 
