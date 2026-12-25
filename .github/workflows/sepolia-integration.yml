@@ -69,6 +69,8 @@ jobs:
           if (Number(data.chainId) !== 4801) throw new Error("Refusing verification on a network other than World Chain Sepolia.");
           const values = {
             SEASON_ID: data.seasonId,
+            EXPECTED_ADMIN_OWNER_ADDRESS: data.adminOwner,
+            EXPECTED_MOCK_WLD_ADDRESS: data.mockWldAddress,
             SEASON_MANAGER_ADDRESS: data.seasonManager,
             PRIZE_VAULT_ADDRESS: data.prizeVault,
             PLAYER_REGISTRY_ADDRESS: data.playerRegistry,
