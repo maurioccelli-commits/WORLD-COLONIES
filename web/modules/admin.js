@@ -299,10 +299,11 @@ async function runHealthProbe(key){
    "function getModuleState(uint256,uint8) view returns(uint8)",
    "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"
   ]);
-  const [windowSize,next,avatarCount,engineManager,engineSeason,engineProduction,engineToken,engineLand,engineAvatar,operational,emergencyPaused,moduleState,seasonData]=await timeout(Promise.all([
+  const [windowSize,next,avatarCount,engineManager,engineSeason,engineProduction,engineToken,engineLand,engineAvatar,operational,emergencyPaused,moduleState,productionOperational,productionState,seasonData]=await timeout(Promise.all([
    combat.ATTACK_WINDOW(),combat.nextAttackId(),avatarNFT.totalMinted(),combat.seasonManager(),combat.seasonId(),
    combat.productionEngine(),combat.seasonToken(),combat.landNFT(),combat.avatarNFT(),
-   managerCheck.isModuleOperational(seasonId,3),managerCheck.emergencyPaused(),managerCheck.getModuleState(seasonId,3),managerCheck.seasons(seasonId)
+   managerCheck.isModuleOperational(seasonId,3),managerCheck.emergencyPaused(),managerCheck.getModuleState(seasonId,3),
+   managerCheck.isModuleOperational(seasonId,2),managerCheck.getModuleState(seasonId,2),managerCheck.seasons(seasonId)
   ]));
   if(BigInt(windowSize)!==21600n||BigInt(next)===0n)throw Error("Parámetros de combate inválidos.");
   if(engineManager.toLowerCase()!==addr("seasonManager").toLowerCase()||BigInt(engineSeason)!==BigInt(seasonId))throw Error("CombatEngine apunta a otro SeasonManager o temporada.");
@@ -311,9 +312,10 @@ async function runHealthProbe(key){
   if(engineLand.toLowerCase()!==addr("landNFT").toLowerCase()||engineAvatar.toLowerCase()!==addr("combatAvatarNFT").toLowerCase())throw Error("CombatEngine apunta a contratos NFT distintos de la configuración.");
   const progressionAddress=await combat.landProgression();
   if(progressionAddress===zero||await timeout((readProvider||provider).getCode(progressionAddress))==="0x")throw Error("LandProgression no está configurado o no tiene código.");
-  const paused=emergencyPaused||!operational||Number(moduleState)!==0;
+  const paused=emergencyPaused||!operational||Number(moduleState)!==0||!productionOperational||Number(productionState)!==0;
   const stateLabels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
-  return {ok:true,degraded:paused,detail:"CombatEngine y dependencias verificadas. Ronda fija: "+windowSize+" s; avatares emitidos: "+avatarCount+"; próximo ID: "+next+"; módulo "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
+  const dependencyState=productionOperational&&Number(productionState)===0?"Producción operativa":"Producción no operativa ("+(stateLabels[Number(productionState)]||"DESCONOCIDO")+")";
+  return {ok:true,degraded:paused,detail:"CombatEngine y dependencias verificadas. Ronda fija: "+windowSize+" s; avatares emitidos: "+avatarCount+"; próximo ID: "+next+"; módulo "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+"; "+dependencyState+(emergencyPaused?" · pausa global activa":"")+"."};
  }
  if(key==="ranking"){
   if(!ranking||!manager)return {configured:false,detail:"RankingEngine no está configurado para esta temporada."};
