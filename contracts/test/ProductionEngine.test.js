@@ -133,10 +133,10 @@ describe("ProductionEngine", function () {
     }));
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime) + 1);
-    expect((await engine.pendingProduction(1))[1]).to.equal(36_010n);
+    expect((await engine.pendingProduction(1))[1]).to.equal(3_610n);
     await closeSeason(engine);
-    // Two parcels owned by playerA each receive 3,600 normal hours plus one extra X2 hour.
-    expect(await token.balanceOf(playerA.address)).to.equal(72_020n);
+    // Two parcels owned by playerA each receive 360 normal hours plus one extra X2 hour.
+    expect(await token.balanceOf(playerA.address)).to.equal(7_220n);
   });
 
   it("settles the final fractional hour pro rata at season close", async function () {
