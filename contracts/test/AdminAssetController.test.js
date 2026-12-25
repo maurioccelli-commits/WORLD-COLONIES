@@ -57,7 +57,10 @@ describe("Registered player administration and atomic asset grants", function ()
 
 
   it("continues to grant assets after ownership is transferred to the multisig", async function () {
-    const { owner, outsider, player, registry, progression, controller, land } = await fixture();
+    const { owner, outsider, player, manager, registry, progression, controller, land } = await fixture();
+    await manager.transferOwnership(outsider.address);
+    await expect(controller.connect(owner).grantLand(1, player.address, 17999, 3, 2))
+      .to.be.revertedWithCustomError(controller, "AdminOwnerMismatch");
     await registry.transferOwnership(outsider.address);
     await progression.transferOwnership(outsider.address);
     await controller.transferOwnership(outsider.address);
