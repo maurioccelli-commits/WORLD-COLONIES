@@ -157,8 +157,8 @@ async function main() {
   console.log("ProductionEngine desplegado:", await production.getAddress());
   const progression = await deploy("LandProgression", [landAddress, managerAddress, season.token, seasonId, adminOwnerAddress, controllerAddress]);
   console.log("LandProgression desplegado:", await progression.getAddress());
-  // One event scheduler per season. Production integration is deliberately gated
-  // until interval-weighted accrual is implemented and tested end-to-end.
+  // One immutable event calendar per season; ProductionEngine applies its
+  // interval-weighted multipliers to every claim and final settlement.
   const eventEngine = await deploy("SeasonEventEngine", [adminOwnerAddress, managerAddress]);
   console.log("SeasonEventEngine desplegado:", await eventEngine.getAddress());
   const combat = await deploy("CombatEngine", [
