@@ -132,6 +132,10 @@ async function main() {
   });
 
   while (!(await production.productionFinalized())) {
+    if (!(await manager.isModuleOperational(seasonId, 2))) {
+      console.log("Producción pausada durante el cierre. El cursor queda preservado para la próxima ejecución.");
+      return;
+    }
     const tx = await production.finalizeSeason(productionBatchSize);
     const receipt = await tx.wait();
     console.log("Lote de producción confirmado", {
