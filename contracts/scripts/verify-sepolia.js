@@ -55,7 +55,20 @@ async function main() {
     scheduleBps += share;
   }
 
+  const approvedSchedule = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)];
+  const adminOwner = await manager.owner();
   const checks = [
+    ["manager has configured admin owner", ethers.isAddress(adminOwner) && adminOwner !== ethers.ZeroAddress],
+    ["player registry belongs to admin owner", (await registry.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["season manager belongs to admin owner", (await manager.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["prize vault belongs to admin owner", (await vault.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["land NFT belongs to admin owner", (await land.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["land sale belongs to admin owner", (await landSale.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["avatar NFT belongs to admin owner", (await avatar.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["avatar sale belongs to admin owner", (await avatarSale.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["admin asset controller belongs to admin owner", (await adminAssets.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["land progression belongs to admin owner", (await progression.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["prize schedule matches approved 30-place allocation", schedule.length === approvedSchedule.length && schedule.every((share, index) => share === approvedSchedule[index])],
     ["ranking season id", (await ranking.seasonId()) === seasonId],
     ["ranking season manager", (await ranking.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
     ["ranking season end", (await ranking.seasonEnd()) === season.endTime],
