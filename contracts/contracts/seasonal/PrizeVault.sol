@@ -13,6 +13,7 @@ interface IPrizeSeasonManager {
         external
         view
         returns (address token, uint64 startTime, uint64 endTime);
+    function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
 }
 
 interface IPrizeSeasonToken {
@@ -84,6 +85,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     error NoPrize();
     error AlreadyClaimed();
     error InvalidBatchSize();
+    error ModulePaused();
 
     event SaleAuthorizationChanged(address indexed sale, bool authorized);
     event RankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
@@ -198,6 +200,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     }
 
     function _processSeasonFinalization(uint256 seasonId, uint256 maxSteps) internal {
+        if (!seasonManager.isModuleOperational(seasonId, 6)) revert ModulePaused();
         (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
         if (block.timestamp < endTime) revert SeasonNotEnded();
@@ -333,6 +336,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     }
 
     function claimPrize(uint256 seasonId) external nonReentrant {
+        if (!seasonManager.isModuleOperational(seasonId, 7)) revert ModulePaused();
         if (!seasonFinalized[seasonId]) revert SeasonNotEnded();
         if (prizeClaimed[seasonId][msg.sender]) revert AlreadyClaimed();
         uint256 amount = prizeAmount[seasonId][msg.sender];
@@ -347,6 +351,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     /// @notice Emergency fallback: pays only an already-allocated winner after season finalization.
     /// @dev Does not let the owner change winners or amounts; claimed state and accounting are shared with claimPrize.
     function claimPrizeFor(uint256 seasonId, address winner) external onlySeasonAdmin nonReentrant {
+        if (!seasonManager.isModuleOperational(seasonId, 7)) revert ModulePaused();
         if (!seasonFinalized[seasonId]) revert SeasonNotEnded();
         if (winner == address(0)) revert ZeroAddress();
         if (prizeClaimed[seasonId][winner]) revert AlreadyClaimed();

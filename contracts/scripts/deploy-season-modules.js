@@ -17,7 +17,8 @@ const MANAGER_ABI = [
   "function setSeasonRankingEngine(uint256 seasonId,address rankingEngine)",
   "function setSeasonEventEngine(uint256 seasonId,address eventEngine)",
   "function eventEngineForSeason(uint256 seasonId) view returns(address)",
-  "function setSeasonModule(uint256 seasonId,address module,bool canMint,bool canMoveEligible)"
+  "function setSeasonModule(uint256 seasonId,address module,bool canMint,bool canMoveEligible)",
+  "function setSeasonClosureModules(uint256 seasonId,address productionEngine,address prizeVault)"
 ];
 const VAULT_ABI = [
   "function owner() view returns(address)",
@@ -204,13 +205,14 @@ async function main() {
     createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), productionAddress, true, false]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), progressionAddress, false, true]),
     createSafeTransaction(controllerAddress, controllerInterface, "setSeasonProgression", [seasonId.toString(), progressionAddress]),
-    createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), await combat.getAddress(), false, true])
+    createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), await combat.getAddress(), false, true]),
+    createSafeTransaction(managerAddress, managerInterface, "setSeasonClosureModules", [seasonId.toString(), productionAddress, vaultAddress])
   ];
   if (ownerIsSafe) {
     const batch = createSafeBatch({
       chainId: 4801, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
       name: "WORLD COLONIES · Configurar temporada " + seasonId,
-      description: "Ocho llamadas administrativas: ranking, motor de eventos, premios, producción, progresión, controlador administrativo y autorización del CombatEngine. El motor de eventos queda conectado a la producción por intervalos. Requiere el umbral configurado de la Safe.",
+      description: "Nueve llamadas administrativas: ranking, eventos, premios, producción, progresión, controlador, CombatEngine y referencias para verificar el cierre de producción y premios. Requiere el umbral configurado de la Safe.",
       transactions
     });
     writeBatch(batch, batchOutput);
@@ -223,6 +225,7 @@ async function main() {
     await (await manager.setSeasonModule(seasonId, progressionAddress, false, true)).wait();
     await (await controller.setSeasonProgression(seasonId, progressionAddress)).wait();
     await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
+    await (await manager.setSeasonClosureModules(seasonId, productionAddress, vaultAddress)).wait();
     const combatAuthorized = await token.combatControllers(await combat.getAddress());
     if (!combatAuthorized) throw new Error("CombatEngine no quedó autorizado como controlador de combate de la temporada.");
     console.log("Configuración de temporada ejecutada directamente por la billetera propietaria.");

@@ -6,6 +6,7 @@ interface IRankingSeasonManager {
         external
         view
         returns (address token, uint64 startTime, uint64 endTime);
+    function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
 }
 
 interface IRankingSeasonToken {
@@ -48,6 +49,7 @@ contract RankingEngine {
     error ProductionNotFinalized();
     error AlreadyFinalized();
     error InvalidBatchSize();
+    error ModulePaused();
 
     event ScoreUpdated(address indexed account, uint256 oldScore, uint256 newScore);
     event RankingFinalized(uint256 winnerCount, uint256 seasonId);
@@ -111,6 +113,7 @@ contract RankingEngine {
     }
 
     function _continueFinalization(uint256 maxEntries) internal {
+        if (!IRankingSeasonManager(seasonManager).isModuleOperational(seasonId, 5)) revert ModulePaused();
         if (block.timestamp < seasonEnd) revert SeasonNotEnded();
         if (!IRankingSeasonToken(seasonToken).productionFinalized()) revert ProductionNotFinalized();
         if (finalized) revert AlreadyFinalized();

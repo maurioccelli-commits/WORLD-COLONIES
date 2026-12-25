@@ -3,7 +3,8 @@
 const { ethers } = require("hardhat");
 
 const MANAGER_ABI = [
-  "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"
+  "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
+  "function isModuleOperational(uint256 seasonId,uint8 module) view returns(bool)"
 ];
 const TOKEN_ABI = [
   "function rankingEngine() view returns(address)",
@@ -59,6 +60,10 @@ async function main() {
     }
   }
   if (seasonId <= 0n) throw new Error("SEASON_ID debe ser positivo.");
+  const productionBatchSize = Number(process.env.PRODUCTION_BATCH_SIZE || "100");
+  if (!Number.isInteger(productionBatchSize) || productionBatchSize < 1 || productionBatchSize > 100) {
+    throw new Error("PRODUCTION_BATCH_SIZE debe ser un entero entre 1 y 100.");
+  }
 
   const manager = new ethers.Contract(managerAddress, MANAGER_ABI, ethers.provider);
   const season = await manager.seasons(seasonId);
@@ -111,6 +116,11 @@ async function main() {
     throw new Error("El estado de cierre de ProductionEngine y SeasonToken no coincide. Se detiene para revisión.");
   }
 
+  if (!(await manager.isModuleOperational(seasonId, 2))) {
+    console.log("Cierre pausado: producción no está operativa. No se envió ninguna transacción.");
+    return;
+  }
+
   console.log("Cierre de temporada", {
     chainId: Number(network.chainId),
     seasonId: seasonId.toString(),
@@ -130,9 +140,19 @@ async function main() {
     });
   }
 
+  if (!(await manager.isModuleOperational(seasonId, 5))) {
+    console.log("Producción finalizada. Ranking pausado; se retomará cuando se reactive.");
+    return;
+  }
+  if (!(await ranking.finalized()) && !(await ranking.finalizationStarted())) {
+    const tx = await ranking.finalize();
+    const receipt = await tx.wait();
+    console.log("Instantánea del ranking iniciada", { transactionHash: receipt.hash });
+  }
   while (!(await ranking.finalized())) {
-    if (!(await ranking.finalizationStarted())) {
-      throw new Error("Producción finalizada, pero la instantánea del ranking no se inició. Revisar configuración.");
+    if (!(await manager.isModuleOperational(seasonId, 5))) {
+      console.log("Ranking pausado. El cursor queda preservado para la próxima ejecución.");
+      return;
     }
     const tx = await ranking.continueFinalization(100);
     const receipt = await tx.wait();
@@ -142,8 +162,16 @@ async function main() {
     });
   }
 
+  if (!(await manager.isModuleOperational(seasonId, 6))) {
+    console.log("Ranking finalizado. Procesamiento de premios pausado; se retomará cuando se reactive.");
+    return;
+  }
   let prizeVaultFinalized = await prizeVault.seasonFinalized(seasonId);
   while (!prizeVaultFinalized) {
+    if (!(await manager.isModuleOperational(seasonId, 6))) {
+      console.log("Procesamiento de premios pausado. El cursor queda preservado para la próxima ejecución.");
+      return;
+    }
     const tx = await prizeVault.finalizeSeason(seasonId);
     const receipt = await tx.wait();
     console.log("Lote de asignación de premios confirmado", { transactionHash: receipt.hash });
