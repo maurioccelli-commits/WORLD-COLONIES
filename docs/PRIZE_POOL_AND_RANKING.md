@@ -60,7 +60,9 @@ Ejemplos:
 - Empate en 10.º–13.º: (2% + 1,5% + 1,5% + 1,5%) / 4 = 1,625% para cada uno.
 - Si el empate llega al puesto 30, se incluyen todos los jugadores empatados, aunque el total de ganadores supere 30. El grupo comparte únicamente los premios de las posiciones pagadas que ocupa.
 
-El cálculo de la cuota individual se redondea hacia abajo a la unidad mínima de WLD. Los residuos indivisibles permanecen contabilizados en el vault. Los puestos vacantes y los importes no asignados también permanecen en el vault.
+Si hay menos de 30 participantes efectivos, los porcentajes de los puestos vacantes se suman y se redistribuyen en partes exactamente iguales entre todos los participantes efectivos, además del premio que les corresponda por su posición. Por ejemplo, con 20 participantes, los puestos 21.º–30.º liberan un 5% del pozo y cada participante recibe un 0,25% adicional. Esta regla se aplica también a grupos empatados: primero se distribuyen los puestos ocupados del empate y luego cada participante recibe la misma bonificación por vacantes. Con 30 o más participantes no existe bonificación por puestos vacantes. Si no hay participantes, no se asigna ningún premio.
+ 
+El cálculo de cada cuota se redondea hacia abajo a la unidad mínima de WLD. Los residuos indivisibles que resulten de las divisiones permanecen contabilizados en el vault; el importe correspondiente a posiciones vacantes no permanece retenido cuando hay participantes efectivos.
 
 ## 5. Ranking LIVE en la web
 
@@ -85,11 +87,11 @@ El valor robado proviene de stolenAmount del evento. Un ataque sin botín se mue
 ## 7. Estado contractual y riesgos pendientes
 
 - RankingEngine mantiene un heap máximo indexado y expone una vista acotada topEntries para el ranking LIVE.
-- PrizeVault fija los premios tras el cierre, aplica la tabla exacta y agrupa por puntuación.
+- PrizeVault fija los premios tras el cierre, aplica la tabla exacta, agrupa por puntuación y redistribuye equitativamente entre todos los participantes los porcentajes de las posiciones vacantes cuando hay menos de 30.
 - RankingEngine.finalize() procesa un lote de hasta 100 entradas. continueFinalization(maxEntries) permite avanzar el cierre en llamadas sucesivas, incluyendo a todos los jugadores empatados en el puesto de corte. No existe un máximo de wallets.
 - PrizeVault.finalizeSeason() avanza un lote por llamada. processSeasonFinalization(seasonId, maxSteps) permite seleccionar entre 1 y 100 pasos. El contrato descubre cada grupo de puntuación y asigna los premios a sus integrantes por lotes; no procesa un empate entero en una única transacción.
 - Los reclamos permanecen bloqueados hasta que seasonFinalized(seasonId) sea true. El evento SeasonFinalizationProgress informa el avance y SeasonPrizesFinalized marca el fin del proceso.
-- La suite incluye una prueba con 105 wallets empatadas, más allá de las 30 posiciones premiadas: comprueba el cierre en varias llamadas, el reparto igualitario y la conservación de los fondos no asignados.
+- La suite incluye pruebas de redistribución de puestos vacantes con 1 y 20 participantes, además de una prueba con 205 wallets empatadas más allá de las 30 posiciones premiadas. Los empates se reparten igualitariamente y los procesos permanecen acotados por lotes.
 
 **Pendiente antes de producción:** validar límites de gas y rendimiento de estos lotes en World Chain, ampliar pruebas con empates más grandes y completar revisión independiente/auditoría. No introducir un máximo arbitrario de wallets ni desplegar producción antes de esas verificaciones.
 
