@@ -19,6 +19,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     uint256 public highestMintedLandId;
     mapping(uint256 => uint64) public mintedAt;
     mapping(address => uint256) public landCountOf;
+    mapping(address => uint256) public purchasedLandCountOf;
 
     error ZeroAddress();
     error SaleAlreadyConfigured();
@@ -119,6 +120,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
         if (landId > highestMintedLandId) highestMintedLandId = landId;
         mintedAt[landId] = uint64(block.timestamp);
         landCountOf[recipient] += 1;
+        purchasedLandCountOf[recipient] += 1;
         _safeMint(recipient, landId);
         emit LandMinted(landId, recipient, uint64(block.timestamp));
     }
