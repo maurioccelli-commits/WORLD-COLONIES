@@ -21,6 +21,7 @@ describe("RankingEngine", function () {
     const Minter = await ethers.getContractFactory("MockLandMinter");
     const minter = await Minter.deploy(await land.getAddress());
     await land.setSale(await minter.getAddress());
+    await manager.setSeasonLandNFT(1, await land.getAddress());
     if (mintParcels) {
       await minter.mint(playerA.address, 1);
       await minter.mint(playerB.address, 2);
@@ -47,6 +48,27 @@ describe("RankingEngine", function () {
       await production.finalizeSeason(100);
     }
   }
+
+  it("requires a purchased parcel in this season and activates a saved eligible balance immediately", async function () {
+    const { playerA, token, ranking, land, start } = await fixture(3, false);
+    const tokenAddress = await token.getAddress();
+    await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
+    await ethers.provider.send("hardhat_setBalance", [tokenAddress, ethers.toBeHex(ethers.parseEther("1"))]);
+    const tokenSigner = await ethers.getSigner(tokenAddress);
+
+    await ranking.connect(tokenSigner).updateScore(playerA.address, 75);
+    expect(await ranking.scores(playerA.address)).to.equal(0);
+    expect(await ranking.heapLength()).to.equal(0);
+
+    const Minter = await ethers.getContractFactory("MockLandMinter");
+    const minter = await ethers.getContractAt("MockLandMinter", await land.sale());
+    await minter.mint(playerA.address, 1);
+    await ranking.refreshAccount(playerA.address);
+    expect(await land.purchasedLandCountOf(playerA.address)).to.equal(1);
+    expect(await ranking.scores(playerA.address)).to.equal(0);
+
+    await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
+  });
 
   it("tracks eligible balances and ignores tokens received by ordinary transfer", async function () {
     const { playerA, playerB, playerC, outsider, token, ranking, production, start } = await fixture();
