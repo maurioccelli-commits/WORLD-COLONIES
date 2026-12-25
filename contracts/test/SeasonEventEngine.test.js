@@ -23,10 +23,9 @@ describe("SeasonEventEngine", function () {
     const otherManager = await OtherManager.deploy(owner.address);
     const OtherEngine = await ethers.getContractFactory("SeasonEventEngine");
     const wrongManagerEngine = await OtherEngine.deploy(owner.address, await otherManager.getAddress());
-    const wrongOwnerEngine = await OtherEngine.deploy((await ethers.getSigners())[1].address, await manager.getAddress());
+    await expect(OtherEngine.deploy((await ethers.getSigners())[1].address, await manager.getAddress()))
+      .to.be.revertedWithCustomError(OtherEngine, "InvalidAdminOwner");
     await expect(manager.setSeasonEventEngine(1, await wrongManagerEngine.getAddress()))
-      .to.be.revertedWithCustomError(manager, "InvalidEventEngine");
-    await expect(manager.setSeasonEventEngine(1, await wrongOwnerEngine.getAddress()))
       .to.be.revertedWithCustomError(manager, "InvalidEventEngine");
     await manager.setSeasonEventEngine(1, await engine.getAddress());
     expect(await manager.eventEngineForSeason(1)).to.equal(await engine.getAddress());
@@ -87,6 +86,28 @@ describe("SeasonEventEngine", function () {
   it("restricts event administration to the configured owner", async function () {
     const { engine, outsider, seasonStart } = await fixture();
     await expect(engine.connect(outsider).scheduleProductionMultiplier(1, seasonStart, seasonStart + 3600, 20_000))
-      .to.be.revertedWithCustomError(engine, "OwnableUnauthorizedAccount");
+      .to.be.revertedWithCustomError(engine, "Unauthorized");
   });
+
+  it("follows SeasonManager ownership and immediately revokes the former owner", async function () {
+    const { owner, outsider, manager, engine, seasonStart } = await fixture();
+    await manager.setSeasonEventEngine(1, await engine.getAddress());
+    expect(await engine.owner()).to.equal(owner.address);
+    await manager.transferOwnership(outsider.address);
+    expect(await engine.owner()).to.equal(outsider.address);
+    await expect(engine.scheduleProductionMultiplier(1, seasonStart, seasonStart + 3600, 20_000))
+      .to.be.revertedWithCustomError(engine, "Unauthorized");
+    await engine.connect(outsider).scheduleProductionMultiplier(1, seasonStart, seasonStart + 3600, 20_000);
+  });
+  it("freezes adding, disabling, and re-enabling events when the season starts", async function () {
+    const { engine, seasonStart } = await fixture();
+    const eventStart = seasonStart + 3600;
+    await engine.scheduleProductionMultiplier(1, eventStart, eventStart + 3600, 20_000);
+    await moveTo(seasonStart);
+    await expect(engine.scheduleProductionMultiplier(1, eventStart + 7200, eventStart + 10_800, 30_000))
+      .to.be.revertedWithCustomError(engine, "InvalidEventWindow");
+    await expect(engine.setEventEnabled(1, 0, false))
+      .to.be.revertedWithCustomError(engine, "InvalidEventWindow");
+  });
+
 });
