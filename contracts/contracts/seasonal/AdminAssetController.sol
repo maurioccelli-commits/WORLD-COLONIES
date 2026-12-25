@@ -90,7 +90,7 @@ contract AdminAssetController is Ownable {
         emit SeasonProgressionConfigured(seasonId_, progression_);
     }
 
-    function grantLand(uint256 seasonId_, address recipient, uint256 landId, uint8 level, uint8 specialization) external onlyOwner {
+    function grantLand(uint256 seasonId_, address recipient, uint256 landId, uint8 level, uint8 specialization) external onlySeasonAdmin {
         if (recipient == address(0)) revert ZeroAddress();
         if (!registry.isRegistered(recipient)) revert PlayerNotRegistered();
         if (level == 0 || level > 5) revert InvalidLevel();
