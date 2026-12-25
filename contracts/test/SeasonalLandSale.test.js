@@ -41,6 +41,7 @@ describe("Seasonal land sale", function () {
 
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await land.setSale(await sale.getAddress());
+    await manager.setSeasonLandNFT(1, await land.getAddress());
     await manager.openLandSales(1);
     await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
     await ethers.provider.send("evm_mine", []);
@@ -49,6 +50,22 @@ describe("Seasonal land sale", function () {
 
     return { owner, buyer, development, creator, outsider, wld, manager, ranking, vault, land, sale, price };
   }
+
+  it("keeps parcel sales open after day seven and closes them at the exact season end", async function () {
+    const { owner, buyer, manager, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+    const season = await manager.seasons(1);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 8 * 24 * 60 * 60]);
+    await ethers.provider.send("evm_mine", []);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+    await sale.connect(buyer).buyLand(10);
+
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.endTime)]);
+    await ethers.provider.send("evm_mine", []);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
+    await expect(sale.connect(buyer).buyLand(11))
+      .to.be.revertedWithCustomError(sale, "SaleWindowClosed");
+  });
 
   it("blocks stale sale-owner controls after manager ownership changes", async function () {
     const { owner, outsider, manager, sale } = await deployFixture();
