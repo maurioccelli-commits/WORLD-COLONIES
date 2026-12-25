@@ -17,9 +17,12 @@ La administración opera mediante el propietario configurado en los contratos. C
 Estados: ACTIVE, PAUSED, DISABLED y COMPLETED. Las ventas comienzan deshabilitadas y solo se activan mediante funciones de apertura específicas.
 
 ## Ventas
-- Parcelas: apertura administrativa independiente; compras solo entre startTime y el menor entre startTime + 7 días y endTime.
-- Avatares: apertura administrativa explícita desde startTime + 7 días y hasta endTime.
-- El día ocho es elegibilidad, no apertura automática.
+- Parcelas: apertura administrativa independiente; una vez abierta, la compra permanece habilitada desde startTime hasta el instante anterior a endTime. En el bloque de endTime queda cerrada automáticamente.
+- Avatares: apertura administrativa explícita desde startTime + 7 días y hasta endTime. El día ocho es elegibilidad, no apertura automática.
+- El día ocho es elegibilidad para avatares, no apertura automática.
+- Para entrar al ranking de una temporada, la billetera debe tener al menos una parcela comprada en el NFT de esa misma temporada. Las parcelas otorgadas por administración no cumplen esta condición.
+- Cada SeasonToken y su NFT son independientes: comprar una parcela en una temporada anterior no habilita el ranking de la nueva.
+- El saldo elegible obtenido por combate antes de comprar la parcela se conserva; la primera compra sincroniza inmediatamente ese saldo con RankingEngine. Comprar avatares por sí solo no concede puntos ni elegibilidad de ranking.
 - La temporada siguiente no abre ventas hasta que la anterior haya terminado producción y asignación de premios. No se inventa una espera fija.
 
 ## Pausas y dependencias
