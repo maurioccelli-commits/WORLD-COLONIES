@@ -43,7 +43,13 @@ function createChainRuntime({ spawn, spawnSync, logger, config, onFatal = () => 
     const deployment = spawnSync("npx", ["hardhat", "run", "scripts/deploy-devnet.js", "--network", "localhost"], {
       cwd: config.CONTRACTS,
       encoding: "utf8",
-      env: { ...process.env, SEASON_START_DELAY_SECONDS: "30", LAND_PRICE_WLD: "1", TOKENS_PER_LAND_PER_HOUR: "10" }
+      env: {
+        ...process.env,
+        WLD_TOKEN_ADDRESS: "",
+        SEASON_START_DELAY_SECONDS: "30",
+        LAND_PRICE_WLD: "1",
+        TOKENS_PER_LAND_PER_HOUR: "10"
+      }
     });
     if (deployment.stdout) logger.log("DEPLOY_OUTPUT", { message: deployment.stdout.slice(-5000) });
     if (deployment.stderr) logger.log("DEPLOY_STDERR", { message: deployment.stderr.slice(-2500) });
