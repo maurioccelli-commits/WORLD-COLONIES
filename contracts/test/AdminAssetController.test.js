@@ -241,9 +241,12 @@ describe("Registered player administration and atomic asset grants", function ()
     const season = await manager.seasons(1);
     await manager.createSeason("Season 2", "S2", Number(season.endTime) + 1000);
     const nextSeason = await manager.seasons(2);
+    const Land = await ethers.getContractFactory("SeasonalLandNFT");
+    const land2 = await Land.deploy(owner.address);
+    await land2.configureSeasonIdentity(2);
     const Progression = await ethers.getContractFactory("LandProgression");
     const unlinked = await Progression.deploy(
-      await land.getAddress(), await manager.getAddress(), nextSeason.token, 2, owner.address, ethers.ZeroAddress
+      await land2.getAddress(), await manager.getAddress(), nextSeason.token, 2, owner.address, ethers.ZeroAddress
     );
     await expect(controller.connect(owner).setSeasonProgression(2, await unlinked.getAddress()))
       .to.be.revertedWithCustomError(controller, "InvalidSeason");
@@ -288,9 +291,12 @@ describe("Registered player administration and atomic asset grants", function ()
     const first = await manager.seasons(1);
     await manager.createSeason("Season 2", "S2", Number(first.endTime));
     const second = await manager.seasons(2);
+    const Land = await ethers.getContractFactory("SeasonalLandNFT");
+    const land2 = await Land.deploy(owner.address);
+    await land2.configureSeasonIdentity(2);
     const Progression = await ethers.getContractFactory("LandProgression");
     const progression2 = await Progression.deploy(
-      await land.getAddress(), await manager.getAddress(), second.token, 2, owner.address,
+      await land2.getAddress(), await manager.getAddress(), second.token, 2, owner.address,
       await controller.getAddress()
     );
 
