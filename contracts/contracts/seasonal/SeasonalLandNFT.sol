@@ -9,7 +9,8 @@ interface IPlayerRegistryView { function isRegistered(address account) external 
 /// @notice Soulbound land ownership for the seasonal WORLD COLONIES game.
 contract SeasonalLandNFT is ERC721, Ownable {
     uint256 public constant MAX_LANDS = 18_000;
-    uint256 public constant FIRST_REWARD_LAND_ID = 16_501;
+    uint256 public constant MAX_SALE_LAND_ID = 16_500;
+    uint256 public constant FIRST_REWARD_LAND_ID = MAX_SALE_LAND_ID + 1;
 
     address public sale;
     address public playerRegistry;
@@ -111,7 +112,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
         if (msg.sender != sale) revert OnlySale();
         if (recipient == address(0)) revert ZeroAddress();
         if (totalMinted >= MAX_LANDS) revert SoldOut();
-        if (landId == 0 || landId > MAX_LANDS) revert InvalidLandId();
+        if (landId == 0 || landId > MAX_SALE_LAND_ID) revert InvalidLandId();
         if (_ownerOf(landId) != address(0)) revert ParcelAlreadyMinted();
 
         totalMinted += 1;
