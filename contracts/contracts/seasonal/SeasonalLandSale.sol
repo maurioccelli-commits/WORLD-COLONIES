@@ -56,6 +56,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
 
     event SaleStarted(uint256 indexed landPrice);
     modifier onlySeasonAdmin() {
+        _checkOwner();
         if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
         _;
     }
