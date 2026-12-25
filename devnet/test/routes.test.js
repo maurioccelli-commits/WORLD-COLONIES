@@ -14,6 +14,7 @@ const deployment = {
   combatAvatarSale: "0x0000000000000000000000000000000000000006",
   prizeVault: "0x0000000000000000000000000000000000000007",
   productionEngine: "0x0000000000000000000000000000000000000008",
+  seasonEventEngine: "0x0000000000000000000000000000000000000012",
   combatEngine: "0x0000000000000000000000000000000000000009",
   landProgression: "0x0000000000000000000000000000000000000010",
   rankingEngine: "0x0000000000000000000000000000000000000011"
@@ -57,6 +58,7 @@ test("health and config endpoints reflect readiness and the fixed fake chain", a
     const script = await response.text();
     assert.match(script, /"chainId":31338/);
     assert.match(script, /"seasonId":1/);
+    assert.match(script, /"seasonEventEngine":"0x0000000000000000000000000000000000000012"/);
   });
 });
 
