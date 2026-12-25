@@ -3,6 +3,11 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/access/Ownable.sol";
 
+interface IProgressionSeasonCollection {
+    function seasonId() external view returns (uint256);
+    function seasonIdentityConfigured() external view returns (bool);
+}
+
 interface IProgressionLand {
     function ownerOf(uint256 tokenId) external view returns (address);
     function landCountOf(address account) external view returns (uint256);
