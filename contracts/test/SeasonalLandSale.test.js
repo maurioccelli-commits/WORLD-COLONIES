@@ -1,0 +1,172 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("Seasonal land sale", function () {
+  async function deployFixture() {
+    const [owner, buyer, development, creator, outsider] = await ethers.getSigners();
+
+    const MockWLD = await ethers.getContractFactory("MockWLD");
+    const wld = await MockWLD.deploy();
+
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager.createSeason("Season 1", "S1", now + 1000);
+
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 1);
+    await manager.setSeasonRankingEngine(1, await ranking.getAddress());
+
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    await vault.setRankingEngine(1, await ranking.getAddress());
+    await vault.setPrizeSchedule(1, [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)]);
+
+    const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await LandNFT.deploy(owner.address);
+
+    const price = ethers.parseUnits("10", 18);
+    const Sale = await ethers.getContractFactory("SeasonalLandSale");
+    const sale = await Sale.deploy(
+      owner.address,
+      await wld.getAddress(),
+      await land.getAddress(),
+      await manager.getAddress(),
+      await vault.getAddress(),
+      development.address,
+      creator.address,
+      price
+    );
+
+    await vault.setSaleAuthorization(await sale.getAddress(), true);
+    await land.setSale(await sale.getAddress());
+    await wld.mint(buyer.address, ethers.parseUnits("100", 18));
+    await wld.connect(buyer).approve(await sale.getAddress(), ethers.MaxUint256);
+
+    return { owner, buyer, development, creator, outsider, wld, manager, ranking, vault, land, sale, price };
+  }
+
+  it("blocks stale sale-owner controls after manager ownership changes", async function () {
+    const { owner, outsider, manager, sale } = await deployFixture();
+    await manager.transferOwnership(outsider.address);
+    await expect(sale.connect(owner).pauseSale())
+      .to.be.revertedWithCustomError(sale, "AdminOwnerMismatch");
+    await sale.transferOwnership(outsider.address);
+    await sale.connect(outsider).pauseSale();
+    expect(await sale.paused()).to.equal(true);
+  });
+
+  it("splits every purchase 70/20/10, records the season pool and mints the selected parcel", async function () {
+    const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
+
+    await expect(sale.connect(buyer).buyLand(1)).to.be.revertedWithCustomError(sale, "SaleNotStarted");
+    await sale.connect(owner).startSale();
+
+    const prizeAmount = price * 7000n / 10000n;
+    const developmentAmount = price * 2000n / 10000n;
+    const creatorAmount = price - prizeAmount - developmentAmount;
+
+    expect(await sale.connect(buyer).buyLand.staticCall(1)).to.equal(1);
+    await expect(sale.connect(buyer).buyLand(1))
+      .to.emit(sale, "LandPurchased")
+      .withArgs(buyer.address, 1, 1, price, prizeAmount, developmentAmount, creatorAmount);
+
+    expect(await land.ownerOf(1)).to.equal(buyer.address);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prizeAmount);
+    expect(await vault.prizePool(1)).to.equal(prizeAmount);
+    expect(await wld.balanceOf(development.address)).to.equal(developmentAmount);
+    expect(await wld.balanceOf(creator.address)).to.equal(creatorAmount);
+    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
+  });
+
+  it("refuses purchases when there is no configured current or upcoming prize season", async function () {
+    const [owner, buyer, development, creator] = await ethers.getSigners();
+    const MockWLD = await ethers.getContractFactory("MockWLD");
+    const wld = await MockWLD.deploy();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await LandNFT.deploy(owner.address);
+    const Sale = await ethers.getContractFactory("SeasonalLandSale");
+    const sale = await Sale.deploy(
+      owner.address,
+      await wld.getAddress(),
+      await land.getAddress(),
+      await manager.getAddress(),
+      await vault.getAddress(),
+      development.address,
+      creator.address,
+      ethers.parseUnits("10", 18)
+    );
+    await vault.setSaleAuthorization(await sale.getAddress(), true);
+    await land.setSale(await sale.getAddress());
+    await sale.connect(owner).startSale();
+    await expect(sale.connect(buyer).buyLand(1))
+      .to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
+  });
+
+  it("allows purchases only from the 1–16,500 sale range", async function () {
+    const { owner, buyer, outsider, land, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+    await sale.connect(buyer).buyLand(16500);
+    expect(await land.ownerOf(16500)).to.equal(buyer.address);
+    expect(await land.totalMinted()).to.equal(1);
+    await expect(sale.connect(outsider).buyLand(16500)).to.be.revertedWithCustomError(sale, "ParcelAlreadySold");
+    await expect(sale.connect(outsider).buyLand(16501)).to.be.revertedWithCustomError(sale, "InvalidLandId");
+    await expect(sale.connect(outsider).buyLand(18000)).to.be.revertedWithCustomError(sale, "InvalidLandId");
+  });
+
+  it("restricts NFT sale minting to IDs 1–16,500 even if the sale is misconfigured", async function () {
+    const [owner, buyer, outsider] = await ethers.getSigners();
+    const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await LandNFT.deploy(owner.address);
+    await land.setSale(owner.address);
+
+    await expect(land.connect(outsider).mintTo(outsider.address, 1))
+      .to.be.revertedWithCustomError(land, "OnlySale");
+    await expect(land.mintTo(buyer.address, 16501))
+      .to.be.revertedWithCustomError(land, "InvalidLandId");
+    await expect(land.mintTo(buyer.address, 18000))
+      .to.be.revertedWithCustomError(land, "InvalidLandId");
+
+    await land.mintTo(buyer.address, 16500);
+    expect(await land.ownerOf(16500)).to.equal(buyer.address);
+  });
+
+  it("locks the sale destination and cannot reconfigure the NFT sale", async function () {
+    const { owner, outsider, land, sale } = await deployFixture();
+    await expect(land.connect(owner).setSale(outsider.address))
+      .to.be.revertedWithCustomError(land, "SaleAlreadyConfigured");
+    await sale.connect(owner).startSale();
+    await expect(sale.connect(owner).startSale())
+      .to.be.revertedWithCustomError(sale, "SaleAlreadyStarted");
+  });
+
+  it("pauses purchases without allowing funds to be withdrawn", async function () {
+    const { owner, buyer, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+    await sale.connect(owner).pauseSale();
+    await expect(sale.connect(buyer).buyLand(1)).to.be.revertedWithCustomError(sale, "EnforcedPause");
+    await sale.connect(owner).resumeSale();
+    await sale.connect(buyer).buyLand(1);
+  });
+
+  it("makes parcels soulbound: transfers and approvals are permanently disabled", async function () {
+    const { owner, buyer, outsider, land, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+    await sale.connect(buyer).buyLand(1);
+
+    await expect(land.connect(buyer).transferFrom(buyer.address, outsider.address, 1))
+      .to.be.revertedWithCustomError(land, "SoulboundNonTransferable");
+    await expect(land.connect(buyer)["safeTransferFrom(address,address,uint256)"](buyer.address, outsider.address, 1))
+      .to.be.revertedWithCustomError(land, "SoulboundNonTransferable");
+    await expect(land.connect(buyer).approve(outsider.address, 1))
+      .to.be.revertedWithCustomError(land, "SoulboundApprovalsDisabled");
+    await expect(land.connect(buyer).setApprovalForAll(outsider.address, true))
+      .to.be.revertedWithCustomError(land, "SoulboundApprovalsDisabled");
+
+    expect(await land.ownerOf(1)).to.equal(buyer.address);
+  });
+});

@@ -1,0 +1,128 @@
+name: Contracts CI
+
+on:
+  push:
+    branches: [main, "research/**"]
+    paths:
+      - "contracts/**"
+      - "web/**"
+      - "devnet/**"
+      - ".github/workflows/contracts-ci.yml"
+      - ".github/workflows/sepolia-integration.yml"
+      - ".github/workflows/season-finalizer.yml"
+  pull_request:
+    paths:
+      - "contracts/**"
+      - "web/**"
+      - "devnet/**"
+      - ".github/workflows/contracts-ci.yml"
+      - ".github/workflows/sepolia-integration.yml"
+      - ".github/workflows/season-finalizer.yml"
+
+jobs:
+  hardhat:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --include=optional --no-audit --no-fund
+      - name: Verify Hardhat native runtime
+        run: npm ls @nomicfoundation/edr-linux-x64-gnu
+      - name: Verify patched OpenZeppelin and compiler dependencies
+        run: npm ls @openzeppelin/contracts solc tmp --all
+      - name: Verify reviewed dependency overrides
+        run: |
+          npm ls glob diff minimatch serialize-javascript cookie solc tmp --all
+          npm audit --audit-level=high
+      - name: Compile contracts
+        run: npm run compile
+      - name: Run unit tests
+        run: npm test
+      - name: Validate web client JavaScript
+        run: npm run test:web
+      - name: Validate deployment scripts
+        run: node --check scripts/deploy.js && node --check scripts/deploy-devnet.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/verify-sepolia.js && node --check scripts/deploy-ethereum-sepolia.js && node --check scripts/verify-ethereum-sepolia.js && node --check scripts/ethereum-sepolia-config.test.js && node --check scripts/sepolia-integration-workflow.test.js
+      - name: Test Safe Transaction Builder batches
+        run: npm run test:safe-batch
+      - name: Validate Sepolia integration and finalizer wiring
+        run: npm run test:integration-workflow
+      - name: Simulate full Ethereum Sepolia deployment on a local fork
+        if: "!startsWith(github.ref, 'refs/heads/research/') && !startsWith(github.head_ref, 'research/')"
+        env:
+          HARDHAT_FORK_ETHEREUM_SEPOLIA: "true"
+          EXPECTED_SEPOLIA_CHAIN_ID: "11155111"
+          REQUIRE_ADMIN_OWNER_ADDRESS: "true"
+          REQUIRE_TREASURY_ADDRESSES: "true"
+          ADMIN_OWNER_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+          DEVELOPMENT_TREASURY_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+          CREATOR_TREASURY_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+          DEPLOYMENT_REPORT_PATH: "ethereum-sepolia-fork-simulation.json"
+        run: npm run simulate:ethereum-sepolia-fork
+      - name: Upload Ethereum Sepolia fork simulation report
+        if: "!startsWith(github.ref, 'refs/heads/research/') && !startsWith(github.head_ref, 'research/')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: ethereum-sepolia-fork-simulation
+          path: contracts/ethereum-sepolia-fork-simulation.json
+          if-no-files-found: error
+      - name: Simulate full World Chain Mainnet deployment on a local fork
+        env:
+          HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
+          WORLDCHAIN_MAINNET_FORK_URL: "https://worldchain-mainnet.g.alchemy.com/public"
+          REQUIRE_ADMIN_OWNER_ADDRESS: "true"
+          REQUIRE_TREASURY_ADDRESSES: "true"
+          ADMIN_OWNER_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+          DEVELOPMENT_TREASURY_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+          CREATOR_TREASURY_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+          WLD_TOKEN_ADDRESS: "0x2cFc85d8E48F8EAB294be644d9E25C3030863003"
+          DEPLOYMENT_REPORT_PATH: "worldchain-mainnet-fork-simulation.json"
+        run: npm run simulate:worldchain-mainnet-fork
+      - name: Upload World Chain Mainnet fork simulation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: worldchain-mainnet-fork-simulation
+          path: contracts/worldchain-mainnet-fork-simulation.json
+          if-no-files-found: error
+      - name: Install isolated Devnet dependencies
+        run: npm ci --prefix ../devnet --no-audit --no-fund
+      - name: Audit isolated Devnet dependencies
+        run: npm audit --prefix ../devnet --audit-level=high
+      - name: Upload generated dependency lockfiles
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lockfiles
+          path: |
+            contracts/package-lock.json
+            devnet/package-lock.json
+          if-no-files-found: error
+      - name: Validate modular Devnet host
+        run: node --check ../devnet/server.js && find ../devnet/src -type f -name "*.js" -print0 | xargs -0 -n1 node --check && node --test ../devnet/test/*.test.js
+  ranking-stress:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --include=optional --no-audit --no-fund
+      - name: Compile contracts
+        run: npm run compile
+      - name: Stress indexed ranking above the parcel cap
+        env:
+          RANKING_BENCHMARK_PARTICIPANTS: 18050
+          RANKING_BENCHMARK_BATCH_SIZE: 10
+        run: npm run benchmark:ranking

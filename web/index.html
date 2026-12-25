@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08121f">
+<title>WORLD COLONIES · Seasonal Frontier</title>
+<!-- Seasonal client: contract reads, wallet-signed actions and optional Uniswap market link. -->
+<style>
+:root{color-scheme:dark;--bg:#07111c;--panel:#0e1c2b;--panel2:#12263a;--line:#28445a;--muted:#91a8ba;--text:#edf6fb;--cyan:#55d8cf;--gold:#f3c66c;--red:#ff817c;--green:#83d9a4}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1c5260 0,transparent 34%),radial-gradient(ellipse at -10% 35%,#162e51 0,transparent 30%),linear-gradient(180deg,#071522,#050a12 80%);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,sans-serif;min-height:100vh}
+button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;background:linear-gradient(135deg,#69e5d3,#36b5c0);color:#04151a;font-weight:800;cursor:pointer}button.secondary{background:#1a3046;border:1px solid #35536b;color:#e6f5fa}button.danger{background:#4a2530;border:1px solid #7c3f4a;color:#ffe7e5}button:disabled{opacity:.4;cursor:not-allowed}
+.wrap{max-width:1180px;margin:auto;padding:20px 16px 56px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#e6fff4 0,#68d6c3 17%,#2e8799 40%,#174363 68%,#071522 75%);box-shadow:0 0 28px #50d8ca55}.eyebrow{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);font-weight:850}.brand h1{font-size:20px;letter-spacing:.07em;margin:0}.wallet{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.status{font-size:12px;color:var(--muted)}.hero{position:relative;overflow:hidden;margin:22px 0 15px;border:1px solid #2b5c6b;border-radius:22px;min-height:230px;background:linear-gradient(90deg,#081522 0%,#0a1c2bdf 50%,#0a1c2b55 100%),radial-gradient(circle at 80% 48%,#65d7c8 0,#247f94 15%,#143a5a 30%,#071522 48%)}.hero:after{content:"";position:absolute;right:9%;top:26px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle at 30% 28%,#d7fff1 0,#7ce2c9 12%,#3289a0 34%,#19496a 62%,#081522 76%);box-shadow:0 0 70px #56d7d055}.heroText{position:relative;z-index:1;padding:28px;max-width:620px}.hero h2{font-size:clamp(27px,4vw,42px);line-height:1.05;margin:9px 0}.hero p{color:#b9cedb;max-width:500px;margin:0 0 16px}.pill{display:inline-flex;border:1px solid #2e6970;border-radius:99px;padding:4px 10px;color:#8ff4df;font-size:11px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat,.panel{background:linear-gradient(145deg,#12263a,#0c1928);border:1px solid var(--line);border-radius:15px;padding:15px}.stat small{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:23px;margin-top:4px}.stat em{font-style:normal;color:var(--gold);font-size:11px}.tabs{display:flex;gap:7px;overflow:auto;margin:17px 0 12px;padding-bottom:3px}.tab{white-space:nowrap;background:#12263a;border:1px solid #28445a;color:#bcd1dd;padding:9px 14px;border-radius:10px}.tab.active{background:#16444a;border-color:#3d9e98;color:#cafff0}.page{display:none}.page.active{display:block}.layout{display:grid;grid-template-columns:1.15fr .85fr;gap:12px}.panel h3{margin:0 0 12px;font-size:17px}.panel p{color:#b4c8d6}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.muted{color:var(--muted)}.small{font-size:12px}.lands{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.land{border:1px solid #2a4a60;border-radius:12px;padding:12px;background:#091725;min-width:0}.planet{height:82px;border-radius:9px;margin-bottom:9px;background:radial-gradient(circle at 30% 26%,#e6ffdb 0,#8ac9a0 13%,#397d83 36%,#173f59 63%,#081522 74%);position:relative;overflow:hidden}.planet:after{content:"";position:absolute;inset:0;background:linear-gradient(145deg,transparent 35%,#05101b66)}.planet.ice{background:radial-gradient(circle at 30% 26%,#fff 0,#c5eaf4 18%,#629db6 42%,#244d6b 68%,#081522 76%)}.planet.desert{background:radial-gradient(circle at 30% 26%,#ffe7a9 0,#dba26b 20%,#93614b 45%,#322b3c 70%)}.land b{display:block}.land small{display:block;color:var(--muted)}.land .amount{color:var(--gold);font-weight:800;margin-top:7px}.land button{width:100%;margin-top:9px;padding:8px;font-size:12px}.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.metric{padding:11px;border-radius:10px;background:#091725;border:1px solid #233d53}.metric small{display:block;color:var(--muted)}.metric strong{font-size:18px}.action{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.field{width:100%;padding:12px;border-radius:10px;background:#081522;border:1px solid #35516b;color:white;outline:none}.field:focus{border-color:var(--cyan)}.log{white-space:pre-wrap;word-break:break-word;background:#081522;border:1px solid #233d53;border-radius:10px;padding:10px;color:#b9d8e3;font-size:12px;max-height:180px;overflow:auto}.notice{padding:11px 12px;border:1px solid #35586a;background:#0a1d2b;border-radius:11px;color:#bdd2df;font-size:12px}.notice.warn{border-color:#745d37;background:#251e12;color:#f4d89c}.notice.good{border-color:#2c705c;background:#0c251f;color:#a7ebc6}.table{width:100%;border-collapse:collapse;font-size:13px}.table td,.table th{padding:9px 7px;border-bottom:1px solid #233c51;text-align:left}.table th{color:var(--muted);font-weight:600}.table tr:last-child td{border-bottom:0}.rank{font-weight:900;color:var(--gold);width:35px}.empty{color:var(--muted);padding:18px;text-align:center;border:1px dashed #2c4659;border-radius:11px}.foot{margin-top:15px;color:#8299ab;font-size:11px;text-align:center}.hidden{display:none!important}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.lands{grid-template-columns:repeat(2,1fr)}.hero:after{right:-45px;opacity:.55}.heroText{padding:23px}}
+@media(max-width:440px){.wrap{padding:14px 11px 40px}.hero{min-height:255px}.heroText{padding:18px}.hero:after{width:135px;height:135px;top:112px;right:-20px}.stat{padding:12px}.stat strong{font-size:19px}.lands{grid-template-columns:repeat(2,minmax(0,1fr))}.land{padding:9px}.planet{height:65px}.brand h1{font-size:17px}}
+
+/* Interactive 18,000-land globe */
+.globeLayout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.75fr);gap:12px;align-items:stretch}
+.world-view{overflow:hidden}
+.world-view .wrap{max-width:none;width:100%;height:100dvh;min-height:100vh;margin:0;padding:0}
+.world-view .wrap>.top,.world-view .wrap>.hero,.world-view .wrap>.grid,.world-view .wrap>.tabs{display:none!important}
+.world-view #page-combat.page.active{display:block;position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;margin:0;padding:0;background:#cbd1d5}
+.world-view #page-combat>.panel{position:absolute;inset:0;margin:0!important;padding:0;border:0;border-radius:0;background:transparent;overflow:hidden}
+.world-view #page-combat>.panel>.row{position:absolute;z-index:5;left:16px;top:13px;right:16px;pointer-events:none}
+.world-view #page-combat>.panel>.row>*{pointer-events:auto}
+.world-view #page-combat>.panel>.row>div{display:none}
+.world-view #page-combat .globeLayout{display:block;position:absolute;inset:0;margin:0!important}
+.world-view #page-combat .globeLayout>div:first-child{position:absolute;inset:0}
+.world-view #page-combat .globeStage{position:absolute;inset:0;width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none}
+.world-view #page-combat #worldGlobe{width:100%;height:100%;min-height:0}
+.world-view #page-combat .globeHud{left:16px;top:16px;padding-left:116px}
+.world-view #page-combat .globeHint{left:18px;bottom:20px}
+.world-view #page-combat .globeControls{right:18px;bottom:18px}
+.world-view #page-combat .globeLayout>div:first-child>.row{position:absolute;left:18px;bottom:55px;z-index:4}
+.world-view #page-combat .targetPanel{position:absolute;z-index:6;right:16px;top:68px;bottom:16px;width:310px;max-height:calc(100dvh - 84px);overflow:auto;background:#091725ed;border:1px solid #3a6477;box-shadow:0 12px 40px #0009;backdrop-filter:blur(12px)}
+.world-view #page-combat>.layout{display:none}
+.worldExit{position:absolute;z-index:8;left:16px;top:15px;padding:8px 12px!important;background:#102a3b!important;border:1px solid #4a7789!important;color:#eafaff!important}.globeWallet{position:absolute;z-index:9;right:16px;top:15px;max-width:min(48vw,360px);padding:8px 12px;border:1px solid #4a7789;border-radius:999px;background:#071522ed;color:#dff8ff;font:11px/1.3 ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 5px 18px #0008;pointer-events:none}
+@media(max-width:700px){
+ .world-view #page-combat .targetPanel{top:auto;left:10px;right:10px;bottom:62px;width:auto;max-height:34dvh;padding:10px!important;gap:7px}
+ .world-view #page-combat .targetOrb{display:none}
+ .world-view #page-combat .targetStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .world-view #page-combat .targetStat{padding:6px}
+ .world-view #page-combat .targetStat strong{font-size:12px}
+ .world-view #page-combat .targetPanel .small.muted{display:none}
+ .world-view #page-combat .globeHint{bottom:18px;max-width:48%}
+ .world-view #page-combat .globeLayout>div:first-child>.row{display:none}
+ .world-view #page-combat .globeHud{left:10px;top:60px;padding-left:0}
+ .worldExit{left:10px;top:10px}.globeWallet{right:10px;top:10px;max-width:calc(100vw - 145px);font-size:10px}
+}
+.globeStage{position:relative;height:clamp(360px,52vw,560px);min-height:360px;border:1px solid #34414b;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#27333c 0,#1b252d 52%,#111820 84%);box-shadow:inset 0 0 35px #080d12}
+#worldGlobe{display:block;width:100%;height:100%;min-height:360px;touch-action:none;cursor:grab}
+#worldGlobe.dragging{cursor:grabbing}
+.globeHud{position:absolute;left:14px;top:13px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}
+.globeHud span{background:#071522d9;border:1px solid #2a586b;border-radius:99px;padding:5px 9px;font-size:11px;color:#bce6ee}
+.globeControls{position:absolute;right:13px;bottom:13px;display:flex;gap:7px}
+.globeControls button{width:39px;height:39px;padding:0;font-size:19px}
+.globeHint{position:absolute;left:14px;bottom:17px;color:#a9c4d2;font-size:11px;text-shadow:0 1px 4px #000;pointer-events:none}
+.targetPanel{display:flex;flex-direction:column;gap:11px}
+.targetOrb{height:115px;border-radius:13px;background:radial-gradient(circle at 35% 30%,#d8fff0 0,#7bd7c1 13%,#317d91 36%,#163d5c 65%,#071522 77%);position:relative;overflow:hidden}
+.targetOrb:after{content:"";position:absolute;inset:0;background:linear-gradient(125deg,transparent 38%,#03101c77)}
+.targetStats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.targetStat{padding:10px;border:1px solid #29465a;background:#091725;border-radius:10px;min-width:0}
+.targetStat small{display:block;color:var(--muted);font-size:11px}
+.targetStat strong{display:block;font-size:15px;overflow-wrap:anywhere}
+.globeLegend{display:flex;gap:12px;flex-wrap:wrap;color:#a9bfce;font-size:11px}
+.worldFeed{border:1px solid #2c4c60;background:#071522ef;border-radius:11px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:125px}
+.worldFeedList{display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:190px}
+.feedItem,.feedEmpty{font-size:10px;line-height:1.45;padding:7px 8px;border-radius:8px;background:#0d2030;border:1px solid #254257;overflow-wrap:anywhere;color:#c4d9e5}
+.feedItem.success{border-color:#286b58;color:#b7f1d2}.feedItem.fail{border-color:#67434a;color:#f2c0c0}
+.feedWallet{color:#8fe8dc;font-family:ui-monospace,monospace;font-size:10px;overflow-wrap:anywhere}
+.feedTime{display:block;color:#7893a7;font-size:9px;margin-top:3px}
+
+.globeLegend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+@media(max-width:850px){.globeLayout{grid-template-columns:1fr}.globeStage{height:clamp(350px,88vw,520px)}}
+@media(max-width:440px){.globeStage{height:360px;min-height:360px}.globeHint{max-width:65%;line-height:1.3}}
+
+/* Dedicated attack/defense page */
+.reservePanel{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid #356176;border-radius:12px;background:linear-gradient(145deg,#10283a,#091725)}
+.reserveStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.reserveAction{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding:12px;border-radius:10px;background:#0a1b2a;border:1px solid #2b4b61}
+.reserveAction>b{font-size:14px}.reserveAction>small{font-size:12px;line-height:1.5;color:#a9c2d1}
+.reserveAction .field{padding:10px}.reserveAction button{width:100%}
+.reservePageLayout{margin-top:14px}
+@media(max-width:700px){.reservePageLayout{grid-template-columns:1fr}.reserveStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Administrative health dashboard */
+.healthGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+.healthItem{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid #29465a;border-radius:11px;background:#091725;min-width:0}
+.healthHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.healthState{font-size:10px;font-weight:900;letter-spacing:.04em;border-radius:99px;padding:4px 8px;border:1px solid #496174;color:#b9cbd6;background:#172b3b;white-space:nowrap}
+.healthState.ok{border-color:#286b58;color:#a7ebc6;background:#0c251f}
+.healthState.fail{border-color:#8b414a;color:#ffc0c0;background:#35171e}
+.healthState.warn{border-color:#806637;color:#f4d89c;background:#2a2111}
+.healthDetail{font-size:11px;color:#a9bfce;overflow-wrap:anywhere;min-height:30px}
+.healthMeta{font-size:10px;color:#718b9f}
+.healthActions{display:flex;gap:6px;flex-wrap:wrap}
+.healthActions button{padding:6px 9px;font-size:11px}
+
+.adminWinnersTable{width:100%;min-width:520px;border-collapse:collapse;font-size:10px;margin-top:8px}
+.adminWinnersTable th,.adminWinnersTable td{padding:7px 5px;border-bottom:1px solid #29465a;text-align:left;white-space:nowrap}
+.adminWinnersTable th{color:#9bb5c8;font-weight:800}
+.adminWinnersTable td:nth-child(2){font-family:monospace}
+
+@media(max-width:520px){.healthGrid{grid-template-columns:1fr}}
+
+/* Persistent bottom HUD navigation */
+body{padding-bottom:104px}
+.hud{position:fixed;z-index:1200;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(900px,calc(100vw - 28px));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding:8px;background:#071522f2;border:1px solid #31556b;border-radius:18px;box-shadow:0 10px 35px #000b;backdrop-filter:blur(16px)}
+.hud .tab{display:flex;min-width:0;min-height:54px;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 3px;border:1px solid transparent;border-radius:11px;background:transparent;color:#a9bfce;font-size:10px;line-height:1.15;font-weight:750;white-space:normal}
+.hud .tab .hudIcon{font-size:18px;line-height:1.2}
+.hud .tab.active{background:#16444a;border-color:#3d9e98;color:#cafff0}
+.hud .tab.hidden{display:none!important}
+.hud #adminTab:not(.hidden){position:absolute;right:0;bottom:calc(100% + 8px);width:auto;min-height:36px;padding:7px 12px;background:#1a3046;border:1px solid #35536b;color:#e6f5fa}
+
+@media(max-width:440px){
+ body{padding-bottom:94px}
+ .hud{width:calc(100vw - 14px);bottom:max(6px,env(safe-area-inset-bottom));gap:1px;padding:5px;border-radius:15px}
+ .hud .tab{min-height:50px;font-size:8px;padding:4px 0}
+ .hud .tab .hudIcon{font-size:17px}
+}
+.world-view .wrap>.hud{display:grid!important}
+.world-view #page-combat .targetPanel{bottom:96px}
+.world-view #page-combat .globeHint{bottom:92px}
+.world-view #page-combat .globeControls{bottom:88px}
+@media(max-width:700px){
+ .world-view #page-combat .targetPanel{bottom:145px;max-height:30dvh}
+ .world-view #page-combat .globeHint{bottom:92px}
+ .world-view #page-combat .globeControls{bottom:88px}
+}
+
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="top">
+  <div class="brand"><div class="logo"></div><div><div class="eyebrow">World Chain · Seasonal strategy</div><h1>WORLD COLONIES</h1></div></div>
+  <div class="wallet"><span id="walletState" class="status">Billetera desconectada</span><select id="seasonSelect" class="field hidden" style="width:auto;max-width:180px;padding:9px" onchange="selectSeason()"></select><button id="connectBtn" onclick="connectWallet()">Conectar billetera</button><button class="secondary hidden" id="faucetBtn" onclick="requestDevnetFaucet()">Saldo de prueba</button></div>
+</header>
+<section class="hero">
+  <div class="heroText"><div class="eyebrow" id="seasonLabel">Frontera estacional</div><h2>Conquistá territorio.<br>Defendé tu colonia.</h2><p>Comprá parcelas con WLD, generá tokens de temporada, atacá territorios rivales y competí por el pozo de premios.</p><span class="pill" id="networkPill">Vista previa visual · contratos aún no activos</span></div>
+</section>
+<section class="grid">
+  <div class="stat"><small>Temporada · inicio / cierre</small><strong id="seasonClock">—</strong><em id="seasonStatus">Conectá tu wallet</em></div>
+  <div class="stat"><small>WLD disponible</small><strong id="wldBalance">—</strong><em>Compra de parcelas</em></div>
+  <div class="stat"><small>Token de temporada</small><strong id="tokenBalance">—</strong><em id="tokenSymbol">—</em></div>
+  <div class="stat"><small>Saldo elegible · ranking</small><strong id="eligibleBalance">—</strong><em>Elegibilidad de ranking separada</em></div>
+</section>
+<nav class="hud" aria-label="Navegación principal">
+  <button class="tab active" data-tab="colony" aria-label="Mi colonia"><span class="hudIcon" aria-hidden="true">🏡</span><span>Mi colonia</span></button>
+  <button class="tab" data-tab="combat" aria-label="Mundo"><span class="hudIcon" aria-hidden="true">🌍</span><span>Mundo</span></button>
+  <button class="tab" data-tab="lands" aria-label="Mis parcelas"><span class="hudIcon" aria-hidden="true">🪐</span><span>Mis parcelas</span></button>
+  <button class="tab" data-tab="avatars" aria-label="Mis avatares"><span class="hudIcon" aria-hidden="true">🛡️</span><span>Mis avatares</span></button>
+  <button class="tab" data-tab="market" aria-label="Mercado"><span class="hudIcon" aria-hidden="true">🔄</span><span>Mercado</span></button>
+  <button class="tab" data-tab="ranking" aria-label="Ranking"><span class="hudIcon" aria-hidden="true">🏆</span><span>Ranking</span></button>
+  <button class="tab" data-tab="rules" aria-label="Reglas"><span class="hudIcon" aria-hidden="true">📜</span><span>Reglas</span></button>
+  <button class="tab hidden" id="adminTab" data-tab="admin">Administración</button>
+</nav>
+
+<section id="page-colony" class="page active">
+  <section class="panel" style="margin-bottom:12px">
+    <div class="row"><h3>🪪 Registro de jugador</h3><span class="pill">On-chain</span></div>
+    <p class="small muted">Registrá esta billetera una sola vez. El registro es permanente y permite recibir concesiones administrativas de parcelas y avatares.</p>
+    <div class="healthActions"><button id="registerPlayerBtn" onclick="registerPlayer()" disabled>Registrar esta billetera</button><span id="playerRegistrationStatus" class="small muted" role="status" aria-live="polite">Conectá tu billetera para consultar el registro.</span></div>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <div class="row"><h3>📡 Actividad on-chain</h3><span class="small muted" id="blockStatus">Sin conexión</span></div>
+    <div id="activity" class="log">Esperando conexión con WORLD COLONIES Devnet…</div>
+  </section>
+</section>
+
+<section id="page-lands" class="page">
+  <div class="layout">
+    <section class="panel" id="section-parcels">
+      <div class="row"><h3>🪐 Mis parcelas</h3><span class="pill" id="ownedCount">0 parcelas</span></div>
+      <div id="landList" class="lands"><div class="empty">Conectá tu billetera para consultar tus parcelas.</div></div>
+      <div class="action"><button id="claimAllBtn" disabled onclick="claimAllProduction()">Reclamar producción disponible</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button><span id="refreshStatus" class="small muted" role="status" aria-live="polite">Esperando billetera</span></div>
+      <p class="small muted">Durante la temporada se reclaman horas completas; al cierre se liquida proporcionalmente la fracción final.</p>
+    </section>
+    <section class="panel">
+      <h3>🛰️ Adquirir territorio</h3>
+      <div class="metrics">
+        <div class="metric"><small>Precio por parcela</small><strong id="landPrice">—</strong></div>
+        <div class="metric"><small>Inventario vendido</small><strong id="landSupply">—</strong></div>
+        <div class="metric"><small>Producción / hora</small><strong id="productionRate">—</strong></div>
+        <div class="metric"><small>Pozo de premios</small><strong id="prizePool">—</strong></div>
+      </div>
+      <div class="action"><button id="buyBtn" disabled onclick="switchTab(&quot;combat&quot;)">Elegir parcela en el mapa</button></div>
+      <div id="saleNotice" class="notice warn" style="margin-top:12px">La venta requiere contratos desplegados y activados.</div>
+      <div id="approvalPanel" class="notice" style="margin-top:10px;display:none">
+        <b>Autorización de compra</b>
+        <div id="approvalStatus" style="margin-top:4px">Consultando autorización…</div>
+        <div class="small" style="margin-top:5px">Aprobar no compra una parcela ni transfiere WLD. La autorización queda vigente hasta usarla o revocarla; está limitada al precio de una parcela.</div>
+        <button id="revokeApprovalBtn" class="danger" style="margin-top:9px" onclick="revokeLandApproval()">Revocar autorización</button>
+      </div>
+      <p class="small muted">Cada NFT es soulbound: queda vinculado permanentemente a la wallet compradora y no puede transferirse ni venderse.</p>
+    </section>
+  </div>
+
+</section>
+
+<section id="page-avatars" class="page">
+  <section class="panel" id="section-avatars" style="margin-top:12px">
+    <div class="row"><h3>🛡️ Avatares de combate</h3><span class="pill" id="avatarOwnedCount">0 avatares</span></div>
+    <p class="small muted">Cada avatar es soulbound, queda vinculado a tu billetera y habilita participar en combate. Podés comprar más de uno; no existe un límite por billetera.</p>
+    <div class="metrics">
+      <div class="metric"><small>Precio por avatar</small><strong id="avatarPrice">—</strong></div>
+      <div class="metric"><small>Total de avatares emitidos</small><strong id="avatarTotalMinted">—</strong></div>
+      <div class="metric"><small>Cantidad a comprar</small><input id="avatarQuantity" class="field" style="margin-top:5px;padding:8px" type="number" min="1" step="1" value="1" inputmode="numeric" oninput="refreshAvatarSale()"></div>
+      <div class="metric"><small>Total de la compra</small><strong id="avatarPurchaseTotal">—</strong></div>
+    </div>
+    <div class="action"><button id="buyAvatarsBtn" disabled onclick="buyAvatars()">Comprar avatares</button></div>
+    <div id="avatarSaleNotice" class="notice warn" style="margin-top:12px">Conectá tu billetera para consultar la venta de avatares.</div>
+    <div id="avatarApprovalPanel" class="notice" style="margin-top:10px;display:none">
+      <b>Autorización de compra de avatares</b>
+      <div id="avatarApprovalStatus" style="margin-top:4px">Consultando autorización…</div>
+      <div class="small" style="margin-top:5px">La autorización solo habilita al contrato de venta de avatares a cobrar el importe indicado. No compra avatares por sí sola.</div>
+      <button id="revokeAvatarApprovalBtn" class="danger" style="margin-top:9px" onclick="revokeAvatarApproval()">Revocar autorización</button>
+    </div>
+  </section>
+
+</section>
+
+
+<section id="page-combat" class="page">
+  <section class="panel">
+    <button class="worldExit" onclick="switchTab('colony')">← Salir del mundo</button><div class="globeWallet" id="globeWallet">BILLETERA DESCONECTADA</div>
+    <div class="row"><div><div class="eyebrow">Mapa estratégico global</div><h3 style="margin:3px 0 5px">🌐 El mundo de las 18.000 parcelas</h3><p class="small muted" style="margin:0">Explorá el planeta, acercá la vista y elegí el territorio que querés conquistar.</p></div><span class="pill" id="globeCount">18.000 territorios</span></div>
+    <div class="globeLayout" style="margin-top:13px">
+      <div>
+        <div class="globeStage">
+          <canvas id="worldGlobe" aria-label="Globo interactivo con las 18.000 parcelas seleccionables"></canvas>
+          <div class="globeHud"><span id="globeZoomLabel">Zoom 1.0×</span><span id="globeSelectionLabel">Ninguna parcela seleccionada</span></div>
+          <div class="globeHint">Arrastrá para girar · Tocá una parcela para inspeccionarla</div>
+          <div class="globeControls"><button class="secondary" id="globeZoomOut" aria-label="Alejar">−</button><button class="secondary" id="globeZoomIn" aria-label="Acercar">+</button><button class="secondary" id="globeReset" aria-label="Restablecer vista">↺</button></div>
+        </div>
+        <div class="row" style="margin-top:10px"><div class="globeLegend"><span><i style="background:#58d8c8"></i>Disponible</span><span><i style="background:#f0bd61"></i>Ocupada</span><span><i style="background:#ff817c"></i>Tu colonia</span><span><i style="background:#ffffff"></i>Seleccionada</span></div><span class="small muted" id="globeLegendNote">Cada parcela = 1 territorio · muestra visual sin wallet</span></div>
+      </div>
+      <aside class="panel targetPanel" style="padding:13px">
+        <div class="row" id="targetHeader"><h3 style="margin:0">Territorio seleccionado</h3><span class="pill" id="targetStatus">Sin selección</span></div>
+        <div id="targetParcelInfo"><div class="eyebrow">Parcela</div><div style="font-size:30px;font-weight:900" id="targetTitle">Elegí una parcela</div></div>
+        <div class="targetStats" id="targetStats">
+          <div class="targetStat"><small>Defensa disponible</small><strong id="targetDefense">—</strong></div>
+          <div class="targetStat"><small>Producción disponible</small><strong id="targetAccumulated">—</strong></div>
+          <div class="targetStat"><small>Estado</small><strong id="targetLandState">—</strong></div>
+        </div>
+        <div class="notice" id="targetNotice">Seleccioná una parcela para ver sus datos.</div>
+         <div id="targetUpgradePanel" class="notice" style="display:none;margin-top:9px">
+           <b>Mejorar parcela</b>
+           <div class="small" id="targetUpgradeCost" style="margin:5px 0">Costo: —</div>
+           <label class="small" for="landSpecialization">Especialización (se elige al pasar de nivel 1 a 2)</label>
+           <select id="landSpecialization" class="field" style="width:100%;margin-top:5px;padding:8px"><option value="0">Ninguna</option><option value="1">Minera</option><option value="2">Defensiva</option></select>
+           <button id="upgradeLandBtn" style="margin-top:8px;width:100%" disabled onclick="upgradeSelectedLand()">Mejorar parcela</button>
+         </div>
+
+        <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar parcela seleccionada</button>
+        <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar esta parcela</button>
+      </aside>
+    </div>
+    <section class="worldFeed"><div class="row"><b>⚔️ Ataques LIVE</b><span class="small muted" id="attackFeedStatus">Vista previa</span></div><div id="attackFeedList" class="worldFeedList"><div class="feedEmpty">Esperando ataques confirmados on-chain.</div></div></section>
+  </section>
+</section>
+
+<section id="page-reserves" class="page">
+  <div class="panel">
+    <div class="eyebrow">Gestión de fuerzas</div>
+    <h3>⚔️ Ataque y defensa</h3>
+    <p class="small muted">Administrá tus reservas globales desde esta página. Estos controles no dependen de la parcela que selecciones en el mapa.</p>
+    <div class="layout reservePageLayout">
+      <section class="panel">
+        <h3>⚔️ Ataque</h3>
+        <p class="small muted">Asigná CLY a tu fuerza ofensiva. Los tokens quedan bloqueados durante 6 horas y se distribuyen equitativamente entre todos tus avatares.</p>
+        <div class="reserveStats">
+          <div class="metric"><small>CLY libres</small><strong id="attackPower">—</strong></div>
+          <div class="metric"><small>Bloqueados para ataque</small><strong id="attackReserved">—</strong></div>
+          <div class="metric"><small>Ataques usados</small><strong id="attacksUsed">—</strong></div>
+          <div class="metric"><small>Ataques restantes</small><strong id="attacksLeft">—</strong></div>
+        </div>
+        <div class="reserveAction">
+          <b>Reservar para ataque</b>
+          <small>Elegí cuántos CLY bloquear. Se reparten entre tus avatares y quedan inmovilizados 6 horas.</small>
+          <input id="attackReserveAmount" class="field" type="number" min="0" step="any" placeholder="Cantidad de CLY">
+          <button id="assignAttackBtn" disabled onclick="assignAttackReserve()">Bloquear CLY para ataque · 6 h</button>
+        </div>
+      </section>
+      <section class="panel">
+        <h3>🛡️ Defensa</h3>
+        <p class="small muted">Asigná una reserva general de defensa. Los tokens se distribuyen equitativamente entre todas tus parcelas.</p>
+        <div class="reserveStats">
+          <div class="metric"><small>Bloqueados para defensa</small><strong id="defenseReserved">—</strong></div>
+          <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
+        </div>
+        <div class="reserveAction">
+          <b>Reservar para defensa</b>
+          <small>Elegí la reserva total. Se reparte entre tus parcelas. Poné 0 para liberar toda la reserva.</small>
+          <input id="defenseReserveAmount" class="field" type="number" min="0" step="any" placeholder="Reserva total de CLY">
+          <button id="setDefenseBtn" disabled onclick="setDefenseReserve()">Guardar reserva de defensa</button>
+        </div>
+      </section>
+    </div>
+    <div class="notice" style="margin-top:12px">Los tokens reservados no se pueden transferir ni gastar. Un mismo CLY no puede contar para ataque y defensa al mismo tiempo. La reserva de defensa se libera al terminar la temporada.</div>
+    <div id="combatNotice" class="notice warn" style="margin-top:10px">Combate disponible cuando el módulo de esta temporada esté conectado.</div>
+  </div>
+</section>
+
+<section id="page-ranking" class="page">
+  <div class="layout">
+    <section class="panel">
+      <div class="row"><h3>🏆 Clasificación de temporada</h3><span class="pill" id="rankingLiveStatus">LIVE · esperando datos</span></div>
+      <div class="metrics">
+        <div class="metric"><small>Tu puntuación actual</small><strong id="myScore">—</strong></div>
+        <div class="metric"><small>Estado del ranking</small><strong id="rankingState">—</strong></div>
+      </div>
+      <div id="rankingList" style="margin-top:12px"><div class="empty">La clasificación final se publica al cerrar la temporada.</div></div><div class="action"><button id="finalizeBtn" disabled onclick="finalizeSeason()">Finalizar ranking y premios</button></div>
+    </section>
+    <section class="panel">
+      <h3>💰 Tus premios</h3>
+      <div class="metric"><small>Premio disponible</small><strong id="myPrize">—</strong></div>
+      <div class="action"><button id="claimPrizeBtn" disabled onclick="claimPrize()">Reclamar premio WLD</button></div>
+      <div class="notice" id="prizeNotice" style="margin-top:12px">Los premios solo se pueden reclamar después de finalizar el ranking.</div>
+    </section>
+  </div>
+</section>
+
+<section id="page-admin" class="page">
+  <section class="panel">
+    <div class="row"><div><div class="eyebrow">Control operativo</div><h3 style="margin:3px 0">🛠️ Estado de los módulos</h3></div><span class="pill" id="adminHealthSummary">SIN COMPROBAR</span></div>
+    <p class="small muted" id="adminAccessStatus">Verificando autorización administrativa…</p><p class="small muted">Diagnóstico de solo lectura. Cada estado se obtiene consultando la red y los contratos configurados; cargar una pantalla no equivale a una comprobación satisfactoria.</p>
+    <div class="healthActions"><button id="runAllHealthBtn" onclick="runAllHealthChecks()">Ejecutar revisión general</button></div>
+    <div id="adminHealthGrid" class="healthGrid" aria-live="polite"></div>
+    <div class="healthMeta" id="adminHealthCheckedAt" style="margin-top:10px">Todavía no se ejecutaron comprobaciones.</div>
+  </section>
+<section class="panel" style="margin-top:12px">
+    <h3>🏅 Salvaguarda de entrega manual de premios</h3>
+    <p class="small muted">Solo permite pagar a una billetera que ya figure como ganadora y tenga un importe asignado por el cierre on-chain. No modifica posiciones ni importes.</p>
+    <label class="small" for="manualPrizeWallet">Billetera del ganador</label>
+    <input id="manualPrizeWallet" class="field" style="margin-top:5px" type="text" placeholder="0x…">
+    <div class="healthActions" style="margin-top:9px">
+      <button class="secondary" id="inspectManualPrizeBtn" onclick="inspectManualPrize()">Verificar premio asignado</button>
+      <button id="manualPrizePayBtn" disabled onclick="manualPayPrize()">Entregar premio manualmente</button>
+    </div>
+    <div class="notice" id="manualPrizeStatus" style="margin-top:9px" role="status" aria-live="polite">Primero verificá el premio del ganador. La ejecución requiere conectar la propia Safe 2-de-3.</div>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <h3>🎛️ Concesión administrativa de parcelas</h3>
+    <p class="small muted">Solo se puede conceder a una billetera registrada. La parcela se emite y su nivel/especialización se asignan en una sola operación contractual.</p>
+    <label class="small" for="grantLandWallet">Billetera del jugador registrado</label>
+    <input id="grantLandWallet" class="field" placeholder="0x…">
+    <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px">
+      <div><label class="small" for="grantLandId">Número de parcela</label><input id="grantLandId" class="field" type="number" min="1" max="18000" placeholder="1"></div>
+      <div><label class="small" for="grantLandType">Tipo</label><select id="grantLandType" class="field"><option value="0">Común</option><option value="1">Minera</option><option value="2">Defensiva</option></select></div>
+      <div><label class="small" for="grantLandLevel">Nivel</label><select id="grantLandLevel" class="field"><option value="1">Nivel 1</option><option value="2">Nivel 2</option><option value="3">Nivel 3</option><option value="4">Nivel 4</option><option value="5">Nivel 5</option></select></div>
+    </div>
+    <div class="healthActions" style="margin-top:9px"><button class="secondary" onclick="previewLandGrant()">Verificar concesión</button><button id="grantLandBtn" disabled onclick="executeLandGrant()">Conceder parcela</button></div>
+    <div id="adminGrantStatus" class="notice" style="margin-top:9px" role="status" aria-live="polite">Esperando verificación.</div>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <h3>🛡️ Concesión administrativa de avatares</h3>
+    <p class="small muted">Solo se emiten para billeteras registradas. Máximo 100 avatares por operación; los NFT son intransferibles.</p>
+    <label class="small" for="grantAvatarWallet">Billetera del jugador registrado</label>
+    <input id="grantAvatarWallet" class="field" placeholder="0x…">
+    <label class="small" for="grantAvatarQuantity">Cantidad de avatares (1–100)</label>
+    <input id="grantAvatarQuantity" class="field" type="number" min="1" max="100" value="1">
+    <div class="healthActions" style="margin-top:9px"><button class="secondary" onclick="previewAvatarGrant()">Verificar concesión</button><button id="grantAvatarsBtn" disabled onclick="executeAvatarGrant()">Conceder avatares</button></div>
+    <div id="adminAvatarStatus" class="notice" style="margin-top:9px" role="status" aria-live="polite">Esperando verificación.</div>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <h3>🧭 Vincular progresión de una temporada</h3>
+    <p class="small muted">Necesario al crear temporadas futuras. El contrato verifica que la progresión corresponda a la temporada elegida y pertenezca a la Safe.</p>
+    <input id="adminProgressionAddress" class="field" placeholder="Dirección del LandProgression de esta temporada">
+    <button class="secondary" style="margin-top:8px" onclick="configureSeasonProgression()">Vincular progresión</button>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <h3>Correcciones de cierre</h3>
+    <div class="notice warn">La entrega manual de premios ya asignados está disponible arriba. No se permite cambiar ganadores, puntuaciones ni importes por decisión discrecional: cualquier disputa de ranking necesita evidencia y un procedimiento contractual revisado.</div>
+  </section>
+</section>
+
+<section id="page-market" class="page">
+  <div class="layout">
+    <section class="panel">
+      <div class="eyebrow">Mercado de temporada</div>
+      <h3>🔄 Comprar y vender token</h3>
+      <p class="small muted" id="marketSeasonLabel">Temporada seleccionada · Token de temporada</p>
+      <div class="metrics">
+        <div class="metric"><small>Activo del juego</small><strong id="marketTokenSymbol">—</strong></div>
+        <div class="metric"><small>Par de intercambio</small><strong>WLD</strong></div>
+      </div>
+      <div class="action">
+        <button id="buySeasonTokenBtn" disabled onclick="openSeasonTokenMarket('buy')">Comprar token</button>
+        <button id="sellSeasonTokenBtn" class="secondary" disabled onclick="openSeasonTokenMarket('sell')">Vender token</button>
+      </div>
+      <div id="marketNotice" class="notice warn" style="margin-top:12px" role="status" aria-live="polite">Consultando mercado de la temporada…</div>
+    </section>
+    <section class="panel">
+      <h3>ℹ️ Cómo funciona</h3>
+      <ul class="small">
+        <li>El token de cada temporada se intercambia contra WLD real en su pool de Uniswap.</li>
+        <li>Comprar o vender se ejecuta en Uniswap y requiere confirmar la operación desde tu billetera.</li>
+        <li>WORLD COLONIES no añade una comisión propia al intercambio; se aplican las comisiones y condiciones del pool.</li>
+        <li>Los tokens comprados pueden utilizarse en el juego, pero no generan elegibilidad para el ranking.</li>
+      </ul>
+      <div class="notice" style="margin-top:12px">El precio depende de la liquidez disponible y del deslizamiento de la operación. Revisá los importes en Uniswap antes de confirmar.</div>
+    </section>
+  </div>
+</section>
+
+<section id="page-rules" class="page">
+  <div class="layout">
+    <section class="panel">
+      <h3>📜 Reglas esenciales</h3>
+      <table class="table">
+        <tr><td>Temporada</td><td>15 días exactos · 360 horas</td></tr>
+        <tr><td>Parcelas</td><td>18.000 máximo · NFT soulbound</td></tr>
+        <tr><td>Compra de tierras</td><td>WLD real</td></tr>
+        <tr><td>Producción</td><td>Token propio de cada temporada</td></tr>
+        <tr><td>Combate</td><td>5 intentos por wallet cada 6 horas</td></tr>
+        <tr><td>Pozo de premios</td><td>70% de las ventas de parcelas</td></tr>
+        <tr><td>Desarrollo y operación</td><td>20% de las ventas</td></tr>
+        <tr><td>Participación del creador</td><td>10% de las ventas</td></tr>
+      </table>
+    </section>
+    <section class="panel">
+      <h3>🔐 Tokens y elegibilidad</h3>
+      <div class="notice good"><b>Los tokens son transferibles; la elegibilidad competitiva no.</b></div>
+      <ul class="small">
+        <li>La producción reclamada acredita elegibilidad.</li>
+        <li>Los tokens comprados en Uniswap pueden utilizarse para cargar avatares y combatir, pero no generan elegibilidad de ranking.</li>
+        <li>Recibir tokens por transferencia no suma elegibilidad.</li>
+        <li>La elegibilidad no se transmite con transferencias ordinarias; se mantiene separada del saldo utilizable en combate.</li>
+        <li>Solo un robo válido del juego puede trasladar elegibilidad al atacante.</li>
+        <li>Las parcelas no se pueden transferir ni agrupar en otra wallet.</li>
+      </ul>
+      <p class="small muted">La tabla de premios por posición, desempates y reglas de fondos no reclamados deben quedar aprobados y fijados antes del lanzamiento.</p>
+    </section>
+  </div>
+</section>
+
+<p class="foot">WORLD COLONIES · Interfaz Web3 · La blockchain es la fuente de verdad. No se solicitan claves privadas ni frases semilla.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+<script src="./config.js"></script>
+<script src="./modules/refresh-coordinator.js"></script>
+<script src="./modules/core.js"></script>
+<script src="./modules/seasons.js"></script>
+<script src="./modules/tokens.js"></script>
+<script src="./modules/wallet.js"></script>
+<script src="./modules/parcels.js"></script>
+<script src="./modules/production.js"></script>
+<script src="./modules/avatars.js"></script>
+<script src="./modules/combat.js"></script>
+<script src="./modules/ranking.js"></script>
+<script src="./modules/rewards.js"></script>
+<script src="./modules/live-data.js"></script>
+<script src="./modules/globe.js"></script>
+<script src="./modules/admin-health.js"></script>
+<script src="./modules/admin.js"></script>
+</body>
+</html>

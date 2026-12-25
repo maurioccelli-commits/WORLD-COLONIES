@@ -1,0 +1,377 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("ProductionEngine", function () {
+  async function fixture(durationDays, eventWindow) {
+    const [owner, playerA, playerB, outsider] = await ethers.getSigners();
+    const NFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await NFT.deploy(owner.address);
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const start = now + 100;
+    if (durationDays === undefined) await manager.createSeason("Season 1", "S1", start);
+    else await manager["createSeason(string,string,uint64,uint64)"]("Season 1", "S1", start, durationDays);
+    const season = await manager.seasons(1);
+    const token = await ethers.getContractAt("SeasonToken", season.token);
+
+    const Minter = await ethers.getContractFactory("MockLandMinter");
+    const minter = await Minter.deploy(await land.getAddress());
+    await land.setSale(await minter.getAddress());
+    await minter.mint(playerA.address, 1);
+    await minter.mint(playerA.address, 2);
+    await minter.mint(playerB.address, 3);
+
+    let eventEngine;
+    if (eventWindow) {
+      const window = typeof eventWindow === "function" ? eventWindow(start) : eventWindow;
+      const EventEngine = await ethers.getContractFactory("SeasonEventEngine");
+      eventEngine = await EventEngine.deploy(owner.address, await manager.getAddress());
+      await manager.setSeasonEventEngine(1, await eventEngine.getAddress());
+      await eventEngine.scheduleProductionMultiplier(
+        1, window.start, window.end, window.multiplierBps || 20_000
+      );
+    }
+
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 3);
+    await manager.setSeasonRankingEngine(1, await ranking.getAddress());
+
+    const Engine = await ethers.getContractFactory("ProductionEngine");
+    const engine = await Engine.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
+    await manager.setSeasonModule(1, await engine.getAddress(), true, false);
+
+    return { owner, playerA, playerB, outsider, land, minter, manager, token, ranking, engine, eventEngine, start };
+  }
+
+  async function moveTo(timestamp) {
+    await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
+    await ethers.provider.send("evm_mine", []);
+  }
+
+  async function closeSeason(engine) {
+    while (!(await engine.productionFinalized())) {
+      await engine.finalizeSeason(100);
+    }
+  }
+
+  it("rejects non-contract dependencies and production rates that could overflow accrual", async function () {
+    const [owner, outsider] = await ethers.getSigners();
+    const NFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await NFT.deploy(owner.address);
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager.createSeason("Rate Guard", "RG", now + 100);
+    const Engine = await ethers.getContractFactory("ProductionEngine");
+    await expect(Engine.deploy(outsider.address, await manager.getAddress(), 1, 10))
+      .to.be.revertedWithCustomError(Engine, "InvalidSeason");
+    await expect(Engine.deploy(await land.getAddress(), await manager.getAddress(), 1, ethers.MaxUint256))
+      .to.be.revertedWithCustomError(Engine, "InvalidRate");
+  });
+
+  it("rejects event-engine weighted seconds above the supported 10x ceiling", async function () {
+    const { owner, playerA, manager, engine, start } = await fixture();
+    const Overweight = await ethers.getContractFactory("MockOverweightEventEngine");
+    const overweight = await Overweight.deploy(await manager.getAddress());
+    await manager.setSeasonEventEngine(1, await overweight.getAddress());
+    await moveTo(start + 3600);
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "InvalidRate");
+  });
+
+  it("finalizes a full 100-land batch with 32 maximum-size X2 windows and a large tie group", async function () {
+    const window = start => ({ start: start + 3600, end: start + 7200, multiplierBps: 100_000 });
+    const { playerA, minter, engine, ranking, token, eventEngine, start } = await fixture(undefined, window);
+    for (let i = 1; i < 32; i++) {
+      const eventStart = start + 3600 + i * 7200;
+      await eventEngine.scheduleProductionMultiplier(1, eventStart, eventStart + 3600, 100_000);
+    }
+    const recipients = Array.from({ length: 97 }, () => ethers.Wallet.createRandom().address);
+    const landIds = Array.from({ length: 97 }, (_, i) => i + 4);
+    await minter.mintMany(recipients, landIds);
+    await moveTo(start + 15 * 24 * 3600 + 1);
+
+    let batches = 0;
+    let maximumGasUsed = 0n;
+    while (!(await engine.productionFinalized())) {
+      const tx = await engine.finalizeSeason(25);
+      const receipt = await tx.wait();
+      batches += 1;
+      if (receipt.gasUsed > maximumGasUsed) maximumGasUsed = receipt.gasUsed;
+    }
+    expect(batches).to.equal(4);
+    expect(maximumGasUsed).to.be.gt(0n);
+    expect(await engine.productionFinalized()).to.equal(true);
+    expect(await ranking.finalized()).to.equal(true);
+    expect(await token.balanceOf(playerA.address)).to.be.gt(0n);
+    expect(await token.balanceOf(recipients[0])).to.be.gt(0n);
+  });
+
+  it("accrues complete hours and preserves fractional remainder", async function () {
+    const { playerA, engine, token, start } = await fixture();
+    await moveTo(start + 2 * 3600 + 1800);
+    await engine.connect(playerA).claimProduction([1]);
+    expect(await token.balanceOf(playerA.address)).to.equal(20);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(20);
+    expect(await engine.lastClaimedAt(1)).to.equal(BigInt(start + 2 * 3600));
+  });
+
+  it("applies X2 only to the production seconds inside the event window", async function () {
+    const { playerA, engine, token, eventEngine, start } = await fixture(undefined, (base) => ({
+      start: base + 3600,
+      end: base + 2 * 3600
+    }));
+    expect(await eventEngine.productionMultiplierBps(1)).to.equal(10_000);
+    await moveTo(start + 3 * 3600);
+    expect(await eventEngine.productionMultiplierBps(1)).to.equal(10_000);
+    expect((await engine.pendingProduction(1))[1]).to.equal(40n);
+    await engine.connect(playerA).claimProduction([1]);
+    // One normal hour + one X2 hour + one normal hour = four base production hours.
+    expect(await token.balanceOf(playerA.address)).to.equal(40n);
+  });
+
+  it("splits an event across separate claims without losing fractional weighted accrual", async function () {
+    const { playerA, engine, token, start } = await fixture(undefined, (base) => ({
+      start: base + 1200,
+      end: base + 4800
+    }));
+    await moveTo(start + 3600);
+    expect((await engine.pendingProduction(1))[1]).to.equal(16n);
+    await engine.connect(playerA).claimProduction([1]);
+    expect(await token.balanceOf(playerA.address)).to.equal(16n);
+
+    await moveTo(start + 7200);
+    expect((await engine.pendingProduction(1))[1]).to.equal(14n);
+    await engine.connect(playerA).claimProduction([1]);
+    expect(await token.balanceOf(playerA.address)).to.equal(30n);
+  });
+
+  it("claims multiple parcels independently and rejects another wallet", async function () {
+    const { playerA, playerB, outsider, engine, token, start } = await fixture();
+    await moveTo(start + 3600);
+    await expect(engine.connect(outsider).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "NotLandOwner");
+    await engine.connect(playerA).claimProduction([1, 2]);
+    expect(await token.balanceOf(playerA.address)).to.equal(20);
+    await expect(engine.connect(playerB).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "NotLandOwner");
+  });
+
+  it("does not allow a second claim of the same hour", async function () {
+    const { playerA, engine, start } = await fixture();
+    await moveTo(start + 3600);
+    await engine.connect(playerA).claimProduction([1]);
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "NothingToClaim");
+  });
+
+  it("settles all complete production through season end, even when claimed later", async function () {
+    const { playerA, manager, engine, token } = await fixture();
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime) + 3600);
+    expect(await engine.pendingProduction(1)).to.deep.equal([360n, 3600n]);
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "ClaimsClosedAfterSeason");
+    await closeSeason(engine);
+    expect(await token.balanceOf(playerA.address)).to.equal(7200);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(7200);
+    expect(await engine.pendingProduction(1)).to.deep.equal([0n, 0n]);
+  });
+
+  it("applies X2 only to accrued production when CombatEngine requests settlement", async function () {
+    const { playerA, outsider, manager, engine, token, start } = await fixture(undefined, (base) => ({
+      start: base + 5 * 24 * 3600 + 3600,
+      end: base + 5 * 24 * 3600 + 2 * 3600
+    }));
+    const Module = await ethers.getContractFactory("MockSeasonModule");
+    const combatModule = await Module.deploy();
+    await manager.setSeasonModule(1, await combatModule.getAddress(), false, true);
+    await moveTo(start + 5 * 24 * 3600 - 3600);
+    await engine.connect(playerA).claimProduction([1]);
+    const balanceBefore = await token.balanceOf(playerA.address);
+
+    await moveTo(start + 5 * 24 * 3600 + 3 * 3600);
+    const preview = await combatModule.settleForCombat.staticCall(await engine.getAddress(), 1);
+    expect(preview[0]).to.equal(playerA.address);
+    expect(preview[1]).to.equal(50n);
+    await combatModule.settleForCombat(await engine.getAddress(), 1);
+    expect(await token.balanceOf(playerA.address)).to.equal(balanceBefore + 50n);
+  });
+
+  it("includes only the X2 production interval in global season finalization", async function () {
+    const { playerA, manager, engine, token, start } = await fixture(undefined, (base) => ({
+      start: base + 10 * 3600,
+      end: base + 11 * 3600
+    }));
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime) + 1);
+    expect((await engine.pendingProduction(1))[1]).to.equal(3_610n);
+    await closeSeason(engine);
+    // Two parcels owned by playerA each receive 360 normal hours plus one extra X2 hour.
+    expect(await token.balanceOf(playerA.address)).to.equal(7_220n);
+  });
+
+  it("settles the final fractional hour pro rata at season close", async function () {
+    const { playerA, manager, land, minter, engine, token, start } = await fixture();
+    await moveTo(start + 1000);
+    await minter.mint(playerA.address, 4);
+
+    const season = await manager.seasons(1);
+    const mintedAt = await land.mintedAt(4);
+    const elapsed = BigInt(season.endTime) - BigInt(mintedAt);
+    const expectedHours = elapsed / 3600n;
+    const remainder = elapsed % 3600n;
+    const expectedAmount = expectedHours * 10n + (10n * remainder) / 3600n;
+
+    await moveTo(Number(season.endTime) + 1);
+    const pending = await engine.pendingProduction(4);
+    expect(pending[0]).to.equal(expectedHours);
+    expect(pending[1]).to.equal(expectedAmount);
+
+    await closeSeason(engine);
+    expect(await token.balanceOf(playerA.address)).to.equal(7200n + expectedAmount);
+    expect(await engine.lastClaimedAt(4)).to.equal(season.endTime);
+    await expect(engine.connect(playerA).claimProduction([4]))
+      .to.be.revertedWithCustomError(engine, "ClaimsClosedAfterSeason");
+  });
+
+  it("does not double-mint when a parcel is repeated in one claim batch", async function () {
+    const { playerA, engine, token, start } = await fixture();
+    await moveTo(start + 3600);
+
+    await engine.connect(playerA).claimProduction([1, 1, 1]);
+
+    expect(await token.balanceOf(playerA.address)).to.equal(10);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(10);
+    expect(await engine.lastClaimedAt(1)).to.equal(BigInt(start + 3600));
+  });
+
+  it("settles only the unclaimed final fraction after earlier full-hour claims", async function () {
+    const { playerA, manager, engine, token, start } = await fixture();
+    const season = await manager.seasons(1);
+    await moveTo(start + 2 * 3600 + 1200);
+    await engine.connect(playerA).claimProduction([1]);
+
+    const from = start + 2 * 3600;
+    const remaining = BigInt(season.endTime) - BigInt(from);
+    const expected = (remaining / 3600n) * 10n + (10n * (remaining % 3600n)) / 3600n;
+
+    await moveTo(Number(season.endTime) + 1);
+    expect((await engine.pendingProduction(1))[1]).to.equal(expected);
+    await closeSeason(engine);
+
+    expect(await token.balanceOf(playerA.address)).to.equal(3620n + expected);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(3620n + expected);
+    expect(await engine.lastClaimedAt(1)).to.equal(season.endTime);
+  });
+
+  it("records gas estimates for parcel minting and production claims of 1, 10 and 50 lands", async function () {
+    const { playerA, minter, engine, start } = await fixture();
+    for (let landId = 4; landId <= 51; landId++) {
+      await minter.mint(playerA.address, landId);
+    }
+    await moveTo(start + 3600);
+
+    const mintGas = await minter.mint.estimateGas(playerA.address, 52);
+    const ids = [1, 2, ...Array.from({ length: 48 }, (_, i) => i + 4)];
+    const claimGas1 = await engine.connect(playerA).claimProduction.estimateGas([ids[0]]);
+    const claimGas10 = await engine.connect(playerA).claimProduction.estimateGas(ids.slice(0, 10));
+    const claimGas50 = await engine.connect(playerA).claimProduction.estimateGas(ids);
+
+    console.log("WORLD COLONIES gas benchmark", {
+      landMint: mintGas.toString(),
+      productionClaim1: claimGas1.toString(),
+      productionClaim10: claimGas10.toString(),
+      productionClaim50: claimGas50.toString()
+    });
+    expect(mintGas).to.be.greaterThan(0n);
+    expect(claimGas1).to.be.greaterThan(0n);
+    expect(claimGas10).to.be.greaterThan(claimGas1);
+    expect(claimGas50).to.be.greaterThan(claimGas10);
+  });
+
+  it("prevents any second module from minting or closing production", async function () {
+    const { outsider, playerA, manager, token, engine, start } = await fixture();
+    const Module = await ethers.getContractFactory("MockSeasonModule");
+    const secondModule = await Module.deploy();
+    await expect(manager.setSeasonModule(1, await secondModule.getAddress(), true, false))
+      .to.be.revertedWithCustomError(token, "ProductionEngineAlreadyConfigured");
+    await expect(manager.setSeasonModule(1, outsider.address, false, true))
+      .to.be.revertedWithCustomError(manager, "InvalidModule");
+
+    await moveTo(start);
+    await expect(token.connect(outsider).mintEligible(playerA.address, 1))
+      .to.be.revertedWithCustomError(token, "OnlyMinter");
+    await expect(token.connect(outsider).mintEligibleForProduction(playerA.address, 1))
+      .to.be.revertedWithCustomError(token, "OnlyMinter");
+    await expect(token.connect(outsider).markProductionFinalized())
+      .to.be.revertedWithCustomError(token, "OnlyMinter");
+
+    expect(await token.productionEngine()).to.equal(await engine.getAddress());
+    expect(await token.productionFinalized()).to.equal(false);
+    expect(await token.totalSupply()).to.equal(0);
+  });
+
+  it("does not allow claims before season start", async function () {
+    const { playerA, engine } = await fixture();
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "NothingToClaim");
+  });
+
+
+  it("blocks player claims during total war but permits final settlement after season end", async function () {
+    const { playerA, outsider, manager, engine, token, start } = await fixture(3);
+    const season = await manager.seasons(1);
+
+    await moveTo(start + 2 * 24 * 60 * 60);
+    expect(await manager.currentSeasonPhase(1)).to.equal(3);
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "ClaimsPausedDuringTotalWar");
+    await expect(engine.connect(outsider).settleForCombat(1))
+      .to.be.revertedWithCustomError(engine, "CombatSettlementUnavailable");
+
+    await moveTo(Number(season.endTime));
+    expect(await manager.currentSeasonPhase(1)).to.equal(4);
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "ClaimsClosedAfterSeason");
+    await closeSeason(engine);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.be.greaterThan(0n);
+    expect(await engine.lastClaimedAt(1)).to.equal(season.endTime);
+  });
+
+
+  it("settles every parcel in bounded batches, aggregates by owner and starts the final ranking snapshot", async function () {
+    const { playerA, playerB, minter, manager, engine, token, ranking } = await fixture();
+    const season = await manager.seasons(1);
+    await minter.mint(playerB.address, 101);
+    await moveTo(Number(season.endTime));
+
+    await expect(engine.finalizeSeason(0))
+      .to.be.revertedWithCustomError(engine, "InvalidFinalizationBatch");
+    await engine.finalizeSeason(100);
+
+    expect(await engine.productionFinalized()).to.equal(false);
+    expect(await engine.finalizationCursor()).to.equal(101n);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(7200n);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(3600n);
+
+    await engine.finalizeSeason(100);
+    expect(await engine.productionFinalized()).to.equal(true);
+    expect(await token.productionFinalized()).to.equal(true);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(7200n);
+    expect(await engine.lastClaimedAt(1)).to.equal(season.endTime);
+    expect(await engine.lastClaimedAt(2)).to.equal(season.endTime);
+    expect(await engine.lastClaimedAt(3)).to.equal(season.endTime);
+    expect(await engine.lastClaimedAt(101)).to.equal(season.endTime);
+    expect(await ranking.finalizationStarted()).to.equal(true);
+    await expect(engine.finalizeSeason(100))
+      .to.be.revertedWithCustomError(engine, "ProductionAlreadyFinalized");
+  });
+
+  it("enforces batch limits", async function () {
+    const { playerA, engine } = await fixture();
+    await expect(engine.connect(playerA).claimProduction(Array(51).fill(1)))
+      .to.be.revertedWithCustomError(engine, "BatchTooLarge");
+  });
+});
