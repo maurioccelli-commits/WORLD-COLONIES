@@ -108,6 +108,18 @@ contract SeasonEventEngine is Ownable {
         if (eventId >= list.length) revert UnknownEvent();
         SeasonEvent storage item = list[eventId];
         if (block.timestamp >= item.startTime) revert InvalidEventWindow();
+        if (enabled && !item.enabled) {
+            for (uint256 i; i < list.length; ++i) {
+                if (i == eventId) continue;
+                SeasonEvent storage other = list[i];
+                if (
+                    other.enabled &&
+                    other.eventType == item.eventType &&
+                    item.startTime < other.endTime &&
+                    other.startTime < item.endTime
+                ) revert OverlappingEvent();
+            }
+        }
         item.enabled = enabled;
         emit SeasonEventStatusChanged(seasonId, eventId, enabled);
     }
