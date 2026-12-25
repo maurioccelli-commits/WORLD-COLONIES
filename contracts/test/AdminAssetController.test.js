@@ -14,8 +14,10 @@ describe("Registered player administration and atomic asset grants", function ()
     const registry = await Registry.deploy(owner.address);
     const Land = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await Land.deploy(owner.address);
+    await land.configureSeasonIdentity(1);
     const Avatar = await ethers.getContractFactory("CombatAvatarNFT");
     const avatar = await Avatar.deploy(owner.address);
+    await avatar.configureSeasonIdentity(1);
     const Progression = await ethers.getContractFactory("LandProgression");
     const progression = await Progression.deploy(
       await land.getAddress(), await manager.getAddress(), season.token, 1, owner.address, ethers.ZeroAddress
