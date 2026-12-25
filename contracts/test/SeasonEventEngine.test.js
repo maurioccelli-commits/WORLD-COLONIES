@@ -22,8 +22,11 @@ describe("SeasonEventEngine", function () {
     const OtherManager = await ethers.getContractFactory("SeasonManager");
     const otherManager = await OtherManager.deploy(owner.address);
     const OtherEngine = await ethers.getContractFactory("SeasonEventEngine");
-    const wrongEngine = await OtherEngine.deploy(owner.address, await otherManager.getAddress());
-    await expect(manager.setSeasonEventEngine(1, await wrongEngine.getAddress()))
+    const wrongManagerEngine = await OtherEngine.deploy(owner.address, await otherManager.getAddress());
+    const wrongOwnerEngine = await OtherEngine.deploy((await ethers.getSigners())[1].address, await manager.getAddress());
+    await expect(manager.setSeasonEventEngine(1, await wrongManagerEngine.getAddress()))
+      .to.be.revertedWithCustomError(manager, "InvalidEventEngine");
+    await expect(manager.setSeasonEventEngine(1, await wrongOwnerEngine.getAddress()))
       .to.be.revertedWithCustomError(manager, "InvalidEventEngine");
     await manager.setSeasonEventEngine(1, await engine.getAddress());
     expect(await manager.eventEngineForSeason(1)).to.equal(await engine.getAddress());
