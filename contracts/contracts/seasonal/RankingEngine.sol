@@ -7,10 +7,16 @@ interface IRankingSeasonManager {
         view
         returns (address token, uint64 startTime, uint64 endTime);
     function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
+    function seasonLandNFT(uint256 seasonId) external view returns (address);
 }
 
 interface IRankingSeasonToken {
     function productionFinalized() external view returns (bool);
+    function eligibleBalanceOf(address account) external view returns (uint256);
+}
+
+interface IRankingSeasonLandNFT {
+    function purchasedLandCountOf(address account) external view returns (uint256);
 }
 
 /// @notice On-chain indexed max-heap of eligible balances; finalizes only the configured top N.
@@ -76,16 +82,33 @@ contract RankingEngine {
         if (finalizationStarted || finalized) return;
         if (account == address(0)) revert ZeroAddress();
 
+        _setScore(account, _eligibleScore(account, newScore));
+    }
+
+    /// @notice Reconciles existing eligible balance immediately after the first parcel purchase.
+    /// @dev Permissionless; called atomically by the land-sale contract after minting the parcel.
+    function refreshAccount(address account) external {
+        if (finalizationStarted || finalized) return;
+        if (account == address(0)) revert ZeroAddress();
+        _setScore(account, _eligibleScore(account, IRankingSeasonToken(seasonToken).eligibleBalanceOf(account)));
+    }
+
+    function _eligibleScore(address account, uint256 proposedScore) internal view returns (uint256) {
+        address landAddress = IRankingSeasonManager(seasonManager).seasonLandNFT(seasonId);
+        if (landAddress == address(0)) return 0;
+        if (IRankingSeasonLandNFT(landAddress).purchasedLandCountOf(account) == 0) return 0;
+        return proposedScore;
+    }
+
+    function _setScore(address account, uint256 newScore) internal {
         uint256 oldScore = scores[account];
         if (oldScore == newScore) return;
-
         scores[account] = newScore;
         uint256 indexPlusOne = heapIndexPlusOne[account];
 
         if (newScore == 0) {
             if (indexPlusOne != 0) _removeAt(indexPlusOne - 1);
         } else if (indexPlusOne == 0) {
-            // Participants are not capped by the number of parcels; avatar-only players also rank.
             _heap.push(Entry({account: account, score: newScore}));
             uint256 newIndex = _heap.length - 1;
             heapIndexPlusOne[account] = newIndex + 1;
@@ -96,7 +119,6 @@ contract RankingEngine {
             if (newScore > oldScore) _siftUp(index);
             else _siftDown(index);
         }
-
         emit ScoreUpdated(account, oldScore, newScore);
     }
 
