@@ -38,7 +38,6 @@ contract SeasonManager is Ownable {
     error RankingEngineAlreadyConfigured();
     error EventEngineAlreadyConfigured();
     error InvalidEventEngine();
-    error InvalidModule();
 
     event SeasonCreated(uint256 indexed seasonId, address indexed token, uint64 startTime, uint64 endTime);
     event SeasonRankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
@@ -123,7 +122,6 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.startTime) revert ConfigurationLocked();
-        if (module == address(0) || module.code.length == 0) revert InvalidModule();
         SeasonToken(season.token).setModule(module, canMint, canMoveEligible);
         emit SeasonModuleConfigured(seasonId, module, canMint, canMoveEligible);
     }
@@ -145,7 +143,7 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.startTime) revert ConfigurationLocked();
-        if (rankingEngine == address(0) || rankingEngine.code.length == 0) revert InvalidModule();
+        if (rankingEngine == address(0)) revert ZeroAddress();
         if (SeasonToken(season.token).rankingEngine() != address(0)) revert RankingEngineAlreadyConfigured();
         SeasonToken(season.token).setRankingEngine(rankingEngine);
         emit SeasonRankingEngineConfigured(seasonId, rankingEngine);
