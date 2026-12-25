@@ -51,6 +51,7 @@ contract AdminAssetController is Ownable {
     event SeasonProgressionConfigured(uint256 indexed seasonId, address indexed progression);
 
     modifier onlySeasonAdmin() {
+        _checkOwner();
         if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
         _;
     }
