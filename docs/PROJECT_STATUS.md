@@ -31,11 +31,13 @@
 - URL de vista previa: https://world-colonies-visual-preview.onrender.com/
 - Cliente web estático en Render, independiente de los contratos.
 - El ranking y el feed muestran información derivada de eventos y lecturas on-chain.
-- La interfaz de parcelas debe mostrar la protección efectiva por parcela a partir de la reserva defensiva activa, el nivel y el tope contractual; no usar el saldo total de la wallet como porcentaje de defensa.
+- La interfaz de parcelas muestra la protección efectiva por parcela a partir de la reserva defensiva activa, el nivel y el tope contractual; no usa el saldo total de la wallet como porcentaje de defensa.
 
 ## Validación automatizada reciente
 
-Las ejecuciones históricas de CI que aparecen más abajo corresponden a commits anteriores. La CI debe volver a ejecutarse sobre las correcciones actuales antes de considerar validada esta revisión.
+- CI de contratos aprobada sobre el commit de código `05eb4993f886ad911c45454944fefd3acbc0fddc`: 49 archivos Solidity compilados; 126 pruebas Hardhat aprobadas; 16 scripts frontend validados; pruebas Safe Transaction Builder y cableado de integración Sepolia aprobados; 12 pruebas de rutas Devnet, 2 smoke/integración, 4 pruebas de workflow y 10 pruebas Devnet completadas; auditoría npm del runtime Devnet con 0 vulnerabilidades; ranking stress con 18.050 participantes en Hardhat local. Run: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51713973072.
+- La herramienta de contratos conserva un aviso low de `elliptic` GHSA-848j-6mx2-7j84, sin versión corregida upstream; está documentado junto con sus mitigaciones en `docs/SECURITY_AUDIT_NOTES.md`.
+- La última revisión añade además una prueba de rechazo de multiplicadores de producción superiores a 10x; su CI final está pendiente de completarse antes de merge.
 
 ## Pendientes que bloquean producción
 
@@ -53,7 +55,8 @@ Las ejecuciones históricas de CI que aparecen más abajo corresponden a commits
 - No se han activado ventas ni se ha utilizado WLD real.
 - Mainnet permanece bloqueada hasta completar implementación económica, pruebas y auditoría independiente.
 - El preview web de Render es un sitio estático; su publicación no despliega contratos ni activa ventas.
-- La administración de tesorería prevista es 2-de-3 con tres claves bajo control exclusivo del usuario; rotación con espera de 24 horas y posibilidad de cancelación durante la espera.
+- El alcance, correcciones y limitaciones de la revisión de seguridad están en [SECURITY_AUDIT_NOTES.md](SECURITY_AUDIT_NOTES.md).
+- La etapa actual usa una billetera administradora individual controlada por el propietario del proyecto. La arquitectura permite migrar a una Safe 2-de-3 en una etapa futura; las EOA firmantes de esa Safe tendrán consulta, pero las operaciones onlyOwner deberán ejecutarse desde la propia Safe.
 
 ## Notas históricas
 
@@ -70,9 +73,9 @@ Las secciones históricas de versiones anteriores pueden contener referencias a 
 ## Devnet online de pruebas
 
 - Servicio Render: https://world-colonies-devnet.onrender.com/ (plan free, región Ohio, servicio Docker independiente).
-- Red EVM aislada chainId 31337, Mock WLD, token de temporada CLY y ETH ficticio para gas.
+- Red EVM aislada chainId 31338, Mock WLD, token de temporada CLY y ETH ficticio para gas.
 - Ocho bots con billeteras independientes; el primer bot controla tres parcelas y los otros siete una cada uno.
 - Simulación automatizada: una hora de juego cada 30 segundos; los bots reclaman producción, atacan y ejecutan auditorías de conservación de suministro y elegibilidad.
-- RPC público limitado a transacciones firmadas; se bloquean eth_sendTransaction y métodos de control/debug. Faucet de prueba entrega 100 ETH ficticios y 1.000 mWLD con cooldown de 30 minutos por wallet.
-- CI Devnet CI y smoke test de despliegue aislado aprobados.
+- RPC público limitado a transacciones firmadas; se bloquean eth_sendTransaction, eth_sign, typed-data signing, personal signing y métodos de control/debug. Faucet de prueba entrega 100 ETH ficticios y 1.000 mWLD con cooldown de 30 minutos por wallet y 60 segundos por IP.
+- CI de Devnet y smoke test de despliegue aislado aprobados.
 - Limitación: plan gratuito efímero, sin disco persistente; cada reinicio/redeploy reinicia la cadena. No equivale a disponibilidad 24/7 ni a una red de producción.
