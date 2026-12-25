@@ -104,25 +104,25 @@ describe("Registered player administration and atomic asset grants", function ()
 
   it("supports mining and defensive specializations at levels 1 through 5", async function () {
     const { owner, player, progression, controller } = await fixture();
-    await controller.connect(owner).grantLand(1, player.address, 1, 1, 1);
-    await controller.connect(owner).grantLand(1, player.address, 2, 3, 1);
-    await controller.connect(owner).grantLand(1, player.address, 3, 4, 2);
-    await controller.connect(owner).grantLand(1, player.address, 4, 5, 2);
-    expect(await progression.levelOf(1)).to.equal(1);
-    expect(await progression.specializationOf(1)).to.equal(1);
-    expect(await progression.levelOf(2)).to.equal(3);
-    expect(await progression.specializationOf(2)).to.equal(1);
-    expect(await progression.levelOf(3)).to.equal(4);
-    expect(await progression.specializationOf(3)).to.equal(2);
-    expect(await progression.levelOf(4)).to.equal(5);
-    expect(await progression.specializationOf(4)).to.equal(2);
+    await controller.connect(owner).grantLand(1, player.address, 16501, 1, 1);
+    await controller.connect(owner).grantLand(1, player.address, 16502, 3, 1);
+    await controller.connect(owner).grantLand(1, player.address, 16503, 4, 2);
+    await controller.connect(owner).grantLand(1, player.address, 16504, 5, 2);
+    expect(await progression.levelOf(16501)).to.equal(1);
+    expect(await progression.specializationOf(16501)).to.equal(1);
+    expect(await progression.levelOf(16502)).to.equal(3);
+    expect(await progression.specializationOf(16502)).to.equal(1);
+    expect(await progression.levelOf(16503)).to.equal(4);
+    expect(await progression.specializationOf(16503)).to.equal(2);
+    expect(await progression.levelOf(16504)).to.equal(5);
+    expect(await progression.specializationOf(16504)).to.equal(2);
     expect(await progression.defensiveParcelCountOf(player.address)).to.equal(2);
   });
 
 
   it("accepts every combination of common, mining and defensive parcel levels 1 through 5", async function () {
     const { owner, player, land, progression, controller } = await fixture();
-    let landId = 101;
+    let landId = 16510;
     for (let specialization = 0; specialization <= 2; specialization++) {
       for (let level = 1; level <= 5; level++) {
         await controller.connect(owner).grantLand(1, player.address, landId, level, specialization);
@@ -139,14 +139,14 @@ describe("Registered player administration and atomic asset grants", function ()
     const { owner, player, unregistered, land, controller } = await fixture();
     await expect(controller.connect(owner).grantLand(1, unregistered.address, 1, 1, 0))
       .to.be.revertedWithCustomError(controller, "PlayerNotRegistered");
-    await expect(controller.connect(owner).grantLand(1, player.address, 1, 0, 0))
+    await expect(controller.connect(owner).grantLand(1, player.address, 16501, 0, 0))
       .to.be.revertedWithCustomError(controller, "InvalidLevel");
-    await expect(controller.connect(owner).grantLand(1, player.address, 1, 6, 0))
+    await expect(controller.connect(owner).grantLand(1, player.address, 16501, 6, 0))
       .to.be.revertedWithCustomError(controller, "InvalidLevel");
-    await expect(controller.connect(owner).grantLand(1, player.address, 1, 1, 3))
+    await expect(controller.connect(owner).grantLand(1, player.address, 16501, 1, 3))
       .to.be.revertedWithCustomError(controller, "InvalidSpecialization");
-    await controller.connect(owner).grantLand(1, player.address, 1, 1, 0);
-    await expect(controller.connect(owner).grantLand(1, player.address, 1, 2, 1))
+    await controller.connect(owner).grantLand(1, player.address, 16501, 1, 0);
+    await expect(controller.connect(owner).grantLand(1, player.address, 16501, 2, 1))
       .to.be.revertedWithCustomError(land, "ParcelAlreadyMinted");
   });
 
@@ -179,7 +179,7 @@ describe("Registered player administration and atomic asset grants", function ()
     const season = await manager.seasons(1);
     const SeasonToken = await ethers.getContractAt("SeasonToken", season.token);
     await manager.setSeasonModule(1, await progression.getAddress(), false, true);
-    await controller.connect(owner).grantLand(1, player.address, 77, 1, 1);
+    await controller.connect(owner).grantLand(1, player.address, 16505, 1, 1);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
     await ethers.provider.send("evm_mine", []);
@@ -231,7 +231,7 @@ describe("Registered player administration and atomic asset grants", function ()
     for (const specialization of [1, 2]) {
       const context = await fixture();
       const { player, progression } = context;
-      const landId = 700 + specialization;
+      const landId = 16520 + specialization;
       const token = await fundPlayerForParcelUpgrades(context, landId, specialization);
       expect(await token.balanceOf(player.address)).to.equal(ethers.parseEther("300"));
 
@@ -252,7 +252,7 @@ describe("Registered player administration and atomic asset grants", function ()
   it("charges only the base 10, 20, 40 and 80 CLY costs for common parcels", async function () {
     const context = await fixture();
     const { player, progression } = context;
-    const landId = 710;
+    const landId = 16530;
     const token = await fundPlayerForParcelUpgrades(context, landId, 0);
     const expectedCosts = ["10", "20", "40", "80"];
 
