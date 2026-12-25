@@ -332,7 +332,7 @@ async function configureSeasonProgression(){
   if(!adminAssetController)throw Error("AdminAssetController no está configurado.");
   const address=( $("adminProgressionAddress")?.value||"").trim();
   if(!ethers.isAddress(address))throw Error("Ingresá la dirección válida del contrato LandProgression.");
-  const candidate=new ethers.Contract(address,["function owner() view returns(address)","function seasonId() view returns(uint256)","function landNFT() view returns(address)","function adminController() view returns(address)"],readProvider||provider);
+  const candidate=new ethers.Contract(address,["function owner() view returns(address)","function seasonId() view returns(uint256)","function seasonManager() view returns(address)","function landNFT() view returns(address)","function adminController() view returns(address)"],readProvider||provider);
   const [owner,configuredSeason,candidateLand,candidateController,current]=await Promise.all([candidate.owner(),candidate.seasonId(),candidate.landNFT(),candidate.adminController(),adminAssetController.progressionForSeason(seasonId)]);
   if(current!==zero)throw Error("Esta temporada ya tiene una progresión vinculada. No se puede reemplazar.");
   if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(configuredSeason)!==BigInt(seasonId)||candidateLand.toLowerCase()!==addr("landNFT").toLowerCase()||candidateController.toLowerCase()!==(await adminAssetController.getAddress()).toLowerCase())throw Error("El contrato debe pertenecer al administrador, corresponder a esta temporada y estar enlazado al NFT/controlador correctos.");
@@ -391,7 +391,7 @@ async function previewAvatarGrant(){
   const recipient=await registeredRecipient($("grantAvatarWallet")?.value);
   const quantity=Number($("grantAvatarQuantity")?.value);
   if(!Number.isInteger(quantity)||quantity<1||quantity>100)throw Error("La cantidad de avatares debe ser de 1 a 100 por operación.");
-  avatarGrantCandidate={recipient,quantity};
+  avatarGrantCandidate={recipient,quantity,seasonId};
   setText("adminAvatarStatus","Concesión verificada: "+quantity+" avatares para la billetera registrada "+recipient+".");
   setDisabled("grantAvatarsBtn",!(adminExecutionReady&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase()));
  }catch(e){avatarGrantCandidate=null;setDisabled("grantAvatarsBtn",true);setText("adminAvatarStatus",e.shortMessage||e.message||String(e));}
@@ -400,11 +400,12 @@ async function executeAvatarGrant(){
  try{
   assertSafeAssetExecution();
   if(!avatarGrantCandidate)throw Error("Primero verificá la concesión de avatares.");
-  const {recipient,quantity}=avatarGrantCandidate;
+  const {recipient,quantity,seasonId:grantSeasonId}=avatarGrantCandidate;
+  if(grantSeasonId!==seasonId)throw Error("La temporada seleccionada cambió. Volvé a verificar la concesión.");
   if(!(await playerRegistry.isRegistered(recipient)))throw Error("La billetera dejó de figurar como registrada.");
   if(!window.confirm("Confirmá la concesión de "+quantity+" avatares a "+recipient+". Los NFT serán intransferibles."))return;
   setDisabled("grantAvatarsBtn",true);
-  const tx=await adminAssetController.grantAvatars(recipient,quantity);await tx.wait();
+  const tx=await adminAssetController.grantAvatars(grantSeasonId,recipient,quantity);await tx.wait();
   avatarGrantCandidate=null;setText("adminAvatarStatus",quantity+" avatares concedidos correctamente. La operación quedó registrada on-chain.");
   log("Concesión administrativa de "+quantity+" avatares confirmada a "+recipient+".");
   await runOneHealthCheck("adminAssets");
