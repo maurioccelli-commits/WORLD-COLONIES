@@ -22,7 +22,7 @@ interface ISeasonProductionClosure {
     function productionFinalized() external view returns (bool);
 }
 
-interface ISeasonPrizeClosure {
+interface ISeasonCollectionIdentity {\n    function seasonId() external view returns (uint256);\n    function seasonIdentityConfigured() external view returns (bool);\n}\n\ninterface ISeasonPrizeClosure {
     function seasonManager() external view returns (address);
     function seasonFinalized(uint256 seasonId) external view returns (bool);
 }
@@ -56,7 +56,7 @@ contract SeasonManager is Ownable {
     uint256 public activeLandSalesSeason;
     uint256 public activeAvatarSalesSeason;
     mapping(uint256 => address) public productionEngineForSeason;
-    mapping(uint256 => address) public seasonLandNFT;
+    mapping(uint256 => address) public seasonLandNFT;\n    mapping(uint256 => address) public seasonAvatarNFT;
     mapping(uint256 => address) public prizeVaultForSeason;
 
     error ZeroAddress();
@@ -80,7 +80,7 @@ contract SeasonManager is Ownable {
     error AnotherSaleWindowActive();
 
     event SeasonCreated(uint256 indexed seasonId, address indexed token, uint64 startTime, uint64 endTime);
-    event SeasonRankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
+    event SeasonRankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);\n    event SeasonAvatarNFTConfigured(uint256 indexed seasonId, address indexed avatarNFT);
     event SeasonEventEngineConfigured(uint256 indexed seasonId, address indexed eventEngine);
     event SeasonModuleConfigured(uint256 indexed seasonId, address indexed module, bool canMint, bool canMoveEligible);
     event ModuleStateChanged(address indexed administrator, uint256 indexed seasonId, Module indexed module, ModuleState previousState, ModuleState newState, uint64 timestamp, bytes32 reasonHash);
@@ -214,7 +214,7 @@ contract SeasonManager is Ownable {
         seasonLandNFT[seasonId] = landNFT;
     }
 
-    function setSeasonClosureModules(uint256 seasonId, address productionEngine, address prizeVault) external onlyOwner {
+    function setSeasonAvatarNFT(uint256 seasonId, address avatarNFT) external onlyOwner {\n        Season storage season = seasons[seasonId];\n        if (season.token == address(0)) revert UnknownSeason();\n        if (block.timestamp >= season.startTime || avatarNFT == address(0) || avatarNFT.code.length == 0 || seasonAvatarNFT[seasonId] != address(0)) revert InvalidClosureModules();\n        ISeasonCollectionIdentity identity = ISeasonCollectionIdentity(avatarNFT);\n        if (!identity.seasonIdentityConfigured() || identity.seasonId() != seasonId) revert InvalidClosureModules();\n        seasonAvatarNFT[seasonId] = avatarNFT;\n        emit SeasonAvatarNFTConfigured(seasonId, avatarNFT);\n    }\n\n    function setSeasonClosureModules(uint256 seasonId, address productionEngine, address prizeVault) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.startTime) revert ConfigurationLocked();
