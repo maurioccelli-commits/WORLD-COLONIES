@@ -203,6 +203,17 @@ contract SeasonManager is Ownable {
     }
 
     /// @notice Registers the production and prize-finalization contracts used to gate the next season.
+    /// @notice Binds the land NFT used to determine parcel-purchase ranking eligibility for this season.
+    function setSeasonLandNFT(uint256 seasonId, address landNFT) external onlyOwner {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (landNFT == address(0) || landNFT.code.length == 0 || seasonLandNFT[seasonId] != address(0)) {
+            revert InvalidClosureModules();
+        }
+        seasonLandNFT[seasonId] = landNFT;
+    }
+
     function setSeasonClosureModules(uint256 seasonId, address productionEngine, address prizeVault) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
@@ -217,6 +228,7 @@ contract SeasonManager is Ownable {
             revert InvalidClosureModules();
         }
         productionEngineForSeason[seasonId] = productionEngine;
+        if (seasonLandNFT[seasonId] != address(0) && seasonLandNFT[seasonId] != landAddress) revert InvalidClosureModules();
         seasonLandNFT[seasonId] = landAddress;
         prizeVaultForSeason[seasonId] = prizeVault;
         emit SeasonClosureModulesConfigured(seasonId, productionEngine, prizeVault);
