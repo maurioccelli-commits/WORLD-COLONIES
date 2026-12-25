@@ -145,23 +145,37 @@ async function refreshAll(){
 }
 
 async function renderLands(signal){
- const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentToken=token,currentLand=land,currentProduction=production;
- const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentLand=land,currentProduction=production,currentCombat=combat,currentProgression=progression;
+ const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  const host=$("landList");
  if(!ownedIds.length){if(isCurrent())host.innerHTML='<div class="empty">Todavía no tenés parcelas. Comprá la próxima parcela cuando la venta esté activa.</div>';return}
  const cards=[],displayIds=ownedIds.slice(0,60);
- const ownerBalance=currentToken&&requestedWallet?await currentToken.balanceOf(requestedWallet):0n;
- if(!isCurrent())return;
- const defensePerLand=ownedIds.length?ownerBalance/BigInt(ownedIds.length):0n;
+ let defenseShare=0n;
+ if(currentCombat&&currentProgression&&requestedWallet){
+  const reserves=await currentCombat.combatReservesOf(requestedWallet);
+  if(!isCurrent())return;
+  defenseShare=ownedIds.length?BigInt(reserves.defense)/BigInt(ownedIds.length):0n;
+ }
  for(let offset=0;offset<displayIds.length;offset+=20){
   const batch=displayIds.slice(offset,offset+20);
   const data=await Promise.all(batch.map(async id=>{
-   const [minted,pending]=await Promise.all([currentLand.mintedAt(id),currentProduction?currentProduction.pendingProduction(id):[0n,0n]]);
-   return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n};
+   const [minted,pending,required,cap]=await Promise.all([
+    currentLand.mintedAt(id),
+    currentProduction?currentProduction.pendingProduction(id):[0n,0n],
+    currentProgression?currentProgression.defenseTokensForFullProtectionOf(id):0n,
+    currentProgression?currentProgression.defenseCapOf(id):0n
+   ]);
+   let defensePercent=null;
+   if(currentCombat&&currentProgression&&required>0n){
+    defensePercent=defenseShare*100n*10n**18n/BigInt(required);
+    if(defensePercent>BigInt(cap))defensePercent=BigInt(cap);
+   }
+   return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n,defensePercent};
   }));
   if(!isCurrent())return;
   for(const item of data){
-   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><small>Producción disponible</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>Defensa disponible</small><div class="amount">'+fmt(defensePerLand,tokenDecimals)+'%</div><small>'+item.hours.toString()+' horas listas para reclamar</small></article>');
+   const defenseText=item.defensePercent===null?"—":fmt(item.defensePercent,18,2)+"%";
+   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><small>Producción disponible</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>Protección asignada</small><div class="amount">'+defenseText+'</div><small>'+item.hours.toString()+' horas listas para reclamar</small></article>');
   }
  }
  if(!isCurrent())return;
