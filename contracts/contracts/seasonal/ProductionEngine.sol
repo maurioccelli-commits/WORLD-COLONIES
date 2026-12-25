@@ -8,6 +8,8 @@ interface IProductionLand {
     function mintedAt(uint256 tokenId) external view returns (uint64);
     function existingLandIdsLength() external view returns (uint256);
     function existingLandIdAt(uint256 index) external view returns (uint16);
+    function seasonId() external view returns (uint256);
+    function seasonIdentityConfigured() external view returns (bool);
 }
 
 interface IProductionSeasonManager {
@@ -94,6 +96,7 @@ contract ProductionEngine is ReentrancyGuard {
         (address tokenAddress, uint64 startTime, uint64 endTime) =
             IProductionSeasonManager(seasonManager_).seasons(seasonId_);
         if (tokenAddress == address(0) || tokenAddress.code.length == 0 || endTime <= startTime) revert InvalidSeason();
+        if (!IProductionLand(landNFT_).seasonIdentityConfigured() || IProductionLand(landNFT_).seasonId() != seasonId_) revert InvalidSeason();
         uint256 maximumWeightedSeconds = uint256(endTime - startTime) * MAX_PRODUCTION_MULTIPLIER_BPS;
         if (rate_ > (type(uint256).max - (PRODUCTION_DENOMINATOR - 1)) / maximumWeightedSeconds) {
             revert InvalidRate();
