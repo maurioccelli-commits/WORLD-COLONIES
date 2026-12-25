@@ -29,6 +29,7 @@ Estados: ACTIVE, PAUSED, DISABLED y COMPLETED. Las ventas comienzan deshabilitad
 - La pausa global no congela el ERC-20 de temporada: las transferencias ordinarias y las ventas/swaps en DEX pueden continuar. Bloquear el mercado durante una emergencia se considera una sanción innecesaria a los jugadores.
 - En una transferencia ordinaria, el token consume primero la elegibilidad libre del vendedor; los tokens recibidos por una transferencia normal no adquieren elegibilidad. El cambio del ledger elegible y la actualización del puntaje del ranking ocurren en la misma transacción.
 - Al reanudar, las funciones que dependan de elegibilidad deben consultar el ledger vigente (`eligibleBalanceOf`) y no una copia previa a la pausa. El puntaje indexado debe coincidir con ese ledger; no se restaura elegibilidad por el mero hecho de quitar la pausa. La prueba de RankingEngine cubre ventas y compras simuladas durante la pausa y verifica la igualdad tras reanudar.
+- La comprobación administrativa de Ranking contrasta el token y la temporada vinculados, consulta el estado real del módulo y compara los puntajes con `eligibleBalanceOf` para las 30 entradas principales. Es una comprobación acotada, no un escaneo completo de todas las billeteras.
 - Combate requiere producción operativa para liquidar la producción del objetivo.
 - Ranking requiere producción finalizada; reparto requiere ranking finalizado; cobro requiere asignación finalizada.
 - Las puntuaciones siguen sincronizándose mientras el procesamiento final del ranking está pausado.
