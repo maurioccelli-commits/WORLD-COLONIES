@@ -70,6 +70,16 @@ describe("ProductionEngine", function () {
       .to.be.revertedWithCustomError(Engine, "InvalidRate");
   });
 
+  it("rejects event-engine weighted seconds above the supported 10x ceiling", async function () {
+    const { owner, playerA, manager, engine, start } = await fixture();
+    const Overweight = await ethers.getContractFactory("MockOverweightEventEngine");
+    const overweight = await Overweight.deploy(await manager.getAddress());
+    await manager.setSeasonEventEngine(1, await overweight.getAddress());
+    await moveTo(start + 3600);
+    await expect(engine.connect(playerA).claimProduction([1]))
+      .to.be.revertedWithCustomError(engine, "InvalidRate");
+  });
+
   it("accrues complete hours and preserves fractional remainder", async function () {
     const { playerA, engine, token, start } = await fixture();
     await moveTo(start + 2 * 3600 + 1800);
