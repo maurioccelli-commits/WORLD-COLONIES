@@ -149,6 +149,7 @@ async function main() {
   const registry = await deployContract("PlayerRegistry", [adminOwnerAddress]);
 
   const land = await deployContract("SeasonalLandNFT", [deployer.address]);
+  await (await land.configureSeasonIdentity(seasonId)).wait();
   await (await land.setPlayerRegistry(await registry.getAddress())).wait();
   const landDeploymentReceipt = await land.deploymentTransaction().wait();
   const deploymentBlock = landDeploymentReceipt.blockNumber;
@@ -166,6 +167,8 @@ async function main() {
   await (await land.setSale(await sale.getAddress())).wait();
 
   const avatarNFT = await deployContract("CombatAvatarNFT", [deployer.address]);
+  await (await avatarNFT.configureSeasonIdentity(seasonId)).wait();
+  await (await manager.setSeasonAvatarNFT(seasonId, await avatarNFT.getAddress())).wait();
   await (await avatarNFT.setPlayerRegistry(await registry.getAddress())).wait();
   const avatarSale = await deployContract("CombatAvatarSale", [
     deployer.address,
