@@ -330,7 +330,6 @@ body{padding-bottom:104px}
     <div class="healthMeta" id="adminHealthCheckedAt" style="margin-top:10px">Todavía no se ejecutaron comprobaciones.</div>
   </section>
 <section class="panel" style="margin-top:12px">
-  <section class="panel" style="margin-top:12px">
     <h3>🗓️ Creador de temporadas</h3>
     <p class="small muted">Prepará una nueva temporada con un token propio y calendario inmutable. Las tres fases se calculan automáticamente en partes iguales. La vista previa solo consulta la red; no crea ni despliega nada.</p>
     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
@@ -344,8 +343,8 @@ body{padding-bottom:104px}
       </div>
     </div>
     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
-      <div><label class="small" for="seasonTokenName">Nombre del token</label><input id="seasonTokenName" class="field" maxlength="80" value="WORLD COLONIES Season"></div>
-      <div><label class="small" for="seasonTokenSymbol">Símbolo</label><input id="seasonTokenSymbol" class="field" maxlength="16" value="WC-S"></div>
+      <div><label class="small" for="seasonTokenName">Nombre del token</label><input id="seasonTokenName" class="field" value="WORLD COLONIES Season"></div>
+      <div><label class="small" for="seasonTokenSymbol">Símbolo</label><input id="seasonTokenSymbol" class="field" value="WC-S"></div>
     </div>
     <div class="notice" id="seasonCreatorPreview" style="margin-top:10px;white-space:pre-line" role="status" aria-live="polite">Consultando calendario de la próxima temporada…</div>
     <div class="healthActions" style="margin-top:9px">
@@ -354,6 +353,7 @@ body{padding-bottom:104px}
     </div>
     <p class="small muted" style="margin-top:8px">La creación no abre ventas ni despliega los módulos del juego. En modo Safe se prepara un JSON para dos firmas; con propietario individual, la billetera solicitará confirmación antes de enviar la transacción. Solo World Chain Sepolia (chain ID 4801).</p>
   </section>
+<section class="panel" style="margin-top:12px">
     <h3>⚙️ Controles administrativos por módulo</h3>
     <p class="small muted">Pausá o reanudá cada módulo sin detener los demás. La pausa global es para emergencias. Parcelas y avatares se abren por separado; avatares no antes del día ocho.</p>
     <div class="healthActions"><button id="adminEmergencyPauseBtn" class="secondary" onclick="toggleAdminEmergencyPause()" disabled>Consultar pausa global…</button><button class="secondary" onclick="refreshAdminOperations()">Actualizar estados</button></div>

@@ -139,7 +139,6 @@ async function prepareSeasonCreation(){
   const preview=await previewSeasonCreation();
   const tokenName=($("seasonTokenName")?.value||"").trim(),tokenSymbol=($("seasonTokenSymbol")?.value||"").trim();
   if(!tokenName||!tokenSymbol)throw Error("El nombre y el símbolo del token no pueden quedar vacíos.");
-  if(tokenName.length>80||tokenSymbol.length>16)throw Error("El nombre admite hasta 80 caracteres y el símbolo hasta 16.");
   const duration=preview.schedule.durationDays.toString();
   const descriptor={to:addr("seasonManager"),abi:["function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)"],method:"createSeason(string,string,uint64,uint64)",args:[tokenName,tokenSymbol,preview.schedule.startTime.toString(),duration]};
   const mode=adminSafeMode?"preparar un lote Safe 2-de-3":"crear la temporada con la billetera propietaria";
@@ -157,7 +156,7 @@ async function prepareSeasonCreation(){
    setText("seasonCreatorPreview","Temporada #"+preview.id+" creada on-chain. Token: "+created.token+" · inicio: "+formatSeasonTimestamp(created.startTime)+" · cierre: "+formatSeasonTimestamp(created.endTime)+". Las ventas siguen cerradas y faltan desplegar/configurar los módulos.");
    log("Temporada #"+preview.id+" creada. Confirmar el token y continuar la preparación de módulos.");
   }
- }catch(error){setText("seasonCreatorPreview",error.shortMessage||error.message||String(error));if(!adminSafeMode)setDisabled("prepareSeasonCreationBtn",false);}
+ }catch(error){setText("seasonCreatorPreview",error.shortMessage||error.message||String(error));setDisabled("prepareSeasonCreationBtn",false);}
 }
 async function runHealthProbe(key){
  const timeout=async promise=>{
