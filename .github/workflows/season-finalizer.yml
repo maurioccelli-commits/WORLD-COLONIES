@@ -44,7 +44,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.gate.outputs.enabled == 'true'
-        run: npm install --include=optional --no-audit --no-fund
+        run: npm ci --include=optional --no-audit --no-fund
 
       - name: Run permissionless season close batches
         if: steps.gate.outputs.enabled == 'true'
