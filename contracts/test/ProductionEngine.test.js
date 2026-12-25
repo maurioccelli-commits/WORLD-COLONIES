@@ -131,16 +131,18 @@ describe("ProductionEngine", function () {
       start: base + 5 * 24 * 3600 + 3600,
       end: base + 5 * 24 * 3600 + 2 * 3600
     }));
-    await manager.setSeasonModule(1, outsider.address, false, true);
+    const Module = await ethers.getContractFactory("MockSeasonModule");
+    const combatModule = await Module.deploy();
+    await manager.setSeasonModule(1, await combatModule.getAddress(), false, true);
     await moveTo(start + 5 * 24 * 3600 - 3600);
     await engine.connect(playerA).claimProduction([1]);
     const balanceBefore = await token.balanceOf(playerA.address);
 
     await moveTo(start + 5 * 24 * 3600 + 3 * 3600);
-    const preview = await engine.connect(outsider).settleForCombat.staticCall(1);
+    const preview = await combatModule.settleForCombat.staticCall(await engine.getAddress(), 1);
     expect(preview[0]).to.equal(playerA.address);
     expect(preview[1]).to.equal(50n);
-    await engine.connect(outsider).settleForCombat(1);
+    await combatModule.settleForCombat(await engine.getAddress(), 1);
     expect(await token.balanceOf(playerA.address)).to.equal(balanceBefore + 50n);
   });
 
@@ -238,8 +240,12 @@ describe("ProductionEngine", function () {
 
   it("prevents any second module from minting or closing production", async function () {
     const { outsider, playerA, manager, token, engine, start } = await fixture();
-    await expect(manager.setSeasonModule(1, outsider.address, true, false))
+    const Module = await ethers.getContractFactory("MockSeasonModule");
+    const secondModule = await Module.deploy();
+    await expect(manager.setSeasonModule(1, await secondModule.getAddress(), true, false))
       .to.be.revertedWithCustomError(token, "ProductionEngineAlreadyConfigured");
+    await expect(manager.setSeasonModule(1, outsider.address, false, true))
+      .to.be.revertedWithCustomError(manager, "InvalidModule");
 
     await moveTo(start);
     await expect(token.connect(outsider).mintEligible(playerA.address, 1))
