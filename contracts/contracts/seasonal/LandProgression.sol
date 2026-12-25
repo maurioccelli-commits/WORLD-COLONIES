@@ -11,6 +11,7 @@ interface IProgressionLand {
 interface IProgressionSeasonManager {
     function owner() external view returns (address);
     function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
     function seasons(uint256 seasonId)
         external
         view
@@ -54,6 +55,7 @@ contract LandProgression is Ownable {
     error InvalidSpecialization();
     error SpecializationLocked();
     error AdminOwnerMismatch();
+    error ModulePaused();
 
     event AdminControllerConfigured(address indexed controller);
     event AdminParcelAssigned(address indexed controller, address indexed owner, uint256 indexed landId, uint8 level, Specialization specialization);
@@ -121,6 +123,7 @@ contract LandProgression is Ownable {
     /// @notice Upgrades one parcel. The player chooses specialization only on level 1 -> 2.
     /// @dev Base costs are 10, 20, 40 and 80 CLY. Mining/defensive parcels pay a 25% surcharge on each upgrade; payment is burned atomically.
     function upgradeLand(uint256 landId, Specialization specialization) external {
+        if (!seasonManager.isModuleOperational(seasonId, 4)) revert ModulePaused();
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
 

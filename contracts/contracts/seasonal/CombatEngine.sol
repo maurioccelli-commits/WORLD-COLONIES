@@ -23,6 +23,7 @@ interface ICombatLandProgression {
 interface ICombatSeasonManager {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
     function currentSeasonPhase(uint256 seasonId) external view returns (uint8);
+    function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
     function seasons(uint256 seasonId)
         external
         view
@@ -89,6 +90,7 @@ contract CombatEngine is ReentrancyGuard {
     error NoPendingProduction();
     error AttackLimitReached();
     error TargetAlreadyAttackedThisWindow();
+    error ModulePaused();
 
     event AttackResolved(
         uint256 indexed attackId,
@@ -135,6 +137,7 @@ contract CombatEngine is ReentrancyGuard {
     /// @notice Assigns CLY to attack and locks it for exactly six hours.
     /// @dev The reserve is divided equally across every soulbound avatar owned by the player.
     function assignAttack(uint256 amount) external {
+        if (!seasonManager.isModuleOperational(seasonId, 3)) revert ModulePaused();
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (avatarNFT.avatarCountOf(msg.sender) == 0) revert AttackerNeedsAvatar();
         seasonToken.reserveAttack(msg.sender, amount, uint64(block.timestamp + ATTACK_WINDOW));
@@ -143,6 +146,7 @@ contract CombatEngine is ReentrancyGuard {
     /// @notice Sets the player's general defense reserve; zero releases all defensive CLY.
     /// @dev The reserve is divided equally across every parcel owned by the player; each parcel then converts its share to a level-based defense percentage.
     function setDefenseReserve(uint256 amount) external {
+        if (!seasonManager.isModuleOperational(seasonId, 3)) revert ModulePaused();
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (landNFT.landCountOf(msg.sender) == 0) revert DefenderNeedsParcel();
         if (amount > landProgression.maximumDefenseReserveOf(msg.sender)) revert DefenseReserveTooLarge();
@@ -164,6 +168,7 @@ contract CombatEngine is ReentrancyGuard {
     /// @dev A player needs a soulbound avatar, but does not need to own any parcels.
     ///      Each owned avatar provides one attack attempt per fixed Argentina-time round.
     function attack(uint256 landId) external nonReentrant returns (uint256 attackId) {
+        if (!seasonManager.isModuleOperational(seasonId, 3)) revert ModulePaused();
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         uint8 phase = seasonManager.currentSeasonPhase(seasonId);
         if (phase != 2 && phase != 3) revert AttacksNotEnabled();

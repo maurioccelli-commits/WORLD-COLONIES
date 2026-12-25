@@ -10,7 +10,9 @@ import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface ISaleSeasonRouter {
     function owner() external view returns (address);
-    function nextSeasonForSale() external view returns (uint256);
+    function activeLandSalesSeason() external view returns (uint256);
+    function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
+    function isLandSalesWindowOpen(uint256 seasonId) external view returns (bool);
 }
 
 interface IPrizeVaultRecorder {
@@ -52,6 +54,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     error InvalidLandId();
     error ParcelAlreadySold();
     error InvalidPrizeSeason();
+    error SaleWindowClosed();
     error AdminOwnerMismatch();
 
     event SaleStarted(uint256 indexed landPrice);
@@ -125,10 +128,10 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         if (landId == 0 || landId > MAX_SALE_LAND_ID) revert InvalidLandId();
         if (landNFT.exists(landId)) revert ParcelAlreadySold();
 
-        uint256 prizeSeasonId = seasonManager.nextSeasonForSale();
-        if (prizeSeasonId == 0 || !IPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) {
-            revert InvalidPrizeSeason();
-        }
+        uint256 prizeSeasonId = seasonManager.activeLandSalesSeason();
+        if (prizeSeasonId == 0) revert InvalidPrizeSeason();
+        if (!seasonManager.isModuleOperational(prizeSeasonId, 0) || !seasonManager.isLandSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
+        if (!IPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
 
         uint256 amount = landPrice;
         uint256 prizeAmount = Math.mulDiv(amount, PRIZE_BPS, BPS_DENOMINATOR);

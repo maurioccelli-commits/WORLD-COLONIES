@@ -16,6 +16,7 @@ interface IProductionSeasonManager {
         returns (address token, uint64 startTime, uint64 endTime);
     function currentSeasonPhase(uint256 seasonId) external view returns (uint8);
     function eventEngineForSeason(uint256 seasonId) external view returns (address);
+    function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
 }
 
 interface IProductionEventEngine {
@@ -28,10 +29,6 @@ interface IProductionSeasonToken {
     function combatControllers(address account) external view returns (bool);
     function rankingEngine() external view returns (address);
     function markProductionFinalized() external;
-}
-
-interface IProductionRankingFinalizer {
-    function finalize() external;
 }
 
 /// @notice Accrues fixed hourly production per soulbound parcel and settles all remaining production at season close.
@@ -67,7 +64,7 @@ contract ProductionEngine is ReentrancyGuard {
     error SeasonNotEnded();
     error ProductionAlreadyFinalized();
     error InvalidFinalizationBatch();
-    error RankingEngineNotConfigured();
+    error ModulePaused();
 
     event ProductionSettledForCombat(address indexed landOwner, uint256 indexed landId, uint256 tokensMinted);
     event SeasonProductionFinalizationProgress(
@@ -109,6 +106,7 @@ contract ProductionEngine is ReentrancyGuard {
     /// @notice Claims complete production hours for up to 50 parcels owned by the caller.
     /// @dev Claims are available only in phases 1 and 2. Phase 3 and the season close are locked.
     function claimProduction(uint256[] calldata landIds) external nonReentrant {
+        if (!seasonManager.isModuleOperational(seasonId, 2)) revert ModulePaused();
         uint8 phase = seasonManager.currentSeasonPhase(seasonId);
         if (phase == 3) revert ClaimsPausedDuringTotalWar();
         if (phase == 4) revert ClaimsClosedAfterSeason();
@@ -138,6 +136,7 @@ contract ProductionEngine is ReentrancyGuard {
     /// @notice Public settlement used by CombatEngine before resolving an attack.
     /// @dev Newly minted eligible tokens always go to the permanent parcel owner.
     function settleForCombat(uint256 landId) external nonReentrant returns (address landOwner, uint256 amount) {
+        if (!seasonManager.isModuleOperational(seasonId, 2) || !seasonManager.isModuleOperational(seasonId, 3)) revert ModulePaused();
         uint8 phase = seasonManager.currentSeasonPhase(seasonId);
         if ((phase != 2 && phase != 3) || !seasonToken.combatControllers(msg.sender)) {
             revert CombatSettlementUnavailable();
@@ -153,6 +152,7 @@ contract ProductionEngine is ReentrancyGuard {
     /// @notice Settles every parcel's remaining production after season end, in bounded permissionless batches.
     /// @dev Once the cursor passes the highest minted ID, production minting is closed and ranking finalization starts.
     function finalizeSeason(uint256 maxLandIds) external nonReentrant {
+        if (!seasonManager.isModuleOperational(seasonId, 2)) revert ModulePaused();
         if (block.timestamp < _seasonEnd()) revert SeasonNotEnded();
         if (productionFinalized) revert ProductionAlreadyFinalized();
         if (maxLandIds == 0 || maxLandIds > MAX_LAND_IDS_PER_FINALIZATION) {
@@ -203,13 +203,10 @@ contract ProductionEngine is ReentrancyGuard {
 
         bool completed = cursor > highest;
         if (completed) {
-            // No more production can be minted after this point. The ranking's final snapshot
-            // is initiated in this same transaction, after every parcel has been credited.
+            // Production closure is independent from ranking. A paused or failing ranking
+            // must never roll back the final production credits or keep production unfinished.
             productionFinalized = true;
             seasonToken.markProductionFinalized();
-            address ranking = seasonToken.rankingEngine();
-            if (ranking == address(0)) revert RankingEngineNotConfigured();
-            IProductionRankingFinalizer(ranking).finalize();
         }
 
         emit SeasonProductionFinalizationProgress(
