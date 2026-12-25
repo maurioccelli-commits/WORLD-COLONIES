@@ -286,10 +286,33 @@ async function runHealthProbe(key){
  }
  if(key==="ranking"){
   if(!ranking||!manager)return {configured:false,detail:"RankingEngine no está configurado para esta temporada."};
-  const [finalized,started,top,seasonData]=await timeout(Promise.all([ranking.finalized(),ranking.finalizationStarted(),ranking.topEntries(1),manager.seasons(seasonId)]));
-  const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
+  const [finalized,started,top,seasonData,rankToken,rankSeasonId,maxWinners]=await timeout(Promise.all([
+   ranking.finalized(),ranking.finalizationStarted(),ranking.topEntries(30),manager.seasons(seasonId),
+   ranking.seasonToken(),ranking.seasonId(),ranking.maxWinners()
+  ]));
+  if(rankToken.toLowerCase()!==seasonData.token.toLowerCase()||BigInt(rankSeasonId)!==BigInt(seasonId))throw Error("RankingEngine está vinculado a un token o temporada distintos de SeasonManager.");
+  if(Number(maxWinners)!==30)throw Error("RankingEngine no tiene configuradas las 30 posiciones aprobadas.");
+  const tokenRead=new ethers.Contract(seasonData.token,["function eligibleBalanceOf(address) view returns(uint256)"],readProvider||provider);
+  const eligibleBalances=await timeout(Promise.all(top.accounts.map(account=>tokenRead.eligibleBalanceOf(account))));
+  for(let i=0;i<top.accounts.length;i++){
+   if(BigInt(top.entryScores[i])!==BigInt(eligibleBalances[i]))throw Error("Elegibilidad desincronizada en el ranking para "+top.accounts[i]+": puntaje "+top.entryScores[i]+"; ledger "+eligibleBalances[i]+".");
+  }
+  const managerCheck=adminHealthContract(addr("seasonManager"),[
+   "function isModuleOperational(uint256,uint8) view returns(bool)",
+   "function emergencyPaused() view returns(bool)",
+   "function getModuleState(uint256,uint8) view returns(uint8)"
+  ]);
+  const [operational,emergencyPaused,moduleState,latestBlock]=await timeout(Promise.all([
+   managerCheck.isModuleOperational(seasonId,5),managerCheck.emergencyPaused(),managerCheck.getModuleState(seasonId,5),
+   (readProvider||provider).getBlock("latest")
+  ]));
   const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
-  return {ok:true,degraded:ended&&!finalized,detail:"RankingEngine responde. Finalizado: "+(finalized?"sí":"no")+"; cierre iniciado: "+(started?"sí":"no")+"; temporada terminada: "+(ended?"sí":"no")+"; entradas consultables: "+top.accounts.length+"."};
+  const blocked=!operational&&!finalized;
+  const stateLabels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+  const detail="RankingEngine operativo. Vinculación temporada/token: correcta; elegibilidad sincronizada en las "+top.accounts.length+" entradas principales; módulo "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+
+   (emergencyPaused?" · pausa global activa":"")+
+   "; finalizado: "+(finalized?"sí":"no")+"; cierre iniciado: "+(started?"sí":"no")+"; temporada terminada: "+(ended?"sí":"no")+".";
+  return {ok:true,degraded:blocked||(ended&&!finalized),detail};
  }
  if(key==="finalization"){
   if(!vault||!manager)return {configured:false,detail:"PrizeVault o SeasonManager no están configurados."};
