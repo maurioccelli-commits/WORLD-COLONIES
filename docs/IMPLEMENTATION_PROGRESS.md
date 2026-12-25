@@ -89,10 +89,10 @@
 ## Registro y concesiones administrativas (implementado)
 
 - Se agregó `PlayerRegistry`: cada wallet se registra por sí misma una sola vez. No existe una función de baja ni de transferencia del registro.
-- Se agregó `AdminAssetController`, cuya propiedad se transfiere a la Safe 2-de-3 al finalizar el despliegue verificado (el deployer la conserva temporalmente durante el cableado inicial). Los contratos NFT solo aceptan acuñación administrativa desde este controlador, no desde el owner ni desde el navegador.
+- Se agregó `AdminAssetController`, cuya propiedad se transfiere al administrador configurado (EOA actual o Safe futura) al finalizar el despliegue verificado (el deployer la conserva temporalmente durante el cableado inicial). Los contratos NFT solo aceptan acuñación administrativa desde este controlador, no desde el owner ni desde el navegador.
 - La concesión de parcela verifica registro, ID único y rango de 18.000; luego acuña el NFT y guarda nivel 1–5 y especialización común/minera/defensiva en la progresión de la temporada dentro de la misma transacción. Si una parte falla, toda la operación revierte.
 - Las concesiones de avatares requieren registro y limitan cada operación a 100 unidades. Los NFT mantienen su carácter soulbound.
-- Las progresiones futuras deben desplegarse bajo propiedad de la Safe y asociarse una sola vez mediante `setSeasonProgression`; el panel verifica la asociación antes de permitir una concesión.
+- Las progresiones futuras deben desplegarse bajo el administrador configurado y asociarse una sola vez mediante `setSeasonProgression` antes del inicio; el panel verifica la asociación antes de permitir una concesión.
 - La interfaz incluye registro de jugador, previsualización de destinatario y operación, confirmación explícita y ejecución solo cuando la propia Safe está conectada. Los firmantes individuales mantienen acceso de diagnóstico de solo lectura.
 - El flujo de temporadas futuras admite ejecución directa cuando el propietario es una EOA y preparación de lotes Safe cuando el propietario es una Safe compatible. La guía operativa está en `contracts/SAFE_SEASON_WORKFLOW.md`; la importación y ejecución real en la interfaz Safe aún no se ha probado.
 - **Verificación CI actual:** el commit `6af44e2324435e6975305135f9b61408a29ebcc0` completó correctamente 96 pruebas de contratos, `npm run test:web`, las pruebas del coordinador de refrescos y del panel de salud, y la prueba de estrés del ranking. También compiló los 45 archivos Solidity.
