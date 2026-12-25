@@ -543,8 +543,14 @@ function renderAdminOperations(){
   const actions=document.createElement("div");actions.className="healthActions";
   const btn=document.createElement("button");btn.className="secondary";btn.disabled=!adminExecutionReady;
   if(item.sale){
-   btn.textContent=r.state===1?"Reanudar venta":item.sale==="land"?"Abrir venta de parcelas":"Abrir venta de avatares";
-   btn.disabled=btn.disabled||!r.canOpen;btn.addEventListener("click",()=>openAdminSale(item.sale));
+   if(r.state===0){
+    btn.textContent="Pausar venta";
+    btn.addEventListener("click",()=>setAdminModuleState(item.id,1));
+   }else{
+    btn.textContent=r.state===1?"Reanudar venta":item.sale==="land"?"Abrir venta de parcelas":"Abrir venta de avatares";
+    btn.disabled=btn.disabled||!r.canOpen;
+    btn.addEventListener("click",()=>openAdminSale(item.sale));
+   }
   }else{
    btn.textContent=r.state===0?"Pausar módulo":"Reanudar módulo";
    btn.addEventListener("click",()=>setAdminModuleState(item.id,r.state===0?1:0));
@@ -580,7 +586,8 @@ async function refreshAdminOperations(){
 async function setAdminModuleState(id,state){
  try{
   if(!adminExecutionReady||!signer)throw Error("Conectá la billetera propietaria.");
-  const item=ADMIN_OPERATION_MODULES[id];if(!item||item.sale)throw Error("Usá la apertura específica de ventas.");
+  const item=ADMIN_OPERATION_MODULES[id];
+  if(!item||(item.sale&&state!==1))throw Error("Las ventas solo se pausan aquí y se reanudan mediante su apertura específica.");
   const action=state===1?"pausar":"reanudar";
   if(!window.confirm("¿Confirmás "+action+" "+item.name+" en la temporada "+seasonId+"?"))return;
   await(await adminOperationsContract(true).setModuleState(seasonId,id,state,ethers.id("Admin panel: "+action+" "+item.name))).wait();

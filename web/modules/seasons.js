@@ -44,5 +44,6 @@ async function selectSeason(){
   invalidateLandGrantPreview();invalidateManualPrizePreview();
   await refreshSeasonFinalizationStatus().catch(e=>log("Estado de cierre: "+(e.message||String(e))));
   runAllHealthChecks().catch(e=>log("Diagnóstico administrativo: "+(e.message||String(e))));
+  refreshAdminOperations().catch(e=>log("Controles modulares: "+(e.message||String(e))));
  }
 }
