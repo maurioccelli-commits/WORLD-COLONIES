@@ -95,7 +95,7 @@ describe("PrizeVault", function () {
 
     await expect(vault.connect(owner).claimPrizeFor(1, playerA.address))
       .to.emit(vault, "AdminPrizeClaimed")
-      .withArgs(1, owner.address, playerA.address, 175);
+      .withArgs(1, owner.address, playerA.address, 500);
     expect(await wld.balanceOf(playerA.address)).to.equal(500);
     expect(await vault.prizeClaimed(1, playerA.address)).to.equal(true);
     expect(await vault.totalAccounted()).to.equal(500);
