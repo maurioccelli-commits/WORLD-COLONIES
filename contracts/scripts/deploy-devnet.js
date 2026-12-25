@@ -164,9 +164,14 @@ async function main() {
     seasonId
   ]);
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
-
+  await (await manager.setSeasonClosureModules(seasonId, await production.getAddress(), await vault.getAddress())).wait();
+  await manager.openLandSales(seasonId);
   await (await sale.startSale()).wait();
-  await (await avatarSale.startSale()).wait();
+  const latestBeforeLandSales = await ethers.provider.getBlock("latest");
+  const landSalesStart = Math.max(Number(seasonStart), Number(latestBeforeLandSales.timestamp) + 1);
+  if (landSalesStart >= Number(seasonStart) + 7 * 86400) throw new Error("Devnet deployment took longer than the parcel-sale window.");
+  await ethers.provider.send("evm_setNextBlockTimestamp", [landSalesStart]);
+  await ethers.provider.send("evm_mine", []);
   const signers = await ethers.getSigners();
   const botAccounts = [], botLandIds = [];
   let nextLandId = 1;
@@ -177,9 +182,18 @@ async function main() {
     await (await mock.connect(bot).approve(await avatarSale.getAddress(), ethers.MaxUint256)).wait();
     const ids = i === 1 ? [nextLandId++, nextLandId++, nextLandId++] : [nextLandId++];
     for (const id of ids) await (await sale.connect(bot).buyLand(id)).wait();
-    await (await avatarSale.connect(bot).buyAvatars(1)).wait();
     botAccounts.push(bot.address); botLandIds.push(ids);
   }
+
+  const avatarOpeningTime = Number(seasonStart) + 7 * 86400;
+  const latestBeforeAvatars = await ethers.provider.getBlock("latest");
+  const avatarSalesStart = Math.max(avatarOpeningTime, Number(latestBeforeAvatars.timestamp) + 1);
+  if (avatarSalesStart >= Number((await manager.seasons(seasonId)).endTime)) throw new Error("Devnet season ended before the day-eight avatar window.");
+  await ethers.provider.send("evm_setNextBlockTimestamp", [avatarSalesStart]);
+  await ethers.provider.send("evm_mine", []);
+  await manager.openAvatarSales(seasonId);
+  await (await avatarSale.startSale()).wait();
+  for (let i = 1; i <= 8; i++) await (await avatarSale.connect(signers[i]).buyAvatars(1)).wait();
 
   const addresses = {
     network: "WORLD COLONIES isolated devnet",

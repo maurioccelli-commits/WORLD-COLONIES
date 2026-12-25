@@ -8,7 +8,7 @@ Este flujo está limitado a **World Chain Sepolia (chainId 4801)**. No despliega
 
 1. **Crear la temporada:** el primer script solo consulta la cadena y genera un JSON para Safe Transaction Builder. No firma ni envía la llamada `SeasonManager.createSeason`.
 2. **Desplegar módulos:** después de que la Safe haya creado la temporada, la cuenta operadora despliega cinco contratos nuevos: `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine` y `CombatEngine`. Para construir el motor de combate necesita la dirección del `CombatAvatarNFT` ya desplegado. El operador paga el gas de esos despliegues, pero no obtiene propiedad administrativa.
-3. **Configurar la temporada:** el segundo script genera un lote JSON con ocho llamadas administrativas. Solo la Safe puede ejecutarlas; se requieren dos de sus tres firmantes.
+3. **Configurar la temporada:** el segundo script genera un lote JSON con nueve llamadas administrativas. Solo la Safe puede ejecutarlas; se requieren dos de sus tres firmantes.
 
 Los scripts verifican la red, código de contratos, propiedad de la Safe, tres firmantes distintos, umbral 2, ausencia de módulos habilitados, temporada no iniciada y ausencia de configuración duplicada. El lote no contiene claves privadas ni firmas.
 
@@ -55,7 +55,7 @@ Se crea `contracts/safe-batches/configure-season-N.json`.
 
 ## Paso 3 — revisar y ejecutar el lote de configuración
 
-Importar el segundo JSON en Transaction Builder de la misma Safe y en World Chain Sepolia. Debe mostrar exactamente estas ocho llamadas:
+Importar el segundo JSON en Transaction Builder de la misma Safe y en World Chain Sepolia. Debe mostrar exactamente estas nueve llamadas:
 
 1. `SeasonManager.setSeasonRankingEngine(seasonId, rankingEngine)`.
 2. `SeasonManager.setSeasonEventEngine(seasonId, eventEngine)`.
@@ -65,8 +65,9 @@ Importar el segundo JSON en Transaction Builder de la misma Safe y en World Chai
 6. `SeasonManager.setSeasonModule(seasonId, landProgression, false, true)`.
 7. `AdminAssetController.setSeasonProgression(seasonId, landProgression)`.
 8. `SeasonManager.setSeasonModule(seasonId, combatEngine, false, true)` para autorizar al `CombatEngine` como controlador de combate de ese token de temporada.
+9. `SeasonManager.setSeasonClosureModules(seasonId, productionEngine, prizeVault)` para registrar los contratos que deben confirmar el cierre antes de abrir la siguiente temporada.
 
-Comprobar cuidadosamente direcciones, `seasonId`, los permisos de los tres módulos y la tabla de premios aprobada. Solo después de esa revisión, los dos firmantes ejecutan el lote. El lote puede ejecutarse como una operación atómica de Safe; si una llamada falla, se revierte el lote completo. **El combate no utiliza un proveedor de aleatoriedad ni requiere un oráculo.** `CombatEngine` está diseñado como resolución sincrónica y determinista: toma una instantánea de las reservas asignadas, normaliza la fuerza de ataque por cantidad de avatares y la defensa por cantidad de parcelas (aplicando el límite defensivo de la parcela), liquida la producción disponible y calcula el botín con `CombatMath.calculateLoot`. No hay sorteo, semilla externa ni resultado aleatorio que solicitar. El despliegue y registro de `CombatEngine` se incorpora ahora a este flujo: se despliega una instancia por temporada y la octava llamada del lote lo autoriza como controlador de combate. La autorización es necesaria para que `ProductionEngine.settleForCombat` pueda liquidar producción durante las fases 2 y 3.
+Comprobar cuidadosamente direcciones, `seasonId`, los permisos de los tres módulos y la tabla de premios aprobada. Solo después de esa revisión, los dos firmantes ejecutan el lote. El lote puede ejecutarse como una operación atómica de Safe; si una llamada falla, se revierte el lote completo. **El combate no utiliza un proveedor de aleatoriedad ni requiere un oráculo.** `CombatEngine` está diseñado como resolución sincrónica y determinista: toma una instantánea de las reservas asignadas, normaliza la fuerza de ataque por cantidad de avatares y la defensa por cantidad de parcelas (aplicando el límite defensivo de la parcela), liquida la producción disponible y calcula el botín con `CombatMath.calculateLoot`. No hay sorteo, semilla externa ni resultado aleatorio que solicitar. El despliegue y registro de `CombatEngine` se incorpora ahora a este flujo: se despliega una instancia por temporada y la octava llamada del lote lo autoriza como controlador de combate. La autorización es necesaria para que `ProductionEngine.settleForCombat` pueda liquidar producción durante las fases 2 y 3. La novena llamada registra ProductionEngine y PrizeVault para impedir que se abra la siguiente temporada antes de completar la liquidación y la asignación de premios.
 
 ## Límites y precauciones
 
@@ -80,7 +81,7 @@ Comprobar cuidadosamente direcciones, `seasonId`, los permisos de los tres módu
 
 ## Cierre de temporada y ranking final
 
-Al llegar al `endTime` configurado, las reclamaciones y los ataques quedan bloqueados por los contratos. La liquidación final no la ejecuta cada jugador: un keeper debe iniciar el proceso global mediante `ProductionEngine.finalizeSeason(100)` y repetir las tandas hasta que `productionFinalized` sea verdadero. La última tanda acredita los excedentes de todas las parcelas a sus propietarios y comienza la instantánea del ranking en la misma transacción. Si el último puesto premiado tiene más de 100 empatados, el keeper continúa con `RankingEngine.continueFinalization(100)` hasta que `finalized` sea verdadero.
+Al llegar al `endTime` configurado, las reclamaciones y los ataques quedan bloqueados por los contratos. La liquidación final no la ejecuta cada jugador: un keeper debe iniciar el proceso global mediante `ProductionEngine.finalizeSeason(100)` y repetir las tandas hasta que `productionFinalized` sea verdadero. La última tanda acredita los excedentes de todas las parcelas a sus propietarios y marca producción finalizada. El inicio y la continuación del ranking son una etapa independiente, para que una pausa o fallo del ranking no revierta la liquidación de producción. Si el último puesto premiado tiene más de 100 empatados, el keeper continúa con `RankingEngine.continueFinalization(100)` hasta que `finalized` sea verdadero.
 
 En Sepolia, después de revisar temporada, direcciones y saldo de gas, se puede ejecutar:
 

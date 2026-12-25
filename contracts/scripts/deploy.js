@@ -186,6 +186,7 @@ async function main() {
     productionRate
   ]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
+  await (await manager.setSeasonClosureModules(seasonId, await production.getAddress(), await vault.getAddress())).wait();
 
   // Every deployment includes the season's immutable event calendar. It is
   // bound before ownership is transferred, and its authority follows manager.owner().
