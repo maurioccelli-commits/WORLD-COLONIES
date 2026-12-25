@@ -148,6 +148,8 @@ describe("Registered player administration and atomic asset grants", function ()
     await controller.connect(owner).grantLand(1, player.address, 16501, 1, 0);
     await expect(controller.connect(owner).grantLand(1, player.address, 16501, 2, 1))
       .to.be.revertedWithCustomError(land, "ParcelAlreadyMinted");
+    await expect(controller.connect(owner).grantLand(1, player.address, 16500, 1, 0))
+      .to.be.revertedWithCustomError(land, "InvalidLandId");
   });
 
   it("grants avatars only to registered players and enforces per-operation quantity limits", async function () {
