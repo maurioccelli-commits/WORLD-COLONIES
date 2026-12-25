@@ -279,7 +279,7 @@ async function main() {
     prizeVault: await vault.getAddress(),
     combatEngine: await combat.getAddress(),
     landProgression: await progression.getAddress(),
-    combatStatus: "DEPLOYED TO SEPOLIA; deterministic combat is active only during the configured season window",
+    combatStatus: `${localWorldChainFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : chainId === 11155111 ? "DEPLOYED TO ETHEREUM SEPOLIA" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     avatarSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     provisionalParameters: {
