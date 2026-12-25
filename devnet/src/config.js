@@ -1,9 +1,0 @@
-const path = require("node:path");
-const ROOT = path.resolve(__dirname, "../..");
-const CONTRACTS = path.join(ROOT, "contracts");
-const WEB = path.join(ROOT, "web");
-const DEPLOYMENT_FILE = "/tmp/devnet-deployment.json";
-const CHAIN_ID = 31338;
-const PORT = Number(process.env.PORT || 10000);
-const RPC_URL = "http://127.0.0.1:8545";
-module.exports = { ROOT, CONTRACTS, WEB, DEPLOYMENT_FILE, CHAIN_ID, PORT, RPC_URL };
