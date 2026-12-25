@@ -40,6 +40,7 @@ contract ProductionEngine is ReentrancyGuard {
     uint256 public constant MAX_LANDS_PER_CLAIM = 50;
     uint256 public constant MAX_LAND_IDS_PER_FINALIZATION = 100;
     uint256 public constant PRODUCTION_DENOMINATOR = SECONDS_PER_HOUR * 10_000;
+    uint256 public constant MAX_PRODUCTION_MULTIPLIER_BPS = 100_000;
 
     IProductionLand public immutable landNFT;
     IProductionSeasonManager public immutable seasonManager;
@@ -88,10 +89,15 @@ contract ProductionEngine is ReentrancyGuard {
 
     constructor(address landNFT_, address seasonManager_, uint256 seasonId_, uint256 rate_) {
         if (landNFT_ == address(0) || seasonManager_ == address(0)) revert ZeroAddress();
+        if (landNFT_.code.length == 0 || seasonManager_.code.length == 0) revert InvalidSeason();
         if (rate_ == 0) revert InvalidRate();
         (address tokenAddress, uint64 startTime, uint64 endTime) =
             IProductionSeasonManager(seasonManager_).seasons(seasonId_);
-        if (tokenAddress == address(0) || endTime <= startTime) revert InvalidSeason();
+        if (tokenAddress == address(0) || tokenAddress.code.length == 0 || endTime <= startTime) revert InvalidSeason();
+        uint256 maximumWeightedSeconds = uint256(endTime - startTime) * MAX_PRODUCTION_MULTIPLIER_BPS;
+        if (rate_ > (type(uint256).max - (PRODUCTION_DENOMINATOR - 1)) / maximumWeightedSeconds) {
+            revert InvalidRate();
+        }
 
         landNFT = IProductionLand(landNFT_);
         seasonManager = IProductionSeasonManager(seasonManager_);
@@ -260,7 +266,10 @@ contract ProductionEngine is ReentrancyGuard {
     function _weightedProductionSeconds(uint64 from, uint64 to) internal view returns (uint256) {
         address eventEngineAddress = seasonManager.eventEngineForSeason(seasonId);
         if (eventEngineAddress == address(0)) return uint256(to - from) * 10_000;
-        return IProductionEventEngine(eventEngineAddress).weightedProductionSeconds(seasonId, from, to);
+        uint256 weighted = IProductionEventEngine(eventEngineAddress).weightedProductionSeconds(seasonId, from, to);
+        uint256 maximumWeighted = uint256(to - from) * MAX_PRODUCTION_MULTIPLIER_BPS;
+        if (weighted > maximumWeighted) revert InvalidRate();
+        return weighted;
     }
 
     function _seasonEnd() internal view returns (uint64 endTime) {
