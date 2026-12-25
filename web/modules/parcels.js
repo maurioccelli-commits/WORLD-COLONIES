@@ -144,17 +144,26 @@ async function refreshAll(){
  }
 }
 
+function parcelDefensePercent(defenseReserve,parcelCount,tokensForFullProtection,defenseCap){
+ const count=BigInt(parcelCount),required=BigInt(tokensForFullProtection);
+ if(count===0n||required===0n)return null;
+ const perParcel=BigInt(defenseReserve)/count;
+ const raw=perParcel*100n*10n**18n/required;
+ const cap=BigInt(defenseCap);
+ return raw>cap?cap:raw;
+}
+
 async function renderLands(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentLand=land,currentProduction=production,currentCombat=combat,currentProgression=progression;
  const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  const host=$("landList");
  if(!ownedIds.length){if(isCurrent())host.innerHTML='<div class="empty">Todavía no tenés parcelas. Comprá la próxima parcela cuando la venta esté activa.</div>';return}
  const cards=[],displayIds=ownedIds.slice(0,60);
- let defenseShare=0n;
+ let reservesDefenseForUi=0n;
  if(currentCombat&&currentProgression&&requestedWallet){
   const reserves=await currentCombat.combatReservesOf(requestedWallet);
   if(!isCurrent())return;
-  defenseShare=ownedIds.length?BigInt(reserves.defense)/BigInt(ownedIds.length):0n;
+  reservesDefenseForUi=BigInt(reserves.defense);
  }
  for(let offset=0;offset<displayIds.length;offset+=20){
   const batch=displayIds.slice(offset,offset+20);
@@ -167,8 +176,7 @@ async function renderLands(signal){
    ]);
    let defensePercent=null;
    if(currentCombat&&currentProgression&&required>0n){
-    defensePercent=defenseShare*100n*10n**18n/BigInt(required);
-    if(defensePercent>BigInt(cap))defensePercent=BigInt(cap);
+    defensePercent=parcelDefensePercent(BigInt(reservesDefenseForUi),ownedIds.length,required,cap);
    }
    return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n,defensePercent};
   }));
