@@ -2,8 +2,6 @@
 pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import "@openzeppelin/contracts/utils/math/Math.sol";
-
 interface IProductionLand {
     function ownerOf(uint256 tokenId) external view returns (address);
     function exists(uint256 landId) external view returns (bool);
@@ -48,8 +46,6 @@ contract ProductionEngine is ReentrancyGuard {
     IProductionSeasonToken public immutable seasonToken;
     uint256 public immutable seasonId;
     uint256 public immutable tokensPerLandPerHour;
-    IProductionEventEngine public immutable eventEngine;
-
     mapping(uint256 => uint64) public lastClaimedAt;
     mapping(uint256 => uint256) public productionRemainderNumerator;
 
@@ -100,8 +96,6 @@ contract ProductionEngine is ReentrancyGuard {
         landNFT = IProductionLand(landNFT_);
         seasonManager = IProductionSeasonManager(seasonManager_);
         seasonToken = IProductionSeasonToken(tokenAddress);
-        address eventEngineAddress = IProductionSeasonManager(seasonManager_).eventEngineForSeason(seasonId_);
-        if (eventEngineAddress != address(0)) eventEngine = IProductionEventEngine(eventEngineAddress);
         seasonId = seasonId_;
         tokensPerLandPerHour = rate_;
     }
@@ -264,8 +258,9 @@ contract ProductionEngine is ReentrancyGuard {
     }
 
     function _weightedProductionSeconds(uint64 from, uint64 to) internal view returns (uint256) {
-        if (address(eventEngine) == address(0)) return uint256(to - from) * 10_000;
-        return eventEngine.weightedProductionSeconds(seasonId, from, to);
+        address eventEngineAddress = seasonManager.eventEngineForSeason(seasonId);
+        if (eventEngineAddress == address(0)) return uint256(to - from) * 10_000;
+        return IProductionEventEngine(eventEngineAddress).weightedProductionSeconds(seasonId, from, to);
     }
 
     function _seasonEnd() internal view returns (uint64 endTime) {
