@@ -156,7 +156,7 @@ contract ProductionEngine is ReentrancyGuard {
     }
 
     /// @notice Settles every parcel's remaining production after season end, in bounded permissionless batches.
-    /// @dev Once the cursor passes the highest minted ID, production minting is closed and ranking finalization starts.
+    /// @dev The first close call snapshots the compact season array; later mints cannot extend this finalization.
     function finalizeSeason(uint256 maxLandIds) external nonReentrant {
         if (!seasonManager.isModuleOperational(seasonId, 2)) revert ModulePaused();
         if (block.timestamp < _seasonEnd()) revert SeasonNotEnded();
@@ -218,7 +218,7 @@ contract ProductionEngine is ReentrancyGuard {
         }
 
         emit SeasonProductionFinalizationProgress(
-            cursor, highest, accountCount, totalMinted, completed
+            cursor, snapshotMax, accountCount, totalMinted, completed
         );
     }
 
