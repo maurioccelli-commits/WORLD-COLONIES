@@ -122,7 +122,7 @@ async function main() {
   });
 
   while (!(await production.productionFinalized())) {
-    const tx = await production.finalizeSeason(100);
+    const tx = await production.finalizeSeason(productionBatchSize);
     const receipt = await tx.wait();
     console.log("Lote de producción confirmado", {
       transactionHash: receipt.hash,
