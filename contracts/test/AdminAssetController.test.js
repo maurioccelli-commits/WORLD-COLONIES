@@ -56,6 +56,21 @@ describe("Registered player administration and atomic asset grants", function ()
 
 
 
+  it("locks progression controller setup when manager ownership has moved", async function () {
+    const { owner, outsider, manager, land, controller } = await fixture();
+    const season = await manager.seasons(1);
+    const Progression = await ethers.getContractFactory("LandProgression");
+    const unconfigured = await Progression.deploy(
+      await land.getAddress(), await manager.getAddress(), season.token, 1, owner.address, ethers.ZeroAddress
+    );
+    await manager.transferOwnership(outsider.address);
+    await expect(unconfigured.connect(owner).setAdminController(await controller.getAddress()))
+      .to.be.revertedWithCustomError(unconfigured, "AdminOwnerMismatch");
+    await unconfigured.transferOwnership(outsider.address);
+    await unconfigured.connect(outsider).setAdminController(await controller.getAddress());
+    expect(await unconfigured.adminController()).to.equal(await controller.getAddress());
+  });
+
   it("continues to grant assets after ownership is transferred to the multisig", async function () {
     const { owner, outsider, player, manager, registry, progression, controller, land } = await fixture();
     await manager.transferOwnership(outsider.address);
