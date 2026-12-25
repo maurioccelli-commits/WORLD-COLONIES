@@ -24,8 +24,14 @@ test("Ethereum Sepolia has separate deploy and read-only verification entry poin
   assert.equal(packageJson.scripts["verify:ethereum-sepolia"], "hardhat run scripts/verify-ethereum-sepolia.js --network ethereumSepolia");
   assert.match(deployEntry, /EXPECTED_SEPOLIA_CHAIN_ID = "11155111"/);
   assert.match(deployEntry, /REQUIRE_ADMIN_OWNER_ADDRESS = "true"/);
+  assert.match(deployEntry, /REQUIRE_TREASURY_ADDRESSES = "true"/);
+  assert.match(deploy, /DEVELOPMENT_TREASURY_ADDRESS and CREATOR_TREASURY_ADDRESS are required/);
+  assert.match(deploy, /chainId === 11155111 \? "Ethereum Sepolia" : "World Chain Sepolia"/);
   assert.match(deploy, /ADMIN_OWNER_ADDRESS is required for the Ethereum Sepolia deployment/);
   assert.match(verifyEntry, /EXPECTED_SEPOLIA_CHAIN_ID = "11155111"/);
+  assert.match(verify, /EXPECTED_WLD_TOKEN_ADDRESS/);
+  assert.doesNotMatch(verify, /EXPECTED_MOCK_WLD_ADDRESS/);
+  assert.match(verify, /chainId === 11155111 \? "Ethereum Sepolia" : "World Chain Sepolia"/);
   assert.match(deploy, /chainId !== expectedSepoliaChainId/);
   assert.match(verify, /chainId !== expectedSepoliaChainId/);
 });
