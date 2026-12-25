@@ -7,6 +7,8 @@ const { createRpcProxyRouter } = require("./routes/rpc-proxy");
 
 function createApp({ runtime, logger, config, ethers, fetchImpl }) {
   const app = express();
+  // Render terminates TLS and forwards the original client IP through one trusted proxy hop.
+  app.set("trust proxy", 1);
   app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
