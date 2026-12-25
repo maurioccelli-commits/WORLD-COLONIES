@@ -62,7 +62,7 @@ async function main() {
   const checks = [
     ["manager has configured admin owner", ethers.isAddress(adminOwner) && adminOwner !== ethers.ZeroAddress],
     ["manager owner matches deployment configuration", adminOwner.toLowerCase() === expectedAdminOwner.toLowerCase()],
-    ["test deployment uses its isolated MockWLD token", season.token !== ethers.ZeroAddress && (await vault.wldToken()).toLowerCase() === expectedMockWld.toLowerCase()],
+    ["test deployment uses its isolated MockWLD token", season.token !== ethers.ZeroAddress && (await vault.wld()).toLowerCase() === expectedMockWld.toLowerCase()],
     ["player registry belongs to admin owner", (await registry.owner()).toLowerCase() === adminOwner.toLowerCase()],
     ["season manager belongs to admin owner", (await manager.owner()).toLowerCase() === adminOwner.toLowerCase()],
     ["prize vault belongs to admin owner", (await vault.owner()).toLowerCase() === adminOwner.toLowerCase()],
