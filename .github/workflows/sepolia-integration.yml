@@ -1,0 +1,101 @@
+name: World Chain Sepolia integration test
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type DEPLOY_SEPOLIA_TESTS to deploy the isolated test environment"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-colonies-sepolia-integration
+  cancel-in-progress: false
+
+jobs:
+  deploy-and-verify:
+    if: inputs.confirmation == 'DEPLOY_SEPOLIA_TESTS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: contracts
+    env:
+      DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+      WORLDCHAIN_SEPOLIA_RPC_URL: ${{ secrets.WORLDCHAIN_SEPOLIA_RPC_URL }}
+      # Optional repository variable; defaults to the deployer when unset.
+      ADMIN_OWNER_ADDRESS: ${{ vars.ADMIN_OWNER_ADDRESS }}
+      # Deliberately unset WLD_TOKEN_ADDRESS: this test deploys MockWLD only.
+      WLD_TOKEN_ADDRESS: ""
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check required testnet credentials
+        run: |
+          test -n "$DEPLOYER_PRIVATE_KEY" || { echo "Missing DEPLOYER_PRIVATE_KEY GitHub Actions secret"; exit 1; }
+          test -n "$WORLDCHAIN_SEPOLIA_RPC_URL" || { echo "Missing WORLDCHAIN_SEPOLIA_RPC_URL GitHub Actions secret"; exit 1; }
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --include=optional --no-audit --no-fund
+          else
+            npm install --include=optional --no-audit --no-fund
+          fi
+      - name: Compile contracts
+        run: npm run compile
+      - name: Run contract regression tests
+        run: npm test
+      - name: Deploy isolated contracts to World Chain Sepolia
+        run: |
+          set -o pipefail
+          npm run deploy:sepolia 2>&1 | tee sepolia-deployment.log
+      - name: Prepare read-only verification inputs
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const raw = fs.readFileSync("sepolia-deployment.log", "utf8");
+          const marker = raw.lastIndexOf('{\n  "network"');
+          if (marker < 0) throw new Error("Deployment did not produce the expected address report.");
+          const end = raw.indexOf("\n}", marker);
+          if (end < 0) throw new Error("Deployment address report is incomplete.");
+          const data = JSON.parse(raw.slice(marker, end + 2));
+          if (Number(data.chainId) !== 4801) throw new Error("Refusing verification on a network other than World Chain Sepolia.");
+          const values = {
+            SEASON_ID: data.seasonId,
+            EXPECTED_ADMIN_OWNER_ADDRESS: data.adminOwner,
+            EXPECTED_MOCK_WLD_ADDRESS: data.mockWldAddress,
+            SEASON_MANAGER_ADDRESS: data.seasonManager,
+            PRIZE_VAULT_ADDRESS: data.prizeVault,
+            PLAYER_REGISTRY_ADDRESS: data.playerRegistry,
+            ADMIN_ASSET_CONTROLLER_ADDRESS: data.adminAssetController,
+            LAND_PROGRESSION_ADDRESS: data.landProgression,
+            LAND_NFT_ADDRESS: data.landNFT,
+            LAND_SALE_ADDRESS: data.landSale,
+            AVATAR_NFT_ADDRESS: data.combatAvatarNFT,
+            AVATAR_SALE_ADDRESS: data.combatAvatarSale,
+            PRODUCTION_ENGINE_ADDRESS: data.productionEngine,
+            RANKING_ENGINE_ADDRESS: data.rankingEngine,
+            COMBAT_ENGINE_ADDRESS: data.combatEngine
+          };
+          for (const [key, value] of Object.entries(values)) {
+            if (!value) throw new Error("Deployment report is missing " + key);
+            fs.appendFileSync(process.env.GITHUB_ENV, key + "=" + value + "\n");
+          }
+          NODE
+      - name: Verify deployed contracts and keep both sales stopped
+        run: npm run verify:sepolia
+      - name: Save Sepolia deployment report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-colonies-sepolia-test-report
+          path: contracts/sepolia-deployment.log
+          if-no-files-found: warn
+          retention-days: 30
