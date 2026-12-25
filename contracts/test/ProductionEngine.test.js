@@ -380,4 +380,31 @@ describe("ProductionEngine", function () {
     await expect(engine.connect(playerA).claimProduction(Array(51).fill(1)))
       .to.be.revertedWithCustomError(engine, "BatchTooLarge");
   });
+  it("finalizes only actual indexed parcels and freezes the array length on the first close batch", async function () {
+    const { playerA, playerB, minter, manager, engine, token } = await fixture();
+    await minter.mint(playerA.address, 10);
+    await minter.mint(playerB.address, 50);
+    expect(await engine.landNFT().then(async address => {
+      const nft = await ethers.getContractAt("SeasonalLandNFT", address);
+      return nft.existingLandIdsLength();
+    })).to.equal(5n);
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await engine.finalizeSeason(2);
+    expect(await engine.finalizationSnapshotTaken()).to.equal(true);
+    expect(await engine.finalizationMaxIndex()).to.equal(5n);
+    expect(await engine.finalizationCursor()).to.equal(3n);
+
+    // A late mint cannot extend a closure snapshot already in progress.
+    await minter.mint(playerB.address, 100);
+    const nft = await ethers.getContractAt("SeasonalLandNFT", await engine.landNFT());
+    expect(await nft.existingLandIdsLength()).to.equal(6n);
+    await engine.finalizeSeason(100);
+    expect(await engine.productionFinalized()).to.equal(true);
+    expect(await engine.finalizationMaxIndex()).to.equal(5n);
+    expect(await engine.lastClaimedAt(100)).to.equal(0n);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(7200n);
+  });
+
 });
