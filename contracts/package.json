@@ -13,6 +13,7 @@
     "verify:sepolia": "hardhat run scripts/verify-sepolia.js --network worldchainSepolia",
     "prepare:season-modules": "hardhat run scripts/deploy-season-modules.js --network worldchainSepolia",
     "test:safe-batch": "node --test scripts/safe-transaction-builder.test.js",
+    "test:integration-workflow": "node --test scripts/sepolia-integration-workflow.test.js",
     "finalize:season": "hardhat run scripts/finalize-season.js --network worldchainSepolia"
   },
   "devDependencies": {
