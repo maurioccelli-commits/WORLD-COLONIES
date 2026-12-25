@@ -50,6 +50,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
 
     event SaleStarted(uint256 avatarPrice);
     modifier onlySeasonAdmin() {
+        _checkOwner();
         if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
         _;
     }
