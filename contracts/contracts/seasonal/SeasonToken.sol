@@ -47,7 +47,6 @@ contract SeasonToken is ERC20 {
     bool private _movingEligible;
 
     error ZeroAddress();
-    error InvalidModule();
     error OnlySeasonManager();
     error OnlyMinter();
     error OnlyCombatController();
@@ -93,7 +92,7 @@ contract SeasonToken is ERC20 {
         external
         onlySeasonManager
     {
-        if (module == address(0) || module.code.length == 0) revert InvalidModule();
+        if (module == address(0)) revert ZeroAddress();
         if (canMint) {
             if (productionEngine != address(0) && productionEngine != module) {
                 revert ProductionEngineAlreadyConfigured();
@@ -109,7 +108,7 @@ contract SeasonToken is ERC20 {
 
     function setRankingEngine(address rankingEngine_) external onlySeasonManager {
         if (rankingEngine != address(0)) revert RankingEngineAlreadyConfigured();
-        if (rankingEngine_ == address(0) || rankingEngine_.code.length == 0) revert InvalidModule();
+        if (rankingEngine_ == address(0)) revert ZeroAddress();
         rankingEngine = rankingEngine_;
         emit RankingEngineConfigured(rankingEngine_);
     }
