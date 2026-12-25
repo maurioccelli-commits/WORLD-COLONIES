@@ -8,6 +8,10 @@ function createRpcProxyRouter({ runtime, logger, config, fetchImpl = fetch }) {
     const entry = rate.get(ip) || { start: now, count: 0 };
     if (now - entry.start > 60000) { entry.start = now; entry.count = 0; }
     entry.count += 1; rate.set(ip, entry);
+    if (rate.size > 10000) {
+      for (const [entryIp, window] of rate) if (now - window.start > 60 * 60 * 1000) rate.delete(entryIp);
+      while (rate.size > 10000) rate.delete(rate.keys().next().value);
+    }
     if (entry.count > 1200) return res.status(429).json({ error: "rpc_rate_limited" });
     try {
       const payload = JSON.parse(req.body.toString("utf8"));
