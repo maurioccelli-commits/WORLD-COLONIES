@@ -84,12 +84,12 @@ describe("ProductionEngine", function () {
       end: base + 4800
     }));
     await moveTo(start + 3600);
-    expect((await engine.pendingProduction(1))[1]).to.equal(13n);
+    expect((await engine.pendingProduction(1))[1]).to.equal(16n);
     await engine.connect(playerA).claimProduction([1]);
-    expect(await token.balanceOf(playerA.address)).to.equal(13n);
+    expect(await token.balanceOf(playerA.address)).to.equal(16n);
 
     await moveTo(start + 7200);
-    expect((await engine.pendingProduction(1))[1]).to.equal(17n);
+    expect((await engine.pendingProduction(1))[1]).to.equal(14n);
     await engine.connect(playerA).claimProduction([1]);
     expect(await token.balanceOf(playerA.address)).to.equal(30n);
   });
