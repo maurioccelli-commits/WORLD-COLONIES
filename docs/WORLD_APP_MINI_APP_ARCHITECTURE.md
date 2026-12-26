@@ -81,7 +81,7 @@ The old Render static preview and inherited HTML client are development artifact
 ## 7. Implementation sequence and acceptance tests
 
 1. **Partially implemented:** MiniKit-only World App bootstrap and World App provider authentication. Still requires an in-World-App device test.
-2. **Partially implemented:** SDK pinned to `@worldcoin/minikit-js@2.0.3`. Explicit batch payload shape must be reconciled against package types because the current npm README and migration guide differ.
+2. **Implemented at SDK/type level:** SDK pinned to `@worldcoin/minikit-js@2.0.3`; the v2 `transactions` payload and `to`/`data` fields were checked against the package source and migration guide. This does not replace a physical World App test.
 3. **Implemented on the research branch:** atomic batch submission, Developer Portal UserOperation polling, and successful on-chain receipt confirmation through the World App-backed ethers provider.
 4. **Implemented on the research branch:** parcel purchase sends exact `approve` + `buyLands(ids)` in one atomic World App batch; avatar purchase sends exact `approve` + `buyAvatars(quantity)` in one atomic batch. Both verify the corresponding sale event from the expected contract address.
 5. Add optional IDKit request UI and a backend proof-verification service. The "Not now" path must remain fully playable.
@@ -105,12 +105,13 @@ Implemented on the research branch:
 - Chain guard fixed to World Chain Mainnet (480), with no automatic network switching.
 - Static validator assertions that the wallet source has no `window.ethereum` or external chain-switch methods.
 - Fail-closed guards keep parcel and avatar purchases disabled until the native atomic batch path is verified.
+- Parcel purchases have a browser-local fail-closed journal: records are persisted before MiniKit submission, the returned `userOpHash` is persisted immediately, and unresolved entries block retries. Reconciliation checks the Developer Portal UserOperation status, transaction receipt, buyer/season/IDs, individual purchase events, batch summary and 70/20/10 distribution. Invalid/corrupt journal rows, unknown statuses, duplicate IDs and batches over 25 are rejected; regression tests cover these cases. This is not cross-device or server-side durability.
 - Added `web/modules/world-transactions.js`: validates the v2 `{ chainId: 480, transactions: [{ to, data, value? }] }` payload, requires `executedWith === 'minikit'`, validates `data.userOpHash`, polls the documented Developer Portal UserOperation endpoint, then waits for a successful on-chain receipt via the World App-backed ethers provider. Reverted, missing, or timed-out receipts fail closed.
 - Added isolated Node tests for the exact v2 payload, successful on-chain receipt, reverted and pending receipts, invalid calldata, and rejection outside World App; the web validator runs these tests and checks atomic purchase wiring.
 
 Not yet implemented or verified:
 - Real World App device testing of SDK initialization, wallet auth, atomic parcel/avatar purchases, Developer Portal allowlists, and gas/permission behavior.
-- Recovery and explicit reconciliation after UserOperation lookup failures or unknown/pending outcomes before any retry can be enabled.
+- Production-grade recovery across devices/sessions. The current parcel journal is browser-local `localStorage`, scoped by wallet and season; it validates stored records and blocks on malformed data, but it is not server-side and can be lost if browser storage is cleared. A `prepared` record created before MiniKit returns a `userOpHash` remains blocked and needs manual on-chain reconciliation. Do not enable purchases on the strength of this local journal alone.
 - World Developer Portal app registration, domain/contract/token permissions and production configuration.
 - IDKit client request flow, backend RP-signature endpoint, proof verification endpoint, and durable minimal verification-status storage.
 - Automated tests for verified/unverified gameplay parity.
