@@ -36,9 +36,10 @@ async function refreshAvatarSale(signal){
   setText("avatarTotalMinted",totalMinted.toString());
   setText("avatarPurchaseTotal",quantity>0n?fmt(total,18)+" WLD":"Cantidad inválida");
   const available=!!started&&!isPaused;
-  setDisabled("buyAvatarsBtn",!available||quantity===0n||avatarPurchaseInFlight);
+  setDisabled("buyAvatarsBtn",!available||quantity===0n||avatarPurchaseInFlight||window.WC_WORLD_APP_BATCH_READY!==true);
   if(!started)notice("avatarSaleNotice","La venta de avatares todavía no fue activada.");
   else if(isPaused)notice("avatarSaleNotice","La venta de avatares está pausada temporalmente.");
+  else if(window.WC_WORLD_APP_BATCH_READY!==true)notice("avatarSaleNotice","La venta está activa en el contrato, pero la compra está deshabilitada hasta validar el lote atómico de World App.");
   else notice("avatarSaleNotice","Venta activa: "+fmt(price,18)+" WLD por avatar. No hay límite de avatares por billetera.","good");
   await refreshAvatarApproval(signal);
  }catch(e){
@@ -79,6 +80,7 @@ async function revokeAvatarApproval(){
 async function buyAvatars(){
  if(refreshAllInFlight)refreshAllPending=true;
  if(avatarPurchaseInFlight){log("Ya hay una compra de avatares en curso; esperá su confirmación.");return}
+ if(window.WC_WORLD_APP_BATCH_READY!==true){const message="Compra de avatares temporalmente deshabilitada: falta validar la aprobación y compra atómicas de World App. No se envió ninguna transacción.";notice("avatarSaleNotice",message);log(message);return}
  if(!avatarSale||!avatarNFT||!wld||!wallet){const message="Conectá tu billetera y verificá los contratos de avatares.";notice("avatarSaleNotice",message);log(message);return}
  const quantity=readAvatarQuantity();
  if(quantity===0n){notice("avatarSaleNotice","Ingresá una cantidad entera mayor que cero.");return}
