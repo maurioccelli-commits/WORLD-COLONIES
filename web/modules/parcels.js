@@ -347,6 +347,7 @@ async function buySelectedLandBatch(){
   const chunks=splitLandBatch(ids,LAND_BATCH_MAX_PER_OPERATION);
   for(let index=0;index<chunks.length;index++){
    const chunkIds=chunks[index],total=price*BigInt(chunkIds.length);
+   currentJournalRow=null;
    currentJournalRow=journal.create({wallet:requestedWallet,seasonId,saleAddress:currentSale.target,ids:chunkIds,price:price.toString()});
    if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió antes del lote "+(index+1)+"."),{code:"STALE_SESSION"});
    log("Lote "+(index+1)+"/"+chunks.length+": solicitando aprobación de World App para "+chunkIds.length+" parcelas. Cada lote es una UserOperation atómica independiente.");
