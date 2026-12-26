@@ -315,7 +315,7 @@ function updateLandBatchControls(){
  const count=selectedLandBatch.size,ids=[...selectedLandBatch].sort((a,b)=>a-b);
  const label=$("landBatchStatus"),buy=$("buyLandBatchBtn"),add=$("addLandToBatchBtn");
  if(label)label.textContent=count+" / 100 parcelas seleccionadas"+(count?" · #"+ids.join(", #"):"");
- if(add){const id=Number(globeState.selected||0);add.disabled=!id||id>globeState.maxLands||globeOccupiedIds.has(id)||count>=100||selectedLandBatch.has(id)||window.WC_WORLD_APP_BATCH_READY!==true}
+ if(add){const id=Number(globeState.selected||0);add.disabled=!id||id>globeState.maxLands||globeOccupiedIds.has(id)||count>=100||selectedLandBatch.has(id)}
  if(buy){buy.disabled=count<1||count>100||!wallet||!sale||!saleAvailable||window.WC_WORLD_APP_BATCH_READY!==true||landPurchaseInFlight;buy.textContent="Comprar lote ("+count+")"}
 }
 async function buySelectedLandBatch(){
@@ -347,7 +347,7 @@ async function buySelectedLandBatch(){
    if(parsed?.name==="LandPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())purchased.add(Number(parsed.args.landId));
    if(parsed?.name==="LandsPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())summary=parsed.args;
   }catch{}}
-  if(ids.some(id=>!purchased.has(id))||purchased.size!==ids.length||!summary||Number(summary.quantity)!==ids.length||BigInt(summary.totalPaid)!==total){
+  if(ids.some(id=>!purchased.has(id))||purchased.size!==ids.length||!summary||Number(summary.quantity)!==ids.length||BigInt(summary.totalPaid)!==total||Number(summary.firstLandId)!==ids[0]||Number(summary.lastLandId)!==ids[ids.length-1]){
    throw Object.assign(new Error("Receipt confirmado, pero los eventos no coinciden con todas las parcelas y el importe esperado. Se requiere reconciliación on-chain."),{code:"PURCHASE_BATCH_EVENTS_MISMATCH",transactionHash:batch.transactionHash});
   }
   confirmed=true;selectedLandBatch.clear();
