@@ -361,7 +361,14 @@ async function buySelectedLandBatch(){
  const ids=[...selectedLandBatch].sort((a,b)=>a-b);
  const journal=window.WC_LAND_PURCHASE_JOURNAL;
  if(!journal){notice("targetNotice","Registro seguro no disponible. Compra bloqueada.");return}
- if(journal.unresolved(wallet,seasonId).length){\n  notice("targetNotice","Consultando el estado de la compra anterior; no se enviará una nueva operación…");\n  const result=await reconcilePendingLandPurchases();\n  const remaining=journal.unresolved(wallet,seasonId).length;\n  notice("targetNotice",remaining?"Sigue habiendo una operación sin resolver ("+remaining+"). No se enviará otra compra. Volvé a consultar más tarde.":"La operación anterior quedó conciliada. Revisá las parcelas y volvé a pulsar Comprar para iniciar otra operación.",""+(remaining?"warn":"good"));\n  if(result.resolved&&wallet&&manager)await refreshAll().catch(()=>{});\n  return;\n }
+ if(journal.unresolved(wallet,seasonId).length){
+  notice("targetNotice","Consultando el estado de la compra anterior; no se enviará una nueva operación…");
+  const result=await reconcilePendingLandPurchases();
+  const remaining=journal.unresolved(wallet,seasonId).length;
+  notice("targetNotice",remaining?"Sigue habiendo una operación sin resolver ("+remaining+"). No se enviará otra compra. Volvé a consultar más tarde.":"La operación anterior quedó conciliada. Revisá las parcelas y volvé a pulsar Comprar para iniciar otra operación.",remaining?"warn":"good");
+  if(result.resolved&&wallet&&manager)await refreshAll().catch(()=>{});
+  return;
+ }
  if(ids.length<1||ids.length>100){notice("targetNotice","Seleccioná entre 1 y 100 parcelas.");return}
  if(ids.some(id=>!Number.isInteger(id)||id<1||id>globeState.maxLands||globeOccupiedIds.has(id))){notice("targetNotice","El lote contiene parcelas inválidas u ocupadas. Revisá la selección.");return}
  if(window.WC_WORLD_APP_BATCH_READY!==true){const message="Compra agrupada deshabilitada hasta validar lotes de hasta 25 parcelas y recuperación de operaciones pendientes en World App. No se envió ninguna transacción.";log(message);notice("targetNotice",message);return}
