@@ -136,7 +136,7 @@ async function previewSeasonCreation(){
 }
 async function prepareSeasonCreation(){
  try{
-  if(!adminExecutionReady||!signer)throw Error("Conectá la billetera propietaria o un firmante Safe autorizado.");
+  if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá la billetera propietaria o un firmante Safe autorizado.");
   const preview=await previewSeasonCreation();
   const tokenName=($("seasonTokenName")?.value||"").trim(),tokenSymbol=($("seasonTokenSymbol")?.value||"").trim();
   if(!tokenName||!tokenSymbol)throw Error("El nombre y el símbolo del token no pueden quedar vacíos.");
