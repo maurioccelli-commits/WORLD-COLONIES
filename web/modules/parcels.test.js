@@ -27,3 +27,16 @@ test("parcel UI no longer uses the wallet's total token balance as defense",()=>
  assert.match(source,/defenseTokensForFullProtectionOf\(id\)/);
  assert.match(source,/defenseCapOf\(id\)/);
 });
+
+test("100-parcel UI batch sends exact approve plus one buyLands call and verifies every receipt event",()=>{
+ assert.match(source,/selectedLandBatch\.size>=100/);
+ assert.match(source,/price\*BigInt\(ids\.length\)/);
+ assert.match(source,/submitAtomicBatch\(\[/);
+ assert.match(source,/encodeFunctionData\("approve",\[addr\("landSale"\),total\]\)/);
+ assert.match(source,/encodeFunctionData\("buyLands",\[ids\.map\(BigInt\)\]\)/);
+ assert.match(source,/parsed\?\.name==="LandPurchased"/);
+ assert.match(source,/parsed\?\.name==="LandsPurchased"/);
+ assert.match(source,/summary\.firstLandId/);
+ assert.match(source,/summary\.lastLandId/);
+ assert.match(source,/window\.WC_WORLD_APP_BATCH_READY!==true/);
+});
