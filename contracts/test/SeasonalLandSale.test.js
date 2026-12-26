@@ -165,7 +165,7 @@ describe("Seasonal land sale", function () {
       const landId = BigInt(i + 1);
       expect(await land.ownerOf(landId)).to.equal(buyer.address);
       expect(await land.existingLandIdAt(i)).to.equal(landId);
-      expect(await land.tokenURI(landId)).to.match(/^data:application\\/json;base64,/);
+      expect(await land.tokenURI(landId)).to.match(/^data:application\/json;base64,/);
     }
     const saleEvents = receipt.logs.flatMap(log => {
       try { const parsed = sale.interface.parseLog(log); return parsed ? [parsed] : []; }
