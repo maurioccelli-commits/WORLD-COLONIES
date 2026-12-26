@@ -124,7 +124,7 @@ function clearWorldAppWalletSession(){
  wallet=null;signer=null;manager=null;land=null;sale=null;avatarNFT=null;avatarSale=null;playerRegistry=null;adminAssetController=null;token=null;production=null;combat=null;ranking=null;wld=null;
  hideAdminPanel();clearInterval(refreshTimer);clearInterval(liveRefreshTimer);
  setText("walletState","Billetera desconectada");setText("refreshStatus","Esperando billetera");
- if($("connectBtn"))$("connectBtn").textContent="Conectar billetera";
+ if($("connectBtn"))$("connectBtn").textContent="Conectar World App";
 }
 if(window.WC_WORLD_PROVIDER&&typeof window.WC_WORLD_PROVIDER.on==="function"){
  window.WC_WORLD_PROVIDER.on("accountsChanged",accounts=>{
