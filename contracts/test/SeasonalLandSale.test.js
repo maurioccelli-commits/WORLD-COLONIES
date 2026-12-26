@@ -180,6 +180,7 @@ describe("Seasonal land sale", function () {
     expect(batchEvents[0].args.totalPaid).to.equal(total);
     expect(receipt.gasUsed).to.be.gt(0n);
     expect(receipt.gasUsed).to.be.lte(estimatedGas);
+    console.log("100-parcel local gasUsed:", receipt.gasUsed.toString(), "estimatedGas:", estimatedGas.toString());
   });
 
   it("rejects duplicate IDs and invalid batch sizes without charging or minting", async function () {
