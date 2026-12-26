@@ -63,11 +63,13 @@ npx serve web
 ```
 
 El cliente permanece en modo de vista previa sin contratos mientras las direcciones sean cero.
-## Bloqueo temporal de escrituras hasta completar MiniKit
+## Escrituras World App y bloqueo de compras
 
-Las instancias de contratos del cliente se conectan actualmente al proveedor de solo lectura, no al signer de ethers. Esto es intencional: impide que las rutas heredadas que todavía llaman métodos de escritura directamente (registro, revocación de approvals, reclamos, reservas/ataques, mejoras y operaciones administrativas) puedan firmar transacciones por fuera de `MiniKit.sendTransaction`.
+Todas las instancias de contratos del cliente se conectan al proveedor de solo lectura, nunca a un signer de ethers. Las escrituras de jugador y administración se codifican y envían mediante `MiniKit.sendTransaction` a través de `world-transactions.js`; el adaptador exige ejecución nativa de World App, consulta la UserOperation en Developer Portal y espera un receipt on-chain exitoso.
 
-La compra de parcelas y avatares ya usa el adaptador atómico de MiniKit, pero permanece deshabilitada por `WC_WORLD_APP_BATCH_READY=false`. Las demás escrituras deben migrarse al mismo adaptador, con verificación de UserOperation, receipt y eventos, antes de habilitar contratos de producción. Mientras tanto, las lecturas y el diagnóstico de conexión pueden probarse dentro de World App; las acciones que requieren firma no están listas.
+Migradas al adaptador: registro de jugadores, compras de parcelas y avatares, revocación de allowances, reclamos de producción, reservas y ataques, mejoras de parcelas, reclamos/finalización de premios, concesiones y configuración administrativa, pausa de módulos y apertura de ventas. Las operaciones administrativas de una Safe 2-de-3 siguen exportándose como lote JSON para Safe Transaction Builder; no se intenta firmar una Safe desde la EOA de un propietario.
+
+Las compras de parcelas y avatares permanecen deshabilitadas por `WC_WORLD_APP_BATCH_READY=false`. No se habilitarán hasta completar permisos de Developer Portal y probar el flujo real en World App, incluida la atomicidad, recuperación y comportamiento de gas. La migración del adaptador no constituye una prueba en dispositivo ni garantiza patrocinio de gas.
 
 ## Organización del código
 
