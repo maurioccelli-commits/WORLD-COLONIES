@@ -251,7 +251,7 @@ async function buyLand(landId){
    {to:currentSale.target,data:currentSale.interface.encodeFunctionData("buyLands",[[BigInt(landId)]])}
   ],{provider});
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió después de la confirmación."),{code:"STALE_SESSION"});
-  const purchased=batch.receipt.logs.some(entry=>{try{const parsed=currentSale.interface.parseLog(entry);return parsed?.name==="LandPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase()&&BigInt(parsed.args.landId)===BigInt(landId)}catch{return false}});
+  const purchased=batch.receipt.logs.some(entry=>{try{const parsed=currentSale.interface.parseLog(entry);return entry.address.toLowerCase()===currentSale.target.toLowerCase()&&parsed?.name==="LandPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase()&&BigInt(parsed.args.landId)===BigInt(landId)}catch{return false}});
   if(!purchased)throw Object.assign(new Error("La transacción se confirmó, pero no se encontró el evento LandPurchased esperado. Se requiere reconciliación on-chain."),{code:"PURCHASE_EVENT_MISSING",transactionHash:batch.transactionHash});
   confirmed=true;
   log("Compra atómica confirmada: parcela #"+landId+" acuñada · "+batch.transactionHash);
