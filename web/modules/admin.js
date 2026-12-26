@@ -7,6 +7,7 @@ let adminSafeMode=false;
 let manualPrizeCandidate=null;
 let landGrantCandidate=null;
 let avatarGrantCandidate=null;
+let adminOperationInFlight=false;
 function adminHealthContract(address,abi){return new ethers.Contract(address,abi,readProvider||provider)}
 function healthStatusClass(status){return status==="OK"?"ok":status==="FALLO"?"fail":status==="DEGRADADO"?"warn":""}
 function renderAdminHealth(){
@@ -499,9 +500,9 @@ async function manualPayPrize(){
   if(!finalized||claimed||BigInt(amount)===0n||BigInt(amount)!==manualPrizeCandidate.amount)throw Error("El premio cambió o ya fue reclamado. Volvé a verificar antes de continuar.");
   if(!window.confirm("Confirmá la entrega manual de "+fmt(amount,18)+" WLD a "+recipient+". El contrato solo permite pagar el importe ya asignado y bloquea duplicados."))return;
   setDisabled("manualPrizePayBtn",true);
-  const tx=await vault.claimPrizeFor(seasonId,recipient);
-  await tx.wait();
-  log("Entrega manual de premio confirmada on-chain a "+recipient+".");
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(vault,"claimPrizeFor",[seasonId,recipient],provider);
+  if(!(await vault.prizeClaimed(seasonId,recipient)))throw Object.assign(new Error("La transacción se confirmó, pero PrizeVault todavía no registra el premio como cobrado."),{code:"PRIZE_STATE_MISMATCH",transactionHash:result.transactionHash});
+  log("Entrega manual de premio confirmada on-chain a "+recipient+" · "+result.transactionHash);
   manualPrizeCandidate=null;
   setText("manualPrizeStatus","Pago confirmado. El contrato registró la entrega y bloqueó un segundo cobro.");
   try{await refreshAll();await refreshSeasonWinnersReview();}catch(refreshError){log("El pago quedó confirmado; falló la actualización de pantalla: "+(refreshError.message||String(refreshError)));}
@@ -533,8 +534,10 @@ async function configureSeasonProgression(){
   const [owner,configuredSeason,candidateSeasonManager,candidateLand,candidateController,current]=await Promise.all([candidate.owner(),candidate.seasonId(),candidate.seasonManager(),candidate.landNFT(),candidate.adminController(),adminAssetController.progressionForSeason(seasonId)]);
   if(current!==zero)throw Error("Esta temporada ya tiene una progresión vinculada. No se puede reemplazar.");
   if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(configuredSeason)!==BigInt(seasonId)||candidateSeasonManager.toLowerCase()!==addr("seasonManager").toLowerCase()||candidateLand.toLowerCase()!==addr("landNFT").toLowerCase()||candidateController.toLowerCase()!==(await adminAssetController.getAddress()).toLowerCase())throw Error("El contrato debe pertenecer al administrador, corresponder a esta temporada y estar enlazado al NFT/controlador correctos.");
-  const tx=await adminAssetController.setSeasonProgression(seasonId,address);await tx.wait();
-  setText("adminGrantStatus","Progresión de temporada vinculada correctamente. Ya podés conceder parcelas.");
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(adminAssetController,"setSeasonProgression",[seasonId,address],provider);
+  const linked=await adminAssetController.progressionForSeason(seasonId);
+  if(linked.toLowerCase()!==address.toLowerCase())throw Object.assign(new Error("La transacción se confirmó, pero la progresión vinculada no coincide."),{code:"PROGRESSION_LINK_MISMATCH",transactionHash:result.transactionHash});
+  setText("adminGrantStatus","Progresión de temporada vinculada correctamente · "+result.transactionHash+". Ya podés conceder parcelas.");
   await runOneHealthCheck("adminAssets");
  }catch(e){setText("adminGrantStatus",e.shortMessage||e.message||String(e));}
 }
@@ -575,8 +578,10 @@ async function executeLandGrant(){
   if((await adminAssetController.progressionForSeason(seasonId)).toLowerCase()!==progressionAddress.toLowerCase())throw Error("La progresión de temporada cambió. Volvé a verificar la concesión.");
   if(!window.confirm("Confirmá la concesión de parcela "+landId+" a "+recipient+". Tipo: "+["común","minera","defensiva"][specialization]+". Nivel: "+level+". Esta operación es on-chain e irreversible."))return;
   setDisabled("grantLandBtn",true);
-  const tx=await adminAssetController.grantLand(seasonId,recipient,landId,level,specialization);await tx.wait();
-  landGrantCandidate=null;setText("adminGrantStatus","Parcela "+landId+" concedida y nivel/especialización guardados atómicamente.");
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(adminAssetController,"grantLand",[seasonId,recipient,landId,level,specialization],provider);
+  const [ownerAfter,levelAfter,specializationAfter]=await Promise.all([land.ownerOf(landId),progression.levelOf(landId),progression.specializationOf(landId)]);
+  if(ownerAfter.toLowerCase()!==recipient.toLowerCase()||Number(levelAfter)!==level||Number(specializationAfter)!==specialization)throw Object.assign(new Error("La transacción se confirmó, pero el NFT o su progresión no coinciden con la concesión solicitada."),{code:"LAND_GRANT_STATE_MISMATCH",transactionHash:result.transactionHash});
+  landGrantCandidate=null;setText("adminGrantStatus","Parcela "+landId+" concedida y nivel/especialización verificados · "+result.transactionHash+".");
   log("Concesión administrativa confirmada: parcela "+landId+" a "+recipient+".");
   await runOneHealthCheck("adminAssets");
  }catch(e){setText("adminGrantStatus",e.shortMessage||e.message||String(e));setDisabled("grantLandBtn",true);}
@@ -605,8 +610,11 @@ async function executeAvatarGrant(){
   if(!(await playerRegistry.isRegistered(recipient)))throw Error("La billetera dejó de figurar como registrada.");
   if(!window.confirm("Confirmá la concesión de "+quantity+" avatares a "+recipient+". Los NFT serán intransferibles."))return;
   setDisabled("grantAvatarsBtn",true);
-  const tx=await adminAssetController.grantAvatars(grantSeasonId,recipient,quantity);await tx.wait();
-  avatarGrantCandidate=null;setText("adminAvatarStatus",quantity+" avatares concedidos correctamente. La operación quedó registrada on-chain.");
+  const before=BigInt(await avatarNFT.avatarCountOf(recipient));
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(adminAssetController,"grantAvatars",[grantSeasonId,recipient,quantity],provider);
+  const after=BigInt(await avatarNFT.avatarCountOf(recipient));
+  if(after!==before+BigInt(quantity))throw Object.assign(new Error("La transacción se confirmó, pero el total de avatares del destinatario no coincide con la concesión."),{code:"AVATAR_GRANT_STATE_MISMATCH",transactionHash:result.transactionHash});
+  avatarGrantCandidate=null;setText("adminAvatarStatus",quantity+" avatares concedidos y verificados · "+result.transactionHash+".");
   log("Concesión administrativa de "+quantity+" avatares confirmada a "+recipient+".");
   await runOneHealthCheck("adminAssets");
  }catch(e){setText("adminAvatarStatus",e.shortMessage||e.message||String(e));setDisabled("grantAvatarsBtn",true);}
@@ -676,8 +684,8 @@ async function continueSeasonFinalization(){
   if(finalized)throw Error("El reparto ya está finalizado.");
   if(!window.confirm("Se procesará un lote de hasta 100 pasos del ranking y/o reparto. Puede ser necesario repetir la operación en transacciones separadas. ¿Continuar?"))return;
   setDisabled("continueSeasonFinalizationBtn",true);
-  const tx=await vault.processSeasonFinalization(seasonId,100);
-  await tx.wait();
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(vault,"processSeasonFinalization",[seasonId,100],provider);
+  setText("seasonFinalizationStatus","Lote confirmado on-chain · "+result.transactionHash+". Consultando el avance actualizado…");
   setText("seasonFinalizationStatus","Lote confirmado on-chain. Consultando el avance actualizado…");
   await refreshSeasonFinalizationStatus();
   await refreshSeasonWinnersReview();
@@ -732,7 +740,7 @@ const ADMIN_OPERATIONS_ABI=[
 let adminOperationsSnapshot=null;
 function adminOperationsContract(write=false){
  if(!configured("seasonManager"))throw Error("SeasonManager no configurado.");
- return new ethers.Contract(addr("seasonManager"),ADMIN_OPERATIONS_ABI,write?signer:(readProvider||provider));
+ return new ethers.Contract(addr("seasonManager"),ADMIN_OPERATIONS_ABI,readProvider||provider);
 }
 function renderAdminOperations(){
  const grid=$("adminOperationsGrid");if(!grid)return;grid.replaceChildren();
@@ -834,7 +842,9 @@ function downloadAdminSafeBatch(){
  document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
 }
 async function submitAdminOperations(descriptors,name,description){
- if(!adminExecutionReady||!signer)throw Error("Conectá una billetera autorizada.");
+ if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá una billetera autorizada.");
+ if(!Array.isArray(descriptors)||!descriptors.length)throw Error("No hay operaciones administrativas para enviar.");
+ if(adminOperationInFlight)throw Error("Ya hay una operación administrativa en curso.");
  if(adminSafeMode){
   const network=await provider.getNetwork();
   const batch=createAdminSafeBatch(descriptors,name,description,network.chainId);
@@ -843,19 +853,25 @@ async function submitAdminOperations(descriptors,name,description){
   field.value=JSON.stringify(batch,null,2);panel.hidden=false;
   setText("adminOperationsStatus","Lote Safe 2-de-3 preparado. Descargalo e importalo en Safe Transaction Builder; no se ejecutó ninguna transacción.");
   log("Lote administrativo preparado para Safe Transaction Builder; pendiente de 2 firmas y ejecución.");
-  return false;
+  return {safeBatch:true};
  }
- for(const item of descriptors){
-  const contract=new ethers.Contract(item.to,item.abi,signer);
-  const tx=await contract[item.method](...item.args);
-  await tx.wait();
+ adminOperationInFlight=true;
+ try{
+  const transactions=descriptors.map(item=>{
+   if(!ethers.isAddress(item.to)||item.to.toLowerCase()===zero.toLowerCase())throw Error("Destino administrativo inválido.");
+   const iface=new ethers.Interface(item.abi);
+   return {to:item.to,data:iface.encodeFunctionData(item.method,item.args||[]),value:"0x0"};
+  });
+  const result=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch(transactions,{provider});
+  await refreshAdminOperations();
+  return result;
+ }finally{
+  adminOperationInFlight=false;
  }
- await refreshAdminOperations();
- return true;
 }
 async function setAdminModuleState(id,state){
  try{
-  if(!adminExecutionReady||!signer)throw Error("Conectá una billetera autorizada.");
+  if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá una billetera autorizada.");
   const item=ADMIN_OPERATION_MODULES[id];
   if(!item||(item.sale&&state!==1))throw Error("Las ventas solo se pausan aquí y se reanudan mediante su apertura específica.");
   const action=state===1?"pausar":"reanudar";
@@ -867,7 +883,7 @@ async function setAdminModuleState(id,state){
 }
 async function openAdminSale(kind){
  try{
-  if(!adminExecutionReady||!signer)throw Error("Conectá una billetera autorizada.");
+  if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá una billetera autorizada.");
   const fn=kind==="land"?"openLandSales":"openAvatarSales";
   if(!window.confirm("¿Confirmás la apertura administrativa de la venta de "+(kind==="land"?"parcelas":"avatares")+" para la temporada "+seasonId+"?"))return;
   const saleAddress=kind==="land"?addr("landSale"):addr("combatAvatarSale");
@@ -884,7 +900,7 @@ async function openAdminSale(kind){
 }
 async function toggleAdminEmergencyPause(){
  try{
-  if(!adminExecutionReady||!signer)throw Error("Conectá una billetera autorizada.");
+  if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá una billetera autorizada.");
   const next=!adminOperationsSnapshot?.emergencyPaused;
   if(!window.confirm(next?"¿Activar la pausa global de emergencia?":"¿Quitar la pausa global? Los módulos individualmente pausados seguirán pausados."))return;
   await submitAdminOperations([{to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:"setEmergencyPause",args:[next,ethers.id("Admin panel: emergency pause "+next)]}],
