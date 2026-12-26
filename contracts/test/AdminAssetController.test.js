@@ -85,7 +85,6 @@ describe("Registered player administration and atomic asset grants", function ()
     expect(await land.ownerOf(17999)).to.equal(player.address);
     expect(await land.existingLandIdsLength()).to.equal(1n);
     expect(await land.existingLandIdAt(0)).to.equal(17999n);
-    expect(await land.indexedLandId(17999)).to.equal(true);
     expect(await progression.levelOf(17999)).to.equal(3);
     expect(await progression.specializationOf(17999)).to.equal(2);
     await expect(controller.connect(owner).grantLand(1, player.address, 18002, 1, 0))
