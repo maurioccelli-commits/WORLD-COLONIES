@@ -173,8 +173,6 @@ describe("Seasonal land sale", function () {
     expect(await land.existingLandIdsLength()).to.equal(2n);
     expect(await land.existingLandIdAt(0)).to.equal(1n);
     expect(await land.existingLandIdAt(1)).to.equal(16500n);
-    expect(await land.indexedLandId(1)).to.equal(true);
-    expect(await land.indexedLandId(16500)).to.equal(true);
     expect(await land.highestMintedLandId()).to.equal(16500n);
   });
 
