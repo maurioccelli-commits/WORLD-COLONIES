@@ -61,5 +61,10 @@
   let receipt;try{receipt=await waitForTransactionReceipt(userOperation.transactionHash,options.provider,options)}catch(error){error.userOpHash=userOpHash;error.transactionHash=userOperation.transactionHash;throw error}
   return {...userOperation,receipt,from:submitted.data?.from||null};
  }
- window.WC_WORLD_TRANSACTIONS=Object.freeze({submitAtomicBatch,waitForUserOperation,waitForTransactionReceipt,validateTransactions});
+ async function submitContractCall(contract,method,args,provider,options={}){
+  if(!contract||!contract.target||!contract.interface||typeof contract.interface.encodeFunctionData!=="function")throw fail("Contrato inválido para enviar la operación.","INVALID_CONTRACT");
+  const data=contract.interface.encodeFunctionData(method,args||[]);
+  return submitAtomicBatch([{to:contract.target,data,value:"0x0"}],{...options,provider});
+ }
+ window.WC_WORLD_TRANSACTIONS=Object.freeze({submitAtomicBatch,submitContractCall,waitForUserOperation,waitForTransactionReceipt,validateTransactions});
 })();
