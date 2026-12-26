@@ -35,6 +35,7 @@
    if(!worldProvider||typeof worldProvider.request!=="function")throw new Error("No se pudo obtener el proveedor nativo de World App.");
    window.WC_MINIKIT=MiniKit;
    window.WC_WORLD_PROVIDER=worldProvider;
+   window.WC_WORLD_APP_BATCH_READY=false; // Enabled only after atomic batch + receipt tests pass inside World App.
    document.body.classList.remove("world-app-unavailable");
    const panel=document.getElementById("worldAppUnavailable");if(panel)panel.remove();
    return {available:true,chainId:480};
