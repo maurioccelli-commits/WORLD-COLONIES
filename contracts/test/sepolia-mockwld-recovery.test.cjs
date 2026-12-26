@@ -39,6 +39,8 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
     const result = spawnSync(process.execPath, [helper], { cwd: root, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const updated = fs.readFileSync(target, "utf8");
+    const syntaxCheck = spawnSync(process.execPath, ["--check", target], { encoding: "utf8" });
+    assert.equal(syntaxCheck.status, 0, syntaxCheck.stderr || syntaxCheck.stdout);
     assert.match(updated, /REUSE_EXISTING_MOCK_WLD/);
     assert.match(updated, /DEPLOY_STAGE_BEGIN/);
     assert.match(updated, /DEPLOY_STAGE_BROADCAST/);
