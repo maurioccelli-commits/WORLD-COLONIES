@@ -8,6 +8,13 @@ const { spawnSync } = require("node:child_process");
 const { test } = require("node:test");
 
 const helper = path.resolve(__dirname, "../diagnostics/apply-sepolia-mockwld-recovery.js");
+const originalDeployFunction = `async function deployContract(name, args = []) {
+  const Factory = await ethers.getContractFactory(name);
+  const contract = await Factory.deploy(...args);
+  await contract.waitForDeployment();
+  return contract;
+}`;
+
 const original = `  if (wldAddress) {
     if (!ethers.isAddress(wldAddress)) throw new Error("WLD_TOKEN_ADDRESS is not a valid address.");
     wld = wldAddress;
@@ -32,7 +39,7 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
     const result = spawnSync(process.execPath, [helper], { cwd: root, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const updated = fs.readFileSync(target, "utf8");
-    assert.match(updated, /REUSE_EXISTING_MOCK_WLD/);
+    assert.match(updated, /REUSE_EXISTING_MOCK_WLD/);\n    assert.match(updated, /DEPLOY_STAGE_BEGIN/);\n    assert.match(updated, /DEPLOY_STAGE_BROADCAST/);\n    assert.match(updated, /DEPLOY_STAGE_CONFIRMED/);\n    assert.match(updated, /DEPLOY_STAGE_FAILURE/);\n    assert.match(updated, /rpcCode/);\n    assert.match(updated, /contract: name/);
     assert.match(updated, /EXPECTED_REUSED_MOCK_WLD_ADDRESS/);
     assert.match(updated, /provider\.getLogs/);
     assert.match(updated, /fromBlock \+= 10/);
