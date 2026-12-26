@@ -61,13 +61,23 @@ if (!walletSource.includes("window.WC_WORLD_PROVIDER") ||
 if (!worldTransactionsSource.includes("transactions:normalized") ||
     !worldTransactionsSource.includes("chainId:480") ||
     !worldTransactionsSource.includes("/api/v2/minikit/userop/") ||
-    !worldTransactionsSource.includes("USER_OP_PENDING")) {
-  throw new Error("The World App adapter must submit the pinned v2 atomic payload and reconcile UserOperation receipts fail-closed.");
+    !worldTransactionsSource.includes("USER_OP_PENDING") ||
+    !worldTransactionsSource.includes("waitForTransactionReceipt") ||
+    !worldTransactionsSource.includes("provider.waitForTransaction")) {
+  throw new Error("The World App adapter must submit the pinned v2 atomic payload and verify a successful on-chain receipt.");
+}
+if (!parcelSource.includes("submitAtomicBatch") ||
+    !parcelSource.includes("encodeFunctionData(\"buyLands\"") ||
+    !parcelSource.includes("LandPurchased") ||
+    !avatarSource.includes("submitAtomicBatch") ||
+    !avatarSource.includes("encodeFunctionData(\"buyAvatars\"") ||
+    !avatarSource.includes("AvatarsPurchased")) {
+  throw new Error("Parcel and avatar purchases must use atomic approve + purchase batches and verify their purchase events.");
 }
 if (!worldAppAdapter.includes("window.WC_WORLD_APP_BATCH_READY=false") ||
     !parcelSource.includes("window.WC_WORLD_APP_BATCH_READY!==true") ||
     !avatarSource.includes("window.WC_WORLD_APP_BATCH_READY!==true")) {
-  throw new Error("Parcel and avatar purchases must remain disabled until atomic World App batching is validated.");
+  throw new Error("Parcel and avatar purchases must remain disabled until real World App validation is complete.");
 }
 
 const sources = [];
