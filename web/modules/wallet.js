@@ -74,11 +74,14 @@ async function connectWallet(){
   connectStage="provider_initialization";
   provider=new ethers.BrowserProvider(window.WC_WORLD_PROVIDER,"any");
   bindWorldAppProviderEvents(window.WC_WORLD_PROVIDER);
+  connectStage="network_preflight";
+  const preflightNetwork=await provider.getNetwork();
+  if(Number(preflightNetwork.chainId)!==target)throw Error("World App está en una red distinta de World Chain Mainnet (chainId 480). No se solicitará acceso a la billetera ni se cambiará de red automáticamente.");
   connectStage="world_app_wallet_auth";
   await provider.send("eth_requestAccounts",[]);
   connectStage="network_verification";
   const net=await provider.getNetwork();
-  if(Number(net.chainId)!==target)throw Error("World App no informó World Chain Mainnet (chainId 480). No se cambiará de red automáticamente.");
+  if(Number(net.chainId)!==target)throw Error("La red de World App cambió durante la conexión. No se continuará ni se cambiará de red automáticamente.");
   connectStage="signer_access";
   signer=await provider.getSigner();wallet=await signer.getAddress();
   setText("walletState",short(wallet));updateGlobeWallet();$("connectBtn").textContent="Conectada";
