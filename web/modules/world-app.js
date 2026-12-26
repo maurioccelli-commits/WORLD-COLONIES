@@ -25,12 +25,12 @@
    if(!MiniKit||typeof MiniKit.install!=="function"||typeof MiniKit.isInWorldApp!=="function"||typeof sdk.getWorldAppProvider!=="function"){
     throw new Error("El SDK de World App no expone las funciones MiniKit requeridas.");
    }
-   const installed=MiniKit.install();
-   if(installed&&installed.success===false)throw new Error("MiniKit no pudo inicializarse en este entorno.");
    if(!MiniKit.isInWorldApp()){
     showUnavailable(unavailableMessage);
     return {available:false,reason:"outside_world_app"};
    }
+   const installed=MiniKit.install();
+   if(installed&&installed.success===false)throw new Error("MiniKit no pudo inicializarse dentro de World App.");
    const worldProvider=sdk.getWorldAppProvider();
    if(!worldProvider||typeof worldProvider.request!=="function")throw new Error("No se pudo obtener el proveedor nativo de World App.");
    window.WC_MINIKIT=MiniKit;
