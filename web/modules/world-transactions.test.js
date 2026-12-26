@@ -13,6 +13,10 @@ async function run(){
  const result=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([{to,data},{to:to2,data:data2}],{fetchImpl:context.fetch,provider,intervalMs:250,timeoutMs:250,onSubmitted:info=>submittedCallbacks.push(info)});
  assert.deepEqual(JSON.parse(JSON.stringify(payload)),{chainId:480,transactions:[{to,data},{to:to2,data:data2}]});
  assert.equal(sendCalls,1);assert.equal(submittedCallbacks.length,2);assert.equal(submittedCallbacks[1].transactionHash,txHash);assert.equal(result.userOpHash,hash);assert.equal(result.transactionHash,txHash);assert.equal(result.receipt,receipt);assert.equal(calls,1);
+ const contract={target:to,interface:{encodeFunctionData:(method,args)=>{assert.equal(method,"register");assert.deepEqual(args,[]);return data2}}};
+ const call=await window.WC_WORLD_TRANSACTIONS.submitContractCall(contract,"register",[],provider,{fetchImpl:context.fetch,intervalMs:250,timeoutMs:250});
+ assert.equal(call.transactionHash,txHash);assert.equal(payload.transactions[0].data,data2);
+
  await assert.rejects(window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([{to,data}],{fetchImpl:context.fetch,provider:{waitForTransaction:async()=>({status:0})},intervalMs:250,timeoutMs:250}),e=>e.code==="TRANSACTION_REVERTED");
  await assert.rejects(window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([{to,data}],{fetchImpl:context.fetch,provider:{waitForTransaction:async()=>null},intervalMs:250,timeoutMs:250}),e=>e.code==="TRANSACTION_RECEIPT_PENDING");
  assert.throws(()=>window.WC_WORLD_TRANSACTIONS.validateTransactions([{to:"bad",data}]),/Dirección inválida/);
