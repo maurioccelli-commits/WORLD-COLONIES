@@ -69,7 +69,7 @@ test("refuses ambiguous source and leaves it unchanged", () => {
   try {
     const result = spawnSync(process.execPath, [helper], { cwd: root, encoding: "utf8" });
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /found 2/);
+    assert.match(result.stderr, /MockWLD=2/);
     assert.equal(fs.readFileSync(target, "utf8"), source);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
