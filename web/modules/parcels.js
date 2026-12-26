@@ -325,12 +325,43 @@ function updateLandBatchControls(){
  if(add){const id=Number(globeState.selected||0);add.disabled=!id||id>globeState.maxLands||globeOccupiedIds.has(id)||count>=100||selectedLandBatch.has(id)}
  if(buy){buy.disabled=count<1||count>100||!wallet||!sale||!saleAvailable||window.WC_WORLD_APP_BATCH_READY!==true||landPurchaseInFlight;buy.textContent="Comprar lote ("+count+")"}
 }
+async function reconcilePendingLandPurchases(){
+ const journal=window.WC_LAND_PURCHASE_JOURNAL;
+ if(!journal||!wallet||!provider||!sale)return {resolved:0,pending:0};
+ const rows=journal.unresolved(wallet,seasonId);let resolved=0,pending=0;
+ for(const row of rows){
+  if(!row.userOpHash){pending++;continue}
+  try{
+   const operation=await window.WC_WORLD_TRANSACTIONS.waitForUserOperation(row.userOpHash,{intervalMs:1000,timeoutMs:5000});
+   const receipt=await window.WC_WORLD_TRANSACTIONS.waitForTransactionReceipt(operation.transactionHash,provider,{receiptTimeoutMs:5000});
+   const events=new Map();let summary=null;
+   for(const entry of receipt.logs){try{
+    if(entry.address.toLowerCase()!==row.saleAddress.toLowerCase())continue;
+    const parsed=sale.interface.parseLog(entry);
+    if(parsed?.name==="LandPurchased"&&parsed.args.buyer.toLowerCase()===row.wallet)events.set(Number(parsed.args.landId),parsed.args);
+    if(parsed?.name==="LandsPurchased"&&parsed.args.buyer.toLowerCase()===row.wallet)summary=parsed.args;
+   }catch{}}
+   const price=BigInt(row.price),total=price*BigInt(row.ids.length);
+   const prize=price*7000n/10000n,development=price*2000n/10000n,creator=price-prize-development;
+   const individual=row.ids.every(id=>{const event=events.get(Number(id));return event&&Number(event.prizeSeasonId)===Number(row.seasonId)&&BigInt(event.totalPaid)===price&&BigInt(event.prizeAmount)===prize&&BigInt(event.developmentAmount)===development&&BigInt(event.creatorAmount)===creator});
+   const ordered=[...row.ids].sort((a,b)=>a-b);
+   const valid=individual&&events.size===row.ids.length&&summary&&Number(summary.prizeSeasonId)===Number(row.seasonId)&&Number(summary.quantity)===row.ids.length&&BigInt(summary.totalPaid)===total&&Number(summary.firstLandId)===ordered[0]&&Number(summary.lastLandId)===ordered[ordered.length-1];
+   if(valid){journal.update(row.id,{status:"confirmed",transactionHash:operation.transactionHash,reconciledAt:Date.now()});resolved++}
+   else{journal.update(row.id,{status:"reconciliation_required",transactionHash:operation.transactionHash,lastErrorCode:"PURCHASE_EVENTS_MISMATCH"});pending++}
+  }catch(error){
+   if(["USER_OP_FAILED","TRANSACTION_REVERTED"].includes(error?.code)){journal.update(row.id,{status:"failed",lastErrorCode:String(error.code),lastError:String(error.message||error).slice(0,500)});resolved++}
+   else{journal.update(row.id,{status:"pending",lastErrorCode:String(error?.code||"UNKNOWN"),lastError:String(error?.message||error).slice(0,500)});pending++}
+  }
+ }
+ return {resolved,pending};
+}
+
 async function buySelectedLandBatch(){
  if(landPurchaseInFlight){notice("targetNotice","Ya hay una compra en curso.");return}
  const ids=[...selectedLandBatch].sort((a,b)=>a-b);
  const journal=window.WC_LAND_PURCHASE_JOURNAL;
  if(!journal){notice("targetNotice","Registro seguro no disponible. Compra bloqueada.");return}
- if(journal.unresolved(wallet,seasonId).length){notice("targetNotice","Hay una compra anterior pendiente de conciliación. No se permite reenviar.");return}
+ if(journal.unresolved(wallet,seasonId).length){\n  notice("targetNotice","Consultando el estado de la compra anterior; no se enviará una nueva operación…");\n  const result=await reconcilePendingLandPurchases();\n  const remaining=journal.unresolved(wallet,seasonId).length;\n  notice("targetNotice",remaining?"Sigue habiendo una operación sin resolver ("+remaining+"). No se enviará otra compra. Volvé a consultar más tarde.":"La operación anterior quedó conciliada. Revisá las parcelas y volvé a pulsar Comprar para iniciar otra operación.",""+(remaining?"warn":"good"));\n  if(result.resolved&&wallet&&manager)await refreshAll().catch(()=>{});\n  return;\n }
  if(ids.length<1||ids.length>100){notice("targetNotice","Seleccioná entre 1 y 100 parcelas.");return}
  if(ids.some(id=>!Number.isInteger(id)||id<1||id>globeState.maxLands||globeOccupiedIds.has(id))){notice("targetNotice","El lote contiene parcelas inválidas u ocupadas. Revisá la selección.");return}
  if(window.WC_WORLD_APP_BATCH_READY!==true){const message="Compra agrupada deshabilitada hasta validar lotes de hasta 25 parcelas y recuperación de operaciones pendientes en World App. No se envió ninguna transacción.";log(message);notice("targetNotice",message);return}
@@ -370,7 +401,7 @@ async function buySelectedLandBatch(){
    if(!individualEventsValid||purchased.size!==chunkIds.length||!summary||Number(summary.prizeSeasonId)!==Number(seasonId)||Number(summary.quantity)!==chunkIds.length||BigInt(summary.totalPaid)!==total||Number(summary.firstLandId)!==idsOrdered[0]||Number(summary.lastLandId)!==idsOrdered[idsOrdered.length-1]){
     throw Object.assign(new Error("Receipt confirmado, pero los eventos del lote "+(index+1)+" no coinciden. Se detuvo la secuencia y se requiere reconciliación on-chain."),{code:"PURCHASE_BATCH_EVENTS_MISMATCH",transactionHash:batch.transactionHash});
    }
-   journal.update(journalRow.id,{status:"confirmed",userOpHash:batch.userOpHash,transactionHash:batch.transactionHash,confirmedAt:Date.now()});
+   journal.update(currentJournalRow.id,{status:"confirmed",userOpHash:batch.userOpHash,transactionHash:batch.transactionHash,confirmedAt:Date.now()});
    for(const id of chunkIds)selectedLandBatch.delete(id);
    confirmedAny=true;updateLandBatchControls();
    log("Lote "+(index+1)+"/"+chunks.length+" confirmado: "+chunkIds.length+" NFT entregados · "+batch.transactionHash);
@@ -385,7 +416,7 @@ async function buySelectedLandBatch(){
   stopped=true;
   if(currentJournalRow){
    const definitiveFailure=["USER_OP_FAILED","TRANSACTION_REVERTED"].includes(e?.code),rejected=e?.code===4001||e?.code==="ACTION_REJECTED";
-   try{journal.update(journalRow.id,{status:definitiveFailure||rejected?"failed":"unknown",userOpHash:e?.userOpHash||journal.get(currentJournalRow.id)?.userOpHash||null,transactionHash:e?.transactionHash||journal.get(journalRow.id)?.transactionHash||null,lastErrorCode:String(e?.code||"UNKNOWN"),lastError:String(e?.message||e).slice(0,500)})}catch(storageError){log("No se pudo actualizar el journal; el registro previo permanece bloqueante: "+storageError.message)}
+   try{journal.update(currentJournalRow.id,{status:definitiveFailure||rejected?"failed":"unknown",userOpHash:e?.userOpHash||journal.get(currentJournalRow.id)?.userOpHash||null,transactionHash:e?.transactionHash||journal.get(currentJournalRow.id)?.transactionHash||null,lastErrorCode:String(e?.code||"UNKNOWN"),lastError:String(e?.message||e).slice(0,500)})}catch(storageError){log("No se pudo actualizar el journal; el registro previo permanece bloqueante: "+storageError.message)}
   }
   if(isCurrent()){
    log(txErrorMessage(e,"Compra agrupada"));
