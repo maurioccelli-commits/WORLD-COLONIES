@@ -92,7 +92,7 @@ async function main() {
       token: TOKEN,
       deployer: DEPLOYER,
       latestBlock,
-      mintHistoryScan: { fromBlock: SCAN_FROM_BLOCK, toBlock: scanToBlock, latestBlockAtVerification: latestBlock, note: "bounded to the original interrupted-deployment window; current totalSupply is checked separately at latest block" },
+      mintHistoryScan: { fromBlock: SCAN_FROM_BLOCK, toBlock: scanToBlock, latestBlockAtVerification: latestBlock, note: "scans the complete configured history window through the latest block; current totalSupply is also checked at latest block" },
       tokenMetadata: { name, symbol, decimals: Number(decimals) },
       totalSupply: formatUnits(totalSupply, 18),
       deployerBalance: formatUnits(deployerBalance, 18),
