@@ -243,27 +243,18 @@ async function buyLand(landId){
  try{
   const price=await currentSale.landPrice();
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-  const allowance=await currentWld.allowance(requestedWallet,addr("landSale"));
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-  if(allowance<price){
-   action="Aprobación";
-   log("Aprobando exactamente el precio de una parcela. Esto todavía no compra ni transfiere WLD…");
-   const approvalTx=await currentWld.approve(addr("landSale"),price);
-   log("Aprobación enviada · "+approvalTx.hash);
-   const approvalReceipt=await approvalTx.wait();
-   if(Number(approvalReceipt.status)!==1)throw Object.assign(new Error("Aprobación revertida"),{receipt:approvalReceipt});
-   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-   log("Aprobación confirmada. Ahora se enviará la compra como una transacción separada.");
-  }
-  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-  action="Compra";
-  log("Comprando la parcela #"+landId+"…");
-  const tx=await currentSale.buyLand(Number(landId));
-  log("Compra enviada · "+tx.hash);
-  const receipt=await tx.wait();
-  if(Number(receipt.status)!==1)throw Object.assign(new Error("Compra revertida"),{receipt});
+  action="Compra atómica";
+  log("Enviando aprobación exacta + buyLands(["+landId+"]) en una única UserOperation atómica de World App…");
+  const batch=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([
+   {to:currentWld.target,data:currentWld.interface.encodeFunctionData("approve",[addr("landSale"),price])},
+   {to:currentSale.target,data:currentSale.interface.encodeFunctionData("buyLands",[[BigInt(landId)]])}
+  ],{provider});
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió después de la confirmación."),{code:"STALE_SESSION"});
+  const purchased=batch.receipt.logs.some(entry=>{try{const parsed=currentSale.interface.parseLog(entry);return parsed?.name==="LandPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase()&&BigInt(parsed.args.landId)===BigInt(landId)}catch{return false}});
+  if(!purchased)throw Object.assign(new Error("La transacción se confirmó, pero no se encontró el evento LandPurchased esperado. Se requiere reconciliación on-chain."),{code:"PURCHASE_EVENT_MISSING",transactionHash:batch.transactionHash});
   confirmed=true;
-  log("Compra confirmada. NFT soulbound acuñado · "+tx.hash);
+  log("Compra atómica confirmada: parcela #"+landId+" acuñada · "+batch.transactionHash);
  }catch(e){
   if(isCurrent())log(txErrorMessage(e,action));
  }finally{
