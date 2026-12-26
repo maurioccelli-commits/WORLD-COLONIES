@@ -105,9 +105,11 @@ Implemented on the research branch:
 - Chain guard fixed to World Chain Mainnet (480), with no automatic network switching.
 - Static validator assertions that the wallet source has no `window.ethereum` or external chain-switch methods.
 - Fail-closed guards keep parcel and avatar purchases disabled until the native atomic batch path is verified.
+- Added `web/modules/world-transactions.js`: validates the v2 `{ chainId: 480, transactions: [{ to, data, value? }] }` payload, requires `executedWith === 'minikit'`, validates `data.userOpHash`, and polls the documented Developer Portal UserOperation endpoint until `success`/`failed` or a bounded pending timeout. A pending/unknown result carries the userOpHash and explicitly requires on-chain reconciliation before retry.
+- Added isolated Node tests for the exact v2 payload, receipt success path, and rejection outside World App; the web validator now runs these tests and checks the fail-closed receipt contract.
 
 Not yet implemented or verified:
-- Explicit atomic `approve + buyLands` batch and multi-parcel purchase UI (purchases remain disabled until this is complete).
+- Wiring the generic batch adapter into the parcel `approve + buyLands` and avatar `approve + buyAvatars` purchase handlers, including unknown-outcome reconciliation and receipt/event verification (purchases remain disabled until this is complete).
 - A confirmed UserOperation receipt adapter for ethers contract calls.
 - In-World-App device testing of SDK initialization, wallet auth, event handling, and transactions.
 - World Developer Portal app registration, domain/contract/token permissions and production configuration.
