@@ -38,6 +38,8 @@ if (JSON.stringify(actualOrder) !== JSON.stringify(expectedOrder)) {
 const worldAppAdapterPath = path.join(__dirname, "modules", "world-app.js");
 const worldAppAdapter = fs.readFileSync(worldAppAdapterPath, "utf8");
 const walletSource = fs.readFileSync(path.join(__dirname, "modules", "wallet.js"), "utf8");
+const parcelSource = fs.readFileSync(path.join(__dirname, "modules", "parcels.js"), "utf8");
+const avatarSource = fs.readFileSync(path.join(__dirname, "modules", "avatars.js"), "utf8");
 const configSource = fs.readFileSync(path.join(__dirname, "config.js"), "utf8");
 if (!worldAppAdapter.includes("@worldcoin/minikit-js@2.0.3/+esm") ||
     !worldAppAdapter.includes("MiniKit.isInWorldApp()") ||
@@ -53,6 +55,11 @@ if (!walletSource.includes("window.WC_WORLD_PROVIDER") ||
     !walletSource.includes("const target=480;") ||
     !configSource.includes("chainId: 480")) {
   throw new Error("The wallet flow must use the World App provider on World Chain Mainnet (480).");
+}
+if (!worldAppAdapter.includes("window.WC_WORLD_APP_BATCH_READY=false") ||
+    !parcelSource.includes("window.WC_WORLD_APP_BATCH_READY!==true") ||
+    !avatarSource.includes("window.WC_WORLD_APP_BATCH_READY!==true")) {
+  throw new Error("Parcel and avatar purchases must remain disabled until atomic World App batching is validated.");
 }
 
 const sources = [];
