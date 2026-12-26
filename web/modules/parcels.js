@@ -340,14 +340,19 @@ async function buySelectedLandBatch(){
    {to:currentSale.target,data:currentSale.interface.encodeFunctionData("buyLands",[ids.map(BigInt)])}
   ],{provider});
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió después de la confirmación."),{code:"STALE_SESSION"});
-  const purchased=new Set();let summary=null;
+  const purchased=new Map();let summary=null;
+  const expectedPrize=price*7000n/10000n,expectedDevelopment=price*2000n/10000n,expectedCreator=price-expectedPrize-expectedDevelopment;
   for(const entry of batch.receipt.logs){try{
    if(entry.address.toLowerCase()!==currentSale.target.toLowerCase())continue;
    const parsed=currentSale.interface.parseLog(entry);
-   if(parsed?.name==="LandPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())purchased.add(Number(parsed.args.landId));
+   if(parsed?.name==="LandPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())purchased.set(Number(parsed.args.landId),parsed.args);
    if(parsed?.name==="LandsPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())summary=parsed.args;
   }catch{}}
-  if(ids.some(id=>!purchased.has(id))||purchased.size!==ids.length||!summary||Number(summary.quantity)!==ids.length||BigInt(summary.totalPaid)!==total||Number(summary.firstLandId)!==ids[0]||Number(summary.lastLandId)!==ids[ids.length-1]){
+  const individualEventsValid=ids.every(id=>{
+   const event=purchased.get(id);
+   return event&&Number(event.prizeSeasonId)===Number(seasonId)&&BigInt(event.totalPaid)===price&&BigInt(event.prizeAmount)===expectedPrize&&BigInt(event.developmentAmount)===expectedDevelopment&&BigInt(event.creatorAmount)===expectedCreator;
+  });
+  if(!individualEventsValid||purchased.size!==ids.length||!summary||Number(summary.prizeSeasonId)!==Number(seasonId)||Number(summary.quantity)!==ids.length||BigInt(summary.totalPaid)!==total||Number(summary.firstLandId)!==ids[0]||Number(summary.lastLandId)!==ids[ids.length-1]){
    throw Object.assign(new Error("Receipt confirmado, pero los eventos no coinciden con todas las parcelas y el importe esperado. Se requiere reconciliación on-chain."),{code:"PURCHASE_BATCH_EVENTS_MISMATCH",transactionHash:batch.transactionHash});
   }
   confirmed=true;selectedLandBatch.clear();
