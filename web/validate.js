@@ -55,7 +55,7 @@ if (walletSource.includes("window.ethereum") ||
     walletSource.includes("wallet_addEthereumChain")) {
   throw new Error("The player wallet flow must not use injected wallets or external network switching.");
 }
-if (/new ethers\\.Contract\\([^\\n]*,\\s*signer\\)/.test(walletSource) ||
+if (/new ethers\.Contract\([^\n]*,\s*signer\)/.test(walletSource) ||
     !walletSource.includes('new ethers.Contract(addr("seasonManager"),MANAGER_ABI,provider)') ||
     !walletSource.includes('new ethers.Contract(addr("landSale"),SALE_ABI,provider)')) {
   throw new Error("Legacy contract instances must remain read-only; wallet writes must be migrated to the MiniKit transaction adapter first.");
