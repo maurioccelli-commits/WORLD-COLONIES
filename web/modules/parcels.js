@@ -1,3 +1,4 @@
+const selectedLandBatch=new Set();
 async function loadOwnedLands(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentProvider=provider,currentLand=land;
  const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
@@ -282,6 +283,7 @@ function updateTargetBuyButton(){
  btn.disabled=!canBuy;
  btn.style.display=canBuy?"":"none";
  btn.title=canBuy?"Comprar la parcela #"+id:"La compra no está disponible para esta parcela.";
+ updateLandBatchControls();
  const showDetails=!!id&&!available;
  $("targetHeader").style.display=showDetails?"":"none";
  $("targetParcelInfo").style.display=showDetails?"":"none";
@@ -297,6 +299,63 @@ async function buySelectedLand(){
  if(globeOccupiedIds.has(id)){notice("targetNotice","Esta parcela ya está ocupada.");updateTargetBuyButton();return;}
  if(!saleAvailable){notice("targetNotice","La venta no está disponible en este momento.");return;}
  await buyLand(id);
+}
+
+function addSelectedLandToBatch(){
+ const id=Number(globeState.selected||0);
+ if(!id||id<1||id>globeState.maxLands||globeOccupiedIds.has(id)){notice("targetNotice","Elegí una parcela libre para agregarla al lote.");return}
+ if(selectedLandBatch.has(id)){notice("targetNotice","La parcela #"+id+" ya está en el lote.");return}
+ if(selectedLandBatch.size>=100){notice("targetNotice","El lote admite como máximo 100 parcelas.");return}
+ selectedLandBatch.add(id);updateLandBatchControls();
+ notice("targetNotice","Parcela #"+id+" agregada. Lote: "+selectedLandBatch.size+"/100.","good");
+}
+function removeSelectedLandFromBatch(id){selectedLandBatch.delete(Number(id));updateLandBatchControls()}
+function clearLandBatch(){selectedLandBatch.clear();updateLandBatchControls()}
+function updateLandBatchControls(){
+ const count=selectedLandBatch.size,ids=[...selectedLandBatch].sort((a,b)=>a-b);
+ const label=$("landBatchStatus"),buy=$("buyLandBatchBtn"),add=$("addLandToBatchBtn");
+ if(label)label.textContent=count+" / 100 parcelas seleccionadas"+(count?" · #"+ids.join(", #"):"");
+ if(add){const id=Number(globeState.selected||0);add.disabled=!id||id>globeState.maxLands||globeOccupiedIds.has(id)||count>=100||selectedLandBatch.has(id)||window.WC_WORLD_APP_BATCH_READY!==true}
+ if(buy){buy.disabled=count<1||count>100||!wallet||!sale||!saleAvailable||window.WC_WORLD_APP_BATCH_READY!==true||landPurchaseInFlight;buy.textContent="Comprar lote ("+count+")"}
+}
+async function buySelectedLandBatch(){
+ if(landPurchaseInFlight){notice("targetNotice","Ya hay una compra en curso.");return}
+ const ids=[...selectedLandBatch].sort((a,b)=>a-b);
+ if(ids.length<1||ids.length>100){notice("targetNotice","Seleccioná entre 1 y 100 parcelas.");return}
+ if(ids.some(id=>!Number.isInteger(id)||id<1||id>globeState.maxLands||globeOccupiedIds.has(id))){notice("targetNotice","El lote contiene parcelas inválidas u ocupadas. Revisá la selección.");return}
+ if(window.WC_WORLD_APP_BATCH_READY!==true){const message="Compra agrupada deshabilitada hasta validar el lote real en World App. No se envió ninguna transacción.";log(message);notice("targetNotice",message);return}
+ if(!sale||!wld||!wallet||!saleAvailable){notice("targetNotice","Venta o billetera no disponibles.");return}
+ landPurchaseInFlight=true;updateLandBatchControls();
+ const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentSale=sale,currentWld=wld;
+ const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ const buyButton=$("buyLandBatchBtn"),revokeButton=$("revokeApprovalBtn");
+ if(buyButton)buyButton.disabled=true;if(revokeButton)revokeButton.disabled=true;
+ let confirmed=false;
+ try{
+  const price=await currentSale.landPrice(),total=price*BigInt(ids.length);
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
+  log("Enviando approve exacto + buyLands("+ids.length+") en una única UserOperation atómica de World App…");
+  const batch=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([
+   {to:currentWld.target,data:currentWld.interface.encodeFunctionData("approve",[addr("landSale"),total])},
+   {to:currentSale.target,data:currentSale.interface.encodeFunctionData("buyLands",[ids.map(BigInt)])}
+  ],{provider});
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió después de la confirmación."),{code:"STALE_SESSION"});
+  const purchased=new Set();let summary=null;
+  for(const entry of batch.receipt.logs){try{
+   if(entry.address.toLowerCase()!==currentSale.target.toLowerCase())continue;
+   const parsed=currentSale.interface.parseLog(entry);
+   if(parsed?.name==="LandPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())purchased.add(Number(parsed.args.landId));
+   if(parsed?.name==="LandsPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())summary=parsed.args;
+  }catch{}}
+  if(ids.some(id=>!purchased.has(id))||purchased.size!==ids.length||!summary||Number(summary.quantity)!==ids.length||BigInt(summary.totalPaid)!==total){
+   throw Object.assign(new Error("Receipt confirmado, pero los eventos no coinciden con todas las parcelas y el importe esperado. Se requiere reconciliación on-chain."),{code:"PURCHASE_BATCH_EVENTS_MISMATCH",transactionHash:batch.transactionHash});
+  }
+  confirmed=true;selectedLandBatch.clear();
+  log("Compra agrupada confirmada: "+ids.length+" NFT entregados a "+requestedWallet+" · "+batch.transactionHash);
+  notice("targetNotice","Compra agrupada confirmada: "+ids.length+" parcelas. Actualizando…","good");
+ }catch(e){if(isCurrent())log(txErrorMessage(e,"Compra agrupada"))}
+ finally{landPurchaseInFlight=false;if(buyButton)buyButton.disabled=false;if(revokeButton)revokeButton.disabled=false;updateLandBatchControls();if(isCurrent())updateTargetBuyButton()}
+ if((confirmed||refreshAllPending)&&wallet&&manager){refreshAllPending=false;await refreshAll().catch(e=>log("No se pudo actualizar después del lote: "+(e.shortMessage||e.message||String(e))));if(confirmed&&isCurrent())await refreshLandApproval().catch(e=>log("No se pudo actualizar autorización: "+e.message));}
 }
 
 function upgradeCostFor(level,specialization){
