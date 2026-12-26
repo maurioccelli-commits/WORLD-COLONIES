@@ -340,19 +340,19 @@ async function buySelectedLandBatch(){
  const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  const buyButton=$("buyLandBatchBtn"),revokeButton=$("revokeApprovalBtn");
  if(buyButton)buyButton.disabled=true;if(revokeButton)revokeButton.disabled=true;
- let confirmedAny=false,stopped=false;
+ let confirmedAny=false,stopped=false,currentJournalRow=null;
  try{
   const price=await currentSale.landPrice();
   const chunks=splitLandBatch(ids,LAND_BATCH_MAX_PER_OPERATION);
   for(let index=0;index<chunks.length;index++){
    const chunkIds=chunks[index],total=price*BigInt(chunkIds.length);
-   const journalRow=journal.create({wallet:requestedWallet,seasonId,saleAddress:currentSale.target,ids:chunkIds,price:price.toString()});
+   currentJournalRow=journal.create({wallet:requestedWallet,seasonId,saleAddress:currentSale.target,ids:chunkIds,price:price.toString()});
    if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió antes del lote "+(index+1)+"."),{code:"STALE_SESSION"});
    log("Lote "+(index+1)+"/"+chunks.length+": solicitando aprobación de World App para "+chunkIds.length+" parcelas. Cada lote es una UserOperation atómica independiente.");
    const batch=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([
     {to:currentWld.target,data:currentWld.interface.encodeFunctionData("approve",[addr("landSale"),total])},
     {to:currentSale.target,data:currentSale.interface.encodeFunctionData("buyLands",[chunkIds.map(BigInt)])}
-   ],{provider,onSubmitted:info=>journal.update(journalRow.id,{status:"submitted",userOpHash:info.userOpHash,transactionHash:info.transactionHash||null,submittedAt:Date.now()})});
+   ],{provider,onSubmitted:info=>journal.update(currentJournalRow.id,{status:"submitted",userOpHash:info.userOpHash,transactionHash:info.transactionHash||null,submittedAt:Date.now()})});
    if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió después de confirmar el lote "+(index+1)+"."),{code:"STALE_SESSION"});
    const purchased=new Map();let summary=null;
    const expectedPrize=price*7000n/10000n,expectedDevelopment=price*2000n/10000n,expectedCreator=price-expectedPrize-expectedDevelopment;
@@ -383,9 +383,9 @@ async function buySelectedLandBatch(){
   }
  }catch(e){
   stopped=true;
-  if(typeof journalRow!=="undefined"&&journalRow){
+  if(currentJournalRow){
    const definitiveFailure=["USER_OP_FAILED","TRANSACTION_REVERTED"].includes(e?.code),rejected=e?.code===4001||e?.code==="ACTION_REJECTED";
-   try{journal.update(journalRow.id,{status:definitiveFailure||rejected?"failed":"unknown",userOpHash:e?.userOpHash||journal.get(journalRow.id)?.userOpHash||null,transactionHash:e?.transactionHash||journal.get(journalRow.id)?.transactionHash||null,lastErrorCode:String(e?.code||"UNKNOWN"),lastError:String(e?.message||e).slice(0,500)})}catch(storageError){log("No se pudo actualizar el journal; el registro previo permanece bloqueante: "+storageError.message)}
+   try{journal.update(journalRow.id,{status:definitiveFailure||rejected?"failed":"unknown",userOpHash:e?.userOpHash||journal.get(currentJournalRow.id)?.userOpHash||null,transactionHash:e?.transactionHash||journal.get(journalRow.id)?.transactionHash||null,lastErrorCode:String(e?.code||"UNKNOWN"),lastError:String(e?.message||e).slice(0,500)})}catch(storageError){log("No se pudo actualizar el journal; el registro previo permanece bloqueante: "+storageError.message)}
   }
   if(isCurrent()){
    log(txErrorMessage(e,"Compra agrupada"));
