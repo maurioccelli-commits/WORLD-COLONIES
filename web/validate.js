@@ -8,6 +8,7 @@ const scriptSources = [...html.matchAll(/<script\s+src=["']([^"']+)["']/gi)].map
 const localScripts = scriptSources.filter(source => source.startsWith("./")).map(source => path.resolve(__dirname, source));
 const expectedOrder = [
   "config.js",
+  "modules/world-app.js",
   "modules/refresh-coordinator.js",
   "modules/core.js",
   "modules/seasons.js",
@@ -32,6 +33,26 @@ if (html.match(/<script>([\s\S]*?)<\/script>/i)) {
 }
 if (JSON.stringify(actualOrder) !== JSON.stringify(expectedOrder)) {
   throw new Error("Frontend modules are missing or loaded in the wrong order: " + actualOrder.join(", "));
+}
+
+const worldAppAdapterPath = path.join(__dirname, "modules", "world-app.js");
+const worldAppAdapter = fs.readFileSync(worldAppAdapterPath, "utf8");
+const walletSource = fs.readFileSync(path.join(__dirname, "modules", "wallet.js"), "utf8");
+const configSource = fs.readFileSync(path.join(__dirname, "config.js"), "utf8");
+if (!worldAppAdapter.includes("@worldcoin/minikit-js@2.0.3/+esm") ||
+    !worldAppAdapter.includes("MiniKit.isInWorldApp()") ||
+    !worldAppAdapter.includes("getWorldAppProvider()")) {
+  throw new Error("The World App-only MiniKit bootstrap or pinned SDK import is missing.");
+}
+if (walletSource.includes("window.ethereum") ||
+    walletSource.includes("wallet_switchEthereumChain") ||
+    walletSource.includes("wallet_addEthereumChain")) {
+  throw new Error("The player wallet flow must not use injected wallets or external network switching.");
+}
+if (!walletSource.includes("window.WC_WORLD_PROVIDER") ||
+    !walletSource.includes("const target=480;") ||
+    !configSource.includes("chainId: 480")) {
+  throw new Error("The wallet flow must use the World App provider on World Chain Mainnet (480).");
 }
 
 const sources = [];
