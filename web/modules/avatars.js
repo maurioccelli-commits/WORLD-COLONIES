@@ -106,7 +106,7 @@ async function buyAvatars(){
   confirmed=true;
   let purchased=null;
   for(const entry of receipt.logs||[]){
-   try{const parsed=currentSale.interface.parseLog(entry);if(parsed&&parsed.name==="AvatarsPurchased"){purchased=parsed.args;break}}catch{}
+   try{const parsed=currentSale.interface.parseLog(entry);if(entry.address.toLowerCase()===currentSale.target.toLowerCase()&&parsed&&parsed.name==="AvatarsPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase()&&BigInt(parsed.args.quantity)===quantity){purchased=parsed.args;break}}catch{}
   }
   if(!purchased)throw Error("La compra se confirmó, pero no se encontró el evento AvatarsPurchased.");
   log("Compra atómica confirmada: "+purchased.quantity.toString()+" avatar(es), IDs "+purchased.firstTokenId.toString()+"–"+(BigInt(purchased.firstTokenId)+BigInt(purchased.quantity)-1n).toString()+". · "+batch.transactionHash);
