@@ -13,6 +13,8 @@ async function run(){
  const result=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([{to,data}],{fetchImpl:context.fetch,provider,intervalMs:250,timeoutMs:250});
  assert.deepEqual(JSON.parse(JSON.stringify(payload)),{chainId:480,transactions:[{to,data}]});
  assert.equal(result.userOpHash,hash);assert.equal(result.transactionHash,txHash);assert.equal(result.receipt,receipt);assert.equal(calls,1);
+ await assert.rejects(window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([{to,data}],{fetchImpl:context.fetch,provider:{waitForTransaction:async()=>({status:0})},intervalMs:250,timeoutMs:250}),e=>e.code==="TRANSACTION_REVERTED");
+ await assert.rejects(window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([{to,data}],{fetchImpl:context.fetch,provider:{waitForTransaction:async()=>null},intervalMs:250,timeoutMs:250}),e=>e.code==="TRANSACTION_RECEIPT_PENDING");
  assert.throws(()=>window.WC_WORLD_TRANSACTIONS.validateTransactions([{to:"bad",data}]),/Dirección inválida/);
  const outside={WC_MINIKIT:{isInWorldApp:()=>false,sendTransaction:async()=>{throw Error("must not run")}}};
  vm.runInNewContext(source,{window:outside,fetch:context.fetch,Date,setTimeout});
