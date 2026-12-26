@@ -1,0 +1,88 @@
+# WORLD COLONIES — World App Mini App architecture
+
+**Status:** approved product constraints; implementation plan, not production-ready.
+**Target:** World App only, World Chain Mainnet (chainId 480).
+
+## 1. Product boundary
+
+WORLD COLONIES is exclusively a Mini App distributed and opened through World App.
+
+- No standalone web application is a supported player product.
+- No MetaMask, injected-browser-wallet, WalletConnect, or generic EIP-1193 fallback.
+- The player wallet and transaction authorization come from the World App environment through MiniKit.
+- If opened outside World App, show a clear "Open in World App" unavailable state. Do not silently fall back to browser wallet flows.
+- A static preview may be used internally for visual development, but it is not a supported game client and must not expose live wallet actions.
+
+## 2. Two equal participation modes
+
+World ID humanity verification is optional. Both modes can access the same game and use the same wallet-connected gameplay.
+
+| Capability | World ID verified | Not verified |
+|---|---:|---:|
+| Open and play the Mini App | Yes | Yes |
+| Buy parcels and avatars | Same rules | Same rules |
+| Produce and claim | Same rules | Same rules |
+| Attack, defend and upgrade | Same rules | Same rules |
+| Ranking and prize eligibility | Same rules | Same rules |
+| Token balances, transfers and market | Same rules | Same rules |
+
+World ID status MUST NOT affect token balances, production, combat strength, defense, upgrades, ranking score, eligibility, purchase price, prize allocation, withdrawals, or any other economic/gameplay parameter. It MUST NOT create a hidden priority or a separate class of player.
+
+Verification only records that the user completed the configured World ID humanity proof. It is an identity signal, not a game advantage and not a prerequisite for participation.
+
+## 3. Separate responsibilities
+
+- **MiniKit:** World App environment detection, wallet authentication/provider access, transaction submission and World App command responses.
+- **IDKit:** optional World ID proof request and client-side proof flow.
+- **Backend:** generate/authorize IDKit RP requests, verify submitted proofs server-side, enforce nonce/action/expiry/replay protections, and store only the minimum verification status required.
+- **Smart contracts:** remain the source of truth for assets, balances, production, combat, ranking, eligibility and prizes. World ID status must not be added as a gate to those game contracts.
+
+A client-side "verified" flag is never proof. Backend verification must succeed before the backend records a verified status. Do not store raw proof material longer than required for verification; do not request or store personal identity data.
+
+## 4. World Chain transaction flow
+
+- Production chain is World Chain Mainnet, chainId 480. Do not silently switch the player to Sepolia or another chain.
+- Use MiniKit native transaction submission inside World App.
+- For parcel purchases, encode the exact WLD allowance and `buyLands(ids)` call in the same native atomic batch: approve only the exact total, then call the sale contract once.
+- Keep the contract-side `buyLands` maximum of 100 IDs and all existing validation/revert semantics.
+- Apply the same native transaction adapter to other player-paid actions only after each action's ABI, value, gas sponsorship and confirmation semantics have been reviewed.
+- Treat MiniKit's returned user-operation hash as a userOpHash, not as a conventional transaction hash. Resolve the corresponding receipt using the supported World/MiniKit receipt flow before showing an action as confirmed or refreshing confirmed balances.
+- Prevent duplicate submissions while a command is pending. On timeout/unknown receipt, reconcile on-chain state before allowing a retry.
+- Do not assume World App gas sponsorship is guaranteed for this third-party Mini App. Record who pays, limits and failure behavior before enabling production actions.
+
+## 5. No external-wallet fallback
+
+Remove the current generic injected-wallet connection and listeners (`window.ethereum`, `eth_requestAccounts`, `wallet_switchEthereumChain`, `accountsChanged`, `chainChanged`) from the production player flow. Use MiniKit's supported World App provider/auth APIs. A non-World-App environment must remain read-only/unavailable, not become a second supported wallet route.
+
+## 6. Configuration and security
+
+- World App Developer Portal app configuration and contract/token permissions must be completed for the production Mini App.
+- Mainnet addresses and chain ID must be configured explicitly; zero/missing addresses fail closed.
+- IDKit app_id, rp_id and signing key belong to the World ID Developer Portal/backend. The signing key is a server secret and must never be placed in `web/config.js`, frontend code, repository files, or client logs.
+- Use a dedicated backend endpoint for RP signature issuance and proof verification. Bind proof requests to a stable action identifier and a fresh, single-use nonce with expiry.
+- Store a minimal verified/unverified status and audit metadata. Verification status must not be exposed as a gameplay multiplier or contract authorization.
+- Keep pause controls, module controls, contract invariants and player-funded gas rules independent from World ID.
+
+## 7. Implementation sequence and acceptance tests
+
+1. Replace the generic wallet bootstrap with a MiniKit-only World App adapter; reject unsupported environments.
+2. Pin and integrate a documented MiniKit SDK version and test initialization inside World App.
+3. Add a transaction adapter that supports native batch submission and userOpHash receipt reconciliation.
+4. Convert parcel purchase to exact-allowance + `buyLands(ids)` in one atomic World App batch. Add multi-selection UI only after this transaction path is tested.
+5. Add optional IDKit request UI and a backend proof-verification service. The "Not now" path must remain fully playable.
+6. Add regression tests proving that verified and unverified states produce identical game permissions, prices, production, combat, ranking and rewards.
+7. Validate World App Developer Portal permissions, Mainnet chain 480, supported token/contract entrypoints, receipt polling, sponsorship availability and error recovery.
+
+Acceptance conditions:
+- Outside World App: no wallet connection and no live player transaction path.
+- Inside World App without World ID: complete gameplay remains available.
+- Inside World App with valid World ID: gameplay state and all economic/gameplay outputs are identical to the unverified mode.
+- Invalid, expired, replayed or backend-unverified World ID proofs never set the verified status.
+- A parcel purchase either completes as one atomic batch or has no on-chain effect; the UI never reports success from a submitted hash alone.
+- No production deployment, public transaction, or real-fund operation is part of this implementation work without separate explicit authorization.
+
+## 8. Current migration gaps observed in the existing client
+
+The current client is a classic-script HTML/JavaScript application. Its wallet module directly uses `window.ethereum`, ethers `BrowserProvider`, EIP-1193 account/network requests, and separate approval and purchase transactions. Its configuration defaults to World Chain Sepolia (4801). The contracts package does not currently declare `@worldcoin/minikit-js` or IDKit dependencies.
+
+These are migration gaps, not acceptable production behavior under the approved World App-only requirement. Do not claim MiniKit or World ID integration is complete until the implementation and acceptance tests above pass.
