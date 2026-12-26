@@ -323,7 +323,8 @@ async function buySelectedLandBatch(){
  const ids=[...selectedLandBatch].sort((a,b)=>a-b);
  const journal=window.WC_LAND_PURCHASE_JOURNAL;
  if(!journal){notice("targetNotice","Registro seguro no disponible. Compra bloqueada.");return}
- if(journal.unresolved(wallet,seasonId).length){
+ let unresolvedRows;try{unresolvedRows=journal.unresolved(wallet,seasonId)}catch(error){notice("targetNotice","No se pudo leer el registro seguro. Compra bloqueada: "+error.message,"warn");return}
+ if(unresolvedRows.length){
   notice("targetNotice","Consultando el estado de la compra anterior; no se enviará una nueva operación…");
   const result=await reconcilePendingLandPurchases();
   const remaining=journal.unresolved(wallet,seasonId).length;
@@ -384,7 +385,7 @@ async function buySelectedLandBatch(){
  }catch(e){
   stopped=true;
   if(currentJournalRow){
-   const definitiveFailure=["USER_OP_FAILED","TRANSACTION_REVERTED"].includes(e?.code),rejected=e?.code===4001||e?.code==="ACTION_REJECTED";
+   const definitiveFailure=["USER_OP_FAILED","TRANSACTION_REVERTED"].includes(e?.code)||(!e?.userOpHash&&["STALE_SESSION","WORLD_APP_REQUIRED","INVALID_BATCH"].includes(e?.code)),rejected=e?.code===4001||e?.code==="ACTION_REJECTED";
    try{journal.update(currentJournalRow.id,{status:definitiveFailure||rejected?"failed":"unknown",userOpHash:e?.userOpHash||journal.get(currentJournalRow.id)?.userOpHash||null,transactionHash:e?.transactionHash||journal.get(currentJournalRow.id)?.transactionHash||null,lastErrorCode:String(e?.code||"UNKNOWN"),lastError:String(e?.message||e).slice(0,500)})}catch(storageError){log("No se pudo actualizar el journal; el registro previo permanece bloqueante: "+storageError.message)}
   }
   if(isCurrent()){
