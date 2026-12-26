@@ -50,37 +50,18 @@ async function connectWallet(){
  walletConnectionInProgress=true;
  let connectStage="provider_detection";
  try{
-  if(!window.ethereum)throw Error("Abrí WORLD COLONIES desde una billetera compatible con World Chain.");
+  connectStage="world_app_environment";
+  const worldApp=await window.WCWorldAppReady;
+  if(!worldApp?.available||!window.WC_WORLD_PROVIDER)throw Error("WORLD COLONIES solo admite sesiones abiertas dentro de World App.");
+  const target=480;
+  if(Number(cfg.chainId)!==target)throw Error("La configuración de producción debe usar World Chain Mainnet (chainId 480).");
   connectStage="provider_initialization";
-  provider=new ethers.BrowserProvider(window.ethereum,"any");
-  connectStage="account_request";
+  provider=new ethers.BrowserProvider(window.WC_WORLD_PROVIDER,"any");
+  connectStage="world_app_wallet_auth";
   await provider.send("eth_requestAccounts",[]);
-  connectStage="network_detection";
-  let net=await provider.getNetwork();
-  const target=Number(cfg.chainId||4801);
-  if(Number(net.chainId)!==target){
-   connectStage="network_switch";
-   try{
-    await provider.send("wallet_switchEthereumChain",[{chainId:"0x"+target.toString(16)}]);
-   }catch(switchError){
-    if(switchError.code!==4902)throw switchError;
-    connectStage="network_add";
-    const isSepolia=target===4801;
-    await provider.send("wallet_addEthereumChain",[{
-     chainId:"0x"+target.toString(16),
-     chainName:(target===31338)?`WORLD COLONIES Devnet ${target}`:(isSepolia?"World Chain Sepolia":"World Chain"),
-     nativeCurrency:{name:"Ether",symbol:"ETH",decimals:18},
-     rpcUrls:[cfg.rpcUrl||(isSepolia?"https://worldchain-sepolia.g.alchemy.com/public":"https://worldchain-mainnet.g.alchemy.com/public")]
-    }]);
-    connectStage="network_switch_retry";
-    await provider.send("wallet_switchEthereumChain",[{chainId:"0x"+target.toString(16)}]);
-   }
-   connectStage="provider_refresh";
-   provider=new ethers.BrowserProvider(window.ethereum,"any");
-   connectStage="network_verification";
-   net=await provider.getNetwork();
-  }
-  if(Number(net.chainId)!==target)throw Error("La billetera no está conectada a la red configurada.");
+  connectStage="network_verification";
+  const net=await provider.getNetwork();
+  if(Number(net.chainId)!==target)throw Error("World App no informó World Chain Mainnet (chainId 480). No se cambiará de red automáticamente.");
   connectStage="signer_access";
   signer=await provider.getSigner();wallet=await signer.getAddress();
   setText("walletState",short(wallet));updateGlobeWallet();$("connectBtn").textContent="Conectada";
@@ -134,22 +115,24 @@ function reconnectAfterWalletEvent(reason){
  clearTimeout(walletReconnectTimer);
  if(walletConnectionInProgress)return;
  walletReconnectTimer=setTimeout(()=>{
-  log("La billetera cambió ("+reason+"). Actualizando la conexión automáticamente…");
-  connectWallet().catch(e=>log("No se pudo recuperar la conexión: "+(e.message||String(e))));
+  log("La sesión de World App cambió ("+reason+"). Actualizando la conexión…");
+  connectWallet().catch(e=>log("No se pudo recuperar la sesión: "+(e.message||String(e))));
  },500);
 }
-if(window.ethereum&&typeof window.ethereum.on==="function"){
- window.ethereum.on("accountsChanged",accounts=>{
-  if(!Array.isArray(accounts)||accounts.length===0){
-   walletSessionEpoch+=1;
-   refreshCoordinator.invalidate();clearTimeout(walletReconnectTimer);
-   wallet=null;signer=null;manager=null;land=null;sale=null;avatarNFT=null;avatarSale=null;playerRegistry=null;adminAssetController=null;token=null;production=null;combat=null;ranking=null;wld=null;
-   hideAdminPanel();
-   clearInterval(refreshTimer);clearInterval(liveRefreshTimer);
-   setText("walletState","Billetera desconectada");setText("refreshStatus","Esperando billetera");$("connectBtn").textContent="Conectar billetera";
-   return;
-  }
+function clearWorldAppWalletSession(){
+ walletSessionEpoch+=1;refreshCoordinator.invalidate();clearTimeout(walletReconnectTimer);
+ wallet=null;signer=null;manager=null;land=null;sale=null;avatarNFT=null;avatarSale=null;playerRegistry=null;adminAssetController=null;token=null;production=null;combat=null;ranking=null;wld=null;
+ hideAdminPanel();clearInterval(refreshTimer);clearInterval(liveRefreshTimer);
+ setText("walletState","Billetera desconectada");setText("refreshStatus","Esperando billetera");
+ if($("connectBtn"))$("connectBtn").textContent="Conectar billetera";
+}
+if(window.WC_WORLD_PROVIDER&&typeof window.WC_WORLD_PROVIDER.on==="function"){
+ window.WC_WORLD_PROVIDER.on("accountsChanged",accounts=>{
+  if(!Array.isArray(accounts)||accounts.length===0){clearWorldAppWalletSession();return;}
   reconnectAfterWalletEvent("cambio de cuenta");
  });
- window.ethereum.on("chainChanged",()=>reconnectAfterWalletEvent("cambio de red"));
+ window.WC_WORLD_PROVIDER.on("chainChanged",chainId=>{
+  if(Number(BigInt(chainId))!==480)clearWorldAppWalletSession();
+  else reconnectAfterWalletEvent("cambio de red");
+ });
 }
