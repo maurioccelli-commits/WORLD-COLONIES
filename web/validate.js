@@ -58,6 +58,12 @@ if (!walletSource.includes("window.WC_WORLD_PROVIDER") ||
     !configSource.includes("chainId: 480")) {
   throw new Error("The wallet flow must use the World App provider on World Chain Mainnet (480).");
 }
+if (!worldTransactionsSource.includes("transactions:normalized") ||
+    !worldTransactionsSource.includes("chainId:480") ||
+    !worldTransactionsSource.includes("/api/v2/minikit/userop/") ||
+    !worldTransactionsSource.includes("USER_OP_PENDING")) {
+  throw new Error("The World App adapter must submit the pinned v2 atomic payload and reconcile UserOperation receipts fail-closed.");
+}
 if (!worldAppAdapter.includes("window.WC_WORLD_APP_BATCH_READY=false") ||
     !parcelSource.includes("window.WC_WORLD_APP_BATCH_READY!==true") ||
     !avatarSource.includes("window.WC_WORLD_APP_BATCH_READY!==true")) {
