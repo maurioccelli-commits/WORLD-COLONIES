@@ -117,3 +117,43 @@ Not yet implemented or verified:
 - Automated tests for verified/unverified gameplay parity.
 
 The static validator is not a substitute for testing inside World App. No production contracts are configured in `web/config.js`; the chain target being set to 480 does not mean contracts have been deployed or any Mainnet action is enabled.
+
+## 9. MiniKit write migration status — 26/12/2026
+
+The research branch now routes every implemented player and EOA-admin contract write through `web/modules/world-transactions.js`. Contract objects used by the UI are provider/read-only objects; no write path relies on an ethers-connected signer. The adapter sends the v2 MiniKit `transactions` array on chain 480, requires native MiniKit execution, obtains the UserOperation hash, polls the Developer Portal UserOperation endpoint, and waits for a successful transaction receipt.
+
+Migrated write actions:
+- PlayerRegistry: `register`.
+- ERC-20 WLD: exact `approve` for land/avatar sale and `approve(0)` revocations.
+- SeasonalLandSale: `buyLands` (including single-parcel path).
+- CombatAvatarSale: `buyAvatars`.
+- ProductionEngine: `claimProduction` in batches of up to 50 parcel IDs.
+- CombatEngine: `assignAttack`, `setDefenseReserve`, `attack`.
+- LandProgression: `upgradeLand`.
+- PrizeVault: `finalizeSeason`, `claimPrize`, `claimPrizeFor`.
+- AdminAssetController: `grantLand`, `grantAvatars`.
+- SeasonManager and sale contracts: season creation, module/global pause controls, opening land/avatar sales, and sale start/resume operations.
+- EOA administration sends a set of related calls in one MiniKit request. The Safe 2-of-3 path remains an export for Safe Transaction Builder and is not represented as a MiniKit single-signer operation.
+
+The static web validator now checks the MiniKit wiring for player registration, parcel upgrades/revocations, avatar revocations, production claims, combat actions, season finalization, rewards and administrative batches, and rejects signer-bound contract instances in the relevant modules. Adapter tests cover both batch payloads and individual encoded contract calls. Contracts CI on commit `eb80ea374350fff95f1aab5a1c307e5dbd7a9066` passed for push (run [#51888814021](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51888814021)) and pull request (run [#51888817704](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51888817704)). Later commits add the season-creation guard, README status, and extra static assertions; those exact later commits still require a fresh CI run.
+
+### Developer Portal permission preparation
+
+After the contracts are deployed and their Mainnet addresses are independently verified, configure the Mini App on World Chain Mainnet (chain ID 480) with the following contract entrypoints. Do not whitelist zero addresses, Sepolia addresses, or unverified addresses.
+
+| Contract | Entry points used by the Mini App |
+|---|---|
+| PlayerRegistry | `register` |
+| WLD token | `approve` |
+| SeasonalLandSale | `buyLands`, `startSale`, `resumeSale` |
+| CombatAvatarSale | `buyAvatars`, `startSale`, `resumeSale` |
+| ProductionEngine | `claimProduction` |
+| CombatEngine | `assignAttack`, `setDefenseReserve`, `attack` |
+| LandProgression | `upgradeLand` |
+| PrizeVault | `finalizeSeason`, `claimPrize`, `claimPrizeFor` |
+| AdminAssetController | `grantLand`, `grantAvatars` |
+| SeasonManager | `createSeason`, `setModuleState`, `setEmergencyPause`, `openLandSales`, `openAvatarSales` |
+
+The WLD token and all deployed sale/engine/controller addresses must be entered using the actual deployment manifest. This client uses ERC-20 `approve` calls; do not enable Permit2 permissions unless the final transaction flow is deliberately changed to use Permit2. After allowlisting, test one controlled player registration, one low-value approved action, and one atomic `approve + buyLands` operation in World App. Verify the actual UserOperation, receipt, emitted events, and whether the operation is sponsored or asks the user for WLD. Keep `WC_WORLD_APP_BATCH_READY=false` until that acceptance test passes.
+
+Still outside repository-only completion: contract deployment and verified addresses, the production HTTPS Mini App URL, Developer Portal registration/permissions, physical World App acceptance tests, and optional IDKit backend/UI. No public deployment or transaction was performed as part of this migration.
