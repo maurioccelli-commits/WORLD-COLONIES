@@ -63,11 +63,10 @@ async function revokeAvatarApproval(){
  const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  avatarPurchaseInFlight=true;setDisabled("revokeAvatarApprovalBtn",true);setDisabled("buyAvatarsBtn",true);
  try{
-  const tx=await currentWld.approve(addr("combatAvatarSale"),0n);
-  log("Revocación de autorización de avatares enviada · "+tx.hash);
-  const receipt=await tx.wait();
-  if(Number(receipt.status)!==1)throw Object.assign(new Error("Revocación revertida"),{receipt});
-  if(isCurrent())log("Autorización de compra de avatares revocada.");
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentWld,"approve",[addr("combatAvatarSale"),0n],provider);
+  const remaining=await currentWld.allowance(requestedWallet,addr("combatAvatarSale"));
+  if(remaining!==0n)throw Object.assign(new Error("La transacción se confirmó, pero el allowance de avatares no quedó en cero."),{code:"ALLOWANCE_STATE_MISMATCH",transactionHash:result.transactionHash});
+  if(isCurrent())log("Autorización de compra de avatares revocada y verificada · "+result.transactionHash);
  }catch(e){if(isCurrent())log(txErrorMessage(e,"Revocación de avatares"));}
  finally{
   avatarPurchaseInFlight=false;
