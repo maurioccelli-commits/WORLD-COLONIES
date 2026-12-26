@@ -60,6 +60,15 @@ if (!walletSource.includes("window.WC_WORLD_PROVIDER") ||
     !configSource.includes("chainId: 480")) {
   throw new Error("The wallet flow must use the World App provider on World Chain Mainnet (480).");
 }
+const connectWalletStart = walletSource.indexOf("async function connectWallet(){");
+const providerBinding = walletSource.indexOf("bindWorldAppProviderEvents(window.WC_WORLD_PROVIDER)", connectWalletStart);
+const worldAppReadyAwait = walletSource.indexOf("await window.WCWorldAppReady", connectWalletStart);
+if (connectWalletStart < 0 || worldAppReadyAwait < 0 || providerBinding < worldAppReadyAwait ||
+    !walletSource.includes('worldProvider.on("accountsChanged"') ||
+    !walletSource.includes('worldProvider.on("chainChanged"') ||
+    walletSource.includes('if(window.WC_WORLD_PROVIDER&&typeof window.WC_WORLD_PROVIDER.on')) {
+  throw new Error("World App account/network listeners must bind after the asynchronous MiniKit provider is ready.");
+}
 if (!worldTransactionsSource.includes("transactions:normalized") ||
     !worldTransactionsSource.includes("options.onSubmitted") ||
     !purchaseJournalSource.includes("wc.land-purchase-journal.v1") ||
