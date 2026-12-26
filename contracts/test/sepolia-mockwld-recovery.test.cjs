@@ -1,0 +1,59 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+const { test } = require("node:test");
+
+const helper = path.resolve(__dirname, "../diagnostics/apply-sepolia-mockwld-recovery.js");
+const original = `  if (wldAddress) {
+    if (!ethers.isAddress(wldAddress)) throw new Error("WLD_TOKEN_ADDRESS is not a valid address.");
+    wld = wldAddress;
+  } else {
+    const mock = await deployContract("MockWLD");
+    await (await mock.mint(deployer.address, ethers.parseUnits("1000000", 18))).wait();
+    wld = await mock.getAddress();
+    mockWldAddress = wld;
+  }`;
+
+function makeWorkspace(source) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "wc-mockwld-guard-"));
+  const target = path.join(root, "source/contracts/scripts/deploy.js");
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, source);
+  return { root, target };
+}
+
+test("applies the reuse guard to the exact pinned deployment block", () => {
+  const { root, target } = makeWorkspace("before\n" + original + "\nafter\n");
+  try {
+    const result = spawnSync(process.execPath, [helper], { cwd: root, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const updated = fs.readFileSync(target, "utf8");
+    assert.match(updated, /REUSE_EXISTING_MOCK_WLD/);
+    assert.match(updated, /EXPECTED_REUSED_MOCK_WLD_ADDRESS/);
+    assert.match(updated, /existingMock\.queryFilter/);
+    assert.match(updated, /existingMock\.totalSupply\(\)/);
+    assert.match(updated, /existingMock\.balanceOf\(deployer\.address\)/);
+    assert.match(updated, /No new token will be created/);
+    assert.equal((updated.match(/reuseExistingMockWld/g) || []).length, 2);
+    assert.match(updated, /const mock = await deployContract\("MockWLD"\)/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("refuses ambiguous source and leaves it unchanged", () => {
+  const source = original + "\n" + original;
+  const { root, target } = makeWorkspace(source);
+  try {
+    const result = spawnSync(process.execPath, [helper], { cwd: root, encoding: "utf8" });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /found 2/);
+    assert.equal(fs.readFileSync(target, "utf8"), source);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
