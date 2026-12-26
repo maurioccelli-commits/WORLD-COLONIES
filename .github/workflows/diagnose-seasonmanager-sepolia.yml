@@ -41,7 +41,7 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm ci --include=optional --no-audit --no-fund
+        run: npm install --include=optional --no-audit --no-fund
 
       - name: Compile contracts
         run: npm run compile
