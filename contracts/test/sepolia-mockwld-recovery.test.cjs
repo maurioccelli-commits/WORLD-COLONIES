@@ -34,12 +34,18 @@ function makeWorkspace(source) {
 }
 
 test("applies the reuse guard to the exact pinned deployment block", () => {
-  const { root, target } = makeWorkspace("before\n" + original + "\nafter\n");
+  const { root, target } = makeWorkspace("before\n" + originalDeployFunction + "\n" + original + "\nafter\n");
   try {
     const result = spawnSync(process.execPath, [helper], { cwd: root, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const updated = fs.readFileSync(target, "utf8");
-    assert.match(updated, /REUSE_EXISTING_MOCK_WLD/);\n    assert.match(updated, /DEPLOY_STAGE_BEGIN/);\n    assert.match(updated, /DEPLOY_STAGE_BROADCAST/);\n    assert.match(updated, /DEPLOY_STAGE_CONFIRMED/);\n    assert.match(updated, /DEPLOY_STAGE_FAILURE/);\n    assert.match(updated, /rpcCode/);\n    assert.match(updated, /contract: name/);
+    assert.match(updated, /REUSE_EXISTING_MOCK_WLD/);
+    assert.match(updated, /DEPLOY_STAGE_BEGIN/);
+    assert.match(updated, /DEPLOY_STAGE_BROADCAST/);
+    assert.match(updated, /DEPLOY_STAGE_CONFIRMED/);
+    assert.match(updated, /DEPLOY_STAGE_FAILURE/);
+    assert.match(updated, /rpcCode/);
+    assert.match(updated, /contract: name/);
     assert.match(updated, /EXPECTED_REUSED_MOCK_WLD_ADDRESS/);
     assert.match(updated, /provider\.getLogs/);
     assert.match(updated, /fromBlock \+= 10/);
@@ -58,7 +64,7 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
 });
 
 test("refuses ambiguous source and leaves it unchanged", () => {
-  const source = original + "\n" + original;
+  const source = originalDeployFunction + "\n" + original + "\n" + original;
   const { root, target } = makeWorkspace(source);
   try {
     const result = spawnSync(process.execPath, [helper], { cwd: root, encoding: "utf8" });
