@@ -81,9 +81,9 @@ async function assignAttackReserve(){
   const raw=String($("attackReserveAmount")?.value||"").trim();
   if(!raw||!Number.isFinite(Number(raw))||Number(raw)<=0)throw Error("Ingresá una cantidad positiva de CLY.");
   const amount=ethers.parseUnits(raw,tokenDecimals);
-  const tx=await currentCombat.assignAttack(amount);
-  log("Reserva de ataque enviada · "+tx.hash);
-  const receipt=await tx.wait();
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentCombat,"assignAttack",[amount],provider);
+  log("Reserva de ataque confirmada · "+result.transactionHash);
+  const receipt=result.receipt;
   if(Number(receipt.status)!==1)throw Object.assign(new Error("La reserva de ataque fue revertida"),{receipt});
   confirmed=true;
   if(isCurrent()){log("Tokens bloqueados para ataque durante 6 horas.");$("attackReserveAmount").value="";}
@@ -105,9 +105,9 @@ async function setDefenseReserve(){
   const raw=String($("defenseReserveAmount")?.value||"").trim();
   if(raw===""||!Number.isFinite(Number(raw))||Number(raw)<0)throw Error("Ingresá una cantidad válida; cero retira toda la reserva.");
   const amount=ethers.parseUnits(raw,tokenDecimals);
-  const tx=await currentCombat.setDefenseReserve(amount);
-  log("Actualización de defensa enviada · "+tx.hash);
-  const receipt=await tx.wait();
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentCombat,"setDefenseReserve",[amount],provider);
+  log("Reserva de defensa confirmada · "+result.transactionHash);
+  const receipt=result.receipt;
   if(Number(receipt.status)!==1)throw Object.assign(new Error("La actualización de defensa fue revertida"),{receipt});
   confirmed=true;
   if(isCurrent()){log("Reserva general de defensa actualizada.");$("defenseReserveAmount").value="";}
@@ -132,8 +132,8 @@ async function attackLand(){
   if(!Number.isInteger(id)||id<=0)throw Error("Ingresá un ID de parcela válido.");
   $("targetAttackBtn").style.display="none";
   notice("targetNotice","Ataque enviado. Esperando confirmación de la red…","warn");
-  const tx=await currentCombat.attack(id);
-  const receipt=await tx.wait();
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentCombat,"attack",[id],provider);
+  const receipt=result.receipt;
   if(Number(receipt.status)!==1)throw Object.assign(new Error("El ataque fue revertido"),{receipt});
   let resolved=null;
   for(const entry of receipt.logs||[]){
