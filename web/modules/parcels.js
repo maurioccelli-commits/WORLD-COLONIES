@@ -282,11 +282,27 @@ function removeSelectedLandFromBatch(id){selectedLandBatch.delete(Number(id));up
 function clearLandBatch(){selectedLandBatch.clear();updateLandBatchControls()}
 function updateLandBatchControls(){
  const count=selectedLandBatch.size,ids=[...selectedLandBatch].sort((a,b)=>a-b);
- const label=$("landBatchStatus"),buy=$("buyLandBatchBtn"),add=$("addLandToBatchBtn");
+ const label=$("landBatchStatus"),buy=$("buyLandBatchBtn"),add=$("addLandToBatchBtn"),reconcile=$("reconcileLandBatchBtn");
  if(label)label.textContent=count+" / 100 parcelas seleccionadas"+(count?" · #"+ids.join(", #"):"");
  if(add){const id=Number(globeState.selected||0);add.disabled=!id||id>globeState.maxLands||globeOccupiedIds.has(id)||count>=100||selectedLandBatch.has(id)}
  if(buy){buy.disabled=count<1||count>100||!wallet||!sale||!saleAvailable||window.WC_WORLD_APP_BATCH_READY!==true||landPurchaseInFlight;buy.textContent="Comprar lote ("+count+")"}
+ if(reconcile){let pending=false;try{pending=!!wallet&&!!window.WC_LAND_PURCHASE_JOURNAL?.unresolved(wallet,seasonId).length}catch{pending=true}reconcile.style.display=pending?"":"none";reconcile.disabled=!wallet||!provider||!sale||landPurchaseInFlight}
 }
+async function reconcilePendingLandPurchasesFromButton(){
+ const button=$("reconcileLandBatchBtn"),journal=window.WC_LAND_PURCHASE_JOURNAL;
+ if(!journal||!wallet){notice("targetNotice","Conectá World App para revisar la operación.");return}
+ if(button)button.disabled=true;
+ try{
+  const before=journal.unresolved(wallet,seasonId);
+  if(!before.length){notice("targetNotice","No hay operaciones pendientes para esta billetera y temporada.");return}
+  notice("targetNotice","Consultando UserOperation y receipt en World Chain…");
+  const result=await reconcilePendingLandPurchases(),remaining=journal.unresolved(wallet,seasonId).length;
+  notice("targetNotice",remaining?"La operación sigue sin resolverse ("+remaining+"). No se habilitó otra compra.":"Conciliación terminada. Las operaciones confirmadas o fallidas ya están registradas. Revisá tus parcelas antes de volver a comprar.",remaining?"warn":"good");
+  if(result.resolved&&wallet&&manager)await refreshAll().catch(()=>{});
+ }catch(error){notice("targetNotice","No se pudo conciliar; la compra continúa bloqueada: "+(error.message||String(error)),"warn")}
+ finally{if(button)button.disabled=false;updateLandBatchControls()}
+}
+
 async function reconcilePendingLandPurchases(){
  const journal=window.WC_LAND_PURCHASE_JOURNAL;
  if(!journal||!wallet||!provider||!sale)return {resolved:0,pending:0};
