@@ -6,7 +6,8 @@ const RPC_URL = process.env.WORLDCHAIN_SEPOLIA_RPC_URL || "https://worldchain-se
 const TOKEN = "0x40EAbFb5f1a04A810AaBe995C3F70a153AD6aAA7";
 const DEPLOYER = "0xB893c1812872C9fAae545c58212b26b5929B96f8";
 const EXPECTED = 1_000_000n * 10n ** 18n;
-const SCAN_FROM_BLOCK = Number(process.env.MOCKWLD_SCAN_FROM_BLOCK || "38880000");
+const SCAN_FROM_BLOCK = Number(process.env.MOCKWLD_SCAN_FROM_BLOCK || "38881000");
+const SCAN_TO_BLOCK = Number(process.env.MOCKWLD_SCAN_TO_BLOCK || "38881670");
 const TRANSFER_TOPIC = id("Transfer(address,address,uint256)");
 const ZERO_TOPIC = zeroPadValue(ZeroAddress, 32).toLowerCase();
 const DEPLOYER_TOPIC = zeroPadValue(DEPLOYER, 32).toLowerCase();
@@ -90,7 +91,7 @@ async function main() {
       token: TOKEN,
       deployer: DEPLOYER,
       latestBlock,
-      mintHistoryScan: { fromBlock: SCAN_FROM_BLOCK, toBlock: latestBlock },
+      mintHistoryScan: { fromBlock: SCAN_FROM_BLOCK, toBlock: SCAN_TO_BLOCK, note: "bounded to the original interrupted-deployment window; current totalSupply is checked separately at latest block" },
       tokenMetadata: { name, symbol, decimals: Number(decimals) },
       totalSupply: formatUnits(totalSupply, 18),
       deployerBalance: formatUnits(deployerBalance, 18),
