@@ -109,9 +109,8 @@ Implemented on the research branch:
 - Added isolated Node tests for the exact v2 payload, receipt success path, and rejection outside World App; the web validator now runs these tests and checks the fail-closed receipt contract.
 
 Not yet implemented or verified:
-- Real World App device testing of the integrated parcel `approve + buyLands` and avatar `approve + buyAvatars` atomic batches, including unknown-outcome reconciliation.
-- A confirmed UserOperation receipt adapter for ethers contract calls.
-- In-World-App device testing of SDK initialization, wallet auth, event handling, and transactions.
+- Real World App device testing of SDK initialization, wallet auth, atomic parcel/avatar purchases, Developer Portal allowlists, and gas/permission behavior.
+- Recovery and explicit reconciliation after UserOperation lookup failures or unknown/pending outcomes before any retry can be enabled.
 - World Developer Portal app registration, domain/contract/token permissions and production configuration.
 - IDKit client request flow, backend RP-signature endpoint, proof verification endpoint, and durable minimal verification-status storage.
 - Automated tests for verified/unverified gameplay parity.
