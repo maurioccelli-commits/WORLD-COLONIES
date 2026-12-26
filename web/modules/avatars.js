@@ -95,31 +95,21 @@ async function buyAvatars(){
   if(isPaused)throw Error("La venta de avatares está pausada.");
   if(price===0n||quantity>ethers.MaxUint256/price)throw Error("La cantidad supera el máximo técnico de esta transacción.");
   const total=price*quantity;
-  const allowance=await currentWld.allowance(requestedWallet,addr("combatAvatarSale"));
-  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-  if(allowance<total){
-   action="Aprobación de avatares";
-   log("Autorizando exactamente "+fmt(total,18)+" WLD para la compra de "+quantity.toString()+" avatar(es)…");
-   const approvalTx=await currentWld.approve(addr("combatAvatarSale"),total);
-   log("Aprobación de avatares enviada · "+approvalTx.hash);
-   const approvalReceipt=await approvalTx.wait();
-   if(Number(approvalReceipt.status)!==1)throw Object.assign(new Error("Aprobación de avatares revertida"),{receipt:approvalReceipt});
-   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-   log("Aprobación confirmada. Se enviará la compra en una transacción separada.");
-  }
-  action="Compra de avatares";
-  const tx=await currentSale.buyAvatars(quantity);
-  log("Compra de avatares enviada · "+tx.hash);
-  const receipt=await tx.wait();
-  if(Number(receipt.status)!==1)throw Object.assign(new Error("Compra de avatares revertida"),{receipt});
+  action="Compra atómica de avatares";
+  log("Enviando aprobación exacta + buyAvatars("+quantity.toString()+") en una única UserOperation atómica de World App…");
+  const batch=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([
+   {to:currentWld.target,data:currentWld.interface.encodeFunctionData("approve",[addr("combatAvatarSale"),total])},
+   {to:currentSale.target,data:currentSale.interface.encodeFunctionData("buyAvatars",[quantity])}
+  ],{provider});
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió después de la confirmación."),{code:"STALE_SESSION"});
+  const receipt=batch.receipt;
   confirmed=true;
-  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   let purchased=null;
   for(const entry of receipt.logs||[]){
    try{const parsed=currentSale.interface.parseLog(entry);if(parsed&&parsed.name==="AvatarsPurchased"){purchased=parsed.args;break}}catch{}
   }
   if(!purchased)throw Error("La compra se confirmó, pero no se encontró el evento AvatarsPurchased.");
-  log("Compra confirmada: "+purchased.quantity.toString()+" avatar(es), IDs "+purchased.firstTokenId.toString()+"–"+(BigInt(purchased.firstTokenId)+BigInt(purchased.quantity)-1n).toString()+". · "+tx.hash);
+  log("Compra atómica confirmada: "+purchased.quantity.toString()+" avatar(es), IDs "+purchased.firstTokenId.toString()+"–"+(BigInt(purchased.firstTokenId)+BigInt(purchased.quantity)-1n).toString()+". · "+batch.transactionHash);
   notice("avatarSaleNotice","Compra confirmada: "+purchased.quantity.toString()+" avatar(es) vinculados permanentemente a tu billetera.","good");
  }catch(e){
   if(isCurrent()){
