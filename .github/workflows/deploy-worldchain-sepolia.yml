@@ -116,13 +116,18 @@ jobs:
             }
 
             const report = JSON.parse(fs.readFileSync(process.env.REPORT_PATH, "utf8"));
-            const estimate = BigInt(report.totalEstimatedFeeWei || "0");
+            const executionReport = report.executionReport;
+            if (!executionReport || typeof executionReport.totalEstimatedFeeWei !== "string" ||
+                !/^[0-9]+$/.test(executionReport.totalEstimatedFeeWei)) {
+              throw new Error("Fork simulation report is missing executionReport.totalEstimatedFeeWei. No transaction has been sent.");
+            }
+            const estimate = BigInt(executionReport.totalEstimatedFeeWei);
             if (estimate <= 0n) throw new Error("Fork simulation did not produce a valid positive fee estimate.");
 
             const provider = new JsonRpcProvider(process.env.WORLDCHAIN_SEPOLIA_RPC_URL, 4801);
             const balance = await provider.getBalance(process.env.CHECK_WALLET);
             console.log("Deployer identity verified:", process.env.CHECK_WALLET);
-            console.log("Fork-estimated total fee:", report.totalEstimatedFeeEth, "ETH");
+            console.log("Fork-estimated total fee:", executionReport.totalEstimatedFeeEth, "ETH");
             console.log("Current Sepolia balance:", (Number(balance) / 1e18).toFixed(9), "ETH");
             if (balance * 100n < estimate * 150n) {
               throw new Error("Insufficient balance for the fork estimate plus a 50% safety margin. No deployment transaction has been sent.");
