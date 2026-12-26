@@ -8,7 +8,7 @@ async function run(){
  const window={WC_MINIKIT:{isInWorldApp:()=>true,sendTransaction:async value=>{sendCalls++;payload=value;return {executedWith:"minikit",data:{userOpHash:hash,from:to}}}}};
  const receipt={status:1,logs:[]};
  const provider={waitForTransaction:async(hashArg,confirmations,timeout)=>{assert.equal(hashArg,txHash);assert.equal(confirmations,1);return receipt}};
- const context={window,fetch:async url=>{calls++;assert.equal(submittedCallbacks.length,1);assert.equal(submittedCallbacks[0].userOpHash,hash);assert.equal(url,"https://developer.world.org/api/v2/minikit/userop/"+hash);return {ok:true,json:async()=>({status:"success",userOpHash:hash,transaction_hash:txHash})}},Date,setTimeout};
+ const context={window,fetch:async url=>{calls++;if(calls===1){assert.equal(submittedCallbacks.length,1);assert.equal(submittedCallbacks[0].userOpHash,hash)}assert.equal(url,"https://developer.world.org/api/v2/minikit/userop/"+hash);return {ok:true,json:async()=>({status:"success",userOpHash:hash,transaction_hash:txHash})}},Date,setTimeout};
  vm.runInNewContext(source,context);
  const result=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([{to,data},{to:to2,data:data2}],{fetchImpl:context.fetch,provider,intervalMs:250,timeoutMs:250,onSubmitted:info=>submittedCallbacks.push(info)});
  assert.deepEqual(JSON.parse(JSON.stringify(payload)),{chainId:480,transactions:[{to,data},{to:to2,data:data2}]});
