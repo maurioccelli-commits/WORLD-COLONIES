@@ -9,6 +9,7 @@ const localScripts = scriptSources.filter(source => source.startsWith("./")).map
 const expectedOrder = [
   "config.js",
   "modules/world-app.js",
+  "modules/world-transactions.js",
   "modules/refresh-coordinator.js",
   "modules/core.js",
   "modules/seasons.js",
@@ -38,6 +39,7 @@ if (JSON.stringify(actualOrder) !== JSON.stringify(expectedOrder)) {
 const worldAppAdapterPath = path.join(__dirname, "modules", "world-app.js");
 const worldAppAdapter = fs.readFileSync(worldAppAdapterPath, "utf8");
 const walletSource = fs.readFileSync(path.join(__dirname, "modules", "wallet.js"), "utf8");
+const worldTransactionsSource = fs.readFileSync(path.join(__dirname, "modules", "world-transactions.js"), "utf8");
 const parcelSource = fs.readFileSync(path.join(__dirname, "modules", "parcels.js"), "utf8");
 const avatarSource = fs.readFileSync(path.join(__dirname, "modules", "avatars.js"), "utf8");
 const configSource = fs.readFileSync(path.join(__dirname, "config.js"), "utf8");
@@ -120,6 +122,7 @@ if (!html.includes("WORLD COLONIES no añade una comisión propia")) {
   throw new Error("The market page must state that the game adds no direct swap fee.");
 }
 
+require(path.join(__dirname, "modules", "world-transactions.test.js"));
 require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
 require(path.join(__dirname, "modules", "combat.test.js"));
 require(path.join(__dirname, "modules", "parcels.test.js"));
