@@ -143,6 +143,12 @@ describe("Seasonal land sale", function () {
     await sale.connect(owner).startSale();
     const ids = Array.from({ length: 100 }, (_, i) => i + 1);
     const total = price * 100n;
+    const buyCalldata = sale.interface.encodeFunctionData("buyLands", [ids]);
+    const approveCalldata = wld.interface.encodeFunctionData("approve", [await sale.getAddress(), total]);
+    expect((buyCalldata.length - 2) / 2).to.equal(3268);
+    expect((approveCalldata.length - 2) / 2).to.equal(68);
+    expect((buyCalldata.length + approveCalldata.length - 4) / 2).to.equal(3336);
+    expect([...sale.interface.decodeFunctionData("buyLands", buyCalldata)[0]]).to.deep.equal(ids.map(BigInt));
     await wld.mint(buyer.address, total);
     const estimatedGas = await sale.connect(buyer).buyLands.estimateGas(ids);
     expect(estimatedGas).to.be.gt(0n);
