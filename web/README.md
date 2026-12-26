@@ -1,18 +1,14 @@
-# Cliente web — WORLD COLONIES
+# Cliente de desarrollo — WORLD COLONIES
 
-Cliente HTML/CSS/JavaScript ligero, optimizado para móvil y Android. Utiliza ethers v6 desde CDN y contratos como fuente de verdad.
+Este directorio contiene la interfaz heredada usada para prototipado visual y pruebas de módulos. **No es el cliente de producción aprobado.** El producto final será una Mini App exclusiva de World App, sobre World Chain Mainnet (chainId 480).
 
-## Versión de vista previa
+La vista previa visual publicada (https://world-colonies-visual-preview.onrender.com/) solo sirve para revisar pantallas y navegación. No representa una versión web jugable, no admite billeteras externas y no debe habilitar operaciones reales. Fuera de World App, la Mini App debe mostrar un aviso de disponibilidad exclusiva, sin fallback a MetaMask, WalletConnect ni `window.ethereum`.
 
-La vista web publicada es:
-
-https://world-colonies-visual-preview.onrender.com/
-
-La vista previa permite revisar la navegación, el globo de 18.000 parcelas, las pantallas de colonia, combate, ranking y reglas. Mientras las direcciones de contratos permanezcan en cero, no conecta operaciones de juego ni simula resultados reales.
+World ID es opcional. La verificación humana no concede ventajas ni modifica ninguna regla, saldo, producción, combate, ranking, elegibilidad o premio. MiniKit gestionará las funciones de World App; IDKit y la verificación backend gestionarán la prueba humana opcional.
 
 ## Funciones de la interfaz
 
-- Conectar una billetera y cambiar a World Chain Sepolia (chainId 4801) o a la red configurada.
+- En este prototipo heredado, conectar una billetera inyectada y cambiar de red. Este flujo será retirado del cliente de producción World App-only.
 - Consultar WLD, token de temporada, saldo elegible y estado de temporada.
 - Comprar parcelas cuando la venta on-chain esté configurada y activada.
 - Explorar el globo de 18.000 parcelas y consultar territorios.
@@ -40,9 +36,9 @@ El ranking en vivo utiliza RankingEngine.topEntries(30), una lectura acotada sob
 
 ## Configuración
 
-Editar `web/config.js` con las direcciones entregadas por un despliegue verificado en Sepolia:
+La configuración actual de `web/config.js` pertenece al prototipo heredado y no debe utilizarse para producción. La futura Mini App tendrá configuración explícita de World Chain Mainnet (480) y contratos aprobados:
 
-- `chainId`: 4801 para Sepolia; 480 para Mainnet. Mainnet continúa bloqueada.
+- `chainId`: 480 para la Mini App de producción. La configuración heredada de Sepolia (4801) es solo de pruebas y no debe llegar al cliente de producción.
 - `seasonId`: ID de temporada desplegada; 0 selecciona automáticamente la temporada disponible.
 - `deploymentBlock`: bloque de despliegue de SeasonalLandNFT, usado para indexar parcelas.
 - `combatDeploymentBlock`: opcional; primer bloque del CombatEngine de esa temporada para iniciar la lectura del feed de ataques.
