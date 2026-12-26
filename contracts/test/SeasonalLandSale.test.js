@@ -138,6 +138,49 @@ describe("Seasonal land sale", function () {
     expect(receipt.gasUsed).to.be.gt(0n);
   });
 
+  it("buys the maximum 100 parcels atomically, splits funds, and delivers every seasonal NFT", async function () {
+    const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
+    await sale.connect(owner).startSale();
+    const ids = Array.from({ length: 100 }, (_, i) => i + 1);
+    const total = price * 100n;
+    await wld.mint(buyer.address, total);
+    const estimatedGas = await sale.connect(buyer).buyLands.estimateGas(ids);
+    expect(estimatedGas).to.be.gt(0n);
+
+    const prize = total * 7000n / 10000n;
+    const dev = total * 2000n / 10000n;
+    const creatorShare = total - prize - dev;
+    const tx = await sale.connect(buyer).buyLands(ids);
+    const receipt = await tx.wait();
+
+    expect(await land.totalMinted()).to.equal(100n);
+    expect(await land.existingLandIdsLength()).to.equal(100n);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize);
+    expect(await vault.prizePool(1)).to.equal(prize);
+    expect(await wld.balanceOf(development.address)).to.equal(dev);
+    expect(await wld.balanceOf(creator.address)).to.equal(creatorShare);
+    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0n);
+
+    for (let i = 0; i < 100; i++) {
+      const landId = BigInt(i + 1);
+      expect(await land.ownerOf(landId)).to.equal(buyer.address);
+      expect(await land.existingLandIdAt(i)).to.equal(landId);
+      expect(await land.tokenURI(landId)).to.contain("PLOT");
+    }
+    const saleEvents = receipt.logs.flatMap(log => {
+      try { const parsed = sale.interface.parseLog(log); return parsed ? [parsed] : []; }
+      catch { return []; }
+    });
+    const perLandEvents = saleEvents.filter(event => event.name === "LandPurchased");
+    const batchEvents = saleEvents.filter(event => event.name === "LandsPurchased");
+    expect(perLandEvents).to.have.length(100);
+    expect(batchEvents).to.have.length(1);
+    expect(batchEvents[0].args.buyer).to.equal(buyer.address);
+    expect(batchEvents[0].args.quantity).to.equal(100n);
+    expect(batchEvents[0].args.totalPaid).to.equal(total);
+    expect(receipt.gasUsed).to.equal(estimatedGas);
+  });
+
   it("rejects duplicate IDs and invalid batch sizes without charging or minting", async function () {
     const { owner, buyer, wld, land, sale, price } = await deployFixture();
     await sale.connect(owner).startSale();
