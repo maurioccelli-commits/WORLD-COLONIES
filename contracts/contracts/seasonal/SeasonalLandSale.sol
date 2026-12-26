@@ -30,6 +30,8 @@ interface ISeasonalLandNFT {
     function totalMinted() external view returns (uint256);
     function MAX_LANDS() external view returns (uint256);
     function exists(uint256 landId) external view returns (bool);
+    function seasonId() external view returns (uint256);
+    function seasonIdentityConfigured() external view returns (bool);
 }
 
 /// @notice Primary land sale. Splits every WLD payment atomically: 70/20/10.
@@ -166,7 +168,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         }
 
         uint256 prizeSeasonId = seasonManager.activeLandSalesSeason();
-        if (prizeSeasonId == 0 || seasonManager.seasonLandNFT(prizeSeasonId) != address(landNFT)) revert InvalidPrizeSeason();
+        if (prizeSeasonId == 0 || seasonManager.seasonLandNFT(prizeSeasonId) != address(landNFT) || !landNFT.seasonIdentityConfigured() || landNFT.seasonId() != prizeSeasonId) revert InvalidPrizeSeason();
         if (!seasonManager.isModuleOperational(prizeSeasonId, 0) || !seasonManager.isLandSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
         if (!IPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
 
