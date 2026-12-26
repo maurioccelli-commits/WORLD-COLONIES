@@ -22,7 +22,9 @@ jobs:
         with:
           node-version: 22
       - run: npm install --include=optional --no-audit --no-fund
-      - name: Inspect existing SeasonManager and season 1 (read-only)
+      - name: Compile exact RankingEngine artifact
+        run: npm run compile
+      - name: Inspect existing SeasonManager and probe RankingEngine constructor (read-only)
         env:
           WORLDCHAIN_SEPOLIA_RPC_URL: https://worldchain-sepolia.g.alchemy.com/public
         run: node diagnostics/inspect-seasonmanager-sepolia.js
