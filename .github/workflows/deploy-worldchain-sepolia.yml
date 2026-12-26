@@ -99,6 +99,7 @@ jobs:
         working-directory: .
         env:
           DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          REPORT_PATH: ${{ runner.temp }}/world-colonies-sepolia-fork-report.json
         run: |
           node - <<'NODE'
           const fs = require("node:fs");
@@ -130,10 +131,6 @@ jobs:
             await provider.destroy();
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
-        env:
-          DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
-          REPORT_PATH: ${{ runner.temp }}/world-colonies-sepolia-fork-report.json
-
       - name: Deploy to World Chain Sepolia only
         env:
           DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
