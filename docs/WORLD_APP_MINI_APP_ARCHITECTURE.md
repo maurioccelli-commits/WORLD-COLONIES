@@ -68,12 +68,14 @@ The old Render static preview and inherited HTML client are development artifact
 
 - World App Developer Portal app configuration and contract/token permissions must be completed for the production Mini App.
 - Mainnet addresses and chain ID must be configured explicitly; zero/missing addresses fail closed.
-- Use the current IDKit 4.x flow and the `proof_of_human` credential for the optional humanity check. The exact supported proof preset must be pinned and tested against the World App versions targeted by the Mini App.
+- Use the IDKit 4.x `proofOfHuman({ signal })` preset for the optional humanity check, allowing legacy fallback only if the product chooses to accept both current and legacy Proof of Human credentials. Pin the exact package and test it against the World App versions targeted by the Mini App.
+- Bind the proof signal to the authenticated World App wallet address. The backend must independently derive the expected signal from the authenticated wallet session and compare the proof's signal hash using World’s documented Keccak `hash_to_field` rule; never trust a client-supplied wallet address by itself.
+- Authenticate the wallet separately using MiniKit wallet authentication and backend SIWE verification before issuing RP context. Wallet authentication and World ID proof completion remain two distinct states.
 - IDKit `app_id` and `rp_id` come from the World ID Developer Portal. The RP signing key is a backend secret and must never be placed in `web/config.js`, frontend code, repository files, or client logs.
-- Use a dedicated backend endpoint for RP signature issuance and proof verification. Bind proof requests to a stable action identifier and a fresh nonce with expiry. Never generate RP signatures in the client.
-- Forward the IDKit result to the backend and verify it with the World Developer Portal API. In production, require the returned verification environment to be `production`; reject staging/simulator proofs.
-- Enforce uniqueness/replay policy server-side using the action-scoped nullifier where applicable. Accept the documented large proof payload size (legacy ProveKit payloads can approach 390 KB) without truncation.
-- Store a minimal verified/unverified status and necessary anti-replay/audit metadata. Verification status must not be exposed as a gameplay multiplier or contract authorization.
+- Use dedicated backend endpoints for authenticated RP signature issuance and proof verification. Bind proof requests to a fixed action identifier and a fresh, single-use nonce with expiry. Never generate RP signatures in the client.
+- Forward the complete IDKit result to `POST https://developer.world.org/api/v4/verify/{rp_id}` without remapping fields. In production, require the result and verification response environment to be `production`; reject staging/simulator proofs.
+- Enforce uniqueness/replay policy server-side using the action-scoped nullifier and an atomic database uniqueness constraint. Store the nullifier as an exact 256-bit value (e.g. decimal `NUMERIC(78,0)` in PostgreSQL).
+- Store a minimal wallet-to-verified status, proof expiry lower bound and necessary anti-replay/audit metadata. Do not retain raw proofs unnecessarily. Verification status must not be exposed as a gameplay multiplier or contract authorization.
 - Keep pause controls, module controls, contract invariants and player-funded gas rules independent from World ID.
 
 ## 7. Implementation sequence and acceptance tests
