@@ -56,7 +56,8 @@
   const userOpHash=submitted.data?.userOpHash;
   if(!HASH.test(userOpHash||""))throw fail("World App no devolvió un userOpHash válido.","INVALID_USER_OP_HASH",{result:submitted});
   const userOperation=await waitForUserOperation(userOpHash,options);
-  const receipt=await waitForTransactionReceipt(userOperation.transactionHash,options.provider,options);
+  if(typeof options.onSubmitted==="function")await options.onSubmitted({userOpHash,transactionHash:userOperation.transactionHash,sender:userOperation.sender||null});
+  let receipt;try{receipt=await waitForTransactionReceipt(userOperation.transactionHash,options.provider,options)}catch(error){error.userOpHash=userOpHash;error.transactionHash=userOperation.transactionHash;throw error}
   return {...userOperation,receipt,from:submitted.data?.from||null};
  }
  window.WC_WORLD_TRANSACTIONS=Object.freeze({submitAtomicBatch,waitForUserOperation,waitForTransactionReceipt,validateTransactions});
