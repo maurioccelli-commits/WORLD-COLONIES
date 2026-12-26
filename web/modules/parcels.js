@@ -1,4 +1,11 @@
 const selectedLandBatch=new Set();
+const LAND_BATCH_MAX_PER_OPERATION=25;
+function splitLandBatch(ids,maxSize=LAND_BATCH_MAX_PER_OPERATION){
+ if(!Array.isArray(ids)||!Number.isInteger(maxSize)||maxSize<1)throw new Error("Tamaño de lote inválido.");
+ const chunks=[];
+ for(let i=0;i<ids.length;i+=maxSize)chunks.push(ids.slice(i,i+maxSize));
+ return chunks;
+}
 async function loadOwnedLands(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentProvider=provider,currentLand=land;
  const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
@@ -323,44 +330,68 @@ async function buySelectedLandBatch(){
  const ids=[...selectedLandBatch].sort((a,b)=>a-b);
  if(ids.length<1||ids.length>100){notice("targetNotice","Seleccioná entre 1 y 100 parcelas.");return}
  if(ids.some(id=>!Number.isInteger(id)||id<1||id>globeState.maxLands||globeOccupiedIds.has(id))){notice("targetNotice","El lote contiene parcelas inválidas u ocupadas. Revisá la selección.");return}
- if(window.WC_WORLD_APP_BATCH_READY!==true){const message="Compra agrupada deshabilitada hasta validar el lote real en World App. No se envió ninguna transacción.";log(message);notice("targetNotice",message);return}
+ if(window.WC_WORLD_APP_BATCH_READY!==true){const message="Compra agrupada deshabilitada hasta validar lotes de hasta 25 parcelas y recuperación de operaciones pendientes en World App. No se envió ninguna transacción.";log(message);notice("targetNotice",message);return}
  if(!sale||!wld||!wallet||!saleAvailable){notice("targetNotice","Venta o billetera no disponibles.");return}
  landPurchaseInFlight=true;updateLandBatchControls();
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentSale=sale,currentWld=wld;
  const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  const buyButton=$("buyLandBatchBtn"),revokeButton=$("revokeApprovalBtn");
  if(buyButton)buyButton.disabled=true;if(revokeButton)revokeButton.disabled=true;
- let confirmed=false;
+ let confirmedAny=false,stopped=false;
  try{
-  const price=await currentSale.landPrice(),total=price*BigInt(ids.length);
-  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-  log("Enviando approve exacto + buyLands("+ids.length+") en una única UserOperation atómica de World App…");
-  const batch=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([
-   {to:currentWld.target,data:currentWld.interface.encodeFunctionData("approve",[addr("landSale"),total])},
-   {to:currentSale.target,data:currentSale.interface.encodeFunctionData("buyLands",[ids.map(BigInt)])}
-  ],{provider});
-  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió después de la confirmación."),{code:"STALE_SESSION"});
-  const purchased=new Map();let summary=null;
-  const expectedPrize=price*7000n/10000n,expectedDevelopment=price*2000n/10000n,expectedCreator=price-expectedPrize-expectedDevelopment;
-  for(const entry of batch.receipt.logs){try{
-   if(entry.address.toLowerCase()!==currentSale.target.toLowerCase())continue;
-   const parsed=currentSale.interface.parseLog(entry);
-   if(parsed?.name==="LandPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())purchased.set(Number(parsed.args.landId),parsed.args);
-   if(parsed?.name==="LandsPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())summary=parsed.args;
-  }catch{}}
-  const individualEventsValid=ids.every(id=>{
-   const event=purchased.get(id);
-   return event&&Number(event.prizeSeasonId)===Number(seasonId)&&BigInt(event.totalPaid)===price&&BigInt(event.prizeAmount)===expectedPrize&&BigInt(event.developmentAmount)===expectedDevelopment&&BigInt(event.creatorAmount)===expectedCreator;
-  });
-  if(!individualEventsValid||purchased.size!==ids.length||!summary||Number(summary.prizeSeasonId)!==Number(seasonId)||Number(summary.quantity)!==ids.length||BigInt(summary.totalPaid)!==total||Number(summary.firstLandId)!==ids[0]||Number(summary.lastLandId)!==ids[ids.length-1]){
-   throw Object.assign(new Error("Receipt confirmado, pero los eventos no coinciden con todas las parcelas y el importe esperado. Se requiere reconciliación on-chain."),{code:"PURCHASE_BATCH_EVENTS_MISMATCH",transactionHash:batch.transactionHash});
+  const price=await currentSale.landPrice();
+  const chunks=splitLandBatch(ids,LAND_BATCH_MAX_PER_OPERATION);
+  for(let index=0;index<chunks.length;index++){
+   const chunkIds=chunks[index],total=price*BigInt(chunkIds.length);
+   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió antes del lote "+(index+1)+"."),{code:"STALE_SESSION"});
+   log("Lote "+(index+1)+"/"+chunks.length+": solicitando aprobación de World App para "+chunkIds.length+" parcelas. Cada lote es una UserOperation atómica independiente.");
+   const batch=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([
+    {to:currentWld.target,data:currentWld.interface.encodeFunctionData("approve",[addr("landSale"),total])},
+    {to:currentSale.target,data:currentSale.interface.encodeFunctionData("buyLands",[chunkIds.map(BigInt)])}
+   ],{provider});
+   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió después de confirmar el lote "+(index+1)+"."),{code:"STALE_SESSION"});
+   const purchased=new Map();let summary=null;
+   const expectedPrize=price*7000n/10000n,expectedDevelopment=price*2000n/10000n,expectedCreator=price-expectedPrize-expectedDevelopment;
+   for(const entry of batch.receipt.logs){try{
+    if(entry.address.toLowerCase()!==currentSale.target.toLowerCase())continue;
+    const parsed=currentSale.interface.parseLog(entry);
+    if(parsed?.name==="LandPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())purchased.set(Number(parsed.args.landId),parsed.args);
+    if(parsed?.name==="LandsPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())summary=parsed.args;
+   }catch{}}
+   const individualEventsValid=chunkIds.every(id=>{
+    const event=purchased.get(id);
+    return event&&Number(event.prizeSeasonId)===Number(seasonId)&&BigInt(event.totalPaid)===price&&BigInt(event.prizeAmount)===expectedPrize&&BigInt(event.developmentAmount)===expectedDevelopment&&BigInt(event.creatorAmount)===expectedCreator;
+   });
+   const idsOrdered=[...chunkIds].sort((a,b)=>a-b);
+   if(!individualEventsValid||purchased.size!==chunkIds.length||!summary||Number(summary.prizeSeasonId)!==Number(seasonId)||Number(summary.quantity)!==chunkIds.length||BigInt(summary.totalPaid)!==total||Number(summary.firstLandId)!==idsOrdered[0]||Number(summary.lastLandId)!==idsOrdered[idsOrdered.length-1]){
+    throw Object.assign(new Error("Receipt confirmado, pero los eventos del lote "+(index+1)+" no coinciden. Se detuvo la secuencia y se requiere reconciliación on-chain."),{code:"PURCHASE_BATCH_EVENTS_MISMATCH",transactionHash:batch.transactionHash});
+   }
+   for(const id of chunkIds)selectedLandBatch.delete(id);
+   confirmedAny=true;updateLandBatchControls();
+   log("Lote "+(index+1)+"/"+chunks.length+" confirmado: "+chunkIds.length+" NFT entregados · "+batch.transactionHash);
   }
-  confirmed=true;selectedLandBatch.clear();
-  log("Compra agrupada confirmada: "+ids.length+" NFT entregados a "+requestedWallet+" · "+batch.transactionHash);
-  notice("targetNotice","Compra agrupada confirmada: "+ids.length+" parcelas. Actualizando…","good");
- }catch(e){if(isCurrent())log(txErrorMessage(e,"Compra agrupada"))}
- finally{landPurchaseInFlight=false;if(buyButton)buyButton.disabled=false;if(revokeButton)revokeButton.disabled=false;updateLandBatchControls();if(isCurrent())updateTargetBuyButton()}
- if((confirmed||refreshAllPending)&&wallet&&manager){refreshAllPending=false;await refreshAll().catch(e=>log("No se pudo actualizar después del lote: "+(e.shortMessage||e.message||String(e))));if(confirmed&&isCurrent())await refreshLandApproval().catch(e=>log("No se pudo actualizar autorización: "+e.message));}
+  if(confirmedAny&&selectedLandBatch.size===0){
+   log("Compra agrupada completa: "+ids.length+" parcelas procesadas en "+chunks.length+" operaciones independientes.");
+   notice("targetNotice","Compra agrupada completa: "+ids.length+" parcelas. Actualizando…","good");
+  }else if(confirmedAny){
+   notice("targetNotice","Secuencia detenida. Se conservaron "+selectedLandBatch.size+" parcelas sin confirmar; revisá el estado antes de continuar.");
+  }
+ }catch(e){
+  stopped=true;
+  if(isCurrent()){
+   log(txErrorMessage(e,"Compra agrupada"));
+   if(confirmedAny)notice("targetNotice","La secuencia se detuvo después de "+(ids.length-selectedLandBatch.size)+" parcelas confirmadas. Las restantes siguen seleccionadas; no se enviaron más operaciones.");
+  }
+ }finally{
+  landPurchaseInFlight=false;
+  if(buyButton)buyButton.disabled=false;if(revokeButton)revokeButton.disabled=false;
+  updateLandBatchControls();if(isCurrent())updateTargetBuyButton();
+ }
+ if((confirmedAny||refreshAllPending)&&wallet&&manager){
+  refreshAllPending=false;
+  await refreshAll().catch(e=>log("No se pudo actualizar después de los lotes: "+(e.shortMessage||e.message||String(e))));
+  if(confirmedAny&&isCurrent())await refreshLandApproval().catch(e=>log("No se pudo actualizar autorización: "+e.message));
+ }
 }
 
 function upgradeCostFor(level,specialization){
