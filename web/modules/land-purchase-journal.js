@@ -11,7 +11,7 @@
      !Array.isArray(row.ids)||row.ids.length<1||row.ids.length>25||
      row.ids.some(id=>!Number.isSafeInteger(id)||id<1)||
      new Set(row.ids).size!==row.ids.length||
-     typeof row.price!=="string"||!/^\\d+$/.test(row.price)||/^0+$/.test(row.price)||
+     typeof row.price!=="string"||!/^\d+$/.test(row.price)||/^0+$/.test(row.price)||
      !STATUSES.has(row.status)||
      !Number.isFinite(row.createdAt)||!Number.isFinite(row.updatedAt)||
      (row.userOpHash!==null&&!HASH.test(row.userOpHash||""))||
@@ -36,7 +36,7 @@
      !Number.isSafeInteger(Number(input.seasonId))||Number(input.seasonId)<0||
      !Array.isArray(input.ids)||input.ids.length<1||input.ids.length>25||
      input.ids.some(id=>!Number.isSafeInteger(id)||id<1)||new Set(input.ids).size!==input.ids.length||
-     typeof input.price!=="string"||!/^\\d+$/.test(input.price)||/^0+$/.test(input.price))
+     typeof input.price!=="string"||!/^\d+$/.test(input.price)||/^0+$/.test(input.price))
    throw new Error("Datos incompletos o inválidos para registrar la compra.");
   if(unresolved(input.wallet,input.seasonId).length)throw new Error("Hay una compra anterior sin conciliar. No se permite reenviar.");
   const rows=read(),id=[input.wallet.toLowerCase(),input.seasonId,input.saleAddress.toLowerCase(),input.ids.join("-"),Date.now()].join(":");
