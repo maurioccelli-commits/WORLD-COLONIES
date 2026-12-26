@@ -105,6 +105,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     }
 
     function _registerLandId(uint256 landId) internal {
+        // Both mint paths reject an already-owned tokenId before reaching here, so a bitmap would add a redundant storage write.
         _existingLandIds.push(uint16(landId));
     }
 
