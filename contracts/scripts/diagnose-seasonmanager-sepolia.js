@@ -55,6 +55,45 @@ async function probe(provider, label, tx) {
   return { label, transaction: serializable(tx), results };
 }
 
+async function findBlockAtOrBeforeTimestamp(provider, targetTimestamp, latestBlockNumber) {
+  let low = 0;
+  let high = latestBlockNumber;
+  let answer = null;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const block = await provider.getBlock(mid);
+    if (!block) throw new Error("Could not read block " + mid + " during historical lookup");
+    if (block.timestamp <= targetTimestamp) {
+      answer = block;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return answer;
+}
+
+async function historicalProbe(provider, tx, blockTag, label) {
+  const result = { label, blockTag, transaction: serializable(tx) };
+  try {
+    const gas = await provider.send("eth_estimateGas", [serializable(tx), blockTag]);
+    result.ethEstimateGas = { ok: true, gas };
+  } catch (error) {
+    result.ethEstimateGas = { ok: false, error: errorDetails(error) };
+  }
+  try {
+    const returned = await provider.send("eth_call", [serializable(tx), blockTag]);
+    result.ethCall = {
+      ok: true,
+      returnedBytes: ethers.getBytes(returned).length,
+      returnDataHash: ethers.keccak256(returned)
+    };
+  } catch (error) {
+    result.ethCall = { ok: false, error: errorDetails(error) };
+  }
+  return result;
+}
+
 async function main() {
   const provider = ethers.provider;
   const network = await provider.getNetwork();
@@ -90,6 +129,33 @@ async function main() {
     await probe(provider, "normalized request with pending nonce", nonceTx)
   ];
 
+  // The original failed estimate was logged at 2026-12-26T18:46:03Z.
+  // Compare against the Sepolia block immediately before that timestamp and
+  // the first block after it, using eth_* blockTag parameters (read-only).
+  const failureTimestamp = 1798310763;
+  const latestBlockNumber = await provider.getBlockNumber();
+  const failurePredecessor = await findBlockAtOrBeforeTimestamp(
+    provider, failureTimestamp, latestBlockNumber
+  );
+  const failureSuccessor = failurePredecessor
+    ? await provider.getBlock(failurePredecessor.number + 1)
+    : null;
+  const historicalProbes = [];
+  if (failurePredecessor) {
+    historicalProbes.push(await historicalProbe(
+      provider, hardhatSignerEquivalentTx,
+      "0x" + failurePredecessor.number.toString(16),
+      "block at/before original failure timestamp"
+    ));
+  }
+  if (failureSuccessor) {
+    historicalProbes.push(await historicalProbe(
+      provider, hardhatSignerEquivalentTx,
+      "0x" + failureSuccessor.number.toString(16),
+      "first block after original failure timestamp"
+    ));
+  }
+
   if (feeData.gasPrice != null) {
     probes.push(await probe(provider, "pending nonce + legacy gasPrice", {
       ...nonceTx,
@@ -119,6 +185,21 @@ async function main() {
       eip170RuntimeLimitBytes: 24576,
       exceedsEip3860InitcodeLimit: initcodeBytes > 49152,
       exceedsEip170RuntimeLimit: runtimeBytes > 24576
+    },
+    historicalFailureContext: {
+      targetTimestamp: failureTimestamp,
+      latestBlockNumber,
+      predecessorBlock: failurePredecessor ? {
+        number: failurePredecessor.number,
+        timestamp: failurePredecessor.timestamp,
+        hash: failurePredecessor.hash
+      } : null,
+      successorBlock: failureSuccessor ? {
+        number: failureSuccessor.number,
+        timestamp: failureSuccessor.timestamp,
+        hash: failureSuccessor.hash
+      } : null,
+      probes: historicalProbes
     },
     chainState: {
       latestNonce,
