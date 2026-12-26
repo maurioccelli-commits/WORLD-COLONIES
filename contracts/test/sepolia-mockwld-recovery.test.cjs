@@ -34,7 +34,10 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
     const updated = fs.readFileSync(target, "utf8");
     assert.match(updated, /REUSE_EXISTING_MOCK_WLD/);
     assert.match(updated, /EXPECTED_REUSED_MOCK_WLD_ADDRESS/);
-    assert.match(updated, /existingMock\.queryFilter/);
+    assert.match(updated, /provider\.getLogs/);
+    assert.match(updated, /fromBlock \+= 10/);
+    assert.match(updated, /mintEventCount !== 1/);
+    assert.doesNotMatch(updated, /existingMock\.queryFilter/);
     assert.match(updated, /existingMock\.totalSupply\(\)/);
     assert.match(updated, /existingMock\.balanceOf\(deployer\.address\)/);
     assert.match(updated, /No new token will be created/);
