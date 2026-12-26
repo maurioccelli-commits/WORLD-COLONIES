@@ -1,6 +1,14 @@
 name: Diagnose SeasonManager on World Chain Sepolia (read-only)
 
 on:
+  pull_request:
+    paths:
+      - 'contracts/contracts/seasonal/SeasonManager.sol'
+      - 'contracts/contracts/seasonal/SeasonToken.sol'
+      - 'contracts/scripts/diagnose-seasonmanager-sepolia.js'
+      - '.github/workflows/diagnose-seasonmanager-sepolia.yml'
+      - 'contracts/hardhat.config.js'
+      - 'contracts/package-lock.json'
   workflow_dispatch:
 
 permissions:
