@@ -21,9 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: contracts/package-lock.json
-      - run: npm ci
+      - run: npm install --include=optional --no-audit --no-fund
       - name: Inspect existing SeasonManager and season 1 (read-only)
         env:
           WORLDCHAIN_SEPOLIA_RPC_URL: https://worldchain-sepolia.g.alchemy.com/public
