@@ -12,6 +12,7 @@ on:
     paths:
       - "contracts/**"
       - ".github/workflows/contracts-ci.yml"
+      - ".github/workflows/deploy-worldchain-sepolia.yml"
 
 jobs:
   hardhat:
