@@ -3,6 +3,26 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
+async function getLogsWithRetry(provider, filter) {
+  const maxAttempts = 6;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const logs = await provider.getLogs(filter);
+      await new Promise(resolve => setTimeout(resolve, 500));
+      return logs;
+    } catch (error) {
+      const rpcCode = error.error && error.error.code;
+      const message = String(error.shortMessage || error.message || error);
+      const retryable = rpcCode === 429 || /429|rate limit|compute units per second|timeout/i.test(message);
+      if (!retryable || attempt === maxAttempts - 1) throw error;
+      const delayMs = Math.min(16000, 500 * (2 ** attempt));
+      console.warn("MockWLD history scan RPC throttled; retrying after " + delayMs + "ms.");
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    }
+  }
+  throw new Error("Unreachable MockWLD log retry state.");
+}
+
 const target = path.resolve("source/contracts/scripts/deploy.js");
 const source = fs.readFileSync(target, "utf8");
 
@@ -103,7 +123,7 @@ const recovery = `  const reuseExistingMockWld = process.env.REUSE_EXISTING_MOCK
     let deployerMintEventCount = 0;
     for (let fromBlock = scanFromBlock; fromBlock <= scanToBlock; fromBlock += 10) {
       const toBlock = Math.min(fromBlock + 9, scanToBlock);
-      const logs = await ethers.provider.getLogs({
+      const logs = await getLogsWithRetry(ethers.provider, {
         address: wldAddress,
         fromBlock,
         toBlock,
