@@ -114,6 +114,9 @@ describe("Seasonal land sale", function () {
     const ids = Array.from({ length: 50 }, (_, i) => i + 1);
     const total = price * 50n;
     await wld.mint(buyer.address, total);
+    const singlePurchaseGas = await sale.connect(buyer).buyLand.estimateGas(100);
+    const batchPurchaseGas = await sale.connect(buyer).buyLands.estimateGas(ids);
+    expect(batchPurchaseGas).to.be.lt(singlePurchaseGas * 50n);
     const prize = total * 7000n / 10000n;
     const dev = total * 2000n / 10000n;
     const creatorShare = total - prize - dev;
