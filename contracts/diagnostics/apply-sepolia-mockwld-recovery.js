@@ -6,6 +6,52 @@ const path = require("node:path");
 const target = path.resolve("source/contracts/scripts/deploy.js");
 const source = fs.readFileSync(target, "utf8");
 
+const originalDeployFunction = `async function deployContract(name, args = []) {
+  const Factory = await ethers.getContractFactory(name);
+  const contract = await Factory.deploy(...args);
+  await contract.waitForDeployment();
+  return contract;
+}`;
+
+const diagnosticDeployFunction = `async function deployContract(name, args = []) {
+  console.log("[DEPLOY_STAGE_BEGIN] " + name);
+  const Factory = await ethers.getContractFactory(name);
+  try {
+    const contract = await Factory.deploy(...args);
+    const deploymentTx = contract.deploymentTransaction();
+    console.log("[DEPLOY_STAGE_BROADCAST] " + JSON.stringify({
+      contract: name,
+      transactionHash: deploymentTx ? deploymentTx.hash : null
+    }));
+    await contract.waitForDeployment();
+    const receipt = deploymentTx ? await deploymentTx.wait() : null;
+    console.log("[DEPLOY_STAGE_CONFIRMED] " + JSON.stringify({
+      contract: name,
+      address: await contract.getAddress(),
+      transactionHash: deploymentTx ? deploymentTx.hash : null,
+      blockNumber: receipt ? receipt.blockNumber : null,
+      gasUsed: receipt ? receipt.gasUsed.toString() : null
+    }));
+    return contract;
+  } catch (error) {
+    const rpcError = error.info && error.info.error ? error.info.error : null;
+    const detail = {
+      contract: name,
+      code: error.code || null,
+      shortMessage: error.shortMessage || null,
+      reason: error.reason || null,
+      message: error.message || String(error),
+      data: error.data || (rpcError && rpcError.data) || null,
+      action: error.action || null,
+      rpcCode: rpcError ? rpcError.code : null,
+      rpcMessage: rpcError ? rpcError.message : null
+    };
+    console.error("[DEPLOY_STAGE_FAILURE] " + JSON.stringify(detail));
+    throw new Error("Deployment stage " + name + " failed: " +
+      (detail.shortMessage || detail.reason || detail.message), { cause: error });
+  }
+}`;
+
 const original = `  if (wldAddress) {
     if (!ethers.isAddress(wldAddress)) throw new Error("WLD_TOKEN_ADDRESS is not a valid address.");
     wld = wldAddress;
@@ -95,10 +141,12 @@ const recovery = `  const reuseExistingMockWld = process.env.REUSE_EXISTING_MOCK
     mockWldAddress = wld;
   }`;
 
-const occurrences = source.split(original).length - 1;
-if (occurrences !== 1) {
-  throw new Error(`Expected exactly one original MockWLD deployment block; found ${occurrences}. Refusing to alter deployment source.`);
+const deployFunctionOccurrences = source.split(originalDeployFunction).length - 1;
+const mockBlockOccurrences = source.split(original).length - 1;
+if (deployFunctionOccurrences !== 1 || mockBlockOccurrences !== 1) {
+  throw new Error(`Expected exactly one deployContract function and one original MockWLD block; found deployContract=${deployFunctionOccurrences}, MockWLD=${mockBlockOccurrences}. Refusing to alter deployment source.`);
 }
 
-fs.writeFileSync(target, source.replace(original, recovery), "utf8");
-console.log("Recovery guard applied to the pinned deployment source. No blockchain action was performed.");
+const instrumentedSource = source.replace(originalDeployFunction, diagnosticDeployFunction);
+fs.writeFileSync(target, instrumentedSource.replace(original, recovery), "utf8");
+console.log("Recovery guard and per-contract deployment diagnostics applied. No blockchain action was performed.");
