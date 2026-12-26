@@ -8,12 +8,12 @@ World ID es opcional. La verificación humana no concede ventajas ni modifica ni
 
 ## Funciones de la interfaz
 
-- En este prototipo heredado, conectar una billetera inyectada y cambiar de red. Este flujo será retirado del cliente de producción World App-only.
+- Conexión del jugador solo mediante MiniKit dentro de World App, con chainId 480. No hay soporte de billeteras externas ni cambio automático de red.
 - Consultar WLD, token de temporada, saldo elegible y estado de temporada.
-- Comprar parcelas cuando la venta on-chain esté configurada y activada.
+- La compra de parcelas permanece deshabilitada hasta implementar y probar la aprobación + compra en un único lote atómico de MiniKit.
 - Explorar el globo de 18.000 parcelas y consultar territorios.
-- Reclamar producción en lotes de hasta 50 parcelas.
-- Ejecutar ataques deterministas mediante CombatEngine cuando esté configurado.
+- Reclamar producción en lotes de hasta 50 parcelas; las operaciones firmadas deben confirmarse mediante el flujo de recibos de World App.
+- Ejecutar ataques deterministas mediante CombatEngine cuando esté configurado y después de validar la confirmación de operaciones World App.
 - Asignar CLY expresamente a ataque (bloqueo de seis horas y reparto entre avatares) y a la reserva general de defensa (reparto entre parcelas); los tokens reservados no se pueden transferir ni contar dos veces.
 - Mejorar parcelas por temporada, eligiendo especialización al pasar de nivel 1 a 2; solo la especialización defensiva permite alcanzar hasta 110% de defensa, mientras las demás quedan limitadas a 100%.
 - Ver el ranking LIVE durante la temporada sin conectar billetera: el cliente consulta el top 30 on-chain cada 15 segundos mediante un proveedor RPC de solo lectura. El objetivo operativo es mantener el retraso por debajo de un minuto; depende de la disponibilidad del RPC y de la inclusión/confirmación de los bloques.
@@ -38,7 +38,7 @@ El ranking en vivo utiliza RankingEngine.topEntries(30), una lectura acotada sob
 
 La configuración actual de `web/config.js` pertenece al prototipo heredado y no debe utilizarse para producción. La futura Mini App tendrá configuración explícita de World Chain Mainnet (480) y contratos aprobados:
 
-- `chainId`: 480 para la Mini App de producción. La configuración heredada de Sepolia (4801) es solo de pruebas y no debe llegar al cliente de producción.
+- `chainId`: 480 para la Mini App de producción. El cliente rechaza otras redes; la configuración heredada de Sepolia (4801) no se admite como ruta de jugador.
 - `seasonId`: ID de temporada desplegada; 0 selecciona automáticamente la temporada disponible.
 - `deploymentBlock`: bloque de despliegue de SeasonalLandNFT, usado para indexar parcelas.
 - `combatDeploymentBlock`: opcional; primer bloque del CombatEngine de esa temporada para iniciar la lectura del feed de ataques.
@@ -56,7 +56,7 @@ No se incluyen claves privadas, frases semilla ni secretos. El jugador firma las
 
 ## Ejecutar localmente
 
-Servir la carpeta `web` con cualquier servidor estático; no abrir el HTML directamente como archivo local.
+Servir la carpeta `web` solo permite revisar el estado de disponibilidad fuera de World App; la experiencia jugable debe abrirse dentro de World App. No se ofrece fallback de billetera en navegadores.
 
 ```bash
 npx serve web
