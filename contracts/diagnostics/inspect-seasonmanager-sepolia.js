@@ -110,6 +110,58 @@ function errorInfo(error, iface) {
       report.rankingConstructorProbe.failure = errorInfo(error, rankingInterface);
     }
 
+
+    const managerEventInterface = new Interface([
+      "event SeasonCreated(uint256 indexed seasonId,address indexed token,uint64 startTime,uint64 endTime)"
+    ]);
+    const fromBlock = 38890374;
+    const toBlock = Math.min(blockNumber, fromBlock + 12);
+    const seasonLogs = await provider.getLogs({ address: MANAGER, fromBlock, toBlock });
+    report.historicalWindow = { fromBlock, toBlock, seasonCreatedEvents: [] };
+    for (const log of seasonLogs) {
+      try {
+        const parsed = managerEventInterface.parseLog(log);
+        if (parsed?.name === "SeasonCreated") {
+          report.historicalWindow.seasonCreatedEvents.push({
+            blockNumber: log.blockNumber,
+            transactionHash: log.transactionHash,
+            seasonId: parsed.args.seasonId.toString(),
+            token: parsed.args.token,
+            startTime: parsed.args.startTime.toString(),
+            endTime: parsed.args.endTime.toString()
+          });
+        }
+      } catch {}
+    }
+
+    report.historicalWindow.constructorCalls = [];
+    const historicalBlocks = Array.from(
+      new Set([fromBlock, ...Array.from({ length: toBlock - fromBlock + 1 }, (_, i) => fromBlock + i), blockNumber])
+    );
+    for (const historicalBlock of historicalBlocks) {
+      try {
+        const historicalSeason = await manager.seasons(SEASON_ID, { blockTag: historicalBlock });
+        const result = await provider.call(
+          { from: owner, data: deployment.data, value: 0 },
+          historicalBlock
+        );
+        report.historicalWindow.constructorCalls.push({
+          blockNumber: historicalBlock,
+          token: historicalSeason.token,
+          startTime: historicalSeason.startTime.toString(),
+          endTime: historicalSeason.endTime.toString(),
+          result: "success",
+          returnDataBytes: (result.length - 2) / 2
+        });
+      } catch (error) {
+        report.historicalWindow.constructorCalls.push({
+          blockNumber: historicalBlock,
+          result: "reverted",
+          failure: errorInfo(error, rankingInterface)
+        });
+      }
+    }
+
     console.log(JSON.stringify(report, null, 2));
     if (!report.season.validTokenAddress || !report.season.validTimeRange || !report.season.tokenCodeBytes) process.exitCode = 2;
   } finally {
