@@ -39,6 +39,15 @@
   }
   throw fail("La UserOperation sigue pendiente o no pudo confirmarse. Reconciliá el estado on-chain antes de permitir otro intento.","USER_OP_PENDING",{userOpHash});
  }
+ async function waitForTransactionReceipt(transactionHash,provider,options={}){
+  if(!HASH.test(transactionHash||""))throw fail("transaction_hash inválido.","INVALID_TRANSACTION_HASH");
+  if(!provider||typeof provider.waitForTransaction!=="function")throw fail("No hay proveedor RPC para confirmar la transacción on-chain.","RECEIPT_PROVIDER_REQUIRED");
+  const timeoutMs=Number.isFinite(options.receiptTimeoutMs)?Math.max(1000,options.receiptTimeoutMs):120000;
+  const receipt=await provider.waitForTransaction(transactionHash,1,timeoutMs);
+  if(!receipt)throw fail("La transacción todavía no tiene receipt confirmado. Reconciliá el estado on-chain antes de reintentar.","TRANSACTION_RECEIPT_PENDING",{transactionHash});
+  if(Number(receipt.status)!==1)throw fail("La transacción de la UserOperation fue revertida on-chain.","TRANSACTION_REVERTED",{transactionHash,receipt});
+  return receipt;
+ }
  async function submitAtomicBatch(transactions,options={}){
   if(!window.WC_MINIKIT||typeof window.WC_MINIKIT.sendTransaction!=="function"||!window.WC_MINIKIT.isInWorldApp())throw fail("La operación requiere MiniKit dentro de World App.","WORLD_APP_REQUIRED");
   const normalized=validateTransactions(transactions);
@@ -46,8 +55,9 @@
   if(!submitted||submitted.executedWith!=="minikit")throw fail("La solicitud no fue ejecutada por el puente nativo de World App.","NON_NATIVE_EXECUTION",{result:submitted});
   const userOpHash=submitted.data?.userOpHash;
   if(!HASH.test(userOpHash||""))throw fail("World App no devolvió un userOpHash válido.","INVALID_USER_OP_HASH",{result:submitted});
-  const receipt=await waitForUserOperation(userOpHash,options);
-  return {...receipt,from:submitted.data?.from||null};
+  const userOperation=await waitForUserOperation(userOpHash,options);
+  const receipt=await waitForTransactionReceipt(userOperation.transactionHash,options.provider,options);
+  return {...userOperation,receipt,from:submitted.data?.from||null};
  }
- window.WC_WORLD_TRANSACTIONS=Object.freeze({submitAtomicBatch,waitForUserOperation,validateTransactions});
+ window.WC_WORLD_TRANSACTIONS=Object.freeze({submitAtomicBatch,waitForUserOperation,waitForTransactionReceipt,validateTransactions});
 })();
