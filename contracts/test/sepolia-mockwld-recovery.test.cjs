@@ -47,6 +47,8 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
     assert.match(updated, /function hasInvalidSeasonSelector/);
     assert.match(updated, /0xd40820c3/);
     assert.match(updated, /name === "RankingEngine"/);
+    assert.match(updated, /const \[deploymentSigner\] = await ethers\.getSigners\(\)/);
+    assert.match(updated, /from: deploymentSigner\.address/);
     assert.match(updated, /Factory\.getDeployTransaction\(\.\.\.args\)/);
     assert.match(updated, /ethers\.provider\.estimateGas/);
     assert.match(updated, /attempt < 6/);
