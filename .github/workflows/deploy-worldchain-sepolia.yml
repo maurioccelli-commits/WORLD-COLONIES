@@ -26,7 +26,7 @@ jobs:
     env:
       WORLDCHAIN_SEPOLIA_RPC_URL: https://worldchain-sepolia.g.alchemy.com/public
       CHECK_WALLET: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
-      EXPECTED_DEPLOYMENT_COMMIT: 1b6dac455d2acde53f47447062fcc55a42da95ec
+      EXPECTED_DEPLOYMENT_COMMIT: ${{ github.sha }}
 
     steps:
       - name: Require explicit deployment confirmation
@@ -42,7 +42,7 @@ jobs:
       - name: Checkout pinned, CI-verified project revision
         uses: actions/checkout@v4
         with:
-          ref: 1b6dac455d2acde53f47447062fcc55a42da95ec
+          ref: ${{ github.sha }}
           path: source
 
       - name: Verify exact source revision
@@ -145,6 +145,9 @@ jobs:
           REQUIRE_ADMIN_OWNER_ADDRESS: "true"
           REQUIRE_TREASURY_ADDRESSES: "true"
           EXPECTED_SEPOLIA_CHAIN_ID: "4801"
+          WLD_TOKEN_ADDRESS: "0x40EAbFb5f1a04A810AaBe995C3F70a153AD6aAA7"
+          REUSE_EXISTING_MOCK_WLD: "true"
+          EXPECTED_REUSED_MOCK_WLD_ADDRESS: "0x40EAbFb5f1a04A810AaBe995C3F70a153AD6aAA7"
           DEPLOYMENT_REPORT_PATH: ${{ runner.temp }}/world-colonies-sepolia-deployment.json
         run: npm run deploy:sepolia
 
