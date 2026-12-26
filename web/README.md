@@ -12,8 +12,8 @@ World ID es opcional. La verificación humana no concede ventajas ni modifica ni
 - Consultar WLD, token de temporada, saldo elegible y estado de temporada.
 - La compra de parcelas permanece deshabilitada hasta implementar y probar la aprobación + compra en un único lote atómico de MiniKit.
 - Explorar el globo de 18.000 parcelas y consultar territorios.
-- Reclamar producción en lotes de hasta 50 parcelas; la integración del recibo final de UserOperation sigue pendiente de validación en World App.
-- Ejecutar ataques deterministas mediante CombatEngine cuando esté configurado y después de validar la confirmación de operaciones World App.
+- Reclamar producción en lotes de hasta 50 parcelas mediante MiniKit; el cliente espera UserOperation y receipt on-chain, pendiente todavía la prueba real dentro de World App.
+- Ejecutar ataques deterministas, asignar reservas de ataque y defensa mediante MiniKit; la ejecución requiere contratos configurados y prueba real dentro de World App.
 - Asignar CLY expresamente a ataque (bloqueo de seis horas y reparto entre avatares) y a la reserva general de defensa (reparto entre parcelas); los tokens reservados no se pueden transferir ni contar dos veces.
 - Mejorar parcelas por temporada, eligiendo especialización al pasar de nivel 1 a 2; solo la especialización defensiva permite alcanzar hasta 110% de defensa, mientras las demás quedan limitadas a 100%.
 - Ver el ranking LIVE durante la temporada sin conectar billetera: el cliente consulta el top 30 on-chain cada 15 segundos mediante un proveedor RPC de solo lectura. El objetivo operativo es mantener el retraso por debajo de un minuto; depende de la disponibilidad del RPC y de la inclusión/confirmación de los bloques.
