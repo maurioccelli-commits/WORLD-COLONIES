@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08121f">
 <title>WORLD COLONIES · Seasonal Frontier</title>
-<!-- Seasonal client: contract reads, wallet-signed actions and optional Uniswap market link. -->
+<!-- World App-only Mini App client. No standalone wallet fallback. -->
 <style>
 :root{color-scheme:dark;--bg:#07111c;--panel:#0e1c2b;--panel2:#12263a;--line:#28445a;--muted:#91a8ba;--text:#edf6fb;--cyan:#55d8cf;--gold:#f3c66c;--red:#ff817c;--green:#83d9a4}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1c5260 0,transparent 34%),radial-gradient(ellipse at -10% 35%,#162e51 0,transparent 30%),linear-gradient(180deg,#071522,#050a12 80%);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,sans-serif;min-height:100vh}
@@ -472,10 +472,11 @@ body{padding-bottom:104px}
   </div>
 </section>
 
-<p class="foot">WORLD COLONIES · Interfaz Web3 · La blockchain es la fuente de verdad. No se solicitan claves privadas ni frases semilla.</p>
+<p class="foot">WORLD COLONIES · Mini App exclusiva de World App · La blockchain es la fuente de verdad. No se solicitan claves privadas ni frases semilla.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
 <script src="./config.js"></script>
+<script src="./modules/world-app.js"></script>
 <script src="./modules/refresh-coordinator.js"></script>
 <script src="./modules/core.js"></script>
 <script src="./modules/seasons.js"></script>
