@@ -33,8 +33,8 @@ Verification only records that the user completed the configured World ID humani
 ## 3. Separate responsibilities
 
 - **MiniKit:** World App environment detection, wallet authentication/provider access, transaction submission and World App command responses.
-- **IDKit:** optional World ID proof request and client-side proof flow.
-- **Backend:** generate/authorize IDKit RP requests, verify submitted proofs server-side, enforce nonce/action/expiry/replay protections, and store only the minimum verification status required.
+- **IDKit 4.x:** optional World ID proof request and client-side proof flow. Use the current `@worldcoin/idkit-core` JavaScript SDK for the existing non-React client unless the frontend is migrated to React.
+- **Backend:** generate/authorize IDKit RP requests with `@worldcoin/idkit-core/signing`, verify submitted proof payloads server-side against the World Developer Portal verification endpoint, enforce the expected production environment and action/nonce/expiry/replay protections, and store only the minimum verification status required.
 - **Smart contracts:** remain the source of truth for assets, balances, production, combat, ranking, eligibility and prizes. World ID status must not be added as a gate to those game contracts.
 
 A client-side "verified" flag is never proof. Backend verification must succeed before the backend records a verified status. Do not store raw proof material longer than required for verification; do not request or store personal identity data.
@@ -58,9 +58,12 @@ Remove the current generic injected-wallet connection and listeners (`window.eth
 
 - World App Developer Portal app configuration and contract/token permissions must be completed for the production Mini App.
 - Mainnet addresses and chain ID must be configured explicitly; zero/missing addresses fail closed.
-- IDKit app_id, rp_id and signing key belong to the World ID Developer Portal/backend. The signing key is a server secret and must never be placed in `web/config.js`, frontend code, repository files, or client logs.
-- Use a dedicated backend endpoint for RP signature issuance and proof verification. Bind proof requests to a stable action identifier and a fresh, single-use nonce with expiry.
-- Store a minimal verified/unverified status and audit metadata. Verification status must not be exposed as a gameplay multiplier or contract authorization.
+- Use the current IDKit 4.x flow and the `proof_of_human` credential for the optional humanity check. The exact supported proof preset must be pinned and tested against the World App versions targeted by the Mini App.
+- IDKit `app_id` and `rp_id` come from the World ID Developer Portal. The RP signing key is a backend secret and must never be placed in `web/config.js`, frontend code, repository files, or client logs.
+- Use a dedicated backend endpoint for RP signature issuance and proof verification. Bind proof requests to a stable action identifier and a fresh nonce with expiry. Never generate RP signatures in the client.
+- Forward the IDKit result to the backend and verify it with the World Developer Portal API. In production, require the returned verification environment to be `production`; reject staging/simulator proofs.
+- Enforce uniqueness/replay policy server-side using the action-scoped nullifier where applicable. Accept the documented large proof payload size (legacy ProveKit payloads can approach 390 KB) without truncation.
+- Store a minimal verified/unverified status and necessary anti-replay/audit metadata. Verification status must not be exposed as a gameplay multiplier or contract authorization.
 - Keep pause controls, module controls, contract invariants and player-funded gas rules independent from World ID.
 
 ## 7. Implementation sequence and acceptance tests
