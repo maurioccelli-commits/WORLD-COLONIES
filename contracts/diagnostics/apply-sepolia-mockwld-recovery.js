@@ -3,7 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-async function getLogsWithRetry(provider, filter) {
+const diagnosticRetryHelper = `async function getLogsWithRetry(provider, filter) {
   const maxAttempts = 6;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
@@ -21,7 +21,8 @@ async function getLogsWithRetry(provider, filter) {
     }
   }
   throw new Error("Unreachable MockWLD log retry state.");
-}
+}`;
+
 
 const target = path.resolve("source/contracts/scripts/deploy.js");
 const source = fs.readFileSync(target, "utf8");
@@ -167,6 +168,6 @@ if (deployFunctionOccurrences !== 1 || mockBlockOccurrences !== 1) {
   throw new Error(`Expected exactly one deployContract function and one original MockWLD block; found deployContract=${deployFunctionOccurrences}, MockWLD=${mockBlockOccurrences}. Refusing to alter deployment source.`);
 }
 
-const instrumentedSource = source.replace(originalDeployFunction, diagnosticDeployFunction);
+const instrumentedSource = source.replace(originalDeployFunction, diagnosticDeployFunction + "\n\n" + diagnosticRetryHelper);
 fs.writeFileSync(target, instrumentedSource.replace(original, recovery), "utf8");
 console.log("Recovery guard and per-contract deployment diagnostics applied. No blockchain action was performed.");
