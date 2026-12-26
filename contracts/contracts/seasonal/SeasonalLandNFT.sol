@@ -19,7 +19,6 @@ contract SeasonalLandNFT is ERC721, Ownable {
     uint256 public seasonId;
     bool public seasonIdentityConfigured;
     uint16[] private _existingLandIds;
-    mapping(uint256 => bool) public indexedLandId;
 
     address public sale;
     address public playerRegistry;
@@ -106,10 +105,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     }
 
     function _registerLandId(uint256 landId) internal {
-        if (!indexedLandId[landId]) {
-            indexedLandId[landId] = true;
-            _existingLandIds.push(uint16(landId));
-        }
+        _existingLandIds.push(uint16(landId));
     }
 
     function setSale(address sale_) external onlyOwner {
