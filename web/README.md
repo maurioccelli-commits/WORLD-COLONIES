@@ -12,7 +12,7 @@ World ID es opcional. La verificación humana no concede ventajas ni modifica ni
 - Consultar WLD, token de temporada, saldo elegible y estado de temporada.
 - La compra de parcelas permanece deshabilitada hasta implementar y probar la aprobación + compra en un único lote atómico de MiniKit.
 - Explorar el globo de 18.000 parcelas y consultar territorios.
-- Reclamar producción en lotes de hasta 50 parcelas; las operaciones firmadas deben confirmarse mediante el flujo de recibos de World App.
+- Reclamar producción en lotes de hasta 50 parcelas; la integración del recibo final de UserOperation sigue pendiente de validación en World App.
 - Ejecutar ataques deterministas mediante CombatEngine cuando esté configurado y después de validar la confirmación de operaciones World App.
 - Asignar CLY expresamente a ataque (bloqueo de seis horas y reparto entre avatares) y a la reserva general de defensa (reparto entre parcelas); los tokens reservados no se pueden transferir ni contar dos veces.
 - Mejorar parcelas por temporada, eligiendo especialización al pasar de nivel 1 a 2; solo la especialización defensiva permite alcanzar hasta 110% de defensa, mientras las demás quedan limitadas a 100%.
@@ -36,7 +36,7 @@ El ranking en vivo utiliza RankingEngine.topEntries(30), una lectura acotada sob
 
 ## Configuración
 
-La configuración actual de `web/config.js` pertenece al prototipo heredado y no debe utilizarse para producción. La futura Mini App tendrá configuración explícita de World Chain Mainnet (480) y contratos aprobados:
+La configuración de `web/config.js` ya apunta a World Chain Mainnet (480), pero todas las direcciones de contratos siguen en cero. No es una configuración lista para producción: primero deben registrarse direcciones desplegadas, verificadas y autorizadas.
 
 - `chainId`: 480 para la Mini App de producción. El cliente rechaza otras redes; la configuración heredada de Sepolia (4801) no se admite como ruta de jugador.
 - `seasonId`: ID de temporada desplegada; 0 selecciona automáticamente la temporada disponible.
