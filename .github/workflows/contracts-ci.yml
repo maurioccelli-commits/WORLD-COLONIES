@@ -44,7 +44,8 @@ jobs:
       - name: Verify existing Sepolia MockWLD on-chain (read-only)
         env:
           WORLDCHAIN_SEPOLIA_RPC_URL: https://worldchain-sepolia.g.alchemy.com/public
-          MOCKWLD_SCAN_FROM_BLOCK: "38881000"\n          MOCKWLD_SCAN_TO_BLOCK: "38881670"
+          MOCKWLD_SCAN_FROM_BLOCK: "38881000"
+          MOCKWLD_SCAN_TO_BLOCK: "38881670"
         run: node scripts/verify-existing-mockwld-readonly.js
   ranking-stress:
     runs-on: ubuntu-latest
