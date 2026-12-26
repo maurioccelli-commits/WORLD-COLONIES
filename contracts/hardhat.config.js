@@ -6,16 +6,21 @@ const devnetChainId = Number(process.env.WORLD_COLONIES_DEVNET_CHAIN_ID || 31338
 const accounts = process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [];
 const forkEthereumSepolia = process.env.HARDHAT_FORK_ETHEREUM_SEPOLIA === "true";
 const forkWorldChainMainnet = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true";
-if (forkEthereumSepolia && forkWorldChainMainnet) throw new Error("Only one local fork mode may be enabled.");
+const forkWorldChainSepolia = process.env.HARDHAT_FORK_WORLDCHAIN_SEPOLIA === "true";
+if ([forkEthereumSepolia, forkWorldChainMainnet, forkWorldChainSepolia].filter(Boolean).length > 1) {
+  throw new Error("Only one local fork mode may be enabled.");
+}
 const forkUrl = forkWorldChainMainnet
   ? (process.env.WORLDCHAIN_MAINNET_FORK_URL || process.env.WORLDCHAIN_RPC_URL || "https://worldchain-mainnet.g.alchemy.com/public")
-  : (process.env.ETHEREUM_SEPOLIA_FORK_URL || process.env.ETHEREUM_SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com");
+  : forkWorldChainSepolia
+    ? (process.env.WORLDCHAIN_SEPOLIA_FORK_URL || process.env.WORLDCHAIN_SEPOLIA_RPC_URL || "https://worldchain-sepolia.g.alchemy.com/public")
+    : (process.env.ETHEREUM_SEPOLIA_FORK_URL || process.env.ETHEREUM_SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com");
 module.exports = {
   solidity: { version: "0.8.39", settings: { evmVersion: "cancun", optimizer: { enabled: true, runs: 300 } } },
   networks: {
     hardhat: {
-      chainId: forkWorldChainMainnet ? 480 : (forkEthereumSepolia ? 11155111 : devnetChainId),
-      ...((forkEthereumSepolia || forkWorldChainMainnet) ? { forking: { url: forkUrl } } : {}),
+      chainId: forkWorldChainMainnet ? 480 : (forkWorldChainSepolia ? 4801 : (forkEthereumSepolia ? 11155111 : devnetChainId)),
+      ...((forkEthereumSepolia || forkWorldChainMainnet || forkWorldChainSepolia) ? { forking: { url: forkUrl } } : {}),
       accounts: { mnemonic: "test test test test test test test test test test test junk", count: 20 }
     },
     worldchain: {
