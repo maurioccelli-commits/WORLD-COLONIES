@@ -74,6 +74,10 @@ async function main() {
     provider.getBlock("latest")
   ]);
 
+  // HardhatEthersSigner._sendUncheckedTransaction estimates the original
+  // ContractFactory request after adding only the signer address as "from".
+  // Preserve null/undefined fields exactly instead of rebuilding the request.
+  const hardhatSignerEquivalentTx = { ...deployTx, from: APPROVED_DEPLOYER };
   const baseTx = {
     from: APPROVED_DEPLOYER,
     data: deployTx.data,
@@ -81,8 +85,9 @@ async function main() {
   };
   const nonceTx = { ...baseTx, nonce: pendingNonce };
   const probes = [
-    await probe(provider, "bare request (from + initcode + value)", baseTx),
-    await probe(provider, "request with pending nonce", nonceTx)
+    await probe(provider, "exact ContractFactory request + signer from (unmodified fields)", hardhatSignerEquivalentTx),
+    await probe(provider, "normalized request (from + initcode + value=0)", baseTx),
+    await probe(provider, "normalized request with pending nonce", nonceTx)
   ];
 
   if (feeData.gasPrice != null) {
