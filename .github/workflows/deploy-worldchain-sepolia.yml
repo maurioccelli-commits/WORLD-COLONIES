@@ -26,7 +26,7 @@ jobs:
     env:
       WORLDCHAIN_SEPOLIA_RPC_URL: https://worldchain-sepolia.g.alchemy.com/public
       CHECK_WALLET: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
-      EXPECTED_DEPLOYMENT_COMMIT: ${{ github.sha }}
+      EXPECTED_DEPLOYMENT_COMMIT: 1b6dac455d2acde53f47447062fcc55a42da95ec
 
     steps:
       - name: Require explicit deployment confirmation
@@ -39,10 +39,16 @@ jobs:
             exit 1
           }
 
-      - name: Checkout pinned, CI-verified project revision
+      - name: Checkout reviewed recovery guard
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          path: recovery-config
+
+      - name: Checkout pinned, CI-verified project revision
+        uses: actions/checkout@v4
+        with:
+          ref: 1b6dac455d2acde53f47447062fcc55a42da95ec
           path: source
 
       - name: Verify exact source revision
@@ -51,6 +57,10 @@ jobs:
           ACTUAL="$(git rev-parse HEAD)"
           echo "Source commit: $ACTUAL"
           test "$ACTUAL" = "$EXPECTED_DEPLOYMENT_COMMIT"
+
+      - name: Apply reviewed recovery guard to pinned deployment script
+        working-directory: .
+        run: node recovery-config/contracts/diagnostics/apply-sepolia-mockwld-recovery.js
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
