@@ -738,7 +738,7 @@ const ADMIN_OPERATIONS_ABI=[
  "function setEmergencyPause(bool,bytes32)"
 ];
 let adminOperationsSnapshot=null;
-function adminOperationsContract(write=false){
+function adminOperationsContract(){
  if(!configured("seasonManager"))throw Error("SeasonManager no configurado.");
  return new ethers.Contract(addr("seasonManager"),ADMIN_OPERATIONS_ABI,readProvider||provider);
 }
@@ -878,7 +878,11 @@ async function setAdminModuleState(id,state){
   if(!window.confirm("¿Confirmás "+action+" "+item.name+" en la temporada "+seasonId+"?"))return;
   await submitAdminOperations([{to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:"setModuleState",args:[seasonId,id,state,ethers.id("Admin panel: "+action+" "+item.name)]}],
    "WORLD COLONIES · "+action+" "+item.name,"Cambio de estado del módulo "+item.name+" en temporada "+seasonId+".");
-  if(!adminSafeMode)log(item.name+" "+(state===1?"pausado":"reanudado")+" on-chain.");
+  if(!adminSafeMode){
+   const actual=Number(await adminOperationsContract().getModuleState(seasonId,id));
+   if(actual!==state)throw Error("La UserOperation se confirmó, pero el estado del módulo no coincide con lo solicitado.");
+   log(item.name+" "+(state===1?"pausado":"reanudado")+" y verificado on-chain.");
+  }
  }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
 }
 async function openAdminSale(kind){
@@ -895,7 +899,12 @@ async function openAdminSale(kind){
   descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:fn,args:[seasonId]});
   await submitAdminOperations(descriptors,"WORLD COLONIES · apertura venta "+kind,
    "Preparación local de la venta y apertura explícita on-chain de "+kind+" para temporada "+seasonId+".");
-  if(!adminSafeMode)log("Apertura de venta "+kind+" confirmada.");
+  if(!adminSafeMode){
+   const managerRead=adminOperationsContract();
+   const [activeSeason,saleState]=await Promise.all([kind==="land"?managerRead.activeLandSalesSeason():managerRead.activeAvatarSalesSeason(),readAdminSaleStatus(kind==="land"?"landSale":"combatAvatarSale")]);
+   if(Number(activeSeason)!==Number(seasonId)||!saleState.configured||!saleState.started||saleState.paused)throw Error("La UserOperation se confirmó, pero la apertura de venta no quedó en el estado esperado.");
+   log("Apertura de venta "+kind+" confirmada y verificada on-chain.");
+  }
  }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
 }
 async function toggleAdminEmergencyPause(){
@@ -905,6 +914,10 @@ async function toggleAdminEmergencyPause(){
   if(!window.confirm(next?"¿Activar la pausa global de emergencia?":"¿Quitar la pausa global? Los módulos individualmente pausados seguirán pausados."))return;
   await submitAdminOperations([{to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:"setEmergencyPause",args:[next,ethers.id("Admin panel: emergency pause "+next)]}],
    "WORLD COLONIES · "+(next?"pausa global":"reanudar pausa global"),"Cambio de pausa global de emergencia.");
-  if(!adminSafeMode)log("Pausa global "+(next?"activada":"desactivada")+" on-chain.");
+  if(!adminSafeMode){
+   const actual=await adminOperationsContract().emergencyPaused();
+   if(actual!==next)throw Error("La UserOperation se confirmó, pero la pausa global no refleja el estado solicitado.");
+   log("Pausa global "+(next?"activada":"desactivada")+" y verificada on-chain.");
+  }
  }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
 }
