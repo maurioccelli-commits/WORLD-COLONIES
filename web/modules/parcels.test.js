@@ -38,5 +38,11 @@ test("100-parcel UI batch sends exact approve plus one buyLands call and verifie
  assert.match(source,/parsed\?\.name==="LandsPurchased"/);
  assert.match(source,/summary\.firstLandId/);
  assert.match(source,/summary\.lastLandId/);
+ assert.match(source,/summary\.prizeSeasonId/);
+ assert.match(source,/event\.prizeSeasonId/);
+ assert.match(source,/event\.totalPaid/);
+ assert.match(source,/event\.prizeAmount/);
+ assert.match(source,/event\.developmentAmount/);
+ assert.match(source,/event\.creatorAmount/);
  assert.match(source,/window\.WC_WORLD_APP_BATCH_READY!==true/);
 });
