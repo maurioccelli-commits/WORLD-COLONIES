@@ -88,6 +88,17 @@ if (!adminSource.includes("submitAtomicBatch(transactions,{provider})") ||
     !avatarSource.includes('submitContractCall(currentWld,"approve"')) {
   throw new Error("Player registration, rewards, upgrades, approvals, and administrative operations must be routed through MiniKit (or Safe export).");
 }
+if (!productionSource.includes('submitContractCall(currentProduction,"claimProduction"') ||
+    !combatSource.includes('submitContractCall(currentCombat,"assignAttack"') ||
+    !combatSource.includes('submitContractCall(currentCombat,"setDefenseReserve"') ||
+    !combatSource.includes('submitContractCall(currentCombat,"attack"') ||
+    !rewardsSource.includes('submitContractCall(vault,"finalizeSeason"')) {
+  throw new Error("Production, combat, and season-finalization writes must use the confirmed MiniKit adapter.");
+}
+if (/new ethers\\.Contract\\([^\\n]*,\\s*signer\\)/.test(seasonsSource) ||
+    /new ethers\\.Contract\\([^\\n]*,\\s*signer\\)/.test(tokensSource)) {
+  throw new Error("Season and token contract instances must remain read-only.");
+}
 if (!walletSource.includes("window.WC_WORLD_PROVIDER") ||
     !walletSource.includes("const target=480;") ||
     !configSource.includes("chainId: 480")) {
