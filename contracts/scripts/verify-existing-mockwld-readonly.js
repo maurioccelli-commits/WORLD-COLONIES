@@ -11,6 +11,26 @@ const CONFIGURED_SCAN_TO_BLOCK = process.env.MOCKWLD_SCAN_TO_BLOCK;
 const TRANSFER_TOPIC = id("Transfer(address,address,uint256)");
 const ZERO_TOPIC = zeroPadValue(ZeroAddress, 32).toLowerCase();
 
+async function getLogsWithRetry(provider, filter) {
+  const maxAttempts = 6;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const logs = await provider.getLogs(filter);
+      await new Promise(resolve => setTimeout(resolve, 500));
+      return logs;
+    } catch (error) {
+      const rpcCode = error.error && error.error.code;
+      const message = String(error.shortMessage || error.message || error);
+      const retryable = rpcCode === 429 || /429|rate limit|compute units per second|timeout/i.test(message);
+      if (!retryable || attempt === maxAttempts - 1) throw error;
+      const delayMs = Math.min(16000, 500 * (2 ** attempt));
+      console.warn("MockWLD history scan RPC throttled; retrying after " + delayMs + "ms.");
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    }
+  }
+  throw new Error("Unreachable MockWLD log retry state.");
+}
+
 async function main() {
   const provider = new JsonRpcProvider(RPC_URL, 4801);
   try {
@@ -49,7 +69,7 @@ async function main() {
     // Query in ten-block windows, without a signer or any transaction method.
     for (let from = SCAN_FROM_BLOCK; from <= scanToBlock; from += 10) {
       const to = Math.min(from + 9, scanToBlock);
-      const logs = await provider.getLogs({
+      const logs = await getLogsWithRetry(provider, {
         address: TOKEN,
         fromBlock: from,
         toBlock: to,
