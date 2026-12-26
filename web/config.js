@@ -1,8 +1,9 @@
-// WORLD COLONIES seasonal web client configuration.
-// Populate addresses from each season's Sepolia deployment output. Never put private keys here.
+// WORLD COLONIES World App Mini App configuration.
+// Production target: World Chain Mainnet. Never put private keys or World ID signing keys here.
 window.WORLD_COLONIES_CONFIG = {
-  chainId: 4801,
-  rpcUrl: "https://worldchain-sepolia.g.alchemy.com/public",
+  chainId: 480,
+  rpcUrl: "https://worldchain-mainnet.g.alchemy.com/public",
+  worldAppId: "", // Public Mini App ID from World Developer Portal; set before registration/release.
   seasonId: 0, // 0 = automatically select the current or next scheduled season.
   deploymentBlock: 0,
   combatDeploymentBlock: 0, // Optional: first block of the season CombatEngine deployment for attack feed indexing.
