@@ -52,7 +52,17 @@ A client-side "verified" flag is never proof. Backend verification must succeed 
 
 ## 5. No external-wallet fallback
 
-Remove the current generic injected-wallet connection and listeners (`window.ethereum`, `eth_requestAccounts`, `wallet_switchEthereumChain`, `accountsChanged`, `chainChanged`) from the production player flow. Use MiniKit's supported World App provider/auth APIs. A non-World-App environment must remain read-only/unavailable, not become a second supported wallet route.
+The first migration slice now uses a pinned MiniKit SDK import and World App provider only:
+- `web/modules/world-app.js` loads `@worldcoin/minikit-js@2.0.3`, initializes MiniKit, checks `MiniKit.isInWorldApp()`, and obtains `getWorldAppProvider()` only after the World App check passes.
+- Outside World App, the adapter displays an unavailable screen and does not expose a browser-wallet fallback.
+- `web/modules/wallet.js` requests the account through the World App provider and refuses any chain other than World Chain Mainnet (480). It no longer calls `window.ethereum`, `wallet_switchEthereumChain`, or `wallet_addEthereumChain`.
+- `web/config.js` now targets chainId 480 and the World Chain Mainnet RPC.
+
+The adapter still uses the World App SDK's provider bridge so existing ethers reads and single-call writes can be migrated incrementally. This is not a MetaMask/EIP-1193 fallback: the provider is obtained exclusively from `getWorldAppProvider()` after the World App environment check.
+
+The current npm package README (v2.0.3) documents `MiniKit.sendTransaction({ transaction: [...] })`, while the World migration guide currently shows `transactions: [...] `. Before enabling explicit atomic purchase batching, resolve this SDK/documentation API discrepancy against the pinned package types and a World App integration test. Do not guess the payload key or ship a two-step approval fallback.
+
+The old Render static preview and inherited HTML client are development artifacts only. A browser opening them outside World App receives the unavailable state; no standalone web wallet route is supported.
 
 ## 6. Configuration and security
 
@@ -68,10 +78,10 @@ Remove the current generic injected-wallet connection and listeners (`window.eth
 
 ## 7. Implementation sequence and acceptance tests
 
-1. Replace the generic wallet bootstrap with a MiniKit-only World App adapter; reject unsupported environments.
-2. Pin and integrate a documented MiniKit SDK version and test initialization inside World App.
-3. Add a transaction adapter that supports native batch submission and userOpHash receipt reconciliation.
-4. Convert parcel purchase to exact-allowance + `buyLands(ids)` in one atomic World App batch. Add multi-selection UI only after this transaction path is tested.
+1. **Partially implemented:** MiniKit-only World App bootstrap and World App provider authentication. Still requires an in-World-App device test.
+2. **Partially implemented:** SDK pinned to `@worldcoin/minikit-js@2.0.3`. Explicit batch payload shape must be reconciled against package types because the current npm README and migration guide differ.
+3. Add a transaction adapter for atomic batch submission and reliable `userOpHash` receipt reconciliation using the Developer Portal User Operation API or the supported MiniKit receipt hook.
+4. Convert parcel purchase to exact-allowance + `buyLands(ids)` in one atomic World App batch. Do not use separate approval and purchase transactions.
 5. Add optional IDKit request UI and a backend proof-verification service. The "Not now" path must remain fully playable.
 6. Add regression tests proving that verified and unverified states produce identical game permissions, prices, production, combat, ranking and rewards.
 7. Validate World App Developer Portal permissions, Mainnet chain 480, supported token/contract entrypoints, receipt polling, sponsorship availability and error recovery.
@@ -84,8 +94,21 @@ Acceptance conditions:
 - A parcel purchase either completes as one atomic batch or has no on-chain effect; the UI never reports success from a submitted hash alone.
 - No production deployment, public transaction, or real-fund operation is part of this implementation work without separate explicit authorization.
 
-## 8. Current migration gaps observed in the existing client
+## 8. Current implementation status and remaining gaps
 
-The current client is a classic-script HTML/JavaScript application. Its wallet module directly uses `window.ethereum`, ethers `BrowserProvider`, EIP-1193 account/network requests, and separate approval and purchase transactions. Its configuration defaults to World Chain Sepolia (4801). The contracts package does not currently declare `@worldcoin/minikit-js` or IDKit dependencies.
+Implemented on the research branch:
+- World App-only MiniKit bootstrap using `@worldcoin/minikit-js@2.0.3`.
+- Environment gate via `MiniKit.isInWorldApp()`.
+- World App provider via `getWorldAppProvider()`; no injected-wallet or browser fallback.
+- Chain guard fixed to World Chain Mainnet (480), with no automatic network switching.
+- Static validator assertions that the wallet source has no `window.ethereum` or external chain-switch methods.
 
-These are migration gaps, not acceptable production behavior under the approved World App-only requirement. Do not claim MiniKit or World ID integration is complete until the implementation and acceptance tests above pass.
+Not yet implemented or verified:
+- Explicit atomic `approve + buyLands` batch and multi-parcel purchase UI.
+- A confirmed UserOperation receipt adapter for ethers contract calls.
+- In-World-App device testing of SDK initialization, wallet auth, event handling, and transactions.
+- World Developer Portal app registration, domain/contract/token permissions and production configuration.
+- IDKit client request flow, backend RP-signature endpoint, proof verification endpoint, and durable minimal verification-status storage.
+- Automated tests for verified/unverified gameplay parity.
+
+The static validator is not a substitute for testing inside World App. No production contracts are configured in `web/config.js`; the chain target being set to 480 does not mean contracts have been deployed or any Mainnet action is enabled.
