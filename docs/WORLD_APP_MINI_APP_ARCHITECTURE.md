@@ -58,7 +58,7 @@ The first migration slice now uses a pinned MiniKit SDK import and World App pro
 - `web/modules/wallet.js` requests the account through the World App provider and refuses any chain other than World Chain Mainnet (480). It no longer calls `window.ethereum`, `wallet_switchEthereumChain`, or `wallet_addEthereumChain`.
 - `web/config.js` now targets chainId 480 and the World Chain Mainnet RPC.
 
-The adapter still uses the World App SDK's provider bridge so existing ethers reads and single-call writes can be migrated incrementally. This is not a MetaMask/EIP-1193 fallback: the provider is obtained exclusively from `getWorldAppProvider()` after the World App environment check.
+The adapter still uses the World App SDK's provider bridge for ethers reads and supported single-call actions. Parcel and avatar purchase handlers now build explicit atomic MiniKit batches; the global purchase-ready flag remains false until the World App device and Developer Portal permission checks pass. This is not a MetaMask/EIP-1193 fallback: the provider is obtained exclusively from `getWorldAppProvider()` after the World App environment check.
 
 **SDK payload contract resolved against the pinned package source:** `@worldcoin/minikit-js@2.0.3` exports `MiniKitSendTransactionOptions` with required `transactions: CalldataTransaction[]` and required `chainId`. Each calldata transaction uses `{ to, data, value? }`; the v2 response is `{ executedWith: 'minikit', data: { userOpHash, status, version, from, timestamp } }`. The source also retains deprecated v1 compatibility types (`transaction` / `address`), which explains the stale npm README example. The current official migration guide and the package's v2 source agree on `transactions` / `to` / `data`. Use only the v2 shape for the Mini App. Source inspected: `worldcoin/minikit-js` commit `13621e5b93ac85df348db97cd5b423341c174342`, `packages/core/src/commands/send-transaction/types.ts` and `.../index.ts`. This resolves the type-level discrepancy; it does **not** replace a real World App test. Do not enable purchases or ship a two-step approval fallback.
 
@@ -105,11 +105,11 @@ Implemented on the research branch:
 - Chain guard fixed to World Chain Mainnet (480), with no automatic network switching.
 - Static validator assertions that the wallet source has no `window.ethereum` or external chain-switch methods.
 - Fail-closed guards keep parcel and avatar purchases disabled until the native atomic batch path is verified.
-- Added `web/modules/world-transactions.js`: validates the v2 `{ chainId: 480, transactions: [{ to, data, value? }] }` payload, requires `executedWith === 'minikit'`, validates `data.userOpHash`, and polls the documented Developer Portal UserOperation endpoint until `success`/`failed` or a bounded pending timeout. A pending/unknown result carries the userOpHash and explicitly requires on-chain reconciliation before retry.
+- Added `web/modules/world-transactions.js`: validates the v2 `{ chainId: 480, transactions: [{ to, data, value? }] }` payload, requires `executedWith === 'minikit'`, validates `data.userOpHash`, polls the documented Developer Portal UserOperation endpoint, then waits for a successful on-chain receipt via the World App-backed ethers provider. Reverted, missing, or timed-out receipts fail closed.
 - Added isolated Node tests for the exact v2 payload, receipt success path, and rejection outside World App; the web validator now runs these tests and checks the fail-closed receipt contract.
 
 Not yet implemented or verified:
-- Wiring the generic batch adapter into the parcel `approve + buyLands` and avatar `approve + buyAvatars` purchase handlers, including unknown-outcome reconciliation and receipt/event verification (purchases remain disabled until this is complete).
+- Real World App device testing of the integrated parcel `approve + buyLands` and avatar `approve + buyAvatars` atomic batches, including unknown-outcome reconciliation.
 - A confirmed UserOperation receipt adapter for ethers contract calls.
 - In-World-App device testing of SDK initialization, wallet auth, event handling, and transactions.
 - World Developer Portal app registration, domain/contract/token permissions and production configuration.
