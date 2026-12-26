@@ -405,4 +405,24 @@ describe("ProductionEngine", function () {
     expect(await token.eligibleBalanceOf(playerB.address)).to.equal(7200n);
   });
 
+  it("benchmarks a 100-parcel sparse-ID closure using only compact array entries", async function () {
+    const { playerB, minter, manager, engine } = await fixture();
+    const sparseIds = Array.from({ length: 97 }, (_, index) => 4 + index * 170);
+    const recipients = Array.from({ length: 97 }, () => playerB.address);
+    await minter.mintMany(recipients, sparseIds);
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+
+    const receipt = await (await engine.finalizeSeason(100)).wait();
+    expect(await engine.productionFinalized()).to.equal(true);
+    expect(await engine.finalizationMaxIndex()).to.equal(100n);
+    expect(await engine.finalizationCursor()).to.equal(101n);
+    console.log("[GAS] compact parcel closure", {
+      actualParcels: 100,
+      highestLocalParcelId: sparseIds[sparseIds.length - 1],
+      numericRangeIterationsAvoided: sparseIds[sparseIds.length - 1] - 100,
+      finalizeGasUsed: receipt.gasUsed.toString()
+    });
+  });
+
 });
