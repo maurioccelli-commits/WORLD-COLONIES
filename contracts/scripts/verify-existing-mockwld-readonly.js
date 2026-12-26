@@ -10,7 +10,6 @@ const SCAN_FROM_BLOCK = Number(process.env.MOCKWLD_SCAN_FROM_BLOCK || "38881000"
 const SCAN_TO_BLOCK = Number(process.env.MOCKWLD_SCAN_TO_BLOCK || "38881670");
 const TRANSFER_TOPIC = id("Transfer(address,address,uint256)");
 const ZERO_TOPIC = zeroPadValue(ZeroAddress, 32).toLowerCase();
-const DEPLOYER_TOPIC = zeroPadValue(DEPLOYER, 32).toLowerCase();
 
 async function main() {
   const provider = new JsonRpcProvider(RPC_URL, 4801);
@@ -34,8 +33,9 @@ async function main() {
       token.balanceOf(DEPLOYER), provider.getBlockNumber()
     ]);
 
-    if (!Number.isSafeInteger(SCAN_FROM_BLOCK) || SCAN_FROM_BLOCK < 0 || SCAN_FROM_BLOCK > latestBlock) {
-      throw new Error("Invalid mint-event scan start block.");
+    if (!Number.isSafeInteger(SCAN_FROM_BLOCK) || !Number.isSafeInteger(SCAN_TO_BLOCK) ||
+        SCAN_FROM_BLOCK < 0 || SCAN_TO_BLOCK < SCAN_FROM_BLOCK || SCAN_TO_BLOCK > latestBlock) {
+      throw new Error("Invalid mint-event scan block range.");
     }
 
     let mintedTotal = 0n;
@@ -46,8 +46,8 @@ async function main() {
 
     // The public Alchemy endpoint has a narrow eth_getLogs range allowance.
     // Query in ten-block windows, without a signer or any transaction method.
-    for (let from = SCAN_FROM_BLOCK; from <= latestBlock; from += 10) {
-      const to = Math.min(from + 9, latestBlock);
+    for (let from = SCAN_FROM_BLOCK; from <= SCAN_TO_BLOCK; from += 10) {
+      const to = Math.min(from + 9, SCAN_TO_BLOCK);
       const logs = await provider.getLogs({
         address: TOKEN,
         fromBlock: from,
@@ -91,7 +91,7 @@ async function main() {
       token: TOKEN,
       deployer: DEPLOYER,
       latestBlock,
-      mintHistoryScan: { fromBlock: SCAN_FROM_BLOCK, toBlock: SCAN_TO_BLOCK, note: "bounded to the original interrupted-deployment window; current totalSupply is checked separately at latest block" },
+      mintHistoryScan: { fromBlock: SCAN_FROM_BLOCK, toBlock: SCAN_TO_BLOCK, latestBlockAtVerification: latestBlock, note: "bounded to the original interrupted-deployment window; current totalSupply is checked separately at latest block" },
       tokenMetadata: { name, symbol, decimals: Number(decimals) },
       totalSupply: formatUnits(totalSupply, 18),
       deployerBalance: formatUnits(deployerBalance, 18),
