@@ -30,10 +30,20 @@ jobs:
       WORLDCHAIN_SEPOLIA_RPC_URL: https://worldchain-sepolia.g.alchemy.com/public
       CHECK_WALLET: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
     steps:
-      - name: Checkout current diagnostic branch
+      - name: Checkout diagnostic tooling from this PR
         uses: actions/checkout@v4
         with:
+          path: diagnostic
+
+      - name: Checkout exact source revision used by failed deployment
+        uses: actions/checkout@v4
+        with:
+          ref: 1b6dac455d2acde53f47447062fcc55a42da95ec
           path: source
+
+      - name: Copy diagnostic script into pinned source checkout
+        working-directory: .
+        run: cp diagnostic/contracts/scripts/diagnose-seasonmanager-sepolia.js source/contracts/scripts/diagnose-seasonmanager-sepolia.js
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -41,7 +51,7 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install --include=optional --no-audit --no-fund
+        run: npm ci --include=optional --no-audit --no-fund
 
       - name: Compile contracts
         run: npm run compile
