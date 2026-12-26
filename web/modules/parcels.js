@@ -291,6 +291,8 @@ function updateLandBatchControls(){
 async function reconcilePendingLandPurchasesFromButton(){
  const button=$("reconcileLandBatchBtn"),journal=window.WC_LAND_PURCHASE_JOURNAL;
  if(!journal||!wallet){notice("targetNotice","Conectá World App para revisar la operación.");return}
+ if(landPurchaseInFlight)return;
+ landPurchaseInFlight=true;updateLandBatchControls();
  if(button)button.disabled=true;
  try{
   const before=journal.unresolved(wallet,seasonId);
@@ -300,7 +302,7 @@ async function reconcilePendingLandPurchasesFromButton(){
   notice("targetNotice",remaining?"La operación sigue sin resolverse ("+remaining+"). No se habilitó otra compra.":"Conciliación terminada. Las operaciones confirmadas o fallidas ya están registradas. Revisá tus parcelas antes de volver a comprar.",remaining?"warn":"good");
   if(result.resolved&&wallet&&manager)await refreshAll().catch(()=>{});
  }catch(error){notice("targetNotice","No se pudo conciliar; la compra continúa bloqueada: "+(error.message||String(error)),"warn")}
- finally{if(button)button.disabled=false;updateLandBatchControls()}
+ finally{landPurchaseInFlight=false;if(button)button.disabled=false;updateLandBatchControls()}
 }
 
 async function reconcilePendingLandPurchases(){
@@ -341,11 +343,15 @@ async function buySelectedLandBatch(){
  if(!journal){notice("targetNotice","Registro seguro no disponible. Compra bloqueada.");return}
  let unresolvedRows;try{unresolvedRows=journal.unresolved(wallet,seasonId)}catch(error){notice("targetNotice","No se pudo leer el registro seguro. Compra bloqueada: "+error.message,"warn");return}
  if(unresolvedRows.length){
-  notice("targetNotice","Consultando el estado de la compra anterior; no se enviará una nueva operación…");
-  const result=await reconcilePendingLandPurchases();
-  const remaining=journal.unresolved(wallet,seasonId).length;
-  notice("targetNotice",remaining?"Sigue habiendo una operación sin resolver ("+remaining+"). No se enviará otra compra. Volvé a consultar más tarde.":"La operación anterior quedó conciliada. Revisá las parcelas y volvé a pulsar Comprar para iniciar otra operación.",remaining?"warn":"good");
-  if(result.resolved&&wallet&&manager)await refreshAll().catch(()=>{});
+  landPurchaseInFlight=true;updateLandBatchControls();
+  try{
+   notice("targetNotice","Consultando el estado de la compra anterior; no se enviará una nueva operación…");
+   const result=await reconcilePendingLandPurchases();
+   const remaining=journal.unresolved(wallet,seasonId).length;
+   notice("targetNotice",remaining?"Sigue habiendo una operación sin resolver ("+remaining+"). No se enviará otra compra. Volvé a consultar más tarde.":"La operación anterior quedó conciliada. Revisá las parcelas y volvé a pulsar Comprar para iniciar otra operación.",remaining?"warn":"good");
+   if(result.resolved&&wallet&&manager)await refreshAll().catch(()=>{});
+  }catch(error){notice("targetNotice","No se pudo conciliar; la compra continúa bloqueada: "+(error.message||String(error)),"warn")}
+  finally{landPurchaseInFlight=false;updateLandBatchControls()}
   return;
  }
  if(ids.length<1||ids.length>100){notice("targetNotice","Seleccioná entre 1 y 100 parcelas.");return}
