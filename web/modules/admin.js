@@ -3,9 +3,11 @@ const adminHealthRecords={};
 let adminHealthRunning=false;
 let adminOwnerAddress=null;
 let adminExecutionReady=false;
+let adminSafeMode=false;
 let manualPrizeCandidate=null;
 let landGrantCandidate=null;
 let avatarGrantCandidate=null;
+let adminOperationInFlight=false;
 function adminHealthContract(address,abi){return new ethers.Contract(address,abi,readProvider||provider)}
 function healthStatusClass(status){return status==="OK"?"ok":status==="FALLO"?"fail":status==="DEGRADADO"?"warn":""}
 function renderAdminHealth(){
@@ -33,7 +35,7 @@ function renderAdminHealth(){
 }
 function hideAdminPanel(){
  adminExecutionReady=false;adminOwnerAddress=null;
- manualPrizeCandidate=null;landGrantCandidate=null;avatarGrantCandidate=null;
+ manualPrizeCandidate=null;landGrantCandidate=null;avatarGrantCandidate=null;seasonCreationPreview=null;
  const pay=$("manualPrizePayBtn");if(pay)pay.disabled=true;
  const tab=$("adminTab");if(tab)tab.classList.add("hidden");
  if(document.body.classList.contains("world-view"))document.body.classList.remove("world-view");
@@ -48,6 +50,7 @@ async function initializeAdminPanel(){
   const owner=await access.owner();
   adminOwnerAddress=owner;
   adminExecutionReady=false;
+  adminSafeMode=false;
   let accessMode="propietario individual (solo lectura)";
   let authorized=owner.toLowerCase()===wallet.toLowerCase();
   adminExecutionReady=authorized;
@@ -59,6 +62,7 @@ async function initializeAdminPanel(){
     const [owners,threshold,modules]=await Promise.all([safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)]);
     const uniqueOwners=new Set(owners.map(account=>account.toLowerCase())).size===3;
     adminExecutionReady=owners.length===3&&uniqueOwners&&BigInt(threshold)===2n&&modules[0].length===0;
+    adminSafeMode=adminExecutionReady;
     authorized=adminExecutionReady&&(owner.toLowerCase()===wallet.toLowerCase()||owners.some(account=>account.toLowerCase()===wallet.toLowerCase()));
     if(authorized)accessMode="Safe 2-de-3 verificada"+(owner.toLowerCase()===wallet.toLowerCase()?" conectada":" · firmante autorizado");
    }catch(_){
@@ -72,8 +76,88 @@ async function initializeAdminPanel(){
   refreshSeasonFinalizationStatus().catch(e=>log("Cierre de temporada: "+(e.message||String(e))));
   refreshSeasonWinnersReview().catch(e=>log("Ranking final: "+(e.message||String(e))));
   runAllHealthChecks().catch(e=>log("Diagnóstico administrativo: "+(e.message||String(e))));
+  for(const id of ["seasonTokenName","seasonTokenSymbol"]){const field=$(id);if(field&&!field.dataset.editTracking){field.addEventListener("input",()=>{field.dataset.userEdited="true";});field.dataset.editTracking="true";}}
+  previewSeasonCreation().catch(()=>{});
+  refreshAdminOperations().catch(e=>log("Controles modulares: "+(e.message||String(e))));
   return true;
  }catch(e){log("No se pudo verificar el acceso administrativo: "+(e.shortMessage||e.message||String(e)));return false;}
+}
+function updateSeasonDurationMode(){
+ const preset=$("seasonDurationPreset"),wrap=$("seasonCustomDurationWrap");
+ if(wrap)wrap.hidden=preset?.value!=="custom";
+ previewSeasonCreation().catch(error=>setText("seasonCreatorPreview",error.message||String(error)));
+}
+function selectedSeasonDuration(){
+ const preset=$("seasonDurationPreset");
+ return WCSeasonCreator.parseDurationDays(preset?.value==="custom"?$("seasonCustomDuration")?.value:preset?.value||"15");
+}
+function formatSeasonTimestamp(value){
+ const date=new Date(Number(value)*1000);
+ if(!Number.isFinite(date.getTime()))return "timestamp Unix "+String(value);
+ return date.toLocaleString("es-AR",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Argentina/Buenos_Aires"});
+}
+function formatPhaseDuration(seconds){
+ const hours=seconds/3600n,days=hours/24n,remaining=hours%24n;
+ return days?days+" d "+remaining+" h":hours+" h";
+}
+let seasonCreationPreview=null;
+async function previewSeasonCreation(){
+ const button=$("prepareSeasonCreationBtn");if(button)button.disabled=true;
+ try{
+  if(!provider||!configured("seasonManager"))throw Error("SeasonManager o proveedor RPC no configurados.");
+  const network=await provider.getNetwork();
+  if(Number(network.chainId)!==4801)throw Error("El creador web está habilitado solo en World Chain Sepolia (4801). Red actual: "+network.chainId+".");
+  const c=new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)","function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"],readProvider||provider);
+  const [owner,count,block]=await Promise.all([c.owner(),c.seasonCount(),(readProvider||provider).getBlock("latest")]);
+  if(!block)throw Error("No se pudo consultar el último bloque.");
+  if(!adminOwnerAddress||owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("El propietario de SeasonManager cambió. Volvé a verificar el acceso administrativo.");
+  const previous=count>0n?await c.seasons(count):null;
+  const schedule=WCSeasonCreator.buildSchedule(BigInt(block.timestamp),previous?BigInt(previous.endTime):0n,selectedSeasonDuration());
+  const id=BigInt(count)+1n,phase=formatPhaseDuration(schedule.phaseDurationSeconds);
+  seasonCreationPreview={id,schedule,owner,chainId:BigInt(network.chainId)};
+  const name=$("seasonTokenName"),symbol=$("seasonTokenSymbol");
+  if(name&&!name.dataset.userEdited)name.value="WORLD COLONIES Season "+id;
+  if(symbol&&!symbol.dataset.userEdited)symbol.value="WC-S"+id;
+  setText("seasonCreatorPreview",[
+   "Temporada propuesta: #"+id+" · duración: "+schedule.durationDays+" días.",
+   "Inicio: "+formatSeasonTimestamp(schedule.startTime)+".",
+   "Fase 1 · Producción: "+formatSeasonTimestamp(schedule.startTime)+" → "+formatSeasonTimestamp(schedule.phaseOneEnd)+" ("+phase+").",
+   "Fase 2 · Producción + ataques: "+formatSeasonTimestamp(schedule.phaseOneEnd)+" → "+formatSeasonTimestamp(schedule.phaseTwoEnd)+" ("+phase+").",
+   "Fase 3 · Guerra total: "+formatSeasonTimestamp(schedule.phaseTwoEnd)+" → "+formatSeasonTimestamp(schedule.endTime)+" ("+phase+").",
+   "Cierre: "+formatSeasonTimestamp(schedule.endTime)+".",
+   "Inicio calculado con 24 h de preparación y sin solapamiento con la temporada anterior."
+  ].join("\n"));
+  if(button){button.disabled=!adminExecutionReady;button.textContent=adminSafeMode?"Preparar lote Safe 2-de-3":"Crear temporada";}
+  return seasonCreationPreview;
+ }catch(error){
+  seasonCreationPreview=null;setText("seasonCreatorPreview",error.shortMessage||error.message||String(error));
+  if(button)button.disabled=true;throw error;
+ }
+}
+async function prepareSeasonCreation(){
+ try{
+  if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá la billetera propietaria o un firmante Safe autorizado.");
+  const preview=await previewSeasonCreation();
+  const tokenName=($("seasonTokenName")?.value||"").trim(),tokenSymbol=($("seasonTokenSymbol")?.value||"").trim();
+  if(!tokenName||!tokenSymbol)throw Error("El nombre y el símbolo del token no pueden quedar vacíos.");
+  const duration=preview.schedule.durationDays.toString();
+  const descriptor={to:addr("seasonManager"),abi:["function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)"],method:"createSeason(string,string,uint64,uint64)",args:[tokenName,tokenSymbol,preview.schedule.startTime.toString(),duration]};
+  const mode=adminSafeMode?"preparar un lote Safe 2-de-3":"crear la temporada con la billetera propietaria";
+  if(!window.confirm("Se propone la temporada #"+preview.id+" de "+duration+" días, inicio "+formatSeasonTimestamp(preview.schedule.startTime)+" y cierre "+formatSeasonTimestamp(preview.schedule.endTime)+". No se abrirán ventas ni se desplegarán módulos. ¿Confirmás "+mode+"?"))return;
+  setDisabled("prepareSeasonCreationBtn",true);
+  await submitAdminOperations([descriptor],"WORLD COLONIES · Crear temporada "+preview.id,"Crear token propio y temporada #"+preview.id+" de "+duration+" días. Inicio "+preview.schedule.startTime+"; cierre "+preview.schedule.endTime+". Revisar el calendario antes de firmar.");
+  if(adminSafeMode){
+   setText("seasonCreatorPreview","Lote Safe preparado para la temporada #"+preview.id+". No se creó la temporada: descargá el JSON del panel de firma Safe, importalo y ejecutalo con dos firmas.");
+  }else{
+   setText("seasonCreatorPreview","Transacción enviada. Esperando confirmación y verificando el ID y token creados…");
+   const c=new ethers.Contract(addr("seasonManager"),["function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"],readProvider||provider);
+   const countAfter=await c.seasonCount();
+   if(BigInt(countAfter)!==preview.id)throw Error("La transacción se confirmó, pero seasonCount no coincide con el ID propuesto. Revisá el evento SeasonCreated antes de continuar.");
+   const created=await c.seasons(preview.id);
+   setText("seasonCreatorPreview","Temporada #"+preview.id+" creada on-chain. Token: "+created.token+" · inicio: "+formatSeasonTimestamp(created.startTime)+" · cierre: "+formatSeasonTimestamp(created.endTime)+". Las ventas siguen cerradas y faltan desplegar/configurar los módulos.");
+   log("Temporada #"+preview.id+" creada. Confirmar el token y continuar la preparación de módulos.");
+  }
+ }catch(error){setText("seasonCreatorPreview",error.shortMessage||error.message||String(error));setDisabled("prepareSeasonCreationBtn",false);}
 }
 async function runHealthProbe(key){
  const timeout=async promise=>{
@@ -188,25 +272,89 @@ async function runHealthProbe(key){
   return {ok:true,detail:"Globo operativo: lienzo 2D disponible y "+globeState.points.length+" ubicaciones representadas."};
  }
  if(key==="production"){
-  if(!production)return {configured:false,detail:"ProductionEngine no está configurado para esta temporada."};
-  const [rate,id]=await timeout(Promise.all([production.tokensPerLandPerHour(),production.seasonId()]));
+  if(!production||!manager)return {configured:false,detail:"ProductionEngine o SeasonManager no están configurados para esta temporada."};
+  const managerCheck=adminHealthContract(addr("seasonManager"),[
+   "function isModuleOperational(uint256,uint8) view returns(bool)",
+   "function emergencyPaused() view returns(bool)",
+   "function getModuleState(uint256,uint8) view returns(uint8)",
+   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"
+  ]);
+  const [rate,id,engineManager,engineToken,engineLand,operational,emergencyPaused,moduleState,seasonData,productionFinalized,latestBlock]=await timeout(Promise.all([
+   production.tokensPerLandPerHour(),production.seasonId(),production.seasonManager(),production.seasonToken(),production.landNFT(),
+   managerCheck.isModuleOperational(seasonId,2),managerCheck.emergencyPaused(),managerCheck.getModuleState(seasonId,2),managerCheck.seasons(seasonId),
+   production.productionFinalized(),(readProvider||provider).getBlock("latest")
+  ]));
   if(BigInt(rate)===0n)throw Error("La tasa de producción configurada es cero.");
-  return {ok:true,detail:"ProductionEngine responde. Temporada "+id+"; tasa por parcela/hora: "+fmt(rate,tokenDecimals)+" "+tokenSymbol+"."};
+  if(BigInt(id)!==BigInt(seasonId))throw Error("ProductionEngine pertenece a otra temporada.");
+  if(engineManager.toLowerCase()!==addr("seasonManager").toLowerCase())throw Error("ProductionEngine apunta a otro SeasonManager.");
+  if(engineToken.toLowerCase()!==seasonData.token.toLowerCase())throw Error("ProductionEngine no está vinculado al token de la temporada.");
+  if(engineLand.toLowerCase()!==addr("landNFT").toLowerCase())throw Error("ProductionEngine apunta a otro contrato de parcelas.");
+  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
+  const pendingClosure=ended&&!productionFinalized;
+  const paused=!productionFinalized&&(emergencyPaused||!operational||Number(moduleState)!==0||pendingClosure);
+  const stateLabels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+  return {ok:true,degraded:paused,detail:"ProductionEngine y dependencias verificadas. Temporada "+id+"; tasa por parcela/hora: "+fmt(rate,tokenDecimals)+" "+tokenSymbol+"; liquidación final: "+(productionFinalized?"completa":"pendiente")+(ended?" · temporada cerrada":"")+"; módulo "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
  }
  if(key==="attacks"){
-  if(!combat)return {configured:false,detail:"CombatEngine no está configurado para esta temporada."};
-  const [windowSize,next,avatarCount]=await timeout(Promise.all([
-   combat.ATTACK_WINDOW(),combat.nextAttackId(),avatarNFT.totalMinted()
+  if(!combat||!manager||!production||!avatarNFT)return {configured:false,detail:"CombatEngine, ProductionEngine, AvatarNFT o SeasonManager no están configurados."};
+  const managerCheck=adminHealthContract(addr("seasonManager"),[
+   "function isModuleOperational(uint256,uint8) view returns(bool)",
+   "function emergencyPaused() view returns(bool)",
+   "function getModuleState(uint256,uint8) view returns(uint8)",
+   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"
+  ]);
+  const [windowSize,next,avatarCount,engineManager,engineSeason,engineProduction,engineToken,engineLand,engineAvatar,operational,emergencyPaused,moduleState,productionOperational,productionState,seasonData]=await timeout(Promise.all([
+   combat.ATTACK_WINDOW(),combat.nextAttackId(),avatarNFT.totalMinted(),combat.seasonManager(),combat.seasonId(),
+   combat.productionEngine(),combat.seasonToken(),combat.landNFT(),combat.avatarNFT(),
+   managerCheck.isModuleOperational(seasonId,3),managerCheck.emergencyPaused(),managerCheck.getModuleState(seasonId,3),
+   managerCheck.isModuleOperational(seasonId,2),managerCheck.getModuleState(seasonId,2),managerCheck.seasons(seasonId)
   ]));
   if(BigInt(windowSize)!==21600n||BigInt(next)===0n)throw Error("Parámetros de combate inválidos.");
-  return {ok:true,detail:"CombatEngine responde. Ronda fija: "+windowSize+" s; capacidad global derivada de avatares; avatares emitidos: "+avatarCount+"; próximo ID: "+next+"."};
+  if(engineManager.toLowerCase()!==addr("seasonManager").toLowerCase()||BigInt(engineSeason)!==BigInt(seasonId))throw Error("CombatEngine apunta a otro SeasonManager o temporada.");
+  if(engineProduction.toLowerCase()!==(await production.getAddress()).toLowerCase())throw Error("CombatEngine no está vinculado al ProductionEngine configurado.");
+  if(engineToken.toLowerCase()!==seasonData.token.toLowerCase())throw Error("CombatEngine no está vinculado al token de la temporada.");
+  if(engineLand.toLowerCase()!==addr("landNFT").toLowerCase()||engineAvatar.toLowerCase()!==addr("combatAvatarNFT").toLowerCase())throw Error("CombatEngine apunta a contratos NFT distintos de la configuración.");
+  const progressionAddress=await combat.landProgression();
+  if(progressionAddress===zero||await timeout((readProvider||provider).getCode(progressionAddress))==="0x")throw Error("LandProgression no está configurado o no tiene código.");
+  const paused=emergencyPaused||!operational||Number(moduleState)!==0||!productionOperational||Number(productionState)!==0;
+  const stateLabels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+  const dependencyState=productionOperational&&Number(productionState)===0?"Producción operativa":"Producción no operativa ("+(stateLabels[Number(productionState)]||"DESCONOCIDO")+")";
+  return {ok:true,degraded:paused,detail:"CombatEngine y dependencias verificadas. Ronda fija: "+windowSize+" s; avatares emitidos: "+avatarCount+"; próximo ID: "+next+"; módulo "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+"; "+dependencyState+(emergencyPaused?" · pausa global activa":"")+"."};
  }
  if(key==="ranking"){
   if(!ranking||!manager)return {configured:false,detail:"RankingEngine no está configurado para esta temporada."};
-  const [finalized,started,top,seasonData]=await timeout(Promise.all([ranking.finalized(),ranking.finalizationStarted(),ranking.topEntries(1),manager.seasons(seasonId)]));
-  const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
+  const [finalized,started,top,seasonData,rankToken,rankSeasonId,maxWinners]=await timeout(Promise.all([
+   ranking.finalized(),ranking.finalizationStarted(),ranking.topEntries(30),manager.seasons(seasonId),
+   ranking.seasonToken(),ranking.seasonId(),ranking.maxWinners()
+  ]));
+  if(rankToken.toLowerCase()!==seasonData.token.toLowerCase()||BigInt(rankSeasonId)!==BigInt(seasonId))throw Error("RankingEngine está vinculado a un token o temporada distintos de SeasonManager.");
+  if(Number(maxWinners)!==30)throw Error("RankingEngine no tiene configuradas las 30 posiciones aprobadas.");
+  const tokenRead=new ethers.Contract(seasonData.token,["function eligibleBalanceOf(address) view returns(uint256)","function productionFinalized() view returns(bool)"],readProvider||provider);
+  const [eligibleBalances,productionFinalized]=await timeout(Promise.all([
+   Promise.all(top.accounts.map(account=>tokenRead.eligibleBalanceOf(account))),tokenRead.productionFinalized()
+  ]));
+  for(let i=0;i<top.accounts.length;i++){
+   if(BigInt(top.entryScores[i])!==BigInt(eligibleBalances[i]))throw Error("Elegibilidad desincronizada en el ranking para "+top.accounts[i]+": puntaje "+top.entryScores[i]+"; ledger "+eligibleBalances[i]+".");
+  }
+  const managerCheck=adminHealthContract(addr("seasonManager"),[
+   "function isModuleOperational(uint256,uint8) view returns(bool)",
+   "function emergencyPaused() view returns(bool)",
+   "function getModuleState(uint256,uint8) view returns(uint8)"
+  ]);
+  const [operational,emergencyPaused,moduleState,productionOperational,productionState,latestBlock]=await timeout(Promise.all([
+   managerCheck.isModuleOperational(seasonId,5),managerCheck.emergencyPaused(),managerCheck.getModuleState(seasonId,5),
+   managerCheck.isModuleOperational(seasonId,2),managerCheck.getModuleState(seasonId,2),
+   (readProvider||provider).getBlock("latest")
+  ]));
   const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
-  return {ok:true,degraded:ended&&!finalized,detail:"RankingEngine responde. Finalizado: "+(finalized?"sí":"no")+"; cierre iniciado: "+(started?"sí":"no")+"; temporada terminada: "+(ended?"sí":"no")+"; entradas consultables: "+top.accounts.length+"."};
+  const blocked=!finalized&&(!operational||Number(moduleState)!==0||emergencyPaused);
+  const productionBlocked=!productionFinalized&&(!productionOperational||Number(productionState)!==0||emergencyPaused);
+  const stateLabels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+  const detail="RankingEngine y ledger verificados. Elegibilidad sincronizada en las "+top.accounts.length+" entradas principales; producción finalizada: "+(productionFinalized?"sí":"no")+"; módulo Ranking "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+
+   "; módulo Producción "+(stateLabels[Number(productionState)]||"DESCONOCIDO")+
+   (emergencyPaused?" · pausa global activa":"")+
+   "; ranking finalizado: "+(finalized?"sí":"no")+"; cierre iniciado: "+(started?"sí":"no")+"; temporada terminada: "+(ended?"sí":"no")+".";
+  return {ok:true,degraded:blocked||productionBlocked||(ended&&(!productionFinalized||!finalized)),detail};
  }
  if(key==="finalization"){
   if(!vault||!manager)return {configured:false,detail:"PrizeVault o SeasonManager no están configurados."};
@@ -215,9 +363,27 @@ async function runHealthProbe(key){
   const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
   const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
   const rank=new ethers.Contract(rankingAddress,["function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function heapLength() view returns(uint256)"],readProvider||provider);
-  const [rankingFinalized,winners,remaining]=await timeout(Promise.all([rank.finalized(),rank.winnerCount(),rank.heapLength()]));
+  const tokenRead=new ethers.Contract(seasonData.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
+  const managerCheck=adminHealthContract(addr("seasonManager"),[
+   "function isModuleOperational(uint256,uint8) view returns(bool)",
+   "function emergencyPaused() view returns(bool)",
+   "function getModuleState(uint256,uint8) view returns(uint8)"
+  ]);
+  const [rankingFinalized,winners,remaining,productionFinalized,rankingOperational,rankingState,prizeOperational,prizeState,emergencyPaused]=await timeout(Promise.all([
+   rank.finalized(),rank.winnerCount(),rank.heapLength(),tokenRead.productionFinalized(),
+   managerCheck.isModuleOperational(seasonId,5),managerCheck.getModuleState(seasonId,5),
+   managerCheck.isModuleOperational(seasonId,6),managerCheck.getModuleState(seasonId,6),
+   managerCheck.emergencyPaused()
+  ]));
+  if(finalized&&!rankingFinalized)throw Error("PrizeVault figura finalizado, pero RankingEngine no.");
+  if(rankingFinalized&&!productionFinalized)throw Error("RankingEngine figura finalizado sin que ProductionEngine haya cerrado la producción.");
   const pending=ended&&!finalized;
-  return {ok:true,degraded:pending,detail:"Temporada terminada: "+(ended?"sí":"no")+"; ranking: "+(rankingFinalized?"cerrado":"pendiente")+"; ganadores: "+winners+"; entradas restantes: "+remaining+"; cursor de reparto: "+progress.payoutCursor+"; premios: "+(finalized?"finalizados":"pendientes")+"."};
+  const blocked=!finalized&&(!prizeOperational||Number(prizeState)!==0||emergencyPaused);
+  const rankingBlocked=!rankingFinalized&&(!rankingOperational||Number(rankingState)!==0||emergencyPaused);
+  const productionBlocked=ended&&!productionFinalized;
+  const labels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+  const detail="Temporada terminada: "+(ended?"sí":"no")+"; producción liquidada: "+(productionFinalized?"sí":"no")+"; ranking: "+(rankingFinalized?"cerrado":"pendiente")+"; ganadores: "+winners+"; entradas restantes: "+remaining+"; módulo Ranking "+(labels[Number(rankingState)]||"DESCONOCIDO")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"; cursor de reparto: "+progress.payoutCursor+"; premios: "+(finalized?"finalizados":"pendientes")+".";
+  return {ok:true,degraded:pending||blocked||rankingBlocked||productionBlocked,detail};
  }
  if(key==="prizes"){
   if(!vault||!manager)return {configured:false,detail:"PrizeVault o SeasonManager no están configurados."};
@@ -226,18 +392,47 @@ async function runHealthProbe(key){
   if(Number(schedule)!==30)throw Error("El reparto de premios no tiene las 30 posiciones aprobadas.");
   const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
   const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
-  const detail="PrizeVault responde. Pozo: "+fmt(pool,18)+" WLD; reparto finalizado: "+(finalized?"sí":"no")+"; posiciones: "+schedule+"; avance: "+progress.nextGroupStart+" grupos, cursor de lectura "+progress.scanCursor+", cursor de pago "+progress.payoutCursor+".";
-  return {ok:true,degraded:ended&&!finalized,detail};
+  const rank=new ethers.Contract(rankingAddress,["function finalized() view returns(bool)"],readProvider||provider);
+  const tokenRead=new ethers.Contract(seasonData.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
+  const managerCheck=adminHealthContract(addr("seasonManager"),[
+   "function isModuleOperational(uint256,uint8) view returns(bool)",
+   "function emergencyPaused() view returns(bool)",
+   "function getModuleState(uint256,uint8) view returns(uint8)"
+  ]);
+  const [rankingFinalized,productionFinalized,rankingOperational,rankingState,prizeOperational,prizeState,emergencyPaused]=await timeout(Promise.all([
+   rank.finalized(),tokenRead.productionFinalized(),
+   managerCheck.isModuleOperational(seasonId,5),managerCheck.getModuleState(seasonId,5),
+   managerCheck.isModuleOperational(seasonId,6),managerCheck.getModuleState(seasonId,6),
+   managerCheck.emergencyPaused()
+  ]));
+  if(finalized&&!rankingFinalized)throw Error("PrizeVault figura finalizado, pero RankingEngine no.");
+  if(rankingFinalized&&!productionFinalized)throw Error("RankingEngine figura finalizado sin producción liquidada.");
+  const labels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+  const blocked=!finalized&&(!prizeOperational||Number(prizeState)!==0||emergencyPaused);
+  const rankingBlocked=!rankingFinalized&&(!rankingOperational||Number(rankingState)!==0||emergencyPaused);
+  const detail="PrizeVault responde. Pozo: "+fmt(pool,18)+" WLD; producción liquidada: "+(productionFinalized?"sí":"no")+"; ranking: "+(rankingFinalized?"cerrado":"pendiente")+"; módulo Ranking "+(labels[Number(rankingState)]||"DESCONOCIDO")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"; reparto finalizado: "+(finalized?"sí":"no")+"; posiciones: "+schedule+"; avance: "+progress.nextGroupStart+" grupos, cursor de lectura "+progress.scanCursor+", cursor de pago "+progress.payoutCursor+".";
+  return {ok:true,degraded:blocked||rankingBlocked||(ended&&(!productionFinalized||!finalized)),detail};
  }
-
  if(key==="rewards"){
-  if(!vault||!ranking)return {configured:false,detail:"PrizeVault o RankingEngine no están configurados para esta temporada."};
-  const [finalized,rankingFinalized,pool,schedule,rankCount]=await timeout(Promise.all([
-   vault.seasonFinalized(seasonId),ranking.finalized(),vault.prizePool(seasonId),vault.prizeScheduleLength(seasonId),ranking.winnerCount()
+  if(!vault||!ranking||!manager)return {configured:false,detail:"PrizeVault, RankingEngine o SeasonManager no están configurados para esta temporada."};
+  const [finalized,rankingFinalized,pool,schedule,rankCount,seasonData]=await timeout(Promise.all([
+   vault.seasonFinalized(seasonId),ranking.finalized(),vault.prizePool(seasonId),vault.prizeScheduleLength(seasonId),ranking.winnerCount(),manager.seasons(seasonId)
   ]));
   if(Number(schedule)!==30)throw Error("El reparto no contiene las 30 posiciones aprobadas.");
   if(finalized&&!rankingFinalized)throw Error("PrizeVault figura finalizado, pero RankingEngine no.");
-  return {ok:true,degraded:!finalized&&rankingFinalized,detail:"Recompensas consultables. Pozo "+fmt(pool,18)+" WLD; "+schedule+" posiciones; "+rankCount+" ganadores calculados; reparto "+(finalized?"finalizado":"pendiente") +"."};
+  const managerCheck=adminHealthContract(addr("seasonManager"),[
+   "function isModuleOperational(uint256,uint8) view returns(bool)",
+   "function emergencyPaused() view returns(bool)",
+   "function getModuleState(uint256,uint8) view returns(uint8)"
+  ]);
+  const [claimsOperational,claimsState,emergencyPaused]=await timeout(Promise.all([
+   managerCheck.isModuleOperational(seasonId,7),managerCheck.getModuleState(seasonId,7),managerCheck.emergencyPaused()
+  ]));
+  const labels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+  const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
+  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
+  const claimsBlocked=!claimsOperational||Number(claimsState)!==0||emergencyPaused;
+  return {ok:true,degraded:claimsBlocked||(!finalized&&ended),detail:"Recompensas consultables. Pozo "+fmt(pool,18)+" WLD; "+schedule+" posiciones; "+rankCount+" ganadores calculados; reparto "+(finalized?"finalizado":"pendiente")+"; módulo de cobro "+(labels[Number(claimsState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
  }
  throw Error("Comprobación desconocida.");
 }
@@ -305,9 +500,9 @@ async function manualPayPrize(){
   if(!finalized||claimed||BigInt(amount)===0n||BigInt(amount)!==manualPrizeCandidate.amount)throw Error("El premio cambió o ya fue reclamado. Volvé a verificar antes de continuar.");
   if(!window.confirm("Confirmá la entrega manual de "+fmt(amount,18)+" WLD a "+recipient+". El contrato solo permite pagar el importe ya asignado y bloquea duplicados."))return;
   setDisabled("manualPrizePayBtn",true);
-  const tx=await vault.claimPrizeFor(seasonId,recipient);
-  await tx.wait();
-  log("Entrega manual de premio confirmada on-chain a "+recipient+".");
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(vault,"claimPrizeFor",[seasonId,recipient],provider);
+  if(!(await vault.prizeClaimed(seasonId,recipient)))throw Object.assign(new Error("La transacción se confirmó, pero PrizeVault todavía no registra el premio como cobrado."),{code:"PRIZE_STATE_MISMATCH",transactionHash:result.transactionHash});
+  log("Entrega manual de premio confirmada on-chain a "+recipient+" · "+result.transactionHash);
   manualPrizeCandidate=null;
   setText("manualPrizeStatus","Pago confirmado. El contrato registró la entrega y bloqueó un segundo cobro.");
   try{await refreshAll();await refreshSeasonWinnersReview();}catch(refreshError){log("El pago quedó confirmado; falló la actualización de pantalla: "+(refreshError.message||String(refreshError)));}
@@ -339,8 +534,10 @@ async function configureSeasonProgression(){
   const [owner,configuredSeason,candidateSeasonManager,candidateLand,candidateController,current]=await Promise.all([candidate.owner(),candidate.seasonId(),candidate.seasonManager(),candidate.landNFT(),candidate.adminController(),adminAssetController.progressionForSeason(seasonId)]);
   if(current!==zero)throw Error("Esta temporada ya tiene una progresión vinculada. No se puede reemplazar.");
   if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(configuredSeason)!==BigInt(seasonId)||candidateSeasonManager.toLowerCase()!==addr("seasonManager").toLowerCase()||candidateLand.toLowerCase()!==addr("landNFT").toLowerCase()||candidateController.toLowerCase()!==(await adminAssetController.getAddress()).toLowerCase())throw Error("El contrato debe pertenecer al administrador, corresponder a esta temporada y estar enlazado al NFT/controlador correctos.");
-  const tx=await adminAssetController.setSeasonProgression(seasonId,address);await tx.wait();
-  setText("adminGrantStatus","Progresión de temporada vinculada correctamente. Ya podés conceder parcelas.");
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(adminAssetController,"setSeasonProgression",[seasonId,address],provider);
+  const linked=await adminAssetController.progressionForSeason(seasonId);
+  if(linked.toLowerCase()!==address.toLowerCase())throw Object.assign(new Error("La transacción se confirmó, pero la progresión vinculada no coincide."),{code:"PROGRESSION_LINK_MISMATCH",transactionHash:result.transactionHash});
+  setText("adminGrantStatus","Progresión de temporada vinculada correctamente · "+result.transactionHash+". Ya podés conceder parcelas.");
   await runOneHealthCheck("adminAssets");
  }catch(e){setText("adminGrantStatus",e.shortMessage||e.message||String(e));}
 }
@@ -381,8 +578,10 @@ async function executeLandGrant(){
   if((await adminAssetController.progressionForSeason(seasonId)).toLowerCase()!==progressionAddress.toLowerCase())throw Error("La progresión de temporada cambió. Volvé a verificar la concesión.");
   if(!window.confirm("Confirmá la concesión de parcela "+landId+" a "+recipient+". Tipo: "+["común","minera","defensiva"][specialization]+". Nivel: "+level+". Esta operación es on-chain e irreversible."))return;
   setDisabled("grantLandBtn",true);
-  const tx=await adminAssetController.grantLand(seasonId,recipient,landId,level,specialization);await tx.wait();
-  landGrantCandidate=null;setText("adminGrantStatus","Parcela "+landId+" concedida y nivel/especialización guardados atómicamente.");
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(adminAssetController,"grantLand",[seasonId,recipient,landId,level,specialization],provider);
+  const [ownerAfter,levelAfter,specializationAfter]=await Promise.all([land.ownerOf(landId),progression.levelOf(landId),progression.specializationOf(landId)]);
+  if(ownerAfter.toLowerCase()!==recipient.toLowerCase()||Number(levelAfter)!==level||Number(specializationAfter)!==specialization)throw Object.assign(new Error("La transacción se confirmó, pero el NFT o su progresión no coinciden con la concesión solicitada."),{code:"LAND_GRANT_STATE_MISMATCH",transactionHash:result.transactionHash});
+  landGrantCandidate=null;setText("adminGrantStatus","Parcela "+landId+" concedida y nivel/especialización verificados · "+result.transactionHash+".");
   log("Concesión administrativa confirmada: parcela "+landId+" a "+recipient+".");
   await runOneHealthCheck("adminAssets");
  }catch(e){setText("adminGrantStatus",e.shortMessage||e.message||String(e));setDisabled("grantLandBtn",true);}
@@ -411,8 +610,11 @@ async function executeAvatarGrant(){
   if(!(await playerRegistry.isRegistered(recipient)))throw Error("La billetera dejó de figurar como registrada.");
   if(!window.confirm("Confirmá la concesión de "+quantity+" avatares a "+recipient+". Los NFT serán intransferibles."))return;
   setDisabled("grantAvatarsBtn",true);
-  const tx=await adminAssetController.grantAvatars(grantSeasonId,recipient,quantity);await tx.wait();
-  avatarGrantCandidate=null;setText("adminAvatarStatus",quantity+" avatares concedidos correctamente. La operación quedó registrada on-chain.");
+  const before=BigInt(await avatarNFT.avatarCountOf(recipient));
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(adminAssetController,"grantAvatars",[grantSeasonId,recipient,quantity],provider);
+  const after=BigInt(await avatarNFT.avatarCountOf(recipient));
+  if(after!==before+BigInt(quantity))throw Object.assign(new Error("La transacción se confirmó, pero el total de avatares del destinatario no coincide con la concesión."),{code:"AVATAR_GRANT_STATE_MISMATCH",transactionHash:result.transactionHash});
+  avatarGrantCandidate=null;setText("adminAvatarStatus",quantity+" avatares concedidos y verificados · "+result.transactionHash+".");
   log("Concesión administrativa de "+quantity+" avatares confirmada a "+recipient+".");
   await runOneHealthCheck("adminAssets");
  }catch(e){setText("adminAvatarStatus",e.shortMessage||e.message||String(e));setDisabled("grantAvatarsBtn",true);}
@@ -482,8 +684,8 @@ async function continueSeasonFinalization(){
   if(finalized)throw Error("El reparto ya está finalizado.");
   if(!window.confirm("Se procesará un lote de hasta 100 pasos del ranking y/o reparto. Puede ser necesario repetir la operación en transacciones separadas. ¿Continuar?"))return;
   setDisabled("continueSeasonFinalizationBtn",true);
-  const tx=await vault.processSeasonFinalization(seasonId,100);
-  await tx.wait();
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(vault,"processSeasonFinalization",[seasonId,100],provider);
+  setText("seasonFinalizationStatus","Lote confirmado on-chain · "+result.transactionHash+". Consultando el avance actualizado…");
   setText("seasonFinalizationStatus","Lote confirmado on-chain. Consultando el avance actualizado…");
   await refreshSeasonFinalizationStatus();
   await refreshSeasonWinnersReview();
@@ -510,3 +712,212 @@ function invalidateManualPrizePreview(){
 ["grantLandType","grantLandLevel"].forEach(id=>$(id)?.addEventListener("change",invalidateLandGrantPreview));
 ["grantAvatarWallet","grantAvatarQuantity"].forEach(id=>$(id)?.addEventListener("input",invalidateAvatarGrantPreview));
 $("manualPrizeWallet")?.addEventListener("input",invalidateManualPrizePreview);
+
+const ADMIN_OPERATION_MODULES=[
+ {id:0,name:"Venta de parcelas",sale:"land"},{id:1,name:"Venta de avatares",sale:"avatar"},
+ {id:2,name:"Producción"},{id:3,name:"Combate"},{id:4,name:"Mejoras"},{id:5,name:"Ranking"},
+ {id:6,name:"Procesamiento de premios"},{id:7,name:"Cobro de premios"},{id:8,name:"Concesiones administrativas"}
+];
+const ADMIN_SALE_CONTROL_ABI=[
+ "function saleStarted() view returns(bool)","function paused() view returns(bool)","function startSale()","function resumeSale()"
+];
+async function readAdminSaleStatus(configKey){
+ try{
+  const address=addr(configKey);
+  if(!ethers.isAddress(address)||address.toLowerCase()===zero.toLowerCase())return {configured:false,started:false,paused:true};
+  const sale=new ethers.Contract(address,ADMIN_SALE_CONTROL_ABI,readProvider||provider);
+  const [started,paused]=await Promise.all([sale.saleStarted(),sale.paused()]);
+  return {configured:true,started,paused};
+ }catch(_){return {configured:false,started:false,paused:true};}
+}
+const ADMIN_OPERATIONS_ABI=[
+ "function getModuleState(uint256,uint8) view returns(uint8)","function isModuleOperational(uint256,uint8) view returns(bool)",
+ "function emergencyPaused() view returns(bool)","function activeLandSalesSeason() view returns(uint256)",
+ "function activeAvatarSalesSeason() view returns(uint256)","function seasons(uint256) view returns(address,uint64,uint64)",
+ "function openLandSales(uint256)","function openAvatarSales(uint256)","function setModuleState(uint256,uint8,uint8,bytes32)",
+ "function setEmergencyPause(bool,bytes32)"
+];
+let adminOperationsSnapshot=null;
+function adminOperationsContract(){
+ if(!configured("seasonManager"))throw Error("SeasonManager no configurado.");
+ return new ethers.Contract(addr("seasonManager"),ADMIN_OPERATIONS_ABI,readProvider||provider);
+}
+function renderAdminOperations(){
+ const grid=$("adminOperationsGrid");if(!grid)return;grid.replaceChildren();
+ if(!adminOperationsSnapshot){setText("adminOperationsStatus","Sin consulta de estados.");return;}
+ const labels=["ACTIVO","PAUSADO","DESHABILITADO","COMPLETADO"];
+ for(const item of ADMIN_OPERATION_MODULES){
+  const r=adminOperationsSnapshot.modules[item.id],card=document.createElement("article");card.className="healthItem";
+  const head=document.createElement("div");head.className="healthHead";
+  const title=document.createElement("b");title.textContent=item.name;
+  const badge=document.createElement("span");badge.className="healthState "+(adminOperationsSnapshot.emergencyPaused?"warn":r.operational?"ok":r.state===1?"warn":"");badge.textContent=adminOperationsSnapshot.emergencyPaused?"PAUSA GLOBAL":r.operational?"OPERATIVO":labels[r.state]||"DESCONOCIDO";
+  head.append(title,badge);
+  const detail=document.createElement("div");detail.className="healthDetail";detail.textContent=r.detail;
+  const actions=document.createElement("div");actions.className="healthActions";
+  const btn=document.createElement("button");btn.className="secondary";btn.disabled=!adminExecutionReady||r.state===3;
+  if(item.sale){
+   if(r.state===0){
+    btn.textContent="Pausar venta";
+    btn.addEventListener("click",()=>setAdminModuleState(item.id,1));
+   }else{
+    btn.textContent=r.state===1?"Reanudar venta":item.sale==="land"?"Abrir venta de parcelas":"Abrir venta de avatares";
+    btn.disabled=btn.disabled||!r.canOpen;
+    btn.addEventListener("click",()=>openAdminSale(item.sale));
+   }
+  }else{
+   btn.textContent=r.state===0?"Pausar módulo":r.state===2?"Activar módulo":r.state===3?"Completado":"Reanudar módulo";
+   btn.addEventListener("click",()=>setAdminModuleState(item.id,r.state===0?1:0));
+  }
+  actions.append(btn);card.append(head,detail,actions);grid.append(card);
+ }
+ const global=$("adminEmergencyPauseBtn");
+ if(global){global.textContent=adminOperationsSnapshot.emergencyPaused?"Quitar pausa global":"Activar pausa global";global.disabled=!adminExecutionReady;}
+ setText("adminOperationsStatus","Temporada "+seasonId+" · pausa global "+(adminOperationsSnapshot.emergencyPaused?"ACTIVA":"inactiva")+
+  " · parcelas "+(adminOperationsSnapshot.landSalesSeason||"sin abrir")+" · avatares "+(adminOperationsSnapshot.avatarSalesSeason||"sin abrir")+
+  " · consultado "+new Date(adminOperationsSnapshot.checkedAt).toLocaleString("es-AR")+
+  (adminSafeMode?" · Safe 2-de-3: las acciones generan un lote para importar y firmar.":adminExecutionReady?" · ejecución directa del propietario habilitada.":" · solo lectura; conectá una cuenta autorizada para operar."));
+}
+async function refreshAdminOperations(){
+ if(!wallet||!provider||!configured("seasonManager")||!seasonId)return false;
+ const m=adminOperationsContract();
+ const [paused,landSale,avatarSale,seasonInfo,states,ops,landLocal,avatarLocal]=await Promise.all([
+  m.emergencyPaused(),m.activeLandSalesSeason(),m.activeAvatarSalesSeason(),m.seasons(seasonId),
+  Promise.all(ADMIN_OPERATION_MODULES.map(x=>m.getModuleState(seasonId,x.id))),
+  Promise.all(ADMIN_OPERATION_MODULES.map(x=>m.isModuleOperational(seasonId,x.id))),
+  readAdminSaleStatus("landSale"),readAdminSaleStatus("combatAvatarSale")
+ ]);
+ const now=Math.floor(Date.now()/1000),start=Number(seasonInfo[1]),end=Number(seasonInfo[2]);
+ adminOperationsSnapshot={emergencyPaused:paused,landSalesSeason:Number(landSale),avatarSalesSeason:Number(avatarSale),checkedAt:Date.now(),
+  modules:ADMIN_OPERATION_MODULES.map(x=>{
+   const state=Number(states[x.id]);let detail=state===0?"Habilitado.":state===1?"Pausado; el estado y el trabajo pendiente se conservan.":state===2?"Deshabilitado.":"Completado.";
+   let canOpen=true;
+   let operational=ops[x.id];
+   if(x.sale==="land"){
+    const stop=end;canOpen=now<end&&state!==3;
+    detail+=" Venta de parcelas "+(now<start?"programada":now<end?"abierta hasta el cierre":"cerrada")+".";
+    if(!landLocal.configured){operational=false;detail+=" Contrato de venta local sin comprobar.";}
+    else{operational=operational&&landLocal.started&&!landLocal.paused;detail+=" Contrato local: "+(!landLocal.started?"sin iniciar":landLocal.paused?"pausado":"iniciado y activo")+".";}
+   }else if(x.sale==="avatar"){
+    canOpen=now>=start+7*86400&&now<end&&state!==3;
+    detail+=" Avatares "+(now<start+7*86400?"aún no elegibles":now<end?"elegibles desde día ocho":"temporada cerrada")+".";
+    if(!avatarLocal.configured){operational=false;detail+=" Contrato de venta local sin comprobar.";}
+    else{operational=operational&&avatarLocal.started&&!avatarLocal.paused;detail+=" Contrato local: "+(!avatarLocal.started?"sin iniciar":avatarLocal.paused?"pausado":"iniciado y activo")+".";}
+   }
+   return {state,operational,detail,canOpen};
+  })};
+ renderAdminOperations();return true;
+}
+function serializeAdminSafeBatch(value){
+ if(Array.isArray(value))return "["+value.map(serializeAdminSafeBatch).join(",")+"]";
+ if(typeof value==="object"&&value!==null){
+  const keys=Object.keys(value).sort();
+  let out="{"+JSON.stringify(keys,(_key,item)=>item===undefined?null:item);
+  for(const key of keys)out+=serializeAdminSafeBatch(value[key])+",";
+  return out+"}";
+ }
+ return JSON.stringify(value,(_key,item)=>item===undefined?null:item);
+}
+function createAdminSafeTransaction(descriptor){
+ const iface=new ethers.Interface(descriptor.abi);
+ const fragment=iface.getFunction(descriptor.method);
+ if(!fragment||fragment.inputs.length!==descriptor.args.length)throw Error("No se pudo codificar "+descriptor.method+".");
+ const inputs=fragment.inputs.map((input,index)=>({internalType:input.type,name:input.name||"arg"+index,type:input.type}));
+ const values={};
+ inputs.forEach((input,index)=>{const value=descriptor.args[index];values[input.name]=Array.isArray(value)?JSON.stringify(value.map(x=>typeof x==="bigint"?x.toString():x)):String(value);});
+ return {to:descriptor.to,value:"0",data:null,contractMethod:{inputs,name:fragment.name,payable:fragment.stateMutability==="payable"},contractInputsValues:values};
+}
+function createAdminSafeBatch(descriptors,name,description,chainId){
+ const batch={version:"1.0",chainId:String(chainId),createdAt:Date.now(),
+  meta:{name,description,createdFromSafeAddress:adminOwnerAddress,createdFromOwnerAddress:wallet},
+  transactions:descriptors.map(createAdminSafeTransaction)};
+ const normalized={...batch,meta:{...batch.meta,name:null}};
+ batch.meta.checksum=ethers.keccak256(ethers.toUtf8Bytes(serializeAdminSafeBatch(normalized)));
+ return batch;
+}
+function downloadAdminSafeBatch(){
+ const field=$("safeAdminBatchJson");if(!field?.value)return;
+ const blob=new Blob([field.value],{type:"application/json"});
+ const url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="world-colonies-admin-safe-batch.json";
+ document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+}
+async function submitAdminOperations(descriptors,name,description){
+ if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá una billetera autorizada.");
+ if(!Array.isArray(descriptors)||!descriptors.length)throw Error("No hay operaciones administrativas para enviar.");
+ if(adminOperationInFlight)throw Error("Ya hay una operación administrativa en curso.");
+ if(adminSafeMode){
+  const network=await provider.getNetwork();
+  const batch=createAdminSafeBatch(descriptors,name,description,network.chainId);
+  const field=$("safeAdminBatchJson"),panel=$("safeAdminBatchPanel");
+  if(!field||!panel)throw Error("No está disponible el panel de exportación Safe.");
+  field.value=JSON.stringify(batch,null,2);panel.hidden=false;
+  setText("adminOperationsStatus","Lote Safe 2-de-3 preparado. Descargalo e importalo en Safe Transaction Builder; no se ejecutó ninguna transacción.");
+  log("Lote administrativo preparado para Safe Transaction Builder; pendiente de 2 firmas y ejecución.");
+  return {safeBatch:true};
+ }
+ adminOperationInFlight=true;
+ try{
+  const transactions=descriptors.map(item=>{
+   if(!ethers.isAddress(item.to)||item.to.toLowerCase()===zero.toLowerCase())throw Error("Destino administrativo inválido.");
+   const iface=new ethers.Interface(item.abi);
+   return {to:item.to,data:iface.encodeFunctionData(item.method,item.args||[]),value:"0x0"};
+  });
+  const result=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch(transactions,{provider});
+  await refreshAdminOperations();
+  return result;
+ }finally{
+  adminOperationInFlight=false;
+ }
+}
+async function setAdminModuleState(id,state){
+ try{
+  if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá una billetera autorizada.");
+  const item=ADMIN_OPERATION_MODULES[id];
+  if(!item||(item.sale&&state!==1))throw Error("Las ventas solo se pausan aquí y se reanudan mediante su apertura específica.");
+  const action=state===1?"pausar":"reanudar";
+  if(!window.confirm("¿Confirmás "+action+" "+item.name+" en la temporada "+seasonId+"?"))return;
+  await submitAdminOperations([{to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:"setModuleState",args:[seasonId,id,state,ethers.id("Admin panel: "+action+" "+item.name)]}],
+   "WORLD COLONIES · "+action+" "+item.name,"Cambio de estado del módulo "+item.name+" en temporada "+seasonId+".");
+  if(!adminSafeMode){
+   const actual=Number(await adminOperationsContract().getModuleState(seasonId,id));
+   if(actual!==state)throw Error("La UserOperation se confirmó, pero el estado del módulo no coincide con lo solicitado.");
+   log(item.name+" "+(state===1?"pausado":"reanudado")+" y verificado on-chain.");
+  }
+ }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
+}
+async function openAdminSale(kind){
+ try{
+  if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá una billetera autorizada.");
+  const fn=kind==="land"?"openLandSales":"openAvatarSales";
+  if(!window.confirm("¿Confirmás la apertura administrativa de la venta de "+(kind==="land"?"parcelas":"avatares")+" para la temporada "+seasonId+"?"))return;
+  const saleAddress=kind==="land"?addr("landSale"):addr("combatAvatarSale");
+  if(!ethers.isAddress(saleAddress)||saleAddress.toLowerCase()===zero.toLowerCase())throw Error("Contrato de venta no configurado.");
+  const saleRead=new ethers.Contract(saleAddress,ADMIN_SALE_CONTROL_ABI,readProvider||provider);
+  const descriptors=[];
+  if(!(await saleRead.saleStarted()))descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"startSale",args:[]});
+  if(await saleRead.paused())descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"resumeSale",args:[]});
+  descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:fn,args:[seasonId]});
+  await submitAdminOperations(descriptors,"WORLD COLONIES · apertura venta "+kind,
+   "Preparación local de la venta y apertura explícita on-chain de "+kind+" para temporada "+seasonId+".");
+  if(!adminSafeMode){
+   const managerRead=adminOperationsContract();
+   const [activeSeason,saleState]=await Promise.all([kind==="land"?managerRead.activeLandSalesSeason():managerRead.activeAvatarSalesSeason(),readAdminSaleStatus(kind==="land"?"landSale":"combatAvatarSale")]);
+   if(Number(activeSeason)!==Number(seasonId)||!saleState.configured||!saleState.started||saleState.paused)throw Error("La UserOperation se confirmó, pero la apertura de venta no quedó en el estado esperado.");
+   log("Apertura de venta "+kind+" confirmada y verificada on-chain.");
+  }
+ }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
+}
+async function toggleAdminEmergencyPause(){
+ try{
+  if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá una billetera autorizada.");
+  const next=!adminOperationsSnapshot?.emergencyPaused;
+  if(!window.confirm(next?"¿Activar la pausa global de emergencia?":"¿Quitar la pausa global? Los módulos individualmente pausados seguirán pausados."))return;
+  await submitAdminOperations([{to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:"setEmergencyPause",args:[next,ethers.id("Admin panel: emergency pause "+next)]}],
+   "WORLD COLONIES · "+(next?"pausa global":"reanudar pausa global"),"Cambio de pausa global de emergencia.");
+  if(!adminSafeMode){
+   const actual=await adminOperationsContract().emergencyPaused();
+   if(actual!==next)throw Error("La UserOperation se confirmó, pero la pausa global no refleja el estado solicitado.");
+   log("Pausa global "+(next?"activada":"desactivada")+" y verificada on-chain.");
+  }
+ }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
+}

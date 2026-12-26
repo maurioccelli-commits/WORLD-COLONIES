@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08121f">
 <title>WORLD COLONIES · Seasonal Frontier</title>
-<!-- Seasonal client: contract reads, wallet-signed actions and optional Uniswap market link. -->
+<!-- World App-only Mini App client. No standalone wallet fallback. -->
 <style>
 :root{color-scheme:dark;--bg:#07111c;--panel:#0e1c2b;--panel2:#12263a;--line:#28445a;--muted:#91a8ba;--text:#edf6fb;--cyan:#55d8cf;--gold:#f3c66c;--red:#ff817c;--green:#83d9a4}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1c5260 0,transparent 34%),radial-gradient(ellipse at -10% 35%,#162e51 0,transparent 30%),linear-gradient(180deg,#071522,#050a12 80%);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,sans-serif;min-height:100vh}
@@ -134,7 +134,7 @@ body{padding-bottom:104px}
 <main class="wrap">
 <header class="top">
   <div class="brand"><div class="logo"></div><div><div class="eyebrow">World Chain · Seasonal strategy</div><h1>WORLD COLONIES</h1></div></div>
-  <div class="wallet"><span id="walletState" class="status">Billetera desconectada</span><select id="seasonSelect" class="field hidden" style="width:auto;max-width:180px;padding:9px" onchange="selectSeason()"></select><button id="connectBtn" onclick="connectWallet()">Conectar billetera</button><button class="secondary hidden" id="faucetBtn" onclick="requestDevnetFaucet()">Saldo de prueba</button></div>
+  <div class="wallet"><span id="walletState" class="status">Billetera desconectada</span><select id="seasonSelect" class="field hidden" style="width:auto;max-width:180px;padding:9px" onchange="selectSeason()"></select><button id="connectBtn" onclick="connectWallet()">Conectar World App</button><button class="secondary hidden" id="faucetBtn" onclick="requestDevnetFaucet()">Saldo de prueba</button></div>
 </header>
 <section class="hero">
   <div class="heroText"><div class="eyebrow" id="seasonLabel">Frontera estacional</div><h2>Conquistá territorio.<br>Defendé tu colonia.</h2><p>Comprá parcelas con WLD, generá tokens de temporada, atacá territorios rivales y competí por el pozo de premios.</p><span class="pill" id="networkPill">Vista previa visual · contratos aún no activos</span></div>
@@ -253,6 +253,15 @@ body{padding-bottom:104px}
          </div>
 
         <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar parcela seleccionada</button>
+        <div class="notice" style="margin-top:8px">
+          <b>Compra agrupada · hasta 100 parcelas</b>
+          <div class="small muted">Se procesa en operaciones independientes de hasta 25 parcelas; World App solicita una nueva aprobación para cada lote.</div>
+          <div id="landBatchStatus" class="small" style="margin:6px 0">0 / 100 parcelas seleccionadas</div>
+          <button id="addLandToBatchBtn" class="secondary" disabled onclick="addSelectedLandToBatch()" style="width:100%;margin-bottom:6px">Agregar parcela seleccionada</button>
+          <button id="buyLandBatchBtn" disabled onclick="buySelectedLandBatch()" style="width:100%;margin-bottom:6px">Comprar hasta 100 (0)</button>
+          <button id="reconcileLandBatchBtn" class="secondary" onclick="reconcilePendingLandPurchasesFromButton()" style="display:none;width:100%;margin-bottom:6px">Revisar compra pendiente</button>
+          <button class="secondary" onclick="clearLandBatch()" style="width:100%">Vaciar selección</button>
+        </div>
         <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar esta parcela</button>
       </aside>
     </div>
@@ -330,6 +339,43 @@ body{padding-bottom:104px}
     <div class="healthMeta" id="adminHealthCheckedAt" style="margin-top:10px">Todavía no se ejecutaron comprobaciones.</div>
   </section>
 <section class="panel" style="margin-top:12px">
+    <h3>🗓️ Creador de temporadas</h3>
+    <p class="small muted">Prepará una nueva temporada con un token propio y calendario inmutable. Las tres fases se calculan automáticamente en partes iguales. La vista previa solo consulta la red; no crea ni despliega nada.</p>
+    <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
+      <div><label class="small" for="seasonDurationPreset">Duración total</label>
+        <select id="seasonDurationPreset" class="field" onchange="updateSeasonDurationMode()">
+          <option value="5">5 días</option><option value="10">10 días</option><option value="15" selected>15 días (predeterminada)</option><option value="30">30 días</option><option value="365">365 días</option><option value="custom">Personalizada</option>
+        </select>
+      </div>
+      <div id="seasonCustomDurationWrap" hidden><label class="small" for="seasonCustomDuration">Días enteros</label>
+        <input id="seasonCustomDuration" class="field" type="number" min="1" step="1" value="45" inputmode="numeric" oninput="previewSeasonCreation().catch(()=>{})">
+      </div>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
+      <div><label class="small" for="seasonTokenName">Nombre del token</label><input id="seasonTokenName" class="field" value="WORLD COLONIES Season"></div>
+      <div><label class="small" for="seasonTokenSymbol">Símbolo</label><input id="seasonTokenSymbol" class="field" value="WC-S"></div>
+    </div>
+    <div class="notice" id="seasonCreatorPreview" style="margin-top:10px;white-space:pre-line" role="status" aria-live="polite">Consultando calendario de la próxima temporada…</div>
+    <div class="healthActions" style="margin-top:9px">
+      <button class="secondary" type="button" onclick="previewSeasonCreation()">Actualizar vista previa</button>
+      <button type="button" id="prepareSeasonCreationBtn" onclick="prepareSeasonCreation()" disabled>Preparar creación</button>
+    </div>
+    <p class="small muted" style="margin-top:8px">La creación no abre ventas ni despliega los módulos del juego. En modo Safe se prepara un JSON para dos firmas; con propietario individual, la billetera solicitará confirmación antes de enviar la transacción. Solo World Chain Sepolia (chain ID 4801).</p>
+  </section>
+<section class="panel" style="margin-top:12px">
+    <h3>⚙️ Controles administrativos por módulo</h3>
+    <p class="small muted">Pausá o reanudá cada módulo sin detener los demás. La pausa global es para emergencias. Parcelas y avatares se abren por separado; avatares no antes del día ocho.</p>
+    <div class="healthActions"><button id="adminEmergencyPauseBtn" class="secondary" onclick="toggleAdminEmergencyPause()" disabled>Consultar pausa global…</button><button class="secondary" onclick="refreshAdminOperations()">Actualizar estados</button></div>
+    <div id="adminOperationsGrid" class="healthGrid" aria-live="polite"></div>
+    <div class="healthMeta" id="adminOperationsStatus" style="margin-top:10px" role="status" aria-live="polite">Sin consulta de estados.</div>
+    <section id="safeAdminBatchPanel" class="panel" style="margin-top:12px" hidden>
+      <h4>Firma administrativa Safe 2-de-3</h4>
+      <p class="small muted">El lote no ejecuta cambios. Descargalo, importalo en Safe Transaction Builder y completá las dos firmas requeridas antes de ejecutarlo.</p>
+      <textarea id="safeAdminBatchJson" class="field" rows="10" readonly aria-label="Lote JSON para Safe Transaction Builder"></textarea>
+      <div class="healthActions"><button type="button" onclick="downloadAdminSafeBatch()">Descargar lote JSON</button></div>
+    </section>
+  </section>
+  <section class="panel" style="margin-top:12px">
     <h3>🏅 Salvaguarda de entrega manual de premios</h3>
     <p class="small muted">Solo permite pagar a una billetera que ya figure como ganadora y tenga un importe asignado por el cierre on-chain. No modifica posiciones ni importes.</p>
     <label class="small" for="manualPrizeWallet">Billetera del ganador</label>
@@ -409,7 +455,7 @@ body{padding-bottom:104px}
     <section class="panel">
       <h3>📜 Reglas esenciales</h3>
       <table class="table">
-        <tr><td>Temporada</td><td>15 días exactos · 360 horas</td></tr>
+        <tr><td>Temporada</td><td>Duración elegida al crearla; 15 días por defecto</td></tr>
         <tr><td>Parcelas</td><td>18.000 máximo · NFT soulbound</td></tr>
         <tr><td>Compra de tierras</td><td>WLD real</td></tr>
         <tr><td>Producción</td><td>Token propio de cada temporada</td></tr>
@@ -435,10 +481,13 @@ body{padding-bottom:104px}
   </div>
 </section>
 
-<p class="foot">WORLD COLONIES · Interfaz Web3 · La blockchain es la fuente de verdad. No se solicitan claves privadas ni frases semilla.</p>
+<p class="foot">WORLD COLONIES · Mini App exclusiva de World App · La blockchain es la fuente de verdad. No se solicitan claves privadas ni frases semilla.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
 <script src="./config.js"></script>
+<script src="./modules/world-app.js"></script>
+<script src="./modules/world-transactions.js"></script>
+<script src="./modules/land-purchase-journal.js"></script>
 <script src="./modules/refresh-coordinator.js"></script>
 <script src="./modules/core.js"></script>
 <script src="./modules/seasons.js"></script>
@@ -453,6 +502,7 @@ body{padding-bottom:104px}
 <script src="./modules/live-data.js"></script>
 <script src="./modules/globe.js"></script>
 <script src="./modules/admin-health.js"></script>
+<script src="./modules/season-creator.js"></script>
 <script src="./modules/admin.js"></script>
 </body>
 </html>

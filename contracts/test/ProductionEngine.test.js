@@ -6,6 +6,7 @@ describe("ProductionEngine", function () {
     const [owner, playerA, playerB, outsider] = await ethers.getSigners();
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await NFT.deploy(owner.address);
+    await land.configureSeasonIdentity(1);
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
@@ -59,6 +60,7 @@ describe("ProductionEngine", function () {
     const [owner, outsider] = await ethers.getSigners();
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await NFT.deploy(owner.address);
+    await land.configureSeasonIdentity(1);
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
@@ -103,6 +105,8 @@ describe("ProductionEngine", function () {
     expect(batches).to.equal(4);
     expect(maximumGasUsed).to.be.gt(0n);
     expect(await engine.productionFinalized()).to.equal(true);
+    expect(await ranking.finalized()).to.equal(false);
+    await ranking.finalize();
     expect(await ranking.finalized()).to.equal(true);
     expect(await token.balanceOf(playerA.address)).to.be.gt(0n);
     expect(await token.balanceOf(recipients[0])).to.be.gt(0n);
@@ -351,19 +355,19 @@ describe("ProductionEngine", function () {
       .to.be.revertedWithCustomError(engine, "InvalidFinalizationBatch");
     await engine.finalizeSeason(100);
 
-    expect(await engine.productionFinalized()).to.equal(false);
-    expect(await engine.finalizationCursor()).to.equal(101n);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(7200n);
-    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(3600n);
-
-    await engine.finalizeSeason(100);
+    // Four real parcels are settled in one batch even though the largest local ID is 101.
     expect(await engine.productionFinalized()).to.equal(true);
-    expect(await token.productionFinalized()).to.equal(true);
+    expect(await engine.finalizationCursor()).to.equal(5n);
+    expect(await engine.finalizationMaxIndex()).to.equal(4n);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(7200n);
     expect(await token.eligibleBalanceOf(playerB.address)).to.equal(7200n);
+    expect(await token.productionFinalized()).to.equal(true);
     expect(await engine.lastClaimedAt(1)).to.equal(season.endTime);
     expect(await engine.lastClaimedAt(2)).to.equal(season.endTime);
     expect(await engine.lastClaimedAt(3)).to.equal(season.endTime);
     expect(await engine.lastClaimedAt(101)).to.equal(season.endTime);
+    expect(await ranking.finalizationStarted()).to.equal(false);
+    await ranking.finalize();
     expect(await ranking.finalizationStarted()).to.equal(true);
     await expect(engine.finalizeSeason(100))
       .to.be.revertedWithCustomError(engine, "ProductionAlreadyFinalized");
@@ -374,4 +378,51 @@ describe("ProductionEngine", function () {
     await expect(engine.connect(playerA).claimProduction(Array(51).fill(1)))
       .to.be.revertedWithCustomError(engine, "BatchTooLarge");
   });
+  it("finalizes only actual indexed parcels and freezes the array length on the first close batch", async function () {
+    const { playerA, playerB, minter, manager, engine, token } = await fixture();
+    await minter.mint(playerA.address, 10);
+    await minter.mint(playerB.address, 50);
+    expect(await engine.landNFT().then(async address => {
+      const nft = await ethers.getContractAt("SeasonalLandNFT", address);
+      return nft.existingLandIdsLength();
+    })).to.equal(5n);
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    await engine.finalizeSeason(2);
+    expect(await engine.finalizationSnapshotTaken()).to.equal(true);
+    expect(await engine.finalizationMaxIndex()).to.equal(5n);
+    expect(await engine.finalizationCursor()).to.equal(3n);
+
+    // A late mint cannot extend a closure snapshot already in progress.
+    await minter.mint(playerB.address, 100);
+    const nft = await ethers.getContractAt("SeasonalLandNFT", await engine.landNFT());
+    expect(await nft.existingLandIdsLength()).to.equal(6n);
+    await engine.finalizeSeason(100);
+    expect(await engine.productionFinalized()).to.equal(true);
+    expect(await engine.finalizationMaxIndex()).to.equal(5n);
+    expect(await engine.lastClaimedAt(100)).to.equal(0n);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(7200n);
+  });
+
+  it("benchmarks a 100-parcel sparse-ID closure using only compact array entries", async function () {
+    const { playerB, minter, manager, engine } = await fixture();
+    const sparseIds = Array.from({ length: 97 }, (_, index) => 4 + index * 170);
+    const recipients = Array.from({ length: 97 }, () => playerB.address);
+    await minter.mintMany(recipients, sparseIds);
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+
+    const receipt = await (await engine.finalizeSeason(100)).wait();
+    expect(await engine.productionFinalized()).to.equal(true);
+    expect(await engine.finalizationMaxIndex()).to.equal(100n);
+    expect(await engine.finalizationCursor()).to.equal(101n);
+    console.log("[GAS] compact parcel closure", {
+      actualParcels: 100,
+      highestLocalParcelId: sparseIds[sparseIds.length - 1],
+      numericRangeIterationsAvoided: sparseIds[sparseIds.length - 1] - 100,
+      finalizeGasUsed: receipt.gasUsed.toString()
+    });
+  });
+
 });

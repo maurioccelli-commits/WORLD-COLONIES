@@ -10,7 +10,10 @@ import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface IAvatarSaleSeasonRouter {
     function owner() external view returns (address);
-    function nextSeasonForSale() external view returns (uint256);
+    function activeAvatarSalesSeason() external view returns (uint256);
+    function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
+    function isAvatarSalesWindowOpen(uint256 seasonId) external view returns (bool);
+    function seasonAvatarNFT(uint256 seasonId) external view returns (address);
 }
 
 interface IAvatarPrizeVaultRecorder {
@@ -21,6 +24,8 @@ interface IAvatarPrizeVaultRecorder {
 interface ICombatAvatarNFT {
     function mintTo(address recipient, uint256 quantity) external;
     function totalMinted() external view returns (uint256);
+    function seasonId() external view returns (uint256);
+    function seasonIdentityConfigured() external view returns (bool);
 }
 
 /// @notice Primary soulbound-avatar sale. Fixed price and immutable 70/20/10 destinations.
@@ -46,6 +51,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     error SaleNotStarted();
     error InvalidQuantity();
     error InvalidPrizeSeason();
+    error SaleWindowClosed();
     error AdminOwnerMismatch();
 
     event SaleStarted(uint256 avatarPrice);
@@ -119,10 +125,11 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         if (!saleStarted) revert SaleNotStarted();
         if (quantity == 0) revert InvalidQuantity();
 
-        uint256 prizeSeasonId = seasonManager.nextSeasonForSale();
-        if (prizeSeasonId == 0 || !IAvatarPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) {
-            revert InvalidPrizeSeason();
-        }
+        uint256 prizeSeasonId = seasonManager.activeAvatarSalesSeason();
+        if (prizeSeasonId == 0) revert InvalidPrizeSeason();
+        if (seasonManager.seasonAvatarNFT(prizeSeasonId) != address(avatarNFT) || !avatarNFT.seasonIdentityConfigured() || avatarNFT.seasonId() != prizeSeasonId) revert InvalidPrizeSeason();
+        if (!seasonManager.isModuleOperational(prizeSeasonId, 1) || !seasonManager.isAvatarSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
+        if (!IAvatarPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
 
         uint256 amount = AVATAR_PRICE * quantity;
         uint256 prizeAmount = Math.mulDiv(amount, PRIZE_BPS, BPS_DENOMINATOR);

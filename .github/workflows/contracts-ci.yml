@@ -2,7 +2,7 @@ name: Contracts CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "research/**"]
     paths:
       - "contracts/**"
       - "web/**"
@@ -55,6 +55,7 @@ jobs:
       - name: Validate Sepolia integration and finalizer wiring
         run: npm run test:integration-workflow
       - name: Simulate full Ethereum Sepolia deployment on a local fork
+        if: "!startsWith(github.ref, 'refs/heads/research/') && !startsWith(github.head_ref, 'research/')"
         env:
           HARDHAT_FORK_ETHEREUM_SEPOLIA: "true"
           EXPECTED_SEPOLIA_CHAIN_ID: "11155111"
@@ -66,10 +67,46 @@ jobs:
           DEPLOYMENT_REPORT_PATH: "ethereum-sepolia-fork-simulation.json"
         run: npm run simulate:ethereum-sepolia-fork
       - name: Upload Ethereum Sepolia fork simulation report
+        if: "!startsWith(github.ref, 'refs/heads/research/') && !startsWith(github.head_ref, 'research/')"
         uses: actions/upload-artifact@v4
         with:
           name: ethereum-sepolia-fork-simulation
           path: contracts/ethereum-sepolia-fork-simulation.json
+          if-no-files-found: error
+      - name: Simulate full World Chain Mainnet deployment on a local fork
+        env:
+          HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
+          WORLDCHAIN_MAINNET_FORK_URL: "https://worldchain-mainnet.g.alchemy.com/public"
+          REQUIRE_ADMIN_OWNER_ADDRESS: "true"
+          REQUIRE_TREASURY_ADDRESSES: "true"
+          ADMIN_OWNER_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+          DEVELOPMENT_TREASURY_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+          CREATOR_TREASURY_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+          WLD_TOKEN_ADDRESS: "0x2cFc85d8E48F8EAB294be644d9E25C3030863003"
+          DEPLOYMENT_REPORT_PATH: "worldchain-mainnet-fork-simulation.json"
+        run: npm run simulate:worldchain-mainnet-fork
+      - name: Upload World Chain Mainnet fork simulation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: worldchain-mainnet-fork-simulation
+          path: contracts/worldchain-mainnet-fork-simulation.json
+          if-no-files-found: error
+      - name: Simulate full World Chain Sepolia deployment on a local fork
+        env:
+          HARDHAT_FORK_WORLDCHAIN_SEPOLIA: "true"
+          WORLDCHAIN_SEPOLIA_FORK_URL: "https://worldchain-sepolia.g.alchemy.com/public"
+          REQUIRE_ADMIN_OWNER_ADDRESS: "true"
+          REQUIRE_TREASURY_ADDRESSES: "true"
+          ADMIN_OWNER_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+          DEVELOPMENT_TREASURY_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+          CREATOR_TREASURY_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+          DEPLOYMENT_REPORT_PATH: "worldchain-sepolia-fork-simulation.json"
+        run: npm run simulate:worldchain-sepolia-fork
+      - name: Upload World Chain Sepolia fork simulation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: worldchain-sepolia-fork-simulation
+          path: contracts/worldchain-sepolia-fork-simulation.json
           if-no-files-found: error
       - name: Install isolated Devnet dependencies
         run: npm ci --prefix ../devnet --no-audit --no-fund
