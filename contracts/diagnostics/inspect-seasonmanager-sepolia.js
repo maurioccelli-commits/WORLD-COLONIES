@@ -1,8 +1,11 @@
-const { JsonRpcProvider, Contract, isAddress } = require("ethers");
+const { JsonRpcProvider, Contract, ContractFactory, Interface, isAddress } = require("ethers");
+const artifact = require("../artifacts/contracts/seasonal/RankingEngine.sol/RankingEngine.json");
 
 const RPC = process.env.WORLDCHAIN_SEPOLIA_RPC_URL || "https://worldchain-sepolia.g.alchemy.com/public";
 const MANAGER = "0x7D0D5bDe2A073b4A77407563c9702092d4E56255";
 const EXPECTED_CHAIN_ID = 4801;
+const SEASON_ID = 1;
+const MAX_WINNERS = 30;
 
 const managerAbi = [
   "function owner() view returns (address)",
@@ -18,6 +21,18 @@ const tokenAbi = [
   "function totalSupply() view returns (uint256)"
 ];
 
+function errorInfo(error, iface) {
+  const data = error.data || error.info?.error?.data || error.error?.data || null;
+  let decoded = null;
+  if (typeof data === "string") {
+    try {
+      const parsed = iface.parseError(data);
+      if (parsed) decoded = { name: parsed.name, args: Array.from(parsed.args, String) };
+    } catch {}
+  }
+  return { code: error.code ?? null, shortMessage: error.shortMessage ?? null, message: error.message ?? null, data, decoded };
+}
+
 (async () => {
   const provider = new JsonRpcProvider(RPC, EXPECTED_CHAIN_ID, { staticNetwork: true });
   try {
@@ -28,10 +43,10 @@ const tokenAbi = [
     if (managerCode === "0x") throw new Error("SeasonManager has no code at expected address");
 
     const manager = new Contract(MANAGER, managerAbi, provider);
-    const [owner, seasonCount, season1] = await Promise.all([
-      manager.owner(), manager.seasonCount(), manager.seasons(1)
+    const [owner, seasonCount, season] = await Promise.all([
+      manager.owner(), manager.seasonCount(), manager.seasons(SEASON_ID)
     ]);
-    const tokenAddress = season1.token;
+    const tokenAddress = season.token;
     const report = {
       mode: "READ_ONLY",
       chainId: Number(network.chainId),
@@ -40,39 +55,63 @@ const tokenAbi = [
       managerCodeBytes: (managerCode.length - 2) / 2,
       owner,
       seasonCount: seasonCount.toString(),
-      season1: {
+      season: {
+        id: SEASON_ID,
         token: tokenAddress,
-        startTime: season1.startTime.toString(),
-        endTime: season1.endTime.toString(),
+        startTime: season.startTime.toString(),
+        endTime: season.endTime.toString(),
         validTokenAddress: isAddress(tokenAddress) && tokenAddress !== "0x0000000000000000000000000000000000000000",
-        validTimeRange: season1.endTime > season1.startTime
+        validTimeRange: season.endTime > season.startTime
       }
     };
 
-    if (report.season1.validTokenAddress) {
+    if (report.season.validTokenAddress) {
       const tokenCode = await provider.getCode(tokenAddress);
-      report.season1.tokenCodeBytes = (tokenCode.length - 2) / 2;
+      report.season.tokenCodeBytes = (tokenCode.length - 2) / 2;
       if (tokenCode !== "0x") {
         const token = new Contract(tokenAddress, tokenAbi, provider);
         const [name, symbol, decimals, totalSupply] = await Promise.all([
           token.name(), token.symbol(), token.decimals(), token.totalSupply()
         ]);
-        report.season1.tokenMetadata = { name, symbol, decimals: Number(decimals), totalSupply: totalSupply.toString() };
+        report.season.tokenMetadata = { name, symbol, decimals: Number(decimals), totalSupply: totalSupply.toString() };
       }
     }
 
-    if (report.season1.validTokenAddress && report.season1.validTimeRange) {
+    if (report.season.validTokenAddress && report.season.validTimeRange) {
       const [state, phase] = await Promise.all([
-        manager.seasonState(1), manager.phaseAt(1, season1.startTime)
+        manager.seasonState(SEASON_ID), manager.phaseAt(SEASON_ID, season.startTime)
       ]);
-      report.season1.seasonState = Number(state);
-      report.season1.phaseAtStart = Number(phase);
+      report.season.seasonState = Number(state);
+      report.season.phaseAtStart = Number(phase);
+    }
+
+    const rankingInterface = new Interface(artifact.abi);
+    try {
+      const previousError = rankingInterface.parseError("0xd40820c3");
+      report.previousFailureSelector = previousError
+        ? { selector: "0xd40820c3", name: previousError.name, args: Array.from(previousError.args, String) }
+        : { selector: "0xd40820c3", name: "NOT_FOUND_IN_RANKINGENGINE_ABI" };
+    } catch {
+      report.previousFailureSelector = { selector: "0xd40820c3", name: "NOT_FOUND_IN_RANKINGENGINE_ABI" };
+    }
+
+    const factory = new ContractFactory(artifact.abi, artifact.bytecode);
+    const deployment = await factory.getDeployTransaction(MANAGER, SEASON_ID, MAX_WINNERS);
+    report.rankingConstructorProbe = { from: owner, seasonId: SEASON_ID, maxWinners: MAX_WINNERS, mode: "eth_call + estimateGas only" };
+    try {
+      const [estimate, callResult] = await Promise.all([
+        provider.estimateGas({ from: owner, data: deployment.data, value: 0 }),
+        provider.call({ from: owner, data: deployment.data, value: 0 })
+      ]);
+      report.rankingConstructorProbe.estimateGas = estimate.toString();
+      report.rankingConstructorProbe.ethCall = "success";
+      report.rankingConstructorProbe.returnDataBytes = (callResult.length - 2) / 2;
+    } catch (error) {
+      report.rankingConstructorProbe.failure = errorInfo(error, rankingInterface);
     }
 
     console.log(JSON.stringify(report, null, 2));
-    if (!report.season1.validTokenAddress || !report.season1.validTimeRange || !report.season1.tokenCodeBytes) {
-      process.exitCode = 2;
-    }
+    if (!report.season.validTokenAddress || !report.season.validTimeRange || !report.season.tokenCodeBytes) process.exitCode = 2;
   } finally {
     await provider.destroy();
   }
