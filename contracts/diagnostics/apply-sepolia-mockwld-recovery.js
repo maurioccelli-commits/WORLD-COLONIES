@@ -90,8 +90,8 @@ const recovery = `  const reuseExistingMockWld = process.env.REUSE_EXISTING_MOCK
       throw new Error("Existing MockWLD does not match the expected name, symbol, decimals, supply and deployer balance. No new token will be created.");
     }
     const scanFromBlock = Number(process.env.MOCKWLD_SCAN_FROM_BLOCK || "38881000");
-    const scanToBlock = Number(process.env.MOCKWLD_SCAN_TO_BLOCK || "38881670");
     const latestBlock = await ethers.provider.getBlockNumber();
+    const scanToBlock = Number(process.env.MOCKWLD_SCAN_TO_BLOCK || String(latestBlock));
     if (!Number.isSafeInteger(scanFromBlock) || !Number.isSafeInteger(scanToBlock) ||
         scanFromBlock < 0 || scanToBlock < scanFromBlock || scanToBlock > latestBlock) {
       throw new Error("Invalid existing MockWLD mint-history scan block range.");
@@ -124,7 +124,7 @@ const recovery = `  const reuseExistingMockWld = process.env.REUSE_EXISTING_MOCK
     }
     if (mintedTotal !== expectedSupply || mintedToDeployer !== expectedSupply ||
         mintEventCount !== 1 || deployerMintEventCount !== 1) {
-      throw new Error("Existing MockWLD mint history does not match exactly one one-million-token mint to the deployer in the configured scan range. No new token will be created.");
+      throw new Error("Existing MockWLD mint history does not match exactly one one-million-token mint to the deployer in the full configured history range through the latest block. No new token will be created.");
     }
     wld = wldAddress;
     mockWldAddress = wldAddress;
