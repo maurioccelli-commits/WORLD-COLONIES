@@ -2,11 +2,13 @@
 
 Juego Web3 competitivo por temporadas para World Chain. El mundo contiene 18.000 parcelas soulbound; los jugadores producen el token de la temporada, compiten mediante ataques deterministas y participan en un ranking con 30 posiciones premiadas.
 
-## Vista web
+## Mini App de World App
 
-**Vista previa visual:** https://world-colonies-visual-preview.onrender.com/
+**Producto objetivo:** Mini App exclusiva de World App, sobre World Chain Mainnet (chainId 480). No habrá cliente web independiente ni soporte para MetaMask, WalletConnect u otras billeteras externas.
 
-La web incluye Mi colonia, el mundo con globo interactivo de 18.000 territorios, combate, ranking y reglas. La tabla muestra el top 30 LIVE durante la temporada, con consulta on-chain cada 15 segundos y objetivo de retraso inferior a un minuto.
+La URL de vista previa visual que aparece en etapas de desarrollo no constituye una versión pública del juego ni habilita operaciones reales. Fuera de World App, la aplicación debe mostrar que el juego solo está disponible dentro de World App, sin fallback de billetera.
+
+World ID es opcional y solo verifica humanidad. Los usuarios verificados y no verificados tienen exactamente las mismas reglas, funciones, saldos, producción, combate, ranking, elegibilidad y premios.
 
 El feed del mundo publica únicamente eventos de combate confirmados. Identifica a los participantes por sus direcciones completas de billetera, nunca por nombre de usuario. Los robos muestran la cantidad exacta de CLY; los ataques sin botín muestran “y falló”.
 
