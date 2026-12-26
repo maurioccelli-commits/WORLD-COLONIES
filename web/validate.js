@@ -69,6 +69,13 @@ if (connectWalletStart < 0 || worldAppReadyAwait < 0 || providerBinding < worldA
     walletSource.includes('if(window.WC_WORLD_PROVIDER&&typeof window.WC_WORLD_PROVIDER.on')) {
   throw new Error("World App account/network listeners must bind after the asynchronous MiniKit provider is ready.");
 }
+const preflight = walletSource.indexOf('connectStage="network_preflight";', connectWalletStart);
+const authRequest = walletSource.indexOf('provider.send("eth_requestAccounts",[])', connectWalletStart);
+const postAuthNetworkCheck = walletSource.indexOf('connectStage="network_verification";', connectWalletStart);
+if (preflight < 0 || authRequest < 0 || postAuthNetworkCheck < 0 ||
+    !(providerBinding < preflight && preflight < authRequest && authRequest < postAuthNetworkCheck)) {
+  throw new Error("World Chain 480 must be checked before requesting wallet access and checked again after authorization.");
+}
 if (!worldTransactionsSource.includes("transactions:normalized") ||
     !worldTransactionsSource.includes("options.onSubmitted") ||
     !purchaseJournalSource.includes("wc.land-purchase-journal.v1") ||
