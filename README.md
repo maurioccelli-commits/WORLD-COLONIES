@@ -22,7 +22,7 @@ El feed del mundo publica únicamente eventos de combate confirmados. Identifica
 - Mejoras de parcela: 10, 20, 40 y 80 CLY de costo base por nivel; las parcelas mineras y defensivas pagan un recargo único del 25% sobre cada mejora. No se acumula.
 - Botín determinista: R = P × 0.50 × ((F_A − F_D) / F_A), solo cuando F_A > F_D. P es la producción acumulada disponible al atacar.
 - Los eventos X2 afectan exclusivamente la producción generada dentro de su intervalo. El calendario de eventos se configura antes del inicio y queda congelado al comenzar la temporada.
-- Cada venta de parcela se distribuye: 70% pozo de premios, 20% desarrollo y operación, 10% creador. El ranking tiene 30 posiciones; empates y puestos vacantes se distribuyen según la especificación on-chain aprobada.
+- Las parcelas y los avatares admiten compras agrupadas en una sola transacción. La compra de parcelas acepta hasta 100 IDs por lote (por ejemplo, 50 parcelas en una operación), cobra un único total, ejecuta un único reparto 70/20/10, registra el depósito al pozo y acuña/indexa todas las parcelas antes de actualizar el ranking una sola vez. La operación completa es atómica. El ranking tiene 30 posiciones; empates y puestos vacantes se distribuyen según la especificación on-chain aprobada.
 
 ## Devnet online de pruebas
 
