@@ -32,11 +32,11 @@ test("parcel UI no longer uses the wallet's total token balance as defense",()=>
 test("100 selected parcels are split into four independent batches of 25",()=>{
  const ids=Array.from({length:100},(_,i)=>i+1);
  const chunks=splitBatch(ids);
- assert.deepEqual(chunks.map(chunk=>chunk.length),[25,25,25,25]);
- assert.deepEqual(chunks.flat(),ids);
+ assert.deepEqual(Array.from(chunks,chunk=>chunk.length),[25,25,25,25]);
+ assert.deepEqual(Array.from(chunks).flatMap(chunk=>Array.from(chunk)),ids);
  assert.ok(chunks.every(chunk=>chunk.length<=25));
- assert.deepEqual(splitBatch(Array.from({length:26},(_,i)=>i+1)).map(chunk=>chunk.length),[25,1]);
- assert.deepEqual(splitBatch([7,9,11],2),[[7,9],[11]]);
+ assert.deepEqual(Array.from(splitBatch(Array.from({length:26},(_,i)=>i+1)),chunk=>chunk.length),[25,1]);
+ assert.deepEqual(Array.from(splitBatch([7,9,11],2),chunk=>Array.from(chunk)),[[7,9],[11]]);
  assert.ok(source.includes("LAND_BATCH_MAX_PER_OPERATION=25"));
  assert.ok(source.includes("for(let index=0;index<chunks.length;index++)"));
  assert.ok(source.includes("submitAtomicBatch(["));
