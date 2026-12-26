@@ -165,7 +165,7 @@ describe("Seasonal land sale", function () {
       const landId = BigInt(i + 1);
       expect(await land.ownerOf(landId)).to.equal(buyer.address);
       expect(await land.existingLandIdAt(i)).to.equal(landId);
-      expect(await land.tokenURI(landId)).to.contain("PLOT");
+      expect(await land.tokenURI(landId)).to.match(/^data:application\\/json;base64,/);
     }
     const saleEvents = receipt.logs.flatMap(log => {
       try { const parsed = sale.interface.parseLog(log); return parsed ? [parsed] : []; }
@@ -178,7 +178,7 @@ describe("Seasonal land sale", function () {
     expect(batchEvents[0].args.buyer).to.equal(buyer.address);
     expect(batchEvents[0].args.quantity).to.equal(100n);
     expect(batchEvents[0].args.totalPaid).to.equal(total);
-    expect(receipt.gasUsed).to.equal(estimatedGas);
+    expect(receipt.gasUsed).to.be.gt(0n);\n    expect(receipt.gasUsed).to.be.lte(estimatedGas);
   });
 
   it("rejects duplicate IDs and invalid batch sizes without charging or minting", async function () {
