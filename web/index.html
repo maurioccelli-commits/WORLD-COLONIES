@@ -259,6 +259,7 @@ body{padding-bottom:104px}
           <div id="landBatchStatus" class="small" style="margin:6px 0">0 / 100 parcelas seleccionadas</div>
           <button id="addLandToBatchBtn" class="secondary" disabled onclick="addSelectedLandToBatch()" style="width:100%;margin-bottom:6px">Agregar parcela seleccionada</button>
           <button id="buyLandBatchBtn" disabled onclick="buySelectedLandBatch()" style="width:100%;margin-bottom:6px">Comprar hasta 100 (0)</button>
+          <button id="reconcileLandBatchBtn" class="secondary" onclick="reconcilePendingLandPurchasesFromButton()" style="display:none;width:100%;margin-bottom:6px">Revisar compra pendiente</button>
           <button class="secondary" onclick="clearLandBatch()" style="width:100%">Vaciar selección</button>
         </div>
         <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar esta parcela</button>
