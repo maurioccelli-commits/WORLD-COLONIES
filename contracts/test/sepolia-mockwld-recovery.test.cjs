@@ -51,6 +51,8 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
     assert.match(updated, /fromBlock \+= 10/);
     assert.match(updated, /fromBlock <= scanToBlock/);
     assert.match(updated, /MOCKWLD_SCAN_TO_BLOCK/);
+    assert.match(updated, /String\(latestBlock\)/);
+    assert.match(updated, /full configured history range through the latest block/);
     assert.match(updated, /mintEventCount !== 1/);
     assert.doesNotMatch(updated, /existingMock\.queryFilter/);
     assert.match(updated, /existingMock\.totalSupply\(\)/);
