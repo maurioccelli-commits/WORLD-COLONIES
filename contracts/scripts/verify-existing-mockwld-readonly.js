@@ -7,7 +7,7 @@ const TOKEN = "0x40EAbFb5f1a04A810AaBe995C3F70a153AD6aAA7";
 const DEPLOYER = "0xB893c1812872C9fAae545c58212b26b5929B96f8";
 const EXPECTED = 1_000_000n * 10n ** 18n;
 const SCAN_FROM_BLOCK = Number(process.env.MOCKWLD_SCAN_FROM_BLOCK || "38881000");
-const SCAN_TO_BLOCK = Number(process.env.MOCKWLD_SCAN_TO_BLOCK || "38881670");
+const CONFIGURED_SCAN_TO_BLOCK = process.env.MOCKWLD_SCAN_TO_BLOCK;
 const TRANSFER_TOPIC = id("Transfer(address,address,uint256)");
 const ZERO_TOPIC = zeroPadValue(ZeroAddress, 32).toLowerCase();
 
@@ -33,8 +33,9 @@ async function main() {
       token.balanceOf(DEPLOYER), provider.getBlockNumber()
     ]);
 
-    if (!Number.isSafeInteger(SCAN_FROM_BLOCK) || !Number.isSafeInteger(SCAN_TO_BLOCK) ||
-        SCAN_FROM_BLOCK < 0 || SCAN_TO_BLOCK < SCAN_FROM_BLOCK || SCAN_TO_BLOCK > latestBlock) {
+    const scanToBlock = CONFIGURED_SCAN_TO_BLOCK === undefined ? latestBlock : Number(CONFIGURED_SCAN_TO_BLOCK);
+    if (!Number.isSafeInteger(SCAN_FROM_BLOCK) || !Number.isSafeInteger(scanToBlock) ||
+        SCAN_FROM_BLOCK < 0 || scanToBlock < SCAN_FROM_BLOCK || scanToBlock > latestBlock) {
       throw new Error("Invalid mint-event scan block range.");
     }
 
@@ -46,8 +47,8 @@ async function main() {
 
     // The public Alchemy endpoint has a narrow eth_getLogs range allowance.
     // Query in ten-block windows, without a signer or any transaction method.
-    for (let from = SCAN_FROM_BLOCK; from <= SCAN_TO_BLOCK; from += 10) {
-      const to = Math.min(from + 9, SCAN_TO_BLOCK);
+    for (let from = SCAN_FROM_BLOCK; from <= scanToBlock; from += 10) {
+      const to = Math.min(from + 9, scanToBlock);
       const logs = await provider.getLogs({
         address: TOKEN,
         fromBlock: from,
@@ -91,7 +92,7 @@ async function main() {
       token: TOKEN,
       deployer: DEPLOYER,
       latestBlock,
-      mintHistoryScan: { fromBlock: SCAN_FROM_BLOCK, toBlock: SCAN_TO_BLOCK, latestBlockAtVerification: latestBlock, note: "bounded to the original interrupted-deployment window; current totalSupply is checked separately at latest block" },
+      mintHistoryScan: { fromBlock: SCAN_FROM_BLOCK, toBlock: scanToBlock, latestBlockAtVerification: latestBlock, note: "bounded to the original interrupted-deployment window; current totalSupply is checked separately at latest block" },
       tokenMetadata: { name, symbol, decimals: Number(decimals) },
       totalSupply: formatUnits(totalSupply, 18),
       deployerBalance: formatUnits(deployerBalance, 18),
