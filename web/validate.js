@@ -95,8 +95,8 @@ if (!productionSource.includes('submitContractCall(currentProduction,"claimProdu
     !rewardsSource.includes('submitContractCall(vault,"finalizeSeason"')) {
   throw new Error("Production, combat, and season-finalization writes must use the confirmed MiniKit adapter.");
 }
-if (/new ethers\\.Contract\\([^\\n]*,\\s*signer\\)/.test(seasonsSource) ||
-    /new ethers\\.Contract\\([^\\n]*,\\s*signer\\)/.test(tokensSource)) {
+if (/new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(seasonsSource) ||
+    /new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(tokensSource)) {
   throw new Error("Season and token contract instances must remain read-only.");
 }
 if (!walletSource.includes("window.WC_WORLD_PROVIDER") ||
