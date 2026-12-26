@@ -44,6 +44,18 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
     assert.match(updated, /DEPLOY_STAGE_BROADCAST/);
     assert.match(updated, /DEPLOY_STAGE_CONFIRMED/);
     assert.match(updated, /DEPLOY_STAGE_FAILURE/);
+    assert.match(updated, /function hasInvalidSeasonSelector/);
+    assert.match(updated, /0xd40820c3/);
+    assert.match(updated, /name === "RankingEngine"/);
+    assert.match(updated, /Factory\.getDeployTransaction\(\.\.\.args\)/);
+    assert.match(updated, /ethers\.provider\.estimateGas/);
+    assert.match(updated, /attempt < 6/);
+    assert.match(updated, /RANKING_ENGINE_STALE_STATE_RETRY/);
+    assert.match(updated, /seasonCount/);
+    assert.match(updated, /BigInt\(endTime\) > BigInt\(startTime\)/);
+    assert.match(updated, /const gasLimit = estimatedGas \* 125n \/ 100n/);
+    assert.match(updated, /Factory\.deploy\(\.\.\.args, \{ gasLimit \}\)/);
+    assert.match(updated, /stopped before broadcast/);
     assert.match(updated, /rpcCode/);
     assert.match(updated, /contract: name/);
     assert.match(updated, /EXPECTED_REUSED_MOCK_WLD_ADDRESS/);
