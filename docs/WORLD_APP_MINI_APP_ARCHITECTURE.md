@@ -53,7 +53,7 @@ A client-side "verified" flag is never proof. Backend verification must succeed 
 ## 5. No external-wallet fallback
 
 The first migration slice now uses a pinned MiniKit SDK import and World App provider only:
-- `web/modules/world-app.js` loads `@worldcoin/minikit-js@2.0.3`, initializes MiniKit, checks `MiniKit.isInWorldApp()`, and obtains `getWorldAppProvider()` only after the World App check passes.
+- `web/modules/world-app.js` loads `@worldcoin/minikit-js@2.0.3`, checks `MiniKit.isInWorldApp()` first, initializes MiniKit only inside World App, and obtains `getWorldAppProvider()` only after the environment check passes.
 - Outside World App, the adapter displays an unavailable screen and does not expose a browser-wallet fallback.
 - `web/modules/wallet.js` requests the account through the World App provider and refuses any chain other than World Chain Mainnet (480). It no longer calls `window.ethereum`, `wallet_switchEthereumChain`, or `wallet_addEthereumChain`.
 - `web/config.js` now targets chainId 480 and the World Chain Mainnet RPC.
