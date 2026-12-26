@@ -27,8 +27,10 @@ async function main() {
   const network = await ethers.provider.getNetwork();
   const chainId = Number(network.chainId);
 
-  const localWorldChainFork = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true" && network.name === "hardhat" && chainId === 480;
-  if (chainId === 480 && !localWorldChainFork) {
+  const localWorldChainMainnetFork = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true" && network.name === "hardhat" && chainId === 480;
+  const localWorldChainSepoliaFork = process.env.HARDHAT_FORK_WORLDCHAIN_SEPOLIA === "true" && network.name === "hardhat" && chainId === 4801;
+  const localWorldChainFork = localWorldChainMainnetFork || localWorldChainSepoliaFork;
+  if (chainId === 480 && !localWorldChainMainnetFork) {
     throw new Error(
       "MAINNET BLOCKED: WORLD COLONIES is not audited; the approved 30-place prize schedule and tie allocation require CI verification and independent audit. " +
       "Do not deploy or accept real WLD."
@@ -110,7 +112,11 @@ async function main() {
   const latest = await ethers.provider.getBlock("latest");
   const seasonStart = BigInt(latest.timestamp) + seasonDelay;
 
-  console.log("Deploying WORLD COLONIES seasonal core to", localWorldChainFork ? "LOCAL World Chain Mainnet fork (no public transactions)" : (chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia"), {
+  console.log("Deploying WORLD COLONIES seasonal core to", localWorldChainMainnetFork
+    ? "LOCAL World Chain Mainnet fork (no public transactions)"
+    : localWorldChainSepoliaFork
+      ? "LOCAL World Chain Sepolia fork (no public transactions)"
+      : (chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia"), {
     chainId,
     deployer: deployer.address,
     adminOwner: adminOwnerAddress,
@@ -286,7 +292,7 @@ async function main() {
     prizeVault: await vault.getAddress(),
     combatEngine: await combat.getAddress(),
     landProgression: await progression.getAddress(),
-    combatStatus: `${localWorldChainFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : chainId === 11155111 ? "DEPLOYED TO ETHEREUM SEPOLIA" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
+    combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : localWorldChainSepoliaFork ? "SIMULATED ON LOCAL WORLD CHAIN SEPOLIA FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : chainId === 11155111 ? "DEPLOYED TO ETHEREUM SEPOLIA" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     avatarSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     provisionalParameters: {
@@ -309,8 +315,11 @@ async function main() {
   let gasOracle = null;
 
   if (localWorldChainFork) {
-    const forkRpcUrl = process.env.WORLDCHAIN_MAINNET_FORK_URL || process.env.WORLDCHAIN_RPC_URL || "https://worldchain-mainnet.g.alchemy.com/public";
-    liveWorldChainProvider = new ethers.JsonRpcProvider(forkRpcUrl, 480);
+    const forkChainId = localWorldChainMainnetFork ? 480 : 4801;
+    const forkRpcUrl = localWorldChainMainnetFork
+      ? (process.env.WORLDCHAIN_MAINNET_FORK_URL || process.env.WORLDCHAIN_RPC_URL || "https://worldchain-mainnet.g.alchemy.com/public")
+      : (process.env.WORLDCHAIN_SEPOLIA_FORK_URL || process.env.WORLDCHAIN_SEPOLIA_RPC_URL || "https://worldchain-sepolia.g.alchemy.com/public");
+    liveWorldChainProvider = new ethers.JsonRpcProvider(forkRpcUrl, forkChainId);
     const feeHistory = await liveWorldChainProvider.send("eth_feeHistory", ["0xA", "latest", [50]]);
     nextBaseFeeWei = BigInt(feeHistory.baseFeePerGas[feeHistory.baseFeePerGas.length - 1]);
     lastMedianTip = BigInt(feeHistory.reward[feeHistory.reward.length - 1][0]);
@@ -451,7 +460,7 @@ async function main() {
     feeBreakdown: serializedFeeBreakdown,
     transactionFees,
     note: localWorldChainFork
-      ? "Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain Mainnet. L1 data fees and operator fees were queried from the World Chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live World Chain eth_feeHistory. No signed transaction was broadcast to the public chain."
+      ? `Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain ${localWorldChainMainnetFork ? "Mainnet" : "Sepolia"}. L1 data fees and operator fees were queried from the chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live eth_feeHistory from the matching public network. No signed transaction was broadcast to the public chain.`
       : "Ethereum Sepolia local-fork simulation report; this report does not estimate World Chain fees."
   };
   if (liveWorldChainProvider) await liveWorldChainProvider.destroy();
