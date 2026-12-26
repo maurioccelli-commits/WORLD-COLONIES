@@ -1,0 +1,63 @@
+name: Diagnose SeasonManager on World Chain Sepolia (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-colonies-seasonmanager-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    name: Read-only SeasonManager diagnostics
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: source/contracts
+    env:
+      WORLDCHAIN_SEPOLIA_RPC_URL: https://worldchain-sepolia.g.alchemy.com/public
+      CHECK_WALLET: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
+    steps:
+      - name: Checkout current diagnostic branch
+        uses: actions/checkout@v4
+        with:
+          path: source
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/contracts/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --include=optional --no-audit --no-fund
+
+      - name: Compile contracts
+        run: npm run compile
+
+      - name: Diagnose constructor on local Hardhat EVM (no fork, no broadcast)
+        env:
+          DIAGNOSTIC_REPORT_PATH: ${{ runner.temp }}/seasonmanager-local-diagnostic.json
+        run: npx hardhat run scripts/diagnose-seasonmanager-sepolia.js
+
+      - name: Diagnose constructor against public World Chain Sepolia RPC (read-only)
+        env:
+          WORLDCHAIN_SEPOLIA_RPC_URL: ${{ env.WORLDCHAIN_SEPOLIA_RPC_URL }}
+          DIAGNOSTIC_REPORT_PATH: ${{ runner.temp }}/seasonmanager-public-diagnostic.json
+        run: npx hardhat run scripts/diagnose-seasonmanager-sepolia.js --network worldchainSepolia
+
+      - name: Upload read-only diagnostic reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seasonmanager-sepolia-readonly-diagnostics
+          path: |
+            ${{ runner.temp }}/seasonmanager-local-diagnostic.json
+            ${{ runner.temp }}/seasonmanager-public-diagnostic.json
+          if-no-files-found: ignore
+          retention-days: 30
