@@ -56,6 +56,7 @@ const diagnosticDeployFunction = `function hasInvalidSeasonSelector(error) {
 async function deployContract(name, args = []) {
   console.log("[DEPLOY_STAGE_BEGIN] " + name);
   const Factory = await ethers.getContractFactory(name);
+  const [deploymentSigner] = await ethers.getSigners();
   try {
     let contract;
     if (name === "RankingEngine") {
@@ -89,7 +90,7 @@ async function deployContract(name, args = []) {
             try {
               estimatedGas = await ethers.provider.estimateGas({
                 ...deployRequest,
-                from: deployer.address
+                from: deploymentSigner.address
               });
               console.log("[RANKING_ENGINE_ESTIMATE_CONFIRMED] " + JSON.stringify({
                 attempt: attempt + 1,
