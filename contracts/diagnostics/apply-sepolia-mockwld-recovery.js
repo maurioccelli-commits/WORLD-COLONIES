@@ -44,17 +44,19 @@ const recovery = `  const reuseExistingMockWld = process.env.REUSE_EXISTING_MOCK
       throw new Error("Existing MockWLD does not match the expected name, symbol, decimals, supply and deployer balance. No new token will be created.");
     }
     const scanFromBlock = Number(process.env.MOCKWLD_SCAN_FROM_BLOCK || "38881000");
+    const scanToBlock = Number(process.env.MOCKWLD_SCAN_TO_BLOCK || "38881670");
     const latestBlock = await ethers.provider.getBlockNumber();
-    if (!Number.isSafeInteger(scanFromBlock) || scanFromBlock < 0 || scanFromBlock > latestBlock) {
-      throw new Error("Invalid existing MockWLD mint-history scan start block.");
+    if (!Number.isSafeInteger(scanFromBlock) || !Number.isSafeInteger(scanToBlock) ||
+        scanFromBlock < 0 || scanToBlock < scanFromBlock || scanToBlock > latestBlock) {
+      throw new Error("Invalid existing MockWLD mint-history scan block range.");
     }
     const mintFilter = existingMock.filters.Transfer(ethers.ZeroAddress, null);
     let mintedTotal = 0n;
     let mintedToDeployer = 0n;
     let mintEventCount = 0;
     let deployerMintEventCount = 0;
-    for (let fromBlock = scanFromBlock; fromBlock <= latestBlock; fromBlock += 10) {
-      const toBlock = Math.min(fromBlock + 9, latestBlock);
+    for (let fromBlock = scanFromBlock; fromBlock <= scanToBlock; fromBlock += 10) {
+      const toBlock = Math.min(fromBlock + 9, scanToBlock);
       const logs = await ethers.provider.getLogs({
         address: wldAddress,
         fromBlock,
