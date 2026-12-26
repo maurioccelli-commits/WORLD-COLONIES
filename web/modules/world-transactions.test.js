@@ -1,0 +1,20 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const vm=require("node:vm");
+const source=fs.readFileSync(require("node:path").join(__dirname,"world-transactions.js"),"utf8");
+const hash="0x"+"a".repeat(64),txHash="0x"+"b".repeat(64),to="0x"+"1".repeat(40),data="0x12345678";
+async function run(){
+ let payload=null,calls=0;
+ const window={WC_MINIKIT:{isInWorldApp:()=>true,sendTransaction:async value=>{payload=value;return {executedWith:"minikit",data:{userOpHash:hash,from:to}}}}};
+ const context={window,fetch:async url=>{calls++;assert.equal(url,"https://developer.world.org/api/v2/minikit/userop/"+hash);return {ok:true,json:async()=>({status:"success",userOpHash:hash,transaction_hash:txHash})}},Date,setTimeout};
+ vm.runInNewContext(source,context);
+ const result=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([{to,data}],{fetchImpl:context.fetch,intervalMs:250,timeoutMs:250});
+ assert.deepEqual(JSON.parse(JSON.stringify(payload)),{chainId:480,transactions:[{to,data}]});
+ assert.equal(result.userOpHash,hash);assert.equal(result.transactionHash,txHash);assert.equal(calls,1);
+ assert.throws(()=>window.WC_WORLD_TRANSACTIONS.validateTransactions([{to:"bad",data}]),/Dirección inválida/);
+ const outside={WC_MINIKIT:{isInWorldApp:()=>false,sendTransaction:async()=>{throw Error("must not run")}}};
+ vm.runInNewContext(source,{window:outside,fetch:context.fetch,Date,setTimeout});
+ await assert.rejects(outside.WC_WORLD_TRANSACTIONS.submitAtomicBatch([{to,data}],{fetchImpl:context.fetch}),e=>e.code==="WORLD_APP_REQUIRED");
+ console.log("World App transaction adapter tests passed.");
+}
+run().catch(error=>{console.error(error);process.exitCode=1});
