@@ -45,6 +45,22 @@ async function requestDevnetFaucet(){
  finally{const button=$("faucetBtn");if(button)button.disabled=false;}
 }
 
+const worldAppProvidersWithEvents=new WeakSet();
+function bindWorldAppProviderEvents(worldProvider){
+ if(!worldProvider||typeof worldProvider.on!=="function"||worldAppProvidersWithEvents.has(worldProvider))return;
+ worldAppProvidersWithEvents.add(worldProvider);
+ worldProvider.on("accountsChanged",accounts=>{
+  if(!Array.isArray(accounts)||accounts.length===0){clearWorldAppWalletSession();return;}
+  reconnectAfterWalletEvent("cambio de cuenta");
+ });
+ worldProvider.on("chainChanged",chainId=>{
+  let nextChainId;
+  try{nextChainId=Number(BigInt(chainId));}catch(_){nextChainId=NaN;}
+  if(nextChainId!==480)clearWorldAppWalletSession();
+  else reconnectAfterWalletEvent("cambio de red");
+ });
+}
+
 async function connectWallet(){
  if(walletConnectionInProgress)return;
  walletConnectionInProgress=true;
@@ -57,6 +73,7 @@ async function connectWallet(){
   if(Number(cfg.chainId)!==target)throw Error("La configuración de producción debe usar World Chain Mainnet (chainId 480).");
   connectStage="provider_initialization";
   provider=new ethers.BrowserProvider(window.WC_WORLD_PROVIDER,"any");
+  bindWorldAppProviderEvents(window.WC_WORLD_PROVIDER);
   connectStage="world_app_wallet_auth";
   await provider.send("eth_requestAccounts",[]);
   connectStage="network_verification";
@@ -125,14 +142,4 @@ function clearWorldAppWalletSession(){
  hideAdminPanel();clearInterval(refreshTimer);clearInterval(liveRefreshTimer);
  setText("walletState","Billetera desconectada");setText("refreshStatus","Esperando billetera");
  if($("connectBtn"))$("connectBtn").textContent="Conectar World App";
-}
-if(window.WC_WORLD_PROVIDER&&typeof window.WC_WORLD_PROVIDER.on==="function"){
- window.WC_WORLD_PROVIDER.on("accountsChanged",accounts=>{
-  if(!Array.isArray(accounts)||accounts.length===0){clearWorldAppWalletSession();return;}
-  reconnectAfterWalletEvent("cambio de cuenta");
- });
- window.WC_WORLD_PROVIDER.on("chainChanged",chainId=>{
-  if(Number(BigInt(chainId))!==480)clearWorldAppWalletSession();
-  else reconnectAfterWalletEvent("cambio de red");
- });
 }
