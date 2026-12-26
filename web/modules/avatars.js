@@ -103,12 +103,12 @@ async function buyAvatars(){
   ],{provider});
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió después de la confirmación."),{code:"STALE_SESSION"});
   const receipt=batch.receipt;
-  confirmed=true;
   let purchased=null;
   for(const entry of receipt.logs||[]){
    try{const parsed=currentSale.interface.parseLog(entry);if(entry.address.toLowerCase()===currentSale.target.toLowerCase()&&parsed&&parsed.name==="AvatarsPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase()&&BigInt(parsed.args.quantity)===quantity){purchased=parsed.args;break}}catch{}
   }
-  if(!purchased)throw Error("La compra se confirmó, pero no se encontró el evento AvatarsPurchased.");
+  if(!purchased)throw Object.assign(new Error("La transacción se confirmó, pero no se encontró el evento AvatarsPurchased esperado. Se requiere reconciliación on-chain."),{code:"PURCHASE_EVENT_MISSING",transactionHash:batch.transactionHash});
+  confirmed=true;
   log("Compra atómica confirmada: "+purchased.quantity.toString()+" avatar(es), IDs "+purchased.firstTokenId.toString()+"–"+(BigInt(purchased.firstTokenId)+BigInt(purchased.quantity)-1n).toString()+". · "+batch.transactionHash);
   notice("avatarSaleNotice","Compra confirmada: "+purchased.quantity.toString()+" avatar(es) vinculados permanentemente a tu billetera.","good");
  }catch(e){
