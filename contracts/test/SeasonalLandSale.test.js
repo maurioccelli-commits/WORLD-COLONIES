@@ -178,7 +178,8 @@ describe("Seasonal land sale", function () {
     expect(batchEvents[0].args.buyer).to.equal(buyer.address);
     expect(batchEvents[0].args.quantity).to.equal(100n);
     expect(batchEvents[0].args.totalPaid).to.equal(total);
-    expect(receipt.gasUsed).to.be.gt(0n);\n    expect(receipt.gasUsed).to.be.lte(estimatedGas);
+    expect(receipt.gasUsed).to.be.gt(0n);
+    expect(receipt.gasUsed).to.be.lte(estimatedGas);
   });
 
   it("rejects duplicate IDs and invalid batch sizes without charging or minting", async function () {
