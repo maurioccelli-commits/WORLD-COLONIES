@@ -68,15 +68,15 @@ if (/new ethers\.Contract\([^\n]*,\s*signer\)/.test(walletSource) ||
 }
 
 const allWalletContractSources = [walletSource, parcelSource, avatarSource, adminSource, rewardsSource, seasonsSource, tokensSource, productionSource, combatSource];
-if (allWalletContractSources.some(source => /new ethers\\.Contract\\([^\\n]*,\\s*signer\\)/.test(source))) {
+if (allWalletContractSources.some(source => /new ethers\.Contract\([^\n]*,\s*signer\)/.test(source))) {
   throw new Error("No contract instance may be connected to an ethers signer; contract reads must be provider-only.");
 }
-const directWritePattern = /\\.(?:register|approve|upgradeLand|finalizeSeason|claimPrize|claimPrizeFor|grantLand|grantAvatars|processSeasonFinalization|setSeasonProgression|setModuleState|setEmergencyPause|startSale|resumeSale|openLandSales|openAvatarSales)\\s*\\(/;
+const directWritePattern = /\.(?:register|approve|upgradeLand|finalizeSeason|claimPrize|claimPrizeFor|grantLand|grantAvatars|processSeasonFinalization|setSeasonProgression|setModuleState|setEmergencyPause|startSale|resumeSale|openLandSales|openAvatarSales)\s*\(/;
 if ([walletSource, parcelSource, avatarSource, adminSource, rewardsSource].some(source => directWritePattern.test(source))) {
   throw new Error("A legacy direct contract write remains; all player/admin writes must use the MiniKit adapter.");
 }
 for (const source of [walletSource, parcelSource, avatarSource, adminSource, rewardsSource, productionSource, combatSource]) {
-  if (/WC_WORLD_TRANSACTIONS\\.submit(?:ContractCall|AtomicBatch)/.test(source) === false && source !== adminSource) {
+  if (/WC_WORLD_TRANSACTIONS\.submit(?:ContractCall|AtomicBatch)/.test(source) === false && source !== adminSource) {
     throw new Error("A contract-writing module is missing the MiniKit transaction adapter.");
   }
 }
