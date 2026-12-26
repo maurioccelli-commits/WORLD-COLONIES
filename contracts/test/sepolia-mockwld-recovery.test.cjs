@@ -48,6 +48,9 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
     assert.match(updated, /contract: name/);
     assert.match(updated, /EXPECTED_REUSED_MOCK_WLD_ADDRESS/);
     assert.match(updated, /provider\.getLogs/);
+    assert.match(updated, /getLogsWithRetry/);
+    assert.match(updated, /maxAttempts = 6/);
+    assert.match(updated, /setTimeout\(resolve, 500\)/);
     assert.match(updated, /fromBlock \+= 10/);
     assert.match(updated, /fromBlock <= scanToBlock/);
     assert.match(updated, /MOCKWLD_SCAN_TO_BLOCK/);
