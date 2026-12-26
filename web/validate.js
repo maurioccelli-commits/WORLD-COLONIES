@@ -10,6 +10,7 @@ const expectedOrder = [
   "config.js",
   "modules/world-app.js",
   "modules/world-transactions.js",
+  "modules/land-purchase-journal.js",
   "modules/refresh-coordinator.js",
   "modules/core.js",
   "modules/seasons.js",
@@ -40,6 +41,7 @@ const worldAppAdapterPath = path.join(__dirname, "modules", "world-app.js");
 const worldAppAdapter = fs.readFileSync(worldAppAdapterPath, "utf8");
 const walletSource = fs.readFileSync(path.join(__dirname, "modules", "wallet.js"), "utf8");
 const worldTransactionsSource = fs.readFileSync(path.join(__dirname, "modules", "world-transactions.js"), "utf8");
+const purchaseJournalSource = fs.readFileSync(path.join(__dirname, "modules", "land-purchase-journal.js"), "utf8");
 const parcelSource = fs.readFileSync(path.join(__dirname, "modules", "parcels.js"), "utf8");
 const avatarSource = fs.readFileSync(path.join(__dirname, "modules", "avatars.js"), "utf8");
 const configSource = fs.readFileSync(path.join(__dirname, "config.js"), "utf8");
@@ -59,6 +61,8 @@ if (!walletSource.includes("window.WC_WORLD_PROVIDER") ||
   throw new Error("The wallet flow must use the World App provider on World Chain Mainnet (480).");
 }
 if (!worldTransactionsSource.includes("transactions:normalized") ||
+    !worldTransactionsSource.includes("options.onSubmitted") ||
+    !purchaseJournalSource.includes("wc.land-purchase-journal.v1") ||
     !worldTransactionsSource.includes("chainId:480") ||
     !worldTransactionsSource.includes("/api/v2/minikit/userop/") ||
     !worldTransactionsSource.includes("USER_OP_PENDING") ||
@@ -142,6 +146,7 @@ require(path.join(__dirname, "modules", "world-transactions.test.js"));
 require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
 require(path.join(__dirname, "modules", "combat.test.js"));
 require(path.join(__dirname, "modules", "parcels.test.js"));
+require(path.join(__dirname, "modules", "land-purchase-journal.test.js"));
 require(path.join(__dirname, "modules", "admin-health.test.js"));
 require(path.join(__dirname, "modules", "season-creator.test.js"));
 console.log("Validated " + localScripts.length + " ordered frontend scripts and their shared global scope.");
