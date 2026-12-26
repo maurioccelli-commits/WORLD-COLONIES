@@ -82,8 +82,8 @@ The old Render static preview and inherited HTML client are development artifact
 
 1. **Partially implemented:** MiniKit-only World App bootstrap and World App provider authentication. Still requires an in-World-App device test.
 2. **Partially implemented:** SDK pinned to `@worldcoin/minikit-js@2.0.3`. Explicit batch payload shape must be reconciled against package types because the current npm README and migration guide differ.
-3. Add a transaction adapter for atomic batch submission and reliable `userOpHash` receipt reconciliation using the Developer Portal User Operation API or the supported MiniKit receipt hook.
-4. Convert parcel purchase to exact-allowance + `buyLands(ids)` in one atomic World App batch. Do not use separate approval and purchase transactions.
+3. **Implemented on the research branch:** atomic batch submission, Developer Portal UserOperation polling, and successful on-chain receipt confirmation through the World App-backed ethers provider.
+4. **Implemented on the research branch:** parcel purchase sends exact `approve` + `buyLands(ids)` in one atomic World App batch; avatar purchase sends exact `approve` + `buyAvatars(quantity)` in one atomic batch. Both verify the corresponding sale event from the expected contract address.
 5. Add optional IDKit request UI and a backend proof-verification service. The "Not now" path must remain fully playable.
 6. Add regression tests proving that verified and unverified states produce identical game permissions, prices, production, combat, ranking and rewards.
 7. Validate World App Developer Portal permissions, Mainnet chain 480, supported token/contract entrypoints, receipt polling, sponsorship availability and error recovery.
@@ -106,7 +106,7 @@ Implemented on the research branch:
 - Static validator assertions that the wallet source has no `window.ethereum` or external chain-switch methods.
 - Fail-closed guards keep parcel and avatar purchases disabled until the native atomic batch path is verified.
 - Added `web/modules/world-transactions.js`: validates the v2 `{ chainId: 480, transactions: [{ to, data, value? }] }` payload, requires `executedWith === 'minikit'`, validates `data.userOpHash`, polls the documented Developer Portal UserOperation endpoint, then waits for a successful on-chain receipt via the World App-backed ethers provider. Reverted, missing, or timed-out receipts fail closed.
-- Added isolated Node tests for the exact v2 payload, receipt success path, and rejection outside World App; the web validator now runs these tests and checks the fail-closed receipt contract.
+- Added isolated Node tests for the exact v2 payload, successful on-chain receipt, reverted and pending receipts, invalid calldata, and rejection outside World App; the web validator runs these tests and checks atomic purchase wiring.
 
 Not yet implemented or verified:
 - Real World App device testing of SDK initialization, wallet auth, atomic parcel/avatar purchases, Developer Portal allowlists, and gas/permission behavior.
