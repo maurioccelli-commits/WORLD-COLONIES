@@ -68,7 +68,7 @@ async function connectWallet(){
   $("networkPill").textContent=(target===31338)?`WORLD COLONIES Devnet ${target} · pruebas`:(target===4801?"World Chain Sepolia · testnet":"World Chain · mainnet");
   if($("faucetBtn"))$("faucetBtn").classList.toggle("hidden",!(target===31338));
   setDisabled("refreshBtn",false);
-  if(!configured("seasonManager")||!configured("landNFT")||!configured("landSale")){notice("saleNotice","Contratos aún no configurados. Desplegá el núcleo en Sepolia y completá web/config.js.");log("Wallet conectada, pero faltan direcciones de contratos.");return}
+  if(!configured("seasonManager")||!configured("landNFT")||!configured("landSale")){notice("saleNotice","Los contratos de World Chain Mainnet aún no están configurados. La conexión de World App funciona, pero el juego permanece bloqueado hasta registrar direcciones verificadas.");log("World App conectada, pero faltan direcciones verificadas de contratos Mainnet.");return}
   manager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,signer);
   land=new ethers.Contract(addr("landNFT"),LAND_ABI,signer);
   sale=new ethers.Contract(addr("landSale"),SALE_ABI,signer);
@@ -92,7 +92,7 @@ async function connectWallet(){
   notice("saleNotice","Conectado a contratos de la temporada "+seasonId+".","good");
   if(!combat)notice("combatNotice","Combate no configurado para esta temporada.");
   else notice("combatNotice","Combate determinista conectado. Cada resultado aparece tras confirmarse on-chain.","good");
-  log("Conectada "+wallet+" · temporada "+seasonId);
+  log("World App conectada "+wallet+" · temporada "+seasonId);
   await refreshAll();
   await refreshPlayerRegistration().catch(e=>log("Registro de jugador: "+(e.message||String(e))));
   clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshAll().catch(()=>{});},45000);
