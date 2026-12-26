@@ -6,11 +6,13 @@ const hash="0x"+"a".repeat(64),txHash="0x"+"b".repeat(64),to="0x"+"1".repeat(40)
 async function run(){
  let payload=null,calls=0;
  const window={WC_MINIKIT:{isInWorldApp:()=>true,sendTransaction:async value=>{payload=value;return {executedWith:"minikit",data:{userOpHash:hash,from:to}}}}};
+ const receipt={status:1,logs:[]};
+ const provider={waitForTransaction:async(hashArg,confirmations,timeout)=>{assert.equal(hashArg,txHash);assert.equal(confirmations,1);return receipt}};
  const context={window,fetch:async url=>{calls++;assert.equal(url,"https://developer.world.org/api/v2/minikit/userop/"+hash);return {ok:true,json:async()=>({status:"success",userOpHash:hash,transaction_hash:txHash})}},Date,setTimeout};
  vm.runInNewContext(source,context);
- const result=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([{to,data}],{fetchImpl:context.fetch,intervalMs:250,timeoutMs:250});
+ const result=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([{to,data}],{fetchImpl:context.fetch,provider,intervalMs:250,timeoutMs:250});
  assert.deepEqual(JSON.parse(JSON.stringify(payload)),{chainId:480,transactions:[{to,data}]});
- assert.equal(result.userOpHash,hash);assert.equal(result.transactionHash,txHash);assert.equal(calls,1);
+ assert.equal(result.userOpHash,hash);assert.equal(result.transactionHash,txHash);assert.equal(result.receipt,receipt);assert.equal(calls,1);
  assert.throws(()=>window.WC_WORLD_TRANSACTIONS.validateTransactions([{to:"bad",data}]),/Dirección inválida/);
  const outside={WC_MINIKIT:{isInWorldApp:()=>false,sendTransaction:async()=>{throw Error("must not run")}}};
  vm.runInNewContext(source,{window:outside,fetch:context.fetch,Date,setTimeout});
