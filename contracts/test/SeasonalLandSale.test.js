@@ -108,6 +108,47 @@ describe("Seasonal land sale", function () {
     expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
   });
 
+  it("buys 50 parcels in one transaction with one 70/20/10 split and indexes all 50", async function () {
+    const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
+    await sale.connect(owner).startSale();
+    const ids = Array.from({ length: 50 }, (_, i) => i + 1);
+    const total = price * 50n;
+    await wld.mint(buyer.address, total);
+    const prize = total * 7000n / 10000n;
+    const dev = total * 2000n / 10000n;
+    const creatorShare = total - prize - dev;
+
+    const tx = await sale.connect(buyer).buyLands(ids);
+    const receipt = await tx.wait();
+    expect(receipt.logs.length).to.be.greaterThan(50);
+    expect(await land.totalMinted()).to.equal(50n);
+    expect(await land.existingLandIdsLength()).to.equal(50n);
+    for (let i = 0; i < 50; i++) {
+      expect(await land.ownerOf(i + 1)).to.equal(buyer.address);
+      expect(await land.existingLandIdAt(i)).to.equal(BigInt(i + 1));
+    }
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize);
+    expect(await vault.prizePool(1)).to.equal(prize);
+    expect(await wld.balanceOf(development.address)).to.equal(dev);
+    expect(await wld.balanceOf(creator.address)).to.equal(creatorShare);
+    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0n);
+    expect(receipt.gasUsed).to.be.gt(0n);
+  });
+
+  it("rejects duplicate IDs and invalid batch sizes without charging or minting", async function () {
+    const { owner, buyer, wld, land, sale, price } = await deployFixture();
+    await sale.connect(owner).startSale();
+    await expect(sale.connect(buyer).buyLands([]))
+      .to.be.revertedWithCustomError(sale, "InvalidBatchSize");
+    await expect(sale.connect(buyer).buyLands([1, 1]))
+      .to.be.revertedWithCustomError(sale, "ParcelAlreadySold");
+    await expect(sale.connect(buyer).buyLands(Array.from({ length: 101 }, (_, i) => i + 1)))
+      .to.be.revertedWithCustomError(sale, "InvalidBatchSize");
+    expect(await land.totalMinted()).to.equal(0n);
+    expect(await wld.balanceOf(buyer.address)).to.equal(ethers.parseUnits("100", 18));
+    expect(await sale.landPrice()).to.equal(price);
+  });
+
   it("refuses purchases when there is no configured current or upcoming prize season", async function () {
     const [owner, buyer, development, creator] = await ethers.getSigners();
     const MockWLD = await ethers.getContractFactory("MockWLD");
