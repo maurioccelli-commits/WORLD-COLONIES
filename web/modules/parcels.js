@@ -227,11 +227,10 @@ async function revokeLandApproval(){
  if(landPurchaseInFlight)return;
  const button=$("revokeApprovalBtn");if(button)button.disabled=true;
  try{
-  const tx=await wld.approve(addr("landSale"),0n);
-  log("Revocación enviada · "+tx.hash);
-  const receipt=await tx.wait();
-  if(Number(receipt.status)!==1)throw Object.assign(new Error("Revocación revertida"),{receipt});
-  log("Autorización revocada. El contrato ya no puede usar ese allowance.");
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(wld,"approve",[addr("landSale"),0n],provider);
+  const remaining=await wld.allowance(wallet,addr("landSale"));
+  if(remaining!==0n)throw Object.assign(new Error("La transacción se confirmó, pero el allowance no quedó en cero."),{code:"ALLOWANCE_STATE_MISMATCH",transactionHash:result.transactionHash});
+  log("Autorización revocada y verificada on-chain · "+result.transactionHash);
   await refreshLandApproval();
  }catch(e){log(txErrorMessage(e,"Revocación"));await refreshLandApproval().catch(()=>{})}
  finally{if(button)button.disabled=false}
@@ -451,10 +450,9 @@ async function upgradeSelectedLand(){
   const cost=upgradeCostFor(level,specialization);
   if(await currentToken.freeBalanceOf(requestedWallet)<cost)throw Error("No tenés suficientes CLY libres para mejorar esta parcela.");
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-  const tx=await currentProgression.upgradeLand(id,specialization);
-  log("Mejora de parcela enviada · "+tx.hash);
-  const receipt=await tx.wait();
-  if(Number(receipt.status)!==1)throw Object.assign(new Error("La mejora fue revertida"),{receipt});
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentProgression,"upgradeLand",[id,specialization],provider);
+  const updatedLevel=Number(await currentProgression.levelOf(id));
+  if(updatedLevel!==level+1)throw Object.assign(new Error("La transacción se confirmó, pero el nivel on-chain no coincide con la mejora solicitada."),{code:"UPGRADE_STATE_MISMATCH",transactionHash:result.transactionHash});
   confirmed=true;
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   log("Parcela #"+id+" mejorada al nivel "+(level+1)+".");
