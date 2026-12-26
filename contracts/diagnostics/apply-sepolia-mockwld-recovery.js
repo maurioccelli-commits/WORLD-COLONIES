@@ -34,11 +34,114 @@ const originalDeployFunction = `async function deployContract(name, args = []) {
   return contract;
 }`;
 
-const diagnosticDeployFunction = `async function deployContract(name, args = []) {
+const diagnosticDeployFunction = `function hasInvalidSeasonSelector(error) {
+  const pending = [error];
+  const seen = new Set();
+  while (pending.length) {
+    const current = pending.pop();
+    if (current === null || current === undefined) continue;
+    if (typeof current === "string") {
+      if (/0xd40820c3/i.test(current)) return true;
+      continue;
+    }
+    if (typeof current !== "object" || seen.has(current)) continue;
+    seen.add(current);
+    for (const key of ["data", "error", "info", "cause", "value", "message", "shortMessage"]) {
+      if (current[key] !== undefined) pending.push(current[key]);
+    }
+  }
+  return false;
+}
+
+async function deployContract(name, args = []) {
   console.log("[DEPLOY_STAGE_BEGIN] " + name);
   const Factory = await ethers.getContractFactory(name);
   try {
-    const contract = await Factory.deploy(...args);
+    let contract;
+    if (name === "RankingEngine") {
+      const managerAddress = args[0];
+      const seasonId = args[1];
+      const manager = await ethers.getContractAt("SeasonManager", managerAddress);
+      const deployRequest = await Factory.getDeployTransaction(...args);
+      let estimatedGas = null;
+      let lastReadiness = null;
+
+      for (let attempt = 0; attempt < 6; attempt++) {
+        try {
+          const [seasonCount, season] = await Promise.all([
+            manager.seasonCount(),
+            manager.seasons(seasonId)
+          ]);
+          const tokenAddress = season.token || season[0];
+          const startTime = season.startTime !== undefined ? season.startTime : season[1];
+          const endTime = season.endTime !== undefined ? season.endTime : season[2];
+          const ready = BigInt(seasonCount) >= BigInt(seasonId) &&
+            tokenAddress && tokenAddress.toLowerCase() !== ethers.ZeroAddress.toLowerCase() &&
+            BigInt(endTime) > BigInt(startTime);
+          lastReadiness = {
+            seasonCount: seasonCount.toString(),
+            seasonId: seasonId.toString(),
+            token: tokenAddress || null,
+            startTime: startTime === undefined ? null : startTime.toString(),
+            endTime: endTime === undefined ? null : endTime.toString()
+          };
+          if (ready) {
+            try {
+              estimatedGas = await ethers.provider.estimateGas({
+                ...deployRequest,
+                from: deployer.address
+              });
+              console.log("[RANKING_ENGINE_ESTIMATE_CONFIRMED] " + JSON.stringify({
+                attempt: attempt + 1,
+                estimatedGas: estimatedGas.toString(),
+                season: lastReadiness
+              }));
+              break;
+            } catch (estimateError) {
+              if (!hasInvalidSeasonSelector(estimateError)) throw estimateError;
+              console.warn("[RANKING_ENGINE_STALE_STATE_RETRY] InvalidSeason during estimateGas; no deployment transaction was broadcast. " +
+                JSON.stringify({ attempt: attempt + 1, season: lastReadiness }));
+            }
+          } else {
+            console.warn("[RANKING_ENGINE_SEASON_NOT_VISIBLE] Waiting for confirmed season state before estimateGas. " +
+              JSON.stringify({ attempt: attempt + 1, season: lastReadiness }));
+          }
+        } catch (readError) {
+          if (!hasInvalidSeasonSelector(readError)) throw readError;
+          console.warn("[RANKING_ENGINE_STATE_READ_RETRY] RPC returned InvalidSeason while checking readiness.");
+        }
+
+        if (attempt < 5) {
+          await new Promise(resolve => setTimeout(resolve, Math.min(8000, 1000 * (2 ** attempt))));
+        }
+      }
+
+      if (estimatedGas === null) {
+        throw new Error("RankingEngine deployment stopped before broadcast: season state did not become consistently visible after bounded retries. Last state: " +
+          JSON.stringify(lastReadiness));
+      }
+
+      // Re-check the season immediately before broadcasting. Supplying gasLimit prevents
+      // ContractFactory.deploy from performing a second, potentially stale estimateGas.
+      const finalSeason = await manager.seasons(seasonId);
+      const finalToken = finalSeason.token || finalSeason[0];
+      const finalStart = finalSeason.startTime !== undefined ? finalSeason.startTime : finalSeason[1];
+      const finalEnd = finalSeason.endTime !== undefined ? finalSeason.endTime : finalSeason[2];
+      if (!finalToken || finalToken.toLowerCase() === ethers.ZeroAddress.toLowerCase() ||
+          BigInt(finalEnd) <= BigInt(finalStart)) {
+        throw new Error("RankingEngine deployment stopped before broadcast: season readiness check changed.");
+      }
+      const gasLimit = estimatedGas * 125n / 100n;
+      console.log("[RANKING_ENGINE_BROADCAST_GUARD] " + JSON.stringify({
+        estimatedGas: estimatedGas.toString(),
+        gasLimit: gasLimit.toString(),
+        seasonId: seasonId.toString()
+      }));
+      contract = await Factory.deploy(...args, { gasLimit });
+    } else {
+      contract = await Factory.deploy(...args);
+    }
+
     const deploymentTx = contract.deploymentTransaction();
     console.log("[DEPLOY_STAGE_BROADCAST] " + JSON.stringify({
       contract: name,
