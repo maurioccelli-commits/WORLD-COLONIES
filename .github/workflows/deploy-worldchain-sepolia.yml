@@ -1,0 +1,155 @@
+name: Deploy WORLD COLONIES to World Chain Sepolia
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type DEPLOY-WORLD-CHAIN-SEPOLIA to authorize this testnet deployment"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-colonies-sepolia-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Guarded Sepolia deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: source/contracts
+    env:
+      WORLDCHAIN_SEPOLIA_RPC_URL: https://worldchain-sepolia.g.alchemy.com/public
+      CHECK_WALLET: 0xB893c1812872C9fAae545c58212b26b5929B96f8
+      EXPECTED_DEPLOYMENT_COMMIT: 1b6dac455d2acde53f47447062fcc55a42da95ec
+
+    steps:
+      - name: Require explicit deployment confirmation
+        working-directory: .
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          test "$CONFIRMATION" = "DEPLOY-WORLD-CHAIN-SEPOLIA" || {
+            echo "Confirmation text did not match. No deployment will run."
+            exit 1
+          }
+
+      - name: Checkout pinned, CI-verified project revision
+        uses: actions/checkout@v4
+        with:
+          ref: 1b6dac455d2acde53f47447062fcc55a42da95ec
+          path: source
+
+      - name: Verify exact source revision
+        working-directory: source
+        run: |
+          ACTUAL="$(git rev-parse HEAD)"
+          echo "Source commit: $ACTUAL"
+          test "$ACTUAL" = "$EXPECTED_DEPLOYMENT_COMMIT"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/contracts/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --include=optional --no-audit --no-fund
+
+      - name: Compile contracts
+        run: npm run compile
+
+      - name: Run contract tests
+        run: npm test
+
+      - name: Validate web client, Safe batches and Sepolia workflow wiring
+        run: |
+          npm run test:web
+          npm run test:safe-batch
+          npm run test:integration-workflow
+
+      - name: Verify World Chain Sepolia RPC
+        working-directory: .
+        run: |
+          node - <<'NODE'
+          const { JsonRpcProvider } = require("./source/contracts/node_modules/ethers");
+          (async () => {
+            const provider = new JsonRpcProvider(process.env.WORLDCHAIN_SEPOLIA_RPC_URL, 4801);
+            const network = await provider.getNetwork();
+            if (network.chainId !== 4801n) throw new Error("RPC is not World Chain Sepolia: " + network.chainId);
+            console.log("Verified chain ID 4801 (World Chain Sepolia).");
+            await provider.destroy();
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
+
+      - name: Simulate full deployment on a local Sepolia fork and estimate fees
+        env:
+          HARDHAT_FORK_WORLDCHAIN_SEPOLIA: "true"
+          WORLDCHAIN_SEPOLIA_FORK_URL: https://worldchain-sepolia.g.alchemy.com/public
+          DEPLOYMENT_REPORT_PATH: ${{ runner.temp }}/world-colonies-sepolia-fork-report.json
+        run: npm run simulate:worldchain-sepolia-fork
+
+      - name: Verify deployer identity and sufficient Sepolia balance
+        working-directory: .
+        env:
+          DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          REPORT_PATH: ${{ runner.temp }}/world-colonies-sepolia-fork-report.json
+        run: |
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const { Wallet, JsonRpcProvider } = require("./source/contracts/node_modules/ethers");
+
+          (async () => {
+            if (!process.env.DEPLOYER_PRIVATE_KEY) {
+              throw new Error("Missing GitHub Actions secret DEPLOYER_PRIVATE_KEY. No transaction has been sent.");
+            }
+            const expected = process.env.CHECK_WALLET.toLowerCase();
+            const actual = new Wallet(process.env.DEPLOYER_PRIVATE_KEY).address.toLowerCase();
+            if (actual !== expected) {
+              throw new Error("DEPLOYER_PRIVATE_KEY does not belong to the approved deployer wallet. No transaction has been sent.");
+            }
+
+            const report = JSON.parse(fs.readFileSync(process.env.REPORT_PATH, "utf8"));
+            const estimate = BigInt(report.totalEstimatedFeeWei || "0");
+            if (estimate <= 0n) throw new Error("Fork simulation did not produce a valid positive fee estimate.");
+
+            const provider = new JsonRpcProvider(process.env.WORLDCHAIN_SEPOLIA_RPC_URL, 4801);
+            const balance = await provider.getBalance(process.env.CHECK_WALLET);
+            console.log("Deployer identity verified:", process.env.CHECK_WALLET);
+            console.log("Fork-estimated total fee:", report.totalEstimatedFeeEth, "ETH");
+            console.log("Current Sepolia balance:", (Number(balance) / 1e18).toFixed(9), "ETH");
+            if (balance * 100n < estimate * 150n) {
+              throw new Error("Insufficient balance for the fork estimate plus a 50% safety margin. No deployment transaction has been sent.");
+            }
+            console.log("Balance covers the fork estimate plus a 50% safety margin.");
+            await provider.destroy();
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
+      - name: Deploy to World Chain Sepolia only
+        env:
+          DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          ADMIN_OWNER_ADDRESS: 0xB893c1812872C9fAae545c58212b26b5929B96f8
+          DEVELOPMENT_TREASURY_ADDRESS: 0xB893c1812872C9fAae545c58212b26b5929B96f8
+          CREATOR_TREASURY_ADDRESS: 0xB893c1812872C9fAae545c58212b26b5929B96f8
+          REQUIRE_ADMIN_OWNER_ADDRESS: "true"
+          REQUIRE_TREASURY_ADDRESSES: "true"
+          EXPECTED_SEPOLIA_CHAIN_ID: "4801"
+          DEPLOYMENT_REPORT_PATH: ${{ runner.temp }}/world-colonies-sepolia-deployment.json
+        run: npm run deploy:sepolia
+
+      - name: Upload deployment report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-colonies-sepolia-deployment-report
+          path: |
+            ${{ runner.temp }}/world-colonies-sepolia-fork-report.json
+            ${{ runner.temp }}/world-colonies-sepolia-deployment.json
+          if-no-files-found: ignore
+          retention-days: 30
