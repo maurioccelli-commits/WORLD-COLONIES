@@ -89,19 +89,19 @@ async function connectWallet(){
   if($("faucetBtn"))$("faucetBtn").classList.toggle("hidden",!(target===31338));
   setDisabled("refreshBtn",false);
   if(!configured("seasonManager")||!configured("landNFT")||!configured("landSale")){notice("saleNotice","Los contratos de World Chain Mainnet aún no están configurados. La conexión de World App funciona, pero el juego permanece bloqueado hasta registrar direcciones verificadas.");log("World App conectada, pero faltan direcciones verificadas de contratos Mainnet.");return}
-  manager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,signer);
-  land=new ethers.Contract(addr("landNFT"),LAND_ABI,signer);
-  sale=new ethers.Contract(addr("landSale"),SALE_ABI,signer);
-  avatarNFT=configured("combatAvatarNFT")?new ethers.Contract(addr("combatAvatarNFT"),AVATAR_NFT_ABI,signer):null;
-  playerRegistry=configured("playerRegistry")?new ethers.Contract(addr("playerRegistry"),PLAYER_REGISTRY_ABI,signer):null;
-  adminAssetController=configured("adminAssetController")?new ethers.Contract(addr("adminAssetController"),ADMIN_ASSET_CONTROLLER_ABI,signer):null;
-  avatarSale=configured("combatAvatarSale")?new ethers.Contract(addr("combatAvatarSale"),AVATAR_SALE_ABI,signer):null;
-  vault=configured("prizeVault")?new ethers.Contract(addr("prizeVault"),VAULT_ABI,signer):null;
+  manager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,provider);
+  land=new ethers.Contract(addr("landNFT"),LAND_ABI,provider);
+  sale=new ethers.Contract(addr("landSale"),SALE_ABI,provider);
+  avatarNFT=configured("combatAvatarNFT")?new ethers.Contract(addr("combatAvatarNFT"),AVATAR_NFT_ABI,provider):null;
+  playerRegistry=configured("playerRegistry")?new ethers.Contract(addr("playerRegistry"),PLAYER_REGISTRY_ABI,provider):null;
+  adminAssetController=configured("adminAssetController")?new ethers.Contract(addr("adminAssetController"),ADMIN_ASSET_CONTROLLER_ABI,provider):null;
+  avatarSale=configured("combatAvatarSale")?new ethers.Contract(addr("combatAvatarSale"),AVATAR_SALE_ABI,provider):null;
+  vault=configured("prizeVault")?new ethers.Contract(addr("prizeVault"),VAULT_ABI,provider):null;
   await loadSeasonOptions();
   await loadSeasonToken();
   await loadSeasonModules();
   const landWldAddress=await sale.wld();
-  wld=new ethers.Contract(landWldAddress,ERC20_ABI,signer);
+  wld=new ethers.Contract(landWldAddress,ERC20_ABI,provider);
   if(avatarSale){
    const avatarWldAddress=await avatarSale.wld();
    if(avatarWldAddress.toLowerCase()!==landWldAddress.toLowerCase())throw Error("La venta de avatares y la venta de parcelas no usan el mismo token WLD.");
