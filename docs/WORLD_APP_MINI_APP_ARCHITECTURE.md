@@ -102,9 +102,10 @@ Implemented on the research branch:
 - World App provider via `getWorldAppProvider()`; no injected-wallet or browser fallback.
 - Chain guard fixed to World Chain Mainnet (480), with no automatic network switching.
 - Static validator assertions that the wallet source has no `window.ethereum` or external chain-switch methods.
+- Fail-closed guards keep parcel and avatar purchases disabled until the native atomic batch path is verified.
 
 Not yet implemented or verified:
-- Explicit atomic `approve + buyLands` batch and multi-parcel purchase UI.
+- Explicit atomic `approve + buyLands` batch and multi-parcel purchase UI (purchases remain disabled until this is complete).
 - A confirmed UserOperation receipt adapter for ethers contract calls.
 - In-World-App device testing of SDK initialization, wallet auth, event handling, and transactions.
 - World Developer Portal app registration, domain/contract/token permissions and production configuration.
