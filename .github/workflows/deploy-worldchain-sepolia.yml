@@ -60,7 +60,9 @@ jobs:
 
       - name: Apply reviewed recovery guard to pinned deployment script
         working-directory: .
-        run: node recovery-config/contracts/diagnostics/apply-sepolia-mockwld-recovery.js
+        run: |
+          node --check recovery-config/contracts/diagnostics/apply-sepolia-mockwld-recovery.js
+          node recovery-config/contracts/diagnostics/apply-sepolia-mockwld-recovery.js
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
