@@ -44,6 +44,12 @@ const worldTransactionsSource = fs.readFileSync(path.join(__dirname, "modules", 
 const purchaseJournalSource = fs.readFileSync(path.join(__dirname, "modules", "land-purchase-journal.js"), "utf8");
 const parcelSource = fs.readFileSync(path.join(__dirname, "modules", "parcels.js"), "utf8");
 const avatarSource = fs.readFileSync(path.join(__dirname, "modules", "avatars.js"), "utf8");
+const adminSource = fs.readFileSync(path.join(__dirname, "modules", "admin.js"), "utf8");
+const rewardsSource = fs.readFileSync(path.join(__dirname, "modules", "rewards.js"), "utf8");
+const seasonsSource = fs.readFileSync(path.join(__dirname, "modules", "seasons.js"), "utf8");
+const tokensSource = fs.readFileSync(path.join(__dirname, "modules", "tokens.js"), "utf8");
+const productionSource = fs.readFileSync(path.join(__dirname, "modules", "production.js"), "utf8");
+const combatSource = fs.readFileSync(path.join(__dirname, "modules", "combat.js"), "utf8");
 const configSource = fs.readFileSync(path.join(__dirname, "config.js"), "utf8");
 if (!worldAppAdapter.includes("@worldcoin/minikit-js@2.0.3/+esm") ||
     !worldAppAdapter.includes("MiniKit.isInWorldApp()") ||
@@ -59,6 +65,28 @@ if (/new ethers\.Contract\([^\n]*,\s*signer\)/.test(walletSource) ||
     !walletSource.includes('new ethers.Contract(addr("seasonManager"),MANAGER_ABI,provider)') ||
     !walletSource.includes('new ethers.Contract(addr("landSale"),SALE_ABI,provider)')) {
   throw new Error("Legacy contract instances must remain read-only; wallet writes must be migrated to the MiniKit transaction adapter first.");
+}
+
+const allWalletContractSources = [walletSource, parcelSource, avatarSource, adminSource, rewardsSource, seasonsSource, tokensSource, productionSource, combatSource];
+if (allWalletContractSources.some(source => /new ethers\\.Contract\\([^\\n]*,\\s*signer\\)/.test(source))) {
+  throw new Error("No contract instance may be connected to an ethers signer; contract reads must be provider-only.");
+}
+const directWritePattern = /\\.(?:register|approve|upgradeLand|finalizeSeason|claimPrize|claimPrizeFor|grantLand|grantAvatars|processSeasonFinalization|setSeasonProgression|setModuleState|setEmergencyPause|startSale|resumeSale|openLandSales|openAvatarSales)\\s*\\(/;
+if ([walletSource, parcelSource, avatarSource, adminSource, rewardsSource].some(source => directWritePattern.test(source))) {
+  throw new Error("A legacy direct contract write remains; all player/admin writes must use the MiniKit adapter.");
+}
+for (const source of [walletSource, parcelSource, avatarSource, adminSource, rewardsSource, productionSource, combatSource]) {
+  if (/WC_WORLD_TRANSACTIONS\\.submit(?:ContractCall|AtomicBatch)/.test(source) === false && source !== adminSource) {
+    throw new Error("A contract-writing module is missing the MiniKit transaction adapter.");
+  }
+}
+if (!adminSource.includes("submitAtomicBatch(transactions,{provider})") ||
+    !adminSource.includes("createAdminSafeBatch") ||
+    !rewardsSource.includes('submitContractCall(vault,"claimPrize"') ||
+    !walletSource.includes('submitContractCall(playerRegistry,"register"') ||
+    !parcelSource.includes('submitContractCall(currentProgression,"upgradeLand"') ||
+    !avatarSource.includes('submitContractCall(currentWld,"approve"')) {
+  throw new Error("Player registration, rewards, upgrades, approvals, and administrative operations must be routed through MiniKit (or Safe export).");
 }
 if (!walletSource.includes("window.WC_WORLD_PROVIDER") ||
     !walletSource.includes("const target=480;") ||
