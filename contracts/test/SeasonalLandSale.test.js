@@ -189,6 +189,37 @@ describe("Seasonal land sale", function () {
     console.log("100-parcel local gasUsed:", receipt.gasUsed.toString(), "estimatedGas:", estimatedGas.toString());
   });
 
+  it("benchmarks local buyLands gas and calldata for subsidy-sized batches", async function () {
+    const measurements = [];
+    for (const size of [1, 25, 26, 50, 100]) {
+      const { owner, buyer, wld, land, sale, price } = await deployFixture();
+      await sale.connect(owner).startSale();
+      const ids = Array.from({ length: size }, (_, i) => i + 1);
+      const total = price * BigInt(size);
+      await wld.mint(buyer.address, total);
+      const buyCalldata = sale.interface.encodeFunctionData("buyLands", [ids]);
+      const approveCalldata = wld.interface.encodeFunctionData("approve", [await sale.getAddress(), total]);
+      const estimatedGas = await sale.connect(buyer).buyLands.estimateGas(ids);
+      const tx = await sale.connect(buyer).buyLands(ids);
+      const receipt = await tx.wait();
+      expect(receipt.gasUsed).to.be.gt(0n);
+      expect(receipt.gasUsed).to.be.lte(estimatedGas);
+      expect(await land.totalMinted()).to.equal(BigInt(size));
+      for (let i = 0; i < size; i++) {
+        expect(await land.ownerOf(i + 1)).to.equal(buyer.address);
+      }
+      measurements.push({
+        parcels: size,
+        buyCalldataBytes: (buyCalldata.length - 2) / 2,
+        approveCalldataBytes: (approveCalldata.length - 2) / 2,
+        combinedRawCalldataBytes: (buyCalldata.length + approveCalldata.length - 4) / 2,
+        gasUsed: receipt.gasUsed.toString(),
+        estimatedGas: estimatedGas.toString()
+      });
+    }
+    console.log("Local World App batch-size comparison (contract call only; no paymaster/UserOperation):", JSON.stringify(measurements));
+  });
+
   it("rejects duplicate IDs and invalid batch sizes without charging or minting", async function () {
     const { owner, buyer, wld, land, sale, price } = await deployFixture();
     await sale.connect(owner).startSale();
