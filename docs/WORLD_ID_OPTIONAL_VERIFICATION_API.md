@@ -45,7 +45,7 @@ All endpoints use HTTPS. Authenticated endpoints require a secure, HttpOnly, Sam
 - Accepts the complete IDKit response unchanged (request body limit at least 400 KB to support legacy ProveKit payloads).
 - Requires `environment === "production"`, the expected fixed action, and the exact outstanding nonce/RP context issued to this session.
 - Forwards the complete IDKit result to `POST https://developer.world.org/api/v4/verify/{rp_id}` without remapping proof fields.
-- Requires the Developer Portal response to report `success === true`, `environment === "production"`, and a successful `proof_of_human` result.
+- Requires the Developer Portal response to report `success === true` and `environment === "production"`. Accept `proof_of_human` as the current credential; accept legacy `orb` only if the Mini App's pinned IDKit request explicitly enables and product policy approves legacy fallback.
 - Derives the expected signal from the authenticated wallet address and compares it to the response signal hash using the documented Keccak `hash_to_field` rule (Keccak-256, interpreted as uint256, shifted right 8 bits, encoded as 32 bytes). Do not use SHA3-256.
 - Atomically records the verified wallet, action-scoped nullifier, verification timestamp, and `expires_at_min`. Reject a nullifier already used for that action.
 - Returns only a minimal success/status response; do not return raw proof material or personal data.
