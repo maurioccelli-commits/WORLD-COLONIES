@@ -192,7 +192,7 @@ describe("CombatEngine deterministic avatar combat", function () {
     await moveTo(start + 3600);
     const firstWindow = await combat.currentAttackWindow(attacker.address);
     await combat.connect(attacker).attack(2);
-    await moveTo((Number(firstWindow) + 1) * 6 * 60 * 60 + 1);
+    await moveTo((Number(firstWindow) + 1) * 6 * 60 * 60 + 3600 + 1);
     expect(await combat.currentAttackWindow(attacker.address)).to.equal(firstWindow + 1n);
     await combat.connect(attacker).attack(2);
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1);
