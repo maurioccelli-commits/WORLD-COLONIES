@@ -43,12 +43,40 @@ const recovery = `  const reuseExistingMockWld = process.env.REUSE_EXISTING_MOCK
         totalSupply !== expectedSupply || deployerBalance !== expectedSupply) {
       throw new Error("Existing MockWLD does not match the expected name, symbol, decimals, supply and deployer balance. No new token will be created.");
     }
-    const mintEvents = await existingMock.queryFilter(
-      existingMock.filters.Transfer(ethers.ZeroAddress, deployer.address), 0, "latest"
-    );
-    const mintedToDeployer = mintEvents.reduce((sum, event) => sum + event.args.value, 0n);
-    if (mintedToDeployer !== expectedSupply) {
-      throw new Error("Existing MockWLD mint history does not match the expected one-million-token allocation. No new token will be created.");
+    const scanFromBlock = Number(process.env.MOCKWLD_SCAN_FROM_BLOCK || "38881000");
+    const latestBlock = await ethers.provider.getBlockNumber();
+    if (!Number.isSafeInteger(scanFromBlock) || scanFromBlock < 0 || scanFromBlock > latestBlock) {
+      throw new Error("Invalid existing MockWLD mint-history scan start block.");
+    }
+    const mintFilter = existingMock.filters.Transfer(ethers.ZeroAddress, null);
+    let mintedTotal = 0n;
+    let mintedToDeployer = 0n;
+    let mintEventCount = 0;
+    let deployerMintEventCount = 0;
+    for (let fromBlock = scanFromBlock; fromBlock <= latestBlock; fromBlock += 10) {
+      const toBlock = Math.min(fromBlock + 9, latestBlock);
+      const logs = await ethers.provider.getLogs({
+        address: wldAddress,
+        fromBlock,
+        toBlock,
+        topics: mintFilter.topics
+      });
+      for (const log of logs) {
+        const parsed = existingMock.interface.parseLog(log);
+        if (!parsed) throw new Error("Could not decode an existing MockWLD mint event.");
+        const recipient = parsed.args.to;
+        const amount = parsed.args.value;
+        mintedTotal += amount;
+        mintEventCount++;
+        if (recipient.toLowerCase() === deployer.address.toLowerCase()) {
+          mintedToDeployer += amount;
+          deployerMintEventCount++;
+        }
+      }
+    }
+    if (mintedTotal !== expectedSupply || mintedToDeployer !== expectedSupply ||
+        mintEventCount !== 1 || deployerMintEventCount !== 1) {
+      throw new Error("Existing MockWLD mint history does not match exactly one one-million-token mint to the deployer in the configured scan range. No new token will be created.");
     }
     wld = wldAddress;
     mockWldAddress = wldAddress;
