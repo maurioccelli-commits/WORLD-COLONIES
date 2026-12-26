@@ -55,7 +55,8 @@
   if(!submitted||submitted.executedWith!=="minikit")throw fail("La solicitud no fue ejecutada por el puente nativo de World App.","NON_NATIVE_EXECUTION",{result:submitted});
   const userOpHash=submitted.data?.userOpHash;
   if(!HASH.test(userOpHash||""))throw fail("World App no devolvió un userOpHash válido.","INVALID_USER_OP_HASH",{result:submitted});
-  const userOperation=await waitForUserOperation(userOpHash,options);
+  if(typeof options.onSubmitted==="function"){try{await options.onSubmitted({userOpHash,sender:submitted.data?.from||null})}catch(error){error.userOpHash=userOpHash;throw error}}
+  let userOperation;try{userOperation=await waitForUserOperation(userOpHash,options)}catch(error){error.userOpHash=userOpHash;throw error}
   if(typeof options.onSubmitted==="function")await options.onSubmitted({userOpHash,transactionHash:userOperation.transactionHash,sender:userOperation.sender||null});
   let receipt;try{receipt=await waitForTransactionReceipt(userOperation.transactionHash,options.provider,options)}catch(error){error.userOpHash=userOpHash;error.transactionHash=userOperation.transactionHash;throw error}
   return {...userOperation,receipt,from:submitted.data?.from||null};
