@@ -54,12 +54,13 @@ async function refreshLandSummary(signal,sessionEpoch,requestedWallet){
  setText("globeCount",Number(landTotal).toLocaleString("es-AR")+" ocupadas · 18.000 parcelas");
  setText("ownedCount",Number(landCount)+" parcelas");
  saleAvailable=!!saleStarted&&!isPaused&&Number(landTotal)<Number(landMax);
- setDisabled("buyBtn",!saleAvailable);
+ setDisabled("buyBtn",!saleAvailable||window.WC_WORLD_APP_BATCH_READY!==true);
  const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";
  if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}
  else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
  if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
  else if(isPaused)notice("saleNotice","La venta está pausada temporalmente.");
+ else if(window.WC_WORLD_APP_BATCH_READY!==true)notice("saleNotice","La venta está activa en el contrato, pero la compra está deshabilitada hasta validar la aprobación y compra atómicas de World App.");
  else notice("saleNotice","Venta activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
  drawGlobe();updateTargetBuyButton();
 }
@@ -231,7 +232,8 @@ async function buyLand(landId){
  if(refreshAllInFlight)refreshAllPending=true;
  if(landPurchaseInFlight){log("Ya hay una compra de parcela en curso; esperá su confirmación.");return}
  if(!Number.isInteger(Number(landId))||Number(landId)<1||Number(landId)>globeState.maxLands){log("Seleccioná una parcela válida del globo.");notice("targetNotice","Seleccioná una parcela válida antes de comprar.");return}
- if(!sale||!wld||!wallet){log("Compra detenida: billetera o contratos no disponibles.");notice("targetNotice","Conectá la billetera para comprar.");return}
+ if(window.WC_WORLD_APP_BATCH_READY!==true){const message="Compra temporalmente deshabilitada: falta validar el lote atómico de World App (approve + buyLands). No se envió ninguna transacción.";log(message);notice("targetNotice",message);return}
+ if(!sale||!wld||!wallet){log("Compra detenida: billetera o contratos no disponibles.");notice("targetNotice","Conectá World App para comprar.");return}
  landPurchaseInFlight=true;
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentSale=sale,currentWld=wld;
  const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
@@ -241,27 +243,18 @@ async function buyLand(landId){
  try{
   const price=await currentSale.landPrice();
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-  const allowance=await currentWld.allowance(requestedWallet,addr("landSale"));
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-  if(allowance<price){
-   action="Aprobación";
-   log("Aprobando exactamente el precio de una parcela. Esto todavía no compra ni transfiere WLD…");
-   const approvalTx=await currentWld.approve(addr("landSale"),price);
-   log("Aprobación enviada · "+approvalTx.hash);
-   const approvalReceipt=await approvalTx.wait();
-   if(Number(approvalReceipt.status)!==1)throw Object.assign(new Error("Aprobación revertida"),{receipt:approvalReceipt});
-   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-   log("Aprobación confirmada. Ahora se enviará la compra como una transacción separada.");
-  }
-  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-  action="Compra";
-  log("Comprando la parcela #"+landId+"…");
-  const tx=await currentSale.buyLand(Number(landId));
-  log("Compra enviada · "+tx.hash);
-  const receipt=await tx.wait();
-  if(Number(receipt.status)!==1)throw Object.assign(new Error("Compra revertida"),{receipt});
+  action="Compra atómica";
+  log("Enviando aprobación exacta + buyLands(["+landId+"]) en una única UserOperation atómica de World App…");
+  const batch=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([
+   {to:currentWld.target,data:currentWld.interface.encodeFunctionData("approve",[addr("landSale"),price])},
+   {to:currentSale.target,data:currentSale.interface.encodeFunctionData("buyLands",[[BigInt(landId)]])}
+  ],{provider});
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió después de la confirmación."),{code:"STALE_SESSION"});
+  const purchased=batch.receipt.logs.some(entry=>{try{const parsed=currentSale.interface.parseLog(entry);return entry.address.toLowerCase()===currentSale.target.toLowerCase()&&parsed?.name==="LandPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase()&&BigInt(parsed.args.landId)===BigInt(landId)}catch{return false}});
+  if(!purchased)throw Object.assign(new Error("La transacción se confirmó, pero no se encontró el evento LandPurchased esperado. Se requiere reconciliación on-chain."),{code:"PURCHASE_EVENT_MISSING",transactionHash:batch.transactionHash});
   confirmed=true;
-  log("Compra confirmada. NFT soulbound acuñado · "+tx.hash);
+  log("Compra atómica confirmada: parcela #"+landId+" acuñada · "+batch.transactionHash);
  }catch(e){
   if(isCurrent())log(txErrorMessage(e,action));
  }finally{
@@ -285,7 +278,7 @@ function updateTargetBuyButton(){
  const btn=$("targetBuyBtn");if(!btn)return;
  const id=Number(globeState.selected||0);
  const available=!!id&&id<=globeState.maxLands&&!globeOccupiedIds.has(id);
- const canBuy=available&&!!wallet&&!!sale&&saleAvailable;
+ const canBuy=available&&!!wallet&&!!sale&&saleAvailable&&window.WC_WORLD_APP_BATCH_READY===true;
  btn.disabled=!canBuy;
  btn.style.display=canBuy?"":"none";
  btn.title=canBuy?"Comprar la parcela #"+id:"La compra no está disponible para esta parcela.";
