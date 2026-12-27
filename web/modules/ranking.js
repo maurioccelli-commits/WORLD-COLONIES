@@ -1,6 +1,53 @@
+async function fetchExternalRanking(targetSeason,signal){
+ if(!cfg.rankingApiUrl)throw Error("El indexador externo no está configurado.");
+ const base=cfg.rankingApiUrl.replace(/\\/$/,"");
+ const response=await fetch(base+"/api/seasons/"+targetSeason+"/ranking",{headers:{"accept":"application/json"},signal});
+ const data=await response.json();
+ if(!response.ok)throw Error(data.error||"El indexador no pudo responder.");
+ return data;
+}
+
+async function refreshMerkleRanking(signal,sessionEpoch,requestedWallet,currentToken,currentProvider,currentVault){
+ const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ try{
+  const [snapshot,balance,block,pool,claimed,finalized,rootPublished]=await Promise.all([
+   fetchExternalRanking(seasonId,signal),
+   currentToken.eligibleBalanceOf(requestedWallet),
+   currentProvider.getBlock("latest"),
+   currentVault?currentVault.prizePool(seasonId):0n,
+   currentVault?currentVault.prizeClaimed(seasonId,requestedWallet):false,
+   currentVault?currentVault.seasonFinalized(seasonId):false,
+   currentVault?currentVault.rootPublished(seasonId):false
+  ]);
+  if(!isCurrent())return;
+  const entry=snapshot.entries.find(row=>row.account.toLowerCase()===requestedWallet.toLowerCase());
+  const score=entry?BigInt(entry.score):balance;
+  setText("myScore",fmt(score,tokenDecimals));
+  setText("rankingState",finalized?"Finalizado":rootPublished?"Raíz publicada · revisión pública":"En curso · indexador externo");
+  setText("rankingLiveStatus",snapshot.mode==="merkle-final"?"MERKLE · "+snapshot.root.slice(0,10)+"…":"LIVE · bloque #"+snapshot.snapshotBlock);
+  setText("prizePool",fmt(pool,18)+" WLD");
+  setText("myPrize",entry?fmt(BigInt(entry.amount),18)+" WLD":"0 WLD");
+  const canFinalize=rootPublished&&!finalized&&currentVault&&BigInt(block.timestamp)>=BigInt(await currentVault.publishedAt(seasonId))+BigInt(await currentVault.ROOT_REVIEW_PERIOD());
+  setDisabled("finalizeBtn",!canFinalize);
+  setDisabled("claimPrizeBtn",!finalized||!entry||claimed);
+  notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":entry&&finalized?"Tu premio está disponible para reclamar.":entry?"Tu asignación está publicada; espera la finalización tras el período de revisión.":finalized?"No tenés una asignación de premio en esta temporada.":"La clasificación se calcula fuera de la blockchain y se verifica con la raíz Merkle al cerrar la temporada.",entry?"good":"");
+  const rows=rankingRowsHtml(snapshot.entries.map(row=>row.account),snapshot.entries.map(row=>BigInt(row.score)),tokenDecimals);
+  $("rankingList").innerHTML=rows.length
+   ?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows+'</tbody></table><div class="small muted" style="margin-top:8px">'+(snapshot.mode==="merkle-final"?"Ranking final · raíz Merkle verificada · ":"Ranking actualizado por indexador · ")+"Bloque #"+snapshot.snapshotBlock+'</div>'
+   :'<div class="empty">Todavía no hay puntuaciones elegibles.</div>';
+ }catch(error){
+  if(isCurrent()){
+   setText("rankingState","Indexador no disponible");
+   setText("rankingLiveStatus","SIN DATOS · reintentaremos");
+   notice("prizeNotice",error.message||"No se pudo consultar el indexador externo.","warn");
+  }
+ }
+}
+
 async function refreshRanking(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentRanking=ranking,currentToken=token,currentProvider=provider,currentVault=vault,currentSeason=season;
  const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
+ if(cfg.rankingApiUrl){await refreshMerkleRanking(signal,sessionEpoch,requestedWallet,currentToken,currentProvider,currentVault);return}
  if(!currentRanking){
   const balance=await currentToken.eligibleBalanceOf(requestedWallet);
   if(!isCurrent())return;
@@ -49,6 +96,16 @@ async function refreshRanking(signal){
 }
 
 async function refreshPublicRanking(signal){
+ if(cfg.rankingApiUrl){
+  try{
+   const snapshot=await fetchExternalRanking(liveSeasonId,signal);
+   if(signal?.aborted)return;
+   const rows=rankingRowsHtml(snapshot.entries.map(row=>row.account),snapshot.entries.map(row=>BigInt(row.score)),liveTokenDecimals);
+   $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows+'</tbody></table><div class="small muted" style="margin-top:8px">'+(snapshot.mode==="merkle-final"?"Clasificación final · raíz Merkle":"Ranking externo en vivo")+" · bloque #"+snapshot.snapshotBlock+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles.</div>';
+   setText("rankingLiveStatus",snapshot.mode==="merkle-final"?"MERKLE · "+snapshot.root.slice(0,10)+"…":"LIVE · indexador externo");
+  }catch(error){if(!signal?.aborted)setText("rankingLiveStatus","SIN DATOS · "+(error.message||"indexador no disponible"))}
+  return;
+ }
  const currentRanking=liveRanking;
  if(!currentRanking){if(!signal?.aborted)setText("rankingLiveStatus","LIVE · esperando contratos");return}
  const [finalized,finalizationStarted]=await Promise.all([currentRanking.finalized(),currentRanking.finalizationStarted()]);
