@@ -202,6 +202,24 @@ if (!html.includes("WORLD COLONIES no añade una comisión propia")) {
   throw new Error("The market page must state that the game adds no direct swap fee.");
 }
 
+
+const sepoliaDemoHtml = fs.readFileSync(path.join(__dirname, "sepolia.html"), "utf8");
+const sepoliaDemoScript = fs.readFileSync(path.join(__dirname, "sepolia-demo.js"), "utf8");
+new vm.Script(sepoliaDemoScript, { filename: "web/sepolia-demo.js" });
+if (!sepoliaDemoHtml.includes("./sepolia-demo.js") ||
+    !sepoliaDemoHtml.includes("Demo independiente con MetaMask") ||
+    !sepoliaDemoScript.includes('const CHAIN_ID = 4801') ||
+    !sepoliaDemoScript.includes("wallet_switchEthereumChain") ||
+    !sepoliaDemoScript.includes("wallet_addEthereumChain") ||
+    sepoliaDemoScript.includes("eth_sendTransaction") ||
+    sepoliaDemoScript.includes("eth_sign") ||
+    sepoliaDemoScript.includes("sendTransaction(") ||
+    sepoliaDemoScript.includes("startSale(") ||
+    sepoliaDemoScript.includes("buyLands(") ||
+    sepoliaDemoScript.includes("buyAvatars(")) {
+  throw new Error("The isolated MetaMask demo must remain Sepolia-only and read-only while sales are stopped.");
+}
+
 require(path.join(__dirname, "modules", "world-transactions.test.js"));
 require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
 require(path.join(__dirname, "modules", "combat.test.js"));

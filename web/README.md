@@ -101,4 +101,13 @@ Los módulos de avatares, combate, ranking y sincronización pública se mantien
 - Con propietario individual, las concesiones se ejecutan desde esa wallet. Si el propietario es una Safe, la interfaz de firmantes es de consulta y las llamadas administrativas deben prepararse/ejecutarse desde la Safe.
 - Para migrar la administración a otra dirección, transferir primero los Ownable dependientes (controller, vault, ventas, progresiones, NFTs y registro), verificar cada `owner()` y transferir `SeasonManager` al final. Las acciones administrativas fallan cerradas mientras un módulo y el manager tengan propietarios distintos; `SeasonEventEngine` sigue al manager automáticamente.
 - La progresión de cada temporada futura debe desplegarse y vincularse antes de su `startTime`. El contrato bloquea el enlace desde el inicio y valida que la progresión pertenezca al mismo manager, temporada, NFT, propietario y controlador.
-- El panel permite continuar el cierre de temporada en lotes de hasta 100 pasos mediante `PrizeVault.processSeasonFinalization`. No modifica el ranking: solo completa el procesamiento ya definido por contrato.
+- El panel permite continuar el cierre de temporada en lotes de hasta 100 pasos mediante `PrizeVault.processSeasonFinalization`. No modifica el ranking: solo completa el procesamiento ya definido por contrato.\n
+## Demo independiente con MetaMask — World Chain Sepolia
+
+- Página separada: `/sepolia.html`; no se importa desde `index.html` ni desde la Mini App.
+- Usa MetaMask exclusivamente en World Chain Sepolia (chain ID 4801), con opción explícita para agregar/cambiar de red.
+- Consulta balances MockWLD/CLY, cantidad de parcelas y avatares de la wallet, estado de temporada y estado de ventas directamente desde los contratos ya desplegados.
+- Es deliberadamente de solo lectura mientras las ventas de parcelas y avatares estén detenidas. No contiene llamadas de firma, compras, acuñación, reclamaciones ni acciones administrativas.
+- No altera `web/config.js`, no usa MiniKit y no habilita MetaMask en el cliente World App/Mainnet.
+- Los datos y contratos apuntan al despliegue existente de Season 1. No se despliega ni modifica ningún contrato.
+- La página requiere navegador con MetaMask; la aplicación principal sigue siendo exclusiva de World App y chain ID 480.
