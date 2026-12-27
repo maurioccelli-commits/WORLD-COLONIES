@@ -46,6 +46,8 @@ jobs:
         run: npm run compile
       - name: Run unit tests
         run: npm test
+      - name: Test external eligibility indexer and Merkle allocation
+        run: npm run test:indexer
       - name: Validate web client JavaScript
         run: npm run test:web
       - name: Validate deployment scripts
