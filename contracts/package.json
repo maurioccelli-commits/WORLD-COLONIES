@@ -22,7 +22,7 @@
     "simulate:worldchain-sepolia-fork": "hardhat run scripts/deploy.js --network hardhat",
     "test:recovery-guard": "node --test test/sepolia-mockwld-recovery.test.cjs",
     "test:indexer": "node --test scripts/ranking-indexer.test.cjs",
-    "finalize:merkle-season": "hardhat run scripts/finalize-merkle-season.js --network worldchainSepolia",
+    "finalize:merkle-season": "hardhat run scripts/finalize-merkle-season.js",
     "start:indexer": "node scripts/ranking-indexer-server.js"
   },
   "devDependencies": {
