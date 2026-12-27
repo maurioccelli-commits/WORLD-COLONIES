@@ -139,12 +139,12 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     function buyLand(uint256 landId) external nonReentrant whenNotPaused returns (uint256 mintedLandId) {
         uint256[] memory ids = new uint256[](1);
         ids[0] = landId;
-        _buyLands(ids);
+        _executePurchase(ids);
         return landId;
     }
 
     /// @notice Buys the next available parcels without requiring the player to select IDs.
-    /// @dev Used by the Parcels section for quick batch purchases; map purchases keep using buyLand/buyLands.
+    /// @dev Used by the Parcels section for quick batch purchases; map purchases use only buyLand.
     function buyAvailableLands(uint256 quantity)
         external
         nonReentrant
@@ -172,7 +172,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         return (_soldLandBitmap[wordIndex] & bit) != 0 || landNFT.exists(landId);
     }
 
-    function _buyLands(uint256[] memory landIds) internal returns (uint256 firstLandId) {
+    function _executePurchase(uint256[] memory landIds) internal returns (uint256 firstLandId) {
         if (!saleStarted) revert SaleNotStarted();
         uint256 quantity = landIds.length;
         if (quantity == 0 || quantity > MAX_LAND_BATCH) revert InvalidBatchSize();
