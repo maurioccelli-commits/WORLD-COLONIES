@@ -91,9 +91,16 @@ describe("Seasonal land sale", function () {
     const creatorAmount = price - prizeAmount - developmentAmount;
 
     expect(await sale.connect(buyer).buyLand.staticCall(1)).to.equal(1);
-    await expect(sale.connect(buyer).buyLand(1))
-      .to.emit(sale, "LandPurchased")
-      .withArgs(buyer.address, 1, 1, price, prizeAmount, developmentAmount, creatorAmount);
+    const unitaryReceipt = await (await sale.connect(buyer).buyLand(1)).wait();
+    const unitaryEvents = unitaryReceipt.logs.flatMap(log => {
+      try { const parsed = sale.interface.parseLog(log); return parsed ? [parsed] : []; }
+      catch { return []; }
+    });
+    expect(unitaryEvents.filter(event => event.name === "LandPurchased")).to.have.length(1);
+    expect(unitaryEvents.filter(event => event.name === "LandsPurchased")).to.have.length(0);
+    expect(unitaryEvents[0].args).to.deep.equal([
+      buyer.address, 1n, 1n, price, prizeAmount, developmentAmount, creatorAmount
+    ]);
 
     expect(await land.ownerOf(1)).to.equal(buyer.address);
     expect(await land.existingLandIdsLength()).to.equal(1n);
