@@ -51,9 +51,9 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
     assert.match(updated, /REUSE_EXISTING_SEASON_MANAGER/);
     assert.match(updated, /EXPECTED_EXISTING_SEASON_MANAGER_ADDRESS/);
     assert.match(updated, /RECOVERY_REUSED_SEASON_MANAGER/);
-    assert.match(updated, /manager\\.owner\\(\\)/);
-    assert.match(updated, /manager\\.seasonCount\\(\\)/);
-    assert.match(updated, /manager\\.seasons\\(expectedSeasonId\\)/);
+    assert.ok(updated.includes("manager.owner()"));
+    assert.ok(updated.includes("manager.seasonCount()"));
+    assert.ok(updated.includes("manager.seasons(expectedSeasonId)"));
     assert.match(updated, /seasonStart = expectedStart/);
     assert.match(updated, /managerBlockOccurrences !== 1/);
     assert.match(updated, /DEPLOY_STAGE_BEGIN/);
@@ -99,7 +99,7 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
 });
 
 test("refuses ambiguous source and leaves it unchanged", () => {
-  const source = originalDeployFunction + "\n" + original + "\n" + original;
+  const source = originalDeployFunction + "\n" + originalSeasonStart + "\n" + originalManagerBlock + "\n" + original + "\n" + original;
   const { root, target } = makeWorkspace(source);
   try {
     const result = spawnSync(process.execPath, [helper], { cwd: root, encoding: "utf8" });
