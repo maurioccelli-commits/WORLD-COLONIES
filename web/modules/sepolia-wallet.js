@@ -72,7 +72,7 @@ async function connectWalletCore(){
   if(!window.ethereum)throw Error("No se encontró MetaMask en este navegador.");
   window.WC_WORLD_PROVIDER=window.ethereum;
   const target=4801;
-  if(Number(cfg.chainId)!==target)throw Error("La configuración de producción debe usar World Chain Mainnet (chainId 480).");
+  if(Number(cfg.chainId)!==target)throw Error("La configuración aislada de la demo debe usar World Chain Sepolia (chainId 4801).");
   connectStage="provider_initialization";
   provider=new ethers.BrowserProvider(window.WC_WORLD_PROVIDER,"any");
   bindSepoliaProviderEvents(window.WC_WORLD_PROVIDER);
@@ -83,14 +83,14 @@ async function connectWalletCore(){
   await provider.send("eth_requestAccounts",[]);
   connectStage="network_verification";
   const net=await provider.getNetwork();
-  if(Number(net.chainId)!==target)throw Error("La red de World App cambió durante la conexión. No se continuará ni se cambiará de red automáticamente.");
+  if(Number(net.chainId)!==target)throw Error("La red de MetaMask cambió durante la conexión. No se continuará.");
   connectStage="signer_access";
   signer=await provider.getSigner();wallet=await signer.getAddress();
   setText("walletState",short(wallet));updateGlobeWallet();$("connectBtn").textContent="MetaMask conectada";
   $("networkPill").textContent=(target===31338)?`WORLD COLONIES Devnet ${target} · pruebas`:(target===4801?"World Chain Sepolia · testnet":"World Chain · mainnet");
   if($("faucetBtn"))$("faucetBtn").classList.toggle("hidden",!(target===31338));
   setDisabled("refreshBtn",false);
-  if(!configured("seasonManager")||!configured("landNFT")||!configured("landSale")){notice("saleNotice","Los contratos de World Chain Mainnet aún no están configurados. La conexión de World App funciona, pero el juego permanece bloqueado hasta registrar direcciones verificadas.");log("MetaMask conectada, pero faltan direcciones verificadas de contratos Mainnet.");return}
+  if(!configured("seasonManager")||!configured("landNFT")||!configured("landSale")){notice("saleNotice","Los contratos de World Chain Sepolia no están configurados. La demo no puede cargar el juego.");log("MetaMask conectada, pero faltan direcciones verificadas de Sepolia.");return}
   manager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,provider);
   land=new ethers.Contract(addr("landNFT"),LAND_ABI,provider);
   sale=new ethers.Contract(addr("landSale"),SALE_ABI,provider);
@@ -114,7 +114,7 @@ async function connectWalletCore(){
   notice("saleNotice","Conectado a contratos de la temporada "+seasonId+".","good");
   if(!combat)notice("combatNotice","Combate no configurado para esta temporada.");
   else notice("combatNotice","Combate determinista conectado. Cada resultado aparece tras confirmarse on-chain.","good");
-  log("World App conectada "+wallet+" · temporada "+seasonId);
+  log("MetaMask conectada a World Chain Sepolia · "+wallet+" · temporada "+seasonId);
   await refreshAll();
   await refreshPlayerRegistration().catch(e=>log("Registro de jugador: "+(e.message||String(e))));
   clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!refreshAllInFlight&&!landPurchaseInFlight&&!avatarPurchaseInFlight)refreshAll().catch(()=>{});},45000);
@@ -137,7 +137,7 @@ function reconnectAfterWalletEvent(reason){
  clearTimeout(walletReconnectTimer);
  if(walletConnectionInProgress)return;
  walletReconnectTimer=setTimeout(()=>{
-  log("La sesión de World App cambió ("+reason+"). Actualizando la conexión…");
+  log("La sesión de MetaMask cambió ("+reason+"). Actualizando la conexión…");
   connectWallet().catch(e=>log("No se pudo recuperar la sesión: "+(e.message||String(e))));
  },500);
 }
