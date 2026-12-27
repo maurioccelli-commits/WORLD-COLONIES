@@ -1,6 +1,6 @@
 async function fetchExternalRanking(targetSeason,signal){
  if(!cfg.rankingApiUrl)throw Error("El indexador externo no está configurado.");
- const base=cfg.rankingApiUrl.replace(/\\/$/,"");
+ const base=cfg.rankingApiUrl.replace(/\/$/,"");
  const response=await fetch(base+"/api/seasons/"+targetSeason+"/ranking",{headers:{"accept":"application/json"},signal});
  const data=await response.json();
  if(!response.ok)throw Error(data.error||"El indexador no pudo responder.");
