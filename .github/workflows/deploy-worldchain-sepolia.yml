@@ -39,6 +39,12 @@ jobs:
             exit 1
           }
 
+      - name: Checkout reviewed recovery guard
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: recovery-config
+
       - name: Checkout pinned, CI-verified project revision
         uses: actions/checkout@v4
         with:
@@ -51,6 +57,12 @@ jobs:
           ACTUAL="$(git rev-parse HEAD)"
           echo "Source commit: $ACTUAL"
           test "$ACTUAL" = "$EXPECTED_DEPLOYMENT_COMMIT"
+
+      - name: Apply reviewed recovery guard to pinned deployment script
+        working-directory: .
+        run: |
+          node --check recovery-config/contracts/diagnostics/apply-sepolia-mockwld-recovery.js
+          node recovery-config/contracts/diagnostics/apply-sepolia-mockwld-recovery.js
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -145,6 +157,18 @@ jobs:
           REQUIRE_ADMIN_OWNER_ADDRESS: "true"
           REQUIRE_TREASURY_ADDRESSES: "true"
           EXPECTED_SEPOLIA_CHAIN_ID: "4801"
+          WLD_TOKEN_ADDRESS: "0x40EAbFb5f1a04A810AaBe995C3F70a153AD6aAA7"
+          REUSE_EXISTING_MOCK_WLD: "true"
+          EXPECTED_REUSED_MOCK_WLD_ADDRESS: "0x40EAbFb5f1a04A810AaBe995C3F70a153AD6aAA7"
+          # The complete mint history through block 38889652 passed read-only verification in CI run 52023075177.
+          # Only scan newer blocks; current supply and deployer balance are still checked independently.
+          MOCKWLD_SCAN_FROM_BLOCK: "38889653"
+          REUSE_EXISTING_SEASON_MANAGER: "true"
+          EXPECTED_EXISTING_SEASON_MANAGER_ADDRESS: "0x7D0D5bDe2A073b4A77407563c9702092d4E56255"
+          EXPECTED_EXISTING_SEASON_ID: "1"
+          EXPECTED_EXISTING_SEASON_TOKEN_ADDRESS: "0x8DeAE7270200e6DF9DfECfAeD7C3407f4b2eBD38"
+          EXPECTED_EXISTING_SEASON_START: "1798414570"
+          EXPECTED_EXISTING_SEASON_END: "1799710570"
           DEPLOYMENT_REPORT_PATH: ${{ runner.temp }}/world-colonies-sepolia-deployment.json
         run: npm run deploy:sepolia
 

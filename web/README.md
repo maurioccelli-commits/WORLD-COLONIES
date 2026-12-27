@@ -6,6 +6,10 @@ La vista previa visual publicada (https://world-colonies-visual-preview.onrender
 
 World ID es opcional. La verificación humana no concede ventajas ni modifica ninguna regla, saldo, producción, combate, ranking, elegibilidad o premio. MiniKit gestionará las funciones de World App; IDKit y la verificación backend gestionarán la prueba humana opcional.
 
+## Entorno Sepolia de verificación
+
+Los contratos de temporada 1 fueron desplegados y verificados en World Chain Sepolia (chain ID 4801), pero la interfaz Mini App de este branch exige World Chain Mainnet (480) y rechaza otras redes. Por seguridad, `web/config.js` conserva la configuración Mainnet con direcciones en cero. No copiar direcciones Sepolia a esa configuración ni tratar la vista Render como un cliente Sepolia jugable. Las ventas siguen detenidas.
+
 ## Funciones de la interfaz
 
 - Conexión del jugador solo mediante MiniKit dentro de World App, con chainId 480. No hay soporte de billeteras externas ni cambio automático de red.

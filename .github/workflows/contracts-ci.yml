@@ -55,9 +55,10 @@ jobs:
       - name: Validate Sepolia integration and finalizer wiring
         run: npm run test:integration-workflow
       - name: Simulate full Ethereum Sepolia deployment on a local fork
-        if: "!startsWith(github.ref, 'refs/heads/research/') && !startsWith(github.head_ref, 'research/')"
+        if: vars.ETHEREUM_SEPOLIA_ARCHIVE_RPC_URL != ''
         env:
           HARDHAT_FORK_ETHEREUM_SEPOLIA: "true"
+          ETHEREUM_SEPOLIA_FORK_URL: ${{ vars.ETHEREUM_SEPOLIA_ARCHIVE_RPC_URL }}
           EXPECTED_SEPOLIA_CHAIN_ID: "11155111"
           REQUIRE_ADMIN_OWNER_ADDRESS: "true"
           REQUIRE_TREASURY_ADDRESSES: "true"
@@ -67,7 +68,7 @@ jobs:
           DEPLOYMENT_REPORT_PATH: "ethereum-sepolia-fork-simulation.json"
         run: npm run simulate:ethereum-sepolia-fork
       - name: Upload Ethereum Sepolia fork simulation report
-        if: "!startsWith(github.ref, 'refs/heads/research/') && !startsWith(github.head_ref, 'research/')"
+        if: vars.ETHEREUM_SEPOLIA_ARCHIVE_RPC_URL != ''
         uses: actions/upload-artifact@v4
         with:
           name: ethereum-sepolia-fork-simulation
@@ -122,6 +123,32 @@ jobs:
           if-no-files-found: error
       - name: Validate modular Devnet host
         run: node --check ../devnet/server.js && find ../devnet/src -type f -name "*.js" -print0 | xargs -0 -n1 node --check && node --test ../devnet/test/*.test.js
+      - name: Test Sepolia MockWLD recovery guard
+        run: npm run test:recovery-guard
+      - name: Verify deployed World Chain Sepolia integration (read-only)
+        env:
+          WORLDCHAIN_SEPOLIA_RPC_URL: https://worldchain-sepolia.g.alchemy.com/public
+          EXPECTED_SEPOLIA_CHAIN_ID: "4801"
+          SEASON_ID: "1"
+          SEASON_MANAGER_ADDRESS: "0x7D0D5bDe2A073b4A77407563c9702092d4E56255"
+          PRIZE_VAULT_ADDRESS: "0xF9738De0B1D2DbcEa61Be0d440544F10f28871a9"
+          PLAYER_REGISTRY_ADDRESS: "0x0cc99d09F5a4a1d44A8B5CAFc776b5273AB90872"
+          ADMIN_ASSET_CONTROLLER_ADDRESS: "0x17883eDD5eCa01dD25Db3c98995d04c68c7F3eb2"
+          LAND_PROGRESSION_ADDRESS: "0x81482bF3aD18688Cb6Efb8f693aeA78d5fbDC7C6"
+          LAND_NFT_ADDRESS: "0x33F52525C6F42a9de3892289593b3cEf335A3525"
+          LAND_SALE_ADDRESS: "0x25065122724b148DE2D1C5fD9CdE552DF9ea9199"
+          AVATAR_NFT_ADDRESS: "0x0A6D01d540A51FDc2193487E629902fCee43273C"
+          AVATAR_SALE_ADDRESS: "0x9f0740A6001A1473f9A92a2F9ec14E51aA275852"
+          PRODUCTION_ENGINE_ADDRESS: "0xBb8AD1106C32B3cBb9F29fFF329daea1F5c7CB1E"
+          RANKING_ENGINE_ADDRESS: "0xdfb2D521d8806D9D04f8f02aE739AEAFf17ca328"
+          COMBAT_ENGINE_ADDRESS: "0xc7Fa6e1c6dB3c29E5af479Ac87d30Dd0f9fc3a19"
+          SEASON_EVENT_ENGINE_ADDRESS: "0x941af339A24C2f02764B38Cd5B13683f6CEDf02f"
+          EXPECTED_ADMIN_OWNER_ADDRESS: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
+          EXPECTED_WLD_TOKEN_ADDRESS: "0x40EAbFb5f1a04A810AaBe995C3F70a153AD6aAA7"
+        run: npm run verify:sepolia
+      # Full Sepolia MockWLD history verification is intentionally not part of per-commit CI.
+      # It already passed for this fixed token and remains a mandatory pre-deployment guard
+      # inside deploy-worldchain-sepolia.yml before any new deployment transaction.
   ranking-stress:
     runs-on: ubuntu-latest
     defaults:

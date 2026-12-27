@@ -2,6 +2,10 @@
 
 Juego Web3 competitivo por temporadas para World Chain. El mundo contiene 18.000 parcelas soulbound; los jugadores producen el token de la temporada, compiten mediante ataques deterministas y participan en un ranking con 30 posiciones premiadas.
 
+## Vista previa y despliegue de prueba Sepolia
+
+La vista Render es una vista previa visual, no un cliente web independiente ni una Mini App jugable en Sepolia. Los contratos de temporada 1 están desplegados en World Chain Sepolia (chain ID 4801) para verificación técnica, con ventas detenidas y MockWLD de prueba. El cliente Mini App mantiene como requisito World App + World Chain Mainnet (chain ID 480); no se deben mezclar las direcciones Sepolia con la configuración de producción.
+
 ## Mini App de World App
 
 **Producto objetivo:** Mini App exclusiva de World App, sobre World Chain Mainnet (chainId 480). No habrá cliente web independiente ni soporte para MetaMask, WalletConnect u otras billeteras externas.
