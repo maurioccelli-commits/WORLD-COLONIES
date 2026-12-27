@@ -2,7 +2,7 @@
 
 const http=require("node:http");
 const {JsonRpcProvider,Contract}=require("ethers");
-const {buildSeasonSnapshot,buildLiveRanking}=require("./ranking-indexer");
+const {buildSeasonSnapshot,buildLiveRanking,eligibleAccountsFromLogs,ELIGIBILITY_TOPICS}=require("./ranking-indexer");
 
 const RPC_URL=process.env.RPC_URL;
 const MANAGER_ADDRESS=process.env.SEASON_MANAGER_ADDRESS;
@@ -10,8 +10,11 @@ const DEFAULT_FROM_BLOCK=Number(process.env.DEPLOYMENT_BLOCK||0);
 const PORT=Number(process.env.PORT||10000);
 const ALLOWED_ORIGIN=process.env.ALLOWED_ORIGIN||"*";
 const CACHE_TTL_MS=Number(process.env.RANKING_CACHE_TTL_MS||15000);
+const INDEXER_CONFIRMATIONS=Number(process.env.INDEXER_CONFIRMATIONS||6);
+const candidateIndexes=new Map();
 const MANAGER_ABI=[
  "function prizeVaultForSeason(uint256) view returns(address)",
+ "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
  "function isModuleOperational(uint256,uint8) view returns(bool)"
 ];
 const VAULT_ABI=[
@@ -71,6 +74,21 @@ async function getFinalSnapshot(seasonId) {
  cache.set(key,{at:Date.now(),value});
  return value;
 }
+async function updateCandidateIndex(seasonId,tokenAddress,fromBlock,toBlock) {
+ let state=candidateIndexes.get(seasonId);
+ if(!state||state.tokenAddress.toLowerCase()!==tokenAddress.toLowerCase()) {
+  state={tokenAddress,cursor:Number(fromBlock),accounts:new Set()};
+  candidateIndexes.set(seasonId,state);
+ }
+ for(let start=state.cursor;start<=toBlock;start+=10000) {
+  const end=Math.min(toBlock,start+9999);
+  const logs=await provider.getLogs({address:tokenAddress,fromBlock:start,toBlock:end,topics:[ELIGIBILITY_TOPICS]});
+  for(const account of eligibleAccountsFromLogs(logs))state.accounts.add(account);
+  state.cursor=end+1;
+ }
+ return [...state.accounts];
+}
+
 async function getRanking(seasonId) {
  if(!(await manager.isModuleOperational(seasonId,5)))throw Object.assign(new Error("External ranking module is paused."),{status:503});
  const vaultAddress=await manager.prizeVaultForSeason(seasonId);
@@ -88,9 +106,12 @@ async function getRanking(seasonId) {
  }
  const key="live:"+seasonId,existing=cache.get(key);
  if(existing&&Date.now()-existing.at<CACHE_TTL_MS)return existing.value;
+ const [season,latestBlock]=await Promise.all([manager.seasons(seasonId),provider.getBlockNumber()]);
+ const fromBlock=fromBlockFor(seasonId),toBlock=Math.max(fromBlock,latestBlock-INDEXER_CONFIRMATIONS);
+ const candidates=await updateCandidateIndex(seasonId,season.token,fromBlock,toBlock);
  const live=await buildLiveRanking({
   provider,seasonManagerAddress:MANAGER_ADDRESS,seasonId,
-  fromBlock:fromBlockFor(seasonId),limit:30
+  fromBlock,limit:30,candidateAccounts:candidates
  });
  const value={...live,mode:"live",finalized:false};
  cache.set(key,{at:Date.now(),value});
