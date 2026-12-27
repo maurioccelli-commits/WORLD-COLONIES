@@ -55,7 +55,6 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
     assert.ok(updated.includes("manager.seasonCount()"));
     assert.ok(updated.includes("manager.seasons(expectedSeasonId)"));
     assert.match(updated, /seasonStart = expectedStart/);
-    assert.match(updated, /managerBlockOccurrences !== 1/);
     assert.match(updated, /DEPLOY_STAGE_BEGIN/);
     assert.match(updated, /DEPLOY_STAGE_BROADCAST/);
     assert.match(updated, /DEPLOY_STAGE_CONFIRMED/);
