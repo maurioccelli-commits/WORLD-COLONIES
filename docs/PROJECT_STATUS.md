@@ -1,6 +1,17 @@
 # Estado del proyecto — WORLD COLONIES
 
-**Actualizado: 23-12-2026.** Este documento es la referencia de estado actual y prevalece sobre los registros históricos más abajo en el historial del repositorio.
+**Actualizado: 27-12-2026.** Este documento es la referencia de estado actual y prevalece sobre los registros históricos más abajo en el historial del repositorio.
+
+## Despliegue de demostración en World Chain Sepolia
+
+- Workflow de recuperación #14: run `52033773356`, resultado `success`, commit de recuperación `d6c92fdae8130eef5e637db491ab92e7698cd66a`.
+- Red: World Chain Sepolia, chain ID 4801. Bloque de despliegue de SeasonalLandNFT: `38892660`; CombatEngine: `38892680`.
+- Se reutilizaron sin volver a desplegar ni acuñar el MockWLD `0x40EAbFb5f1a04A810AaBe995C3F70a153AD6aAA7`, SeasonManager `0x7D0D5bDe2A073b4A77407563c9702092d4E56255` y Season 1 token `0x8DeAE7270200e6DF9DfECfAeD7C3407f4b2eBD38`.
+- Contratos nuevos: RankingEngine `0xdfb2D521d8806D9D04f8f02aE739AEAFf17ca328`; PrizeVault `0xF9738De0B1D2DbcEa61Be0d440544F10f28871a9`; PlayerRegistry `0x0cc99d09F5a4a1d44A8B5CAFc776b5273AB90872`; SeasonalLandNFT `0x33F52525C6F42a9de3892289593b3cEf335A3525`; SeasonalLandSale `0x25065122724b148DE2D1C5fD9CdE552DF9ea9199`; CombatAvatarNFT `0x0A6D01d540A51FDc2193487E629902fCee43273C`; CombatAvatarSale `0x9f0740A6001A1473f9A92a2F9ec14E51aA275852`; ProductionEngine `0xBb8AD1106C32B3cBb9F29fFF329daea1F5c7CB1E`; SeasonEventEngine `0x941af339A24C2f02764B38Cd5B13683f6CEDf02f`; LandProgression `0x81482bF3aD18688Cb6Efb8f693aeA78d5fbDC7C6`; AdminAssetController `0x17883eDD5eCa01dD25Db3c98995d04c68c7F3eb2`; CombatEngine `0xc7Fa6e1c6dB3c29E5af479Ac87d30Dd0f9fc3a19`.
+- El reporte registra 175 transacciones de despliegue/configuración en Sepolia, 26.580.333 unidades de gas y estimación total de 0,0000229719949 ETH. La estimación corresponde a la simulación de fork y no es una auditoría de costos futuros.
+- Admin y ambas tesorerías de prueba usan la wallet aprobada `0xB893c1812872C9fAae545c58212b26b5929B96f8` (modo single-owner de testnet).
+- Las ventas de parcelas y avatares siguen sin iniciar. No se usó WLD real. Mainnet sigue bloqueada.
+- La web de demostración se conecta a estos contratos de Sepolia para lecturas públicas. Las compras siguen deshabilitadas mientras las ventas permanezcan detenidas.
 
 ## Producto y reglas aprobadas
 
@@ -46,15 +57,16 @@
 1. **Gas de cierre:** la finalización y asignación paginadas ya están implementadas. RankingEngine procesa hasta 100 participantes por llamada e incluye el empate completo del corte; PrizeVault descubre y paga cada grupo en lotes de hasta 100 pasos. Hay una prueba con 105 wallets empatadas que verifica la distribución y que no se habiliten reclamos prematuros. Falta medir gas en World Chain y probar empates mucho mayores; no existe máximo artificial de wallets.
 2. Pruebas fuzz, invariantes y estrés adicionales para ranking, transferencias, elegibilidad, ataques y PrizeVault.
 3. Verificar gas y rendimiento en World Chain; el benchmark Hardhat local no garantiza el gas de producción.
-4. Integración real en World Chain Sepolia, verificación de direcciones, conexiones, permisos, ventas detenidas y pruebas con varias wallets.
+4. Pruebas manuales de UI con varias wallets en la demo Sepolia; el verificador de integración de solo lectura se ejecuta en CI.
 5. Auditoría/revisión de seguridad independiente.
 6. Completar parámetros económicos aún no fijados: tasa/suministro por temporada, liquidez inicial y financiación de premios cuando se agote el inventario inicial; política de premios no reclamados.
 7. Pruebas manuales de UI con billeteras y contratos desplegados.
 
 ## Despliegue y fondos
 
-- No hay contratos de WORLD COLONIES desplegados en Sepolia ni Mainnet.
-- No se han activado ventas ni se ha utilizado WLD real.
+- El núcleo de WORLD COLONIES está desplegado en World Chain Sepolia para demostración y pruebas.
+- No hay contratos de WORLD COLONIES desplegados en Mainnet.
+- No se han activado ventas ni se ha utilizado WLD real; el único token de pago configurado es MockWLD de Sepolia.
 - Mainnet permanece bloqueada hasta completar implementación económica, pruebas y auditoría independiente.
 - El preview web de Render es un sitio estático; su publicación no despliega contratos ni activa ventas.
 - La administración de tesorería prevista es 2-de-3 con tres claves bajo control exclusivo del usuario; rotación con espera de 24 horas y posibilidad de cancelación durante la espera.
