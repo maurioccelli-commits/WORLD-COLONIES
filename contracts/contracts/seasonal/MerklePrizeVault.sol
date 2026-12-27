@@ -167,11 +167,12 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         address landAddress = seasonManager.seasonLandNFT(seasonId);
         if (
             tokenAddress == address(0) || landAddress == address(0) ||
-            IMerkleSeasonToken(tokenAddress).eligibleBalanceOf(msg.sender) != eligibleScore ||
             IMerkleSeasonLandNFT(landAddress).purchasedLandCountOf(msg.sender) == 0
         ) revert EligibilityMismatch();
 
-        bytes32 leaf = keccak256(abi.encode(seasonId, msg.sender, eligibleScore, rank, amount));
+        // The leaf binds the immutable snapshot block. Current eligible balances may
+        // legitimately change after season finality, so claims never depend on them.
+        bytes32 leaf = keccak256(abi.encode(seasonId, snapshotBlock[seasonId], msg.sender, eligibleScore, rank, amount));
         if (!MerkleProof.verify(proof, merkleRoot[seasonId], leaf)) revert InvalidProof();
         if (claimedAmount[seasonId] + amount > totalAllocated[seasonId] || amount > totalAccounted) revert InvalidAmount();
 
@@ -190,7 +191,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         uint256 amount,
         bytes32[] calldata proof
     ) external view returns (bool) {
-        bytes32 leaf = keccak256(abi.encode(seasonId, account, eligibleScore, rank, amount));
+        bytes32 leaf = keccak256(abi.encode(seasonId, snapshotBlock[seasonId], account, eligibleScore, rank, amount));
         return rootPublished[seasonId] && MerkleProof.verify(proof, merkleRoot[seasonId], leaf);
     }
 }
