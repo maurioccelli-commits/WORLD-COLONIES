@@ -207,7 +207,7 @@ async function runHealthProbe(key){
   try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("Tiempo de espera agotado (10 s).")),10000)})]);}
   finally{clearTimeout(timer);}
  };
- if(cfg.rankingApiUrl&&["ranking","finalization","prizes","rewards"].includes(key))return runMerkleHealthProbe(key,timeout);
+ if((cfg.rankingApiUrl||!ranking)&&["ranking","finalization","prizes","rewards"].includes(key))return runMerkleHealthProbe(key,timeout);
  if(key==="rpc"){
   if(!readProvider&&!provider)return {configured:false,detail:"No hay proveedor RPC disponible."};
   const p=readProvider||provider;const [network,block]=await timeout(Promise.all([p.getNetwork(),p.getBlockNumber()]));
@@ -510,7 +510,7 @@ async function runAllHealthChecks(){
 
 async function inspectManualPrize(){
  try{
-  if(cfg.rankingApiUrl)throw Error("Los premios Merkle se reclaman individualmente por cada ganador con su prueba. No se permiten pagos manuales.");
+  if(cfg.rankingApiUrl||!ranking)throw Error("Los premios Merkle se reclaman individualmente por cada ganador con su prueba. No se permiten pagos manuales.");
   if(!vault)throw Error("PrizeVault no está configurado.");
   const field=$("manualPrizeWallet"),recipient=(field?.value||"").trim();
   if(!ethers.isAddress(recipient))throw Error("Ingresá una billetera válida.");
@@ -533,7 +533,7 @@ async function inspectManualPrize(){
 }
 async function manualPayPrize(){
  try{
-  if(cfg.rankingApiUrl)throw Error("Los premios Merkle solo se reclaman con la prueba individual del beneficiario.");
+  if(cfg.rankingApiUrl||!ranking)throw Error("Los premios Merkle solo se reclaman con la prueba individual del beneficiario.");
   if(!manualPrizeCandidate)throw Error("Primero verificá una billetera beneficiaria.");
   const owner=await (new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)"],provider)).owner();
   if(!adminExecutionReady||!wallet||wallet.toLowerCase()!==owner.toLowerCase())throw Error("Para ejecutar el pago debés conectar la billetera propietaria del contrato.");
@@ -670,7 +670,8 @@ async function refreshSeasonWinnersReview(){
  const container=$("seasonWinnersReview");if(!container)return;
  container.replaceChildren();
  try{
-  if(cfg.rankingApiUrl){
+  if(cfg.rankingApiUrl||!ranking){
+   if(!cfg.rankingApiUrl)throw Error("El indexador externo no está configurado en web/config.js.");
    const snapshot=await fetchExternalRanking(seasonId);
    const rows=await Promise.all(snapshot.entries.slice(0,30).map(async entry=>({
     rank:entry.rank,account:entry.account,score:BigInt(entry.score),amount:entry.amount===undefined?null:BigInt(entry.amount),
@@ -723,7 +724,8 @@ async function refreshSeasonWinnersReview(){
 async function refreshSeasonFinalizationStatus(){
  const button=$("continueSeasonFinalizationBtn");
  try{
-  if(cfg.rankingApiUrl){
+  if(cfg.rankingApiUrl||!ranking){
+   if(!cfg.rankingApiUrl)throw Error("El indexador externo no está configurado en web/config.js.");
    if(!vault||!manager){setText("seasonFinalizationStatus","MerklePrizeVault o SeasonManager no configurados.");if(button)button.disabled=true;return;}
    const [seasonData,finalized,published,publishedAt,reviewPeriod,winners,snapshotBlock]=await Promise.all([
     manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rootPublished(seasonId),vault.publishedAt(seasonId),
@@ -762,7 +764,8 @@ async function refreshSeasonFinalizationStatus(){
 }
 async function continueSeasonFinalization(){
  try{
-  if(cfg.rankingApiUrl){
+  if(cfg.rankingApiUrl||!ranking){
+   if(!cfg.rankingApiUrl)throw Error("El indexador externo no está configurado en web/config.js.");
    if(!vault||!manager)throw Error("MerklePrizeVault o SeasonManager no configurados.");
    const [seasonData,finalized,published,publishedAt,reviewPeriod]=await Promise.all([
     manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rootPublished(seasonId),
