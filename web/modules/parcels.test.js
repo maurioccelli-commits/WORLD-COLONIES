@@ -29,29 +29,19 @@ test("parcel UI no longer uses the wallet's total token balance as defense",()=>
  assert.match(source,/defenseCapOf\(id\)/);
 });
 
-test("100 selected parcels are split into four independent batches of 25",()=>{
- const ids=Array.from({length:100},(_,i)=>i+1);
- const chunks=splitBatch(ids);
- assert.deepEqual(Array.from(chunks,chunk=>chunk.length),[25,25,25,25]);
- assert.deepEqual(Array.from(chunks).flatMap(chunk=>Array.from(chunk)),ids);
- assert.ok(chunks.every(chunk=>chunk.length<=25));
- assert.deepEqual(Array.from(splitBatch(Array.from({length:26},(_,i)=>i+1)),chunk=>chunk.length),[25,1]);
- assert.deepEqual(Array.from(splitBatch([7,9,11],2),chunk=>Array.from(chunk)),[[7,9],[11]]);
+test("automatic quantity purchases use contract-assigned IDs and bounded 25-parcel operations",()=>{
  assert.ok(source.includes("LAND_BATCH_MAX_PER_OPERATION=25"));
- assert.ok(source.includes("for(let index=0;index<chunks.length;index++)"));
- assert.ok(source.includes("submitAtomicBatch(["));
- assert.ok(source.includes("encodeFunctionData(\"approve\",[addr(\"landSale\"),total])"));
- assert.ok(source.includes("encodeFunctionData(\"buyLands\",[chunkIds.map(BigInt)])"));
- assert.ok(source.includes("parsed?.name===\"LandPurchased\""));
- assert.ok(source.includes("parsed?.name===\"LandsPurchased\""));
- assert.ok(source.includes("summary.firstLandId"));
- assert.ok(source.includes("summary.lastLandId"));
- assert.ok(source.includes("summary.prizeSeasonId"));
- assert.ok(source.includes("event.prizeSeasonId"));
- assert.ok(source.includes("event.totalPaid"));
- assert.ok(source.includes("event.prizeAmount"));
- assert.ok(source.includes("event.developmentAmount"));
- assert.ok(source.includes("event.creatorAmount"));
+ assert.ok(source.includes("requested<1||requested>100"));
+ assert.ok(source.includes("for(let offset=0;offset<requested;offset+=LAND_BATCH_MAX_PER_OPERATION)"));
+ assert.ok(source.includes("quantity=Math.min(LAND_BATCH_MAX_PER_OPERATION,requested-offset)"));
+ assert.ok(source.includes("encodeFunctionData(\"buyAvailableLands\",[quantity])"));
+ assert.ok(source.includes("autoAssign:true,quantity"));
+ assert.ok(source.includes("journal.update(row.id,{ids,status:\"confirmed\""));
+ assert.ok(source.includes("expectedIds=row.ids.length?[...row.ids]:[...events.keys()]"));
+ assert.ok(source.includes("summaryValid=quantity===1?!summary:!!summary"));
  assert.ok(source.includes("window.WC_WORLD_APP_BATCH_READY!==true"));
- assert.ok(source.includes("selectedLandBatch.delete(id)"));
+ assert.ok(source.includes("encodeFunctionData(\"buyLand\",[id])"));
+ assert.doesNotMatch(source,/encodeFunctionData\(\"buyLands\"/);
+ assert.doesNotMatch(source,/selectedLandBatch/);
+ assert.doesNotMatch(source,/addSelectedLandToBatch|buySelectedLandBatch|clearLandBatch/);
 });
