@@ -159,12 +159,54 @@ async function prepareSeasonCreation(){
   }
  }catch(error){setText("seasonCreatorPreview",error.shortMessage||error.message||String(error));setDisabled("prepareSeasonCreationBtn",false);}
 }
+async function runMerkleHealthProbe(key,timeout){
+ if(!vault||!manager)return {configured:false,detail:"MerklePrizeVault o SeasonManager no están configurados."};
+ const [seasonData,finalized,rootPublished,pool,winners,snapshotBlock,publishedAt,reviewPeriod,totalAllocated]=await timeout(Promise.all([
+  manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rootPublished(seasonId),
+  vault.prizePool(seasonId),vault.winnerCount(seasonId),vault.snapshotBlock(seasonId),
+  vault.publishedAt(seasonId),vault.ROOT_REVIEW_PERIOD(),vault.totalAllocated(seasonId)
+ ]));
+ const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
+ const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
+ const tokenRead=new ethers.Contract(seasonData.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
+ const productionFinalized=await timeout(tokenRead.productionFinalized());
+ const managerCheck=adminHealthContract(addr("seasonManager"),[
+  "function isModuleOperational(uint256,uint8) view returns(bool)",
+  "function emergencyPaused() view returns(bool)",
+  "function getModuleState(uint256,uint8) view returns(uint8)"
+ ]);
+ const [productionOperational,prizeOperational,claimsOperational,prizeState,claimsState,emergencyPaused]=await timeout(Promise.all([
+  managerCheck.isModuleOperational(seasonId,2),managerCheck.isModuleOperational(seasonId,6),
+  managerCheck.isModuleOperational(seasonId,7),managerCheck.getModuleState(seasonId,6),
+  managerCheck.getModuleState(seasonId,7),managerCheck.emergencyPaused()
+ ]));
+ const labels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+ if(key==="ranking"){
+  const snapshot=await timeout(fetchExternalRanking(seasonId));
+  return {ok:true,degraded:!snapshot.entries.length&&ended,detail:"Indexador externo operativo. Modo "+snapshot.mode+"; "+snapshot.entries.length+" entradas visibles; bloque #"+snapshot.snapshotBlock+"; producción finalizada: "+(productionFinalized?"sí":"no")+"."};
+ }
+ if(key==="finalization"){
+  const reviewEnds=BigInt(publishedAt)+BigInt(reviewPeriod);
+  const reviewComplete=rootPublished&&BigInt(latestBlock.timestamp)>=reviewEnds;
+  const blocked=ended&&(!productionFinalized||!rootPublished||!prizeOperational||Number(prizeState)!==0||emergencyPaused);
+  return {ok:true,degraded:blocked,detail:"Temporada terminada: "+(ended?"sí":"no")+"; producción liquidada: "+(productionFinalized?"sí":"no")+"; raíz Merkle: "+(rootPublished?"publicada":"pendiente")+"; snapshot: "+snapshotBlock+"; ganadores: "+winners+"; revisión: "+(reviewComplete?"completa":rootPublished?"en curso":"no iniciada")+"; finalidad: "+(finalized?"completa":"pendiente")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
+ }
+ if(key==="prizes"){
+  return {ok:true,degraded:ended&&(!productionFinalized||!rootPublished||!finalized),detail:"MerklePrizeVault operativo. Pozo: "+fmt(pool,18)+" WLD; asignación: "+fmt(totalAllocated,18)+" WLD; raíz "+(rootPublished?"publicada":"pendiente")+"; ganadores: "+winners+"; finalización: "+(finalized?"completa":"pendiente")+"."};
+ }
+ if(key==="rewards"){
+  return {ok:true,degraded:!claimsOperational||Number(claimsState)!==0||emergencyPaused||(!finalized&&ended),detail:"Reclamaciones Merkle "+(finalized?"habilitadas":"bloqueadas hasta la finalidad")+"; módulo de cobro "+(labels[Number(claimsState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
+ }
+ throw Error("Comprobación Merkle desconocida.");
+}
+
 async function runHealthProbe(key){
  const timeout=async promise=>{
   let timer;
   try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("Tiempo de espera agotado (10 s).")),10000)})]);}
   finally{clearTimeout(timer);}
  };
+ if(cfg.rankingApiUrl&&["ranking","finalization","prizes","rewards"].includes(key))return runMerkleHealthProbe(key,timeout);
  if(key==="rpc"){
   if(!readProvider&&!provider)return {configured:false,detail:"No hay proveedor RPC disponible."};
   const p=readProvider||provider;const [network,block]=await timeout(Promise.all([p.getNetwork(),p.getBlockNumber()]));
