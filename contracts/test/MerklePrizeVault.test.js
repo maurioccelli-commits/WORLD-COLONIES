@@ -1,0 +1,114 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("MerklePrizeVault", function () {
+  async function fixture() {
+    const [owner, player, sale, outsider] = await ethers.getSigners();
+    const WLD = await ethers.getContractFactory("MockWLD");
+    const wld = await WLD.deploy();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const start = now + 100;
+    await manager.createSeason("Merkle Season", "MS", start);
+    const season = await manager.seasons(1);
+    const token = await ethers.getContractAt("SeasonToken", season.token);
+
+    const NFT = await ethers.getContractFactory("SeasonalLandNFT");
+    const land = await NFT.deploy(owner.address);
+    await land.configureSeasonIdentity(1);
+    const Minter = await ethers.getContractFactory("MockLandMinter");
+    const minter = await Minter.deploy(await land.getAddress());
+    await land.setSale(await minter.getAddress());
+    await minter.mint(player.address, 1);
+
+    const Production = await ethers.getContractFactory("ProductionEngine");
+    const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
+    await manager.setSeasonModule(1, await production.getAddress(), true, false);
+
+    const Vault = await ethers.getContractFactory("MerklePrizeVault");
+    const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    await manager.setSeasonClosureModules(1, await production.getAddress(), await vault.getAddress());
+    await vault.setSaleAuthorization(sale.address, true);
+    await wld.mint(sale.address, 1000);
+    await wld.connect(sale).transfer(await vault.getAddress(), 1000);
+    await vault.connect(sale).recordDeposit(1, 1000);
+
+    return { owner, player, sale, outsider, wld, manager, token, land, production, vault, start, season };
+  }
+
+  async function moveTo(timestamp) {
+    await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
+    await ethers.provider.send("evm_mine", []);
+  }
+
+  async function mintAndFinalizeProduction(production, token, player) {
+    const address = await production.getAddress();
+    await ethers.provider.send("hardhat_impersonateAccount", [address]);
+    await ethers.provider.send("hardhat_setBalance", [address, ethers.toBeHex(ethers.parseEther("1"))]);
+    const signer = await ethers.getSigner(address);
+    await token.connect(signer).mintEligibleForProduction(player, 100);
+    await token.connect(signer).markProductionFinalized();
+    await ethers.provider.send("hardhat_stopImpersonatingAccount", [address]);
+  }
+
+  it("publishes a reviewed root, blocks transfers until finality, pays once and preserves accounting", async function () {
+    const { player, wld, manager, token, production, vault, start, season } = await fixture();
+    await moveTo(start);
+    await mintAndFinalizeProduction(production, token, player.address);
+    await moveTo(Number(season.endTime));
+
+    const snapshotBlock = await ethers.provider.getBlockNumber();
+    const amount = 1000n;
+    const leaf = ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(
+      ["uint256","address","uint256","uint256","uint256"],
+      [1,player.address,100,1,amount]
+    ));
+    await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, amount);
+    expect(await vault.rootPublished(1)).to.equal(true);
+    expect(await vault.seasonFinalized(1)).to.equal(false);
+    await expect(token.connect(player).transfer((await ethers.getSigners())[0].address, 1))
+      .to.be.revertedWithCustomError(token, "SeasonClosing");
+
+    await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
+    await vault.finalizeSeason(1);
+    expect(await vault.seasonFinalized(1)).to.equal(true);
+
+    await expect(vault.connect(player).claimPrize(1, 100, 1, amount, []))
+      .to.emit(vault, "PrizeClaimed")
+      .withArgs(1, player.address, amount, 1);
+    expect(await wld.balanceOf(player.address)).to.equal(amount);
+    expect(await vault.totalAccounted()).to.equal(0);
+    await expect(vault.connect(player).claimPrize(1, 100, 1, amount, []))
+      .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
+  });
+
+  it("rejects a claim whose score or Merkle proof does not match the on-chain eligible balance", async function () {
+    const { player, manager, token, production, vault, start, season } = await fixture();
+    await moveTo(start);
+    await mintAndFinalizeProduction(production, token, player.address);
+    await moveTo(Number(season.endTime));
+    const snapshotBlock = await ethers.provider.getBlockNumber();
+    const leaf = ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(
+      ["uint256","address","uint256","uint256","uint256"],
+      [1,player.address,100,1,1000]
+    ));
+    await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
+    await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
+    await vault.finalizeSeason(1);
+    await expect(vault.connect(player).claimPrize(1, 99, 1, 1000, []))
+      .to.be.revertedWithCustomError(vault, "EligibilityMismatch");
+    await expect(vault.connect(player).claimPrize(1, 100, 1, 999, []))
+      .to.be.revertedWithCustomError(vault, "InvalidProof");
+  });
+
+  it("requires production finalization and a complete prize-pool allocation before root publication", async function () {
+    const { manager, token, vault, season } = await fixture();
+    await moveTo(Number(season.endTime));
+    await expect(vault.publishMerkleRoot(1, ethers.ZeroHash, await ethers.provider.getBlockNumber(), 0, 0))
+      .to.be.revertedWithCustomError(vault, "ProductionNotFinalized");
+    const [owner] = await ethers.getSigners();
+    await expect(vault.connect(owner).publishMerkleRoot(1, ethers.ZeroHash, await ethers.provider.getBlockNumber(), 1, 1000))
+      .to.be.revertedWithCustomError(vault, "ProductionNotFinalized");
+  });
+});
