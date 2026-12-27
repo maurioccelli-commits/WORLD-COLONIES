@@ -214,12 +214,16 @@ const recovery = `  const reuseExistingMockWld = process.env.REUSE_EXISTING_MOCK
         totalSupply !== expectedSupply || deployerBalance !== expectedSupply) {
       throw new Error("Existing MockWLD does not match the expected name, symbol, decimals, supply and deployer balance. No new token will be created.");
     }
-    const scanFromBlock = Number(process.env.MOCKWLD_SCAN_FROM_BLOCK || "38881000");
+    // Full history through this block was already verified successfully in CI run 52023075177.
+    // MockWLD is permissionless-mint on Sepolia, so only newly added mint events need scanning now.
+    const verifiedHistoryThroughBlock = 38889652;
+    const scanFromBlock = Number(process.env.MOCKWLD_SCAN_FROM_BLOCK || String(verifiedHistoryThroughBlock + 1));
     const latestBlock = await ethers.provider.getBlockNumber();
     const scanToBlock = Number(process.env.MOCKWLD_SCAN_TO_BLOCK || String(latestBlock));
     if (!Number.isSafeInteger(scanFromBlock) || !Number.isSafeInteger(scanToBlock) ||
-        scanFromBlock < 0 || scanToBlock < scanFromBlock || scanToBlock > latestBlock) {
-      throw new Error("Invalid existing MockWLD mint-history scan block range.");
+        scanFromBlock !== verifiedHistoryThroughBlock + 1 ||
+        scanToBlock < scanFromBlock || scanToBlock > latestBlock) {
+      throw new Error("Invalid incremental MockWLD mint-history scan range or unrecognized verified checkpoint.");
     }
     const mintFilter = existingMock.filters.Transfer(ethers.ZeroAddress, null);
     let mintedTotal = 0n;
@@ -247,9 +251,9 @@ const recovery = `  const reuseExistingMockWld = process.env.REUSE_EXISTING_MOCK
         }
       }
     }
-    if (mintedTotal !== expectedSupply || mintedToDeployer !== expectedSupply ||
-        mintEventCount !== 1 || deployerMintEventCount !== 1) {
-      throw new Error("Existing MockWLD mint history does not match exactly one one-million-token mint to the deployer in the full configured history range through the latest block. No new token will be created.");
+    if (mintedTotal !== 0n || mintedToDeployer !== 0n ||
+        mintEventCount !== 0 || deployerMintEventCount !== 0) {
+      throw new Error("Unexpected MockWLD mint event found after the previously verified history checkpoint. Deployment stopped; investigate the new mint before proceeding.");
     }
     wld = wldAddress;
     mockWldAddress = wldAddress;
