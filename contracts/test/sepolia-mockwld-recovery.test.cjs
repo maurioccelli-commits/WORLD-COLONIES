@@ -21,6 +21,7 @@ const originalManagerBlock = `  const manager = await deployContract("SeasonMana
   await seasonTx.wait();
   // createSeason deploys the season-specific ERC-20 internally; keep its cost separate
   // from the reusable game contracts and their configuration transactions.
+  const seasonTokenCreationTxHash = seasonTx.hash.toLowerCase();
   const seasonId = await manager.seasonCount();`;
 
 const original = `  if (wldAddress) {
@@ -53,6 +54,7 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
     assert.match(updated, /REUSE_EXISTING_SEASON_MANAGER/);
     assert.match(updated, /EXPECTED_EXISTING_SEASON_MANAGER_ADDRESS/);
     assert.match(updated, /RECOVERY_REUSED_SEASON_MANAGER/);
+    assert.match(updated, /seasonTokenCreationTxHash = "0x79b1b8a3ffec010f592d397c7f726ca2c00a6d307186e9fbd4221b503b87c314"/);
     assert.ok(updated.includes("manager.owner()"));
     assert.ok(updated.includes("manager.seasonCount()"));
     assert.ok(updated.includes("manager.seasons(expectedSeasonId)"));
