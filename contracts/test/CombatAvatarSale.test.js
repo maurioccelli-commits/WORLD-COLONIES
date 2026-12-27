@@ -12,9 +12,10 @@ describe("Combat avatar soulbound sale", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await manager.createSeason("Season 1", "S1", now + 1000);
+    const season = await manager.seasons(1);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
-    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 1);
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 30);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
 
     const Vault = await ethers.getContractFactory("PrizeVault");
@@ -24,6 +25,10 @@ describe("Combat avatar soulbound sale", function () {
 
     const AvatarNFT = await ethers.getContractFactory("CombatAvatarNFT");
     const avatarNFT = await AvatarNFT.deploy(owner.address);
+    await avatarNFT.configureSeasonIdentity(1);
+    expect(await avatarNFT.name()).to.equal("WORLD COLONIES AVATAR S1");
+    expect(await avatarNFT.symbol()).to.equal("AVATAR-S1");
+    await manager.setSeasonAvatarNFT(1, await avatarNFT.getAddress());
 
     const Sale = await ethers.getContractFactory("CombatAvatarSale");
     const sale = await Sale.deploy(
@@ -38,6 +43,9 @@ describe("Combat avatar soulbound sale", function () {
 
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await avatarNFT.setSale(await sale.getAddress());
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 7 * 24 * 60 * 60]);
+    await ethers.provider.send("evm_mine", []);
+    await manager.openAvatarSales(1);
 
     const price = ethers.parseUnits("2.5", 18);
     await wld.mint(buyer.address, ethers.parseUnits("1000", 18));
@@ -72,6 +80,8 @@ describe("Combat avatar soulbound sale", function () {
 
     expect(await avatarNFT.ownerOf(1)).to.equal(buyer.address);
     expect(await avatarNFT.ownerOf(2)).to.equal(buyer.address);
+    const metadata = JSON.parse(Buffer.from((await avatarNFT.tokenURI(1)).split(",")[1], "base64").toString("utf8"));
+    expect(metadata.name).to.equal("AVATAR S1 00001");
     expect(await avatarNFT.avatarCountOf(buyer.address)).to.equal(2);
     expect(await avatarNFT.totalMinted()).to.equal(2);
     expect(await vault.prizePool(1)).to.equal(prize);

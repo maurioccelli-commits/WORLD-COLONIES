@@ -24,10 +24,10 @@ async function loadSeasonModules(){
  const combatAddress=seasonAddress("combatEngine");
  const progressionAddress=seasonAddress("landProgression");
  const rankingAddress=seasonAddress("rankingEngine");
- production=productionAddress!==zero?new ethers.Contract(productionAddress,PRODUCTION_ABI,signer):null;
- progression=progressionAddress!==zero?new ethers.Contract(progressionAddress,LAND_PROGRESSION_ABI,signer):null;
- combat=combatAddress!==zero?new ethers.Contract(combatAddress,COMBAT_ABI,signer):null;
- ranking=rankingAddress!==zero?new ethers.Contract(rankingAddress,RANK_ABI,signer):null;
+ production=productionAddress!==zero?new ethers.Contract(productionAddress,PRODUCTION_ABI,provider):null;
+ progression=progressionAddress!==zero?new ethers.Contract(progressionAddress,LAND_PROGRESSION_ABI,provider):null;
+ combat=combatAddress!==zero?new ethers.Contract(combatAddress,COMBAT_ABI,provider):null;
+ ranking=rankingAddress!==zero?new ethers.Contract(rankingAddress,RANK_ABI,provider):null;
 }
 
 async function selectSeason(){
@@ -44,5 +44,6 @@ async function selectSeason(){
   invalidateLandGrantPreview();invalidateManualPrizePreview();
   await refreshSeasonFinalizationStatus().catch(e=>log("Estado de cierre: "+(e.message||String(e))));
   runAllHealthChecks().catch(e=>log("Diagnóstico administrativo: "+(e.message||String(e))));
+  refreshAdminOperations().catch(e=>log("Controles modulares: "+(e.message||String(e))));
  }
 }

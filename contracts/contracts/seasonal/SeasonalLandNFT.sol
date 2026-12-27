@@ -3,14 +3,22 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/utils/Strings.sol";
+import "@openzeppelin/contracts/utils/Base64.sol";
 
 interface IPlayerRegistryView { function isRegistered(address account) external view returns (bool); }
 
 /// @notice Soulbound land ownership for the seasonal WORLD COLONIES game.
 contract SeasonalLandNFT is ERC721, Ownable {
+    using Strings for uint256;
     uint256 public constant MAX_LANDS = 18_000;
     uint256 public constant MAX_SALE_LAND_ID = 16_500;
     uint256 public constant FIRST_REWARD_LAND_ID = MAX_SALE_LAND_ID + 1;
+
+    /// @notice Season identity is configured once before the season is opened.
+    uint256 public seasonId;
+    bool public seasonIdentityConfigured;
+    uint16[] private _existingLandIds;
 
     address public sale;
     address public playerRegistry;
@@ -19,8 +27,11 @@ contract SeasonalLandNFT is ERC721, Ownable {
     uint256 public highestMintedLandId;
     mapping(uint256 => uint64) public mintedAt;
     mapping(address => uint256) public landCountOf;
+    mapping(address => uint256) public purchasedLandCountOf;
 
     error ZeroAddress();
+    error InvalidSeasonIdentity();
+    error SeasonIdentityAlreadyConfigured();
     error SaleAlreadyConfigured();
     error PlayerRegistryAlreadyConfigured();
     error AdminControllerAlreadyConfigured();
@@ -33,6 +44,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     error SoulboundNonTransferable();
     error SoulboundApprovalsDisabled();
 
+    event SeasonIdentityConfigured(uint256 indexed seasonId);
     event SaleConfigured(address indexed saleAddress);
     event PlayerRegistryConfigured(address indexed registry);
     event AdminControllerConfigured(address indexed controller);
@@ -44,6 +56,57 @@ contract SeasonalLandNFT is ERC721, Ownable {
         Ownable(initialOwner)
     {
         if (initialOwner == address(0)) revert ZeroAddress();
+    }
+
+    /// @notice Binds this NFT collection to exactly one season. Its local parcel IDs restart at 1.
+    function configureSeasonIdentity(uint256 seasonId_) external onlyOwner {
+        if (seasonIdentityConfigured) revert SeasonIdentityAlreadyConfigured();
+        if (seasonId_ == 0) revert InvalidSeasonIdentity();
+        seasonId = seasonId_;
+        seasonIdentityConfigured = true;
+        emit SeasonIdentityConfigured(seasonId_);
+    }
+
+    function name() public view override returns (string memory) {
+        if (!seasonIdentityConfigured) return "WORLD COLONIES PLOT";
+        return string.concat("WORLD COLONIES PLOT S", seasonId.toString());
+    }
+
+    function symbol() public view override returns (string memory) {
+        if (!seasonIdentityConfigured) return "PLOT";
+        return string.concat("PLOT-S", seasonId.toString());
+    }
+
+    function existingLandIdsLength() external view returns (uint256) {
+        return _existingLandIds.length;
+    }
+
+    function existingLandIdAt(uint256 index) external view returns (uint16) {
+        return _existingLandIds[index];
+    }
+
+    function tokenURI(uint256 landId) public view override returns (string memory) {
+        if (_ownerOf(landId) == address(0)) revert ERC721NonexistentToken(landId);
+        if (!seasonIdentityConfigured) revert InvalidSeasonIdentity();
+        string memory displayId = string.concat("PLOT S", seasonId.toString(), " ", _padFiveDigits(landId));
+        bytes memory metadata = abi.encodePacked(
+            '{"name":"', displayId, '","description":"WORLD COLONIES seasonal land parcel","attributes":[{"trait_type":"Season","value":', seasonId.toString(), '},{"trait_type":"Land ID","value":', landId.toString(), '},{"trait_type":"Collection","value":"PLOT"}]}'
+        );
+        return string.concat("data:application/json;base64,", Base64.encode(metadata));
+    }
+
+    function _padFiveDigits(uint256 value) internal pure returns (string memory) {
+        string memory digits = value.toString();
+        if (value < 10) return string.concat("0000", digits);
+        if (value < 100) return string.concat("000", digits);
+        if (value < 1_000) return string.concat("00", digits);
+        if (value < 10_000) return string.concat("0", digits);
+        return digits;
+    }
+
+    function _registerLandId(uint256 landId) internal {
+        // Both mint paths reject an already-owned tokenId before reaching here, so a bitmap would add a redundant storage write.
+        _existingLandIds.push(uint16(landId));
     }
 
     function setSale(address sale_) external onlyOwner {
@@ -78,6 +141,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
         if (_ownerOf(landId) != address(0)) revert ParcelAlreadyMinted();
         totalMinted += 1;
         if (landId > highestMintedLandId) highestMintedLandId = landId;
+        _registerLandId(landId);
         mintedAt[landId] = uint64(block.timestamp);
         landCountOf[recipient] += 1;
         _safeMint(recipient, landId);
@@ -117,8 +181,10 @@ contract SeasonalLandNFT is ERC721, Ownable {
 
         totalMinted += 1;
         if (landId > highestMintedLandId) highestMintedLandId = landId;
+        _registerLandId(landId);
         mintedAt[landId] = uint64(block.timestamp);
         landCountOf[recipient] += 1;
+        purchasedLandCountOf[recipient] += 1;
         _safeMint(recipient, landId);
         emit LandMinted(landId, recipient, uint64(block.timestamp));
     }

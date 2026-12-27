@@ -45,7 +45,7 @@ A client-side "verified" flag is never proof. Backend verification must succeed 
 - Use MiniKit native transaction submission inside World App.
 - For parcel purchases, encode the exact WLD allowance and `buyLands(ids)` call in the same native atomic batch: approve only the exact total, then call the sale contract once.
 - Keep the contract-side `buyLands` maximum of 100 IDs and all existing validation/revert semantics.
-- Route every player and owner-EOA write through the same native transaction adapter. Keep each action's ABI, value, postcondition and recovery semantics explicit. Safe 2-of-3 administration remains a Safe Transaction Builder export rather than a signer transaction from an individual owner.
+- Apply the same native transaction adapter to other player-paid actions only after each action's ABI, value, gas sponsorship and confirmation semantics have been reviewed.
 - Treat MiniKit's returned user-operation hash as a userOpHash, not as a conventional transaction hash. The Developer Portal `GET https://developer.world.org/api/v2/minikit/userop/{user_op_hash}` returns `pending`, `success`, or `failed`, with `transaction_hash` populated when available. Never show success from submission alone. For the current vanilla-JS client, implement bounded polling of this documented endpoint (or a separately validated supported receipt adapter); on timeout/unknown state, reconcile the intended on-chain state before retrying.
 - Prevent duplicate submissions while a command is pending. On timeout/unknown receipt, reconcile on-chain state before allowing a retry.
 - Do not assume World App gas sponsorship is guaranteed for this third-party Mini App. Record who pays, limits and failure behavior before enabling production actions.
@@ -58,7 +58,7 @@ The first migration slice now uses a pinned MiniKit SDK import and World App pro
 - `web/modules/wallet.js` requests the account through the World App provider and refuses any chain other than World Chain Mainnet (480). It no longer calls `window.ethereum`, `wallet_switchEthereumChain`, or `wallet_addEthereumChain`.
 - `web/config.js` now targets chainId 480 and the World Chain Mainnet RPC.
 
-The adapter uses the World App SDK provider bridge for read-only ethers calls. All contract objects are connected to a provider, never to an ethers signer. Every player/owner-EOA write is encoded and submitted through MiniKit's native transaction command. Parcel and avatar purchase handlers build explicit atomic batches; the global purchase-ready flag remains false until the World App device and Developer Portal permission checks pass. This is not a MetaMask/EIP-1193 fallback: the provider is obtained exclusively from `getWorldAppProvider()` after the World App environment check.
+The adapter still uses the World App SDK's provider bridge for ethers reads and supported single-call actions. Parcel and avatar purchase handlers now build explicit atomic MiniKit batches; the global purchase-ready flag remains false until the World App device and Developer Portal permission checks pass. This is not a MetaMask/EIP-1193 fallback: the provider is obtained exclusively from `getWorldAppProvider()` after the World App environment check.
 
 **SDK payload contract resolved against the pinned package source:** `@worldcoin/minikit-js@2.0.3` exports `MiniKitSendTransactionOptions` with required `transactions: CalldataTransaction[]` and required `chainId`. Each calldata transaction uses `{ to, data, value? }`; the v2 response is `{ executedWith: 'minikit', data: { userOpHash, status, version, from, timestamp } }`. The source also retains deprecated v1 compatibility types (`transaction` / `address`), which explains the stale npm README example. The current official migration guide and the package's v2 source agree on `transactions` / `to` / `data`. Use only the v2 shape for the Mini App. Source inspected: `worldcoin/minikit-js` commit `13621e5b93ac85df348db97cd5b423341c174342`, `packages/core/src/commands/send-transaction/types.ts` and `.../index.ts`. This resolves the type-level discrepancy; it does **not** replace a real World App test. Do not enable purchases or ship a two-step approval fallback.
 
@@ -84,11 +84,9 @@ The old Render static preview and inherited HTML client are development artifact
 2. **Implemented at SDK/type level:** SDK pinned to `@worldcoin/minikit-js@2.0.3`; the v2 `transactions` payload and `to`/`data` fields were checked against the package source and migration guide. This does not replace a physical World App test.
 3. **Implemented on the research branch:** atomic batch submission, Developer Portal UserOperation polling, and successful on-chain receipt confirmation through the World App-backed ethers provider.
 4. **Implemented on the research branch:** parcel purchase sends exact `approve` + `buyLands(ids)` in one atomic World App batch; avatar purchase sends exact `approve` + `buyAvatars(quantity)` in one atomic batch. Both verify the corresponding sale event from the expected contract address.
-5. **Implemented on the research branch:** all remaining player/owner-EOA writes use the MiniKit adapter: player registration, production claims, combat reserves/attacks, parcel upgrades, allowance revocations, prize claims/finalization, administrative grants/configuration, module pause controls and sale opening. The adapter waits for UserOperation success and a successful on-chain receipt; state-changing admin actions also check their resulting state. Safe 2-of-3 admin remains an export to Safe Transaction Builder.
-6. **Implemented on the research branch:** static regression checks reject direct ethers signer contract instances and legacy direct writes; adapter tests cover single-contract calldata submission.
-7. Add optional IDKit request UI and a backend proof-verification service. The "Not now" path must remain fully playable.
-8. Add regression tests proving that verified and unverified states produce identical game permissions, prices, production, combat, ranking and rewards.
-9. Validate World App Developer Portal permissions, Mainnet chain 480, supported token/contract entrypoints, receipt polling, sponsorship availability and error recovery.
+5. Add optional IDKit request UI and a backend proof-verification service. The "Not now" path must remain fully playable.
+6. Add regression tests proving that verified and unverified states produce identical game permissions, prices, production, combat, ranking and rewards.
+7. Validate World App Developer Portal permissions, Mainnet chain 480, supported token/contract entrypoints, receipt polling, sponsorship availability and error recovery.
 
 Acceptance conditions:
 - Outside World App: no wallet connection and no live player transaction path.
@@ -98,33 +96,7 @@ Acceptance conditions:
 - A parcel purchase either completes as one atomic batch or has no on-chain effect; the UI never reports success from a submitted hash alone.
 - No production deployment, public transaction, or real-fund operation is part of this implementation work without separate explicit authorization.
 
-## 9. Developer Portal handoff — required before device acceptance
-
-The code is prepared for this handoff, but no live app ID, production URL, or contract addresses are assumed. Do not enter placeholder or zero addresses as permissions.
-
-After the production/test contracts have been deployed to World Chain Mainnet (chainId 480) and their addresses independently verified, configure the Mini App in World Developer Portal:
-
-1. Register/confirm the Mini App and set its HTTPS URL to the approved World App host. Use the exact URL and app identity issued by the Portal; do not use the old visual preview as a production URL.
-2. Add the deployed ERC-20 token addresses under the applicable Permit2/token permissions. At minimum, include WLD for parcel/avatar purchases and each season token that the Mini App must authorize or transfer, if applicable to the chosen flows.
-3. Add contract entrypoint permissions for deployed contracts and only methods actually called by the Mini App:
-   - PlayerRegistry: `register`.
-   - SeasonalLandSale: `buyLands`.
-   - CombatAvatarSale: `buyAvatars`.
-   - ProductionEngine: `claimProduction`.
-   - CombatEngine: `assignAttack`, `setDefenseReserve`, `attack`.
-   - LandProgression: `upgradeLand`.
-   - PrizeVault: `finalizeSeason`, `processSeasonFinalization`, `claimPrize`, `claimPrizeFor` where those owner/admin paths are enabled.
-   - AdminAssetController: `setSeasonProgression`, `grantLand`, `grantAvatars` where owner-EOA administration is enabled.
-   - SeasonManager: `setModuleState`, `setEmergencyPause`, `openLandSales`, `openAvatarSales` where owner-EOA administration is enabled.
-   - WLD ERC-20: `approve` for exact allowance batches.
-4. Confirm permissions are attached to the correct app and chain. Do not whitelist unrelated contracts or broad permissions to make tests pass.
-5. Return the issued Mini App ID and exact approved app URL/domain to the implementation operator. Keep any IDKit RP signing key server-side; never send it through chat or commit it to the repository.
-
-The UserOperation status lookup uses the documented Developer Portal API endpoint and does not require placing a private API key in the client. IDKit is optional and separate: if humanity verification is desired, create/configure its RP in the Portal and provide only the public `app_id`/`rp_id`; the RP signing key must be installed directly as a backend secret.
-
-**Do not enable `WC_WORLD_APP_BATCH_READY` merely because permissions were added.** First run the controlled World App device acceptance tests, verify the atomic approval+purchase UserOperation and all postconditions, inspect sponsorship/fee behavior, and test pending/unknown recovery. No Mainnet deployment or transaction is included in this handoff.
-
-## 10. Current implementation status and remaining gaps
+## 8. Current implementation status and remaining gaps
 
 Implemented on the research branch:
 - World App-only MiniKit bootstrap using `@worldcoin/minikit-js@2.0.3`.
@@ -138,10 +110,50 @@ Implemented on the research branch:
 - Added isolated Node tests for the exact v2 payload, successful on-chain receipt, reverted and pending receipts, invalid calldata, and rejection outside World App; the web validator runs these tests and checks atomic purchase wiring.
 
 Not yet implemented or verified:
-- Real World App device testing of SDK initialization, wallet auth, all migrated write paths, atomic parcel/avatar purchases, Developer Portal allowlists, and gas/permission behavior.
+- Real World App device testing of SDK initialization, wallet auth, atomic parcel/avatar purchases, Developer Portal allowlists, and gas/permission behavior.
 - Production-grade recovery across devices/sessions. The current parcel journal is browser-local `localStorage`, scoped by wallet and season; it validates stored records and blocks on malformed data, but it is not server-side and can be lost if browser storage is cleared. A `prepared` record created before MiniKit returns a `userOpHash` remains blocked and needs manual on-chain reconciliation. Do not enable purchases on the strength of this local journal alone.
-- World Developer Portal app registration, Mini App URL/domain, contract/token permissions and production configuration. App ID and contract addresses remain deliberately unset until the Portal/deployment handoff.
+- World Developer Portal app registration, domain/contract/token permissions and production configuration.
 - IDKit client request flow, backend RP-signature endpoint, proof verification endpoint, and durable minimal verification-status storage.
 - Automated tests for verified/unverified gameplay parity.
 
 The static validator is not a substitute for testing inside World App. No production contracts are configured in `web/config.js`; the chain target being set to 480 does not mean contracts have been deployed or any Mainnet action is enabled.
+
+## 9. MiniKit write migration status — 26/12/2026
+
+The research branch now routes every implemented player and EOA-admin contract write through `web/modules/world-transactions.js`. Contract objects used by the UI are provider/read-only objects; no write path relies on an ethers-connected signer. The adapter sends the v2 MiniKit `transactions` array on chain 480, requires native MiniKit execution, obtains the UserOperation hash, polls the Developer Portal UserOperation endpoint, and waits for a successful transaction receipt.
+
+Migrated write actions:
+- PlayerRegistry: `register`.
+- ERC-20 WLD: exact `approve` for land/avatar sale and `approve(0)` revocations.
+- SeasonalLandSale: `buyLands` (including single-parcel path).
+- CombatAvatarSale: `buyAvatars`.
+- ProductionEngine: `claimProduction` in batches of up to 50 parcel IDs.
+- CombatEngine: `assignAttack`, `setDefenseReserve`, `attack`.
+- LandProgression: `upgradeLand`.
+- PrizeVault: `finalizeSeason`, `claimPrize`, `claimPrizeFor`.
+- AdminAssetController: `grantLand`, `grantAvatars`.
+- SeasonManager and sale contracts: season creation, module/global pause controls, opening land/avatar sales, and sale start/resume operations.
+- EOA administration sends a set of related calls in one MiniKit request. The Safe 2-of-3 path remains an export for Safe Transaction Builder and is not represented as a MiniKit single-signer operation.
+
+The static web validator now checks the MiniKit wiring for player registration, parcel upgrades/revocations, avatar revocations, production claims, combat actions, season finalization, rewards and administrative batches, and rejects signer-bound contract instances in the relevant modules. Adapter tests cover both batch payloads and individual encoded contract calls. Contracts CI on commit `eb80ea374350fff95f1aab5a1c307e5dbd7a9066` passed for push (run [#51888814021](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51888814021)) and pull request (run [#51888817704](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51888817704)). Later commits add the season-creation guard, README status, and extra static assertions; those exact later commits still require a fresh CI run.
+
+### Developer Portal permission preparation
+
+After the contracts are deployed and their Mainnet addresses are independently verified, configure the Mini App on World Chain Mainnet (chain ID 480) with the following contract entrypoints. Do not whitelist zero addresses, Sepolia addresses, or unverified addresses.
+
+| Contract | Entry points used by the Mini App |
+|---|---|
+| PlayerRegistry | `register` |
+| WLD token | `approve` |
+| SeasonalLandSale | `buyLands`, `startSale`, `resumeSale` |
+| CombatAvatarSale | `buyAvatars`, `startSale`, `resumeSale` |
+| ProductionEngine | `claimProduction` |
+| CombatEngine | `assignAttack`, `setDefenseReserve`, `attack` |
+| LandProgression | `upgradeLand` |
+| PrizeVault | `finalizeSeason`, `claimPrize`, `claimPrizeFor` |
+| AdminAssetController | `grantLand`, `grantAvatars` |
+| SeasonManager | `createSeason`, `setModuleState`, `setEmergencyPause`, `openLandSales`, `openAvatarSales` |
+
+The WLD token and all deployed sale/engine/controller addresses must be entered using the actual deployment manifest. This client uses ERC-20 `approve` calls; do not enable Permit2 permissions unless the final transaction flow is deliberately changed to use Permit2. After allowlisting, test one controlled player registration, one low-value approved action, and one atomic `approve + buyLands` operation in World App. Verify the actual UserOperation, receipt, emitted events, and whether the operation is sponsored or asks the user for WLD. Keep `WC_WORLD_APP_BATCH_READY=false` until that acceptance test passes.
+
+Still outside repository-only completion: contract deployment and verified addresses, the production HTTPS Mini App URL, Developer Portal registration/permissions, physical World App acceptance tests, and optional IDKit backend/UI. No public deployment or transaction was performed as part of this migration.

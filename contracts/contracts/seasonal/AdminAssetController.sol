@@ -8,13 +8,18 @@ interface IGrantRegistry {
 }
 interface IGrantLandNFT {
     function adminMintTo(address recipient, uint256 landId) external;
+    function seasonId() external view returns (uint256);
+    function seasonIdentityConfigured() external view returns (bool);
 }
 interface IGrantAvatarNFT {
     function adminMintTo(address recipient, uint256 quantity) external returns (uint256);
+    function seasonId() external view returns (uint256);
+    function seasonIdentityConfigured() external view returns (bool);
 }
 interface IGrantSeasonManager {
     function owner() external view returns (address);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
+    function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
 }
 interface IGrantProgression {
     enum Specialization { None, Mining, Defensive }
@@ -32,6 +37,7 @@ contract AdminAssetController is Ownable {
     IGrantLandNFT public immutable landNFT;
     IGrantAvatarNFT public immutable avatarNFT;
     IGrantSeasonManager public immutable seasonManager;
+    uint256 public immutable seasonId;
     mapping(uint256 => address) public progressionForSeason;
 
     error ZeroAddress();
@@ -45,6 +51,8 @@ contract AdminAssetController is Ownable {
     error SeasonAlreadyEnded();
     error ConfigurationLocked();
     error AdminOwnerMismatch();
+    error ModulePaused();
+    error AvatarGrantTooEarly();
 
     event LandGranted(address indexed administrator, address indexed recipient, uint256 indexed landId, uint8 level, uint8 specialization);
     event AvatarsGranted(uint256 indexed seasonId, address indexed administrator, address indexed recipient, uint256 quantity, uint256 firstTokenId);
@@ -65,6 +73,8 @@ contract AdminAssetController is Ownable {
         registry = IGrantRegistry(registry_);
         landNFT = IGrantLandNFT(landNFT_);
         avatarNFT = IGrantAvatarNFT(avatarNFT_);
+        if (!landNFT.seasonIdentityConfigured() || landNFT.seasonId() != initialSeasonId || !avatarNFT.seasonIdentityConfigured() || avatarNFT.seasonId() != initialSeasonId) revert InvalidSeason();
+        seasonId = initialSeasonId;
         IGrantProgression initial = IGrantProgression(initialProgression);
         if (initial.seasonId() != initialSeasonId || initial.landNFT() != landNFT_ || initial.owner() != initialOwner || initial.seasonManager() == address(0)) revert InvalidProgression();
         seasonManager = IGrantSeasonManager(initial.seasonManager());
@@ -80,7 +90,7 @@ contract AdminAssetController is Ownable {
     }
 
     function _setSeasonProgression(uint256 seasonId_, address progression_) internal {
-        if (seasonId_ == 0 || progression_ == address(0)) revert InvalidProgression();
+        if (seasonId_ != seasonId || progression_ == address(0)) revert InvalidSeason();
         if (progressionForSeason[seasonId_] != address(0)) revert ProgressionAlreadyConfigured();
         (address seasonToken, uint64 startTime,) = seasonManager.seasons(seasonId_);
         if (seasonToken == address(0)) revert InvalidSeason();
@@ -92,6 +102,8 @@ contract AdminAssetController is Ownable {
     }
 
     function grantLand(uint256 seasonId_, address recipient, uint256 landId, uint8 level, uint8 specialization) external onlySeasonAdmin {
+        if (seasonId_ != seasonId) revert InvalidSeason();
+        if (!seasonManager.isModuleOperational(seasonId_, 8)) revert ModulePaused();
         if (recipient == address(0)) revert ZeroAddress();
         if (!registry.isRegistered(recipient)) revert PlayerNotRegistered();
         if (level == 0 || level > 5) revert InvalidLevel();
@@ -115,12 +127,15 @@ contract AdminAssetController is Ownable {
     }
 
     function grantAvatars(uint256 seasonId_, address recipient, uint256 quantity) external onlySeasonAdmin returns (uint256 firstTokenId) {
+        if (seasonId_ != seasonId) revert InvalidSeason();
+        if (!seasonManager.isModuleOperational(seasonId_, 8)) revert ModulePaused();
         if (recipient == address(0)) revert ZeroAddress();
         if (!registry.isRegistered(recipient)) revert PlayerNotRegistered();
         if (quantity == 0 || quantity > 100) revert InvalidQuantity();
-        (address seasonToken,, uint64 endTime) = seasonManager.seasons(seasonId_);
+        (address seasonToken, uint64 startTime, uint64 endTime) = seasonManager.seasons(seasonId_);
         if (seasonToken == address(0)) revert InvalidSeason();
         if (block.timestamp >= endTime) revert SeasonAlreadyEnded();
+        if (block.timestamp < uint256(startTime) + 7 days) revert AvatarGrantTooEarly();
         firstTokenId = avatarNFT.adminMintTo(recipient, quantity);
         emit AvatarsGranted(seasonId_, msg.sender, recipient, quantity, firstTokenId);
     }

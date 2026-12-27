@@ -254,3 +254,41 @@
 - Se detectó una debilidad en el propio control: `npm audit || true` ocultaba cualquier resultado de seguridad, incluso alertas graves. Se corrigió para que CI permita las alertas bajas conocidas, pero falle ante vulnerabilidades de gravedad alta o crítica. Se aplicó el mismo criterio a Devnet.
 - La auditoría actual sigue mostrando 10 alertas bajas heredadas de la compatibilidad Ethers v5 incluida por Hardhat 2. No se fuerza Hardhat 3: es una migración mayor y debe probarse por separado antes de sustituir la herramienta actual.
 - La CI verde no equivale a una auditoría independiente. No se fusionó, desplegó ni ejecutó ninguna transacción en redes.
+
+
+## Administración modular independiente y cierre desacoplado (25-12-2026)
+
+- SeasonManager define nueve módulos: ventas de parcelas, ventas de avatares, producción, combate, mejoras, ranking, procesamiento de premios, cobro de premios y concesiones administrativas.
+- Cada módulo puede quedar ACTIVE, PAUSED, DISABLED o COMPLETED por temporada. La pausa global bloquea operaciones protegidas sin sobrescribir los estados individuales.
+- Los cambios administrativos registran actor, temporada, módulo, estado anterior/nuevo, timestamp y hash del motivo.
+- Las ventas tienen aperturas separadas: parcelas durante los primeros siete días; avatares desde el día ocho. El día ocho no abre automáticamente la venta de avatares.
+- La siguiente temporada no puede abrir ventas hasta que producción y asignación de premios de la anterior estén finalizadas. No se añade una espera arbitraria.
+- Producción, combate, mejoras, ranking, reparto/cobro de premios y concesiones comprueban su propio estado operativo. Las puntuaciones siguen sincronizadas con los saldos mientras el procesamiento final del ranking está pausado.
+- La finalización de producción ya no inicia el ranking en la misma transacción. El ranking puede iniciarse y continuar de forma independiente, evitando que un fallo del ranking revierta el último lote de producción.
+- finalize-season.js usa lote configurable de producción (1–100, predeterminado 100), inicia ranking en una etapa separada y respeta pausas de producción, ranking y premios.
+- Se añadieron pruebas de apertura explícita, día ocho, pausa/reanudación independiente y pausa global. La compilación y suite completa deben verificarse en CI.
+- Sin despliegues ni transacciones en redes.
+
+
+- La interfaz administrativa prepara lotes JSON compatibles con Safe Transaction Builder cuando el propietario es una Safe 2-de-3; no intenta ejecutar directamente desde la billetera de un firmante. El lote requiere importación, dos firmas y ejecución en Safe.
+- El diagnóstico de ventas combina el estado del módulo en SeasonManager con el estado local de cada contrato de venta. Los módulos COMPLETED no ofrecen reactivación desde la interfaz.
+
+
+## Creador visual de temporadas en Administración (25-12-2026)
+
+- Se añadió un creador visual que reutiliza `SeasonManager.createSeason(name,symbol,startTime,durationDays)`; no añade otro contrato ni modifica temporadas ya creadas.
+- Ofrece variantes de 5, 10, 15, 30 y 365 días, además de duración personalizada en días enteros positivos. El valor inicial es 15 días.
+- La vista previa consulta el último bloque, el contador de temporadas y el cierre anterior. Propone el mayor entre 24 horas de preparación y el final de la temporada anterior, evitando solapamientos.
+- Muestra ID, token, inicio, cierre y las tres fases exactas: Producción, Producción + ataques y Guerra total. Cada fase ocupa un tercio de la duración total.
+- Con propietario individual, requiere confirmación y firma explícita. Con Safe compatible, solo prepara el JSON para Transaction Builder y exige dos firmas. No abre ventas ni despliega módulos automáticamente.
+- Limitado a World Chain Sepolia (chain ID 4801), como el script existente. No habilita Mainnet.
+- Se añadieron pruebas unitarias para presets, valores personalizados, límites uint64, cálculo de fases y separación de temporadas.
+- Pendiente: CI y validación manual de importación Safe. Esta modificación no envió transacciones ni desplegó contratos.
+
+
+## Estado COMPLETED terminal en los módulos (25-12-2026)
+
+- Revisión de los controles modulares detectó que la interfaz ya bloqueaba la reactivación de un módulo COMPLETED, pero el contrato todavía permitía que el propietario lo reactivara mediante `setModuleState` o, en ventas, mediante `openLandSales`/`openAvatarSales`.
+- Se endureció `SeasonManager._setModuleState`: una vez que el estado on-chain llega a COMPLETED, ninguna ruta puede devolverlo a ACTIVE, PAUSED o DISABLED. El estado terminal queda impuesto por contrato, no solo por la interfaz.
+- Se añadió prueba para reactivación directa de combate y reapertura explícita de venta de parcelas; ambas deben revertir.
+- CI aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51852971914: compilación, pruebas de contratos, validación frontend, scripts, Safe, integración Sepolia, simulación local World Chain y ranking-stress completados correctamente. No se modificó ningún contrato desplegado ni se envió una transacción.

@@ -8,6 +8,9 @@ const scriptSources = [...html.matchAll(/<script\s+src=["']([^"']+)["']/gi)].map
 const localScripts = scriptSources.filter(source => source.startsWith("./")).map(source => path.resolve(__dirname, source));
 const expectedOrder = [
   "config.js",
+  "modules/world-app.js",
+  "modules/world-transactions.js",
+  "modules/land-purchase-journal.js",
   "modules/refresh-coordinator.js",
   "modules/core.js",
   "modules/seasons.js",
@@ -22,6 +25,7 @@ const expectedOrder = [
   "modules/live-data.js",
   "modules/globe.js",
   "modules/admin-health.js",
+  "modules/season-creator.js",
   "modules/admin.js"
 ];
 const actualOrder = localScripts.map(file => path.relative(__dirname, file).replace(/\\/g, "/"));
@@ -31,6 +35,113 @@ if (html.match(/<script>([\s\S]*?)<\/script>/i)) {
 }
 if (JSON.stringify(actualOrder) !== JSON.stringify(expectedOrder)) {
   throw new Error("Frontend modules are missing or loaded in the wrong order: " + actualOrder.join(", "));
+}
+
+const worldAppAdapterPath = path.join(__dirname, "modules", "world-app.js");
+const worldAppAdapter = fs.readFileSync(worldAppAdapterPath, "utf8");
+const walletSource = fs.readFileSync(path.join(__dirname, "modules", "wallet.js"), "utf8");
+const worldTransactionsSource = fs.readFileSync(path.join(__dirname, "modules", "world-transactions.js"), "utf8");
+const purchaseJournalSource = fs.readFileSync(path.join(__dirname, "modules", "land-purchase-journal.js"), "utf8");
+const parcelSource = fs.readFileSync(path.join(__dirname, "modules", "parcels.js"), "utf8");
+const avatarSource = fs.readFileSync(path.join(__dirname, "modules", "avatars.js"), "utf8");
+const adminSource = fs.readFileSync(path.join(__dirname, "modules", "admin.js"), "utf8");
+const rewardsSource = fs.readFileSync(path.join(__dirname, "modules", "rewards.js"), "utf8");
+const seasonsSource = fs.readFileSync(path.join(__dirname, "modules", "seasons.js"), "utf8");
+const tokensSource = fs.readFileSync(path.join(__dirname, "modules", "tokens.js"), "utf8");
+const productionSource = fs.readFileSync(path.join(__dirname, "modules", "production.js"), "utf8");
+const combatSource = fs.readFileSync(path.join(__dirname, "modules", "combat.js"), "utf8");
+const configSource = fs.readFileSync(path.join(__dirname, "config.js"), "utf8");
+if (!worldAppAdapter.includes("@worldcoin/minikit-js@2.0.3/+esm") ||
+    !worldAppAdapter.includes("MiniKit.isInWorldApp()") ||
+    !worldAppAdapter.includes("getWorldAppProvider()")) {
+  throw new Error("The World App-only MiniKit bootstrap or pinned SDK import is missing.");
+}
+if (walletSource.includes("window.ethereum") ||
+    walletSource.includes("wallet_switchEthereumChain") ||
+    walletSource.includes("wallet_addEthereumChain")) {
+  throw new Error("The player wallet flow must not use injected wallets or external network switching.");
+}
+if (/new ethers\.Contract\([^\n]*,\s*signer\)/.test(walletSource) ||
+    !walletSource.includes('new ethers.Contract(addr("seasonManager"),MANAGER_ABI,provider)') ||
+    !walletSource.includes('new ethers.Contract(addr("landSale"),SALE_ABI,provider)')) {
+  throw new Error("Legacy contract instances must remain read-only; wallet writes must be migrated to the MiniKit transaction adapter first.");
+}
+
+const allWalletContractSources = [walletSource, parcelSource, avatarSource, adminSource, rewardsSource, seasonsSource, tokensSource, productionSource, combatSource];
+if (allWalletContractSources.some(source => /new ethers\.Contract\([^\n]*,\s*signer\)/.test(source))) {
+  throw new Error("No contract instance may be connected to an ethers signer; contract reads must be provider-only.");
+}
+const directWritePattern = /\.(?:register|approve|upgradeLand|finalizeSeason|claimPrize|claimPrizeFor|grantLand|grantAvatars|processSeasonFinalization|setSeasonProgression|setModuleState|setEmergencyPause|startSale|resumeSale|openLandSales|openAvatarSales)\s*\(/;
+if ([walletSource, parcelSource, avatarSource, adminSource, rewardsSource].some(source => directWritePattern.test(source))) {
+  throw new Error("A legacy direct contract write remains; all player/admin writes must use the MiniKit adapter.");
+}
+for (const source of [walletSource, parcelSource, avatarSource, adminSource, rewardsSource, productionSource, combatSource]) {
+  if (/WC_WORLD_TRANSACTIONS\.submit(?:ContractCall|AtomicBatch)/.test(source) === false && source !== adminSource) {
+    throw new Error("A contract-writing module is missing the MiniKit transaction adapter.");
+  }
+}
+if (!adminSource.includes("submitAtomicBatch(transactions,{provider})") ||
+    !adminSource.includes("createAdminSafeBatch") ||
+    !rewardsSource.includes('submitContractCall(vault,"claimPrize"') ||
+    !walletSource.includes('submitContractCall(playerRegistry,"register"') ||
+    !parcelSource.includes('submitContractCall(currentProgression,"upgradeLand"') ||
+    !avatarSource.includes('submitContractCall(currentWld,"approve"')) {
+  throw new Error("Player registration, rewards, upgrades, approvals, and administrative operations must be routed through MiniKit (or Safe export).");
+}
+if (!productionSource.includes('submitContractCall(currentProduction,"claimProduction"') ||
+    !combatSource.includes('submitContractCall(currentCombat,"assignAttack"') ||
+    !combatSource.includes('submitContractCall(currentCombat,"setDefenseReserve"') ||
+    !combatSource.includes('submitContractCall(currentCombat,"attack"') ||
+    !rewardsSource.includes('submitContractCall(vault,"finalizeSeason"')) {
+  throw new Error("Production, combat, and season-finalization writes must use the confirmed MiniKit adapter.");
+}
+if (/new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(seasonsSource) ||
+    /new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(tokensSource)) {
+  throw new Error("Season and token contract instances must remain read-only.");
+}
+if (!walletSource.includes("window.WC_WORLD_PROVIDER") ||
+    !walletSource.includes("const target=480;") ||
+    !configSource.includes("chainId: 480")) {
+  throw new Error("The wallet flow must use the World App provider on World Chain Mainnet (480).");
+}
+const connectWalletStart = walletSource.indexOf("async function connectWallet(){");
+const providerBinding = walletSource.indexOf("bindWorldAppProviderEvents(window.WC_WORLD_PROVIDER)", connectWalletStart);
+const worldAppReadyAwait = walletSource.indexOf("await window.WCWorldAppReady", connectWalletStart);
+if (connectWalletStart < 0 || worldAppReadyAwait < 0 || providerBinding < worldAppReadyAwait ||
+    !walletSource.includes('worldProvider.on("accountsChanged"') ||
+    !walletSource.includes('worldProvider.on("chainChanged"') ||
+    walletSource.includes('if(window.WC_WORLD_PROVIDER&&typeof window.WC_WORLD_PROVIDER.on')) {
+  throw new Error("World App account/network listeners must bind after the asynchronous MiniKit provider is ready.");
+}
+const preflight = walletSource.indexOf('connectStage="network_preflight";', connectWalletStart);
+const authRequest = walletSource.indexOf('provider.send("eth_requestAccounts",[])', connectWalletStart);
+const postAuthNetworkCheck = walletSource.indexOf('connectStage="network_verification";', connectWalletStart);
+if (preflight < 0 || authRequest < 0 || postAuthNetworkCheck < 0 ||
+    !(providerBinding < preflight && preflight < authRequest && authRequest < postAuthNetworkCheck)) {
+  throw new Error("World Chain 480 must be checked before requesting wallet access and checked again after authorization.");
+}
+if (!worldTransactionsSource.includes("transactions:normalized") ||
+    !worldTransactionsSource.includes("options.onSubmitted") ||
+    !purchaseJournalSource.includes("wc.land-purchase-journal.v1") ||
+    !worldTransactionsSource.includes("chainId:480") ||
+    !worldTransactionsSource.includes("/api/v2/minikit/userop/") ||
+    !worldTransactionsSource.includes("USER_OP_PENDING") ||
+    !worldTransactionsSource.includes("waitForTransactionReceipt") ||
+    !worldTransactionsSource.includes("provider.waitForTransaction")) {
+  throw new Error("The World App adapter must submit the pinned v2 atomic payload and verify a successful on-chain receipt.");
+}
+if (!parcelSource.includes("submitAtomicBatch") ||
+    !parcelSource.includes("encodeFunctionData(\"buyLands\"") ||
+    !parcelSource.includes("LandPurchased") ||
+    !avatarSource.includes("submitAtomicBatch") ||
+    !avatarSource.includes("encodeFunctionData(\"buyAvatars\"") ||
+    !avatarSource.includes("AvatarsPurchased")) {
+  throw new Error("Parcel and avatar purchases must use atomic approve + purchase batches and verify their purchase events.");
+}
+if (!worldAppAdapter.includes("window.WC_WORLD_APP_BATCH_READY=false") ||
+    !parcelSource.includes("window.WC_WORLD_APP_BATCH_READY!==true") ||
+    !avatarSource.includes("window.WC_WORLD_APP_BATCH_READY!==true")) {
+  throw new Error("Parcel and avatar purchases must remain disabled until real World App validation is complete.");
 }
 
 const sources = [];
@@ -91,8 +202,11 @@ if (!html.includes("WORLD COLONIES no añade una comisión propia")) {
   throw new Error("The market page must state that the game adds no direct swap fee.");
 }
 
+require(path.join(__dirname, "modules", "world-transactions.test.js"));
 require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
 require(path.join(__dirname, "modules", "combat.test.js"));
 require(path.join(__dirname, "modules", "parcels.test.js"));
+require(path.join(__dirname, "modules", "land-purchase-journal.test.js"));
 require(path.join(__dirname, "modules", "admin-health.test.js"));
+require(path.join(__dirname, "modules", "season-creator.test.js"));
 console.log("Validated " + localScripts.length + " ordered frontend scripts and their shared global scope.");

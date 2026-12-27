@@ -10,8 +10,15 @@ import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface ISaleSeasonRouter {
     function owner() external view returns (address);
-    function nextSeasonForSale() external view returns (uint256);
+    function activeLandSalesSeason() external view returns (uint256);
+    function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
+    function isLandSalesWindowOpen(uint256 seasonId) external view returns (bool);
+    function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
+    function seasonLandNFT(uint256 seasonId) external view returns (address);
 }
+
+interface ISeasonTokenRankingView { function rankingEngine() external view returns (address); }
+interface ISeasonRankingRefresh { function refreshAccount(address account) external; }
 
 interface IPrizeVaultRecorder {
     function isSeasonReady(uint256 seasonId) external view returns (bool);
@@ -23,6 +30,8 @@ interface ISeasonalLandNFT {
     function totalMinted() external view returns (uint256);
     function MAX_LANDS() external view returns (uint256);
     function exists(uint256 landId) external view returns (bool);
+    function seasonId() external view returns (uint256);
+    function seasonIdentityConfigured() external view returns (bool);
 }
 
 /// @notice Primary land sale. Splits every WLD payment atomically: 70/20/10.
@@ -33,6 +42,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     uint256 public constant DEVELOPMENT_BPS = 2_000;
     uint256 public constant BPS_DENOMINATOR = 10_000;
     uint256 public constant MAX_SALE_LAND_ID = 16_500;
+    uint256 public constant MAX_LAND_BATCH = 100;
 
     IERC20 public immutable wld;
     ISeasonalLandNFT public immutable landNFT;
@@ -51,7 +61,9 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     error SoldOut();
     error InvalidLandId();
     error ParcelAlreadySold();
+    error InvalidBatchSize();
     error InvalidPrizeSeason();
+    error SaleWindowClosed();
     error AdminOwnerMismatch();
 
     event SaleStarted(uint256 indexed landPrice);
@@ -70,6 +82,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         uint256 developmentAmount,
         uint256 creatorAmount
     );
+
+    event LandsPurchased(address indexed buyer, uint256 indexed prizeSeasonId, uint256 quantity, uint256 totalPaid, uint256 firstLandId, uint256 lastLandId);
 
     constructor(
         address initialOwner,
@@ -118,22 +132,49 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         _unpause();
     }
 
-    /// @notice Buys the exact parcel selected by the player and routes the prize share to the current/next season.
+    /// @notice Buys one selected parcel. Kept for compatibility; uses the same atomic batch path.
     function buyLand(uint256 landId) external nonReentrant whenNotPaused returns (uint256 mintedLandId) {
-        if (!saleStarted) revert SaleNotStarted();
-        if (landNFT.totalMinted() >= landNFT.MAX_LANDS()) revert SoldOut();
-        if (landId == 0 || landId > MAX_SALE_LAND_ID) revert InvalidLandId();
-        if (landNFT.exists(landId)) revert ParcelAlreadySold();
+        uint256[] memory ids = new uint256[](1);
+        ids[0] = landId;
+        _buyLands(ids);
+        return landId;
+    }
 
-        uint256 prizeSeasonId = seasonManager.nextSeasonForSale();
-        if (prizeSeasonId == 0 || !IPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) {
-            revert InvalidPrizeSeason();
+    /// @notice Buys several selected parcels in one payment and one transaction.
+    /// @dev The full 70/20/10 split, prize accounting, all mints and ranking refresh are atomic.
+    function buyLands(uint256[] calldata landIds)
+        external
+        nonReentrant
+        whenNotPaused
+        returns (uint256 firstLandId)
+    {
+        uint256[] memory ids = landIds;
+        return _buyLands(ids);
+    }
+
+    function _buyLands(uint256[] memory landIds) internal returns (uint256 firstLandId) {
+        if (!saleStarted) revert SaleNotStarted();
+        uint256 quantity = landIds.length;
+        if (quantity == 0 || quantity > MAX_LAND_BATCH) revert InvalidBatchSize();
+        if (landNFT.totalMinted() + quantity > landNFT.MAX_LANDS()) revert SoldOut();
+
+        for (uint256 i; i < quantity; ++i) {
+            uint256 landId = landIds[i];
+            if (landId == 0 || landId > MAX_SALE_LAND_ID) revert InvalidLandId();
+            if (landNFT.exists(landId)) revert ParcelAlreadySold();
+            for (uint256 j; j < i; ++j) {
+                if (landIds[j] == landId) revert ParcelAlreadySold();
+            }
         }
 
-        uint256 amount = landPrice;
+        uint256 prizeSeasonId = seasonManager.activeLandSalesSeason();
+        if (prizeSeasonId == 0 || seasonManager.seasonLandNFT(prizeSeasonId) != address(landNFT) || !landNFT.seasonIdentityConfigured() || landNFT.seasonId() != prizeSeasonId) revert InvalidPrizeSeason();
+        if (!seasonManager.isModuleOperational(prizeSeasonId, 0) || !seasonManager.isLandSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
+        if (!IPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
+
+        uint256 amount = landPrice * quantity;
         uint256 prizeAmount = Math.mulDiv(amount, PRIZE_BPS, BPS_DENOMINATOR);
         uint256 developmentAmount = Math.mulDiv(amount, DEVELOPMENT_BPS, BPS_DENOMINATOR);
-        // Creator receives the remainder so the split always equals the exact payment.
         uint256 creatorAmount = amount - prizeAmount - developmentAmount;
 
         wld.safeTransferFrom(msg.sender, address(this), amount);
@@ -142,17 +183,27 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         wld.safeTransfer(developmentTreasury, developmentAmount);
         wld.safeTransfer(creatorTreasury, creatorAmount);
 
-        landNFT.mintTo(msg.sender, landId);
-        mintedLandId = landId;
+        firstLandId = landIds[0];
+        uint256 lastLandId;
+        for (uint256 i; i < quantity; ++i) {
+            uint256 landId = landIds[i];
+            landNFT.mintTo(msg.sender, landId);
+            lastLandId = landId;
+            emit LandPurchased(
+                msg.sender,
+                landId,
+                prizeSeasonId,
+                landPrice,
+                Math.mulDiv(landPrice, PRIZE_BPS, BPS_DENOMINATOR),
+                Math.mulDiv(landPrice, DEVELOPMENT_BPS, BPS_DENOMINATOR),
+                landPrice - Math.mulDiv(landPrice, PRIZE_BPS, BPS_DENOMINATOR) - Math.mulDiv(landPrice, DEVELOPMENT_BPS, BPS_DENOMINATOR)
+            );
+        }
 
-        emit LandPurchased(
-            msg.sender,
-            landId,
-            prizeSeasonId,
-            amount,
-            prizeAmount,
-            developmentAmount,
-            creatorAmount
-        );
+        (address seasonToken,,) = seasonManager.seasons(prizeSeasonId);
+        address rankingAddress = ISeasonTokenRankingView(seasonToken).rankingEngine();
+        if (rankingAddress != address(0)) ISeasonRankingRefresh(rankingAddress).refreshAccount(msg.sender);
+
+        emit LandsPurchased(msg.sender, prizeSeasonId, quantity, amount, firstLandId, lastLandId);
     }
 }

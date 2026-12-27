@@ -14,8 +14,10 @@ describe("Registered player administration and atomic asset grants", function ()
     const registry = await Registry.deploy(owner.address);
     const Land = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await Land.deploy(owner.address);
+    await land.configureSeasonIdentity(1);
     const Avatar = await ethers.getContractFactory("CombatAvatarNFT");
     const avatar = await Avatar.deploy(owner.address);
+    await avatar.configureSeasonIdentity(1);
     const Progression = await ethers.getContractFactory("LandProgression");
     const progression = await Progression.deploy(
       await land.getAddress(), await manager.getAddress(), season.token, 1, owner.address, ethers.ZeroAddress
@@ -81,6 +83,8 @@ describe("Registered player administration and atomic asset grants", function ()
     await controller.transferOwnership(outsider.address);
     await controller.connect(outsider).grantLand(1, player.address, 17999, 3, 2);
     expect(await land.ownerOf(17999)).to.equal(player.address);
+    expect(await land.existingLandIdsLength()).to.equal(1n);
+    expect(await land.existingLandIdAt(0)).to.equal(17999n);
     expect(await progression.levelOf(17999)).to.equal(3);
     expect(await progression.specializationOf(17999)).to.equal(2);
     await expect(controller.connect(owner).grantLand(1, player.address, 18002, 1, 0))
@@ -166,7 +170,10 @@ describe("Registered player administration and atomic asset grants", function ()
   });
 
   it("grants avatars only to registered players and enforces per-operation quantity limits", async function () {
-    const { owner, player, unregistered, avatar, controller } = await fixture();
+    const { owner, player, unregistered, avatar, controller, manager } = await fixture();
+    const season = await manager.seasons(1);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 7 * 24 * 60 * 60]);
+    await ethers.provider.send("evm_mine", []);
     await expect(controller.connect(owner).grantAvatars(1, unregistered.address, 1))
       .to.be.revertedWithCustomError(controller, "PlayerNotRegistered");
     await expect(controller.connect(owner).grantAvatars(1, player.address, 0))
@@ -181,26 +188,26 @@ describe("Registered player administration and atomic asset grants", function ()
     expect(await avatar.ownerOf(3)).to.equal(player.address);
   });
 
-  it("blocks parcel and avatar grants at the exact season end while allowing the next season", async function () {
-    const { owner, player, manager, land, avatar, controller } = await fixture();
+  it("blocks grants at season end and rejects using one season controller for another season", async function () {
+    const { owner, player, manager, land, controller } = await fixture();
     const first = await manager.seasons(1);
     await manager.createSeason("Season 2", "S2", Number(first.endTime));
     const second = await manager.seasons(2);
 
+    await expect(controller.connect(owner).grantLand(2, player.address, 16501, 1, 0))
+      .to.be.revertedWithCustomError(controller, "InvalidSeason");
+    await expect(controller.connect(owner).grantAvatars(2, player.address, 1))
+      .to.be.revertedWithCustomError(controller, "InvalidSeason");
+
     await ethers.provider.send("evm_setNextBlockTimestamp", [Number(first.endTime)]);
     await ethers.provider.send("evm_mine", []);
-
     await expect(controller.connect(owner).grantLand(1, player.address, 16501, 1, 0))
       .to.be.revertedWithCustomError(controller, "SeasonAlreadyEnded");
     await expect(controller.connect(owner).grantAvatars(1, player.address, 1))
       .to.be.revertedWithCustomError(controller, "SeasonAlreadyEnded");
-
-    await expect(controller.connect(owner).grantAvatars(2, player.address, 2))
-      .to.emit(controller, "AvatarsGranted")
-      .withArgs(2, owner.address, player.address, 2, 1);
-    expect(await avatar.avatarCountOf(player.address)).to.equal(2);
-    expect(await land.exists(16501)).to.equal(false);
+    expect(await controller.seasonId()).to.equal(1n);
     expect(second.token).not.to.equal(ethers.ZeroAddress);
+    expect(await land.exists(16501)).to.equal(false);
   });
 
   it("restricts all grants to the configured controller and Safe owner", async function () {
@@ -233,51 +240,78 @@ describe("Registered player administration and atomic asset grants", function ()
     const season = await manager.seasons(1);
     await manager.createSeason("Season 2", "S2", Number(season.endTime) + 1000);
     const nextSeason = await manager.seasons(2);
+    const Land = await ethers.getContractFactory("SeasonalLandNFT");
+    const land2 = await Land.deploy(owner.address);
+    await land2.configureSeasonIdentity(2);
     const Progression = await ethers.getContractFactory("LandProgression");
     const unlinked = await Progression.deploy(
-      await land.getAddress(), await manager.getAddress(), nextSeason.token, 2, owner.address, ethers.ZeroAddress
+      await land2.getAddress(), await manager.getAddress(), nextSeason.token, 2, owner.address, ethers.ZeroAddress
     );
     await expect(controller.connect(owner).setSeasonProgression(2, await unlinked.getAddress()))
-      .to.be.revertedWithCustomError(controller, "InvalidProgression");
+      .to.be.revertedWithCustomError(controller, "InvalidSeason");
   });
 
-  it("allows the Safe owner to bind exactly one progression for each future season", async function () {
-    const { owner, manager, registry, land, avatar, controller } = await fixture();
+  it("deploys a separate NFT pair and admin controller for each new season", async function () {
+    const { owner, player, manager, registry, controller } = await fixture();
     const first = await manager.seasons(1);
     await manager.createSeason("Season 2", "S2", Number(first.endTime));
     const second = await manager.seasons(2);
+    const Land = await ethers.getContractFactory("SeasonalLandNFT");
+    const land2 = await Land.deploy(owner.address);
+    await land2.configureSeasonIdentity(2);
+    await land2.setPlayerRegistry(await registry.getAddress());
+    const Minter = await ethers.getContractFactory("MockLandMinter");
+    const minter2 = await Minter.deploy(await land2.getAddress());
+    await land2.setSale(await minter2.getAddress());
+    await minter2.mint(player.address, 1);
+    const Avatar = await ethers.getContractFactory("CombatAvatarNFT");
+    const avatar2 = await Avatar.deploy(owner.address);
+    await avatar2.configureSeasonIdentity(2);
+    await avatar2.setPlayerRegistry(await registry.getAddress());
     const Progression = await ethers.getContractFactory("LandProgression");
     const progression2 = await Progression.deploy(
-      await land.getAddress(), await manager.getAddress(), second.token, 2, owner.address,
-      await controller.getAddress()
+      await land2.getAddress(), await manager.getAddress(), second.token, 2, owner.address, ethers.ZeroAddress
     );
-    await expect(controller.connect(owner).setSeasonProgression(2, await progression2.getAddress()))
-      .to.emit(controller, "SeasonProgressionConfigured")
-      .withArgs(2, await progression2.getAddress());
-    expect(await controller.progressionForSeason(2)).to.equal(await progression2.getAddress());
-    await expect(controller.connect(owner).setSeasonProgression(2, await progression2.getAddress()))
-      .to.be.revertedWithCustomError(controller, "ProgressionAlreadyConfigured");
-    const player = (await ethers.getSigners())[1];
-    await controller.connect(owner).grantLand(2, player.address, 16506, 2, 1);
-    expect(await land.ownerOf(16506)).to.equal(player.address);
-    expect(await progression2.levelOf(16506)).to.equal(2);
+    const Controller = await ethers.getContractFactory("AdminAssetController");
+    const controller2 = await Controller.deploy(
+      owner.address, await registry.getAddress(), await land2.getAddress(),
+      await avatar2.getAddress(), 2, await progression2.getAddress()
+    );
+    await land2.setAdminController(await controller2.getAddress());
+    await avatar2.setAdminController(await controller2.getAddress());
+    await progression2.setAdminController(await controller2.getAddress());
+
+    await expect(controller.connect(owner).grantLand(2, player.address, 16501, 2, 1))
+      .to.be.revertedWithCustomError(controller, "InvalidSeason");
+    await controller2.connect(owner).grantLand(2, player.address, 16501, 2, 1);
+    expect(await controller2.seasonId()).to.equal(2n);
+    expect(await land2.ownerOf(16501)).to.equal(player.address);
+    expect(await land2.existingLandIdsLength()).to.equal(2n);
+    expect(await land2.existingLandIdAt(0)).to.equal(1n);
+    expect(await land2.existingLandIdAt(1)).to.equal(16501n);
+    const metadata = JSON.parse(Buffer.from((await land2.tokenURI(1)).split(",")[1], "base64").toString("utf8"));
+    expect(metadata.name).to.equal("PLOT S2 00001");
+    expect(await progression2.levelOf(16501)).to.equal(2);
   });
 
-  it("locks future progression linkage at the exact season start", async function () {
+  it("does not permit a season-one controller to bind a season-two progression", async function () {
     const { owner, manager, land, controller } = await fixture();
     const first = await manager.seasons(1);
     await manager.createSeason("Season 2", "S2", Number(first.endTime));
     const second = await manager.seasons(2);
+    const Land = await ethers.getContractFactory("SeasonalLandNFT");
+    const land2 = await Land.deploy(owner.address);
+    await land2.configureSeasonIdentity(2);
     const Progression = await ethers.getContractFactory("LandProgression");
     const progression2 = await Progression.deploy(
-      await land.getAddress(), await manager.getAddress(), second.token, 2, owner.address,
+      await land2.getAddress(), await manager.getAddress(), second.token, 2, owner.address,
       await controller.getAddress()
     );
 
     await ethers.provider.send("evm_setNextBlockTimestamp", [Number(second.startTime)]);
     await ethers.provider.send("evm_mine", []);
     await expect(controller.connect(owner).setSeasonProgression(2, await progression2.getAddress()))
-      .to.be.revertedWithCustomError(controller, "ConfigurationLocked");
+      .to.be.revertedWithCustomError(controller, "InvalidSeason");
     expect(await controller.progressionForSeason(2)).to.equal(ethers.ZeroAddress);
   });
 

@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("PrizeVault", function () {
-  async function fixture(maxWinners = 2, mintParcels = true) {
+  async function fixture(maxWinners = 30, mintParcels = true) {
     const [owner, playerA, playerB, sale, outsider] = await ethers.getSigners();
 
     const MockWLD = await ethers.getContractFactory("MockWLD");
@@ -26,9 +26,11 @@ describe("PrizeVault", function () {
 
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await NFT.deploy(owner.address);
+    await land.configureSeasonIdentity(1);
     const Minter = await ethers.getContractFactory("MockLandMinter");
     const minter = await Minter.deploy(await land.getAddress());
     await land.setSale(await minter.getAddress());
+    await manager.setSeasonLandNFT(1, await land.getAddress());
     if (mintParcels) {
       await minter.mint(playerA.address, 1);
       await minter.mint(playerB.address, 2);
@@ -58,8 +60,18 @@ describe("PrizeVault", function () {
     }
   }
 
+  async function markProductionFinalized(production, manager) {
+    const season = await manager.seasons(1);
+    const token = await ethers.getContractAt("SeasonToken", season.token);
+    const productionAddress = await production.getAddress();
+    await ethers.provider.send("hardhat_impersonateAccount", [productionAddress]);
+    await ethers.provider.send("hardhat_setBalance", [productionAddress, ethers.toBeHex(ethers.parseEther("1"))]);
+    await token.connect(await ethers.getSigner(productionAddress)).markProductionFinalized();
+    await ethers.provider.send("hardhat_stopImpersonatingAccount", [productionAddress]);
+  }
+
   it("fails closed when manager ownership changes before vault ownership", async function () {
-    const { owner, outsider, manager, vault, sale } = await fixture(2, false);
+    const { owner, outsider, manager, vault, sale } = await fixture(30, false);
     await manager.transferOwnership(outsider.address);
     await expect(vault.connect(owner).setSaleAuthorization(sale.address, false))
       .to.be.revertedWithCustomError(vault, "AdminOwnerMismatch");
@@ -139,7 +151,7 @@ describe("PrizeVault", function () {
   });
 
   it("finalizes and allocates an arbitrarily large cutoff tie across bounded calls", async function () {
-    const { playerA, ranking, manager, vault, wld, production } = await fixture(30, false);
+    const { playerA, ranking, manager, vault, wld, production, minter } = await fixture(30, false);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
     const tokenAddress = await token.getAddress();
@@ -152,11 +164,12 @@ describe("PrizeVault", function () {
       const digest = ethers.keccak256(ethers.toUtf8Bytes("prize-cutoff-tie-" + i));
       const account = ethers.getAddress("0x" + digest.slice(-40));
       players.push(account);
+      await minter.mint(account, i + 1);
       await ranking.connect(tokenSigner).updateScore(account, 100);
     }
 
     await moveTo(Number(season.endTime));
-    await closeProduction(production);
+    await markProductionFinalized(production, manager);
     await vault.finalizeSeason(1);
     expect(await ranking.finalized()).to.equal(false);
     expect(await vault.seasonFinalized(1)).to.equal(false);
@@ -171,12 +184,16 @@ describe("PrizeVault", function () {
     expect(await ranking.winnerCount()).to.equal(205);
     expect(await vault.seasonFinalized(1)).to.equal(true);
     let allocated = 0n;
+    const payouts = [];
     for (const account of players) {
       const amount = await vault.prizeAmount(1, account);
-      expect(amount).to.equal(4);
+      expect(amount === 4n || amount === 5n).to.equal(true);
+      payouts.push(amount);
       allocated += amount;
     }
-    expect(allocated).to.equal(820);
+    expect(payouts.filter(amount => amount === 5n)).to.have.length(180);
+    expect(payouts.filter(amount => amount === 4n)).to.have.length(25);
+    expect(allocated).to.equal(1000);
     expect(await vault.totalAccounted()).to.equal(1000);
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(1000);
 
@@ -184,7 +201,7 @@ describe("PrizeVault", function () {
   });
 
   it("adds the vacant 21st-30th shares equally to all 20 actual participants", async function () {
-    const { playerA, sale, ranking, manager, vault, wld, production } = await fixture(30, false);
+    const { playerA, sale, ranking, manager, vault, wld, production, minter } = await fixture(30, false);
     await wld.mint(sale.address, 99000);
     await wld.connect(sale).transfer(await vault.getAddress(), 99000);
     await vault.connect(sale).recordDeposit(1, 99000);
@@ -199,11 +216,12 @@ describe("PrizeVault", function () {
       const digest = ethers.keccak256(ethers.toUtf8Bytes("twenty-prize-player-" + i));
       const account = ethers.getAddress("0x" + digest.slice(-40));
       players.push(account);
+      await minter.mint(account, i + 1);
       await ranking.connect(tokenSigner).updateScore(account, 1000 - i);
     }
 
     await moveTo(Number(season.endTime));
-    await closeProduction(production);
+    await markProductionFinalized(production, manager);
     await vault.finalizeSeason(1);
 
     const shares = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150)];
@@ -236,6 +254,16 @@ describe("PrizeVault", function () {
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await expect(vault.setRankingEngine(1, await wrongRanking.getAddress()))
       .to.be.revertedWithCustomError(vault, "InvalidRankingEngine");
+  });
+
+  it("rejects a RankingEngine configured with fewer than the approved 30 positions", async function () {
+    const { owner, wld, manager } = await fixture();
+    const Ranking = await ethers.getContractFactory("RankingEngine");
+    const shortRanking = await Ranking.deploy(await manager.getAddress(), 1, 29);
+    const Vault = await ethers.getContractFactory("PrizeVault");
+    const freshVault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
+    await expect(freshVault.setRankingEngine(1, await shortRanking.getAddress()))
+      .to.be.revertedWithCustomError(freshVault, "InvalidRankingEngine");
   });
 
   it("accepts a 30-entry schedule and exposes the configured position count", async function () {
@@ -288,7 +316,7 @@ describe("PrizeVault", function () {
   });
 
   it("redistributes all vacant positions equally when fewer than 30 players participate", async function () {
-    const { playerA, manager, wld, vault, land, minter, production, start } = await fixture(2, false);
+    const { playerA, manager, wld, vault, land, minter, production, start } = await fixture(30, false);
     await minter.mint(playerA.address, 1);
     await moveTo(start + 3600);
     await production.connect(playerA).claimProduction([1]);

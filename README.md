@@ -2,17 +2,20 @@
 
 Juego Web3 competitivo por temporadas para World Chain. El mundo contiene 18.000 parcelas soulbound; los jugadores producen el token de la temporada, compiten mediante ataques deterministas y participan en un ranking con 30 posiciones premiadas.
 
-## Vista web
+## Mini App de World App
 
-**Vista previa visual:** https://world-colonies-visual-preview.onrender.com/
+**Producto objetivo:** Mini App exclusiva de World App, sobre World Chain Mainnet (chainId 480). No habrá cliente web independiente ni soporte para MetaMask, WalletConnect u otras billeteras externas.
 
-La web incluye Mi colonia, el mundo con globo interactivo de 18.000 territorios, combate, ranking y reglas. La tabla muestra el top 30 LIVE durante la temporada, con consulta on-chain cada 15 segundos y objetivo de retraso inferior a un minuto.
+La URL de vista previa visual que aparece en etapas de desarrollo no constituye una versión pública del juego ni habilita operaciones reales. Fuera de World App, la aplicación debe mostrar que el juego solo está disponible dentro de World App, sin fallback de billetera.
+
+World ID es opcional y solo verifica humanidad. Los usuarios verificados y no verificados tienen exactamente las mismas reglas, funciones, saldos, producción, combate, ranking, elegibilidad y premios.
 
 El feed del mundo publica únicamente eventos de combate confirmados. Identifica a los participantes por sus direcciones completas de billetera, nunca por nombre de usuario. Los robos muestran la cantidad exacta de CLY; los ataques sin botín muestran “y falló”.
 
 ## Reglas principales aprobadas
 
 - El mundo contiene 18.000 parcelas: IDs 1–16.500 para venta e IDs 16.501–18.000 reservados para recompensas especiales.
+- Cada temporada despliega contratos NFT independientes de parcelas y avatares, con nombre y símbolo propios (`WORLD COLONIES PLOT S1` / `PLOT-S1`, `WORLD COLONIES AVATAR S1` / `AVATAR-S1`). Los IDs visibles reinician en cada colección: `PLOT S1 00001`, `PLOT S2 00001`, etc. Cada NFT de parcelas mantiene su propio array compacto de IDs locales realmente acuñados; ProductionEngine liquida exclusivamente ese array y congela su longitud al iniciar el cierre.
 - La duración on-chain de cada temporada se configura al crearla; las tres fases tienen la misma duración: Producción, Producción y ataques, y Guerra total.
 - Los ataques se habilitan en las fases 2 y 3. Cada avatar da un intento por ronda fija de seis horas; las rondas argentinas comienzan a las 22:00, 04:00, 10:00 y 16:00. Cada atacante puede atacar un mismo objetivo una sola vez por ronda.
 - La reserva ofensiva queda bloqueada durante seis horas desde su asignación, independientemente del cambio de ronda. Se reparte por igual entre los avatares del atacante.
@@ -21,7 +24,7 @@ El feed del mundo publica únicamente eventos de combate confirmados. Identifica
 - Mejoras de parcela: 10, 20, 40 y 80 CLY de costo base por nivel; las parcelas mineras y defensivas pagan un recargo único del 25% sobre cada mejora. No se acumula.
 - Botín determinista: R = P × 0.50 × ((F_A − F_D) / F_A), solo cuando F_A > F_D. P es la producción acumulada disponible al atacar.
 - Los eventos X2 afectan exclusivamente la producción generada dentro de su intervalo. El calendario de eventos se configura antes del inicio y queda congelado al comenzar la temporada.
-- Cada venta de parcela se distribuye: 70% pozo de premios, 20% desarrollo y operación, 10% creador. El ranking tiene 30 posiciones; empates y puestos vacantes se distribuyen según la especificación on-chain aprobada.
+- Las parcelas y los avatares admiten compras agrupadas en una sola transacción. La compra de parcelas acepta hasta 100 IDs por lote (por ejemplo, 50 parcelas en una operación), cobra un único total, ejecuta un único reparto 70/20/10, registra el depósito al pozo y acuña/indexa todas las parcelas antes de actualizar el ranking una sola vez. La operación completa es atómica. El ranking tiene 30 posiciones; empates y puestos vacantes se distribuyen según la especificación on-chain aprobada.
 
 ## Devnet online de pruebas
 

@@ -1,23 +1,19 @@
-# Cliente web — WORLD COLONIES
+# Cliente de desarrollo — WORLD COLONIES
 
-Cliente HTML/CSS/JavaScript ligero, optimizado para móvil y Android. Utiliza ethers v6 desde CDN y contratos como fuente de verdad.
+Este directorio contiene la interfaz heredada usada para prototipado visual y pruebas de módulos. **No es el cliente de producción aprobado.** El producto final será una Mini App exclusiva de World App, sobre World Chain Mainnet (chainId 480).
 
-## Versión de vista previa
+La vista previa visual publicada (https://world-colonies-visual-preview.onrender.com/) solo sirve para revisar pantallas y navegación. No representa una versión web jugable, no admite billeteras externas y no debe habilitar operaciones reales. Fuera de World App, la Mini App debe mostrar un aviso de disponibilidad exclusiva, sin fallback a MetaMask, WalletConnect ni `window.ethereum`.
 
-La vista web publicada es:
-
-https://world-colonies-visual-preview.onrender.com/
-
-La vista previa permite revisar la navegación, el globo de 18.000 parcelas, las pantallas de colonia, combate, ranking y reglas. Mientras las direcciones de contratos permanezcan en cero, no conecta operaciones de juego ni simula resultados reales.
+World ID es opcional. La verificación humana no concede ventajas ni modifica ninguna regla, saldo, producción, combate, ranking, elegibilidad o premio. MiniKit gestionará las funciones de World App; IDKit y la verificación backend gestionarán la prueba humana opcional.
 
 ## Funciones de la interfaz
 
-- Conectar una billetera y cambiar a World Chain Sepolia (chainId 4801) o a la red configurada.
+- Conexión del jugador solo mediante MiniKit dentro de World App, con chainId 480. No hay soporte de billeteras externas ni cambio automático de red.
 - Consultar WLD, token de temporada, saldo elegible y estado de temporada.
-- Comprar parcelas cuando la venta on-chain esté configurada y activada.
+- La compra de parcelas permanece deshabilitada hasta implementar y probar la aprobación + compra en un único lote atómico de MiniKit.
 - Explorar el globo de 18.000 parcelas y consultar territorios.
-- Reclamar producción en lotes de hasta 50 parcelas.
-- Ejecutar ataques deterministas mediante CombatEngine cuando esté configurado.
+- Reclamar producción en lotes de hasta 50 parcelas mediante MiniKit; el cliente espera UserOperation y receipt on-chain, pendiente todavía la prueba real dentro de World App.
+- Ejecutar ataques deterministas, asignar reservas de ataque y defensa mediante MiniKit; la ejecución requiere contratos configurados y prueba real dentro de World App.
 - Asignar CLY expresamente a ataque (bloqueo de seis horas y reparto entre avatares) y a la reserva general de defensa (reparto entre parcelas); los tokens reservados no se pueden transferir ni contar dos veces.
 - Mejorar parcelas por temporada, eligiendo especialización al pasar de nivel 1 a 2; solo la especialización defensiva permite alcanzar hasta 110% de defensa, mientras las demás quedan limitadas a 100%.
 - Ver el ranking LIVE durante la temporada sin conectar billetera: el cliente consulta el top 30 on-chain cada 15 segundos mediante un proveedor RPC de solo lectura. El objetivo operativo es mantener el retraso por debajo de un minuto; depende de la disponibilidad del RPC y de la inclusión/confirmación de los bloques.
@@ -40,9 +36,9 @@ El ranking en vivo utiliza RankingEngine.topEntries(30), una lectura acotada sob
 
 ## Configuración
 
-Editar `web/config.js` con las direcciones entregadas por un despliegue verificado en Sepolia:
+La configuración de `web/config.js` ya apunta a World Chain Mainnet (480), pero todas las direcciones de contratos siguen en cero. No es una configuración lista para producción: primero deben registrarse direcciones desplegadas, verificadas y autorizadas.
 
-- `chainId`: 4801 para Sepolia; 480 para Mainnet. Mainnet continúa bloqueada.
+- `chainId`: 480 para la Mini App de producción. El cliente rechaza otras redes; la configuración heredada de Sepolia (4801) no se admite como ruta de jugador.
 - `seasonId`: ID de temporada desplegada; 0 selecciona automáticamente la temporada disponible.
 - `deploymentBlock`: bloque de despliegue de SeasonalLandNFT, usado para indexar parcelas.
 - `combatDeploymentBlock`: opcional; primer bloque del CombatEngine de esa temporada para iniciar la lectura del feed de ataques.
@@ -60,13 +56,21 @@ No se incluyen claves privadas, frases semilla ni secretos. El jugador firma las
 
 ## Ejecutar localmente
 
-Servir la carpeta `web` con cualquier servidor estático; no abrir el HTML directamente como archivo local.
+Servir la carpeta `web` solo permite revisar el estado de disponibilidad fuera de World App; la experiencia jugable debe abrirse dentro de World App. No se ofrece fallback de billetera en navegadores.
 
 ```bash
 npx serve web
 ```
 
 El cliente permanece en modo de vista previa sin contratos mientras las direcciones sean cero.
+## Escrituras World App y bloqueo de compras
+
+Todas las instancias de contratos del cliente se conectan al proveedor de solo lectura, nunca a un signer de ethers. Las escrituras de jugador y administración se codifican y envían mediante `MiniKit.sendTransaction` a través de `world-transactions.js`; el adaptador exige ejecución nativa de World App, consulta la UserOperation en Developer Portal y espera un receipt on-chain exitoso.
+
+Migradas al adaptador: registro de jugadores, compras de parcelas y avatares, revocación de allowances, reclamos de producción, reservas y ataques, mejoras de parcelas, reclamos/finalización de premios, concesiones y configuración administrativa, pausa de módulos y apertura de ventas. Las operaciones administrativas de una Safe 2-de-3 siguen exportándose como lote JSON para Safe Transaction Builder; no se intenta firmar una Safe desde la EOA de un propietario.
+
+Las compras de parcelas y avatares permanecen deshabilitadas por `WC_WORLD_APP_BATCH_READY=false`. No se habilitarán hasta completar permisos de Developer Portal y probar el flujo real en World App, incluida la atomicidad, recuperación y comportamiento de gas. La migración del adaptador no constituye una prueba en dispositivo ni garantiza patrocinio de gas.
+
 ## Organización del código
 
 La página carga scripts clásicos separados en este orden: `config.js`, coordinador de refrescos, núcleo, temporadas, tokens, billetera, parcelas, producción, avatares, combate, ranking, premios, sincronización pública y globo. Se mantienen scripts clásicos para conservar los manejadores visuales existentes; las declaraciones compartidas deben ser únicas y respetar el orden validado por `validate.js`.
