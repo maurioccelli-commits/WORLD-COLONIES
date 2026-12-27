@@ -80,14 +80,14 @@ describe("Seasonal land sale", function () {
     expect(await sale.paused()).to.equal(true);
   });
 
-  it("splits every purchase 70/20/10, records the season pool and mints the selected parcel", async function () {
+  it("splits every purchase 75/15/10, records the season pool and mints the selected parcel", async function () {
     const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
 
     await expect(sale.connect(buyer).buyLand(1)).to.be.revertedWithCustomError(sale, "SaleNotStarted");
     await sale.connect(owner).startSale();
 
-    const prizeAmount = price * 7000n / 10000n;
-    const developmentAmount = price * 2000n / 10000n;
+    const prizeAmount = price * 7500n / 10000n;
+    const developmentAmount = price * 1500n / 10000n;
     const creatorAmount = price - prizeAmount - developmentAmount;
 
     expect(await sale.connect(buyer).buyLand.staticCall(1)).to.equal(1);
@@ -108,7 +108,7 @@ describe("Seasonal land sale", function () {
     expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
   });
 
-  it("buys 50 parcels in one transaction with one 70/20/10 split and indexes all 50", async function () {
+  it("buys 50 parcels in one transaction with one 75/15/10 split and indexes all 50", async function () {
     const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
     await sale.connect(owner).startSale();
     const ids = Array.from({ length: 50 }, (_, i) => i + 1);
@@ -117,8 +117,8 @@ describe("Seasonal land sale", function () {
     const singlePurchaseGas = await sale.connect(buyer).buyLand.estimateGas(100);
     const batchPurchaseGas = await sale.connect(buyer).buyLands.estimateGas(ids);
     expect(batchPurchaseGas).to.be.lt(singlePurchaseGas * 50n);
-    const prize = total * 7000n / 10000n;
-    const dev = total * 2000n / 10000n;
+    const prize = total * 7500n / 10000n;
+    const dev = total * 1500n / 10000n;
     const creatorShare = total - prize - dev;
 
     const tx = await sale.connect(buyer).buyLands(ids);
@@ -153,8 +153,8 @@ describe("Seasonal land sale", function () {
     const estimatedGas = await sale.connect(buyer).buyLands.estimateGas(ids);
     expect(estimatedGas).to.be.gt(0n);
 
-    const prize = total * 7000n / 10000n;
-    const dev = total * 2000n / 10000n;
+    const prize = total * 7500n / 10000n;
+    const dev = total * 1500n / 10000n;
     const creatorShare = total - prize - dev;
     const tx = await sale.connect(buyer).buyLands(ids);
     const receipt = await tx.wait();
@@ -218,6 +218,42 @@ describe("Seasonal land sale", function () {
       });
     }
     console.log("Local World App batch-size comparison (contract call only; no paymaster/UserOperation):", JSON.stringify(measurements));
+  });
+
+  it("keeps map-selected purchases and adds automatic sequential batch purchases without changing sale events", async function () {
+    const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
+    await sale.connect(owner).startSale();
+
+    // The map path remains able to purchase a specific parcel.
+    await sale.connect(buyer).buyLand(7);
+    expect(await land.ownerOf(7)).to.equal(buyer.address);
+
+    // The Parcels section can buy a lot without sending parcel IDs.
+    const quantity = 3;
+    const total = price * BigInt(quantity);
+    await wld.mint(buyer.address, total);
+    const tx = await sale.connect(buyer).buyAvailableLands(quantity);
+    const receipt = await tx.wait();
+
+    expect(await land.ownerOf(1)).to.equal(buyer.address);
+    expect(await land.ownerOf(2)).to.equal(buyer.address);
+    expect(await land.ownerOf(3)).to.equal(buyer.address);
+    expect(await land.ownerOf(7)).to.equal(buyer.address);
+    expect(await sale.nextAvailableLandId()).to.equal(4n);
+
+    const saleEvents = receipt.logs.flatMap(log => {
+      try { const parsed = sale.interface.parseLog(log); return parsed ? [parsed] : []; }
+      catch { return []; }
+    });
+    expect(saleEvents.filter(event => event.name === "LandPurchased")).to.have.length(3);
+    expect(saleEvents.filter(event => event.name === "LandsPurchased")).to.have.length(1);
+
+    const prize = total * 7500n / 10000n;
+    const dev = total * 1500n / 10000n;
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize + (price * 7500n / 10000n));
+    expect(await vault.prizePool(1)).to.equal(prize + (price * 7500n / 10000n));
+    expect(await wld.balanceOf(development.address)).to.equal(dev + (price * 1500n / 10000n));
+    expect(await wld.balanceOf(creator.address)).to.equal((total - prize - dev) + (price - (price * 7500n / 10000n) - (price * 1500n / 10000n)));
   });
 
   it("rejects duplicate IDs and invalid batch sizes without charging or minting", async function () {
