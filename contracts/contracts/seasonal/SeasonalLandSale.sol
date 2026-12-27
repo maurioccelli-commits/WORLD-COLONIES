@@ -34,12 +34,12 @@ interface ISeasonalLandNFT {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-/// @notice Primary land sale. Splits every WLD payment atomically: 70/20/10.
+/// @notice Primary land sale. Splits every WLD payment atomically: 75/15/10.
 contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
-    uint256 public constant PRIZE_BPS = 7_000;
-    uint256 public constant DEVELOPMENT_BPS = 2_000;
+    uint256 public constant PRIZE_BPS = 7_500;
+    uint256 public constant DEVELOPMENT_BPS = 1_500;
     uint256 public constant BPS_DENOMINATOR = 10_000;
     uint256 public constant MAX_SALE_LAND_ID = 16_500;
     uint256 public constant MAX_LAND_BATCH = 100;
@@ -53,6 +53,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     uint256 public immutable landPrice;
 
     bool public saleStarted;
+    uint256 public nextAvailableLandId = 1;
+    mapping(uint256 => uint256) private _soldLandBitmap;
 
     error ZeroAddress();
     error InvalidPrice();
@@ -140,8 +142,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         return landId;
     }
 
-    /// @notice Buys several selected parcels in one payment and one transaction.
-    /// @dev The full 70/20/10 split, prize accounting, all mints and ranking refresh are atomic.
+    /// @notice Buys several map-selected parcels in one payment and one transaction.
+    /// @dev The full 75/15/10 split, prize accounting, all mints and ranking refresh are atomic.
     function buyLands(uint256[] calldata landIds)
         external
         nonReentrant
@@ -150,6 +152,35 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     {
         uint256[] memory ids = landIds;
         return _buyLands(ids);
+    }
+
+    /// @notice Buys the next available parcels without requiring the player to select IDs.
+    /// @dev Used by the Parcels section for quick batch purchases; map purchases keep using buyLand/buyLands.
+    function buyAvailableLands(uint256 quantity)
+        external
+        nonReentrant
+        whenNotPaused
+        returns (uint256 firstLandId)
+    {
+        if (quantity == 0 || quantity > MAX_LAND_BATCH) revert InvalidBatchSize();
+        uint256[] memory ids = new uint256[](quantity);
+        uint256 candidate = nextAvailableLandId;
+        uint256 found;
+        while (candidate <= MAX_SALE_LAND_ID && found < quantity) {
+            if (!_isLandSold(candidate)) {
+                ids[found] = candidate;
+                ++found;
+            }
+            ++candidate;
+        }
+        if (found != quantity) revert SoldOut();
+        return _buyLands(ids);
+    }
+
+    function _isLandSold(uint256 landId) internal view returns (bool) {
+        uint256 wordIndex = landId >> 8;
+        uint256 bit = uint256(1) << (landId & 255);
+        return (_soldLandBitmap[wordIndex] & bit) != 0 || landNFT.exists(landId);
     }
 
     function _buyLands(uint256[] memory landIds) internal returns (uint256 firstLandId) {
@@ -161,10 +192,12 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         for (uint256 i; i < quantity; ++i) {
             uint256 landId = landIds[i];
             if (landId == 0 || landId > MAX_SALE_LAND_ID) revert InvalidLandId();
-            if (landNFT.exists(landId)) revert ParcelAlreadySold();
-            for (uint256 j; j < i; ++j) {
-                if (landIds[j] == landId) revert ParcelAlreadySold();
-            }
+            uint256 wordIndex = landId >> 8;
+            uint256 bit = uint256(1) << (landId & 255);
+            if ((_soldLandBitmap[wordIndex] & bit) != 0 || landNFT.exists(landId)) revert ParcelAlreadySold();
+            // Mark during validation: duplicate IDs in this same batch are rejected in O(1).
+            // Any later revert rolls the bitmap update back atomically.
+            _soldLandBitmap[wordIndex] |= bit;
         }
 
         uint256 prizeSeasonId = seasonManager.activeLandSalesSeason();
@@ -189,6 +222,11 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
             uint256 landId = landIds[i];
             landNFT.mintTo(msg.sender, landId);
             lastLandId = landId;
+            if (landId == nextAvailableLandId) {
+                while (nextAvailableLandId <= MAX_SALE_LAND_ID && _isLandSold(nextAvailableLandId)) {
+                    ++nextAvailableLandId;
+                }
+            }
             emit LandPurchased(
                 msg.sender,
                 landId,
