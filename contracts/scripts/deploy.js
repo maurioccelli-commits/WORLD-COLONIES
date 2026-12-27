@@ -137,20 +137,13 @@ async function main() {
   const seasonTokenCreationTxHash = seasonTx.hash.toLowerCase();
   const seasonId = await manager.seasonCount();
 
-  const ranking = await deployContract("RankingEngine", [
-    await manager.getAddress(),
-    seasonId,
-    maxWinners
-  ]);
-  await (await manager.setSeasonRankingEngine(seasonId, await ranking.getAddress())).wait();
-
-  const vault = await deployContract("PrizeVault", [
+  // Ranking is calculated by the external event indexer. The vault stores only
+  // a reviewed Merkle root and pays each winner against an individual proof.
+  const vault = await deployContract("MerklePrizeVault", [
     deployer.address,
     wld,
     await manager.getAddress()
   ]);
-  await (await vault.setRankingEngine(seasonId, await ranking.getAddress())).wait();
-  await (await vault.setPrizeSchedule(seasonId, schedule.slice(0, maxWinners))).wait();
 
   const registry = await deployContract("PlayerRegistry", [adminOwnerAddress]);
 
@@ -288,7 +281,8 @@ async function main() {
     seasonToken: (await manager.seasons(seasonId)).token,
     productionEngine: await production.getAddress(),
     seasonEventEngine: await eventEngine.getAddress(),
-    rankingEngine: await ranking.getAddress(),
+    rankingMode: "external-indexer-merkle",
+    rankingEngine: ethers.ZeroAddress,
     prizeVault: await vault.getAddress(),
     combatEngine: await combat.getAddress(),
     landProgression: await progression.getAddress(),
