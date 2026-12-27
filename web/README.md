@@ -8,7 +8,7 @@ La vista web publicada es:
 
 https://world-colonies-visual-preview.onrender.com/
 
-La vista previa permite revisar la navegación, el globo de 18.000 parcelas, las pantallas de colonia, combate, ranking y reglas. Mientras las direcciones de contratos permanezcan en cero, no conecta operaciones de juego ni simula resultados reales.
+La demo está conectada en modo de prueba a World Chain Sepolia (chain ID 4801), temporada 1. El ranking y el feed consultan datos públicos on-chain; el estado de la temporada, los saldos y las parcelas se consultan al conectar una billetera compatible con Sepolia. Las ventas de parcelas y avatares permanecen detenidas en los contratos, por lo que no se pueden realizar compras.
 
 ## Funciones de la interfaz
 
@@ -35,7 +35,7 @@ El ranking en vivo utiliza RankingEngine.topEntries(30), una lectura acotada sob
 
 ## Configuración
 
-Editar `web/config.js` con las direcciones entregadas por un despliegue verificado en Sepolia:
+`web/config.js` contiene las direcciones del despliegue Sepolia #14. No sustituirlas por direcciones de Mainnet ni activar ventas sin autorización expresa:
 
 - `chainId`: 4801 para Sepolia; 480 para Mainnet. Mainnet continúa bloqueada.
 - `seasonId`: ID de temporada desplegada; 0 selecciona automáticamente la temporada disponible.
@@ -61,4 +61,4 @@ Servir la carpeta `web` con cualquier servidor estático; no abrir el HTML direc
 npx serve web
 ```
 
-El cliente permanece en modo de vista previa sin contratos mientras las direcciones sean cero.
+La configuración actual apunta a MockWLD y contratos de World Chain Sepolia. No conectar fondos reales ni utilizar estas direcciones en Mainnet.
