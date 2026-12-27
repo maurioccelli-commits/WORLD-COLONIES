@@ -272,6 +272,68 @@ if (deployFunctionOccurrences !== 1 || mockBlockOccurrences !== 1) {
   throw new Error(`Expected exactly one deployContract function and one original MockWLD block; found deployContract=${deployFunctionOccurrences}, MockWLD=${mockBlockOccurrences}. Refusing to alter deployment source.`);
 }
 
+const originalSeasonStart = '  const seasonStart = BigInt(latest.timestamp) + seasonDelay;';
+const originalManagerBlock = `  const manager = await deployContract("SeasonManager", [deployer.address]);
+  const seasonTx = await manager.createSeason("WORLD COLONIES Season 1", "WC-S1", seasonStart);
+  await seasonTx.wait();
+  const seasonId = await manager.seasonCount();`;
+const recoveredManagerBlock = `  let manager;
+  let seasonId;
+  if (process.env.REUSE_EXISTING_SEASON_MANAGER === "true") {
+    const expectedManager = process.env.EXPECTED_EXISTING_SEASON_MANAGER_ADDRESS;
+    const expectedToken = process.env.EXPECTED_EXISTING_SEASON_TOKEN_ADDRESS;
+    const expectedSeasonId = BigInt(process.env.EXPECTED_EXISTING_SEASON_ID || "1");
+    const expectedStart = BigInt(process.env.EXPECTED_EXISTING_SEASON_START || "1798414570");
+    const expectedEnd = BigInt(process.env.EXPECTED_EXISTING_SEASON_END || "1799710570");
+    if (!expectedManager || !expectedToken || !ethers.isAddress(expectedManager) || !ethers.isAddress(expectedToken) ||
+        expectedSeasonId !== 1n || expectedManager.toLowerCase() !== "0x7d0d5bde2a073b4a77407563c9702092d4e56255" ||
+        expectedToken.toLowerCase() !== "0x8deae7270200e6df9dfecfaed7c3407f4b2ebd38") {
+      throw new Error("Existing SeasonManager recovery requires the exact previously verified SeasonManager and Season 1 token addresses.");
+    }
+    const managerCode = await ethers.provider.getCode(expectedManager);
+    if (managerCode === "0x") throw new Error("Existing SeasonManager address has no contract code.");
+    manager = await ethers.getContractAt("SeasonManager", expectedManager);
+    const [managerOwner, count, season] = await Promise.all([
+      manager.owner(), manager.seasonCount(), manager.seasons(expectedSeasonId)
+    ]);
+    const seasonTokenAddress = season.token || season[0];
+    const seasonStartTime = season.startTime !== undefined ? season.startTime : season[1];
+    const seasonEndTime = season.endTime !== undefined ? season.endTime : season[2];
+    if (managerOwner.toLowerCase() !== deployer.address.toLowerCase() || count !== expectedSeasonId ||
+        seasonTokenAddress.toLowerCase() !== expectedToken.toLowerCase() ||
+        BigInt(seasonStartTime) !== expectedStart || BigInt(seasonEndTime) !== expectedEnd) {
+      throw new Error("Existing SeasonManager/Season 1 state does not exactly match the previously verified deployment. No replacement manager or season will be created.");
+    }
+    const tokenCode = await ethers.provider.getCode(expectedToken);
+    if (tokenCode === "0x") throw new Error("Existing Season 1 token has no contract code.");
+    const seasonToken = await ethers.getContractAt("SeasonToken", expectedToken);
+    const [tokenName, tokenSymbol, tokenDecimals, tokenSupply] = await Promise.all([
+      seasonToken.name(), seasonToken.symbol(), seasonToken.decimals(), seasonToken.totalSupply()
+    ]);
+    if (tokenName !== "WORLD COLONIES Season 1" || tokenSymbol !== "WC-S1" ||
+        Number(tokenDecimals) !== 18 || tokenSupply !== 0n) {
+      throw new Error("Existing Season 1 token metadata or initial supply does not match the verified partial deployment.");
+    }
+    seasonId = expectedSeasonId;
+    seasonStart = expectedStart;
+    console.log("[RECOVERY_REUSED_SEASON_MANAGER] " + JSON.stringify({
+      manager: expectedManager, seasonId: seasonId.toString(), token: expectedToken,
+      startTime: expectedStart.toString(), endTime: expectedEnd.toString()
+    }));
+  } else {
+    manager = await deployContract("SeasonManager", [deployer.address]);
+    const seasonTx = await manager.createSeason("WORLD COLONIES Season 1", "WC-S1", seasonStart);
+    await seasonTx.wait();
+    seasonId = await manager.seasonCount();
+  }`;
+const seasonStartOccurrences = source.split(originalSeasonStart).length - 1;
+const managerBlockOccurrences = source.split(originalManagerBlock).length - 1;
+if (seasonStartOccurrences !== 1 || managerBlockOccurrences !== 1) {
+  throw new Error("Expected exactly one original seasonStart and manager/season block; refusing recovery patch.");
+}
 const instrumentedSource = source.replace(originalDeployFunction, diagnosticDeployFunction + "\n\n" + diagnosticRetryHelper);
-fs.writeFileSync(target, instrumentedSource.replace(original, recovery), "utf8");
+const recoveredSource = instrumentedSource
+  .replace(originalSeasonStart, '  let seasonStart = BigInt(latest.timestamp) + seasonDelay;')
+  .replace(originalManagerBlock, recoveredManagerBlock);
+fs.writeFileSync(target, recoveredSource.replace(original, recovery), "utf8");
 console.log("Recovery guard and per-contract deployment diagnostics applied. No blockchain action was performed.");
