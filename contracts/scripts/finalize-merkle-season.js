@@ -76,8 +76,8 @@ async function main() {
   if(!(await token.productionFinalized())) throw new Error("SeasonToken and ProductionEngine production-finalized states do not match.");
 
   if(!(await vault.rootPublished(seasonId))) {
-    if(!(await manager.isModuleOperational(seasonId,6))) {
-      console.log("Prize processing is paused; root publication skipped.");
+    if(!(await manager.isModuleOperational(seasonId,5))||!(await manager.isModuleOperational(seasonId,6))) {
+      console.log("External ranking or prize processing is paused; root publication skipped.");
       return;
     }
     const snapshot=await buildSeasonSnapshot({
@@ -111,8 +111,8 @@ async function main() {
     });
     return;
   }
-  if(!(await manager.isModuleOperational(seasonId,6))) {
-    console.log("Prize processing is paused; season finality skipped.");
+  if(!(await manager.isModuleOperational(seasonId,5))||!(await manager.isModuleOperational(seasonId,6))) {
+    console.log("External ranking or prize processing is paused; season finality skipped.");
     return;
   }
   const finalize=await vault.finalizeSeason(seasonId);
