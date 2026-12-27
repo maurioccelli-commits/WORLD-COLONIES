@@ -115,6 +115,19 @@ describe("Seasonal land sale", function () {
     expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
   });
 
+  it("does not emit the batch summary when automatic quantity is exactly one", async function () {
+    const { owner, buyer, land, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+    const receipt = await (await sale.connect(buyer).buyAvailableLands(1)).wait();
+    const events = receipt.logs.flatMap(log => {
+      try { const parsed = sale.interface.parseLog(log); return parsed ? [parsed] : []; }
+      catch { return []; }
+    });
+    expect(events.filter(event => event.name === "LandPurchased")).to.have.length(1);
+    expect(events.filter(event => event.name === "LandsPurchased")).to.have.length(0);
+    expect(await land.ownerOf(1)).to.equal(buyer.address);
+  });
+
   it("buys up to 100 automatically assigned parcels atomically from the Parcels section", async function () {
     const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
     await sale.connect(owner).startSale();
