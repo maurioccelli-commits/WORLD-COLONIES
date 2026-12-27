@@ -119,7 +119,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         uint256 winners,
         uint256 allocated
     ) external onlySeasonAdmin {
-        if (!seasonManager.isModuleOperational(seasonId, 6)) revert ModulePaused();
+        if (!seasonManager.isModuleOperational(seasonId, 5) || !seasonManager.isModuleOperational(seasonId, 6)) revert ModulePaused();
         (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
         if (block.timestamp < endTime) revert SeasonNotEnded();
@@ -142,7 +142,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
 
     /// @notice Finalizes season closure only after the committed root has been available for review.
     function finalizeSeason(uint256 seasonId) external {
-        if (!seasonManager.isModuleOperational(seasonId, 6)) revert ModulePaused();
+        if (!seasonManager.isModuleOperational(seasonId, 5) || !seasonManager.isModuleOperational(seasonId, 6)) revert ModulePaused();
         if (!rootPublished[seasonId]) revert RootNotPublished();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();
         if (block.timestamp < publishedAt[seasonId] + ROOT_REVIEW_PERIOD) revert ReviewPeriodActive();
