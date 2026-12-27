@@ -99,10 +99,10 @@ function hashPair(a,b) {
   return keccak256(concat([left,right]));
 }
 
-function leafHash(seasonId, account, score, rank, amount) {
+function leafHash(seasonId, snapshotBlock, account, score, rank, amount) {
   return keccak256(ABI.encode(
-    ["uint256","address","uint256","uint256","uint256"],
-    [BigInt(seasonId),account,BigInt(score),BigInt(rank),BigInt(amount)]
+    ["uint256","uint256","address","uint256","uint256","uint256"],
+    [BigInt(seasonId),BigInt(snapshotBlock),account,BigInt(score),BigInt(rank),BigInt(amount)]
   ));
 }
 
@@ -179,9 +179,17 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
     .filter(row=>row.score>0n&&row.landCount>0n)
     .sort((a,b)=>a.score===b.score?(a.account<b.account?-1:a.account>b.account?1:0):(a.score>b.score?-1:1))
     .map(row=>({account:row.account,score:row.score}));
-  if(!ranked.length) throw new Error("No eligible parcel owners have a positive eligible balance.");
+  if(!ranked.length) {
+    return {
+      schema:"world-colonies.merkle-ranking.v1",
+      seasonId:Number(seasonId),chainId:(await provider.getNetwork()).chainId.toString(),
+      snapshotBlock,token:season.token,landNFT:landAddress,prizeVault:vaultAddress,
+      prizePool:prizePool.toString(),winnerCount:0,cutoffScore:"0",
+      root:"0x"+"0".repeat(64),totalAllocated:"0",entries:[]
+    };
+  }
   const allocated=allocatePrizes(ranked,prizePool);
-  const leaves=allocated.map(entry=>leafHash(seasonId,entry.account,entry.score,entry.rank,entry.amount));
+  const leaves=allocated.map(entry=>leafHash(seasonId,snapshotBlock,entry.account,entry.score,entry.rank,entry.amount));
   const tree=buildMerkleTree(leaves);
   const entries=allocated.map((entry,index)=>({
     account:entry.account,score:entry.score.toString(),rank:entry.rank,amount:entry.amount.toString(),
