@@ -312,7 +312,10 @@ async function reconcilePendingLandPurchases(){
    const prize=price*7500n/10000n,development=price*1500n/10000n,creator=price-prize-development;
    const individual=row.ids.every(id=>{const event=events.get(Number(id));return event&&Number(event.prizeSeasonId)===Number(row.seasonId)&&BigInt(event.totalPaid)===price&&BigInt(event.prizeAmount)===prize&&BigInt(event.developmentAmount)===development&&BigInt(event.creatorAmount)===creator});
    const ordered=[...row.ids].sort((a,b)=>a-b);
-   const valid=individual&&events.size===row.ids.length&&summary&&Number(summary.prizeSeasonId)===Number(row.seasonId)&&Number(summary.quantity)===row.ids.length&&BigInt(summary.totalPaid)===total&&Number(summary.firstLandId)===ordered[0]&&Number(summary.lastLandId)===ordered[ordered.length-1];
+   const summaryValid=row.ids.length===1
+    ? !summary
+    : !!summary&&Number(summary.prizeSeasonId)===Number(row.seasonId)&&Number(summary.quantity)===row.ids.length&&BigInt(summary.totalPaid)===total&&Number(summary.firstLandId)===ordered[0]&&Number(summary.lastLandId)===ordered[ordered.length-1];
+   const valid=individual&&events.size===row.ids.length&&summaryValid;
    if(valid){journal.update(row.id,{status:"confirmed",transactionHash:operation.transactionHash,reconciledAt:Date.now()});resolved++}
    else{journal.update(row.id,{status:"reconciliation_required",transactionHash:operation.transactionHash,lastErrorCode:"PURCHASE_EVENTS_MISMATCH"});pending++}
   }catch(error){
@@ -353,8 +356,7 @@ async function buySelectedLandUnit(id){
     let individual=null,summary=null;
     for(const entry of result.receipt.logs){try{if(entry.address.toLowerCase()!==currentSale.target.toLowerCase())continue;const parsed=currentSale.interface.parseLog(entry);if(parsed?.name==="LandPurchased"&&Number(parsed.args.landId)===id&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())individual=parsed.args;if(parsed?.name==="LandsPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())summary=parsed.args}catch{}}
     const validIndividual=individual&&Number(individual.prizeSeasonId)===Number(seasonId)&&BigInt(individual.totalPaid)===price&&BigInt(individual.prizeAmount)===prize&&BigInt(individual.developmentAmount)===development&&BigInt(individual.creatorAmount)===creator;
-    const validSummary=summary&&Number(summary.prizeSeasonId)===Number(seasonId)&&Number(summary.quantity)===1&&BigInt(summary.totalPaid)===price&&Number(summary.firstLandId)===id&&Number(summary.lastLandId)===id;
-    if(!validIndividual||!validSummary)throw Object.assign(new Error("Los eventos de la compra no coinciden; se requiere conciliación."),{code:"PURCHASE_EVENTS_MISMATCH",transactionHash:result.transactionHash});
+    if(!validIndividual||summary)throw Object.assign(new Error("Los eventos de la compra unitaria no coinciden; se requiere conciliación."),{code:"PURCHASE_EVENTS_MISMATCH",transactionHash:result.transactionHash});
     journal.update(row.id,{status:"confirmed",userOpHash:result.userOpHash,transactionHash:result.transactionHash,confirmedAt:Date.now()});confirmed=true;
     notice("targetNotice","Parcela #"+id+" comprada y NFT entregado.","good");
   }catch(error){
