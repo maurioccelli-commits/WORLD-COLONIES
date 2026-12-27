@@ -131,12 +131,15 @@ if (!worldTransactionsSource.includes("transactions:normalized") ||
   throw new Error("The World App adapter must submit the pinned v2 atomic payload and verify a successful on-chain receipt.");
 }
 if (!parcelSource.includes("submitAtomicBatch") ||
-    !parcelSource.includes("encodeFunctionData(\"buyLands\"") ||
+    !parcelSource.includes("encodeFunctionData(\"buyLand\"") ||
+    !parcelSource.includes("encodeFunctionData(\"buyAvailableLands\"") ||
     !parcelSource.includes("LandPurchased") ||
+    !parcelSource.includes("LandsPurchased") ||
+    !parcelSource.includes("WC_LAND_PURCHASE_JOURNAL") ||
     !avatarSource.includes("submitAtomicBatch") ||
     !avatarSource.includes("encodeFunctionData(\"buyAvatars\"") ||
     !avatarSource.includes("AvatarsPurchased")) {
-  throw new Error("Parcel and avatar purchases must use atomic approve + purchase batches and verify their purchase events.");
+  throw new Error("Parcel purchases must support unitary map buys and automatic contract-assigned batches with safe journal recovery; avatar purchases must remain atomic.");
 }
 if (!worldAppAdapter.includes("window.WC_WORLD_APP_BATCH_READY=false") ||
     !parcelSource.includes("window.WC_WORLD_APP_BATCH_READY!==true") ||
