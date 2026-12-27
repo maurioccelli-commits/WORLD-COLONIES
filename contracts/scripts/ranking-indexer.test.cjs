@@ -48,13 +48,13 @@ test("cutoff ties are all included and all 30 positions are distributed",()=>{
  assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),1000000n);
 });
 
-test("Merkle proofs bind season, account, eligible score, rank and prize amount",()=>{
+test("Merkle proofs bind season, snapshot block, account, score, rank and amount",()=>{
  const entries=[
   {account:"0x0000000000000000000000000000000000000001",score:100n,rank:1,amount:500n},
   {account:"0x0000000000000000000000000000000000000002",score:90n,rank:2,amount:300n},
   {account:"0x0000000000000000000000000000000000000003",score:80n,rank:3,amount:200n}
  ];
- const leaves=entries.map(row=>leafHash(7,row.account,row.score,row.rank,row.amount));
+ const leaves=entries.map(row=>leafHash(7,123,row.account,row.score,row.rank,row.amount));
  const tree=buildMerkleTree(leaves);
  for(let i=0;i<entries.length;i++)assert.equal(verifyProof(leaves[i],tree.proofs[i],tree.root),true);
  const wrong=leafHash(8,123,entries[0].account,entries[0].score,entries[0].rank,entries[0].amount);
