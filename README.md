@@ -4,7 +4,7 @@ Juego Web3 competitivo por temporadas para World Chain. El mundo contiene 18.000
 
 ## Vista web
 
-**Vista previa visual:** https://world-colonies-visual-preview.onrender.com/
+**Demo conectada a World Chain Sepolia:** https://world-colonies-visual-preview.onrender.com/
 
 La web incluye Mi colonia, el mundo con globo interactivo de 18.000 territorios, combate, ranking y reglas. La tabla muestra el top 30 LIVE durante la temporada, con consulta on-chain cada 15 segundos y objetivo de retraso inferior a un minuto.
 
@@ -32,7 +32,7 @@ El feed del mundo publica únicamente eventos de combate confirmados. Identifica
 
 ## Estado y seguridad
 
-El núcleo contractual tiene pruebas automatizadas y CI reciente verde para los cambios de ranking en vivo. El cliente web aún debe completar validación funcional contra contratos desplegados. No hay contratos de juego desplegados en Sepolia ni Mainnet; las ventas no están activadas y no se ha utilizado WLD real.
+El núcleo contractual está desplegado en World Chain Sepolia (chain ID 4801) y la demo web consulta los contratos de la temporada 1. El workflow de despliegue y las suites CI finalizaron correctamente. Las ventas siguen detenidas; el token de pago es MockWLD de testnet y no se ha utilizado WLD real. Mainnet no está desplegada y permanece bloqueada por las revisiones pendientes.
 
 **Pendiente antes de producción:** validar gas de la finalización/reparto paginados en World Chain, ampliar pruebas de seguridad/fuzzing, integración real en Sepolia, revisión independiente/auditoría y cerrar los parámetros económicos pendientes (incluida liquidez y financiación de temporadas posteriores al agotamiento del inventario). La finalización paginada está implementada y probada con un empate de 105 wallets sin límite artificial de participantes. No se debe considerar auditado ni habilitar Mainnet hasta cerrar los puntos pendientes.
 
