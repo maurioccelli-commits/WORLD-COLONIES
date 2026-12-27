@@ -1,6 +1,6 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
-
+const { leafHash } = require("../scripts/ranking-indexer");
 describe("MerklePrizeVault", function () {
   async function fixture() {
     const [owner, player, sale, outsider] = await ethers.getSigners();
@@ -60,10 +60,7 @@ describe("MerklePrizeVault", function () {
 
     const snapshotBlock = await ethers.provider.getBlockNumber();
     const amount = 1000n;
-    const leaf = ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(
-      ["uint256","uint256","address","uint256","uint256","uint256"],
-      [1,snapshotBlock,player.address,100,1,amount]
-    ));
+    const leaf = leafHash(1,snapshotBlock,player.address,100,1,amount);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, amount);
     expect(await vault.rootPublished(1)).to.equal(true);
     expect(await vault.seasonFinalized(1)).to.equal(false);
@@ -90,10 +87,7 @@ describe("MerklePrizeVault", function () {
     await mintAndFinalizeProduction(production, token, player.address);
     await moveTo(Number(season.endTime));
     const snapshotBlock = await ethers.provider.getBlockNumber();
-    const leaf = ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(
-      ["uint256","uint256","address","uint256","uint256","uint256"],
-      [1,snapshotBlock,player.address,100,1,1000]
-    ));
+    const leaf = leafHash(1,snapshotBlock,player.address,100,1,1000);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
     await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
     await vault.finalizeSeason(1);
