@@ -158,7 +158,6 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   const snapshotBlock=requestedSnapshotBlock===undefined?await provider.getBlockNumber():Number(requestedSnapshotBlock);
   if(snapshotBlock>await provider.getBlockNumber()) throw new Error("Requested snapshot block is in the future.");
   const prizePool=await vault.prizePool(seasonId);
-  if(prizePool===0n) throw new Error("The season prize pool is empty.");
 
   const accounts=new Set();
   const topics=EVENT_IFACE;
