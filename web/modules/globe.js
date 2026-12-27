@@ -147,12 +147,10 @@ function drawGlobe(){
   }
   faceVertices.push(verts);
  }
- // En móviles dibujamos una de cada dos parcelas (una de cada cuatro al arrastrar).
- // Los IDs y la detección de selección siguen usando la malla completa de 18.000.
- const coarseDevice=!!(window.matchMedia&&window.matchMedia("(max-width: 700px), (pointer: coarse)").matches);
- const stride=globeState.drag?(coarseDevice?4:2):(coarseDevice?2:1);
+ // Dibujar siempre las 18.000 parcelas. La optimización no debe omitir
+ // parcelas visibles: se conserva el renderizado directo sin arrays temporales.
  const scale=Math.min(2.8,Math.sqrt(globeState.zoom));
- for(let pointIndex=0;pointIndex<points.length;pointIndex+=stride){
+ for(let pointIndex=0;pointIndex<points.length;pointIndex++){
   const p=points[pointIndex],v=faceVertices[p.face],i=p.row*(across+1)+p.col;
   const depth=(v[i].depth+v[i+1].depth+v[i+across+2].depth+v[i+across+1].depth)/4;
   if(depth<=0)continue;
