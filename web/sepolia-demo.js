@@ -48,11 +48,27 @@
   const contract = (address, abi, runner = provider) => new ethers.Contract(address, abi, runner);
   async function ensureSepolia() {
     if (!window.ethereum) throw new Error("No se encontró MetaMask. Abrí esta página en el navegador donde está instalada.");
-    const net = await window.ethereum.request({ method: "eth_chainId" });
+    let net = await window.ethereum.request({ method: "eth_chainId" });
     if (Number.parseInt(net, 16) !== CHAIN_ID) {
       $("networkWarning").hidden = false;
       $("switchNetwork").hidden = false;
-      throw new Error("MetaMask está en otra red. Cambiala a World Chain Sepolia para continuar.");
+      try {
+        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
+      } catch (error) {
+        if (error.code === 4902) {
+          await window.ethereum.request({ method: "wallet_addEthereumChain", params: [CHAIN] });
+          net = await window.ethereum.request({ method: "eth_chainId" });
+          if (Number.parseInt(net, 16) !== CHAIN_ID) {
+            await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
+          }
+        } else {
+          throw error;
+        }
+      }
+      net = await window.ethereum.request({ method: "eth_chainId" });
+      if (Number.parseInt(net, 16) !== CHAIN_ID) {
+        throw new Error("MetaMask no confirmó el cambio a World Chain Sepolia. No hace falta establecerla como red predeterminada: aceptá el cambio de red cuando MetaMask lo solicite.");
+      }
     }
     $("networkWarning").hidden = true;
     $("switchNetwork").hidden = true;
@@ -77,13 +93,14 @@
   }
   async function switchNetwork() {
     try {
-      await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
-    } catch (error) {
-      if (error.code === 4902) {
-        await window.ethereum.request({ method: "wallet_addEthereumChain", params: [CHAIN] });
-      } else {
-        setStatus(error.message || "No se pudo cambiar la red.", "error");
+      await ensureSepolia();
+      if (account) {
+        provider = new ethers.BrowserProvider(window.ethereum);
+        await refresh();
       }
+      setStatus("MetaMask está conectada a World Chain Sepolia. No es necesario cambiar la red predeterminada.", "ok");
+    } catch (error) {
+      setStatus(error.code === 4001 ? "Cancelaste el cambio de red en MetaMask. Podés volver a intentarlo cuando quieras." : (error.message || "No se pudo cambiar la red."), "error");
     }
   }
   async function refresh() {
