@@ -219,7 +219,8 @@ if (!sepoliaDemoHtml.includes("./sepolia-demo.js") ||
     sepoliaDemoScript.includes("buyAvatars(")) {
   throw new Error("The isolated MetaMask demo must remain Sepolia-only and read-only while sales are stopped.");
 }
-\nrequire(path.join(__dirname, "modules", "world-transactions.test.js"));
+
+require(path.join(__dirname, "modules", "world-transactions.test.js"));
 require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
 require(path.join(__dirname, "modules", "combat.test.js"));
 require(path.join(__dirname, "modules", "parcels.test.js"));
