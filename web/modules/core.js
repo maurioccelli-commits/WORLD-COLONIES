@@ -34,7 +34,7 @@ function switchTab(tab){
  document.body.classList.toggle("world-view",page==="combat");
  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
  document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));
- if(page==="combat")requestAnimationFrame(()=>{resizeGlobe();drawGlobe()});
+ if(page==="combat")requestAnimationFrame(()=>resizeGlobe());
  if(page!=="combat")window.scrollTo({top:0,behavior:"smooth"});
 }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
