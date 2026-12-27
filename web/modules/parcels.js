@@ -363,7 +363,7 @@ async function buySelectedLandUnit(id){
   }finally{landPurchaseInFlight=false;if(revoke)revoke.disabled=false;updateLandBatchControls();if(isCurrent())updateTargetBuyButton()}
   if((confirmed||refreshAllPending)&&wallet&&manager){refreshAllPending=false;await refreshAll().catch(error=>log("No se pudo actualizar tras la compra: "+(error.message||String(error))));if(confirmed&&isCurrent())await refreshLandApproval().catch(()=>{})}
 }
-async function buySelectedLandBatch(){const id=Number(globeState.selected||0);if(!id){notice("targetNotice","Seleccioná una parcela libre en el mapa.");return}await buySelectedLandUnit(id)}
+async function buySelectedLandFromMap(){const id=Number(globeState.selected||0);if(!id){notice("targetNotice","Seleccioná una parcela libre en el mapa.");return}await buySelectedLandUnit(id)}
 
 function upgradeCostFor(level,specialization){
  const base=(10n<<BigInt(level-1))*10n**BigInt(tokenDecimals);
