@@ -11,7 +11,8 @@ const PORT=Number(process.env.PORT||10000);
 const ALLOWED_ORIGIN=process.env.ALLOWED_ORIGIN||"*";
 const CACHE_TTL_MS=Number(process.env.RANKING_CACHE_TTL_MS||15000);
 const MANAGER_ABI=[
- "function prizeVaultForSeason(uint256) view returns(address)"
+ "function prizeVaultForSeason(uint256) view returns(address)",
+ "function isModuleOperational(uint256,uint8) view returns(bool)"
 ];
 const VAULT_ABI=[
  "function rootPublished(uint256) view returns(bool)",
@@ -50,6 +51,7 @@ function rateAllowed(ip) {
  return entry.count<=60;
 }
 async function getFinalSnapshot(seasonId) {
+ if(!(await manager.isModuleOperational(seasonId,5)))throw Object.assign(new Error("External ranking module is paused."),{status:503});
  const key="final:"+seasonId,existing=cache.get(key);
  if(existing&&Date.now()-existing.at<CACHE_TTL_MS)return existing.value;
  const vaultAddress=await manager.prizeVaultForSeason(seasonId);
@@ -71,6 +73,7 @@ async function getFinalSnapshot(seasonId) {
  return value;
 }
 async function getRanking(seasonId) {
+ if(!(await manager.isModuleOperational(seasonId,5)))throw Object.assign(new Error("External ranking module is paused."),{status:503});
  const vaultAddress=await manager.prizeVaultForSeason(seasonId);
  if(vaultAddress&&vaultAddress!=="0x0000000000000000000000000000000000000000") {
   const vault=new Contract(vaultAddress,VAULT_ABI,provider);
