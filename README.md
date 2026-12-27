@@ -4,7 +4,7 @@ Juego Web3 competitivo por temporadas para World Chain. El mundo contiene 18.000
 
 ## Vista previa y despliegue de prueba Sepolia
 
-La vista Render es una vista previa visual, no un cliente web independiente ni una Mini App jugable en Sepolia. Los contratos de temporada 1 están desplegados en World Chain Sepolia (chain ID 4801) para verificación técnica, con ventas detenidas y MockWLD de prueba. El cliente Mini App mantiene como requisito World App + World Chain Mainnet (chain ID 480); no se deben mezclar las direcciones Sepolia con la configuración de producción.
+La vista Render es una vista previa visual, no un cliente web independiente ni una Mini App jugable en Sepolia. Los contratos de temporada 1 están desplegados en World Chain Sepolia (chain ID 4801) para verificación técnica, con ventas detenidas y MockWLD de prueba. La ruta aislada `/sepolia-game.html` reutiliza la interfaz completa del juego con MetaMask en modo solo lectura. El cliente Mini App principal mantiene como requisito World App + World Chain Mainnet (chain ID 480); no se deben mezclar las direcciones Sepolia con la configuración de producción.
 
 ## Mini App de World App
 
