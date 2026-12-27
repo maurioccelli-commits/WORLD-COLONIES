@@ -64,14 +64,18 @@ async function main() {
       console.log("Production finalization is paused; no transaction was sent.");
       return;
     }
-    let batches=0;
+    let batches=0,lastReceipt=null;
     while(!(await production.productionFinalized())) {
       const tx=await production.finalizeSeason(25);
       const receipt=await tx.wait();
       if(!receipt||receipt.status!==1) throw new Error("Production finalization transaction failed.");
-      batches++;
+      lastReceipt=receipt;batches++;
     }
-    console.log("Production finalized in",batches,"bounded batches.");
+    if(lastReceipt){
+      const confirmations=Math.max(1,Number(process.env.INDEXER_CONFIRMATIONS||6));
+      if(confirmations>1)await ethers.provider.waitForTransaction(lastReceipt.hash,confirmations);
+    }
+    console.log("Production finalized in",batches,"bounded batches; final snapshot confirmation depth checked.");
   }
   if(!(await token.productionFinalized())) throw new Error("SeasonToken and ProductionEngine production-finalized states do not match.");
 
