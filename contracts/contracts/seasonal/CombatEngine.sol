@@ -250,11 +250,10 @@ contract CombatEngine is ReentrancyGuard {
         uint256 attackForce,
         uint256 defenseForce
     ) internal returns (uint256 settledAmount, uint256 stolenAmount) {
-        (, uint256 pendingAmount) = productionEngine.pendingProduction(landId);
-        if (pendingAmount == 0) revert NoPendingProduction();
-
+        // Settlement is authoritative and returns the exact amount minted. Avoid a
+        // separate pendingProduction() read; a zero settlement reverts atomically.
         (address settledOwner, uint256 amount) = productionEngine.settleForCombat(landId);
-        if (settledOwner != defender || amount != pendingAmount) revert NoPendingProduction();
+        if (settledOwner != defender || amount == 0) revert NoPendingProduction();
         settledAmount = amount;
 
         if (attackForce > defenseForce && attackForce != 0) {
