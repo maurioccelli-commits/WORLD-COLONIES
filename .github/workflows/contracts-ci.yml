@@ -41,11 +41,9 @@ jobs:
         run: node --check scripts/deploy.js && node --check scripts/create-season.js && node --check scripts/benchmark-ranking.js && node --check scripts/verify-sepolia.js
       - name: Test Sepolia MockWLD recovery guard
         run: npm run test:recovery-guard
-      - name: Verify existing Sepolia MockWLD on-chain (read-only)
-        env:
-          WORLDCHAIN_SEPOLIA_RPC_URL: https://worldchain-sepolia.g.alchemy.com/public
-          MOCKWLD_SCAN_FROM_BLOCK: "38881000"
-        run: node scripts/verify-existing-mockwld-readonly.js
+      # Full Sepolia MockWLD history verification is intentionally not part of per-commit CI.
+      # It already passed for this fixed token and remains a mandatory pre-deployment guard
+      # inside deploy-worldchain-sepolia.yml before any new deployment transaction.
   ranking-stress:
     runs-on: ubuntu-latest
     defaults:
