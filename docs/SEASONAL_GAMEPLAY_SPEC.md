@@ -1,6 +1,38 @@
 # Especificación de juego por temporadas — WORLD COLONIES
 
+> **ACLARACIÓN VIGENTE DE COMBATE Y COSTOS DE MEJORA — 24-12-2026**
+> - **Costos de mejora de parcela:** las subidas 1→2, 2→3, 3→4 y 4→5 cuestan 10, 20, 40 y 80 CLY respectivamente. Si la parcela tiene especialización minera o defensiva, se agrega un 25% al costo base de esa subida: 12,5; 25; 50 y 100 CLY respectivamente. El recargo se calcula sobre el costo base de cada mejora, no se acumula ni se capitaliza, y no modifica los tokens necesarios para la protección.
+> - **Costo de protección:** depende únicamente del nivel de la parcela, no de que sea común, minera o defensiva. Los tokens necesarios para alcanzar el 100% son: nivel 1 = 100; nivel 2 = 200; nivel 3 = 400; nivel 4 = 800; nivel 5 = 1.600. La especialización defensiva puede habilitar un máximo de 110%; la minera no. El 25% de recargo no se aplica a los costos de protección.
+
+>
+> Esta aclaración prevalece sobre las menciones históricas contradictorias más abajo, incluidas las que indiquen cinco ataques por jugador, división ofensiva entre cinco o distribución defensiva entre todas las parcelas sin distinguir nivel.
+> - Fuerza ofensiva individual: `F_A = T_A / N_A`, donde `T_A` es la reserva ofensiva activa y `N_A` la cantidad de avatares de combate. Cada token equivale a 1 punto porcentual antes de distribuir. No existe divisor fijo de cinco.
+> - La reserva defensiva activa se reparte en partes iguales entre **todas** las parcelas del jugador, independientemente de nivel y especialización. Luego, la defensa individual se calcula según el requisito de tokens del nivel: 100/200/400/800/1.600 tokens para niveles 1–5. La especialización defensiva puede habilitar un máximo de 110%; las demás, 100%.
+> - Ejemplo: 4 parcelas y 400 tokens = 100 tokens por parcela. Una parcela nivel 1 alcanza 100%; nivel 2, 50%; nivel 3, 25%. No se pondera el reparto por nivel.
+> - La cantidad de ataques disponibles por ronda corresponde a los avatares habilitados. Las rondas fijas son 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3); no es un cooldown móvil.
+> - Las reservas ofensiva y defensiva son explícitas, bloqueadas mientras están asignadas y mutuamente excluyentes. Un token no puede contarse en ambas reservas ni en el saldo libre.
+>
+> **ACTUALIZACIÓN VIGENTE — reservas explícitas de combate (23-12-2026)**
+>
+> Esta actualización sustituye cualquier párrafo anterior de este documento que indique que la fuerza se calcula automáticamente con el saldo total de la wallet o que la distribución es automática sin asignación del jugador.
+>
+> - **Fuerza de ataque:** el jugador asigna expresamente tokens CLY a una reserva de ataque. Esa reserva queda bloqueada durante 6 horas y se distribuye equitativamente entre todos los avatares soulbound que haya comprado. Solo los tokens de esa reserva generan fuerza ofensiva durante el período de bloqueo. Al cumplirse las 6 horas, la reserva se libera y deja de aportar fuerza hasta que el jugador vuelva a asignar tokens.
+> - **Fuerza de defensa:** el jugador asigna expresamente tokens CLY a una reserva general de defensa. La reserva se distribuye equitativamente entre todas las parcelas que posea. Permanece bloqueada mientras esté asignada; al retirarla, los tokens vuelven a estar disponibles.
+> - **Exclusividad:** un mismo token no puede estar simultáneamente en las reservas de ataque y defensa, ni puede gastarse o transferirse mientras esté bloqueado en cualquiera de ellas. Los tokens sin asignar no aportan fuerza a ninguno de los dos lados. La reserva de ataque y la de defensa son independientes de la elegibilidad para ranking y premios.
+> - **Escala:** 1 CLY asignado equivale a 1 punto porcentual de fuerza antes de distribuir la reserva entre las unidades correspondientes. Se conserva precisión de 18 decimales; no se redondea la fuerza antes de compararla.
+> - **Topes defensivos por parcela:** una parcela básica, minera o sin especialización tiene un máximo de 100% de defensa. Una parcela que haya elegido especialización defensiva al mejorar de nivel 1 a nivel 2 puede alcanzar un máximo de 110%. El tope se aplica individualmente a cada parcela; nunca puede mostrarse ni utilizarse una defensa superior al 110%.
+> - **Especialización:** todas las parcelas se adquieren básicas. Al mejorar del nivel 1 al 2, el jugador elige minera, defensiva o ninguna. La especialización defensiva es la única que habilita el tope de 110%.
+> - **Progresión de parcela por temporada:** cada parcela comienza en nivel 1. Las mejoras cuestan 10, 20, 40 y 80 CLY respectivamente (niveles 1→2, 2→3, 3→4 y 4→5); el coste se quema on-chain y no vuelve al saldo. Al pasar de nivel 1 a 2 se elige una sola especialización: ninguna, minera o defensiva. La elección queda fijada durante esa temporada. Cada temporada utiliza un módulo de progresión nuevo, por lo que todas las parcelas vuelven a nivel 1 y deben volver a especializarse si se desea el límite defensivo de 110%.
+> - **Cálculo por unidad:** fuerza ofensiva = reserva de ataque activa / cantidad de avatares; fuerza defensiva = reserva general de defensa / cantidad de parcelas, con el tope individual correspondiente.
+> - **Liberación al cierre:** la reserva de ataque se desbloquea al cumplir las 6 horas y, si la temporada termina antes, al cierre de temporada. La reserva de defensa también se libera automáticamente al finalizar la temporada.
+> - **Sin doble contabilización:** reservar tokens para ataque los excluye de defensa y del saldo libre; reservarlos para defensa los excluye de ataque y del saldo libre. La expiración de la reserva de ataque libera los tokens automáticamente al terminar las 6 horas.
+>
+
 **Estado:** diseño funcional en definición. Esta especificación distingue reglas acordadas, parámetros pendientes y componentes ya implementados en contratos aún no desplegados ni auditados.
+
+## REGLA VIGENTE DE DURACIÓN Y FASES — 24-12-2026
+
+La duración se configura en días enteros positivos, sin máximo fijo de 90 días. El contrato calcula tres fases iguales y expone sus límites automáticamente. El valor predeterminado es 15 días. Una temporada creada no puede modificarse.
 
 ## 1. Concepto
 
@@ -15,9 +47,10 @@ El mundo tendrá un máximo fijo de **18.000 parcelas**. La disponibilidad, prop
 - Cada token de temporada puede negociarse contra WLD real en un pool de Uniswap en World Chain.
 - La compra de tokens en Uniswap no concede elegibilidad para ranking ni premios. Sí aumenta el saldo total y, por tanto, cuenta para la fuerza de combate ofensiva y defensiva.
 - La venta de tokens obtenidos jugando reduce la cantidad elegible que el jugador conserva para la clasificación y para los cálculos de holding.
-- **Duración inicial acordada: 15 días exactos (360 horas)** por temporada.
-- Cada temporada debe tener fecha/hora de inicio y finalización fijadas on-chain, además de parámetros publicados. El cierre se calcula como `endTime = startTime + 360 hours`.
-- La fecha de inicio y el cierre quedan inmutables al crear la temporada; no se pueden extender ni acortar una vez creada. La siguiente temporada puede programarse de forma independiente y no debe solaparse con la anterior.
+- **Duración configurable por el administrador:** se define en días enteros positivos al crear cada temporada, sin máximo fijo de 90 días. El valor predeterminado sigue siendo 15 días si no se especifica otro.
+- Cada temporada se divide automáticamente en **tres fases exactamente iguales**: (1) Producción; (2) Producción + ataques; (3) Guerra total. Los límites se calculan on-chain por timestamp.
+- Ejemplos: 5 días = 40 horas por fase; 10 días = 80 horas por fase; 30 días = 10 días por fase.
+- La fecha/hora de inicio y finalización quedan fijadas e inmutables al crear la temporada. No se puede extender ni acortar una temporada ya creada; la siguiente se configura de forma independiente y no puede solaparse.
 - No se presupone paridad de precio entre el token de temporada y WLD.
 
 ## 3. Avatares de combate
@@ -92,11 +125,10 @@ La escala base y la distribución por avatares/parcelas quedan aprobadas. La imp
 
 ### Límite de ataques acordado
 
-- **5 ataques por jugador cada período de 6 horas**, equivalentes a un máximo de 20 intentos por día.
-- Los intentos fallidos también consumen un ataque.
-- Los ataques no utilizados no se acumulan para el siguiente período.
-- El contador es por jugador, no por parcela.
-- Los períodos se determinan usando tiempo de bloque, no el reloj del dispositivo. Falta fijar si las ventanas de seis horas serán globales (por ejemplo, alineadas a UTC) o móviles desde el primer ataque del jugador.
+- La cantidad de ataques disponibles por ronda corresponde a la cantidad de avatares habilitados del jugador; no existe un límite fijo general de cinco ataques.
+- Cada avatar puede atacar una parcela objetivo como máximo una vez dentro de la ronda fija.
+- Las rondas son 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3); no es un cooldown móvil.
+- Un intento válido consume la disponibilidad de ataque de ese avatar aunque no supere la defensa y el botín sea cero.
 - No se permite atacar parcelas propias.
 
 ### Parámetros de combate aún pendientes
@@ -117,7 +149,7 @@ La escala base y la distribución por avatares/parcelas quedan aprobadas. La imp
 
 ## 7. Ranking y cierre de temporada
 
-- El ranking se determina mediante una **instantánea on-chain en el límite temporal de finalización** de la temporada (15 días / 360 horas después de su inicio).
+- El ranking se determina mediante una **instantánea on-chain en el timestamp de finalización configurado para esa temporada**. La duración no se presume fija: puede ser cualquier cantidad positiva de días enteros admitida por SeasonManager.
 - La clasificación no se basa en el total de tokens ERC-20 de la wallet.
 - Solo cuenta el saldo elegible obtenido mediante producción propia y robos exitosos que permanezca en la wallet del jugador al instante de la instantánea.
 - Las compras en Uniswap no cuentan.
@@ -238,7 +270,7 @@ El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/rese
 6. Ataques para robar tokens acumulados de parcelas rivales.
 7. La fuerza ofensiva se calcula automáticamente a partir del saldo total de tokens, incluidos los comprados.
 8. La defensa se calcula automáticamente a partir del saldo total de tokens del defensor, incluidos los comprados, y se reparte equitativamente entre sus parcelas.
-9. Cinco ataques por jugador cada seis horas; fallos también consumen intento; no hay acumulación.
+9. Los ataques disponibles por ronda corresponden a los avatares habilitados; cada avatar puede atacar cada parcela objetivo una vez por ronda fija.
 10. Ranking mediante instantánea en el segundo exacto de finalización.
 11. Solo cuentan tokens ganados jugando y conservados en la wallet al snapshot; comprar en Uniswap no cuenta y vender tokens ganados reduce el saldo elegible.
 12. Los premios se reparten según el ranking final.
@@ -250,7 +282,7 @@ El robo acredita 20 tokens elegibles al atacante y descuenta 20 al defensor/rese
 - Valor definitivo de la tasa de producción por parcela/hora y suministro total esperado por temporada.
 - Cantidad inicial, suministro máximo y política de emisión del token de cada temporada.
 - Reglas de liquidez inicial y distribución de tokens al pool.
-- Fórmulas completas de ataque, defensa y probabilidad de éxito (el Anexo A propone una primera fórmula para simulación, todavía no aprobada).
+- Reglas de distribución defensiva específicas para parcelas de niveles 2–5; la fórmula documentada en la actualización vigente se limita al nivel 1.
 - Verificación de la política de procedencia ya definida: consumo elegible primero en transferencias/salidas ordinarias y transferencia de elegibilidad únicamente en robos exitosos autorizados.
 - Política de recuperación ante pérdida o compromiso de wallet propietaria de parcelas soulbound.
 - Protección frente a ataques coordinados, múltiples wallets y abuso de aleatoriedad. La intransferibilidad evita consolidar parcelas entre wallets después de comprarlas, pero no elimina por sí sola el uso de múltiples wallets controladas por una misma persona.
@@ -288,10 +320,11 @@ La tasa numérica, el límite de acumulación y la economía total de emisión s
 
 La implementación vigente es síncrona y determinista; no requiere aleatoriedad externa. Los párrafos históricos sobre espera de callbacks, timeout, bloqueo asíncrono y porcentaje fijo no describen la versión actual.
 
-- Cada wallet dispone de cinco ataques por ventana UTC de seis horas; los intentos fallidos también consumen uno.
-- Cada atacante puede atacar el mismo objetivo una sola vez por ventana.
+- La reserva ofensiva activa se divide equitativamente entre todos los avatares del jugador: fuerza por avatar = reserva ofensiva / cantidad de avatares.
+- La reserva defensiva activa se divide equitativamente entre todas las parcelas del jugador; la defensa de cada parcela se convierte a porcentaje según el requisito de tokens de su nivel.
+- La cantidad de ataques disponibles por ronda corresponde a los avatares habilitados; cada avatar puede atacar el mismo objetivo una sola vez por ronda fija.
+- Las rondas son 22:00, 04:00, 10:00 y 16:00, horario de Argentina (UTC−3).
 - El atacante necesita un avatar soulbound, pero no necesita parcelas.
-- La fuerza ofensiva usa el saldo total dividido por avatares; la defensa usa el saldo total del defensor dividido por parcelas.
 - La fuerza se calcula antes de liquidar la producción pendiente.
 - La fórmula aprobada determina el botín de forma determinista.
 - El movimiento de botín y elegibilidad se liquida atómicamente, sin crear tokens adicionales.
@@ -343,3 +376,116 @@ No existe un límite acumulado global de robos por parcela. Cada atacante puede 
 El robo válido descuenta exactamente `R` de la producción/saldo robable del defensor y acredita exactamente `R` al atacante, conservando la elegibilidad correspondiente. El robo no crea suministro ni permite contabilizar dos veces la misma unidad.
 
 La regla anterior determina el resultado económico de la comparación de fuerzas y el importe del botín; no debe sustituirse por una probabilidad aleatoria de éxito ni por un porcentaje fijo de robo. La fuente de aleatoriedad solo será necesaria para otras mecánicas que se aprueben expresamente, no para alterar esta fórmula.
+
+
+## Reparto defensivo igualitario y defensa por nivel (24-12-2026)
+
+- Confirmación del usuario: la reserva defensiva se reparte en partes iguales entre todas las parcelas del jugador, sin importar su nivel o especialización.
+- Después del reparto, la defensa de cada parcela se calcula usando el requisito para alcanzar 100%: nivel 1 = 100 tokens; nivel 2 = 200; nivel 3 = 400; nivel 4 = 800; nivel 5 = 1.600.
+- Fórmula: tokens por parcela = reserva activa / cantidad total de parcelas; defensa individual = tokens por parcela / requisito del nivel × 100, limitada a 100% o 110% si la parcela tiene especialización defensiva.
+- `LandProgression` expone el requisito de protección por nivel. `CombatEngine` aplica el reparto global igualitario y convierte la cuota en fuerza porcentual de la parcela atacada.
+- El límite de asignación de reserva permite hasta 1.760 tokens por parcela (1.600 para nivel 5 y 10% adicional defensivo); la fuerza efectiva siempre queda limitada por el tope de cada parcela.
+- Se agregaron pruebas de integración para el cálculo de defensa de una parcela de nivel 2 dentro de una cartera con parcelas de distintos niveles, y se ajustó la prueba de límite defensivo de 110% para el requisito del nivel 2.
+- Pendiente: ejecutar CI de esta revisión. Sin despliegues ni transacciones en redes.
+
+
+## Motor de eventos y token individual por temporada — 24-12-2026
+
+### Decisiones de arquitectura
+- Cada temporada tiene un ERC-20 propio, desplegado por `SeasonManager.createSeason`. La dirección del token, el ID y la ventana temporal quedan registrados en `SeasonManager.seasons(seasonId)`. No se comparte ni se reutiliza el token entre temporadas.
+- Los módulos de producción, ranking, combate y progresión se construyen para un `seasonId` y resuelven/verifican la dirección del token de esa temporada. El token comprueba además que los módulos autorizados corresponden a su propio manager/temporada. La configuración debe rechazar cruces entre temporadas.
+- `SeasonManager` ya ofrece duración por temporada: 15 días por defecto y una sobrecarga que admite días enteros positivos, sin máximo fijo de 90 días. Inicio y final son inmutables después de crear la temporada y las temporadas no pueden solaparse. Una duración diferente se decide al crear la siguiente temporada; no se extenderá ni acortará retroactivamente una temporada ya iniciada.
+
+### Motor de eventos
+- `SeasonEventEngine` registra eventos por `seasonId`, con tipo, inicio, fin, parámetro y estado habilitado. Limita cada temporada a 32 eventos y valida que el intervalo esté dentro de la temporada.
+- La primera clase implementada es `ProductionMultiplier`; 10.000 BPS = producción normal y 20.000 BPS = X2. El contrato evita solapamientos de eventos de multiplicador habilitados y no permite cambiar el evento una vez iniciado. El propietario puede deshabilitar un evento antes de su inicio.
+- El script `deploy-season-modules.js` despliega una instancia de `SeasonEventEngine` por temporada, con el mismo propietario administrativo que los demás módulos.
+- `SeasonManager.setSeasonEventEngine` enlaza una única instancia por temporada antes de `startTime`; verifica que el motor apunte al mismo SeasonManager, que comparta el propietario administrativo y bloquea una segunda configuración.
+- `ProductionEngine` consulta ese motor y calcula producción ponderada por segundos exactos dentro de cada intervalo. 20.000 BPS duplica exclusivamente la producción generada durante la ventana X2; el resto del tiempo conserva la tarifa normal. No multiplica saldos previos, botines, fuerza, premios, compras ni otras operaciones.
+- El residuo de la división temporal se conserva por parcela entre reclamaciones, de modo que dividir una ventana X2 en varias reclamaciones no pierde fracciones. El mismo `_settleLand` sirve para reclamos, liquidación previa al combate y cierre global.
+- `deploy-season-modules.js` despliega el motor por temporada y lo conecta: el modo propietario individual ejecuta la configuración; el lote Safe incorpora la llamada `setSeasonEventEngine` (ocho transacciones en total).
+- Pruebas nuevas cubren intervalos que empiezan/terminan dentro de una hora, reclamaciones separadas con residuo, producción normal fuera del evento, liquidación X2 al cierre, liquidación previa al combate, propiedad del motor y prevención de solapamientos al reactivar eventos. La prueba de integración invoca `settleForCombat` durante un evento X2 y verifica que el crédito adicional se limita a producción.
+- El motor queda extensible para futuros tipos de eventos. La duración variable de temporadas se gestiona en `SeasonManager` al crear cada temporada; no se modifica el final inmutable mediante un evento.
+
+### Pruebas añadidas
+- `SeasonEventEngine.test.js`: programación X2 y lectura dentro/fuera de ventana, rechazo de solapamientos, ventanas inválidas, multiplicadores fuera de rango, deshabilitación previa y control de propietario.
+- `SeasonManager.test.js`: token distinto por temporada, duración corta y larga, y rechazo de duración cero y de desbordamiento del timestamp.
+- CI aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51704093237: 48 archivos Solidity compilados, 120 pruebas de contratos aprobadas, validaciones web/scripts/Safe/Devnet correctas y ranking-stress con 18.050 participantes en Hardhat local.
+- No se desplegó ningún contrato en Sepolia/Mainnet ni se ejecutaron transacciones de usuario.
+
+
+## Duración configurable y fases automáticas de temporada — 24-12-2026
+
+- La duración se configura al crear cada temporada como una cantidad positiva de días enteros, sin máximo fijo de 90 días. El valor predeterminado, si no se indica otro, es 15 días.
+- El contrato calcula automáticamente tres fases iguales en tiempo exacto: **Producción**, **Producción + ataques** y **Guerra total**. Las transiciones ocurren al cumplirse un tercio y dos tercios de la duración total.
+- Ejemplos: 5 días = 40 horas por fase; 10 días = 80 horas por fase; 30 días = 10 días por fase.
+- Las fechas de inicio y fin son inmutables después de crear la temporada. La duración de una temporada activa no puede cambiarse; se configura la siguiente temporada de forma independiente.
+- Cada temporada sigue teniendo su propio token ERC-20, sin reutilización ni mezcla entre temporadas.
+- SeasonManager expone phaseAt(seasonId, timestamp) y currentSeasonPhase(seasonId) para consultar la fase derivada del calendario.
+- El script create-season.js acepta SEASON_DURATION_DAYS; si se omite, usa 15. La creación directa y los lotes Safe incluyen el mismo valor.
+- Se añadieron pruebas para duraciones de 5, 10, 30 y 365 días, límites exactos de transición, temporada predeterminada y rechazo de duración cero.
+- La implementación debe pasar CI antes de considerarse validada. No se despliega ni fusiona automáticamente.
+
+
+### Funcionamiento obligatorio de las tres fases
+
+- **Fase 1 — Producción:** la producción se acumula normalmente; no se permiten ataques; se permite reclamar producción.
+- **Fase 2 — Producción + ataques:** la producción continúa; se habilitan los ataques; se permiten reclamaciones.
+- **Fase 3 — Guerra total:** la producción continúa y los ataques siguen habilitados; se bloquean las reclamaciones. La producción no retirada queda expuesta a los ataques hasta el cierre.
+- Al terminar la temporada se liquida únicamente la producción acumulada hasta el timestamp exacto de cierre. El bloqueo de reclamaciones corresponde a la fase 3, no a una modificación retroactiva del cierre.
+- La aplicación efectiva de las fases se implementó en ProductionEngine y CombatEngine: reclamaciones en fases 1–2, ataques en fases 2–3 y pausa de reclamaciones en fase 3. El cierre definitivo liquida la producción global y congela el ranking mediante el procedimiento descrito en la sección siguiente.
+
+
+### Integración contractual de las fases — actualización 24-12-2026
+
+- `ProductionEngine.claimProduction` consulta la fase actual y rechaza reclamaciones durante Guerra total (fase 3). En las fases 1 y 2 las reclamaciones siguen habilitadas.
+- Después del cierre (fase `Ended`), el propietario puede reclamar la liquidación final, incluida la fracción proporcional hasta el timestamp exacto de cierre.
+- `ProductionEngine.settleForCombat` solo admite fases 2 y 3 y exige que el llamador esté registrado como controlador de combate autorizado en el token de esa temporada. Esto evita que una llamada pública directa se use para eludir el bloqueo de reclamaciones de fase 3.
+- `CombatEngine.attack` rechaza ataques en fase 1 y permite ataques en fases 2 y 3. La asignación de reservas conserva su ventana propia de seis horas.
+- Las pruebas de combate sitúan las operaciones normales en fase 2 y añaden un caso de ataque durante Guerra total. La prueba de producción verifica el bloqueo en fase 3, el rechazo de liquidación por un llamador no autorizado y la liquidación final después del cierre.
+- La configuración de despliegue todavía debe garantizar que la instancia correcta de `CombatEngine` quede autorizada como controlador de combate para el mismo `seasonId`. No se debe considerar completa la integración operacional hasta verificar ese wiring en el script de despliegue y en pruebas de extremo a extremo.
+- La CI anterior detectó una llamada de prueba de `SeasonEventEngine` que pasaba segundos donde la nueva API espera días y usaba una llamada sobrecargada ambigua. Se corrigió para seleccionar explícitamente la sobrecarga de cuatro argumentos y pasar `7` días. La integración X2 posterior quedó validada por la CI indicada en la sección del motor de eventos.
+- Estos cambios siguen en la rama de trabajo/PR; no hubo despliegue ni transacciones en Sepolia/Mainnet.
+
+
+## Cierre automático de temporada, liquidación global e instantánea del ranking — regla aprobada 24-12-2026
+
+El cierre se determina por el timestamp inmutable `endTime` de SeasonManager. En ese instante se cierra la actividad económica de la temporada: no se admiten nuevas reclamaciones de jugadores, ataques, reservas ni movimientos que puedan alterar la elegibilidad que alimenta el ranking.
+
+El proceso de cierre debe cumplir este orden:
+
+1. **Corte exacto:** toda producción se calcula hasta `endTime`, nunca hasta el momento posterior en que se ejecute el proceso. La fracción de hora final se calcula proporcionalmente a los segundos transcurridos.
+2. **Liquidación global:** ProductionEngine recorre todos los IDs de parcelas emitidos hasta `highestMintedLandId`, omite huecos/no emitidos y liquida el saldo pendiente de cada parcela. Lo ya reclamado o liquidado por combate se descuenta mediante `lastClaimedAt`; no puede duplicarse.
+3. **Acreditación por propietario:** cada importe se acredita al propietario permanente de la parcela. Las cantidades de varias parcelas del mismo usuario se acumulan en su saldo elegible del token de esa temporada. La acumulación puede acreditarse por lotes, pero el ranking no se congela hasta que se procesaron todas las parcelas.
+4. **Congelación:** durante el cierre, los usuarios no pueden reclamar, atacar ni transferir/mover saldos elegibles antes de completar la instantánea. Las únicas modificaciones de elegibilidad permitidas después de `endTime` son los créditos finales ejecutados por ProductionEngine.
+5. **Instantánea del ranking:** en la misma transacción que liquida la última tanda de parcelas, ProductionEngine marca la producción como finalizada y llama a RankingEngine. RankingEngine inicia la finalización sobre los saldos ya completos; desde ese momento rechaza cualquier cambio de puntuación. El ranking final conserva los ganadores y puntuaciones correspondientes a las posiciones premiadas, incluyendo todos los empates en el último puesto premiado. Si el grupo de empate requiere más de una tanda, su lectura se completa en llamadas acotadas sobre el heap ya congelado; no se aceptan cambios de saldo mientras tanto.
+6. **Cierre irreversible:** SeasonToken impide nuevas emisiones de producción una vez marcado `productionFinalized`. Después de que RankingEngine termina de procesar los ganadores, el ranking queda inmutable. Las transferencias ordinarias pueden volver a operar, pero no modifican la instantánea ya finalizada.
+
+### Ejecución técnica y límite de automatización de blockchain
+
+Un contrato no puede iniciar una transacción por sí mismo al llegar `endTime`: EVM ejecuta código únicamente cuando recibe una transacción. Además, liquidar hasta 18.000 parcelas en una sola transacción excedería límites prácticos de gas. Por eso el cierre se implementa como un proceso contractual permissionless, por lotes de hasta 100 IDs:
+
+- Cualquier cuenta puede llamar `ProductionEngine.finalizeSeason(100)` después de `endTime`. El cursor persistente permite continuar sin repetir parcelas.
+- La última tanda acredita los últimos propietarios, marca `productionFinalized` en ProductionEngine y SeasonToken e inicia la instantánea de RankingEngine en esa misma transacción.
+- Si hay más de 100 ganadores empatados en el último puesto premiado, cualquier cuenta puede continuar con `RankingEngine.continueFinalization(100)`.
+- `contracts/scripts/finalize-season.js` y el comando `npm run finalize:season` ejecutan las tandas secuencialmente en World Chain Sepolia, con confirmación explícita `CONFIRM_SEASON_FINALIZATION=YES`. El script es el ejecutor/keeper; no cambia las reglas ni calcula saldos fuera de la cadena.
+
+**Requisito operativo antes de producción:** se agregó `.github/workflows/season-finalizer.yml`, que consulta cada cinco minutos en `main` y ejecuta las tandas cuando se configura el keeper. Solo queda habilitado con el secreto `CONFIRM_SEASON_FINALIZATION=YES`, la clave operadora, el RPC y las variables de dirección/temporada. La automatización todavía no está activa: el PR no está fusionado en `main` y esos secretos/variables no se han configurado aquí. El fallback es que cualquier cuenta pueda continuar el proceso. On-chain, el cálculo, los créditos, el cursor y la instantánea son ejecutados y verificados por los contratos.
+
+
+## Distribución inmutable de parcelas: venta y reserva de recompensas — 24-12-2026
+
+- El suministro total de parcelas es de **18.000** IDs.
+- La venta pública solo puede acuñar IDs **1–16.500**, inclusive: exactamente 16.500 parcelas.
+- La reserva de recompensas especiales comprende IDs **16.501–18.000**, inclusive: exactamente 1.500 parcelas.
+- `SeasonalLandSale` aplica el límite superior 16.500 en cadena y rechaza cualquier compra de un ID reservado, aunque todavía no esté acuñado.
+- `SeasonalLandNFT.adminMintTo`, usado por el controlador administrativo de concesiones, solo admite IDs de la reserva 16.501–18.000. Las parcelas reservadas no se pueden consumir accidentalmente mediante la venta, ni los IDs de venta mediante concesiones administrativas.
+- La unicidad de IDs y el máximo global de 18.000 siguen aplicándose a ambos mecanismos. No se altera la cantidad total ni se crean parcelas adicionales.
+
+
+## Cierre administrativo de temporada y redistribución de premios — 24-12-2026
+
+- Al alcanzar el timestamp inmutable `endTime`, `AdminAssetController.grantLand` y `grantAvatars` rechazan nuevas concesiones para esa temporada. La validación se ejecuta on-chain y no depende de que el cierre global de producción/ranking ya haya terminado.
+- `grantAvatars` recibe explícitamente `seasonId`. El controlador comprueba que la temporada exista y que no haya alcanzado su cierre. Una temporada futura puede recibir concesiones aunque una anterior ya haya terminado.
+- La tabla fija de premios conserva los porcentajes aprobados para los puestos 1.º–30.º. Si hay menos de 30 participantes efectivos, los porcentajes de los puestos vacantes se acumulan y se reparten en partes iguales entre todos los participantes efectivos, además de sus premios por posición. Ejemplo: con 20 participantes, el 5% de los puestos 21.º–30.º se divide en 20 bonificaciones iguales de 0,25% del pozo.
+- Los empates mantienen la regla existente: los participantes empatados comparten por igual los porcentajes de las posiciones que ocupan; cada participante recibe además la misma bonificación por posiciones vacantes. Con 30 o más participantes no se redistribuye ningún porcentaje por vacantes. Las fracciones inferiores a la unidad mínima de WLD permanecen en el vault.

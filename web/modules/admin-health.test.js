@@ -1,0 +1,104 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const health=require("./admin-health.js");
+test("health status distinguishes successful, degraded, failed and missing modules",()=>{
+ assert.equal(health.classify({ok:true}),health.STATUS.OK);
+ assert.equal(health.classify({ok:true,degraded:true}),health.STATUS.DEGRADED);
+ assert.equal(health.classify({ok:false}),health.STATUS.FAIL);
+ assert.equal(health.classify({configured:false}),health.STATUS.UNCONFIGURED);
+ assert.equal(health.classify({}),health.STATUS.UNCHECKED);
+});
+test("overall status prioritizes failures and does not call missing modules healthy",()=>{
+ assert.equal(health.summarize({a:{status:"OK"},b:{status:"FALLO"}}),health.STATUS.FAIL);
+ assert.equal(health.summarize({a:{status:"OK"},b:{status:"DEGRADADO"}}),health.STATUS.DEGRADED);
+ assert.equal(health.summarize({a:{status:"OK"},b:{status:"OK"}}),health.STATUS.OK);
+ assert.equal(health.summarize({a:{status:"SIN CONFIGURAR"}}),health.STATUS.UNCONFIGURED);
+ assert.equal(health.summarize({a:{status:"OK"},b:{status:"SIN CONFIGURAR"}}),health.STATUS.DEGRADED);
+ assert.equal(health.summarize({a:{status:"SIN COMPROBAR"}}),health.STATUS.UNCHECKED);
+ assert.equal(health.summarize({}),health.STATUS.UNCHECKED);
+});
+
+test("administrative health dashboard covers every player-facing and operational module",()=>{
+ const keys=health.MODULES.map(item=>item.key);
+ assert.equal(new Set(keys).size,keys.length,"module keys must be unique");
+ for(const key of ["rpc","wallet","tokens","players","adminAssets","season","parcels","avatars","production","refresh","globe","attacks","ranking","finalization","rewards","prizes"]) {
+  assert.ok(keys.includes(key),"missing health indicator for "+key);
+ }
+});
+
+test("ranking health probe checks token linkage, top-30 eligibility and pause state",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/ranking\.topEntries\(30\)/);
+ assert.match(admin,/eligibleBalanceOf\(account\)/);
+ assert.match(admin,/ranking\.seasonToken\(\)/);
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,5\)/);
+ assert.match(admin,/managerCheck\.emergencyPaused\(\)/);
+});
+
+test("overall health cannot be OK until every registered module has been checked",()=>{
+ const required=["rpc","wallet","attacks","ranking"];
+ assert.equal(health.summarize({rpc:{status:"OK"}},required),health.STATUS.UNCHECKED);
+ assert.equal(health.summarize({rpc:{status:"OK"},wallet:{status:"OK"},attacks:{status:"OK"},ranking:{status:"OK"}},required),health.STATUS.OK);
+ assert.equal(health.summarize({rpc:{status:"OK"},wallet:{status:"OK"},attacks:{status:"FALLO"},ranking:{status:"OK"}},required),health.STATUS.FAIL);
+});
+
+test("combat health probe uses avatar-based capacity and no removed fixed-limit getter",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/combat\.ATTACK_WINDOW\(\)/);
+ assert.match(admin,/avatarNFT\.totalMinted\(\)/);
+ assert.doesNotMatch(admin,/MAX_ATTACKS_PER_WINDOW/);
+});
+
+
+test("production health probe verifies season, token, land and operational module state",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/production\.seasonManager\(\)/);
+ assert.match(admin,/production\.seasonToken\(\)/);
+ assert.match(admin,/production\.landNFT\(\)/);
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,2\)/);
+ assert.match(admin,/managerCheck\.emergencyPaused\(\)/);
+});
+
+test("combat health probe verifies every critical dependency and operational module state",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ for(const expression of [/combat\.seasonManager\(\)/,/combat\.seasonId\(\)/,/combat\.productionEngine\(\)/,/combat\.seasonToken\(\)/,/combat\.landNFT\(\)/,/combat\.avatarNFT\(\)/,/combat\.landProgression\(\)/,/managerCheck\.isModuleOperational\(seasonId,3\)/,/managerCheck\.emergencyPaused\(\)/]) assert.match(admin,expression);
+});
+
+
+test("combat health probe degrades when its required production module is not operational",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,2\)/);
+ assert.match(admin,/managerCheck\.getModuleState\(seasonId,2\)/);
+ assert.match(admin,/!productionOperational\|\|Number\(productionState\)!==0/);
+ assert.match(admin,/Producción no operativa/);
+});
+
+
+test("ranking health probe reports production and ranking dependencies instead of a false healthy state",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/tokenRead\.productionFinalized\(\)/);
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,2\)/);
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,5\)/);
+ assert.match(admin,/productionBlocked/);
+});
+test("prize finalization health checks production, ranking, prize-processing and emergency dependencies",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,5\)/);
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,6\)/);
+ assert.match(admin,/tokenRead\.productionFinalized\(\)/);
+ assert.match(admin,/emergencyPaused/);
+});
+test("reward claim health degrades when the claims module or global state blocks claims",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,7\)/);
+ assert.match(admin,/claimsBlocked/);
+});

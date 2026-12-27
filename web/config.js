@@ -1,28 +1,30 @@
-// WORLD COLONIES — verified World Chain Sepolia demo deployment.
-// Testnet only. Both sales remain stopped; never use these addresses on Mainnet.
+// WORLD COLONIES World App Mini App configuration.
+// Production target: World Chain Mainnet. Never put private keys or World ID signing keys here.
 window.WORLD_COLONIES_CONFIG = {
-  chainId: 4801,
-  rpcUrl: "https://worldchain-sepolia.g.alchemy.com/public",
-  seasonId: 1,
-  deploymentBlock: 38892660,
-  combatDeploymentBlock: 38892680,
+  chainId: 480,
+  rpcUrl: "https://worldchain-mainnet.g.alchemy.com/public",
+  worldAppId: "", // Public Mini App ID from World Developer Portal; set before registration/release.
+  seasonId: 0, // 0 = automatically select the current or next scheduled season.
+  deploymentBlock: 0,
+  combatDeploymentBlock: 0, // Optional: first block of the season CombatEngine deployment for attack feed indexing.
   seasonTokenPoolUrl: "",
   seasonTokenPoolUrls: {},
   contracts: {
-    seasonManager: "0x7D0D5bDe2A073b4A77407563c9702092d4E56255",
-    landNFT: "0x33F52525C6F42a9de3892289593b3cEf335A3525",
-    landSale: "0x25065122724b148DE2D1C5fD9CdE552DF9ea9199",
-    prizeVault: "0xF9738De0B1D2DbcEa61Be0d440544F10f28871a9",
-    playerRegistry: "0x0cc99d09F5a4a1d44A8B5CAFc776b5273AB90872",
-    adminAssetController: "0x17883eDD5eCa01dD25Db3c98995d04c68c7F3eb2",
-    combatAvatarNFT: "0x0A6D01d540A51FDc2193487E629902fCee43273C",
-    combatAvatarSale: "0x9f0740A6001A1473f9A92a2F9ec14E51aA275852"
+    seasonManager: "0x0000000000000000000000000000000000000000",
+    landNFT: "0x0000000000000000000000000000000000000000",
+    landSale: "0x0000000000000000000000000000000000000000",
+    prizeVault: "0x0000000000000000000000000000000000000000",
+    playerRegistry: "0x0000000000000000000000000000000000000000",
+    adminAssetController: "0x0000000000000000000000000000000000000000",
+    combatAvatarNFT: "0x0000000000000000000000000000000000000000",
+    combatAvatarSale: "0x0000000000000000000000000000000000000000"
   },
   seasonContracts: {
     "1": {
-      productionEngine: "0xBb8AD1106C32B3cBb9F29fFF329daea1F5c7CB1E",
-      combatEngine: "0xc7Fa6e1c6dB3c29E5af479Ac87d30Dd0f9fc3a19",
-      rankingEngine: "0xdfb2D521d8806D9D04f8f02aE739AEAFf17ca328"
+      productionEngine: "0x0000000000000000000000000000000000000000",
+      combatEngine: "0x0000000000000000000000000000000000000000",
+      rankingEngine: "0x0000000000000000000000000000000000000000",
+      landProgression: "0x0000000000000000000000000000000000000000"
     }
   }
 };

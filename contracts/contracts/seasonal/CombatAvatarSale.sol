@@ -6,9 +6,14 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface IAvatarSaleSeasonRouter {
-    function nextSeasonForSale() external view returns (uint256);
+    function owner() external view returns (address);
+    function activeAvatarSalesSeason() external view returns (uint256);
+    function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
+    function isAvatarSalesWindowOpen(uint256 seasonId) external view returns (bool);
+    function seasonAvatarNFT(uint256 seasonId) external view returns (address);
 }
 
 interface IAvatarPrizeVaultRecorder {
@@ -19,6 +24,8 @@ interface IAvatarPrizeVaultRecorder {
 interface ICombatAvatarNFT {
     function mintTo(address recipient, uint256 quantity) external;
     function totalMinted() external view returns (uint256);
+    function seasonId() external view returns (uint256);
+    function seasonIdentityConfigured() external view returns (bool);
 }
 
 /// @notice Primary soulbound-avatar sale. Fixed price and immutable 70/20/10 destinations.
@@ -44,8 +51,16 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     error SaleNotStarted();
     error InvalidQuantity();
     error InvalidPrizeSeason();
+    error SaleWindowClosed();
+    error AdminOwnerMismatch();
 
     event SaleStarted(uint256 avatarPrice);
+    modifier onlySeasonAdmin() {
+        _checkOwner();
+        if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
+        _;
+    }
+
     event AvatarsPurchased(
         address indexed buyer,
         uint256 indexed prizeSeasonId,
@@ -79,22 +94,23 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         wld = IERC20(wld_);
         avatarNFT = ICombatAvatarNFT(avatarNFT_);
         seasonManager = IAvatarSaleSeasonRouter(seasonManager_);
+        if (seasonManager.owner() != initialOwner) revert AdminOwnerMismatch();
         prizeVault = prizeVault_;
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
     }
 
-    function startSale() external onlyOwner {
+    function startSale() external onlySeasonAdmin {
         if (saleStarted) revert SaleAlreadyStarted();
         saleStarted = true;
         emit SaleStarted(AVATAR_PRICE);
     }
 
-    function pauseSale() external onlyOwner {
+    function pauseSale() external onlySeasonAdmin {
         _pause();
     }
 
-    function resumeSale() external onlyOwner {
+    function resumeSale() external onlySeasonAdmin {
         _unpause();
     }
 
@@ -109,14 +125,15 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         if (!saleStarted) revert SaleNotStarted();
         if (quantity == 0) revert InvalidQuantity();
 
-        uint256 prizeSeasonId = seasonManager.nextSeasonForSale();
-        if (prizeSeasonId == 0 || !IAvatarPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) {
-            revert InvalidPrizeSeason();
-        }
+        uint256 prizeSeasonId = seasonManager.activeAvatarSalesSeason();
+        if (prizeSeasonId == 0) revert InvalidPrizeSeason();
+        if (seasonManager.seasonAvatarNFT(prizeSeasonId) != address(avatarNFT) || !avatarNFT.seasonIdentityConfigured() || avatarNFT.seasonId() != prizeSeasonId) revert InvalidPrizeSeason();
+        if (!seasonManager.isModuleOperational(prizeSeasonId, 1) || !seasonManager.isAvatarSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
+        if (!IAvatarPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
 
         uint256 amount = AVATAR_PRICE * quantity;
-        uint256 prizeAmount = (amount * PRIZE_BPS) / BPS_DENOMINATOR;
-        uint256 developmentAmount = (amount * DEVELOPMENT_BPS) / BPS_DENOMINATOR;
+        uint256 prizeAmount = Math.mulDiv(amount, PRIZE_BPS, BPS_DENOMINATOR);
+        uint256 developmentAmount = Math.mulDiv(amount, DEVELOPMENT_BPS, BPS_DENOMINATOR);
         uint256 creatorAmount = amount - prizeAmount - developmentAmount;
         firstTokenId = 0;
 
