@@ -1,0 +1,12 @@
+{
+  "name": "world-colonies-devnet-host",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  }
+}

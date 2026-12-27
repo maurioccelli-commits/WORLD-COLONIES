@@ -18,9 +18,14 @@ La vista previa permite revisar la navegación, el globo de 18.000 parcelas, las
 - Explorar el globo de 18.000 parcelas y consultar territorios.
 - Reclamar producción en lotes de hasta 50 parcelas.
 - Ejecutar ataques deterministas mediante CombatEngine cuando esté configurado.
+- Asignar CLY expresamente a ataque (bloqueo de seis horas y reparto entre avatares) y a la reserva general de defensa (reparto entre parcelas); los tokens reservados no se pueden transferir ni contar dos veces.
+- Mejorar parcelas por temporada, eligiendo especialización al pasar de nivel 1 a 2; solo la especialización defensiva permite alcanzar hasta 110% de defensa, mientras las demás quedan limitadas a 100%.
 - Ver el ranking LIVE durante la temporada sin conectar billetera: el cliente consulta el top 30 on-chain cada 15 segundos mediante un proveedor RPC de solo lectura. El objetivo operativo es mantener el retraso por debajo de un minuto; depende de la disponibilidad del RPC y de la inclusión/confirmación de los bloques.
 - Ver el feed de ataques confirmados en la pantalla del mundo sin conectar billetera. Cada línea muestra la dirección completa de la billetera atacante y defensora, nunca el nombre de usuario. Un robo muestra la cantidad exacta de CLY; un ataque sin botín muestra “y falló”.
 - Consultar el pozo WLD y reclamar premios cuando el contrato los haya finalizado.
+- Mostrar una pestaña administrativa protegida para el propietario on-chain o los tres firmantes de una Safe compatible 2-de-3 (diagnóstico de solo lectura para firmantes individuales).
+- Ejecutar comprobaciones independientes de RPC, temporadas, parcelas, avatares, producción, combate, ranking y premios, con estados OK, DEGRADADO, FALLO, SIN CONFIGURAR y SIN COMPROBAR.
+- Verificar una asignación de premio y, conectando la propia Safe, usar el pago manual de emergencia del PrizeVault para un ganador ya asignado. No modifica el ranking ni permite pagos duplicados.
 
 ## Eventos de combate y privacidad
 
@@ -42,8 +47,8 @@ Editar `web/config.js` con las direcciones entregadas por un despliegue verifica
 - `deploymentBlock`: bloque de despliegue de SeasonalLandNFT, usado para indexar parcelas.
 - `combatDeploymentBlock`: opcional; primer bloque del CombatEngine de esa temporada para iniciar la lectura del feed de ataques.
 - `seasonTokenPoolUrl` o `seasonTokenPoolUrls[seasonId]`: URL del mercado, si existe un pool aprobado.
-- `contracts`: direcciones de SeasonManager, LandNFT, LandSale y PrizeVault.
-- `seasonContracts[seasonId]`: direcciones de ProductionEngine, CombatEngine y RankingEngine.
+- `contracts`: direcciones de SeasonManager, LandNFT, LandSale, PrizeVault, CombatAvatarNFT y CombatAvatarSale.
+- `seasonContracts[seasonId]`: direcciones de ProductionEngine, CombatEngine, RankingEngine y LandProgression.
 
 No se incluyen claves privadas, frases semilla ni secretos. El jugador firma las transacciones desde su propia billetera. Las ventas deben permanecer desactivadas hasta contar con autorización expresa.
 
@@ -62,3 +67,30 @@ npx serve web
 ```
 
 El cliente permanece en modo de vista previa sin contratos mientras las direcciones sean cero.
+## Organización del código
+
+La página carga scripts clásicos separados en este orden: `config.js`, coordinador de refrescos, núcleo, temporadas, tokens, billetera, parcelas, producción, avatares, combate, ranking, premios, sincronización pública y globo. Se mantienen scripts clásicos para conservar los manejadores visuales existentes; las declaraciones compartidas deben ser únicas y respetar el orden validado por `validate.js`.
+
+La validación se ejecuta desde `contracts/` con `npm run test:web`. Comprueba que los módulos existan, estén cargados en orden, compilen por separado y juntos compartan un ámbito global válido. También ejecuta las pruebas del coordinador de refrescos y de clasificación del estado de salud.
+
+
+Los módulos de avatares, combate, ranking y sincronización pública se mantienen separados para que un error de ranking no detenga el feed de combate ni la vista de parcelas.
+
+## Administración y salvaguarda de premios
+
+- La pestaña de administración solo se muestra a la cuenta propietaria de `SeasonManager` o a un firmante de una Safe compatible con tres propietarios distintos, umbral 2 y ningún módulo habilitado.
+- **Etapa actual:** la administración usa una billetera individual propietaria. Esa cuenta puede ejecutar las operaciones contractuales autorizadas. Si el propietario es una Safe futura, los firmantes individuales pueden consultar, pero las operaciones deben ejecutarse desde la propia Safe; no se intenta enviar una llamada `onlyOwner` desde la EOA de un firmante.
+- El panel de salud consulta los contratos y módulos reales. Una dirección en cero se informa como SIN CONFIGURAR, nunca como OK; cada resultado muestra detalle y hora de comprobación.
+- La entrega manual de premios exige que el ranking y la asignación on-chain estén finalizados, que exista un importe asignado y que no haya sido cobrado. `claimPrizeFor` paga exactamente ese importe y comparte el bloqueo contra doble cobro con el reclamo normal.
+- El despliegue usa `ADMIN_OWNER_ADDRESS`; si se omite, la cuenta operadora queda como propietaria. El mismo campo admite una Safe compatible para una etapa futura. No se requiere `ADMIN_MULTISIG_ADDRESS` en la etapa individual.
+- Las concesiones manuales de parcelas y avatares sí están implementadas mediante `AdminAssetController`, con verificación de `PlayerRegistry`, límites y comprobaciones contractuales.
+
+## Registro y administración de activos
+
+- La pestaña Mi colonia permite registrar la wallet en `PlayerRegistry`. El registro es permanente y se consulta on-chain.
+- La pestaña Administración permite verificar destinatario, ID libre de parcela, tipo y nivel antes de ejecutar. `AdminAssetController.grantLand` realiza el mint y la asignación de progresión atómicamente.
+- Tipos de parcela: común (0), minera (1) y defensiva (2). Niveles admitidos: 1 a 5. Los avatares se conceden en lotes de 1 a 100 por operación.
+- Con propietario individual, las concesiones se ejecutan desde esa wallet. Si el propietario es una Safe, la interfaz de firmantes es de consulta y las llamadas administrativas deben prepararse/ejecutarse desde la Safe.
+- Para migrar la administración a otra dirección, transferir primero los Ownable dependientes (controller, vault, ventas, progresiones, NFTs y registro), verificar cada `owner()` y transferir `SeasonManager` al final. Las acciones administrativas fallan cerradas mientras un módulo y el manager tengan propietarios distintos; `SeasonEventEngine` sigue al manager automáticamente.
+- La progresión de cada temporada futura debe desplegarse y vincularse antes de su `startTime`. El contrato bloquea el enlace desde el inicio y valida que la progresión pertenezca al mismo manager, temporada, NFT, propietario y controlador.
+- El panel permite continuar el cierre de temporada en lotes de hasta 100 pasos mediante `PrizeVault.processSeasonFinalization`. No modifica el ranking: solo completa el procesamiento ya definido por contrato.

@@ -46,6 +46,16 @@ describe("Combat avatar soulbound sale", function () {
     return { owner, buyer, development, creator, outsider, wld, manager, ranking, vault, avatarNFT, sale, price };
   }
 
+  it("blocks stale avatar-sale controls after manager ownership changes", async function () {
+    const { owner, outsider, manager, sale } = await deployFixture();
+    await manager.transferOwnership(outsider.address);
+    await expect(sale.connect(owner).pauseSale())
+      .to.be.revertedWithCustomError(sale, "AdminOwnerMismatch");
+    await sale.transferOwnership(outsider.address);
+    await sale.connect(outsider).pauseSale();
+    expect(await sale.paused()).to.equal(true);
+  });
+
   it("sells multiple avatars at 2.50 WLD each and splits payment 70/20/10", async function () {
     const { owner, buyer, development, creator, wld, vault, avatarNFT, sale, price } = await deployFixture();
     await expect(sale.connect(buyer).buyAvatars(2)).to.be.revertedWithCustomError(sale, "SaleNotStarted");

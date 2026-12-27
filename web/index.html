@@ -34,7 +34,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 .world-view #page-combat .globeLayout>div:first-child>.row{position:absolute;left:18px;bottom:55px;z-index:4}
 .world-view #page-combat .targetPanel{position:absolute;z-index:6;right:16px;top:68px;bottom:16px;width:310px;max-height:calc(100dvh - 84px);overflow:auto;background:#091725ed;border:1px solid #3a6477;box-shadow:0 12px 40px #0009;backdrop-filter:blur(12px)}
 .world-view #page-combat>.layout{display:none}
-.worldExit{position:absolute;z-index:8;left:16px;top:15px;padding:8px 12px!important;background:#102a3b!important;border:1px solid #4a7789!important;color:#eafaff!important}
+.worldExit{position:absolute;z-index:8;left:16px;top:15px;padding:8px 12px!important;background:#102a3b!important;border:1px solid #4a7789!important;color:#eafaff!important}.globeWallet{position:absolute;z-index:9;right:16px;top:15px;max-width:min(48vw,360px);padding:8px 12px;border:1px solid #4a7789;border-radius:999px;background:#071522ed;color:#dff8ff;font:11px/1.3 ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 5px 18px #0008;pointer-events:none}
 @media(max-width:700px){
  .world-view #page-combat .targetPanel{top:auto;left:10px;right:10px;bottom:62px;width:auto;max-height:34dvh;padding:10px!important;gap:7px}
  .world-view #page-combat .targetOrb{display:none}
@@ -45,7 +45,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
  .world-view #page-combat .globeHint{bottom:18px;max-width:48%}
  .world-view #page-combat .globeLayout>div:first-child>.row{display:none}
  .world-view #page-combat .globeHud{left:10px;top:60px;padding-left:0}
- .worldExit{left:10px;top:10px}
+ .worldExit{left:10px;top:10px}.globeWallet{right:10px;top:10px;max-width:calc(100vw - 145px);font-size:10px}
 }
 .globeStage{position:relative;height:clamp(360px,52vw,560px);min-height:360px;border:1px solid #34414b;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#27333c 0,#1b252d 52%,#111820 84%);box-shadow:inset 0 0 35px #080d12}
 #worldGlobe{display:block;width:100%;height:100%;min-height:360px;touch-action:none;cursor:grab}
@@ -73,13 +73,68 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 .globeLegend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
 @media(max-width:850px){.globeLayout{grid-template-columns:1fr}.globeStage{height:clamp(350px,88vw,520px)}}
 @media(max-width:440px){.globeStage{height:360px;min-height:360px}.globeHint{max-width:65%;line-height:1.3}}
+
+/* Dedicated attack/defense page */
+.reservePanel{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid #356176;border-radius:12px;background:linear-gradient(145deg,#10283a,#091725)}
+.reserveStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.reserveAction{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding:12px;border-radius:10px;background:#0a1b2a;border:1px solid #2b4b61}
+.reserveAction>b{font-size:14px}.reserveAction>small{font-size:12px;line-height:1.5;color:#a9c2d1}
+.reserveAction .field{padding:10px}.reserveAction button{width:100%}
+.reservePageLayout{margin-top:14px}
+@media(max-width:700px){.reservePageLayout{grid-template-columns:1fr}.reserveStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Administrative health dashboard */
+.healthGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+.healthItem{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid #29465a;border-radius:11px;background:#091725;min-width:0}
+.healthHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.healthState{font-size:10px;font-weight:900;letter-spacing:.04em;border-radius:99px;padding:4px 8px;border:1px solid #496174;color:#b9cbd6;background:#172b3b;white-space:nowrap}
+.healthState.ok{border-color:#286b58;color:#a7ebc6;background:#0c251f}
+.healthState.fail{border-color:#8b414a;color:#ffc0c0;background:#35171e}
+.healthState.warn{border-color:#806637;color:#f4d89c;background:#2a2111}
+.healthDetail{font-size:11px;color:#a9bfce;overflow-wrap:anywhere;min-height:30px}
+.healthMeta{font-size:10px;color:#718b9f}
+.healthActions{display:flex;gap:6px;flex-wrap:wrap}
+.healthActions button{padding:6px 9px;font-size:11px}
+
+.adminWinnersTable{width:100%;min-width:520px;border-collapse:collapse;font-size:10px;margin-top:8px}
+.adminWinnersTable th,.adminWinnersTable td{padding:7px 5px;border-bottom:1px solid #29465a;text-align:left;white-space:nowrap}
+.adminWinnersTable th{color:#9bb5c8;font-weight:800}
+.adminWinnersTable td:nth-child(2){font-family:monospace}
+
+@media(max-width:520px){.healthGrid{grid-template-columns:1fr}}
+
+/* Persistent bottom HUD navigation */
+body{padding-bottom:104px}
+.hud{position:fixed;z-index:1200;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(900px,calc(100vw - 28px));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding:8px;background:#071522f2;border:1px solid #31556b;border-radius:18px;box-shadow:0 10px 35px #000b;backdrop-filter:blur(16px)}
+.hud .tab{display:flex;min-width:0;min-height:54px;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 3px;border:1px solid transparent;border-radius:11px;background:transparent;color:#a9bfce;font-size:10px;line-height:1.15;font-weight:750;white-space:normal}
+.hud .tab .hudIcon{font-size:18px;line-height:1.2}
+.hud .tab.active{background:#16444a;border-color:#3d9e98;color:#cafff0}
+.hud .tab.hidden{display:none!important}
+.hud #adminTab:not(.hidden){position:absolute;right:0;bottom:calc(100% + 8px);width:auto;min-height:36px;padding:7px 12px;background:#1a3046;border:1px solid #35536b;color:#e6f5fa}
+
+@media(max-width:440px){
+ body{padding-bottom:94px}
+ .hud{width:calc(100vw - 14px);bottom:max(6px,env(safe-area-inset-bottom));gap:1px;padding:5px;border-radius:15px}
+ .hud .tab{min-height:50px;font-size:8px;padding:4px 0}
+ .hud .tab .hudIcon{font-size:17px}
+}
+.world-view .wrap>.hud{display:grid!important}
+.world-view #page-combat .targetPanel{bottom:96px}
+.world-view #page-combat .globeHint{bottom:92px}
+.world-view #page-combat .globeControls{bottom:88px}
+@media(max-width:700px){
+ .world-view #page-combat .targetPanel{bottom:145px;max-height:30dvh}
+ .world-view #page-combat .globeHint{bottom:92px}
+ .world-view #page-combat .globeControls{bottom:88px}
+}
+
 </style>
 </head>
 <body>
 <main class="wrap">
 <header class="top">
   <div class="brand"><div class="logo"></div><div><div class="eyebrow">World Chain · Seasonal strategy</div><h1>WORLD COLONIES</h1></div></div>
-  <div class="wallet"><span id="walletState" class="status">Billetera desconectada</span><select id="seasonSelect" class="field hidden" style="width:auto;max-width:180px;padding:9px" onchange="selectSeason()"></select><button id="connectBtn" onclick="connectWallet()">Conectar billetera</button></div>
+  <div class="wallet"><span id="walletState" class="status">Billetera desconectada</span><select id="seasonSelect" class="field hidden" style="width:auto;max-width:180px;padding:9px" onchange="selectSeason()"></select><button id="connectBtn" onclick="connectWallet()">Conectar billetera</button><button class="secondary hidden" id="faucetBtn" onclick="requestDevnetFaucet()">Saldo de prueba</button></div>
 </header>
 <section class="hero">
   <div class="heroText"><div class="eyebrow" id="seasonLabel">Frontera estacional</div><h2>Conquistá territorio.<br>Defendé tu colonia.</h2><p>Comprá parcelas con WLD, generá tokens de temporada, atacá territorios rivales y competí por el pozo de premios.</p><span class="pill" id="networkPill">Vista previa visual · contratos aún no activos</span></div>
@@ -90,19 +145,35 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
   <div class="stat"><small>Token de temporada</small><strong id="tokenBalance">—</strong><em id="tokenSymbol">—</em></div>
   <div class="stat"><small>Saldo elegible · ranking</small><strong id="eligibleBalance">—</strong><em>Elegibilidad de ranking separada</em></div>
 </section>
-<nav class="tabs">
-  <button class="tab active" data-tab="colony">Mi colonia</button>
-  <button class="tab" data-tab="combat">Combate</button>
-  <button class="tab" data-tab="ranking">Ranking y premios</button>
-  <button class="tab" data-tab="rules">Reglas</button>
+<nav class="hud" aria-label="Navegación principal">
+  <button class="tab active" data-tab="colony" aria-label="Mi colonia"><span class="hudIcon" aria-hidden="true">🏡</span><span>Mi colonia</span></button>
+  <button class="tab" data-tab="combat" aria-label="Mundo"><span class="hudIcon" aria-hidden="true">🌍</span><span>Mundo</span></button>
+  <button class="tab" data-tab="lands" aria-label="Mis parcelas"><span class="hudIcon" aria-hidden="true">🪐</span><span>Mis parcelas</span></button>
+  <button class="tab" data-tab="avatars" aria-label="Mis avatares"><span class="hudIcon" aria-hidden="true">🛡️</span><span>Mis avatares</span></button>
+  <button class="tab" data-tab="market" aria-label="Mercado"><span class="hudIcon" aria-hidden="true">🔄</span><span>Mercado</span></button>
+  <button class="tab" data-tab="ranking" aria-label="Ranking"><span class="hudIcon" aria-hidden="true">🏆</span><span>Ranking</span></button>
+  <button class="tab" data-tab="rules" aria-label="Reglas"><span class="hudIcon" aria-hidden="true">📜</span><span>Reglas</span></button>
+  <button class="tab hidden" id="adminTab" data-tab="admin">Administración</button>
 </nav>
 
 <section id="page-colony" class="page active">
+  <section class="panel" style="margin-bottom:12px">
+    <div class="row"><h3>🪪 Registro de jugador</h3><span class="pill">On-chain</span></div>
+    <p class="small muted">Registrá esta billetera una sola vez. El registro es permanente y permite recibir concesiones administrativas de parcelas y avatares.</p>
+    <div class="healthActions"><button id="registerPlayerBtn" onclick="registerPlayer()" disabled>Registrar esta billetera</button><span id="playerRegistrationStatus" class="small muted" role="status" aria-live="polite">Conectá tu billetera para consultar el registro.</span></div>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <div class="row"><h3>📡 Actividad on-chain</h3><span class="small muted" id="blockStatus">Sin conexión</span></div>
+    <div id="activity" class="log">Esperando conexión con WORLD COLONIES Devnet…</div>
+  </section>
+</section>
+
+<section id="page-lands" class="page">
   <div class="layout">
-    <section class="panel">
+    <section class="panel" id="section-parcels">
       <div class="row"><h3>🪐 Mis parcelas</h3><span class="pill" id="ownedCount">0 parcelas</span></div>
       <div id="landList" class="lands"><div class="empty">Conectá tu billetera para consultar tus parcelas.</div></div>
-      <div class="action"><button id="claimAllBtn" disabled onclick="claimAllProduction()">Reclamar producción disponible</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button></div>
+      <div class="action"><button id="claimAllBtn" disabled onclick="claimAllProduction()">Reclamar producción disponible</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button><span id="refreshStatus" class="small muted" role="status" aria-live="polite">Esperando billetera</span></div>
       <p class="small muted">Durante la temporada se reclaman horas completas; al cierre se liquida proporcionalmente la fracción final.</p>
     </section>
     <section class="panel">
@@ -115,18 +186,44 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
       </div>
       <div class="action"><button id="buyBtn" disabled onclick="switchTab(&quot;combat&quot;)">Elegir parcela en el mapa</button></div>
       <div id="saleNotice" class="notice warn" style="margin-top:12px">La venta requiere contratos desplegados y activados.</div>
-      <p class="small muted">Cada NFT es soulbound: queda vinculado permanentemente a la wallet compradora y no puede transferirse ni venderse.</p><div class="notice" id="marketNotice" style="margin-top:10px">Mercado de temporada: pool Uniswap pendiente de creación.</div><a id="marketLink" class="pill hidden" href="#" target="_blank" rel="noopener noreferrer" style="margin-top:9px;text-decoration:none">Abrir mercado en Uniswap</a>
+      <div id="approvalPanel" class="notice" style="margin-top:10px;display:none">
+        <b>Autorización de compra</b>
+        <div id="approvalStatus" style="margin-top:4px">Consultando autorización…</div>
+        <div class="small" style="margin-top:5px">Aprobar no compra una parcela ni transfiere WLD. La autorización queda vigente hasta usarla o revocarla; está limitada al precio de una parcela.</div>
+        <button id="revokeApprovalBtn" class="danger" style="margin-top:9px" onclick="revokeLandApproval()">Revocar autorización</button>
+      </div>
+      <p class="small muted">Cada NFT es soulbound: queda vinculado permanentemente a la wallet compradora y no puede transferirse ni venderse.</p>
     </section>
   </div>
-  <section class="panel" style="margin-top:12px">
-    <div class="row"><h3>📡 Actividad on-chain</h3><span class="small muted" id="blockStatus">Sin conexión</span></div>
-    <div id="activity" class="log">Esperando conexión con World Chain…</div>
-  </section>
+
 </section>
+
+<section id="page-avatars" class="page">
+  <section class="panel" id="section-avatars" style="margin-top:12px">
+    <div class="row"><h3>🛡️ Avatares de combate</h3><span class="pill" id="avatarOwnedCount">0 avatares</span></div>
+    <p class="small muted">Cada avatar es soulbound, queda vinculado a tu billetera y habilita participar en combate. Podés comprar más de uno; no existe un límite por billetera.</p>
+    <div class="metrics">
+      <div class="metric"><small>Precio por avatar</small><strong id="avatarPrice">—</strong></div>
+      <div class="metric"><small>Total de avatares emitidos</small><strong id="avatarTotalMinted">—</strong></div>
+      <div class="metric"><small>Cantidad a comprar</small><input id="avatarQuantity" class="field" style="margin-top:5px;padding:8px" type="number" min="1" step="1" value="1" inputmode="numeric" oninput="refreshAvatarSale()"></div>
+      <div class="metric"><small>Total de la compra</small><strong id="avatarPurchaseTotal">—</strong></div>
+    </div>
+    <div class="action"><button id="buyAvatarsBtn" disabled onclick="buyAvatars()">Comprar avatares</button></div>
+    <div id="avatarSaleNotice" class="notice warn" style="margin-top:12px">Conectá tu billetera para consultar la venta de avatares.</div>
+    <div id="avatarApprovalPanel" class="notice" style="margin-top:10px;display:none">
+      <b>Autorización de compra de avatares</b>
+      <div id="avatarApprovalStatus" style="margin-top:4px">Consultando autorización…</div>
+      <div class="small" style="margin-top:5px">La autorización solo habilita al contrato de venta de avatares a cobrar el importe indicado. No compra avatares por sí sola.</div>
+      <button id="revokeAvatarApprovalBtn" class="danger" style="margin-top:9px" onclick="revokeAvatarApproval()">Revocar autorización</button>
+    </div>
+  </section>
+
+</section>
+
 
 <section id="page-combat" class="page">
   <section class="panel">
-    <button class="worldExit" onclick="switchTab('colony')">← Salir del mundo</button>
+    <button class="worldExit" onclick="switchTab('colony')">← Salir del mundo</button><div class="globeWallet" id="globeWallet">BILLETERA DESCONECTADA</div>
     <div class="row"><div><div class="eyebrow">Mapa estratégico global</div><h3 style="margin:3px 0 5px">🌐 El mundo de las 18.000 parcelas</h3><p class="small muted" style="margin:0">Explorá el planeta, acercá la vista y elegí el territorio que querés conquistar.</p></div><span class="pill" id="globeCount">18.000 territorios</span></div>
     <div class="globeLayout" style="margin-top:13px">
       <div>
@@ -142,35 +239,69 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
         <div class="row" id="targetHeader"><h3 style="margin:0">Territorio seleccionado</h3><span class="pill" id="targetStatus">Sin selección</span></div>
         <div id="targetParcelInfo"><div class="eyebrow">Parcela</div><div style="font-size:30px;font-weight:900" id="targetTitle">Elegí una parcela</div></div>
         <div class="targetStats" id="targetStats">
-          <div class="targetStat"><small>Defensa</small><strong id="targetDefense">—</strong></div>
-          <div class="targetStat"><small>Token disponible</small><strong id="targetAccumulated">—</strong></div>
+          <div class="targetStat"><small>Defensa disponible</small><strong id="targetDefense">—</strong></div>
+          <div class="targetStat"><small>Producción disponible</small><strong id="targetAccumulated">—</strong></div>
           <div class="targetStat"><small>Estado</small><strong id="targetLandState">—</strong></div>
         </div>
         <div class="notice" id="targetNotice">Seleccioná una parcela para ver sus datos.</div>
+         <div id="targetUpgradePanel" class="notice" style="display:none;margin-top:9px">
+           <b>Mejorar parcela</b>
+           <div class="small" id="targetUpgradeCost" style="margin:5px 0">Costo: —</div>
+           <label class="small" for="landSpecialization">Especialización (se elige al pasar de nivel 1 a 2)</label>
+           <select id="landSpecialization" class="field" style="width:100%;margin-top:5px;padding:8px"><option value="0">Ninguna</option><option value="1">Minera</option><option value="2">Defensiva</option></select>
+           <button id="upgradeLandBtn" style="margin-top:8px;width:100%" disabled onclick="upgradeSelectedLand()">Mejorar parcela</button>
+         </div>
+
         <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar parcela seleccionada</button>
         <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar esta parcela</button>
       </aside>
     </div>
-    <section class="worldFeed"><div class="row"><b>⚔️ Ataques LIVE</b><span class="small muted" id="attackFeedStatus">Vista previa</span></div><div id="attackFeedList" class="worldFeedList"><div class="feedEmpty">Ejemplo · atacante: 0xHdjdjdjbdbdjdjdjdjdj atacó a 0xjdjjdjdjdjbdksklkd y robó 0.25 CLY</div><div class="feedEmpty">Ejemplo · atacante: 0xHdjdjdjbdbdjdjdjdjdj atacó a 0xjdjjdjdjdjbdksklkd y falló.</div></div></section>
+    <section class="worldFeed"><div class="row"><b>⚔️ Ataques LIVE</b><span class="small muted" id="attackFeedStatus">Vista previa</span></div><div id="attackFeedList" class="worldFeedList"><div class="feedEmpty">Esperando ataques confirmados on-chain.</div></div></section>
   </section>
-  <div class="layout" style="margin-top:12px">
-    <section class="panel">
-      <h3>⚔️ Tu capacidad de combate</h3>
-      <div class="metrics">
-        <div class="metric"><small>Tokens disponibles para combate</small><strong id="attackPower">—</strong></div>
-        <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
-        <div class="metric"><small>Intentos utilizados</small><strong id="attacksUsed">—</strong></div>
-        <div class="metric"><small>Intentos restantes</small><strong id="attacksLeft">—</strong></div>
-      </div>
-      <p class="small muted">Los tokens comprados en el mercado también pueden cargar el avatar. La elegibilidad para el ranking se contabiliza por separado.</p>
-    </section>
-    <section class="panel">
-      <h3>🛡️ Reglas de combate</h3>
-      <p>Atacante y defensor se evalúan con el mismo criterio. La fuerza se compara directamente y el resultado se liquida en la misma transacción. Los ataques confirmados se publican con las billeteras involucradas.</p>
-      <div class="notice warn" id="combatNotice">Combate disponible cuando el módulo de esta temporada esté conectado.</div>
-    </section>
+</section>
+
+<section id="page-reserves" class="page">
+  <div class="panel">
+    <div class="eyebrow">Gestión de fuerzas</div>
+    <h3>⚔️ Ataque y defensa</h3>
+    <p class="small muted">Administrá tus reservas globales desde esta página. Estos controles no dependen de la parcela que selecciones en el mapa.</p>
+    <div class="layout reservePageLayout">
+      <section class="panel">
+        <h3>⚔️ Ataque</h3>
+        <p class="small muted">Asigná CLY a tu fuerza ofensiva. Los tokens quedan bloqueados durante 6 horas y se distribuyen equitativamente entre todos tus avatares.</p>
+        <div class="reserveStats">
+          <div class="metric"><small>CLY libres</small><strong id="attackPower">—</strong></div>
+          <div class="metric"><small>Bloqueados para ataque</small><strong id="attackReserved">—</strong></div>
+          <div class="metric"><small>Ataques usados</small><strong id="attacksUsed">—</strong></div>
+          <div class="metric"><small>Ataques restantes</small><strong id="attacksLeft">—</strong></div>
+        </div>
+        <div class="reserveAction">
+          <b>Reservar para ataque</b>
+          <small>Elegí cuántos CLY bloquear. Se reparten entre tus avatares y quedan inmovilizados 6 horas.</small>
+          <input id="attackReserveAmount" class="field" type="number" min="0" step="any" placeholder="Cantidad de CLY">
+          <button id="assignAttackBtn" disabled onclick="assignAttackReserve()">Bloquear CLY para ataque · 6 h</button>
+        </div>
+      </section>
+      <section class="panel">
+        <h3>🛡️ Defensa</h3>
+        <p class="small muted">Asigná una reserva general de defensa. Los tokens se distribuyen equitativamente entre todas tus parcelas.</p>
+        <div class="reserveStats">
+          <div class="metric"><small>Bloqueados para defensa</small><strong id="defenseReserved">—</strong></div>
+          <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
+        </div>
+        <div class="reserveAction">
+          <b>Reservar para defensa</b>
+          <small>Elegí la reserva total. Se reparte entre tus parcelas. Poné 0 para liberar toda la reserva.</small>
+          <input id="defenseReserveAmount" class="field" type="number" min="0" step="any" placeholder="Reserva total de CLY">
+          <button id="setDefenseBtn" disabled onclick="setDefenseReserve()">Guardar reserva de defensa</button>
+        </div>
+      </section>
+    </div>
+    <div class="notice" style="margin-top:12px">Los tokens reservados no se pueden transferir ni gastar. Un mismo CLY no puede contar para ataque y defensa al mismo tiempo. La reserva de defensa se libera al terminar la temporada.</div>
+    <div id="combatNotice" class="notice warn" style="margin-top:10px">Combate disponible cuando el módulo de esta temporada esté conectado.</div>
   </div>
 </section>
+
 <section id="page-ranking" class="page">
   <div class="layout">
     <section class="panel">
@@ -186,6 +317,89 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
       <div class="metric"><small>Premio disponible</small><strong id="myPrize">—</strong></div>
       <div class="action"><button id="claimPrizeBtn" disabled onclick="claimPrize()">Reclamar premio WLD</button></div>
       <div class="notice" id="prizeNotice" style="margin-top:12px">Los premios solo se pueden reclamar después de finalizar el ranking.</div>
+    </section>
+  </div>
+</section>
+
+<section id="page-admin" class="page">
+  <section class="panel">
+    <div class="row"><div><div class="eyebrow">Control operativo</div><h3 style="margin:3px 0">🛠️ Estado de los módulos</h3></div><span class="pill" id="adminHealthSummary">SIN COMPROBAR</span></div>
+    <p class="small muted" id="adminAccessStatus">Verificando autorización administrativa…</p><p class="small muted">Diagnóstico de solo lectura. Cada estado se obtiene consultando la red y los contratos configurados; cargar una pantalla no equivale a una comprobación satisfactoria.</p>
+    <div class="healthActions"><button id="runAllHealthBtn" onclick="runAllHealthChecks()">Ejecutar revisión general</button></div>
+    <div id="adminHealthGrid" class="healthGrid" aria-live="polite"></div>
+    <div class="healthMeta" id="adminHealthCheckedAt" style="margin-top:10px">Todavía no se ejecutaron comprobaciones.</div>
+  </section>
+<section class="panel" style="margin-top:12px">
+    <h3>🏅 Salvaguarda de entrega manual de premios</h3>
+    <p class="small muted">Solo permite pagar a una billetera que ya figure como ganadora y tenga un importe asignado por el cierre on-chain. No modifica posiciones ni importes.</p>
+    <label class="small" for="manualPrizeWallet">Billetera del ganador</label>
+    <input id="manualPrizeWallet" class="field" style="margin-top:5px" type="text" placeholder="0x…">
+    <div class="healthActions" style="margin-top:9px">
+      <button class="secondary" id="inspectManualPrizeBtn" onclick="inspectManualPrize()">Verificar premio asignado</button>
+      <button id="manualPrizePayBtn" disabled onclick="manualPayPrize()">Entregar premio manualmente</button>
+    </div>
+    <div class="notice" id="manualPrizeStatus" style="margin-top:9px" role="status" aria-live="polite">Primero verificá el premio del ganador. La ejecución requiere conectar la propia Safe 2-de-3.</div>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <h3>🎛️ Concesión administrativa de parcelas</h3>
+    <p class="small muted">Solo se puede conceder a una billetera registrada. La parcela se emite y su nivel/especialización se asignan en una sola operación contractual.</p>
+    <label class="small" for="grantLandWallet">Billetera del jugador registrado</label>
+    <input id="grantLandWallet" class="field" placeholder="0x…">
+    <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px">
+      <div><label class="small" for="grantLandId">Número de parcela</label><input id="grantLandId" class="field" type="number" min="1" max="18000" placeholder="1"></div>
+      <div><label class="small" for="grantLandType">Tipo</label><select id="grantLandType" class="field"><option value="0">Común</option><option value="1">Minera</option><option value="2">Defensiva</option></select></div>
+      <div><label class="small" for="grantLandLevel">Nivel</label><select id="grantLandLevel" class="field"><option value="1">Nivel 1</option><option value="2">Nivel 2</option><option value="3">Nivel 3</option><option value="4">Nivel 4</option><option value="5">Nivel 5</option></select></div>
+    </div>
+    <div class="healthActions" style="margin-top:9px"><button class="secondary" onclick="previewLandGrant()">Verificar concesión</button><button id="grantLandBtn" disabled onclick="executeLandGrant()">Conceder parcela</button></div>
+    <div id="adminGrantStatus" class="notice" style="margin-top:9px" role="status" aria-live="polite">Esperando verificación.</div>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <h3>🛡️ Concesión administrativa de avatares</h3>
+    <p class="small muted">Solo se emiten para billeteras registradas. Máximo 100 avatares por operación; los NFT son intransferibles.</p>
+    <label class="small" for="grantAvatarWallet">Billetera del jugador registrado</label>
+    <input id="grantAvatarWallet" class="field" placeholder="0x…">
+    <label class="small" for="grantAvatarQuantity">Cantidad de avatares (1–100)</label>
+    <input id="grantAvatarQuantity" class="field" type="number" min="1" max="100" value="1">
+    <div class="healthActions" style="margin-top:9px"><button class="secondary" onclick="previewAvatarGrant()">Verificar concesión</button><button id="grantAvatarsBtn" disabled onclick="executeAvatarGrant()">Conceder avatares</button></div>
+    <div id="adminAvatarStatus" class="notice" style="margin-top:9px" role="status" aria-live="polite">Esperando verificación.</div>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <h3>🧭 Vincular progresión de una temporada</h3>
+    <p class="small muted">Necesario al crear temporadas futuras. El contrato verifica que la progresión corresponda a la temporada elegida y pertenezca a la Safe.</p>
+    <input id="adminProgressionAddress" class="field" placeholder="Dirección del LandProgression de esta temporada">
+    <button class="secondary" style="margin-top:8px" onclick="configureSeasonProgression()">Vincular progresión</button>
+  </section>
+  <section class="panel" style="margin-top:12px">
+    <h3>Correcciones de cierre</h3>
+    <div class="notice warn">La entrega manual de premios ya asignados está disponible arriba. No se permite cambiar ganadores, puntuaciones ni importes por decisión discrecional: cualquier disputa de ranking necesita evidencia y un procedimiento contractual revisado.</div>
+  </section>
+</section>
+
+<section id="page-market" class="page">
+  <div class="layout">
+    <section class="panel">
+      <div class="eyebrow">Mercado de temporada</div>
+      <h3>🔄 Comprar y vender token</h3>
+      <p class="small muted" id="marketSeasonLabel">Temporada seleccionada · Token de temporada</p>
+      <div class="metrics">
+        <div class="metric"><small>Activo del juego</small><strong id="marketTokenSymbol">—</strong></div>
+        <div class="metric"><small>Par de intercambio</small><strong>WLD</strong></div>
+      </div>
+      <div class="action">
+        <button id="buySeasonTokenBtn" disabled onclick="openSeasonTokenMarket('buy')">Comprar token</button>
+        <button id="sellSeasonTokenBtn" class="secondary" disabled onclick="openSeasonTokenMarket('sell')">Vender token</button>
+      </div>
+      <div id="marketNotice" class="notice warn" style="margin-top:12px" role="status" aria-live="polite">Consultando mercado de la temporada…</div>
+    </section>
+    <section class="panel">
+      <h3>ℹ️ Cómo funciona</h3>
+      <ul class="small">
+        <li>El token de cada temporada se intercambia contra WLD real en su pool de Uniswap.</li>
+        <li>Comprar o vender se ejecuta en Uniswap y requiere confirmar la operación desde tu billetera.</li>
+        <li>WORLD COLONIES no añade una comisión propia al intercambio; se aplican las comisiones y condiciones del pool.</li>
+        <li>Los tokens comprados pueden utilizarse en el juego, pero no generan elegibilidad para el ranking.</li>
+      </ul>
+      <div class="notice" style="margin-top:12px">El precio depende de la liquidez disponible y del deslizamiento de la operación. Revisá los importes en Uniswap antes de confirmar.</div>
     </section>
   </div>
 </section>
@@ -225,635 +439,20 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 </main>
 <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
 <script src="./config.js"></script>
-<script>
-const cfg=window.WORLD_COLONIES_CONFIG||{};
-const zero="0x0000000000000000000000000000000000000000";
-const $=id=>document.getElementById(id);
-const MANAGER_ABI=["function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)","function seasonState(uint256) view returns(uint8)","function nextSeasonForSale() view returns(uint256)"];
-const LAND_ABI=["function MAX_LANDS() view returns(uint256)","function totalMinted() view returns(uint256)","function ownerOf(uint256) view returns(address)","function mintedAt(uint256) view returns(uint64)","function landCountOf(address) view returns(uint256)","event LandMinted(uint256 indexed landId,address indexed owner,uint64 mintedTimestamp)"];
-const SALE_ABI=["function wld() view returns(address)","function landPrice() view returns(uint256)","function saleStarted() view returns(bool)","function paused() view returns(bool)","function buyLand(uint256 landId) returns(uint256)"];
-const TOKEN_ABI=["function balanceOf(address) view returns(uint256)","function eligibleBalanceOf(address) view returns(uint256)","function decimals() view returns(uint8)","function symbol() view returns(string)"];
-const PRODUCTION_ABI=["function tokensPerLandPerHour() view returns(uint256)","function pendingProduction(uint256) view returns(uint256 completeHours,uint256 amount)","function claimProduction(uint256[])"];
-const COMBAT_ABI=["function attack(uint256) returns(uint256)","function attacksUsedInWindow(address) view returns(uint8)","function currentAttackWindow(address) view returns(uint256)","event AttackResolved(uint256 indexed attackId,address indexed attacker,address indexed defender,uint256 landId,uint256 productionAvailable,uint256 attackForce,uint256 defenseForce,uint256 stolenAmount)"];
-const RANK_ABI=["function scores(address) view returns(uint256)","function finalized() view returns(bool)","function finalizationStarted() view returns(bool)","function winnerCount() view returns(uint256)","function winnerAt(uint256) view returns(address account,uint256 score)","function topEntries(uint256) view returns(address[] accounts,uint256[] entryScores)"];
-const VAULT_ABI=["function prizePool(uint256) view returns(uint256)","function seasonFinalized(uint256) view returns(bool)","function prizeAmount(uint256,address) view returns(uint256)","function prizeClaimed(uint256,address) view returns(bool)","function claimPrize(uint256)","function prizeScheduleLength(uint256) view returns(uint256)","function prizeShareBps(uint256,uint256) view returns(uint16)"];
-const ERC20_ABI=["function balanceOf(address) view returns(uint256)","function allowance(address,address) view returns(uint256)","function approve(address,uint256)"];
-let provider,signer,wallet,manager,land,sale,token,production,combat,ranking,vault,wld,season,ownedIds=[],globeOccupiedIds=new Set(),seasonId=Number(cfg.seasonId??0),tokenDecimals=18,tokenSymbol="CLY",refreshTimer,liveRefreshTimer,saleAvailable=false,lastAttackBlock=0,attackFeedItems=[],readProvider,liveCombat,liveRanking,liveToken,liveSeasonId=0,liveTokenDecimals=18,liveTokenSymbol="CLY";
-
-function configured(name){const value=cfg.contracts?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()}
-function seasonAddress(name){const value=cfg.seasonContracts?.[String(seasonId)]?.[name];return value&&ethers.isAddress(value)&&value.toLowerCase()!==zero.toLowerCase()?value:zero}
-function fmt(value,decimals=18,max=2){return Number(ethers.formatUnits(value,decimals)).toLocaleString("es-AR",{maximumFractionDigits:max})}
-function fmtExact(value,decimals=18){let exact=ethers.formatUnits(value,decimals);if(exact.includes("."))exact=exact.replace(/0+$/,"").replace(/\.$/,"");return exact}
-function log(message){const el=$("activity");el.textContent=new Date().toLocaleTimeString("es-AR")+" · "+message+"\n"+el.textContent}
-function setText(id,value){$(id).textContent=value}
-function short(addr){return addr?addr.slice(0,6)+"…"+addr.slice(-4):"—"}
-function timeString(seconds){if(seconds<=0)return "00:00:00";const d=Math.floor(seconds/86400),h=Math.floor(seconds%86400/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return d?d+"d "+h+"h "+m+"m":String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
-function notice(id,msg,kind="warn"){const el=$(id);el.textContent=msg;el.className="notice "+kind}
-function addr(name){return cfg.contracts?.[name]||zero}
-function switchTab(tab){document.body.classList.toggle("world-view",tab==="combat");document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+tab));if(tab==="combat"){requestAnimationFrame(()=>{resizeGlobe();drawGlobe()})}}
-document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
-
-async function loadSeasonOptions(){
- const count=Number(await manager.seasonCount());
- if(count===0)throw Error("Todavía no hay temporadas creadas.");
- const recommended=Number(await manager.nextSeasonForSale());
- const configured=Number(cfg.seasonId??0);
- const selected=configured>0&&configured<=count?configured:(recommended||count);
- const select=$("seasonSelect");
- select.innerHTML="";
- for(let id=1;id<=count;id++){
-  const state=Number(await manager.seasonState(id));
-  const label=["Inexistente","Programada","Activa","Finalizada"][state]||"—";
-  const option=document.createElement("option");
-  option.value=String(id);
-  option.textContent="Temporada "+id+" · "+label;
-  select.appendChild(option);
- }
- seasonId=selected;
- select.value=String(selected);
- select.classList.remove("hidden");
-}
-
-async function loadSeasonToken(){
- season=await manager.seasons(seasonId);
- token=new ethers.Contract(season.token,TOKEN_ABI,signer);
- tokenDecimals=Number(await token.decimals());
- tokenSymbol=await token.symbol();
- setText("tokenSymbol",tokenSymbol);
-}
-
-async function loadSeasonModules(){
- const productionAddress=seasonAddress("productionEngine");
- const combatAddress=seasonAddress("combatEngine");
- const rankingAddress=seasonAddress("rankingEngine");
- production=productionAddress!==zero?new ethers.Contract(productionAddress,PRODUCTION_ABI,signer):null;
- combat=combatAddress!==zero?new ethers.Contract(combatAddress,COMBAT_ABI,signer):null;
- ranking=rankingAddress!==zero?new ethers.Contract(rankingAddress,RANK_ABI,signer):null;
-}
-
-async function selectSeason(){
- const selected=Number($("seasonSelect").value);
- if(!selected||selected===seasonId)return;
- seasonId=selected;
- lastAttackBlock=0;attackFeedItems=[];renderAttackFeed();
- await loadSeasonToken();
- await initPublicLive(selected);
- await loadSeasonModules();
- log("Temporada seleccionada: "+seasonId);
- await refreshAll();
-}
-
-async function connectWallet(){
- try{
-  if(!window.ethereum)throw Error("Abrí WORLD COLONIES desde una billetera compatible con World Chain.");
-  provider=new ethers.BrowserProvider(window.ethereum);
-  await provider.send("eth_requestAccounts",[]);
-  let net=await provider.getNetwork();
-  const target=Number(cfg.chainId||4801);
-  if(Number(net.chainId)!==target){
-   try{
-    await provider.send("wallet_switchEthereumChain",[{chainId:"0x"+target.toString(16)}]);
-   }catch(switchError){
-    if(switchError.code!==4902)throw switchError;
-    const isSepolia=target===4801;
-    await provider.send("wallet_addEthereumChain",[{
-     chainId:"0x"+target.toString(16),
-     chainName:isSepolia?"World Chain Sepolia":"World Chain",
-     nativeCurrency:{name:"Ether",symbol:"ETH",decimals:18},
-     rpcUrls:[cfg.rpcUrl||(isSepolia?"https://worldchain-sepolia.g.alchemy.com/public":"https://worldchain-mainnet.g.alchemy.com/public")]
-    }]);
-    await provider.send("wallet_switchEthereumChain",[{chainId:"0x"+target.toString(16)}]);
-   }
-   provider=new ethers.BrowserProvider(window.ethereum);
-   net=await provider.getNetwork();
-  }
-  if(Number(net.chainId)!==target)throw Error("La billetera no está conectada a la red configurada.");
-  signer=await provider.getSigner();wallet=await signer.getAddress();
-  setText("walletState",short(wallet));$("connectBtn").textContent="Conectada";
-  $("networkPill").textContent=target===4801?"World Chain Sepolia · testnet":"World Chain · mainnet";
-  $("refreshBtn").disabled=false;
-  if(!configured("seasonManager")||!configured("landNFT")||!configured("landSale")){notice("saleNotice","Contratos aún no configurados. Desplegá el núcleo en Sepolia y completá web/config.js.");log("Wallet conectada, pero faltan direcciones de contratos.");return}
-  manager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,signer);
-  land=new ethers.Contract(addr("landNFT"),LAND_ABI,signer);
-  sale=new ethers.Contract(addr("landSale"),SALE_ABI,signer);
-  vault=configured("prizeVault")?new ethers.Contract(addr("prizeVault"),VAULT_ABI,signer):null;
-  await loadSeasonOptions();
-  await loadSeasonToken();
-  await loadSeasonModules();
-  wld=new ethers.Contract(await sale.wld(),ERC20_ABI,signer);
-  setText("tokenSymbol",tokenSymbol);
-  notice("saleNotice","Conectado a contratos de la temporada "+seasonId+".","good");
-  if(!combat)notice("combatNotice","Combate no configurado para esta temporada.");
-  else notice("combatNotice","Combate determinista conectado. Cada resultado aparece tras confirmarse on-chain.","good");
-  log("Conectada "+wallet+" · temporada "+seasonId);
-  await refreshAll();
-  clearInterval(refreshTimer);refreshTimer=setInterval(()=>refreshAll().catch(()=>{}),45000);
-  clearInterval(liveRefreshTimer);liveRefreshTimer=setInterval(()=>refreshLiveViews().catch(()=>{}),15000);
-  await initPublicLive(seasonId);
- }catch(e){log(e.shortMessage||e.message||String(e));notice("saleNotice",e.shortMessage||e.message||"No se pudo conectar.");}
-}
-
-async function loadOwnedLands(){
- const deploymentBlock=Number(cfg.deploymentBlock||0);
- if(!deploymentBlock)throw Error("Falta deploymentBlock en config.js para indexar tus parcelas.");
- const latest=await provider.getBlockNumber();
- const ids=[];
- const filter=land.filters.LandMinted();
- globeOccupiedIds=new Set();
- const chunk=50000;
- for(let from=deploymentBlock;from<=latest;from+=chunk){
-  const to=Math.min(latest,from+chunk-1);
-  const logs=await land.queryFilter(filter,from,to);
-  for(const entry of logs){
-   const id=Number(entry.args.landId);globeOccupiedIds.add(id);
-   if(entry.args.owner.toLowerCase()===wallet.toLowerCase())ids.push(id);
-  }
- }
- return [...new Set(ids)].sort((a,b)=>a-b);
-}
-
-async function refreshAll(){
- if(!wallet||!manager)return;
- try{
-  const [block,seasonInfo,seasonState,wb,tb,eb,landTotal,landMax,landCount,price,saleStarted,isPaused,prizePool]=await Promise.all([
-   provider.getBlock("latest"),manager.seasons(seasonId),manager.seasonState(seasonId),wld.balanceOf(wallet),token.balanceOf(wallet),token.eligibleBalanceOf(wallet),land.totalMinted(),land.MAX_LANDS(),land.landCountOf(wallet),sale.landPrice(),sale.saleStarted(),sale.paused(),vault?vault.prizePool(seasonId):0n
-  ]);
-  season=seasonInfo;
-  const now=Number(block.timestamp),start=Number(season.startTime),end=Number(season.endTime);
-  setText("seasonClock",timeString(Math.max(0,now<start?start-now:end-now)));
-  setText("seasonStatus",["Inexistente","Programada","Activa","Finalizada"][Number(seasonState)]||"—");
-  setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(eb,tokenDecimals));
-  setText("landPrice",fmt(price,18)+" WLD");setText("landSupply",Number(landTotal).toLocaleString("es-AR")+" / "+Number(landMax).toLocaleString("es-AR"));globeState.totalMinted=Number(landTotal);globeState.maxLands=Number(landMax);setText("globeCount",Number(landTotal).toLocaleString("es-AR")+" ocupadas · 18.000 parcelas");drawGlobe();
-  setText("ownedCount",Number(landCount)+" parcelas");setText("prizePool",fmt(prizePool,18)+" WLD");
-  const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";
-  if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}else{$("marketLink").classList.add("hidden");notice("marketNotice","Mercado de temporada: pool Uniswap pendiente de creación.")}
-  if(production){const rate=await production.tokensPerLandPerHour();setText("productionRate",fmt(rate,tokenDecimals)+" / h")}else setText("productionRate","—");
-  saleAvailable=!!saleStarted&&!isPaused&&Number(landTotal)<Number(landMax);
-  $("buyBtn").disabled=!saleAvailable;
-  updateTargetBuyButton();
-  if(!saleStarted)notice("saleNotice","La venta todavía no fue activada por el administrador.");
-  else if(isPaused)notice("saleNotice","La venta está pausada temporalmente.");
-  else notice("saleNotice","Venta activa. El pago se realiza en WLD y la parcela se acuña soulbound.","good");
-  ownedIds=await loadOwnedLands();
-  drawGlobe();updateTargetBuyButton();
-  await renderLands();
-  await refreshCombat();
-  await refreshRanking();
-  setText("blockStatus","Bloque #"+block.number);
-  $("claimAllBtn").disabled=!production||ownedIds.length===0;
- }catch(e){log("Error al actualizar: "+(e.shortMessage||e.message));}
-}
-
-async function renderLands(){
- const host=$("landList");
- if(!ownedIds.length){host.innerHTML='<div class="empty">Todavía no tenés parcelas. Comprá la próxima parcela cuando la venta esté activa.</div>';return}
- const cards=[];
- const displayIds=ownedIds.slice(0,60);
- for(let offset=0;offset<displayIds.length;offset+=20){
-  const batch=displayIds.slice(offset,offset+20);
-  const data=await Promise.all(batch.map(async id=>{
-   const [minted,pending]=await Promise.all([land.mintedAt(id),production?production.pendingProduction(id):[0n,0n]]);
-   return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n};
-  }));
-  for(const item of data){
-   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>'+item.hours.toString()+' horas listas para reclamar</small></article>');
-  }
- }
- host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo procesa todas en lotes de hasta 50.</div>':"");
-}
-
-async function buyLand(landId){
- try{
-  const price=await sale.landPrice();const allowance=await wld.allowance(wallet,addr("landSale"));
-  if(allowance<price){log("Aprobando WLD para la compra…");await(await wld.approve(addr("landSale"),price)).wait()}
-  if(!Number.isInteger(Number(landId))||Number(landId)<1||Number(landId)>globeState.maxLands)throw Error("Seleccioná una parcela válida del globo.");
-  log("Comprando la parcela #"+landId+"…");await(await sale.buyLand(Number(landId))).wait();log("Compra confirmada. NFT soulbound acuñado.");await refreshAll();
- }catch(e){log(e.shortMessage||e.message||"Compra cancelada.");}
-}
-
-function updateTargetBuyButton(){
- const btn=$("targetBuyBtn");if(!btn)return;
- const id=Number(globeState.selected||0);
- const available=!!id&&id<=globeState.maxLands&&!globeOccupiedIds.has(id);
- const canBuy=available&&!!wallet&&!!sale&&saleAvailable;
- btn.disabled=!canBuy;
- btn.style.display=canBuy?"":"none";
- btn.title=canBuy?"Comprar la parcela #"+id:"La compra no está disponible para esta parcela.";
- const showDetails=!!id&&!available;
- $("targetHeader").style.display=showDetails?"":"none";
- $("targetParcelInfo").style.display=showDetails?"":"none";
- $("targetStats").style.display=showDetails?"":"none";
- $("targetNotice").style.display=showDetails?"":"none";
- $("targetAttackBtn").style.display="none";
-}
-
-async function buySelectedLand(){
- const id=Number(globeState.selected||0);
- if(!id)return;
- if(id<1||id>globeState.maxLands){notice("targetNotice","Número de parcela inválido.");return;}
- if(globeOccupiedIds.has(id)){notice("targetNotice","Esta parcela ya está ocupada.");updateTargetBuyButton();return;}
- if(!saleAvailable){notice("targetNotice","La venta no está disponible en este momento.");return;}
- await buyLand(id);
-}
-
-async function claimAllProduction(){
- try{
-  if(!production)throw Error("ProductionEngine no configurado.");
-  const ready=[];
-  for(let i=0;i<ownedIds.length;i+=50){
-   const batch=ownedIds.slice(i,i+50);
-   const pending=await Promise.all(batch.map(id=>production.pendingProduction(id)));
-   for(let j=0;j<batch.length;j++)if(pending[j].amount>0n)ready.push(batch[j]);
-  }
-  if(!ready.length)throw Error("Todavía no hay una hora completa de producción para reclamar.");
-  for(let i=0;i<ready.length;i+=50){const batch=ready.slice(i,i+50);log("Reclamando producción de "+batch.length+" parcelas…");await(await production.claimProduction(batch)).wait()}
-  log("Producción acreditada como saldo elegible.");await refreshAll();
- }catch(e){log(e.shortMessage||e.message||"No se pudo reclamar la producción.");}
-}
-
-async function refreshCombat(){
- if(!combat){$("attackBtn").disabled=true;setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(await token.balanceOf(wallet),tokenDecimals));setText("defenseLands",String(ownedIds.length));return}
- const used=Number(await combat.attacksUsedInWindow(wallet));
- setText("attacksUsed",used+" / 5");setText("attacksLeft",String(Math.max(0,5-used)));
- setText("attackPower",fmt(await token.balanceOf(wallet),tokenDecimals));
- setText("defenseLands",String(ownedIds.length));
- $("attackBtn").disabled=used>=5||Number(await manager.seasonState(seasonId))!==2;
-}
-
-async function attackLand(){
- try{
-  if(!combat)throw Error("El combate no está habilitado.");
-  const id=Number($("targetLand").value);if(!Number.isInteger(id)||id<=0)throw Error("Ingresá un ID de parcela válido.");
-  $("targetAttackBtn").disabled=true;$("targetAttackBtn").style.display="none";
-  notice("targetNotice","Ataque enviado. Esperando confirmación de la red…","warn");
-  const tx=await combat.attack(id);const receipt=await tx.wait();
-  let resolved=null;
-  for(const entry of (receipt.logs||[])){
-   try{const parsed=combat.interface.parseLog(entry);if(parsed&&parsed.name==="AttackResolved"){resolved=parsed.args;break}}catch{}
-  }
-  if(!resolved)throw Error("La transacción se confirmó, pero no se encontró el resultado del ataque en el evento on-chain.");
-  const stolen=BigInt(resolved.stolenAmount);
-  if(stolen>0n)notice("targetNotice","¡Ataque exitoso! Robaste "+fmtExact(stolen,tokenDecimals)+" "+tokenSymbol+".","good");
-  else notice("targetNotice","Ataque ejecutado: falló. No se robó producción.","warn");
-  log(stolen>0n?"Ataque exitoso · "+fmtExact(stolen,tokenDecimals)+" "+tokenSymbol+" robados.":"Ataque fallido · sin botín.");
-  await refreshAll();await refreshLiveViews();
- }catch(e){
-  const message=e.shortMessage||e.reason||e.message||"Ataque rechazado.";
-  notice("targetNotice","No se pudo ejecutar el ataque: "+message,"warn");
-  log(message);
- }
-}
-
-async function refreshRanking(){
- if(!ranking){setText("myScore",fmt(await token.eligibleBalanceOf(wallet),tokenDecimals));setText("rankingState","No configurado");setText("rankingLiveStatus","LIVE · sin conexión");return}
- const [rankingFinalized,finalizationStarted]=await Promise.all([ranking.finalized(),ranking.finalizationStarted()]);
- const [score,block,seasonFinalized]=await Promise.all([ranking.scores(wallet),provider.getBlock("latest"),vault?vault.seasonFinalized(seasonId):false]);
- const closed=Number(block.timestamp)>=Number(season.endTime);
- setText("myScore",fmt(score,tokenDecimals));
- setText("rankingState",seasonFinalized?"Finalizado":rankingFinalized?"Reparto de premios en curso":closed?"Cierre del ranking por lotes":"En curso");
- setText("rankingLiveStatus","LIVE · "+new Date().toLocaleTimeString("es-AR"));
- if(vault){
-  const [pool,prize,claimed]=await Promise.all([vault.prizePool(seasonId),vault.prizeAmount(seasonId,wallet),vault.prizeClaimed(seasonId,wallet)]);
-  setText("prizePool",fmt(pool,18)+" WLD");setText("myPrize",fmt(prize,18)+" WLD");
-  $("claimPrizeBtn").disabled=!seasonFinalized||prize===0n||claimed;
-  $("finalizeBtn").disabled=!closed||seasonFinalized;
-  $("finalizeBtn").textContent=rankingFinalized?"Continuar reparto de premios":"Continuar cierre del ranking";
-  notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":prize>0n?"Tu premio está disponible para reclamar.":seasonFinalized?"La asignación de premios está completa.":"El cierre y la asignación avanzan por lotes después de la temporada.","good");
- }
- let accounts=[],scores=[];
- if(finalizationStarted&&!rankingFinalized){
-  $("rankingList").innerHTML='<div class="empty">El ranking quedó congelado y se está consolidando por lotes. Las posiciones finales aparecerán cuando termine el proceso.</div>';
-  setText("rankingLiveStatus","CIERRE · procesando");
-  return;
- }
- if(rankingFinalized){
-  const count=Math.min(30,Number(await ranking.winnerCount()));
-  for(let i=0;i<count;i++){const w=await ranking.winnerAt(i);accounts.push(w.account);scores.push(w.score)}
- }else{
-  const live=await ranking.topEntries(30);accounts=live.accounts;scores=live.entryScores;
- }
- const rows=accounts.map((account,i)=>'<tr><td class="rank">'+(i+1)+'</td><td>'+short(account)+'</td><td>'+fmt(scores[i],tokenDecimals)+'</td></tr>');
- $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows.join("")+'</tbody></table><div class="small muted" style="margin-top:8px">'+(rankingFinalized?"Clasificación final · ":"Top 30 actualizado en vivo · ")+"Consulta on-chain · "+new Date().toLocaleTimeString("es-AR")+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles. El ranking se actualizará automáticamente.</div>';
-}
-async function initPublicLive(requestedSeason=Number(cfg.seasonId||0)){
- if(!configured("seasonManager"))return;
- if(!readProvider)readProvider=new ethers.JsonRpcProvider(cfg.rpcUrl||"https://worldchain-sepolia.g.alchemy.com/public");
- const publicManager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,readProvider);
- const count=Number(await publicManager.seasonCount());
- if(!count)return;
- let selected=requestedSeason>0&&requestedSeason<=count?requestedSeason:Number(await publicManager.nextSeasonForSale());
- if(!selected||selected>count)selected=count;
- liveSeasonId=selected;
- const info=await publicManager.seasons(selected);
- liveToken=new ethers.Contract(info.token,TOKEN_ABI,readProvider);
- liveTokenDecimals=Number(await liveToken.decimals());liveTokenSymbol=await liveToken.symbol();
- const modules=cfg.seasonContracts?.[String(selected)]||{};
- liveRanking=modules.rankingEngine&&ethers.isAddress(modules.rankingEngine)&&modules.rankingEngine.toLowerCase()!==zero.toLowerCase()?new ethers.Contract(modules.rankingEngine,RANK_ABI,readProvider):null;
- liveCombat=modules.combatEngine&&ethers.isAddress(modules.combatEngine)&&modules.combatEngine.toLowerCase()!==zero.toLowerCase()?new ethers.Contract(modules.combatEngine,COMBAT_ABI,readProvider):null;
- lastAttackBlock=0;attackFeedItems=[];renderAttackFeed();
- await refreshPublicLiveViews();
-}
-async function refreshPublicRanking(){
- if(!liveRanking){setText("rankingLiveStatus","LIVE · esperando contratos");return}
- const [finalized,finalizationStarted]=await Promise.all([liveRanking.finalized(),liveRanking.finalizationStarted()]);
- let accounts=[],scores=[];
- if(finalizationStarted&&!finalized){
-  $("rankingList").innerHTML='<div class="empty">El ranking quedó congelado y se está consolidando por lotes. Las posiciones finales aparecerán cuando termine el proceso.</div>';
-  setText("rankingLiveStatus","CIERRE · procesando");
-  return;
- }
- if(finalized){
-  const count=Math.min(30,Number(await liveRanking.winnerCount()));
-  for(let i=0;i<count;i++){const winner=await liveRanking.winnerAt(i);accounts.push(winner.account);scores.push(winner.score)}
- }else{
-  const live=await liveRanking.topEntries(30);accounts=live.accounts;scores=live.entryScores;
- }
- const rows=accounts.map((account,i)=>'<tr><td class="rank">'+(i+1)+'</td><td>'+short(account)+'</td><td>'+fmt(scores[i],liveTokenDecimals)+'</td></tr>');
- $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows.join("")+'</tbody></table><div class="small muted" style="margin-top:8px">'+(finalized?"Clasificación final · ":"Top 30 actualizado en vivo · ")+"Consulta pública on-chain · "+new Date().toLocaleTimeString("es-AR")+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles. El ranking se actualizará automáticamente.</div>';
- setText("rankingLiveStatus","LIVE · "+new Date().toLocaleTimeString("es-AR"));
-}
-async function pollAttackEvents(){
- if(!liveCombat||!readProvider){setText("attackFeedStatus","Esperando contratos públicos");return}
- const latest=await readProvider.getBlockNumber();
- const key="wc-attacks-"+liveSeasonId+"-"+liveCombat.target.toLowerCase();
- if(!lastAttackBlock){
-  const saved=Number(window.sessionStorage.getItem(key)||0);
-  const start=Number(cfg.combatDeploymentBlock||cfg.deploymentBlock||0);
-  lastAttackBlock=saved||(start>0?start-1:Math.max(0,latest-5000));
- }
- const from=lastAttackBlock+1;
- if(from<=latest){
-  const filter=liveCombat.filters.AttackResolved();
-  for(let cursor=from;cursor<=latest;cursor+=1000){
-   const to=Math.min(latest,cursor+999);
-   const logs=await liveCombat.queryFilter(filter,cursor,to);
-   for(const entry of logs){
-    const a=entry.args;
-    attackFeedItems.unshift({attacker:String(a.attacker),defender:String(a.defender),stolen:BigInt(a.stolenAmount),blockNumber:entry.blockNumber,txHash:entry.transactionHash});
-   }
-  }
-  lastAttackBlock=latest;
-  window.sessionStorage.setItem(key,String(latest));
-  attackFeedItems=attackFeedItems.slice(0,30);renderAttackFeed();
- }
- setText("attackFeedStatus","LIVE · bloque "+latest);
-}
-function renderAttackFeed(){
- const host=$("attackFeedList");host.replaceChildren();
- if(!attackFeedItems.length){const empty=document.createElement("div");empty.className="feedEmpty";empty.textContent=liveCombat?"Todavía no hay ataques confirmados en esta temporada.":"Vista previa: el feed se conectará a eventos reales al configurar los contratos.";host.appendChild(empty);return}
- for(const item of attackFeedItems){
-  const row=document.createElement("div");row.className="feedItem "+(item.stolen>0n?"success":"fail");
-  const line=document.createElement("div");
-  line.textContent=item.attacker+" atacó a "+item.defender+(item.stolen>0n?" y robó "+fmtExact(item.stolen,liveTokenDecimals)+" "+liveTokenSymbol:" y falló.");
-  const time=document.createElement("span");time.className="feedTime";time.textContent="Bloque "+item.blockNumber+" · "+item.txHash.slice(0,10)+"…";
-  row.append(line,time);host.appendChild(row);
- }
-}
-async function refreshPublicLiveViews(){
- if(!readProvider)return;
- await Promise.allSettled([refreshPublicRanking(),pollAttackEvents()]);
-}
-async function refreshLiveViews(){
- if(liveRanking||liveCombat){await refreshPublicLiveViews();return}
- if(wallet&&manager)await Promise.allSettled([refreshRanking(),pollAttackEvents()]);
-}
-
-async function finalizeSeason(){
- try{
-  if(!vault)throw Error("PrizeVault no configurado.");
-  log("Procesando un lote del cierre y reparto de premios…");
-  const tx=await vault.finalizeSeason(seasonId);await tx.wait();
-  const [rankingDone,vaultDone]=await Promise.all([ranking.finalized(),vault.seasonFinalized(seasonId)]);
-  log(vaultDone?"Ranking y premios finalizados on-chain.":rankingDone?"Ranking cerrado. El reparto de premios continúa por lotes; volvé a procesar para avanzar.":"Cierre del ranking parcial confirmado; volvé a procesar para continuar.");
-  await refreshAll();
- }catch(e){log(e.shortMessage||e.message||"No se pudo avanzar la finalización.");}
-}
-
-async function claimPrize(){
- try{await(await vault.claimPrize(seasonId)).wait();log("Premio WLD reclamado.");await refreshAll()}catch(e){log(e.shortMessage||e.message||"No se pudo reclamar el premio.");}
-}
-
-
-/* Globe renderer: 18,000 parcels on a six-face spherified cube. */
-const GLOBE_TOTAL=18000;
-const globeState={points:[],yaw:-0.48,pitch:0.18,zoom:1,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,canvas:null,ctx:null,width:0,height:0,raf:0};
-function initGlobe(){
- const canvas=$("worldGlobe");if(!canvas)return;
- globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");
- if(!globeState.points.length){
-  const across=50,down=60;
-  const cubeSphere=(x,y,z)=>{
-   const xx=x*Math.sqrt(Math.max(0,1-y*y/2-z*z/2+y*y*z*z/3));
-   const yy=y*Math.sqrt(Math.max(0,1-z*z/2-x*x/2+z*z*x*x/3));
-   const zz=z*Math.sqrt(Math.max(0,1-x*x/2-y*y/2+x*x*y*y/3));
-   const len=Math.hypot(xx,yy,zz)||1;return {x:xx/len,y:yy/len,z:zz/len};
-  };
-  const faces=[
-   (u,v)=>cubeSphere(1,v,-u),(u,v)=>cubeSphere(-1,v,u),
-   (u,v)=>cubeSphere(u,1,-v),(u,v)=>cubeSphere(u,-1,v),
-   (u,v)=>cubeSphere(u,v,1),(u,v)=>cubeSphere(-u,v,-1)
-  ];
-  globeState.cubeFaces=faces;globeState.cubeAcross=across;globeState.cubeDown=down;
-  for(let face=0;face<6;face++)for(let row=0;row<down;row++)for(let col=0;col<across;col++){
-   const p=faces[face](-1+(col+.5)*2/across,1-(row+.5)*2/down);
-   globeState.points.push({...p,id:face*across*down+row*across+col+1,face,row,col});
-  }
- }
- resizeGlobe();
- if(!canvas.dataset.bound){
-  canvas.dataset.bound="1";
-  canvas.addEventListener("pointerdown",e=>{
-   if(e.button!==undefined&&e.button!==0)return;
-   globeState.drag=true;globeState.moved=false;globeState.downX=e.clientX;globeState.downY=e.clientY;
-   globeState.lastX=e.clientX;globeState.lastY=e.clientY;canvas.classList.add("dragging");
-   canvas.setPointerCapture(e.pointerId);
-  });
-  canvas.addEventListener("pointermove",e=>{
-   if(!globeState.drag)return;
-   const dx=e.clientX-globeState.lastX,dy=e.clientY-globeState.lastY;
-   if(Math.hypot(e.clientX-globeState.downX,e.clientY-globeState.downY)>5)globeState.moved=true;
-   globeState.lastX=e.clientX;globeState.lastY=e.clientY;
-   if(globeState.moved){
-    const r=Math.min(canvas.clientWidth,canvas.clientHeight)*.43*globeState.zoom;
-    globeState.yaw-=dx/Math.max(70,r);
-    globeState.pitch=Math.max(-1.35,Math.min(1.35,globeState.pitch+dy/Math.max(70,r)));
-    drawGlobe();
-   }
-  });
-  const stop=e=>{
-   if(!globeState.drag)return;
-   const wasClick=!globeState.moved;
-   globeState.drag=false;canvas.classList.remove("dragging");
-   if(wasClick){
-    const rect=canvas.getBoundingClientRect();
-    const hit=hitGlobe(e.clientX-rect.left,e.clientY-rect.top);
-    if(hit)selectGlobeLand(hit.id);
-   }
-  };
-  canvas.addEventListener("pointerup",stop);canvas.addEventListener("pointercancel",()=>{globeState.drag=false;canvas.classList.remove("dragging")});
-  canvas.addEventListener("wheel",e=>{e.preventDefault();setGlobeZoom(globeState.zoom*(e.deltaY<0?1.22:1/1.22))},{passive:false});
-  $("globeZoomIn").addEventListener("click",()=>setGlobeZoom(globeState.zoom*1.35));
-  $("globeZoomOut").addEventListener("click",()=>setGlobeZoom(globeState.zoom/1.35));
-  $("globeReset").addEventListener("click",()=>{globeState.yaw=-.48;globeState.pitch=.18;globeState.zoom=1;drawGlobe()});
-  window.addEventListener("resize",resizeGlobe);
- }
- drawGlobe();
-}
-function resizeGlobe(){
- const c=globeState.canvas;if(!c)return;
- const rect=c.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
- if(!rect.width||!rect.height)return;
- globeState.width=rect.width;globeState.height=rect.height;
- c.width=Math.round(rect.width*dpr);c.height=Math.round(rect.height*dpr);
- globeState.ctx.setTransform(dpr,0,0,dpr,0,0);drawGlobe();
-}
-function projectGlobe(p){
- const cy=Math.cos(globeState.yaw),sy=Math.sin(globeState.yaw),cp=Math.cos(globeState.pitch),sp=Math.sin(globeState.pitch);
- const x=p.x*cy-p.z*sy,z=p.x*sy+p.z*cy,y=p.y*cp-z*sp,depth=p.y*sp+z*cp;
- const r=Math.min(globeState.width,globeState.height)*.445*globeState.zoom;
- return {x:globeState.width/2+x*r,y:globeState.height/2-y*r,depth,r};
-}
-function drawGlobe(){
- const {ctx,width,height,points}=globeState;if(!ctx||!width||!height)return;
- ctx.clearRect(0,0,width,height);
- // Fondo neutro y discreto: mantiene el foco visual en el mapa de parcelas.
- const bg=ctx.createLinearGradient(0,0,width,height);
- bg.addColorStop(0,"#1b252d");bg.addColorStop(.55,"#151e26");bg.addColorStop(1,"#10171e");
- ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
- for(let i=0;i<42;i++){
-  const sx=((i*127.1+41)%997)/997*width,sy=((i*311.7+17)%991)/991*height;
-  ctx.fillStyle="#dce5eb22";
-  ctx.beginPath();ctx.arc(sx,sy,.55,0,Math.PI*2);ctx.fill();
- }
- const cx=width/2,cy=height/2,r=Math.min(width,height)*.445*globeState.zoom;
- ctx.strokeStyle="#aab7c015";ctx.lineWidth=1;
- for(let k=0;k<3;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*(1.2+k*.16),r*(.25+k*.055),-.22,0,Math.PI*2);ctx.stroke()}
- const glow=ctx.createRadialGradient(cx-r*.3,cy-r*.35,r*.035,cx,cy,r*1.16);
- glow.addColorStop(0,"#91cdf0c9");glow.addColorStop(.58,"#70b5e6b8");glow.addColorStop(1,"#579bd69e");
- ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=glow;ctx.fill();
- ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
- // Faint geographic guides beneath the transparent parcel borders.
- ctx.strokeStyle="#6c9fbd24";ctx.lineWidth=1;
- for(let lat=-60;lat<=60;lat+=30){
-  const yy=cy-Math.sin(lat*Math.PI/180)*r,rx=Math.cos(lat*Math.PI/180)*r;
-  ctx.beginPath();ctx.ellipse(cx,yy,rx,r*.105,0,0,Math.PI*2);ctx.stroke();
- }
- for(let k=0;k<6;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*Math.abs(Math.cos(k*Math.PI/6)),r,0,0,Math.PI*2);ctx.stroke()}
- const dots=[],across=globeState.cubeAcross,down=globeState.cubeDown;
- const cyaw=Math.cos(globeState.yaw),syaw=Math.sin(globeState.yaw),cp=Math.cos(globeState.pitch),sp=Math.sin(globeState.pitch);
- const faceVertices=[];
- for(let face=0;face<6;face++){
-  const verts=new Array((down+1)*(across+1)),fn=globeState.cubeFaces[face];
-  for(let row=0;row<=down;row++)for(let col=0;col<=across;col++){
-   const p=fn(-1+col*2/across,1-row*2/down);
-   const xx=p.x*cyaw-p.z*syaw,zz=p.x*syaw+p.z*cyaw,yy=p.y*cp-zz*sp,depth=p.y*sp+zz*cp;
-   verts[row*(across+1)+col]={x:cx+xx*r,y:cy-yy*r,depth};
-  }
-  faceVertices.push(verts);
- }
- for(const p of points){
-  const v=faceVertices[p.face],i=p.row*(across+1)+p.col;
-  const depth=(v[i].depth+v[i+1].depth+v[i+across+2].depth+v[i+across+1].depth)/4;
-  if(depth>0)dots.push({...p,depth});
- }
- dots.sort((a,b)=>a.depth-b.depth);
- const scale=Math.min(2.8,Math.sqrt(globeState.zoom));
- for(const p of dots){
-  const isSelected=p.id===globeState.selected;
-  // On-chain status when connected; illustrative samples only in disconnected preview.
-  const previewOwned=!wallet&&(p.id===118||p.id===119||p.id===168||p.id===169);
-  const previewOccupied=!wallet&&((p.id>=118&&p.id<=125)||(p.id>=168&&p.id<=175)||(p.id>=318&&p.id<=323));
-  const occupied=wallet?globeOccupiedIds.has(p.id):previewOccupied;
-  const own=wallet?occupied&&ownedIds.includes(p.id):previewOwned;
-  let color=own?"#ff2424":occupied?"#ffb000":"#dcecff";
-  const v=faceVertices[p.face],i=p.row*(across+1)+p.col;
-  const a=v[i],b=v[i+1],c=v[i+across+2],d=v[i+across+1];
-  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
-  ctx.globalAlpha=own ? .96 : occupied ? .90 : .12;ctx.fillStyle=color;ctx.fill();
-  ctx.globalAlpha=1;ctx.strokeStyle="#000000";
-  ctx.lineWidth=Math.max(.8,1.05*scale);ctx.stroke();
-  if(isSelected){
-   ctx.save();ctx.globalAlpha=1;ctx.shadowColor="#ffffff";ctx.shadowBlur=13;
-   ctx.strokeStyle="#ffffff";ctx.lineWidth=Math.max(3.2,3.8*scale);ctx.stroke();
-   ctx.shadowBlur=0;ctx.globalAlpha=.48;ctx.fillStyle="#ffffff";ctx.fill();
-   ctx.globalAlpha=1;ctx.strokeStyle="#17232b";ctx.lineWidth=Math.max(1.2,1.5*scale);ctx.stroke();ctx.restore();
-  }
- }
- ctx.restore();ctx.globalAlpha=1;
- ctx.strokeStyle="#78a9d188";ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
- const atmosphere=ctx.createRadialGradient(cx,cy,r*.88,cx,cy,r*1.08);
- atmosphere.addColorStop(0,"#5ad6d000");atmosphere.addColorStop(1,"#5ad6d044");
- ctx.fillStyle=atmosphere;ctx.beginPath();ctx.arc(cx,cy,r*1.08,0,Math.PI*2);ctx.fill();
- $("globeZoomLabel").textContent="Zoom "+globeState.zoom.toFixed(1)+"×";
- $("globeSelectionLabel").textContent=globeState.selected?"Parcela #"+globeState.selected:"Ninguna parcela seleccionada";
-}
-function hitGlobe(x,y){
- let best=null,bestD=Infinity;
- const limit=Math.max(8,10*Math.min(2.2,Math.sqrt(globeState.zoom)));
- for(const p of globeState.points){
-  const q=projectGlobe(p);if(q.depth<=0)continue;
-  const d=Math.hypot(q.x-x,q.y-y);
-  if(d<bestD&&d<limit){bestD=d;best=p}
- }
- return best;
-}
-function setGlobeZoom(z){
- const next=Math.max(.85,Math.min(5.5,z));
- if(Math.abs(next-globeState.zoom)<.001)return;
- globeState.zoom=next;drawGlobe();
-}
-async function selectGlobeLand(id){
- globeState.selected=id;drawGlobe();
- setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","—");setText("targetLandState","—");setText("targetStatus","Consultando");
- notice("targetNotice","Consultando datos de la parcela…");
- $("targetAttackBtn").disabled=true;$("targetAttackBtn").style.display="none";
- $("targetBuyBtn").disabled=true;
- if(!land||!provider){
-  const own=!wallet&&(id===118||id===119||id===168||id===169);
-  const occupied=!wallet&&((id>=118&&id<=125)||(id>=168&&id<=175)||(id>=318&&id<=323));
-  setText("targetLandState",own?"Tuya":occupied?"Ocupada":"Disponible");
-  setText("targetStatus",own?"Tuya":occupied?"Ocupada":"Disponible");
-  updateTargetBuyButton();
-  if(occupied||own){
-   $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
-   setText("targetAccumulated","—");notice("targetNotice","Vista previa visual. Conectá tu billetera para consultar los datos reales.");
-  }
-  return;
- }
- try{
-   const owner=await land.ownerOf(id).catch(()=>null);
-  if(!owner){
-   setText("targetLandState","Disponible");setText("targetStatus","Disponible");setText("targetAccumulated","0 "+tokenSymbol);
-   updateTargetBuyButton();return;
-  }
-  const mine=owner.toLowerCase()===wallet.toLowerCase();
-  const pending=production?await production.pendingProduction(id):[0n,0n];
-  const accumulated=pending[1]??pending.amount??0n;
-  setText("targetLandState",mine?"Tuya":"Ocupada");
-  setText("targetStatus",mine?"Tuya":"Ocupada");updateTargetBuyButton();
-  $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
-  setText("targetAccumulated",fmt(accumulated,tokenDecimals)+" "+tokenSymbol);
-  notice("targetNotice",mine?"Esta parcela pertenece a tu colonia.":combat?"Territorio ocupado. Podés iniciar un ataque.":"El combate todavía no está configurado.",mine?"warn":combat?"good":"warn");
-  const phase=Number(await manager.seasonState(seasonId));
-  const used=combat?Number(await combat.attacksUsedInWindow(wallet)):5;
-  const canAttack=!mine&&!!combat&&phase===2&&used<5&&accumulated>0n;
-  $("targetAttackBtn").disabled=!canAttack;$("targetAttackBtn").style.display=canAttack?"":"none";
-  if(!mine&&combat&&!canAttack)notice("targetNotice",accumulated===0n?"Esta parcela no tiene producción disponible para robar.":phase!==2?"Los ataques no están habilitados en esta fase.":"Ya utilizaste tus cinco ataques de esta ventana.","warn");
- }catch(e){
-  setText("targetLandState","No disponible");setText("targetStatus","Error");updateTargetBuyButton();$("targetAttackBtn").style.display="none";
-  notice("targetNotice","No se pudieron consultar los datos de esta parcela.");
- }
-}
-async function attackSelectedLand(){
- if(!globeState.selected)return;
- $("targetLand").value=String(globeState.selected);
- await attackLand();
-}
-
-initGlobe();
-initPublicLive().catch(()=>{});
-liveRefreshTimer=setInterval(()=>refreshPublicLiveViews().catch(()=>{}),15000);
-if(window.ethereum){window.ethereum.on?.("accountsChanged",()=>location.reload());window.ethereum.on?.("chainChanged",()=>location.reload())}
-</script>
+<script src="./modules/refresh-coordinator.js"></script>
+<script src="./modules/core.js"></script>
+<script src="./modules/seasons.js"></script>
+<script src="./modules/tokens.js"></script>
+<script src="./modules/wallet.js"></script>
+<script src="./modules/parcels.js"></script>
+<script src="./modules/production.js"></script>
+<script src="./modules/avatars.js"></script>
+<script src="./modules/combat.js"></script>
+<script src="./modules/ranking.js"></script>
+<script src="./modules/rewards.js"></script>
+<script src="./modules/live-data.js"></script>
+<script src="./modules/globe.js"></script>
+<script src="./modules/admin-health.js"></script>
+<script src="./modules/admin.js"></script>
 </body>
 </html>

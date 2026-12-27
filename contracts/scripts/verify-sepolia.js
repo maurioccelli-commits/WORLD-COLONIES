@@ -18,17 +18,24 @@ async function main() {
   const addresses = {
     manager: requiredAddress("SEASON_MANAGER_ADDRESS"),
     vault: requiredAddress("PRIZE_VAULT_ADDRESS"),
+    registry: requiredAddress("PLAYER_REGISTRY_ADDRESS"),
+    adminAssets: requiredAddress("ADMIN_ASSET_CONTROLLER_ADDRESS"),
+    progression: requiredAddress("LAND_PROGRESSION_ADDRESS"),
     land: requiredAddress("LAND_NFT_ADDRESS"),
     landSale: requiredAddress("LAND_SALE_ADDRESS"),
     avatar: requiredAddress("AVATAR_NFT_ADDRESS"),
     avatarSale: requiredAddress("AVATAR_SALE_ADDRESS"),
     production: requiredAddress("PRODUCTION_ENGINE_ADDRESS"),
     ranking: requiredAddress("RANKING_ENGINE_ADDRESS"),
-    combat: requiredAddress("COMBAT_ENGINE_ADDRESS")
+    combat: requiredAddress("COMBAT_ENGINE_ADDRESS"),
+    eventEngine: requiredAddress("SEASON_EVENT_ENGINE_ADDRESS")
   };
 
   const manager = await ethers.getContractAt("SeasonManager", addresses.manager);
   const vault = await ethers.getContractAt("PrizeVault", addresses.vault);
+  const registry = await ethers.getContractAt("PlayerRegistry", addresses.registry);
+  const adminAssets = await ethers.getContractAt("AdminAssetController", addresses.adminAssets);
+  const progression = await ethers.getContractAt("LandProgression", addresses.progression);
   const land = await ethers.getContractAt("SeasonalLandNFT", addresses.land);
   const landSale = await ethers.getContractAt("SeasonalLandSale", addresses.landSale);
   const avatar = await ethers.getContractAt("CombatAvatarNFT", addresses.avatar);
@@ -36,6 +43,7 @@ async function main() {
   const production = await ethers.getContractAt("ProductionEngine", addresses.production);
   const ranking = await ethers.getContractAt("RankingEngine", addresses.ranking);
   const combat = await ethers.getContractAt("CombatEngine", addresses.combat);
+  const eventEngine = await ethers.getContractAt("SeasonEventEngine", addresses.eventEngine);
 
   const season = await manager.seasons(seasonId);
   if (season.token === ethers.ZeroAddress) throw new Error("Season does not exist.");
@@ -49,7 +57,24 @@ async function main() {
     scheduleBps += share;
   }
 
+  const approvedSchedule = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)];
+  const adminOwner = await manager.owner();
+  const expectedAdminOwner = requiredAddress("EXPECTED_ADMIN_OWNER_ADDRESS");
+  const expectedMockWld = requiredAddress("EXPECTED_MOCK_WLD_ADDRESS");
   const checks = [
+    ["manager has configured admin owner", ethers.isAddress(adminOwner) && adminOwner !== ethers.ZeroAddress],
+    ["manager owner matches deployment configuration", adminOwner.toLowerCase() === expectedAdminOwner.toLowerCase()],
+    ["test deployment uses its isolated MockWLD token", season.token !== ethers.ZeroAddress && (await vault.wld()).toLowerCase() === expectedMockWld.toLowerCase()],
+    ["player registry belongs to admin owner", (await registry.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["season manager belongs to admin owner", (await manager.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["prize vault belongs to admin owner", (await vault.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["land NFT belongs to admin owner", (await land.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["land sale belongs to admin owner", (await landSale.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["avatar NFT belongs to admin owner", (await avatar.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["avatar sale belongs to admin owner", (await avatarSale.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["admin asset controller belongs to admin owner", (await adminAssets.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["land progression belongs to admin owner", (await progression.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["prize schedule matches approved 30-place allocation", schedule.length === approvedSchedule.length && schedule.every((share, index) => share === approvedSchedule[index])],
     ["ranking season id", (await ranking.seasonId()) === seasonId],
     ["ranking season manager", (await ranking.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
     ["ranking season end", (await ranking.seasonEnd()) === season.endTime],
@@ -60,6 +85,23 @@ async function main() {
     ["vault schedule has 30 entries", scheduleLength === 30],
     ["schedule does not exceed 100%", scheduleBps <= 10000n],
     ["land inventory cap is 18000", (await land.MAX_LANDS()) === 18000n],
+    ["sale inventory ends at parcel 16500", (await land.MAX_SALE_LAND_ID()) === 16500n],
+    ["special reward inventory begins at parcel 16501", (await land.FIRST_REWARD_LAND_ID()) === 16501n],
+    ["player registry has expected admin owner", (await registry.owner()).toLowerCase() === (await land.owner()).toLowerCase()],
+    ["land NFT uses expected player registry", (await land.playerRegistry()).toLowerCase() === addresses.registry.toLowerCase()],
+    ["avatar NFT uses expected player registry", (await avatar.playerRegistry()).toLowerCase() === addresses.registry.toLowerCase()],
+    ["admin controller uses expected registry", (await adminAssets.registry()).toLowerCase() === addresses.registry.toLowerCase()],
+    ["admin controller uses expected land NFT", (await adminAssets.landNFT()).toLowerCase() === addresses.land.toLowerCase()],
+    ["admin controller uses expected avatar NFT", (await adminAssets.avatarNFT()).toLowerCase() === addresses.avatar.toLowerCase()],
+    ["land NFT points to admin controller", (await land.adminController()).toLowerCase() === addresses.adminAssets.toLowerCase()],
+    ["avatar NFT points to admin controller", (await avatar.adminController()).toLowerCase() === addresses.adminAssets.toLowerCase()],
+    ["progression points to expected land NFT", (await progression.landNFT()).toLowerCase() === addresses.land.toLowerCase()],
+    ["progression points to expected manager", (await progression.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
+    ["progression uses expected season token", (await progression.seasonToken()).toLowerCase() === season.token.toLowerCase()],
+    ["progression uses expected season", (await progression.seasonId()) === seasonId],
+    ["progression admin controller is wired", (await progression.adminController()).toLowerCase() === addresses.adminAssets.toLowerCase()],
+    ["admin controller owns progression mapping", (await adminAssets.progressionForSeason(seasonId)).toLowerCase() === addresses.progression.toLowerCase()],
+    ["admin controller and progression share owner", (await adminAssets.owner()).toLowerCase() === (await progression.owner()).toLowerCase()],
     ["land sale is wired to land NFT", (await land.sale()).toLowerCase() === addresses.landSale.toLowerCase()],
     ["land sale uses expected NFT", (await landSale.landNFT()).toLowerCase() === addresses.land.toLowerCase()],
     ["land sale uses expected manager", (await landSale.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
@@ -71,7 +113,11 @@ async function main() {
     ["PrizeVault authorizes land sale", await vault.authorizedSales(addresses.landSale)],
     ["PrizeVault authorizes avatar sale", await vault.authorizedSales(addresses.avatarSale)],
     ["production module is authorized to mint", await token.minters(addresses.production)],
+    ["SeasonToken has exactly the configured production engine", (await token.productionEngine()).toLowerCase() === addresses.production.toLowerCase()],
     ["combat module is authorized to move eligibility", await token.combatControllers(addresses.combat)],
+    ["season manager points to expected event engine", (await manager.eventEngineForSeason(seasonId)).toLowerCase() === addresses.eventEngine.toLowerCase()],
+    ["event engine points to expected season manager", (await eventEngine.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
+    ["event engine owner follows season manager owner", (await eventEngine.owner()).toLowerCase() === adminOwner.toLowerCase()],
     ["production uses expected season", (await production.seasonId()) === seasonId],
     ["production uses expected land NFT", (await production.landNFT()).toLowerCase() === addresses.land.toLowerCase()],
     ["production uses expected manager", (await production.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
@@ -81,6 +127,7 @@ async function main() {
     ["combat uses expected avatar NFT", (await combat.avatarNFT()).toLowerCase() === addresses.avatar.toLowerCase()],
     ["combat uses expected production engine", (await combat.productionEngine()).toLowerCase() === addresses.production.toLowerCase()],
     ["combat uses expected season token", (await combat.seasonToken()).toLowerCase() === season.token.toLowerCase()],
+    ["combat uses expected land progression", (await combat.landProgression()).toLowerCase() === addresses.progression.toLowerCase()],
     ["land sale remains stopped", !(await landSale.saleStarted())],
     ["avatar sale remains stopped", !(await avatarSale.saleStarted())],
     ["ranking is not prematurely finalized", !(await ranking.finalized())]

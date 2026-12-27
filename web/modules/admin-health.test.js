@@ -1,0 +1,43 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const health=require("./admin-health.js");
+test("health status distinguishes successful, degraded, failed and missing modules",()=>{
+ assert.equal(health.classify({ok:true}),health.STATUS.OK);
+ assert.equal(health.classify({ok:true,degraded:true}),health.STATUS.DEGRADED);
+ assert.equal(health.classify({ok:false}),health.STATUS.FAIL);
+ assert.equal(health.classify({configured:false}),health.STATUS.UNCONFIGURED);
+ assert.equal(health.classify({}),health.STATUS.UNCHECKED);
+});
+test("overall status prioritizes failures and does not call missing modules healthy",()=>{
+ assert.equal(health.summarize({a:{status:"OK"},b:{status:"FALLO"}}),health.STATUS.FAIL);
+ assert.equal(health.summarize({a:{status:"OK"},b:{status:"DEGRADADO"}}),health.STATUS.DEGRADED);
+ assert.equal(health.summarize({a:{status:"OK"},b:{status:"OK"}}),health.STATUS.OK);
+ assert.equal(health.summarize({a:{status:"SIN CONFIGURAR"}}),health.STATUS.UNCONFIGURED);
+ assert.equal(health.summarize({a:{status:"OK"},b:{status:"SIN CONFIGURAR"}}),health.STATUS.DEGRADED);
+ assert.equal(health.summarize({a:{status:"SIN COMPROBAR"}}),health.STATUS.UNCHECKED);
+ assert.equal(health.summarize({}),health.STATUS.UNCHECKED);
+});
+
+test("administrative health dashboard covers every player-facing and operational module",()=>{
+ const keys=health.MODULES.map(item=>item.key);
+ assert.equal(new Set(keys).size,keys.length,"module keys must be unique");
+ for(const key of ["rpc","wallet","tokens","players","adminAssets","season","parcels","avatars","production","refresh","globe","attacks","ranking","finalization","rewards","prizes"]) {
+  assert.ok(keys.includes(key),"missing health indicator for "+key);
+ }
+});
+
+test("overall health cannot be OK until every registered module has been checked",()=>{
+ const required=["rpc","wallet","attacks","ranking"];
+ assert.equal(health.summarize({rpc:{status:"OK"}},required),health.STATUS.UNCHECKED);
+ assert.equal(health.summarize({rpc:{status:"OK"},wallet:{status:"OK"},attacks:{status:"OK"},ranking:{status:"OK"}},required),health.STATUS.OK);
+ assert.equal(health.summarize({rpc:{status:"OK"},wallet:{status:"OK"},attacks:{status:"FALLO"},ranking:{status:"OK"}},required),health.STATUS.FAIL);
+});
+
+test("combat health probe uses avatar-based capacity and no removed fixed-limit getter",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/combat\.ATTACK_WINDOW\(\)/);
+ assert.match(admin,/avatarNFT\.totalMinted\(\)/);
+ assert.doesNotMatch(admin,/MAX_ATTACKS_PER_WINDOW/);
+});

@@ -8,6 +8,10 @@ interface IRankingSeasonManager {
         returns (address token, uint64 startTime, uint64 endTime);
 }
 
+interface IRankingSeasonToken {
+    function productionFinalized() external view returns (bool);
+}
+
 /// @notice On-chain indexed max-heap of eligible balances; finalizes only the configured top N.
 /// @dev Score changes are supplied exclusively by the season's immutable ranking observer.
 contract RankingEngine {
@@ -41,6 +45,7 @@ contract RankingEngine {
     error InvalidWinnerCount();
     error OnlySeasonToken();
     error SeasonNotEnded();
+    error ProductionNotFinalized();
     error AlreadyFinalized();
     error InvalidBatchSize();
 
@@ -64,7 +69,9 @@ contract RankingEngine {
     /// @notice Called by SeasonToken whenever an eligible balance changes before season close.
     function updateScore(address account, uint256 newScore) external {
         if (msg.sender != seasonToken) revert OnlySeasonToken();
-        if (block.timestamp >= seasonEnd || finalized) return;
+        // Final production credits are minted after seasonEnd. Freeze only once the
+        // production engine has completed every parcel and ranking finalization starts.
+        if (finalizationStarted || finalized) return;
         if (account == address(0)) revert ZeroAddress();
 
         uint256 oldScore = scores[account];
@@ -94,6 +101,8 @@ contract RankingEngine {
     /// @notice Processes one bounded batch of the final ranking after the season closes.
     /// @dev Every wallet tied at the last paid position is included across as many calls as needed.
     function finalize() external {
+        if (block.timestamp < seasonEnd) revert SeasonNotEnded();
+        if (!IRankingSeasonToken(seasonToken).productionFinalized()) revert ProductionNotFinalized();
         _continueFinalization(MAX_FINALIZE_BATCH);
     }
 
@@ -103,6 +112,7 @@ contract RankingEngine {
 
     function _continueFinalization(uint256 maxEntries) internal {
         if (block.timestamp < seasonEnd) revert SeasonNotEnded();
+        if (!IRankingSeasonToken(seasonToken).productionFinalized()) revert ProductionNotFinalized();
         if (finalized) revert AlreadyFinalized();
         if (maxEntries == 0 || maxEntries > MAX_FINALIZE_BATCH) revert InvalidBatchSize();
 

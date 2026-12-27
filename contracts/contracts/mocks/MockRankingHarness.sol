@@ -26,6 +26,12 @@ contract MockRankingSeasonManager {
 }
 
 contract RankingUpdateBatcher {
+    bool public productionFinalized;
+
+    function markProductionFinalized() external {
+        productionFinalized = true;
+    }
+
     function updateMany(address ranking, address[] calldata accounts, uint256[] calldata scores) external {
         require(accounts.length == scores.length, "length mismatch");
         for (uint256 i; i < accounts.length; ++i) {
