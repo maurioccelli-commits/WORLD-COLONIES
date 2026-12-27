@@ -16,7 +16,7 @@ async function finalizeSeason(){
 async function claimPrize(){
  try{
   if(!cfg.rankingApiUrl)throw Error("El indexador público de ranking todavía no está configurado.");
-  const base=cfg.rankingApiUrl.replace(/\\/$/,"");
+  const base=cfg.rankingApiUrl.replace(/\/$/,"");
   const response=await fetch(base+"/api/seasons/"+seasonId+"/proof/"+wallet.toLowerCase(),{headers:{"accept":"application/json"}});
   const allocation=await response.json();
   if(!response.ok)throw Error(allocation.error||"No se pudo recuperar la prueba Merkle del premio.");
