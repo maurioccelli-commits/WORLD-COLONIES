@@ -52,7 +52,11 @@ async function refreshRanking(signal){
  if(!currentRanking){
   const balance=await currentToken.eligibleBalanceOf(requestedWallet);
   if(!isCurrent())return;
-  setText("myScore",fmt(balance,tokenDecimals));setText("rankingState","No configurado");setText("rankingLiveStatus","LIVE · sin conexión");return
+  setText("myScore",fmt(balance,tokenDecimals));
+  setText("rankingState","Indexador externo pendiente");
+  setText("rankingLiveStatus","SIN INDEXADOR · configurar rankingApiUrl");
+  $("rankingList").innerHTML='<div class="empty">El ranking se calcula fuera de la blockchain. El servicio del indexador todavía no está configurado.</div>';
+  return
  }
  const [rankingFinalized,finalizationStarted]=await Promise.all([currentRanking.finalized(),currentRanking.finalizationStarted()]);
  if(!isCurrent())return;
