@@ -21,6 +21,7 @@ const TOKEN_ABI = [
 const LAND_ABI = ["function purchasedLandCountOf(address) view returns (uint256)"];
 const VAULT_ABI = ["function prizePool(uint256) view returns (uint256)"];
 const EVENT_IFACE = new Interface(TOKEN_ABI);
+const ELIGIBILITY_TOPICS = ["EligibleMint","EligibleMoved","EligibilityConsumed","CombatCostBurned"].map(name=>EVENT_IFACE.getEvent(name).topicHash);
 const ABI = AbiCoder.defaultAbiCoder();
 const PRIZE_SCHEDULE_BPS = [
   2000,1500,1000,800,700,600,500,400,300,200,
@@ -163,7 +164,7 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   const topics=EVENT_IFACE;
   for(let start=Number(fromBlock);start<=snapshotBlock;start+=chunkSize) {
     const end=Math.min(snapshotBlock,start+chunkSize-1);
-    const logs=await provider.getLogs({address:season.token,fromBlock:start,toBlock:end});
+    const logs=await provider.getLogs({address:season.token,fromBlock:start,toBlock:end,topics:[ELIGIBILITY_TOPICS]});
     for(const account of eligibleAccountsFromLogs(logs)) accounts.add(account);
   }
   const candidates=[...accounts].sort();
@@ -205,7 +206,7 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   };
 }
 
-async function buildLiveRanking({provider,seasonManagerAddress,seasonId,fromBlock=0,chunkSize=10000,limit=30}) {
+async function buildLiveRanking({provider,seasonManagerAddress,seasonId,fromBlock=0,chunkSize=10000,limit=30,candidateAccounts}) {
   const manager=new Contract(seasonManagerAddress,MANAGER_ABI,provider);
   const [season,landAddress]=await Promise.all([manager.seasons(seasonId),manager.seasonLandNFT(seasonId)]);
   if(!season.token||/^0x0{40}$/i.test(season.token)||!landAddress||/^0x0{40}$/i.test(landAddress)) {
@@ -214,11 +215,13 @@ async function buildLiveRanking({provider,seasonManagerAddress,seasonId,fromBloc
   const token=new Contract(season.token,TOKEN_ABI,provider);
   const land=new Contract(landAddress,LAND_ABI,provider);
   const snapshotBlock=await provider.getBlockNumber();
-  const accounts=new Set();
-  for(let start=Number(fromBlock);start<=snapshotBlock;start+=chunkSize) {
-    const end=Math.min(snapshotBlock,start+chunkSize-1);
-    const logs=await provider.getLogs({address:season.token,fromBlock:start,toBlock:end});
-    for(const account of eligibleAccountsFromLogs(logs)) accounts.add(account);
+  const accounts=new Set(candidateAccounts||[]);
+  if(!candidateAccounts) {
+    for(let start=Number(fromBlock);start<=snapshotBlock;start+=chunkSize) {
+      const end=Math.min(snapshotBlock,start+chunkSize-1);
+      const logs=await provider.getLogs({address:season.token,fromBlock:start,toBlock:end,topics:[ELIGIBILITY_TOPICS]});
+      for(const account of eligibleAccountsFromLogs(logs)) accounts.add(account);
+    }
   }
   const rows=await queryInBatches([...accounts],40,async account=>{
     const [score,landCount]=await Promise.all([
@@ -255,4 +258,4 @@ async function main() {
 
 if(require.main===module) main().catch(error=>{console.error(error);process.exitCode=1;});
 
-module.exports={eligibleAccountsFromLogs,allocatePrizes,leafHash,buildMerkleTree,verifyProof,buildSeasonSnapshot,buildLiveRanking,PRIZE_SCHEDULE_BPS};
+module.exports={eligibleAccountsFromLogs,allocatePrizes,leafHash,buildMerkleTree,verifyProof,buildSeasonSnapshot,buildLiveRanking,ELIGIBILITY_TOPICS,PRIZE_SCHEDULE_BPS};
