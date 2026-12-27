@@ -175,7 +175,8 @@ async function runMerkleHealthProbe(key,timeout){
   "function emergencyPaused() view returns(bool)",
   "function getModuleState(uint256,uint8) view returns(uint8)"
  ]);
- const [productionOperational,prizeOperational,claimsOperational,prizeState,claimsState,emergencyPaused]=await timeout(Promise.all([
+ const [rankingOperational,rankingState,productionOperational,prizeOperational,claimsOperational,prizeState,claimsState,emergencyPaused]=await timeout(Promise.all([
+  managerCheck.isModuleOperational(seasonId,5),managerCheck.getModuleState(seasonId,5),
   managerCheck.isModuleOperational(seasonId,2),managerCheck.isModuleOperational(seasonId,6),
   managerCheck.isModuleOperational(seasonId,7),managerCheck.getModuleState(seasonId,6),
   managerCheck.getModuleState(seasonId,7),managerCheck.emergencyPaused()
@@ -183,7 +184,7 @@ async function runMerkleHealthProbe(key,timeout){
  const labels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
  if(key==="ranking"){
   const snapshot=await timeout(fetchExternalRanking(seasonId));
-  return {ok:true,degraded:!snapshot.entries.length&&ended,detail:"Indexador externo operativo. Modo "+snapshot.mode+"; "+snapshot.entries.length+" entradas visibles; bloque #"+snapshot.snapshotBlock+"; producción finalizada: "+(productionFinalized?"sí":"no")+"."};
+  return {ok:true,degraded:!rankingOperational||Number(rankingState)!==0||emergencyPaused||(!snapshot.entries.length&&ended),detail:"Indexador externo "+(rankingOperational?"operativo":"pausado")+" · módulo "+(labels[Number(rankingState)]||"DESCONOCIDO")+". Modo "+snapshot.mode+"; "+snapshot.entries.length+" entradas visibles; bloque #"+snapshot.snapshotBlock+"; producción finalizada: "+(productionFinalized?"sí":"no")+"."};
  }
  if(key==="finalization"){
   const reviewEnds=BigInt(publishedAt)+BigInt(reviewPeriod);
