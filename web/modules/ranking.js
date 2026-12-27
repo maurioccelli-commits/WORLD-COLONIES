@@ -21,16 +21,17 @@ async function refreshMerkleRanking(signal,sessionEpoch,requestedWallet,currentT
   ]);
   if(!isCurrent())return;
   const entry=snapshot.entries.find(row=>row.account.toLowerCase()===requestedWallet.toLowerCase());
+  const hasAllocation=!!entry&&entry.amount!==undefined;
   const score=entry?BigInt(entry.score):balance;
   setText("myScore",fmt(score,tokenDecimals));
   setText("rankingState",finalized?"Finalizado":rootPublished?"Raíz publicada · revisión pública":"En curso · indexador externo");
   setText("rankingLiveStatus",snapshot.mode==="merkle-final"?"MERKLE · "+snapshot.root.slice(0,10)+"…":"LIVE · bloque #"+snapshot.snapshotBlock);
   setText("prizePool",fmt(pool,18)+" WLD");
-  setText("myPrize",entry?fmt(BigInt(entry.amount),18)+" WLD":"0 WLD");
+  setText("myPrize",hasAllocation?fmt(BigInt(entry.amount),18)+" WLD":"0 WLD");
   const canFinalize=rootPublished&&!finalized&&currentVault&&BigInt(block.timestamp)>=BigInt(await currentVault.publishedAt(seasonId))+BigInt(await currentVault.ROOT_REVIEW_PERIOD());
   setDisabled("finalizeBtn",!canFinalize);
-  setDisabled("claimPrizeBtn",!finalized||!entry||claimed);
-  notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":entry&&finalized?"Tu premio está disponible para reclamar.":entry?"Tu asignación está publicada; espera la finalización tras el período de revisión.":finalized?"No tenés una asignación de premio en esta temporada.":"La clasificación se calcula fuera de la blockchain y se verifica con la raíz Merkle al cerrar la temporada.",entry?"good":"");
+  setDisabled("claimPrizeBtn",!finalized||!hasAllocation||claimed);
+  notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":hasAllocation&&finalized?"Tu premio está disponible para reclamar.":hasAllocation?"Tu asignación está publicada; espera la finalización tras el período de revisión.":finalized?"No tenés una asignación de premio en esta temporada.":"La clasificación se calcula fuera de la blockchain y se verifica con la raíz Merkle al cerrar la temporada.",hasAllocation?"good":"");
   const rows=rankingRowsHtml(snapshot.entries.map(row=>row.account),snapshot.entries.map(row=>BigInt(row.score)),tokenDecimals);
   $("rankingList").innerHTML=rows.length
    ?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows+'</tbody></table><div class="small muted" style="margin-top:8px">'+(snapshot.mode==="merkle-final"?"Ranking final · raíz Merkle verificada · ":"Ranking actualizado por indexador · ")+"Bloque #"+snapshot.snapshotBlock+'</div>'
