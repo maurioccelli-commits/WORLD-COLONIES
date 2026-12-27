@@ -13,7 +13,7 @@
      new Set(row.ids).size!==row.ids.length||
      (row.autoAssign===true
        ? !Number.isSafeInteger(row.quantity)||row.quantity<1||row.quantity>25||(row.ids.length!==0&&row.ids.length!==row.quantity)
-       : row.ids.length<1),
+       : row.ids.length<1)||
      typeof row.price!=="string"||!/^\d+$/.test(row.price)||/^0+$/.test(row.price)||
      !STATUSES.has(row.status)||
      !Number.isFinite(row.createdAt)||!Number.isFinite(row.updatedAt)||
@@ -37,9 +37,12 @@
  function create(input){
   if(!input||!ADDRESS.test(input.wallet||"")||!ADDRESS.test(input.saleAddress||"")||
      !Number.isSafeInteger(Number(input.seasonId))||Number(input.seasonId)<0||
-     !Array.isArray(input.ids)||input.ids.length<1||input.ids.length>25||
+     !Array.isArray(input.ids)||input.ids.length>25||
      input.ids.some(id=>!Number.isSafeInteger(id)||id<1)||new Set(input.ids).size!==input.ids.length||
-     typeof input.price!=="string"||!/^\d+$/.test(input.price)||/^0+$/.test(input.price))
+     (input.autoAssign===true
+       ? !Number.isSafeInteger(Number(input.quantity))||Number(input.quantity)<1||Number(input.quantity)>25||(input.ids.length!==0&&input.ids.length!==Number(input.quantity))
+       : input.ids.length<1)||
+     typeof input.price!=="string"||!/^[0-9]+$/.test(input.price)||/^0+$/.test(input.price))
    throw new Error("Datos incompletos o inválidos para registrar la compra.");
   if(unresolved(input.wallet,input.seasonId).length)throw new Error("Hay una compra anterior sin conciliar. No se permite reenviar.");
   const rows=read(),id=[input.wallet.toLowerCase(),input.seasonId,input.saleAddress.toLowerCase(),input.ids.join("-"),Date.now()].join(":");
