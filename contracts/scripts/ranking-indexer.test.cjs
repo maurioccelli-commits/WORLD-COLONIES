@@ -57,6 +57,6 @@ test("Merkle proofs bind season, account, eligible score, rank and prize amount"
  const leaves=entries.map(row=>leafHash(7,row.account,row.score,row.rank,row.amount));
  const tree=buildMerkleTree(leaves);
  for(let i=0;i<entries.length;i++)assert.equal(verifyProof(leaves[i],tree.proofs[i],tree.root),true);
- const wrong=leafHash(8,entries[0].account,entries[0].score,entries[0].rank,entries[0].amount);
+ const wrong=leafHash(8,123,entries[0].account,entries[0].score,entries[0].rank,entries[0].amount);
  assert.equal(verifyProof(wrong,tree.proofs[0],tree.root),false);
 });
