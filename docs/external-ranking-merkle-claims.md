@@ -34,7 +34,7 @@ The indexer emits a JSON snapshot with the root, winner allocations, and an indi
 - `GET /api/seasons/:seasonId/ranking`
 - `GET /api/seasons/:seasonId/proof/:wallet`
 
-The ranking endpoint serves the live top 30 before root publication and the final Merkle allocations after publication. The proof endpoint only serves claims after the vault has finalized the season.
+The ranking endpoint serves the live top 30 before root publication and the final Merkle allocations after publication. It respects SeasonManager module 5 (external ranking): pausing that module pauses live/final ranking responses. The proof endpoint remains available for an already finalized root, while the vault independently enforces module 7 for claims.
 
 ## On-chain lifecycle
 
@@ -74,6 +74,7 @@ Required environment:
 - `PORT`: optional HTTP port (default 10000).
 - `ALLOWED_ORIGIN`: optional browser origin allowed by CORS (default `*`).
 - `RANKING_CACHE_TTL_MS`: optional in-memory cache duration (default 15000).
+- `INDEXER_CONFIRMATIONS`: blocks held back from the live event cursor to reduce reorg exposure (default 6).
 
 For multiple seasons with different deployment blocks, set `DEPLOYMENT_BLOCK_<seasonId>`.
 
