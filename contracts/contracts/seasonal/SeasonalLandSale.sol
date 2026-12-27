@@ -163,7 +163,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
             ++candidate;
         }
         if (found != quantity) revert SoldOut();
-        return _buyLands(ids);
+        return _executePurchase(ids);
     }
 
     function _isLandSold(uint256 landId) internal view returns (bool) {
@@ -231,6 +231,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         address rankingAddress = ISeasonTokenRankingView(seasonToken).rankingEngine();
         if (rankingAddress != address(0)) ISeasonRankingRefresh(rankingAddress).refreshAccount(msg.sender);
 
-        emit LandsPurchased(msg.sender, prizeSeasonId, quantity, amount, firstLandId, lastLandId);
+        if (quantity > 1) {
+            emit LandsPurchased(msg.sender, prizeSeasonId, quantity, amount, firstLandId, lastLandId);
+        }
     }
 }
