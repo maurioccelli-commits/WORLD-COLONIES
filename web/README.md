@@ -111,3 +111,10 @@ Los módulos de avatares, combate, ranking y sincronización pública se mantien
 - No altera `web/config.js`, no usa MiniKit y no habilita MetaMask en el cliente World App/Mainnet.
 - Los datos y contratos apuntan al despliegue existente de Season 1. No se despliega ni modifica ningún contrato.
 - La página requiere navegador con MetaMask; la aplicación principal sigue siendo exclusiva de World App y chain ID 480.
+
+
+## Demo visual completa en World Chain Sepolia
+
+La ruta `/sepolia-game.html` reutiliza la interfaz completa del juego y sus módulos existentes (colonia, parcelas, avatares, producción, combate, globo, ranking y reglas), conectada a MetaMask en World Chain Sepolia (4801). Usa una configuración y un adaptador de billetera separados; no modifica `index.html`, `config.js`, MiniKit ni el cliente World App.
+
+**La demo permanece estrictamente en solo lectura:** todas las llamadas de escritura se bloquean en el adaptador, incluidas compras, registro, reclamos, reservas, ataques, mejoras, administración y pagos. Las ventas continúan detenidas. Los contratos y bloques de despliegue corresponden a la verificación existente de Season 1; no se despliegan ni se acuñan contratos nuevos.
