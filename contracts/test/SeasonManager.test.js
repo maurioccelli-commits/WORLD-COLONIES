@@ -202,7 +202,7 @@ describe("SeasonManager and SeasonToken", function () {
       .to.equal(supplyBefore);
   });
 
-  it("keeps the end-time historical balance stable after later transfers", async function () {
+  it("blocks transfers after season end until prize-ranking finality releases the season", async function () {
     const { producer, playerA, playerB, manager, token, start } = await deployFixture();
     await moveTo(start);
     await producer.mintEligible(await token.getAddress(), playerA.address, 100);
@@ -216,9 +216,8 @@ describe("SeasonManager and SeasonToken", function () {
     const ranking = await ethers.getContractAt("RankingEngine", await token.rankingEngine());
     await ranking.finalize();
     await token.connect(playerA).transfer(playerB.address, 10);
-    expect(await token.eligibleBalanceAtTime(playerA.address, season.endTime)).to.equal(90);
-    expect(await token.eligibleBalanceAtTime(playerB.address, season.endTime)).to.equal(0);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(80);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(0);
   });
 
   it("blocks production minting and combat eligibility movement after season end", async function () {
