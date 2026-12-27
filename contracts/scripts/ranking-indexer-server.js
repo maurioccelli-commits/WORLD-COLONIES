@@ -1,0 +1,132 @@
+"use strict";
+
+const http=require("node:http");
+const {JsonRpcProvider,Contract}=require("ethers");
+const {buildSeasonSnapshot,buildLiveRanking}=require("./ranking-indexer");
+
+const RPC_URL=process.env.RPC_URL;
+const MANAGER_ADDRESS=process.env.SEASON_MANAGER_ADDRESS;
+const DEFAULT_FROM_BLOCK=Number(process.env.DEPLOYMENT_BLOCK||0);
+const PORT=Number(process.env.PORT||10000);
+const ALLOWED_ORIGIN=process.env.ALLOWED_ORIGIN||"*";
+const CACHE_TTL_MS=Number(process.env.RANKING_CACHE_TTL_MS||15000);
+const MANAGER_ABI=[
+ "function prizeVaultForSeason(uint256) view returns(address)"
+];
+const VAULT_ABI=[
+ "function rootPublished(uint256) view returns(bool)",
+ "function seasonFinalized(uint256) view returns(bool)",
+ "function merkleRoot(uint256) view returns(bytes32)",
+ "function snapshotBlock(uint256) view returns(uint256)"
+];
+
+if(!RPC_URL||!MANAGER_ADDRESS||!/^0x[0-9a-fA-F]{40}$/.test(MANAGER_ADDRESS)) {
+ throw new Error("RPC_URL and a valid SEASON_MANAGER_ADDRESS are required.");
+}
+const provider=new JsonRpcProvider(RPC_URL);
+const manager=new Contract(MANAGER_ADDRESS,MANAGER_ABI,provider);
+const cache=new Map();
+const rate=new Map();
+
+function send(res,status,payload) {
+ res.writeHead(status,{
+  "content-type":"application/json; charset=utf-8",
+  "access-control-allow-origin":ALLOWED_ORIGIN,
+  "access-control-allow-methods":"GET,OPTIONS",
+  "access-control-allow-headers":"content-type",
+  "cache-control":"no-store",
+  "x-content-type-options":"nosniff"
+ });
+ res.end(JSON.stringify(payload));
+}
+function fromBlockFor(seasonId) {
+ const configured=process.env["DEPLOYMENT_BLOCK_"+seasonId];
+ return configured===undefined?DEFAULT_FROM_BLOCK:Number(configured);
+}
+function rateAllowed(ip) {
+ const now=Date.now(),entry=rate.get(ip)||{start:now,count:0};
+ if(now-entry.start>60000){entry.start=now;entry.count=0}
+ entry.count++;rate.set(ip,entry);
+ return entry.count<=60;
+}
+async function getFinalSnapshot(seasonId) {
+ const key="final:"+seasonId,existing=cache.get(key);
+ if(existing&&Date.now()-existing.at<CACHE_TTL_MS)return existing.value;
+ const vaultAddress=await manager.prizeVaultForSeason(seasonId);
+ if(!vaultAddress||/^0x0{40}$/i.test(vaultAddress))throw Object.assign(new Error("Prize vault is not configured."),{status:409});
+ const vault=new Contract(vaultAddress,VAULT_ABI,provider);
+ const [published,finalized,root,snapshotBlock]=await Promise.all([
+  vault.rootPublished(seasonId),vault.seasonFinalized(seasonId),vault.merkleRoot(seasonId),vault.snapshotBlock(seasonId)
+ ]);
+ if(!published)throw Object.assign(new Error("Final Merkle root has not been published."),{status:409});
+ const snapshot=await buildSeasonSnapshot({
+  provider,seasonManagerAddress:MANAGER_ADDRESS,seasonId,
+  fromBlock:fromBlockFor(seasonId),snapshotBlock:Number(snapshotBlock)
+ });
+ if(snapshot.root.toLowerCase()!==root.toLowerCase()) {
+  throw Object.assign(new Error("Rebuilt ranking does not match the on-chain Merkle root."),{status:503});
+ }
+ const value={...snapshot,seasonFinalized:finalized,merkleRoot:root};
+ cache.set(key,{at:Date.now(),value});
+ return value;
+}
+async function getRanking(seasonId) {
+ const vaultAddress=await manager.prizeVaultForSeason(seasonId);
+ if(vaultAddress&&vaultAddress!=="0x0000000000000000000000000000000000000000") {
+  const vault=new Contract(vaultAddress,VAULT_ABI,provider);
+  if(await vault.rootPublished(seasonId)) {
+   const snapshot=await getFinalSnapshot(seasonId);
+   return {
+    seasonId,mode:"merkle-final",finalized:snapshot.seasonFinalized,
+    snapshotBlock:snapshot.snapshotBlock,root:snapshot.root,
+    winnerCount:snapshot.winnerCount,
+    entries:snapshot.entries.map(({account,score,rank,amount})=>({account,score,rank,amount}))
+   };
+  }
+ }
+ const key="live:"+seasonId,existing=cache.get(key);
+ if(existing&&Date.now()-existing.at<CACHE_TTL_MS)return existing.value;
+ const live=await buildLiveRanking({
+  provider,seasonManagerAddress:MANAGER_ADDRESS,seasonId,
+  fromBlock:fromBlockFor(seasonId),limit:30
+ });
+ const value={...live,mode:"live",finalized:false};
+ cache.set(key,{at:Date.now(),value});
+ return value;
+}
+
+const server=http.createServer(async(req,res)=>{
+ if(req.method==="OPTIONS"){send(res,204,{});return}
+ if(req.method!=="GET"){send(res,405,{error:"Method not allowed"});return}
+ const ip=req.socket.remoteAddress||"unknown";
+ if(!rateAllowed(ip)){send(res,429,{error:"Rate limit exceeded"});return}
+ try{
+  const url=new URL(req.url,"http://localhost");
+  if(url.pathname==="/health"){
+   const network=await provider.getNetwork();
+   send(res,200,{ok:true,chainId:network.chainId.toString()});return;
+  }
+  const rankingMatch=url.pathname.match(/^\/api\/seasons\/(\d+)\/ranking$/);
+  if(rankingMatch){
+   const seasonId=Number(rankingMatch[1]);
+   if(!Number.isSafeInteger(seasonId)||seasonId<1)throw Object.assign(new Error("Invalid season ID."),{status:400});
+   send(res,200,await getRanking(seasonId));return;
+  }
+  const proofMatch=url.pathname.match(/^\/api\/seasons\/(\d+)\/proof\/(0x[0-9a-fA-F]{40})$/);
+  if(proofMatch){
+   const seasonId=Number(proofMatch[1]),account=proofMatch[2].toLowerCase();
+   if(!Number.isSafeInteger(seasonId)||seasonId<1)throw Object.assign(new Error("Invalid season ID."),{status:400});
+   const snapshot=await getFinalSnapshot(seasonId);
+   if(!snapshot.seasonFinalized)throw Object.assign(new Error("Prize claims are not enabled until season finality."),{status:409});
+   const entry=snapshot.entries.find(row=>row.account.toLowerCase()===account);
+   if(!entry)throw Object.assign(new Error("This wallet has no allocation in the finalized Merkle root."),{status:404});
+   send(res,200,{seasonId,root:snapshot.root,score:entry.score,rank:entry.rank,amount:entry.amount,proof:entry.proof});return;
+  }
+  send(res,404,{error:"Not found"});
+ }catch(error){
+  send(res,error.status||500,{error:error.message||"Internal indexer error"});
+ }
+});
+
+server.listen(PORT,"0.0.0.0",()=>process.stdout.write("WORLD COLONIES ranking indexer listening on "+PORT+"\n"));
+process.on("SIGTERM",()=>{server.close(()=>provider.destroy().then(()=>process.exit(0)))});
