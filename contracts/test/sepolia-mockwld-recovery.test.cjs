@@ -15,6 +15,12 @@ const originalDeployFunction = `async function deployContract(name, args = []) {
   return contract;
 }`;
 
+const originalSeasonStart = '  const seasonStart = BigInt(latest.timestamp) + seasonDelay;';
+const originalManagerBlock = `  const manager = await deployContract("SeasonManager", [deployer.address]);
+  const seasonTx = await manager.createSeason("WORLD COLONIES Season 1", "WC-S1", seasonStart);
+  await seasonTx.wait();
+  const seasonId = await manager.seasonCount();`;
+
 const original = `  if (wldAddress) {
     if (!ethers.isAddress(wldAddress)) throw new Error("WLD_TOKEN_ADDRESS is not a valid address.");
     wld = wldAddress;
@@ -34,7 +40,7 @@ function makeWorkspace(source) {
 }
 
 test("applies the reuse guard to the exact pinned deployment block", () => {
-  const { root, target } = makeWorkspace("before\n" + originalDeployFunction + "\n" + original + "\nafter\n");
+  const { root, target } = makeWorkspace("before\n" + originalDeployFunction + "\n" + originalSeasonStart + "\n" + originalManagerBlock + "\n" + original + "\nafter\n");
   try {
     const result = spawnSync(process.execPath, [helper], { cwd: root, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr || result.stdout);
@@ -42,6 +48,14 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
     const syntaxCheck = spawnSync(process.execPath, ["--check", target], { encoding: "utf8" });
     assert.equal(syntaxCheck.status, 0, syntaxCheck.stderr || syntaxCheck.stdout);
     assert.match(updated, /REUSE_EXISTING_MOCK_WLD/);
+    assert.match(updated, /REUSE_EXISTING_SEASON_MANAGER/);
+    assert.match(updated, /EXPECTED_EXISTING_SEASON_MANAGER_ADDRESS/);
+    assert.match(updated, /RECOVERY_REUSED_SEASON_MANAGER/);
+    assert.match(updated, /manager\\.owner\\(\\)/);
+    assert.match(updated, /manager\\.seasonCount\\(\\)/);
+    assert.match(updated, /manager\\.seasons\\(expectedSeasonId\\)/);
+    assert.match(updated, /seasonStart = expectedStart/);
+    assert.match(updated, /managerBlockOccurrences !== 1/);
     assert.match(updated, /DEPLOY_STAGE_BEGIN/);
     assert.match(updated, /DEPLOY_STAGE_BROADCAST/);
     assert.match(updated, /DEPLOY_STAGE_CONFIRMED/);
