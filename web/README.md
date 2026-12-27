@@ -8,7 +8,7 @@ La vista web publicada es:
 
 https://world-colonies-visual-preview.onrender.com/
 
-La demo está conectada en modo de prueba a World Chain Sepolia (chain ID 4801), temporada 1. El ranking y el feed consultan datos públicos on-chain; el estado de la temporada, los saldos y las parcelas se consultan al conectar una billetera compatible con Sepolia. Las ventas de parcelas y avatares permanecen detenidas en los contratos, por lo que no se pueden realizar compras.
+La configuración de la demo para World Chain Sepolia (chain ID 4801), temporada 1, está preparada en la rama de recuperación. La publicación de Render sigue sirviendo la versión de main y todavía no consume esas direcciones: primero hay que integrar en main el código fuente completo usado por el despliegue. Cuando se publique, el ranking y el feed consultarán datos públicos on-chain. Las ventas de parcelas y avatares permanecen detenidas en los contratos.
 
 ## Funciones de la interfaz
 
