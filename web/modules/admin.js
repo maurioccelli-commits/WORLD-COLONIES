@@ -189,7 +189,7 @@ async function runMerkleHealthProbe(key,timeout){
  if(key==="finalization"){
   const reviewEnds=BigInt(publishedAt)+BigInt(reviewPeriod);
   const reviewComplete=rootPublished&&BigInt(latestBlock.timestamp)>=reviewEnds;
-  const blocked=ended&&(!productionFinalized||!rootPublished||!prizeOperational||Number(prizeState)!==0||emergencyPaused);
+  const blocked=ended&&(!productionFinalized||!rootPublished||!rankingOperational||Number(rankingState)!==0||!prizeOperational||Number(prizeState)!==0||emergencyPaused);
   return {ok:true,degraded:blocked,detail:"Temporada terminada: "+(ended?"sí":"no")+"; producción liquidada: "+(productionFinalized?"sí":"no")+"; raíz Merkle: "+(rootPublished?"publicada":"pendiente")+"; snapshot: "+snapshotBlock+"; ganadores: "+winners+"; revisión: "+(reviewComplete?"completa":rootPublished?"en curso":"no iniciada")+"; finalidad: "+(finalized?"completa":"pendiente")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
  }
  if(key==="prizes"){
