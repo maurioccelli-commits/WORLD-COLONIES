@@ -79,7 +79,7 @@ jobs:
             LAND_PROGRESSION_ADDRESS: data.landProgression,
             SEASON_EVENT_ENGINE_ADDRESS: data.seasonEventEngine,
             EXPECTED_ADMIN_OWNER_ADDRESS: data.adminOwner,
-            EXPECTED_MOCK_WLD_ADDRESS: data.mockWldAddress
+            EXPECTED_WLD_TOKEN_ADDRESS: data.wld
           };
           for (const [key, value] of Object.entries(values)) {
             if (!value) throw new Error("Deployment report is missing " + key);
