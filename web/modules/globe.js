@@ -81,7 +81,7 @@ function initGlobe(){
 }
 function resizeGlobe(){
  const c=globeState.canvas;if(!c)return;
- const rect=c.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,1.35);
+ const rect=c.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,1);
  if(!rect.width||!rect.height)return;
  globeState.width=rect.width;globeState.height=rect.height;
  c.width=Math.round(rect.width*dpr);c.height=Math.round(rect.height*dpr);
@@ -135,7 +135,7 @@ function drawGlobe(){
   ctx.beginPath();ctx.ellipse(cx,yy,rx,r*.105,0,0,Math.PI*2);ctx.stroke();
  }
  for(let k=0;k<6;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*Math.abs(Math.cos(k*Math.PI/6)),r,0,0,Math.PI*2);ctx.stroke()}
- const dots=[],across=globeState.cubeAcross,down=globeState.cubeDown;
+ const across=globeState.cubeAcross,down=globeState.cubeDown;
  const cyaw=Math.cos(globeState.yaw),syaw=Math.sin(globeState.yaw),cp=Math.cos(globeState.pitch),sp=Math.sin(globeState.pitch);
  const faceVertices=[];
  for(let face=0;face<6;face++){
@@ -147,23 +147,22 @@ function drawGlobe(){
   }
   faceVertices.push(verts);
  }
- const stride=globeState.drag?2:1;
- for(let pointIndex=0;pointIndex<points.length;pointIndex+=stride){const p=points[pointIndex];
-  const v=faceVertices[p.face],i=p.row*(across+1)+p.col;
-  const depth=(v[i].depth+v[i+1].depth+v[i+across+2].depth+v[i+across+1].depth)/4;
-  if(depth>0)dots.push({...p,depth});
- }
- dots.sort((a,b)=>a.depth-b.depth);
+ // En móviles dibujamos una de cada dos parcelas (una de cada cuatro al arrastrar).
+ // Los IDs y la detección de selección siguen usando la malla completa de 18.000.
+ const coarseDevice=!!(window.matchMedia&&window.matchMedia("(max-width: 700px), (pointer: coarse)").matches);
+ const stride=globeState.drag?(coarseDevice?4:2):(coarseDevice?2:1);
  const scale=Math.min(2.8,Math.sqrt(globeState.zoom));
- for(const p of dots){
+ for(let pointIndex=0;pointIndex<points.length;pointIndex+=stride){
+  const p=points[pointIndex],v=faceVertices[p.face],i=p.row*(across+1)+p.col;
+  const depth=(v[i].depth+v[i+1].depth+v[i+across+2].depth+v[i+across+1].depth)/4;
+  if(depth<=0)continue;
   const isSelected=p.id===globeState.selected;
   // On-chain status when connected; illustrative samples only in disconnected preview.
   const previewOwned=!wallet&&(p.id===118||p.id===119||p.id===168||p.id===169);
   const previewOccupied=!wallet&&((p.id>=118&&p.id<=125)||(p.id>=168&&p.id<=175)||(p.id>=318&&p.id<=323));
   const occupied=wallet?globeOccupiedIds.has(p.id):previewOccupied;
   const own=wallet?occupied&&ownedIds.includes(p.id):previewOwned;
-  let color=own?"#ff2424":occupied?"#ffb000":"#dcecff";
-  const v=faceVertices[p.face],i=p.row*(across+1)+p.col;
+  const color=own?"#ff2424":occupied?"#ffb000":"#dcecff";
   const a=v[i],b=v[i+1],c=v[i+across+2],d=v[i+across+1];
   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
   ctx.globalAlpha=own ? .96 : occupied ? .90 : .12;ctx.fillStyle=color;ctx.fill();
