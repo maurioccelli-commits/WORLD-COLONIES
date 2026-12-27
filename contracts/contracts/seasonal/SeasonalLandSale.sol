@@ -134,24 +134,13 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         _unpause();
     }
 
-    /// @notice Buys one selected parcel. Kept for compatibility; uses the same atomic batch path.
+    /// @notice Buys exactly one parcel selected by the player on the map.
+    /// @dev The map purchase is always unitary; multi-parcel purchases use buyAvailableLands.
     function buyLand(uint256 landId) external nonReentrant whenNotPaused returns (uint256 mintedLandId) {
         uint256[] memory ids = new uint256[](1);
         ids[0] = landId;
         _buyLands(ids);
         return landId;
-    }
-
-    /// @notice Buys several map-selected parcels in one payment and one transaction.
-    /// @dev The full 75/15/10 split, prize accounting, all mints and ranking refresh are atomic.
-    function buyLands(uint256[] calldata landIds)
-        external
-        nonReentrant
-        whenNotPaused
-        returns (uint256 firstLandId)
-    {
-        uint256[] memory ids = landIds;
-        return _buyLands(ids);
     }
 
     /// @notice Buys the next available parcels without requiring the player to select IDs.
