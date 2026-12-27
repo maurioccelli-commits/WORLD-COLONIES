@@ -19,6 +19,14 @@ interface IRankingFinality {
     function finalized() external view returns (bool);
 }
 
+interface ISeasonPrizeVaultRegistry {
+    function prizeVaultForSeason(uint256 seasonId) external view returns (address);
+}
+
+interface ISeasonPrizeFinality {
+    function seasonFinalized(uint256 seasonId) external view returns (bool);
+}
+
 /// @notice Tradable season ERC-20 with a separate, non-transferable eligibility ledger.
 /// @dev Ordinary outgoing transfers consume the sender's eligible balance first.
 contract SeasonToken is ERC20 {
@@ -38,12 +46,6 @@ contract SeasonToken is ERC20 {
     mapping(address => uint256) public defenseReserveOf;
     bool public productionFinalized;
 
-    struct Checkpoint {
-        uint64 timestamp;
-        uint192 balance;
-    }
-
-    mapping(address => Checkpoint[]) private _eligibleCheckpoints;
     bool private _movingEligible;
 
     error ZeroAddress();
@@ -263,35 +265,15 @@ contract SeasonToken is ERC20 {
         emit CombatCostBurned(account, amount, eligibleConsumed);
     }
 
-    /// @notice Returns the last eligible balance checkpoint strictly before timestamp_.
-    function eligibleBalanceAtTime(address account, uint256 timestamp_)
-        external
-        view
-        returns (uint256)
-    {
-        Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
-        uint256 low;
-        uint256 high = checkpoints.length;
-        while (low < high) {
-            uint256 mid = (low + high) / 2;
-            if (checkpoints[mid].timestamp < timestamp_) low = mid + 1;
-            else high = mid;
-        }
-        if (low == 0) return 0;
-        return checkpoints[low - 1].balance;
-    }
-
-    function eligibleCheckpointCount(address account) external view returns (uint256) {
-        return _eligibleCheckpoints[account].length;
-    }
-
     function _update(address from, address to, uint256 value) internal override {
         bool ordinaryTransfer = from != address(0) && to != address(0) && from != to && !_movingEligible;
-        if (
-            ordinaryTransfer &&
-            block.timestamp >= _seasonEnd() &&
-            (rankingEngine == address(0) || !IRankingFinality(rankingEngine).finalized())
-        ) revert SeasonClosing();
+        if (ordinaryTransfer && block.timestamp >= _seasonEnd()) {
+            address prizeVault = ISeasonPrizeVaultRegistry(seasonManager).prizeVaultForSeason(seasonId);
+            bool finalized = prizeVault != address(0)
+                ? ISeasonPrizeFinality(prizeVault).seasonFinalized(seasonId)
+                : rankingEngine != address(0) && IRankingFinality(rankingEngine).finalized();
+            if (!finalized) revert SeasonClosing();
+        }
         if (ordinaryTransfer && value > freeBalanceOf(from)) {
             revert LockedTokens();
         }
@@ -324,14 +306,6 @@ contract SeasonToken is ERC20 {
         eligibleBalanceOf[account] = nextBalance;
         if (rankingEngine != address(0)) {
             IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
-        }
-        Checkpoint[] storage checkpoints = _eligibleCheckpoints[account];
-        uint64 now_ = uint64(block.timestamp);
-        uint192 value_ = uint192(nextBalance);
-        if (checkpoints.length != 0 && checkpoints[checkpoints.length - 1].timestamp == now_) {
-            checkpoints[checkpoints.length - 1].balance = value_;
-        } else {
-            checkpoints.push(Checkpoint({timestamp: now_, balance: value_}));
         }
     }
 }
