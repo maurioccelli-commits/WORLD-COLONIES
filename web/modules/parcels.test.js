@@ -38,7 +38,7 @@ test("automatic quantity purchases use contract-assigned IDs and bounded 25-parc
  assert.ok(source.includes("autoAssign:true,quantity"));
  assert.ok(source.includes("journal.update(row.id,{ids,status:\"confirmed\""));
  assert.ok(source.includes("expectedIds=row.ids.length?[...row.ids]:[...events.keys()]"));
- assert.ok(source.includes("summaryValid=quantity===1?!summary:!!summary"));
+ assert.match(source,/summaryValid=quantity===1\\s*\\?\\s*!summary\\s*:\\s*!!summary/);
  assert.ok(source.includes("window.WC_WORLD_APP_BATCH_READY!==true"));
  assert.ok(source.includes("encodeFunctionData(\"buyLand\",[id])"));
  assert.doesNotMatch(source,/encodeFunctionData\(\"buyLands\"/);
