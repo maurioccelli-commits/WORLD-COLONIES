@@ -47,6 +47,8 @@ contract ProductionEngine is ReentrancyGuard {
     IProductionSeasonToken public immutable seasonToken;
     uint256 public immutable seasonId;
     uint256 public immutable tokensPerLandPerHour;
+    uint64 public immutable seasonStartTime;
+    uint64 public immutable seasonEndTime;
     mapping(uint256 => uint64) public lastClaimedAt;
     mapping(uint256 => uint256) public productionRemainderNumerator;
 
@@ -107,6 +109,8 @@ contract ProductionEngine is ReentrancyGuard {
         seasonToken = IProductionSeasonToken(tokenAddress);
         seasonId = seasonId_;
         tokensPerLandPerHour = rate_;
+        seasonStartTime = startTime;
+        seasonEndTime = endTime;
     }
 
     /// @notice Claims complete production hours for up to 50 parcels owned by the caller.
@@ -176,7 +180,8 @@ contract ProductionEngine is ReentrancyGuard {
         uint256[] memory amounts = new uint256[](maxLandIds);
         uint256 accountCount;
         uint256 totalMinted;
-        (, uint64 seasonStart, uint64 seasonEnd) = seasonManager.seasons(seasonId);
+        uint64 seasonStart = seasonStartTime;
+        uint64 seasonEnd = seasonEndTime;
         uint64 cachedFrom = type(uint64).max;
         uint256 cachedWeightedSeconds;
 
@@ -226,7 +231,8 @@ contract ProductionEngine is ReentrancyGuard {
         internal
         returns (uint256 completeHours, uint256 elapsedSeconds, uint256 amount)
     {
-        (, uint64 seasonStart, uint64 seasonEnd) = seasonManager.seasons(seasonId);
+        uint64 seasonStart = seasonStartTime;
+        uint64 seasonEnd = seasonEndTime;
         uint256 from = landNFT.mintedAt(landId);
         if (from < seasonStart) from = seasonStart;
         if (lastClaimedAt[landId] > from) from = lastClaimedAt[landId];
@@ -280,7 +286,8 @@ contract ProductionEngine is ReentrancyGuard {
         returns (uint256 completeHours, uint256 amount)
     {
         landNFT.ownerOf(landId);
-        (, uint64 seasonStart, uint64 seasonEnd) = seasonManager.seasons(seasonId);
+        uint64 seasonStart = seasonStartTime;
+        uint64 seasonEnd = seasonEndTime;
         uint256 from = landNFT.mintedAt(landId);
         if (from < seasonStart) from = seasonStart;
         if (lastClaimedAt[landId] > from) from = lastClaimedAt[landId];
@@ -307,6 +314,6 @@ contract ProductionEngine is ReentrancyGuard {
     }
 
     function _seasonEnd() internal view returns (uint64 endTime) {
-        (,, endTime) = seasonManager.seasons(seasonId);
+        return seasonEndTime;
     }
 }
