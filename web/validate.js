@@ -235,7 +235,7 @@ const sepoliaWallet = fs.readFileSync(path.join(__dirname, "modules", "sepolia-w
 const sepoliaConnect = fs.readFileSync(path.join(__dirname, "modules", "sepolia-connect.js"), "utf8");
 const sepoliaBootstrap = fs.readFileSync(path.join(__dirname, "modules", "sepolia-wallet-bootstrap.js"), "utf8");
 const sepoliaReadonlyTransactions = fs.readFileSync(path.join(__dirname, "modules", "sepolia-readonly-transactions.js"), "utf8");
-const sepoliaGameScripts = [...sepoliaGameHtml.matchAll(/<script\\s+src=["']([^"']+)["']/gi)].map(match => match[1]);
+const sepoliaGameScripts = [...sepoliaGameHtml.matchAll(/<script\s+src=["']([^"']+)["']/gi)].map(match => match[1]);
 const expectedSepoliaGameScripts = [
   "https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js",
   "./sepolia-game-config.js",
