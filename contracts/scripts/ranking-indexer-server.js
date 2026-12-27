@@ -51,7 +51,6 @@ function rateAllowed(ip) {
  return entry.count<=60;
 }
 async function getFinalSnapshot(seasonId) {
- if(!(await manager.isModuleOperational(seasonId,5)))throw Object.assign(new Error("External ranking module is paused."),{status:503});
  const key="final:"+seasonId,existing=cache.get(key);
  if(existing&&Date.now()-existing.at<CACHE_TTL_MS)return existing.value;
  const vaultAddress=await manager.prizeVaultForSeason(seasonId);
