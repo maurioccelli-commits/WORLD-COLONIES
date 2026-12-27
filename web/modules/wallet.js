@@ -22,11 +22,13 @@ async function registerPlayer(){
    return;
   }
   if(button)button.disabled=true;
-  const tx=await playerRegistry.register();
-  setText("playerRegistrationStatus","Registro enviado. Esperando confirmación de la red…");
-  await tx.wait();
-  await refreshPlayerRegistration();
-  log("Billetera registrada en WORLD COLONIES: "+wallet);
+  const requestedWallet=wallet,sessionEpoch=walletSessionEpoch;
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(playerRegistry,"register",[],provider);
+  if(sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION",transactionHash:result.transactionHash});
+  setText("playerRegistrationStatus","Registro confirmado on-chain · "+result.transactionHash);
+  const registered=await refreshPlayerRegistration();
+  if(!registered)throw Object.assign(new Error("La transacción se confirmó, pero el registro todavía no aparece al consultar PlayerRegistry."),{code:"REGISTRATION_STATE_MISMATCH",transactionHash:result.transactionHash});
+  log("Billetera registrada en WORLD COLONIES: "+wallet+" · "+result.transactionHash);
  }catch(e){
   setText("playerRegistrationStatus",e.shortMessage||e.message||String(e));
   if(button)button.disabled=false;

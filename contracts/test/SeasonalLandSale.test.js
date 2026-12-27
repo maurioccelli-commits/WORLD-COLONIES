@@ -12,9 +12,10 @@ describe("Seasonal land sale", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await manager.createSeason("Season 1", "S1", now + 1000);
+    const season = await manager.seasons(1);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
-    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 1);
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 30);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
 
     const Vault = await ethers.getContractFactory("PrizeVault");
@@ -24,6 +25,9 @@ describe("Seasonal land sale", function () {
 
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);
+    await land.configureSeasonIdentity(1);
+    expect(await land.name()).to.equal("WORLD COLONIES PLOT S1");
+    expect(await land.symbol()).to.equal("PLOT-S1");
 
     const price = ethers.parseUnits("10", 18);
     const Sale = await ethers.getContractFactory("SeasonalLandSale");
@@ -40,11 +44,31 @@ describe("Seasonal land sale", function () {
 
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await land.setSale(await sale.getAddress());
+    await manager.setSeasonLandNFT(1, await land.getAddress());
+    await manager.openLandSales(1);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
+    await ethers.provider.send("evm_mine", []);
     await wld.mint(buyer.address, ethers.parseUnits("100", 18));
     await wld.connect(buyer).approve(await sale.getAddress(), ethers.MaxUint256);
 
     return { owner, buyer, development, creator, outsider, wld, manager, ranking, vault, land, sale, price };
   }
+
+  it("keeps parcel sales open after day seven and closes them at the exact season end", async function () {
+    const { owner, buyer, manager, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+    const season = await manager.seasons(1);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 8 * 24 * 60 * 60]);
+    await ethers.provider.send("evm_mine", []);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+    await sale.connect(buyer).buyLand(10);
+
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.endTime)]);
+    await ethers.provider.send("evm_mine", []);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
+    await expect(sale.connect(buyer).buyLand(11))
+      .to.be.revertedWithCustomError(sale, "SaleWindowClosed");
+  });
 
   it("blocks stale sale-owner controls after manager ownership changes", async function () {
     const { owner, outsider, manager, sale } = await deployFixture();
@@ -72,11 +96,142 @@ describe("Seasonal land sale", function () {
       .withArgs(buyer.address, 1, 1, price, prizeAmount, developmentAmount, creatorAmount);
 
     expect(await land.ownerOf(1)).to.equal(buyer.address);
+    expect(await land.existingLandIdsLength()).to.equal(1n);
+    expect(await land.existingLandIdAt(0)).to.equal(1n);
+    const metadata = JSON.parse(Buffer.from((await land.tokenURI(1)).split(",")[1], "base64").toString("utf8"));
+    expect(metadata.name).to.equal("PLOT S1 00001");
+    expect(metadata.attributes[0].value).to.equal(1);
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(prizeAmount);
     expect(await vault.prizePool(1)).to.equal(prizeAmount);
     expect(await wld.balanceOf(development.address)).to.equal(developmentAmount);
     expect(await wld.balanceOf(creator.address)).to.equal(creatorAmount);
     expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
+  });
+
+  it("buys 50 parcels in one transaction with one 70/20/10 split and indexes all 50", async function () {
+    const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
+    await sale.connect(owner).startSale();
+    const ids = Array.from({ length: 50 }, (_, i) => i + 1);
+    const total = price * 50n;
+    await wld.mint(buyer.address, total);
+    const singlePurchaseGas = await sale.connect(buyer).buyLand.estimateGas(100);
+    const batchPurchaseGas = await sale.connect(buyer).buyLands.estimateGas(ids);
+    expect(batchPurchaseGas).to.be.lt(singlePurchaseGas * 50n);
+    const prize = total * 7000n / 10000n;
+    const dev = total * 2000n / 10000n;
+    const creatorShare = total - prize - dev;
+
+    const tx = await sale.connect(buyer).buyLands(ids);
+    const receipt = await tx.wait();
+    expect(receipt.logs.length).to.be.greaterThan(50);
+    expect(await land.totalMinted()).to.equal(50n);
+    expect(await land.existingLandIdsLength()).to.equal(50n);
+    for (let i = 0; i < 50; i++) {
+      expect(await land.ownerOf(i + 1)).to.equal(buyer.address);
+      expect(await land.existingLandIdAt(i)).to.equal(BigInt(i + 1));
+    }
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize);
+    expect(await vault.prizePool(1)).to.equal(prize);
+    expect(await wld.balanceOf(development.address)).to.equal(dev);
+    expect(await wld.balanceOf(creator.address)).to.equal(creatorShare);
+    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0n);
+    expect(receipt.gasUsed).to.be.gt(0n);
+  });
+
+  it("buys the maximum 100 parcels atomically, splits funds, and delivers every seasonal NFT", async function () {
+    const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
+    await sale.connect(owner).startSale();
+    const ids = Array.from({ length: 100 }, (_, i) => i + 1);
+    const total = price * 100n;
+    const buyCalldata = sale.interface.encodeFunctionData("buyLands", [ids]);
+    const approveCalldata = wld.interface.encodeFunctionData("approve", [await sale.getAddress(), total]);
+    expect((buyCalldata.length - 2) / 2).to.equal(3268);
+    expect((approveCalldata.length - 2) / 2).to.equal(68);
+    expect((buyCalldata.length + approveCalldata.length - 4) / 2).to.equal(3336);
+    expect([...sale.interface.decodeFunctionData("buyLands", buyCalldata)[0]]).to.deep.equal(ids.map(BigInt));
+    await wld.mint(buyer.address, total);
+    const estimatedGas = await sale.connect(buyer).buyLands.estimateGas(ids);
+    expect(estimatedGas).to.be.gt(0n);
+
+    const prize = total * 7000n / 10000n;
+    const dev = total * 2000n / 10000n;
+    const creatorShare = total - prize - dev;
+    const tx = await sale.connect(buyer).buyLands(ids);
+    const receipt = await tx.wait();
+
+    expect(await land.totalMinted()).to.equal(100n);
+    expect(await land.existingLandIdsLength()).to.equal(100n);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize);
+    expect(await vault.prizePool(1)).to.equal(prize);
+    expect(await wld.balanceOf(development.address)).to.equal(dev);
+    expect(await wld.balanceOf(creator.address)).to.equal(creatorShare);
+    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0n);
+
+    for (let i = 0; i < 100; i++) {
+      const landId = BigInt(i + 1);
+      expect(await land.ownerOf(landId)).to.equal(buyer.address);
+      expect(await land.existingLandIdAt(i)).to.equal(landId);
+      expect(await land.tokenURI(landId)).to.match(/^data:application\/json;base64,/);
+    }
+    const saleEvents = receipt.logs.flatMap(log => {
+      try { const parsed = sale.interface.parseLog(log); return parsed ? [parsed] : []; }
+      catch { return []; }
+    });
+    const perLandEvents = saleEvents.filter(event => event.name === "LandPurchased");
+    const batchEvents = saleEvents.filter(event => event.name === "LandsPurchased");
+    expect(perLandEvents).to.have.length(100);
+    expect(batchEvents).to.have.length(1);
+    expect(batchEvents[0].args.buyer).to.equal(buyer.address);
+    expect(batchEvents[0].args.quantity).to.equal(100n);
+    expect(batchEvents[0].args.totalPaid).to.equal(total);
+    expect(receipt.gasUsed).to.be.gt(0n);
+    expect(receipt.gasUsed).to.be.lte(estimatedGas);
+    console.log("100-parcel local gasUsed:", receipt.gasUsed.toString(), "estimatedGas:", estimatedGas.toString());
+  });
+
+  it("benchmarks local buyLands gas and calldata for subsidy-sized batches", async function () {
+    const measurements = [];
+    for (const size of [1, 25, 26, 50, 100]) {
+      const { owner, buyer, wld, land, sale, price } = await deployFixture();
+      await sale.connect(owner).startSale();
+      const ids = Array.from({ length: size }, (_, i) => i + 1);
+      const total = price * BigInt(size);
+      await wld.mint(buyer.address, total);
+      const buyCalldata = sale.interface.encodeFunctionData("buyLands", [ids]);
+      const approveCalldata = wld.interface.encodeFunctionData("approve", [await sale.getAddress(), total]);
+      const estimatedGas = await sale.connect(buyer).buyLands.estimateGas(ids);
+      const tx = await sale.connect(buyer).buyLands(ids);
+      const receipt = await tx.wait();
+      expect(receipt.gasUsed).to.be.gt(0n);
+      expect(receipt.gasUsed).to.be.lte(estimatedGas);
+      expect(await land.totalMinted()).to.equal(BigInt(size));
+      for (let i = 0; i < size; i++) {
+        expect(await land.ownerOf(i + 1)).to.equal(buyer.address);
+      }
+      measurements.push({
+        parcels: size,
+        buyCalldataBytes: (buyCalldata.length - 2) / 2,
+        approveCalldataBytes: (approveCalldata.length - 2) / 2,
+        combinedRawCalldataBytes: (buyCalldata.length + approveCalldata.length - 4) / 2,
+        gasUsed: receipt.gasUsed.toString(),
+        estimatedGas: estimatedGas.toString()
+      });
+    }
+    console.log("Local World App batch-size comparison (contract call only; no paymaster/UserOperation):", JSON.stringify(measurements));
+  });
+
+  it("rejects duplicate IDs and invalid batch sizes without charging or minting", async function () {
+    const { owner, buyer, wld, land, sale, price } = await deployFixture();
+    await sale.connect(owner).startSale();
+    await expect(sale.connect(buyer).buyLands([]))
+      .to.be.revertedWithCustomError(sale, "InvalidBatchSize");
+    await expect(sale.connect(buyer).buyLands([1, 1]))
+      .to.be.revertedWithCustomError(sale, "ParcelAlreadySold");
+    await expect(sale.connect(buyer).buyLands(Array.from({ length: 101 }, (_, i) => i + 1)))
+      .to.be.revertedWithCustomError(sale, "InvalidBatchSize");
+    expect(await land.totalMinted()).to.equal(0n);
+    expect(await wld.balanceOf(buyer.address)).to.equal(ethers.parseUnits("100", 18));
+    expect(await sale.landPrice()).to.equal(price);
   });
 
   it("refuses purchases when there is no configured current or upcoming prize season", async function () {
@@ -89,6 +244,7 @@ describe("Seasonal land sale", function () {
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);
+    await land.configureSeasonIdentity(1);
     const Sale = await ethers.getContractFactory("SeasonalLandSale");
     const sale = await Sale.deploy(
       owner.address,
@@ -133,6 +289,17 @@ describe("Seasonal land sale", function () {
 
     await land.mintTo(buyer.address, 16500);
     expect(await land.ownerOf(16500)).to.equal(buyer.address);
+  });
+
+  it("indexes only minted parcel IDs once and keeps the visible ID local to its season", async function () {
+    const { owner, buyer, land, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+    await sale.connect(buyer).buyLand(1);
+    await sale.connect(buyer).buyLand(16500);
+    expect(await land.existingLandIdsLength()).to.equal(2n);
+    expect(await land.existingLandIdAt(0)).to.equal(1n);
+    expect(await land.existingLandIdAt(1)).to.equal(16500n);
+    expect(await land.highestMintedLandId()).to.equal(16500n);
   });
 
   it("locks the sale destination and cannot reconfigure the NFT sale", async function () {

@@ -1,6 +1,13 @@
 # Estado del proyecto — WORLD COLONIES
 
-**Actualizado: 24-12-2026.** Esta sección inicial es la referencia vigente. Las notas históricas posteriores pueden describir versiones anteriores y no prevalecen sobre estas reglas.
+**Actualizado: 27-12-2026.** Esta sección inicial es la referencia vigente. Las notas históricas posteriores pueden describir versiones anteriores y no prevalecen sobre estas reglas.
+
+## Despliegue de demostración en World Chain Sepolia — 27/12/2026
+
+- Workflow de recuperación #14: run 52033773356, resultado success. Se reutilizaron el MockWLD existente, SeasonManager y Season 1; no se desplegó ni acuñó otro token.
+- World Chain Sepolia (chain ID 4801). Los contratos de temporada y sus direcciones verificadas están registrados en el PR #17 y en el informe del workflow.
+- Las ventas de parcelas y avatares permanecen detenidas. No se utilizó WLD real, no se desplegó Mainnet y no se habilitaron ventas.
+- La configuración de producción de la Mini App permanece en chain ID 480 con direcciones Mainnet sin configurar. El cliente actual rechaza chain ID 4801 y solo conecta dentro de World App; por tanto, las direcciones Sepolia no se deben copiar a web/config.js ni presentar como una demo jugable desde el navegador. La vista Render sigue siendo una vista previa visual hasta implementar y validar un modo de demostración separado.
 
 ## Producto y reglas aprobadas
 

@@ -21,8 +21,8 @@ async function claimAllProduction(){
    if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
    const batch=ready.slice(i,i+50);
    log("Reclamando producción de "+batch.length+" parcelas…");
-   const tx=await currentProduction.claimProduction(batch);
-   const receipt=await tx.wait();
+   const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentProduction,"claimProduction",[batch],provider);
+   const receipt=result.receipt;
    if(Number(receipt.status)!==1)throw Object.assign(new Error("Reclamo de producción revertido"),{receipt});
    confirmed=true;
   }

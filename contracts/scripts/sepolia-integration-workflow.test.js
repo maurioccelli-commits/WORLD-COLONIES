@@ -21,7 +21,7 @@ test("Sepolia workflow passes every required verifier address from the deploymen
     "AVATAR_SALE_ADDRESS", "PRODUCTION_ENGINE_ADDRESS",
     "RANKING_ENGINE_ADDRESS", "COMBAT_ENGINE_ADDRESS",
     "LAND_PROGRESSION_ADDRESS", "SEASON_EVENT_ENGINE_ADDRESS",
-    "EXPECTED_ADMIN_OWNER_ADDRESS", "EXPECTED_MOCK_WLD_ADDRESS"
+    "EXPECTED_ADMIN_OWNER_ADDRESS", "EXPECTED_WLD_TOKEN_ADDRESS"
   ];
   for (const key of required) {
     if (key === "SEASON_ID") {
@@ -57,14 +57,19 @@ test("keeper refuses a mismatched production engine and requires the configured 
   assert.match(finalizer, /BigInt\(scheduleLength\) !== 30n/);
 });
 
-test("future season setup validates the controller, NFT and registry links and prevents duplicates", () => {
+test("future season setup deploys fresh per-season NFT collections, sales and controller and prevents duplicates", () => {
   assert.ok(moduleSetup.includes("PLAYER_REGISTRY_ADDRESS"));
   assert.ok(moduleSetup.includes("controllerAvatar"));
   assert.ok(moduleSetup.includes("controllerRegistry"));
   assert.ok(moduleSetup.includes("landRegistry"));
   assert.ok(moduleSetup.includes("avatarRegistry"));
   assert.ok(moduleSetup.includes("currentProduction !== ethers.ZeroAddress"));
-  assert.ok(moduleSetup.includes("existingProgression"));
+  assert.ok(moduleSetup.includes('deploy("SeasonalLandNFT"'));
+  assert.ok(moduleSetup.includes('deploy("CombatAvatarNFT"'));
+  assert.ok(moduleSetup.includes('deploy("AdminAssetController"'));
+  assert.ok(moduleSetup.includes("configureSeasonIdentity(seasonId)"));
+  assert.ok(moduleSetup.includes("registeredLandNFT !== ethers.ZeroAddress"));
+  assert.ok(moduleSetup.includes("registeredAvatarNFT !== ethers.ZeroAddress"));
   assert.ok(moduleSetup.includes("existingEventEngine"));
 });
 

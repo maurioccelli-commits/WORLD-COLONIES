@@ -36,9 +36,10 @@ async function refreshAvatarSale(signal){
   setText("avatarTotalMinted",totalMinted.toString());
   setText("avatarPurchaseTotal",quantity>0n?fmt(total,18)+" WLD":"Cantidad inválida");
   const available=!!started&&!isPaused;
-  setDisabled("buyAvatarsBtn",!available||quantity===0n||avatarPurchaseInFlight);
+  setDisabled("buyAvatarsBtn",!available||quantity===0n||avatarPurchaseInFlight||window.WC_WORLD_APP_BATCH_READY!==true);
   if(!started)notice("avatarSaleNotice","La venta de avatares todavía no fue activada.");
   else if(isPaused)notice("avatarSaleNotice","La venta de avatares está pausada temporalmente.");
+  else if(window.WC_WORLD_APP_BATCH_READY!==true)notice("avatarSaleNotice","La venta está activa en el contrato, pero la compra está deshabilitada hasta validar el lote atómico de World App.");
   else notice("avatarSaleNotice","Venta activa: "+fmt(price,18)+" WLD por avatar. No hay límite de avatares por billetera.","good");
   await refreshAvatarApproval(signal);
  }catch(e){
@@ -62,11 +63,10 @@ async function revokeAvatarApproval(){
  const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  avatarPurchaseInFlight=true;setDisabled("revokeAvatarApprovalBtn",true);setDisabled("buyAvatarsBtn",true);
  try{
-  const tx=await currentWld.approve(addr("combatAvatarSale"),0n);
-  log("Revocación de autorización de avatares enviada · "+tx.hash);
-  const receipt=await tx.wait();
-  if(Number(receipt.status)!==1)throw Object.assign(new Error("Revocación revertida"),{receipt});
-  if(isCurrent())log("Autorización de compra de avatares revocada.");
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentWld,"approve",[addr("combatAvatarSale"),0n],provider);
+  const remaining=await currentWld.allowance(requestedWallet,addr("combatAvatarSale"));
+  if(remaining!==0n)throw Object.assign(new Error("La transacción se confirmó, pero el allowance de avatares no quedó en cero."),{code:"ALLOWANCE_STATE_MISMATCH",transactionHash:result.transactionHash});
+  if(isCurrent())log("Autorización de compra de avatares revocada y verificada · "+result.transactionHash);
  }catch(e){if(isCurrent())log(txErrorMessage(e,"Revocación de avatares"));}
  finally{
   avatarPurchaseInFlight=false;
@@ -79,6 +79,7 @@ async function revokeAvatarApproval(){
 async function buyAvatars(){
  if(refreshAllInFlight)refreshAllPending=true;
  if(avatarPurchaseInFlight){log("Ya hay una compra de avatares en curso; esperá su confirmación.");return}
+ if(window.WC_WORLD_APP_BATCH_READY!==true){const message="Compra de avatares temporalmente deshabilitada: falta validar la aprobación y compra atómicas de World App. No se envió ninguna transacción.";notice("avatarSaleNotice",message);log(message);return}
  if(!avatarSale||!avatarNFT||!wld||!wallet){const message="Conectá tu billetera y verificá los contratos de avatares.";notice("avatarSaleNotice",message);log(message);return}
  const quantity=readAvatarQuantity();
  if(quantity===0n){notice("avatarSaleNotice","Ingresá una cantidad entera mayor que cero.");return}
@@ -93,31 +94,21 @@ async function buyAvatars(){
   if(isPaused)throw Error("La venta de avatares está pausada.");
   if(price===0n||quantity>ethers.MaxUint256/price)throw Error("La cantidad supera el máximo técnico de esta transacción.");
   const total=price*quantity;
-  const allowance=await currentWld.allowance(requestedWallet,addr("combatAvatarSale"));
-  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-  if(allowance<total){
-   action="Aprobación de avatares";
-   log("Autorizando exactamente "+fmt(total,18)+" WLD para la compra de "+quantity.toString()+" avatar(es)…");
-   const approvalTx=await currentWld.approve(addr("combatAvatarSale"),total);
-   log("Aprobación de avatares enviada · "+approvalTx.hash);
-   const approvalReceipt=await approvalTx.wait();
-   if(Number(approvalReceipt.status)!==1)throw Object.assign(new Error("Aprobación de avatares revertida"),{receipt:approvalReceipt});
-   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-   log("Aprobación confirmada. Se enviará la compra en una transacción separada.");
-  }
-  action="Compra de avatares";
-  const tx=await currentSale.buyAvatars(quantity);
-  log("Compra de avatares enviada · "+tx.hash);
-  const receipt=await tx.wait();
-  if(Number(receipt.status)!==1)throw Object.assign(new Error("Compra de avatares revertida"),{receipt});
-  confirmed=true;
-  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
+  action="Compra atómica de avatares";
+  log("Enviando aprobación exacta + buyAvatars("+quantity.toString()+") en una única UserOperation atómica de World App…");
+  const batch=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([
+   {to:currentWld.target,data:currentWld.interface.encodeFunctionData("approve",[addr("combatAvatarSale"),total])},
+   {to:currentSale.target,data:currentSale.interface.encodeFunctionData("buyAvatars",[quantity])}
+  ],{provider});
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió después de la confirmación."),{code:"STALE_SESSION"});
+  const receipt=batch.receipt;
   let purchased=null;
   for(const entry of receipt.logs||[]){
-   try{const parsed=currentSale.interface.parseLog(entry);if(parsed&&parsed.name==="AvatarsPurchased"){purchased=parsed.args;break}}catch{}
+   try{const parsed=currentSale.interface.parseLog(entry);if(entry.address.toLowerCase()===currentSale.target.toLowerCase()&&parsed&&parsed.name==="AvatarsPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase()&&BigInt(parsed.args.quantity)===quantity){purchased=parsed.args;break}}catch{}
   }
-  if(!purchased)throw Error("La compra se confirmó, pero no se encontró el evento AvatarsPurchased.");
-  log("Compra confirmada: "+purchased.quantity.toString()+" avatar(es), IDs "+purchased.firstTokenId.toString()+"–"+(BigInt(purchased.firstTokenId)+BigInt(purchased.quantity)-1n).toString()+". · "+tx.hash);
+  if(!purchased)throw Object.assign(new Error("La transacción se confirmó, pero no se encontró el evento AvatarsPurchased esperado. Se requiere reconciliación on-chain."),{code:"PURCHASE_EVENT_MISSING",transactionHash:batch.transactionHash});
+  confirmed=true;
+  log("Compra atómica confirmada: "+purchased.quantity.toString()+" avatar(es), IDs "+purchased.firstTokenId.toString()+"–"+(BigInt(purchased.firstTokenId)+BigInt(purchased.quantity)-1n).toString()+". · "+batch.transactionHash);
   notice("avatarSaleNotice","Compra confirmada: "+purchased.quantity.toString()+" avatar(es) vinculados permanentemente a tu billetera.","good");
  }catch(e){
   if(isCurrent()){
