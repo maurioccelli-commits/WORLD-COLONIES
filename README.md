@@ -32,7 +32,7 @@ El feed del mundo publica únicamente eventos de combate confirmados. Identifica
 
 ## Estado y seguridad
 
-El núcleo contractual está desplegado en World Chain Sepolia (chain ID 4801) y la demo web consulta los contratos de la temporada 1. El workflow de despliegue y las suites CI finalizaron correctamente. Las ventas siguen detenidas; el token de pago es MockWLD de testnet y no se ha utilizado WLD real. Mainnet no está desplegada y permanece bloqueada por las revisiones pendientes.
+El núcleo contractual está desplegado en World Chain Sepolia (chain ID 4801). La configuración de la demo para la temporada 1 está preparada en la rama de recuperación, pero todavía no está publicada: Render sigue desplegando desde main, que aún no contiene el código fuente completo de ese despliegue. Las ventas siguen detenidas; el token de pago es MockWLD de testnet y no se ha utilizado WLD real. Mainnet no está desplegada y permanece bloqueada por las revisiones pendientes.
 
 **Pendiente antes de producción:** validar gas de la finalización/reparto paginados en World Chain, ampliar pruebas de seguridad/fuzzing, integración real en Sepolia, revisión independiente/auditoría y cerrar los parámetros económicos pendientes (incluida liquidez y financiación de temporadas posteriores al agotamiento del inventario). La finalización paginada está implementada y probada con un empate de 105 wallets sin límite artificial de participantes. No se debe considerar auditado ni habilitar Mainnet hasta cerrar los puntos pendientes.
 
