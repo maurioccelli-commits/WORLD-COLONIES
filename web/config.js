@@ -8,6 +8,7 @@ window.WORLD_COLONIES_CONFIG = {
   deploymentBlock: 0,
   combatDeploymentBlock: 0, // Optional: first block of the season CombatEngine deployment for attack feed indexing.
   seasonTokenPoolUrl: "",
+  rankingApiUrl: "", // Public read-only ranking indexer base URL; set when the indexer service is deployed.
   seasonTokenPoolUrls: {},
   contracts: {
     seasonManager: "0x0000000000000000000000000000000000000000",
