@@ -267,13 +267,15 @@ async function buySelectedLand(){
 }
 
 function updateLandBatchControls(){
+  let pending=false;
+  try{pending=!!wallet&&!!window.WC_LAND_PURCHASE_JOURNAL?.unresolved(wallet,seasonId).length}catch{pending=true}
   const reconcile=$("reconcileLandBatchBtn");
   if(reconcile){
-    let pending=false;
-    try{pending=!!wallet&&!!window.WC_LAND_PURCHASE_JOURNAL?.unresolved(wallet,seasonId).length}catch{pending=true}
     reconcile.style.display=pending?"":"none";
     reconcile.disabled=!wallet||!provider||!sale||landPurchaseInFlight;
   }
+  const buy=$("buyParcelBatchBtn");
+  if(buy)buy.disabled=!wallet||!sale||!saleAvailable||window.WC_WORLD_APP_BATCH_READY!==true||landPurchaseInFlight||pending;
 }
 async function reconcilePendingLandPurchasesFromButton(){
  const button=$("reconcileLandBatchBtn"),journal=window.WC_LAND_PURCHASE_JOURNAL;
