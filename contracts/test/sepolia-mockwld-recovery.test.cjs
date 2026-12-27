@@ -19,6 +19,8 @@ const originalSeasonStart = '  const seasonStart = BigInt(latest.timestamp) + se
 const originalManagerBlock = `  const manager = await deployContract("SeasonManager", [deployer.address]);
   const seasonTx = await manager.createSeason("WORLD COLONIES Season 1", "WC-S1", seasonStart);
   await seasonTx.wait();
+  // createSeason deploys the season-specific ERC-20 internally; keep its cost separate
+  // from the reusable game contracts and their configuration transactions.
   const seasonId = await manager.seasonCount();`;
 
 const original = `  if (wldAddress) {
