@@ -84,8 +84,11 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
     assert.match(updated, /fromBlock <= scanToBlock/);
     assert.match(updated, /MOCKWLD_SCAN_TO_BLOCK/);
     assert.match(updated, /String\(latestBlock\)/);
-    assert.match(updated, /full configured history range through the latest block/);
-    assert.match(updated, /mintEventCount !== 1/);
+    assert.match(updated, /verifiedHistoryThroughBlock = 38889652/);
+    assert.match(updated, /scanFromBlock !== verifiedHistoryThroughBlock \+ 1/);
+    assert.match(updated, /incremental MockWLD mint-history scan range/);
+    assert.match(updated, /Unexpected MockWLD mint event found after the previously verified history checkpoint/);
+    assert.match(updated, /mintEventCount !== 0/);
     assert.doesNotMatch(updated, /existingMock\.queryFilter/);
     assert.match(updated, /existingMock\.totalSupply\(\)/);
     assert.match(updated, /existingMock\.balanceOf\(deployer\.address\)/);
