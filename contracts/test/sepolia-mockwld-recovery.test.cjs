@@ -85,6 +85,8 @@ test("applies the reuse guard to the exact pinned deployment block", () => {
     assert.match(updated, /MOCKWLD_SCAN_TO_BLOCK/);
     assert.match(updated, /String\(latestBlock\)/);
     assert.match(updated, /verifiedHistoryThroughBlock = 38889652/);
+    assert.match(updated, /MOCKWLD_SCAN_FROM_BLOCK \|\| String\(verifiedHistoryThroughBlock \+ 1\)/);
+    assert.doesNotMatch(updated, /38881000/);
     assert.match(updated, /scanFromBlock !== verifiedHistoryThroughBlock \+ 1/);
     assert.match(updated, /incremental MockWLD mint-history scan range/);
     assert.match(updated, /Unexpected MockWLD mint event found after the previously verified history checkpoint/);
