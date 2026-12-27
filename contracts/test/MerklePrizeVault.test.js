@@ -53,7 +53,7 @@ describe("MerklePrizeVault", function () {
   }
 
   it("publishes a reviewed root, blocks transfers until finality, pays once and preserves accounting", async function () {
-    const { player, wld, manager, token, production, vault, start, season } = await fixture();
+    const { player, outsider, wld, manager, token, production, vault, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address);
     await moveTo(Number(season.endTime));
@@ -61,8 +61,8 @@ describe("MerklePrizeVault", function () {
     const snapshotBlock = await ethers.provider.getBlockNumber();
     const amount = 1000n;
     const leaf = ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(
-      ["uint256","address","uint256","uint256","uint256"],
-      [1,player.address,100,1,amount]
+      ["uint256","uint256","address","uint256","uint256","uint256"],
+      [1,snapshotBlock,player.address,100,1,amount]
     ));
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, amount);
     expect(await vault.rootPublished(1)).to.equal(true);
@@ -74,6 +74,7 @@ describe("MerklePrizeVault", function () {
     await vault.finalizeSeason(1);
     expect(await vault.seasonFinalized(1)).to.equal(true);
 
+    await token.connect(player).transfer(outsider.address, 1); // Later transfers must not invalidate the frozen snapshot proof.
     await expect(vault.connect(player).claimPrize(1, 100, 1, amount, []))
       .to.emit(vault, "PrizeClaimed")
       .withArgs(1, player.address, amount, 1);
@@ -84,21 +85,21 @@ describe("MerklePrizeVault", function () {
   });
 
   it("rejects a claim whose score or Merkle proof does not match the on-chain eligible balance", async function () {
-    const { player, manager, token, production, vault, start, season } = await fixture();
+    const { player, outsider, manager, token, production, vault, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address);
     await moveTo(Number(season.endTime));
     const snapshotBlock = await ethers.provider.getBlockNumber();
     const leaf = ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(
-      ["uint256","address","uint256","uint256","uint256"],
-      [1,player.address,100,1,1000]
+      ["uint256","uint256","address","uint256","uint256","uint256"],
+      [1,snapshotBlock,player.address,100,1,1000]
     ));
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
     await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
     await vault.finalizeSeason(1);
-    await expect(vault.connect(player).claimPrize(1, 99, 1, 1000, []))
+    await expect(vault.connect(outsider).claimPrize(1, 100, 1, 1000, []))
       .to.be.revertedWithCustomError(vault, "EligibilityMismatch");
-    await expect(vault.connect(player).claimPrize(1, 100, 1, 999, []))
+    await expect(vault.connect(player).claimPrize(1, 99, 1, 1000, []))
       .to.be.revertedWithCustomError(vault, "InvalidProof");
   });
 
