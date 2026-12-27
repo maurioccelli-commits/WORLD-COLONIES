@@ -20,7 +20,8 @@
     "simulate:ethereum-sepolia-fork": "hardhat run scripts/deploy.js --network hardhat",
     "simulate:worldchain-mainnet-fork": "hardhat run scripts/deploy.js --network hardhat",
     "simulate:worldchain-sepolia-fork": "hardhat run scripts/deploy.js --network hardhat",
-    "test:recovery-guard": "node --test test/sepolia-mockwld-recovery.test.cjs"
+    "test:recovery-guard": "node --test test/sepolia-mockwld-recovery.test.cjs",
+    "test:indexer": "node --test scripts/ranking-indexer.test.cjs"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
