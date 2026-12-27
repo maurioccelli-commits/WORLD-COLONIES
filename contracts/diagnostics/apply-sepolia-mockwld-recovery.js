@@ -282,9 +282,11 @@ const originalManagerBlock = `  const manager = await deployContract("SeasonMana
   await seasonTx.wait();
   // createSeason deploys the season-specific ERC-20 internally; keep its cost separate
   // from the reusable game contracts and their configuration transactions.
+  const seasonTokenCreationTxHash = seasonTx.hash.toLowerCase();
   const seasonId = await manager.seasonCount();`;
 const recoveredManagerBlock = `  let manager;
   let seasonId;
+  let seasonTokenCreationTxHash;
   if (process.env.REUSE_EXISTING_SEASON_MANAGER === "true") {
     const expectedManager = process.env.EXPECTED_EXISTING_SEASON_MANAGER_ADDRESS;
     const expectedToken = process.env.EXPECTED_EXISTING_SEASON_TOKEN_ADDRESS;
@@ -322,6 +324,7 @@ const recoveredManagerBlock = `  let manager;
     }
     seasonId = expectedSeasonId;
     seasonStart = expectedStart;
+    seasonTokenCreationTxHash = "0x79b1b8a3ffec010f592d397c7f726ca2c00a6d307186e9fbd4221b503b87c314";
     console.log("[RECOVERY_REUSED_SEASON_MANAGER] " + JSON.stringify({
       manager: expectedManager, seasonId: seasonId.toString(), token: expectedToken,
       startTime: expectedStart.toString(), endTime: expectedEnd.toString()
@@ -330,6 +333,7 @@ const recoveredManagerBlock = `  let manager;
     manager = await deployContract("SeasonManager", [deployer.address]);
     const seasonTx = await manager.createSeason("WORLD COLONIES Season 1", "WC-S1", seasonStart);
     await seasonTx.wait();
+    seasonTokenCreationTxHash = seasonTx.hash.toLowerCase();
     seasonId = await manager.seasonCount();
   }`;
 const seasonStartOccurrences = source.split(originalSeasonStart).length - 1;
