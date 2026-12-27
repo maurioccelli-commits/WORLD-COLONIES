@@ -11,7 +11,7 @@
 - El reporte registra 175 transacciones de despliegue/configuración en Sepolia, 26.580.333 unidades de gas y estimación total de 0,0000229719949 ETH. La estimación corresponde a la simulación de fork y no es una auditoría de costos futuros.
 - Admin y ambas tesorerías de prueba usan la wallet aprobada `0xB893c1812872C9fAae545c58212b26b5929B96f8` (modo single-owner de testnet).
 - Las ventas de parcelas y avatares siguen sin iniciar. No se usó WLD real. Mainnet sigue bloqueada.
-- La web de demostración se conecta a estos contratos de Sepolia para lecturas públicas. Las compras siguen deshabilitadas mientras las ventas permanezcan detenidas.
+- La configuración de la demo para estos contratos está preparada en la rama de recuperación. Todavía no está publicada: Render despliega desde `main`, que debe incorporar primero el código fuente completo del stack. Las compras seguirán deshabilitadas mientras las ventas permanezcan detenidas.
 
 ## Producto y reglas aprobadas
 
