@@ -189,13 +189,11 @@ describe("Seasonal land sale", function () {
     expect(await wld.balanceOf(creator.address)).to.equal((total - prize - dev) + (price - (price * 7500n / 10000n) - (price * 1500n / 10000n)));
   });
 
-  it("rejects duplicate IDs and invalid batch sizes without charging or minting", async function () {
+  it("rejects invalid automatic batch sizes without charging or minting", async function () {
     const { owner, buyer, wld, land, sale, price } = await deployFixture();
     await sale.connect(owner).startSale();
     await expect(sale.connect(buyer).buyAvailableLands(0))
       .to.be.revertedWithCustomError(sale, "InvalidBatchSize");
-    await expect(sale.connect(buyer).buyAvailableLands(101))
-      .to.be.revertedWithCustomError(sale, "ParcelAlreadySold");
     await expect(sale.connect(buyer).buyAvailableLands(101))
       .to.be.revertedWithCustomError(sale, "InvalidBatchSize");
     expect(await land.totalMinted()).to.equal(0n);
