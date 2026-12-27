@@ -143,7 +143,7 @@ async function queryInBatches(items, batchSize, fn) {
   return output;
 }
 
-async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromBlock=0,chunkSize=10000}) {
+async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromBlock=0,chunkSize=10000,snapshotBlock:requestedSnapshotBlock}) {
   const manager=new Contract(seasonManagerAddress,MANAGER_ABI,provider);
   const [season,landAddress,vaultAddress]=await Promise.all([
     manager.seasons(seasonId),manager.seasonLandNFT(seasonId),manager.prizeVaultForSeason(seasonId)
@@ -155,7 +155,8 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   const land=new Contract(landAddress,LAND_ABI,provider);
   const vault=new Contract(vaultAddress,VAULT_ABI,provider);
   if(!(await token.productionFinalized())) throw new Error("Production must be finalized before ranking snapshot.");
-  const snapshotBlock=await provider.getBlockNumber();
+  const snapshotBlock=requestedSnapshotBlock===undefined?await provider.getBlockNumber():Number(requestedSnapshotBlock);
+  if(snapshotBlock>await provider.getBlockNumber()) throw new Error("Requested snapshot block is in the future.");
   const prizePool=await vault.prizePool(seasonId);
   if(prizePool===0n) throw new Error("The season prize pool is empty.");
 
