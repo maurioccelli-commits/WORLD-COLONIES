@@ -21,7 +21,7 @@ interface IMerkleSeasonToken {
 }
 
 interface IMerkleSeasonLandNFT {
-    function landCountOf(address account) external view returns (uint256);
+    function purchasedLandCountOf(address account) external view returns (uint256);
 }
 
 /// @notice Holds season prize pools and verifies individually claimed off-chain ranking allocations.
@@ -211,7 +211,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         address landAddress = seasonManager.seasonLandNFT(seasonId);
         if (
             tokenAddress == address(0) || landAddress == address(0) ||
-            IMerkleSeasonLandNFT(landAddress).landCountOf(msg.sender) == 0
+            IMerkleSeasonLandNFT(landAddress).purchasedLandCountOf(msg.sender) == 0
         ) revert WinnerMustOwnParcel();
 
         // Score is earned through effective production claims and valid thefts. The
