@@ -199,10 +199,10 @@ async function runMerkleHealthProbe(key,timeout){
   ]));
   if(BigInt(id)!==BigInt(seasonId)||landAddress.toLowerCase()!==addr("landNFT").toLowerCase())throw Error("CombatConsumables apunta a otra temporada o colección de parcelas.");
   if(engine.toLowerCase()!==(await combat.getAddress()).toLowerCase()||combatLink.toLowerCase()!==(await combatConsumables.getAddress()).toLowerCase())throw Error("CombatEngine y CombatConsumables no están vinculados entre sí.");
-  if(BigInt(shieldPrice)!==ethers.parseEther("0.05")||BigInt(boostPrice)!==ethers.parseEther("0.05")||BigInt(duration)!==10800n||BigInt(dailyLimit)!==2n)throw Error("Los precios o límites de escudos/potenciadores no coinciden con las reglas aprobadas.");
+  if(BigInt(shieldPrice)!==ethers.parseEther("0.05")||BigInt(boostPrice)!==ethers.parseEther("0.15")||BigInt(duration)!==10800n||BigInt(dailyLimit)!==2n)throw Error("Los precios o límites de escudos/potenciadores no coinciden con las reglas aprobadas.");
   if(wldAddress.toLowerCase()!==saleWld.toLowerCase()||!authorized)throw Error("Los consumibles no usan el WLD de la venta de parcelas o no están autorizados en MerklePrizeVault.");
   const paused=emergencyPaused||!operational||Number(state)!==0;
-  return {ok:true,degraded:paused,detail:"Escudos y potenciadores verificados. Precio: 0,05 WLD cada uno; escudo 3 h y 2 usos diarios por parcela; potenciador +25 puntos por ataque; reparto 72,5/12,5/10/5. Módulo "+(["ACTIVE","PAUSED","DISABLED","COMPLETED"][Number(state)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
+  return {ok:true,degraded:paused,detail:"Escudos y potenciadores verificados. Escudo: 0,05 WLD; potenciador: 0,15 WLD (precio provisional); escudo 3 h y 2 usos diarios por parcela; potenciador +25 puntos por ataque; reparto 72,5/12,5/10/5. Módulo "+(["ACTIVE","PAUSED","DISABLED","COMPLETED"][Number(state)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
  }
  if(key==="ranking"){
   const snapshot=await timeout(fetchExternalRanking(seasonId));
