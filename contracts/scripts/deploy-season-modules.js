@@ -195,7 +195,7 @@ async function main() {
   await (await land.setSale(await landSale.getAddress())).wait();
   const avatarSale = await deploy("CombatAvatarSale", [
     adminOwnerAddress, wldAddress, await avatarNFT.getAddress(), managerAddress, vaultAddress,
-    developmentTreasury, creatorTreasury
+    developmentTreasury, creatorTreasury, ethers.parseEther(avatarPriceWld)
   ]);
   await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
 
