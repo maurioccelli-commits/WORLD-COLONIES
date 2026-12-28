@@ -29,7 +29,7 @@ Cuando varios participantes tienen la misma puntuación principal a seis decimal
 A. Mayor puntuación por producción efectivamente cobrada.
 B. Mayor puntuación obtenida por robos válidos.
 C. Mayor cantidad de robos válidos no nulos.
-D. Menor timestamp: quién alcanzó primero la puntuación total con la que terminó la temporada.
+D. Menor timestamp: quién alcanzó primero la puntuación total con la que terminó la temporada. Las liquidaciones automáticas de producción pendientes se fechan al endTime de la temporada, no al bloque posterior en que el finalizador procesa el lote.
 
 Cada variable otorga un punto a quien obtiene el mejor resultado. Si varios participantes comparten el mejor valor de una variable, todos reciben ese punto. Se ordena por puntos de desempate descendentes. Si persiste igualdad de puntos, se comparan los valores A, B, C y D en ese orden. La dirección de wallet es únicamente el último recurso técnico si los cuatro valores coinciden exactamente.
 
