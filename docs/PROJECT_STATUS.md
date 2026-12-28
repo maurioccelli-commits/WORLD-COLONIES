@@ -52,8 +52,8 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 
 - El reparto de parcelas, avatares y consumibles es 72,5/12,5/10/5. CombatConsumables recibe cuatro BPS inmutables y exige que sumen 10.000.
 - El 5% de WLD puede acumularse en los contratos o enviarse a una tesorería configurada.
-- No existe todavía un gestor que cree el pool Uniswap y aporte automáticamente la contraparte CLY. Falta definir fee tier, rango, capital y fuente de CLY.
-- Precio predeterminado de parcela en scripts: 10 WLD, provisional y no aprobado para Mainnet.
+- No existe todavía un gestor que cree el pool Uniswap y aporte automáticamente la contraparte CLY. La fuente CLY está definida: tesorería del proyecto. Siguen pendientes fee tier, rango, capital y política de gestión.
+- Precio de parcela confirmado: 1 WLD; los scripts usan 1 WLD por defecto en testnet y exigen valor explícito en Mainnet.
 - Precio de avatar predeterminado: 2,50 WLD.
 - Precio de escudo: 0,05 WLD.
 - Precio de potenciador: 0,05 WLD.
@@ -72,9 +72,8 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 - CI completada correctamente en los tres workflows para el commit f24c511aed64bc759edb6d5015b60cba754a6ddc: compilación y pruebas de contratos, Devnet, Contracts CI, ranking-stress y verificación Sepolia de solo lectura. Los tres commits posteriores solo modificaron documentación.
 - Falta prueba end-to-end real de World App/MiniKit.
 - Falta alojar el indexador y automatizar el cierre Merkle con una clave operativa limitada.
-- Falta implementar el gestor de liquidez y definir la contraparte CLY.
-- Falta confirmar precio de parcela para Mainnet.
-- Falta auditoría externa y validación de gas en World Chain Mainnet.
+- Falta implementar el gestor de liquidez AMM; la contraparte CLY saldrá de la tesorería del proyecto.
+- Falta completar validación de gas en World Chain Mainnet y revisión interna final; no se contratará auditoría externa paga.
 - No crear infraestructura paga ni desplegar Mainnet sin autorización expresa.
 
 ## 8. Seguridad
