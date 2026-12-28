@@ -3,7 +3,7 @@
   const KEY = 'world-colonies-open-demo-v1';
   const fmt = n => Number(n).toLocaleString('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2});
   const initial = () => ({
-    wld: 25, cly: 0, score: 0, avatars: 1, selected: null, lastClaim: Date.now(),
+    wld: 250, cly: 0, score: 0, avatars: 1, selected: null, lastClaim: Date.now(),
     lands: [], attacks: {}, rivalPending: { "Colonia Norte": 74, "Los Guardianes": 110, "Imperio Verde": 48 }
   });
   let state;
