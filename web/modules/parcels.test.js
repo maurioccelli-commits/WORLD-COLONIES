@@ -5,28 +5,28 @@ const fs=require("node:fs");
 const vm=require("node:vm");
 const source=fs.readFileSync(require.resolve("./parcels.js"),"utf8");
 const context={};
-vm.runInNewContext(source+"\nthis.parcelDefensePercent=parcelDefensePercent; this.splitLandBatch=splitLandBatch;",context);
-const calculate=context.parcelDefensePercent;
+vm.runInNewContext(source+"\nthis.splitLandBatch=splitLandBatch;",context);
 const splitBatch=context.splitLandBatch;
-const token=10n**18n;
-test("parcel defense is based on the assigned reserve divided across all owned parcels",()=>{
- assert.equal(calculate(700n*token,7,100n*token,100n*token),100n*token);
- assert.equal(calculate(700n*token,7,200n*token,100n*token),50n*token);
+
+test("parcel cards show defense from each parcel's actual progression state",()=>{
+ assert.match(source,/currentProgression\?currentProgression\.defensePercentageOf\(id\):null/);
+ assert.match(source,/Defensa automática/);
+ assert.doesNotMatch(source,/combatReservesOf|attackReserve|defenseReserve|defenseTokensForFullProtectionOf/);
 });
-test("defense is capped by each parcel specialization",()=>{
- assert.equal(calculate(1540n*token,7,200n*token,110n*token),110n*token);
- assert.equal(calculate(1540n*token,7,200n*token,100n*token),100n*token);
+
+test("parcel cards display only the unclaimed production and claimable complete hours",()=>{
+ assert.match(source,/currentProduction\.pendingProduction\(id\)/);
+ assert.match(source,/Producción sin reclamar/);
+ assert.match(source,/horas completas para reclamar/);
+ assert.match(source,/refreshProductionClaimButton/);
 });
-test("missing reserve or missing progression data does not fabricate defense",()=>{
- assert.equal(calculate(0n,3,100n*token,100n*token),0n);
- assert.equal(calculate(100n*token,0,100n*token,100n*token),null);
- assert.equal(calculate(100n*token,1,0n,100n*token),null);
-});
-test("parcel UI no longer uses the wallet's total token balance as defense",()=>{
- assert.doesNotMatch(source,/ownerBalance/);
- assert.match(source,/combatReservesOf\(requestedWallet\)/);
- assert.match(source,/defenseTokensForFullProtectionOf\(id\)/);
- assert.match(source,/defenseCapOf\(id\)/);
+
+test("automatic parcel batch chunks stay within the 25-parcel MiniKit operation limit",()=>{
+ const ids=Array.from({length:60},(_,i)=>i+1);
+ const chunks=splitBatch(ids,25);
+ assert.equal(chunks.length,3);
+ assert.deepEqual(chunks.map(chunk=>chunk.length),[25,25,10]);
+ assert.deepEqual(chunks.flat(),ids);
 });
 
 test("automatic quantity purchases use contract-assigned IDs and bounded 25-parcel operations",()=>{
