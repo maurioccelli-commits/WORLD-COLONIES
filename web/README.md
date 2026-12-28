@@ -20,7 +20,7 @@ Fuera de World App, el cliente principal muestra el aviso de disponibilidad excl
 - Ranking.
 - Reglas.
 
-El panel de actividad on-chain está en administración, no en la pantalla principal del jugador. No hay pestaña principal separada de mapa de combate ni de ataque/defensa; las acciones de combate aparecen desde el globo y las parcelas.
+El panel de actividad on-chain está en administración, no en la pantalla principal del jugador. No hay pestaña principal separada de mapa de combate ni de ataque/defensa. El mapa global se abre como vista interna desde el botón de elegir parcela en Mis parcelas; los recursos y consumibles de combate están dentro de Mis parcelas.
 
 ## Funciones actuales de la interfaz
 
