@@ -18,7 +18,7 @@ Cuando se ejecuta una transacción de ataque, el contrato acumula la producción
 5. Aplica la fórmula de robo aprobada únicamente a ese saldo.
 
 ## Carrera entre cobro y ataque
-Si el defensor cobra la producción antes de que se ejecute el ataque, ese importe deja de estar pendiente y no puede robarse. El ataque posterior recalcula el estado y puede producir botín cero.
+Si el defensor cobra la producción antes de que se ejecute el ataque, ese importe deja de estar pendiente y no puede robarse. Como la producción sigue en marcha, puede acumularse una cantidad nueva entre el cobro y el ataque: el atacante solo puede robar esa nueva producción. Si ambos movimientos se ejecutan con el mismo timestamp y no hay producción posterior, el botín es cero.
 
 El orden inverso también queda determinado por la blockchain: si el ataque se ejecuta primero, calcula el saldo de ese instante; un cobro posterior solo puede retirar lo que quede.
 
