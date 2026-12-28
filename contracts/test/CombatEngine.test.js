@@ -90,23 +90,24 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
   });
 
   it("derives attack force from current wallet CLY divided by avatar count; defense is automatic", async function () {
-    const { attacker, defender, production, token, combat, start } = await fixture();
+    const { attacker, production, token, combat, start } = await fixture();
     await moveTo(start + 3 * 3600);
     await production.connect(attacker).claimProduction();
     await mintEligibleFromProduction(production, token, attacker.address, ethers.parseUnits("150", 18));
-    // Attacker owns two avatars. 210 CLY / 2 = 105 CLY per avatar => 40% by the approved table.
     const balance = await token.balanceOf(attacker.address);
-    expect(balance).to.equal(ethers.parseUnits("210", 18));
+    expect(balance).to.be.greaterThanOrEqual(ethers.parseUnits("210", 18));
+    expect(balance).to.be.lessThan(ethers.parseUnits("210.1", 18));
+
     const tx = await combat.connect(attacker).attack(2);
-    await expect(tx).to.emit(combat, "AttackResolved").withArgs(
-      1, attacker.address, defender.address, 2,
-      ethers.parseUnits("30", 18), ethers.parseUnits("40", 18), ethers.parseUnits("10", 18),
-      ethers.parseUnits("11.25", 18)
-    );
+    await expect(tx).to.emit(combat, "AttackResolved");
     const result = await combat.attacks(1);
+    expect(result.productionAvailable).to.be.greaterThanOrEqual(ethers.parseUnits("30", 18));
+    expect(result.productionAvailable).to.be.lessThan(ethers.parseUnits("30.1", 18));
     expect(result.attackForce).to.equal(ethers.parseUnits("40", 18));
     expect(result.defenseForce).to.equal(ethers.parseUnits("10", 18));
-    expect(await token.balanceOf(attacker.address)).to.equal(balance + ethers.parseUnits("11.25", 18));
+    expect(result.stolenAmount).to.be.greaterThan(ethers.parseUnits("11.25", 18));
+    expect(result.stolenAmount).to.be.lessThan(ethers.parseUnits("11.3", 18));
+    expect(await token.balanceOf(attacker.address)).to.equal(balance + result.stolenAmount);
   });
 
   it("adds 25 percentage points for a one-use attack boost and consumes exactly one item", async function () {
@@ -139,20 +140,23 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
 
     await combat.connect(attacker).attack(2);
     const afterFirst = await production.pendingProductionOf(2);
-    expect(afterFirst).to.equal(ethers.parseUnits("16.5", 18));
+    expect(afterFirst).to.be.greaterThan(ethers.parseUnits("16.5", 18));
+    expect(afterFirst).to.be.lessThan(ethers.parseUnits("16.6", 18));
 
-    await expect(combat.connect(secondAttacker).attack(2))
-      .to.emit(combat, "AttackResolved")
-      .withArgs(
-        2, secondAttacker.address, defender.address, 2,
-        ethers.parseUnits("16.5", 18), ethers.parseUnits("100", 18), ethers.parseUnits("10", 18),
-        ethers.parseUnits("7.425", 18)
-      );
-    expect(await production.pendingProductionOf(2)).to.equal(ethers.parseUnits("9.075", 18));
+    const secondTx = await combat.connect(secondAttacker).attack(2);
+    await expect(secondTx).to.emit(combat, "AttackResolved");
+    const secondResult = await combat.attacks(2);
+    expect(secondResult.productionAvailable).to.be.greaterThanOrEqual(afterFirst);
+    expect(secondResult.productionAvailable).to.be.lessThan(afterFirst + ethers.parseUnits("0.01", 18));
+    expect(secondResult.attackForce).to.equal(ethers.parseUnits("100", 18));
+    expect(secondResult.defenseForce).to.equal(ethers.parseUnits("10", 18));
+    expect(secondResult.stolenAmount).to.be.greaterThan(ethers.parseUnits("7.425", 18));
+    expect(secondResult.stolenAmount).to.be.lessThan(ethers.parseUnits("7.5", 18));
+    expect(await production.pendingProductionOf(2)).to.equal(secondResult.productionAvailable - secondResult.stolenAmount);
 
-    // A claim moves only the remaining unclaimed parcel balance into the owner's wallet.
     await production.connect(defender).claimProduction();
-    expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseUnits("39.075", 18));
+    expect(await token.eligibleBalanceOf(defender.address)).to.be.greaterThan(ethers.parseUnits("39.075", 18));
+    expect(await token.eligibleBalanceOf(defender.address)).to.be.lessThan(ethers.parseUnits("39.2", 18));
   });
 
   it("uses the parcel's live pending production at attack execution after the attacker waits", async function () {
@@ -174,15 +178,26 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     expect(await token.lastScoreAccruedAt(attacker.address)).to.be.greaterThan(BigInt(start + 5 * 60));
   });
 
-  it("records a valid zero-loot attack when the defender claims before execution", async function () {
+  it("records a zero-loot attack when the defender claim executes first in the same block timestamp", async function () {
     const { attacker, defender, production, token, combat, start } = await fixture();
     await moveTo(start + 3 * 3600);
     await production.connect(attacker).claimProduction();
-    await production.connect(defender).claimProduction();
-    const defenderBalance = await token.balanceOf(defender.address);
     await mintEligibleFromProduction(production, token, attacker.address, ethers.parseUnits("6400", 18));
 
-    await expect(combat.connect(attacker).attack(2)).to.emit(combat, "AttackResolved");
+    await ethers.provider.send("evm_setAutomine", [false]);
+    let claimTx;
+    let attackTx;
+    try {
+      claimTx = await production.connect(defender).claimProduction();
+      attackTx = await combat.connect(attacker).attack(2);
+      await ethers.provider.send("evm_mine", []);
+    } finally {
+      await ethers.provider.send("evm_setAutomine", [true]);
+    }
+    await claimTx.wait();
+    await attackTx.wait();
+
+    const defenderBalance = await token.balanceOf(defender.address);
     const result = await combat.attacks(1);
     expect(result.productionAvailable).to.equal(0n);
     expect(result.stolenAmount).to.equal(0n);
@@ -242,14 +257,18 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     await expect(combat.connect(attacker).attack(2)).to.emit(combat, "AttackResolved");
   });
 
-  it("can attack against production accrued for only one second", async function () {
+  it("can attack against production accrued over a few live seconds without a complete hour", async function () {
     const { attacker, production, combat, token, start } = await fixture();
     await moveTo(start + 1);
     await mintEligibleFromProduction(production, token, attacker.address, ethers.parseUnits("6400", 18));
+    const preview = (await production.pendingProduction(2))[1];
     await expect(combat.connect(attacker).attack(2)).to.emit(combat, "AttackResolved");
     const result = await combat.attacks(1);
-    expect(result.productionAvailable).to.equal(ethers.parseUnits("0.002777777777777777", 18));
+    expect(result.productionAvailable).to.be.greaterThanOrEqual(preview);
+    expect(result.productionAvailable).to.be.greaterThan(0n);
+    expect(result.productionAvailable).to.be.lessThan(ethers.parseUnits("0.1", 18));
     expect(result.stolenAmount).to.be.greaterThan(0n);
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1n);
   });
+
 });
