@@ -56,8 +56,9 @@ function parseConsumableRevenueSplit() {
     if (value === null || !Number.isInteger(value) || value < 0) throw new Error(name + " must be explicitly configured; the approved consumables split must be passed explicitly at deployment.");
     return value;
   });
-  if (values.reduce((sum, value) => sum + value, 0) !== 10000) {
-    throw new Error("Consumables revenue split must total exactly 10000 basis points.");
+  const approved = [7250, 1250, 1000, 500];
+  if (values.some((value, index) => value !== approved[index])) {
+    throw new Error("Consumables revenue split must exactly match the approved 72.5/12.5/10/5 distribution.");
   }
   return values;
 }
