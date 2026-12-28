@@ -28,7 +28,7 @@ interface ICombatAvatarNFT {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-/// @notice Primary soulbound-avatar sale. Immutable per-season price and approved 72.5/12.5/10/5 payment split.
+/// @notice Primary soulbound-avatar sale. Opens automatically in phase two and follows the pausable SeasonManager module.
 contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
@@ -48,11 +48,8 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     uint256 public liquidityReserveAccrued;
     bool public liquidityTreasuryConfigured;
 
-    bool public saleStarted;
 
     error ZeroAddress();
-    error SaleAlreadyStarted();
-    error SaleNotStarted();
     error InvalidQuantity();
     error InvalidPrice();
     error InvalidPrizeSeason();
@@ -61,7 +58,6 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     error InvalidLiquidityTreasury();
     error LiquidityTreasuryAlreadyConfigured();
 
-    event SaleStarted(uint256 avatarPrice);
     modifier onlySeasonAdmin() {
         _checkOwner();
         if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
@@ -112,12 +108,6 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         liquidityTreasury = address(this);
     }
 
-    function startSale() external onlySeasonAdmin {
-        if (saleStarted) revert SaleAlreadyStarted();
-        saleStarted = true;
-        emit SaleStarted(AVATAR_PRICE);
-    }
-
     event LiquidityTreasuryConfigured(address indexed treasury);
 
     function setLiquidityTreasury(address treasury) external onlySeasonAdmin {
@@ -149,7 +139,6 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         whenNotPaused
         returns (uint256 firstTokenId)
     {
-        if (!saleStarted) revert SaleNotStarted();
         if (quantity == 0) revert InvalidQuantity();
 
         uint256 prizeSeasonId = seasonManager.activeAvatarSalesSeason();
