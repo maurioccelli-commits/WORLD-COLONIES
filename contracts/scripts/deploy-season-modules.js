@@ -54,11 +54,11 @@ const PROGRESSION_CONFIG_ABI = ["function setAdminController(address controller)
 
 function parseConsumableRevenueSplit() {
   const names = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
-  const defaults = [7250, 1250, 1000, 500];
+  const defaults = [null, null, null, null];
   const values = names.map((name, index) => {
     const raw = process.env[name];
     const value = raw === undefined ? defaults[index] : Number(raw);
-    if (!Number.isInteger(value) || value < 0) throw new Error(name + " must be a non-negative integer basis-point value.");
+    if (value === null || !Number.isInteger(value) || value < 0) throw new Error(name + " must be explicitly configured; the consumables revenue split has not been approved.");
     return value;
   });
   if (values.reduce((sum, value) => sum + value, 0) !== 10000) {
@@ -119,8 +119,9 @@ async function main() {
   const creatorTreasury = process.env.CREATOR_TREASURY_ADDRESS;
   const seasonId = BigInt(process.env.SEASON_ID || "0");
   const consumableRevenueSplit = parseConsumableRevenueSplit();
+  if (!process.env.SHIELD_PRICE_WLD || !attackBoostPriceWld) throw new Error("SHIELD_PRICE_WLD y ATTACK_BOOST_PRICE_WLD deben definirse explícitamente: sus precios siguen pendientes de aprobación.");
   const avatarPriceWld = process.env.COMBAT_AVATAR_PRICE_WLD || "2.5";
-  const attackBoostPriceWld = process.env.ATTACK_BOOST_PRICE_WLD || "0.15";
+  const attackBoostPriceWld = process.env.ATTACK_BOOST_PRICE_WLD;
   for (const [name, address] of [
     ["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress],
     ["PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress],
@@ -212,7 +213,7 @@ async function main() {
   const consumables = await deploy("CombatConsumables", [
     adminOwnerAddress, wldAddress, await land.getAddress(), managerAddress, vaultAddress,
     developmentTreasury, creatorTreasury, seasonId,
-    ethers.parseEther(process.env.SHIELD_PRICE_WLD || "0.05"),
+    ethers.parseEther(process.env.SHIELD_PRICE_WLD),
     ethers.parseEther(attackBoostPriceWld),
     ...consumableRevenueSplit
   ]);
