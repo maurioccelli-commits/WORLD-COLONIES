@@ -110,7 +110,7 @@ describe("ProductionEngine", function () {
     const commonPending = (await engine.pendingProduction(2))[1];
     const commonExpected = ethers.parseEther("50") * BigInt(latestBlock.timestamp - claimBlock.timestamp) / 3600n;
     const upgradedExpected = ethers.parseEther("50") * BigInt(upgradeBlock.timestamp - claimBlock.timestamp) / 3600n
-      + ethers.parseEther("50") * 10_500n * BigInt(latestBlock.timestamp - upgradeBlock.timestamp) / 36_000_000n;
+      + ethers.parseEther("100") * 10_500n * BigInt(latestBlock.timestamp - upgradeBlock.timestamp) / 36_000_000n;
     const tolerance = ethers.parseEther("0.001");
     expect(commonPending).to.be.closeTo(commonExpected, tolerance);
     expect(upgradedPending).to.be.closeTo(upgradedExpected, tolerance);
