@@ -15,7 +15,7 @@ El reparto contractual de ingresos por ventas de parcelas, avatares y consumible
 - 10% al creador.
 - 5% a liquidez.
 
-El 5% de WLD se acumula en cada contrato de venta o se envía a la dirección de tesorería de liquidez configurada. Esto **no significa que el contrato ya cree el pool ni añada liquidez automáticamente**: todavía hace falta un gestor de liquidez que reciba WLD y una fuente explícita de CLY para aportar la contraparte. No se debe usar el pozo de premios ni los fondos de desarrollo/creador como contraparte.
+El 5% de WLD se acumula en cada contrato de venta o se envía a la dirección de tesorería de liquidez configurada. Esto **no significa que el contrato ya cree el pool ni añada liquidez automáticamente**: todavía hace falta un gestor de liquidez. La contraparte CLY saldrá de la tesorería del proyecto; el gestor deberá verificar el saldo y la autorización de transferencia antes de aportar ambos activos. No se debe usar el pozo de premios ni los fondos de desarrollo/creador como contraparte.
 
 La elegibilidad competitiva es independiente del mercado: comprar CLY en Uniswap no acredita elegibilidad; vender o transferir CLY elegible consume primero la elegibilidad del emisor; una transferencia entrante no crea elegibilidad.
 
@@ -59,7 +59,7 @@ Uniswap v4 queda como alternativa futura si se necesita una lógica específica 
 
 ## Contraparte CLY y precio inicial
 
-SeasonToken no tiene premint ni una función especial para crear tokens de liquidez no elegibles. Los tokens se acuñan por producción y se trasladan por robos autorizados. Por tanto, para inicializar un pool SeasonToken/WLD hace falta una fuente explícita de tokens ya producidos (por ejemplo, un proveedor de liquidez que posea parcelas y reclame producción) o una decisión distinta sobre una asignación inicial no elegible.
+SeasonToken no tiene premint ni una función especial para crear tokens de liquidez no elegibles. Los tokens se acuñan por producción y se trasladan por robos autorizados. La fuente de CLY para la contraparte del pool está definida: será la tesorería del proyecto. El gestor de liquidez deberá recibir CLY desde esa tesorería mediante una transferencia autorizada y comprobar que el saldo sea suficiente; no debe acuñar CLY ni tomarlo del pozo de premios, desarrollo u otros destinos.
 
 La tesorería debe aportar CLY a la tasa/precio de mercado vigente del pool para no alterar artificialmente el precio. El precio inicial hipotético de 0,001 WLD por CLY es un escenario de análisis, no un parámetro aprobado para Mainnet. No se añadirá un mint de liquidez oculto ni se usarán los fondos del pozo de premios, desarrollo u otros destinos para resolver la contraparte sin aprobación. Si se aportan CLY producidos al pool mediante transferencia normal, consumirán primero su elegibilidad y dejarán de puntuar.
 
@@ -72,7 +72,7 @@ Los listados oficiales consultados publican direcciones para World Chain Mainnet
 1. Desplegar y verificar SeasonToken en World Chain Mainnet solo después de auditoría y autorización.
 2. Confirmar la dirección oficial de WLD en World Chain y verificar ambos tokens por chain ID.
 3. Definir fee tier, rango de precio, precio inicial, capital y política de gestión.
-4. Definir la fuente de CLY de contraparte y el gestor que emparejará CLY/WLD.
+4. Implementar el gestor que emparejará WLD del 5% de ventas con CLY transferido desde la tesorería del proyecto.
 5. Crear el pool SeasonToken/WLD en la Factory oficial o mediante NonfungiblePositionManager.
 6. Configurar la tesorería de liquidez para recibir el 5% WLD de las ventas.
 7. Aportar la contraparte CLY aprobada, sin crear elegibilidad artificial.
