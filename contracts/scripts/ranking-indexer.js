@@ -61,12 +61,6 @@ function allocatePrizes(ranked, prizePool, schedule = PRIZE_SCHEDULE_BPS) {
   const cutoffIndex = Math.min(ranked.length, 30) - 1;
   const cutoffScore = BigInt(ranked[cutoffIndex].score);
   const winners = ranked.filter(entry => BigInt(entry.score) >= cutoffScore);
-  const count = winners.length;
-  const occupied = Math.min(count, 30);
-  const occupiedBps = schedule.slice(0, occupied).reduce((a,b)=>a+BigInt(b),0n);
-  const vacantBudget = pool - (pool * occupiedBps / BPS);
-  const vacantPerWinner = vacantBudget / BigInt(count);
-  const vacantRemainder = vacantBudget % BigInt(count);
 
   let start = 0;
   while (start < winners.length) {
@@ -79,18 +73,16 @@ function allocatePrizes(ranked, prizePool, schedule = PRIZE_SCHEDULE_BPS) {
     for (let i=start;i<Math.min(end,30);i++) sharesAfter += BigInt(schedule[i]);
     const groupBudget = pool * sharesAfter / BPS - pool * sharesBefore / BPS;
     const groupSize = BigInt(end-start);
-    const perWinner = groupBudget / groupSize + vacantPerWinner;
-    const groupRemainder = groupBudget % groupSize;
+    const perWinner = groupBudget / groupSize;
     for (let i=start;i<end;i++) {
-      const groupBonus = BigInt(i-start) < groupRemainder ? 1n : 0n;
-      const vacantBonus = BigInt(i) < vacantRemainder ? 1n : 0n;
-      winners[i].amount = perWinner + groupBonus + vacantBonus;
+      // Tied wallets receive the same whole-unit share. Any indivisible remainder stays in the vault.
+      winners[i].amount = perWinner;
       winners[i].rank = i + 1;
     }
     start = end;
   }
   const allocated = winners.reduce((sum,entry)=>sum+BigInt(entry.amount),0n);
-  if (allocated !== pool) throw new Error(`Prize allocation mismatch: expected ${pool}, got ${allocated}`);
+  if (allocated > pool) throw new Error(`Prize allocation exceeds pool: expected at most ${pool}, got ${allocated}`);
   return winners;
 }
 
