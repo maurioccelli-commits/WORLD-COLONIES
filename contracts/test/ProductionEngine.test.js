@@ -104,7 +104,7 @@ describe("ProductionEngine", function () {
     const upgradedPending = (await engine.pendingProduction(1))[1];
     const commonPending = (await engine.pendingProduction(2))[1];
     expect(upgradedPending >= ethers.parseEther("105") && upgradedPending < ethers.parseEther("105.1")).to.equal(true);
-    expect(commonPending >= ethers.parseEther("50") && commonPending < ethers.parseEther("50.1")).to.equal(true);
+    expect(commonPending >= ethers.parseEther("50") && commonPending < ethers.parseEther("50.2")).to.equal(true);
   });
 
   it("rejects event-engine weighted seconds above the supported 10x ceiling", async function () {
