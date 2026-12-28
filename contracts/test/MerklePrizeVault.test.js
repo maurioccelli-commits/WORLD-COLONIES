@@ -107,7 +107,7 @@ describe("MerklePrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
   });
 
-  it("rejects invalid score proofs but accepts the snapshot score after CLY is transferred", async function () {
+  it("rejects invalid proofs and requires enough CLY plus a purchased seasonal parcel", async function () {
     const { player, outsider, manager, token, production, vault, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address);
@@ -126,6 +126,8 @@ describe("MerklePrizeVault", function () {
     expect(await token.rankingScoreOf(player.address)).to.equal(100n);
     await expect(vault.connect(player).claimPrize(1, 100, 1, 1000, []))
       .to.be.revertedWithCustomError(token, "InsufficientFreeBalance");
+    expect(await wld.balanceOf(player.address)).to.equal(0n);
+    expect(await vault.prizeClaimed(1, player.address)).to.equal(false);
     await token.connect(outsider).transfer(player.address, 100);
     await expect(vault.connect(player).claimPrize(1, 100, 1, 1000, []))
       .to.emit(token, "PrizeTokenBurned").withArgs(player.address, 100n)
