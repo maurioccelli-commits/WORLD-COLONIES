@@ -143,8 +143,8 @@ async function refreshCombatConsumables(signal){
  if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
  setText("shieldInventory",String(shields));
  setText("boostInventory",String(boosts));
- setText("shieldPriceLabel",fmt(shieldPrice,18,2)+" WLD");
- setText("boostPriceLabel",fmt(boostPrice,18,2)+" WLD · provisional");
+ setText("shieldPriceLabel",fmt(shieldPrice,18,2)+" WLD · pendiente aprobación");
+ setText("boostPriceLabel",fmt(boostPrice,18,2)+" WLD · pendiente aprobación");
  setDisabled("buyShieldsBtn",!wld||!wallet||window.WC_WORLD_APP_BATCH_READY!==true);
  setDisabled("buyBoostsBtn",!wld||!wallet||window.WC_WORLD_APP_BATCH_READY!==true);
  if(window.WC_WORLD_APP_BATCH_READY!==true)notice("consumablesNotice","La compra atómica de consumibles se habilitará después de validar el flujo en World App/MiniKit.","warn");
