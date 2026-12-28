@@ -215,7 +215,7 @@ body{padding-bottom:104px}
     </div>
     <div class="layout" style="margin-top:12px">
       <section class="panel">
-        <b>🛡️ Escudos · <span id="shieldPriceLabel">Precio configurado</span></b>
+        <b>🛡️ Escudos · <span id="shieldPriceLabel">Precio inicial: 0,05 WLD</span></b>
         <p class="small muted">Cada escudo protege una parcela durante 3 horas. Máximo 2 activaciones por parcela y día argentino.</p>
         <div class="metric"><small>Escudos disponibles</small><strong id="shieldInventory">—</strong></div>
         <label class="small" for="shieldQuantity">Cantidad</label>
@@ -223,8 +223,8 @@ body{padding-bottom:104px}
         <button id="buyShieldsBtn" onclick="buyShields()" style="width:100%;margin-top:7px">Comprar escudos</button>
       </section>
       <section class="panel">
-        <b>⚡ Potenciadores · <span id="boostPriceLabel">Precio por confirmar</span></b>
-        <p class="small muted">Efecto propuesto: +25 puntos porcentuales al ataque de un avatar. El precio y la activación comercial requieren aprobación antes de habilitar compras.</p>
+        <b>⚡ Potenciadores · <span id="boostPriceLabel">Precio inicial: 0,05 WLD</span></b>
+        <p class="small muted">Cada potenciador suma 25 puntos porcentuales fijos al ataque de un avatar; el ataque no puede superar 125%. El precio se configura antes de iniciar cada temporada.</p>
         <div class="metric"><small>Potenciadores disponibles</small><strong id="boostInventory">—</strong></div>
         <label class="small" for="boostQuantity">Cantidad</label>
         <input id="boostQuantity" class="field" type="number" min="1" max="100" step="1" value="1">
