@@ -110,7 +110,7 @@ describe("MerklePrizeVault", function () {
   });
 
   it("rejects invalid proofs and requires enough CLY plus a purchased seasonal parcel", async function () {
-    const { player, outsider, manager, token, production, vault, start, season } = await fixture();
+    const { player, outsider, manager, token, production, vault, wld, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address);
     await moveTo(Number(season.endTime));
