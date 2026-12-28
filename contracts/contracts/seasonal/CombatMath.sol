@@ -24,6 +24,21 @@ library CombatMath {
         return assignedReserve / unitCount;
     }
 
+    /// @notice Maps each avatar's current wallet allocation to the approved attack threshold table.
+    function attackPercentageForTokens(uint256 tokensPerAvatar) internal pure returns (uint256) {
+        if (tokensPerAvatar >= 6_400 ether) return 100 ether;
+        if (tokensPerAvatar >= 3_200 ether) return 90 ether;
+        if (tokensPerAvatar >= 1_600 ether) return 80 ether;
+        if (tokensPerAvatar >= 800 ether) return 70 ether;
+        if (tokensPerAvatar >= 400 ether) return 60 ether;
+        if (tokensPerAvatar >= 200 ether) return 50 ether;
+        if (tokensPerAvatar >= 100 ether) return 40 ether;
+        if (tokensPerAvatar >= 50 ether) return 30 ether;
+        if (tokensPerAvatar >= 25 ether) return 20 ether;
+        if (tokensPerAvatar >= 12.5 ether) return 10 ether;
+        return 0;
+    }
+
     /// @notice Calculates loot from the production still available at attack time.
     /// @param availableProduction P: currently available, robbable production.
     /// @param attackForce FA: attack force in the agreed common fixed-point unit.
