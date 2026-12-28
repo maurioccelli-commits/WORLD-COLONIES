@@ -135,12 +135,13 @@ describe("RankingEngine", function () {
     expect(await manager.isModuleOperational(1, 5)).to.equal(true);
 
     // Resuming does not restore sold eligibility or promote purchased tokens.
-    for (const account of [playerA.address, playerB.address, outsider.address]) {
-      expect(await ranking.scores(account)).to.equal(await token.rankingScoreOf(account));
-    }
+    expect(await ranking.scores(playerA.address)).to.equal(60n);
+    expect(await ranking.scores(playerB.address)).to.equal(60n);
+    expect(await ranking.scores(outsider.address)).to.equal(0n);
     const live = await ranking.topEntries(3);
     expect(live.accounts).to.include(playerA.address);
-    expect(live.entryScores).to.include(60n);
+    expect(live.accounts).to.include(playerB.address);
+    expect(live.entryScores).to.deep.equal([60n, 60n]);
   });
 
   it("finalizes the configured top N after the season closes", async function () {
