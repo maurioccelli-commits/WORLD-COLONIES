@@ -161,7 +161,7 @@ async function main() {
   });
 
   const manager = await deployContract("SeasonManager", [deployer.address]);
-  const seasonTx = await manager.createSeason("WORLD COLONIES Season 1", "WC-S1", seasonStart, seasonDurationDays);
+  const seasonTx = await manager["createSeason(string,string,uint64,uint64)"]("WORLD COLONIES Season 1", "WC-S1", seasonStart, seasonDurationDays);
   await seasonTx.wait();
   // createSeason deploys the season-specific ERC-20 internally; keep its cost separate
   // from the reusable game contracts and their configuration transactions.
