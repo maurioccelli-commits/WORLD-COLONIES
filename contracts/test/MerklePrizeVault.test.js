@@ -61,8 +61,8 @@ describe("MerklePrizeVault", function () {
     await mintAndFinalizeProduction(production, token, player.address);
     await moveTo(Number(season.endTime));
     const snapshotBlock = await ethers.provider.getBlockNumber();
-    const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 200);
-    await expect(vault.connect(outsider).publishMerkleRoot(1, leaf, snapshotBlock, 1, 200))
+    const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
+    await expect(vault.connect(outsider).publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000))
       .to.emit(vault, "MerkleRootPublished");
     await expect(vault.connect(outsider).setAuthorizedFinalizer(1, player.address, true))
       .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(outsider.address);
