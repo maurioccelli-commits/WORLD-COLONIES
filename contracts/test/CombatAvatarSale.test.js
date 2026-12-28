@@ -43,7 +43,7 @@ describe("Combat avatar soulbound sale", function () {
 
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await avatarNFT.setSale(await sale.getAddress());
-    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 7 * 24 * 60 * 60]);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 5 * 24 * 60 * 60]);
     await ethers.provider.send("evm_mine", []);
     await manager.openAvatarSales(1);
 
@@ -64,19 +64,20 @@ describe("Combat avatar soulbound sale", function () {
     expect(await sale.paused()).to.equal(true);
   });
 
-  it("sells multiple avatars at 2.50 WLD each and splits payment 70/20/10", async function () {
+  it("sells multiple avatars at 2.50 WLD each and splits payment 72.5/12.5/10/5", async function () {
     const { owner, buyer, development, creator, wld, vault, avatarNFT, sale, price } = await deployFixture();
     await expect(sale.connect(buyer).buyAvatars(2)).to.be.revertedWithCustomError(sale, "SaleNotStarted");
     await sale.connect(owner).startSale();
 
     const total = price * 2n;
-    const prize = total * 7000n / 10000n;
-    const developmentAmount = total * 2000n / 10000n;
-    const creatorAmount = total - prize - developmentAmount;
+    const prize = total * 7250n / 10000n;
+    const developmentAmount = total * 1250n / 10000n;
+    const liquidityAmount = total * 500n / 10000n;
+    const creatorAmount = total - prize - developmentAmount - liquidityAmount;
 
     await expect(sale.connect(buyer).buyAvatars(2))
       .to.emit(sale, "AvatarsPurchased")
-      .withArgs(buyer.address, 1, 2, total, prize, developmentAmount, creatorAmount, 1);
+      .withArgs(buyer.address, 1, 2, total, prize, developmentAmount, liquidityAmount, creatorAmount, 1);
 
     expect(await avatarNFT.ownerOf(1)).to.equal(buyer.address);
     expect(await avatarNFT.ownerOf(2)).to.equal(buyer.address);
@@ -88,7 +89,8 @@ describe("Combat avatar soulbound sale", function () {
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize);
     expect(await wld.balanceOf(development.address)).to.equal(developmentAmount);
     expect(await wld.balanceOf(creator.address)).to.equal(creatorAmount);
-    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
+    expect(await sale.liquidityReserveAccrued()).to.equal(liquidityAmount);
+    expect(await wld.balanceOf(await sale.getAddress())).to.equal(liquidityAmount);
   });
 
   it("has no per-wallet purchase cap and increments the on-chain count exactly", async function () {
