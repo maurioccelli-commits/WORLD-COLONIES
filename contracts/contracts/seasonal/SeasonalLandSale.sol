@@ -15,6 +15,7 @@ interface ISaleSeasonRouter {
     function isLandSalesWindowOpen(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
     function seasonLandNFT(uint256 seasonId) external view returns (address);
+    function landPriceOf(uint256 seasonId) external view returns (uint256);
 }
 
 interface ISeasonTokenRankingView { function rankingEngine() external view returns (address); }
@@ -54,7 +55,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     address public liquidityTreasury;
     uint256 public liquidityReserveAccrued;
     bool public liquidityTreasuryConfigured;
-    uint256 public immutable landPrice;
+    uint256 public immutable initialLandPrice;
 
     bool public saleStarted;
     uint256 public nextAvailableLandId = 1;
@@ -125,14 +126,14 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
         liquidityTreasury = address(this);
-        landPrice = landPrice_;
+        initialLandPrice = landPrice_;
     }
 
     /// @notice Starts the sale once. Price and destinations are immutable.
     function startSale() external onlySeasonAdmin {
         if (saleStarted) revert SaleAlreadyStarted();
         saleStarted = true;
-        emit SaleStarted(landPrice);
+        emit SaleStarted(seasonManager.landPriceOf(landNFT.seasonId()));
     }
 
     /// @notice Sets the dedicated liquidity manager once; accrued 5% reserves are forwarded atomically.
@@ -149,7 +150,9 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         }
     }
 
-    /// @notice Emergency pause; cannot change price, destinations, or collected funds.
+    function landPrice() public view returns (uint256) { return seasonManager.landPriceOf(landNFT.seasonId()); }
+
+    /// @notice Emergency pause; cannot change destinations or collected funds.
     function pauseSale() external onlySeasonAdmin {
         _pause();
     }
@@ -218,7 +221,9 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         if (!seasonManager.isModuleOperational(prizeSeasonId, 0) || !seasonManager.isLandSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
         if (!IPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
 
-        uint256 amount = landPrice * quantity;
+        uint256 unitPrice = seasonManager.landPriceOf(prizeSeasonId);
+        if (unitPrice == 0) revert InvalidPrice();
+        uint256 amount = unitPrice * quantity;
         uint256 prizeAmount = Math.mulDiv(amount, PRIZE_BPS, BPS_DENOMINATOR);
         uint256 developmentAmount = Math.mulDiv(amount, DEVELOPMENT_BPS, BPS_DENOMINATOR);
         uint256 liquidityAmount = Math.mulDiv(amount, LIQUIDITY_BPS, BPS_DENOMINATOR);
@@ -248,10 +253,10 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
                 landId,
                 prizeSeasonId,
                 landPrice,
-                Math.mulDiv(landPrice, PRIZE_BPS, BPS_DENOMINATOR),
-                Math.mulDiv(landPrice, DEVELOPMENT_BPS, BPS_DENOMINATOR),
-                Math.mulDiv(landPrice, LIQUIDITY_BPS, BPS_DENOMINATOR),
-                landPrice - Math.mulDiv(landPrice, PRIZE_BPS, BPS_DENOMINATOR) - Math.mulDiv(landPrice, DEVELOPMENT_BPS, BPS_DENOMINATOR) - Math.mulDiv(landPrice, LIQUIDITY_BPS, BPS_DENOMINATOR)
+                Math.mulDiv(unitPrice, PRIZE_BPS, BPS_DENOMINATOR),
+                Math.mulDiv(unitPrice, DEVELOPMENT_BPS, BPS_DENOMINATOR),
+                Math.mulDiv(unitPrice, LIQUIDITY_BPS, BPS_DENOMINATOR),
+                landPrice - Math.mulDiv(unitPrice, PRIZE_BPS, BPS_DENOMINATOR) - Math.mulDiv(unitPrice, DEVELOPMENT_BPS, BPS_DENOMINATOR) - Math.mulDiv(unitPrice, LIQUIDITY_BPS, BPS_DENOMINATOR)
             );
         }
 
