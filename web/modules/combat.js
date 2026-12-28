@@ -91,7 +91,7 @@ function renderAttackFeed(){
 async function attackLand(useBoost=false){
  if(combatActionInFlight)return;
  if(refreshAllInFlight)refreshAllPending=true;
- combatActionInFlight=true;setDisabled("attackBtn",true);setDisabled("targetAttackBtn",true);
+ combatActionInFlight=true;setDisabled("targetAttackBtn",true);
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat;
  const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  let confirmed=false;
