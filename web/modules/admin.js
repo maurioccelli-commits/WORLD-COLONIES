@@ -423,12 +423,12 @@ async function runHealthProbe(key){
   ]));
   if(rankToken.toLowerCase()!==seasonData.token.toLowerCase()||BigInt(rankSeasonId)!==BigInt(seasonId))throw Error("RankingEngine está vinculado a un token o temporada distintos de SeasonManager.");
   if(Number(maxWinners)!==30)throw Error("RankingEngine no tiene configuradas las 30 posiciones aprobadas.");
-  const tokenRead=new ethers.Contract(seasonData.token,["function eligibleBalanceOf(address) view returns(uint256)","function productionFinalized() view returns(bool)"],readProvider||provider);
-  const [eligibleBalances,productionFinalized]=await timeout(Promise.all([
-   Promise.all(top.accounts.map(account=>tokenRead.eligibleBalanceOf(account))),tokenRead.productionFinalized()
+  const tokenRead=new ethers.Contract(seasonData.token,["function rankingScoreOf(address) view returns(uint256)","function productionFinalized() view returns(bool)"],readProvider||provider);
+  const [historicalScores,productionFinalized]=await timeout(Promise.all([
+   Promise.all(top.accounts.map(account=>tokenRead.rankingScoreOf(account))),tokenRead.productionFinalized()
   ]));
   for(let i=0;i<top.accounts.length;i++){
-   if(BigInt(top.entryScores[i])!==BigInt(eligibleBalances[i]))throw Error("Elegibilidad desincronizada en el ranking para "+top.accounts[i]+": puntaje "+top.entryScores[i]+"; ledger "+eligibleBalances[i]+".");
+   if(BigInt(top.entryScores[i])!==BigInt(historicalScores[i]))throw Error("Puntuación histórica desincronizada en el ranking para "+top.accounts[i]+": puntaje "+top.entryScores[i]+"; puntuación on-chain "+historicalScores[i]+".");
   }
   const managerCheck=adminHealthContract(addr("seasonManager"),[
    "function isModuleOperational(uint256,uint8) view returns(bool)",
