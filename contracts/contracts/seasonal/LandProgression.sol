@@ -28,6 +28,12 @@ interface IProgressionSeasonToken {
     function burnFree(address account, uint256 amount) external;
 }
 
+interface IProgressionProductionEngine {
+    function landNFT() external view returns (address);
+    function seasonId() external view returns (uint256);
+    function checkpointLand(uint256 landId) external;
+}
+
 /// @notice Per-season parcel upgrades and specializations. A fresh instance resets every parcel to level 1.
 contract LandProgression is Ownable {
     uint256 public constant TOKEN = 1e18;
@@ -48,9 +54,12 @@ contract LandProgression is Ownable {
     mapping(uint256 => Specialization) public specializationOf;
     mapping(address => uint256) public defensiveParcelCountOf;
     address public adminController;
+    address public productionEngine;
 
     error ZeroAddress();
     error AdminControllerAlreadyConfigured();
+    error ProductionEngineAlreadyConfigured();
+    error InvalidProductionEngine();
     error OnlyAdminController();
     error InvalidAdminAssignment();
     error InvalidSeason();
@@ -63,6 +72,7 @@ contract LandProgression is Ownable {
     error ModulePaused();
 
     event AdminControllerConfigured(address indexed controller);
+    event ProductionEngineConfigured(address indexed productionEngine);
     event AdminParcelAssigned(address indexed controller, address indexed owner, uint256 indexed landId, uint8 level, Specialization specialization);
 
     event LandUpgraded(
@@ -108,6 +118,24 @@ contract LandProgression is Ownable {
         emit AdminControllerConfigured(controller_);
     }
 
+    /// @notice Binds the season production engine so upgrades checkpoint the previous production rate.
+    function setProductionEngine(address engine) external onlySeasonAdmin {
+        if (productionEngine != address(0)) revert ProductionEngineAlreadyConfigured();
+        if (engine == address(0) || engine.code.length == 0) revert InvalidProductionEngine();
+        IProgressionProductionEngine candidate = IProgressionProductionEngine(engine);
+        if (candidate.landNFT() != address(landNFT) || candidate.seasonId() != seasonId) revert InvalidProductionEngine();
+        productionEngine = engine;
+        emit ProductionEngineConfigured(engine);
+    }
+
+    function _checkpointBeforeChange(uint256 landId) internal {
+        if (productionEngine == address(0)) {
+            if (seasonManager.isSeasonActive(seasonId)) revert InvalidProductionEngine();
+            return;
+        }
+        IProgressionProductionEngine(productionEngine).checkpointLand(landId);
+    }
+
     /// @notice Sets the initial level and specialization atomically with an administrative NFT grant.
     function adminSetParcel(uint256 landId, uint8 level, Specialization specialization) external {
         if (msg.sender != adminController) revert OnlyAdminController();
@@ -115,6 +143,7 @@ contract LandProgression is Ownable {
             revert InvalidAdminAssignment();
         }
         address parcelOwner = landNFT.ownerOf(landId);
+        _checkpointBeforeChange(landId);
         Specialization previous = specializationOf[landId];
         if (previous == Specialization.Defensive && specialization != Specialization.Defensive) {
             defensiveParcelCountOf[parcelOwner] -= 1;
@@ -127,11 +156,12 @@ contract LandProgression is Ownable {
     }
 
     /// @notice Upgrades one parcel. The player chooses specialization only on level 1 -> 2.
-    /// @dev Base costs double from 10 CLY at level 1 to 5,120 CLY at level 10. Mining/defensive parcels pay a 25% surcharge on each upgrade; payment is burned atomically.
+    /// @dev Base costs double from 10 CLY for level 1→2 to 2,560 CLY for level 9→10. Mining/defensive parcels pay a 25% surcharge on each upgrade; payment is burned atomically.
     function upgradeLand(uint256 landId, Specialization specialization) external {
         if (!seasonManager.isModuleOperational(seasonId, 4)) revert ModulePaused();
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
+        _checkpointBeforeChange(landId);
 
         uint8 currentLevel = _levelOf[landId];
         if (currentLevel == 0) currentLevel = 1;
