@@ -168,6 +168,7 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     expect(result.productionAvailable).to.be.greaterThan(stalePreview);
     expect(result.productionAvailable).to.be.greaterThanOrEqual(refreshedPreview);
     expect(result.stolenAmount).to.be.greaterThan(0n);
+    expect(await token.productionScoreOf(attacker.address)).to.equal(ethers.parseUnits("6400", 18));
     expect(await token.theftScoreOf(attacker.address)).to.equal(result.stolenAmount);
     expect(await token.validTheftCountOf(attacker.address)).to.equal(1n);
   });
