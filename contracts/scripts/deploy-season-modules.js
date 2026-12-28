@@ -206,7 +206,7 @@ async function main() {
 
   const [landSeason, avatarSeason, landRegistry, avatarRegistry, configuredLandSale, configuredAvatarSale,
     controllerLand, controllerAvatar, controllerRegistry, progressionOwner, progressionSeason, progressionLand,
-    productionLand, productionSeason, combatLand, combatAvatar, combatSeason] = await Promise.all([
+    productionLand, productionSeason, combatLand, combatAvatar, combatSeason, consumablesLand, consumablesSeason] = await Promise.all([
     land.seasonId(), avatarNFT.seasonId(), land.playerRegistry(), avatarNFT.playerRegistry(),
     land.sale(), avatarNFT.sale(), controller.landNFT(), controller.avatarNFT(), controller.registry(),
     progression.owner(), progression.seasonId(), progression.landNFT(), production.landNFT(), production.seasonId(),
