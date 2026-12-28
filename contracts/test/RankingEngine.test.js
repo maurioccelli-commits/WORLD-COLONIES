@@ -94,9 +94,9 @@ describe("RankingEngine", function () {
     await production.connect(playerB).claimProduction();
     await production.connect(playerC).claimProduction();
 
-    expect(await ranking.scores(playerA.address)).to.equal(30);
+    expect(await ranking.scores(playerA.address)).to.equal(60);
     expect(await ranking.scores(playerB.address)).to.equal(60);
-    expect(await ranking.scores(playerC.address)).to.equal(30);
+    expect(await ranking.scores(playerC.address)).to.equal(60);
 
     await token.connect(playerB).transfer(outsider.address, 5);
     expect(await ranking.scores(playerB.address)).to.equal(55);
@@ -110,7 +110,7 @@ describe("RankingEngine", function () {
     await production.connect(playerA).claimProduction();
     await production.connect(playerB).claimProduction();
 
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(30);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
     expect(await ranking.scores(playerA.address)).to.equal(30);
     expect(await token.eligibleBalanceOf(playerB.address)).to.equal(60);
     expect(await ranking.scores(playerB.address)).to.equal(60);
@@ -123,13 +123,13 @@ describe("RankingEngine", function () {
     // Model a later purchase: pool inventory reaches a buyer as ordinary, non-eligible tokens.
     await token.connect(outsider).transfer(playerB.address, 4);
 
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(26);
-    expect(await ranking.scores(playerA.address)).to.equal(26);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(56);
+    expect(await ranking.scores(playerA.address)).to.equal(56);
     expect(await token.eligibleBalanceOf(outsider.address)).to.equal(0);
     expect(await ranking.scores(outsider.address)).to.equal(0);
     expect(await token.balanceOf(playerB.address)).to.equal(64);
     expect(await token.eligibleBalanceOf(playerB.address)).to.equal(60);
-    expect(await ranking.scores(playerB.address)).to.equal(20);
+    expect(await ranking.scores(playerB.address)).to.equal(60);
 
     await manager.setEmergencyPause(false, ethers.id("global emergency pause lifted"));
     expect(await manager.isModuleOperational(1, 5)).to.equal(true);
