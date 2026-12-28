@@ -49,6 +49,9 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
       await production.getAddress(), await token.getAddress(), await progression.getAddress(), 1
     );
     await manager.setSeasonModule(1, await combat.getAddress(), false, true);
+    const ConsumablesMock = await ethers.getContractFactory("MockCombatConsumables");
+    const consumables = await ConsumablesMock.deploy(1, await land.getAddress());
+    await combat.setConsumables(await consumables.getAddress());
 
     const phaseTwoStart = seasonStart + 2 * 24 * 60 * 60;
     await moveTo(phaseTwoStart);
@@ -61,7 +64,7 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
 
     return {
       owner, attacker, defender, secondAttacker, noAvatar, land, landMinter, avatars,
-      avatarMinter, manager, token, progression, production, combat, seasonStart,
+      avatarMinter, manager, token, progression, production, combat, consumables, seasonStart,
       start: gameplayStart, phaseTwoStart, rate
     };
   }
@@ -105,6 +108,27 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     expect(result.attackForce).to.equal(ethers.parseUnits("40", 18));
     expect(result.defenseForce).to.equal(ethers.parseUnits("10", 18));
     expect(await token.balanceOf(attacker.address)).to.equal(balance + ethers.parseUnits("11.25", 18));
+  });
+
+  it("adds 25 percentage points for a one-use attack boost and consumes exactly one item", async function () {
+    const { attacker, production, token, combat, consumables, start } = await fixture();
+    await moveTo(start + 3 * 3600);
+    await production.connect(attacker).claimProduction();
+    await mintEligibleFromProduction(production, token, attacker.address, ethers.parseUnits("150", 18));
+    await consumables.mintAttackBoost(attacker.address, 1);
+
+    await combat.connect(attacker).attackWithBoost(2);
+    const result = await combat.attacks(1);
+    expect(result.attackForce).to.equal(ethers.parseUnits("65", 18));
+    expect(await consumables.attackBoostBalanceOf(attacker.address)).to.equal(0n);
+  });
+
+  it("blocks attacks during an active three-hour parcel shield without consuming an attempt", async function () {
+    const { attacker, combat, consumables } = await fixture();
+    await consumables.setShieldActive(2, true);
+    await expect(combat.connect(attacker).attack(2))
+      .to.be.revertedWithCustomError(combat, "ShieldActive");
+    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(0n);
   });
 
   it("allows different attackers to steal sequentially from the same unclaimed parcel in one global round", async function () {
