@@ -120,7 +120,7 @@ describe("MerklePrizeVault", function () {
     await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
     await vault.finalizeSeason(1);
     await expect(vault.connect(outsider).claimPrize(1, 100, 1, 1000, []))
-      .to.be.revertedWithCustomError(vault, "EligibilityMismatch");
+      .to.be.revertedWithCustomError(vault, "WinnerMustOwnParcel");
     await expect(vault.connect(player).claimPrize(1, 99, 1, 1000, []))
       .to.be.revertedWithCustomError(vault, "InvalidProof");
     await token.connect(player).transfer(outsider.address, 1);
