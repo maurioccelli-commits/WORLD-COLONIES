@@ -136,7 +136,7 @@ contract CombatEngine is ReentrancyGuard {
         return _attack(landId, false);
     }
 
-    /// @notice Consumes one 0.05 WLD boost for this avatar's attack and adds 25 percentage points.
+    /// @notice Consumes one attack boost and adds 25 percentage points to the base force.
     function attackWithBoost(uint256 landId) external nonReentrant returns (uint256 attackId) {
         return _attack(landId, true);
     }
