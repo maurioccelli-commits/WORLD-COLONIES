@@ -15,6 +15,8 @@ interface IConsumableSeasonManager {
 
 interface IConsumableLand {
     function ownerOf(uint256 landId) external view returns (address);
+    function seasonId() external view returns (uint256);
+    function seasonIdentityConfigured() external view returns (bool);
 }
 
 interface IConsumablePrizeVault {
@@ -95,7 +97,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
             seasonManager_ == address(0) || prizeVault_ == address(0) ||
             developmentTreasury_ == address(0) || creatorTreasury_ == address(0)) revert ZeroAddress();
         if (IConsumableSeasonManager(seasonManager_).owner() != initialOwner) revert SeasonAdminMismatch();
-        if (IConsumableLand(landNFT_).ownerOf(1) == address(0)) revert InvalidSeason();
+        if (!IConsumableLand(landNFT_).seasonIdentityConfigured() || IConsumableLand(landNFT_).seasonId() != seasonId_) revert InvalidSeason();
         wld = IERC20(wld_);
         landNFT = IConsumableLand(landNFT_);
         seasonManager = IConsumableSeasonManager(seasonManager_);
