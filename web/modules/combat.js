@@ -20,31 +20,28 @@ async function refreshCombat(signal){
  if(!currentCombat){
   const balance=currentToken&&requestedWallet?await currentToken.balanceOf(requestedWallet):0n;
   if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
-  if($("attackBtn"))$("attackBtn").disabled=true;
   setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(balance,tokenDecimals));
-  setText("attackReserved","No se bloquean");setText("defenseReserved","Automática");setText("defenseLands",String(ownedIds.length));
-  setDisabled("assignAttackBtn",true);setDisabled("setDefenseBtn",true);return;
+  setText("defenseReserved","Automática");setText("defenseLands",String(ownedIds.length));return;
  }
- const [used,playerWindow,currentWindow,reserves,avatarCount,phase]=await Promise.all([
+ const [used,playerWindow,currentWindow,tokenBalance,avatarCount,phase]=await Promise.all([
   currentCombat.attacksUsedInWindow(requestedWallet),
   currentCombat.attackWindowOf(requestedWallet),
   currentCombat.currentAttackWindow(requestedWallet),
-  currentCombat.combatReservesOf(requestedWallet),
+  currentToken.balanceOf(requestedWallet),
   currentAvatarNFT?currentAvatarNFT.avatarCountOf(requestedWallet):0n,
   currentManager.currentSeasonPhase(seasonId)
  ]);
  if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
  const effectiveUsed=BigInt(playerWindow)===BigInt(currentWindow)?BigInt(used):0n;
  const attackAvailability=combatAttackAvailability(effectiveUsed,avatarCount);
- const perAvatar=avatarCount>0n?BigInt(reserves.freeBalance)/BigInt(avatarCount):0n;
+ const perAvatar=avatarCount>0n?BigInt(tokenBalance)/BigInt(avatarCount):0n;
  const attackPercent=attackPercentForTokens(perAvatar);
  setText("attacksUsed",String(attackAvailability.used)+" / "+String(attackAvailability.capacity));
  setText("attacksLeft",String(attackAvailability.remaining));
  setText("attackPower",fmt(perAvatar,tokenDecimals)+" CLY / avatar · "+attackPercent+"%");
- setText("attackReserved","No se bloquean");setText("defenseReserved","Automática");setText("defenseLands",String(ownedIds.length));
+ setText("defenseReserved","Automática");setText("defenseLands",String(ownedIds.length));
  const active=combatPhaseEnabled(phase);
- setDisabled("assignAttackBtn",true);setDisabled("setDefenseBtn",true);
- if($("attackBtn"))$("attackBtn").disabled=combatActionInFlight||attackAvailability.exhausted||!active||attackPercent===0;
+
 }
 async function pollAttackEvents(signal){
  if(!liveCombat||!readProvider){if(!signal?.aborted)setText("attackFeedStatus","Esperando contratos públicos");return}
