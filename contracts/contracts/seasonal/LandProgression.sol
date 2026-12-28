@@ -31,7 +31,7 @@ interface IProgressionSeasonToken {
 /// @notice Per-season parcel upgrades and specializations. A fresh instance resets every parcel to level 1.
 contract LandProgression is Ownable {
     uint256 public constant TOKEN = 1e18;
-    uint8 public constant MAX_LEVEL = 5;
+    uint8 public constant MAX_LEVEL = 10;
 
     enum Specialization {
         None,
@@ -127,7 +127,7 @@ contract LandProgression is Ownable {
     }
 
     /// @notice Upgrades one parcel. The player chooses specialization only on level 1 -> 2.
-    /// @dev Base costs are 10, 20, 40 and 80 CLY. Mining/defensive parcels pay a 25% surcharge on each upgrade; payment is burned atomically.
+    /// @dev Base costs double from 10 CLY at level 1 to 5,120 CLY at level 10. Mining/defensive parcels pay a 25% surcharge on each upgrade; payment is burned atomically.
     function upgradeLand(uint256 landId, Specialization specialization) external {
         if (!seasonManager.isModuleOperational(seasonId, 4)) revert ModulePaused();
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
@@ -169,11 +169,19 @@ contract LandProgression is Ownable {
         return level == 0 ? 1 : level;
     }
 
-    /// @notice Tokens required for 100% defense at the selected parcel level.
-    /// @dev The requirement is identical for common, mining and defensive specializations.
-    function defenseTokensForFullProtectionOf(uint256 landId) external view returns (uint256) {
+    /// @notice Mining parcels gain 2.5 percentage points per level, reaching +25% at level 10.
+    function productionMultiplierBpsOf(uint256 landId) external view returns (uint256) {
         uint8 level = levelOf(landId);
-        return (uint256(100) << (level - 1)) * TOKEN;
+        if (specializationOf[landId] == Specialization.Mining) return 10_000 + uint256(level) * 250;
+        return 10_000;
+    }
+
+    /// @notice Base defense is 10 percentage points per level; defensive parcels add one point per level.
+    function defensePercentageOf(uint256 landId) external view returns (uint256) {
+        uint8 level = levelOf(landId);
+        uint256 percentage = uint256(level) * 10;
+        if (specializationOf[landId] == Specialization.Defensive) percentage += level;
+        return percentage * TOKEN;
     }
 
     /// @notice Defense cap for the selected parcel, expressed in 18-decimal percentage points.
@@ -184,13 +192,4 @@ contract LandProgression is Ownable {
         return 100 * TOKEN;
     }
 
-    /// @notice Maximum general defense reserve that can produce force for this player's parcels.
-    /// @dev A single reserve is divided equally; per-parcel caps are applied by CombatEngine.
-    function maximumDefenseReserveOf(address player) external view returns (uint256) {
-        uint256 count = landNFT.landCountOf(player);
-        if (count == 0) return 0;
-        // Upper bound supports the maximum level (1,600 tokens for 100%) and
-        // defensive specialization (up to 110%) on every owned parcel.
-        return 1_760 * TOKEN * count;
-    }
 }
