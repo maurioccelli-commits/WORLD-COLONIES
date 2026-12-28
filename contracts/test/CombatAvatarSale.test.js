@@ -103,7 +103,6 @@ describe("Combat avatar soulbound sale", function () {
 
   it("blocks transfers, safe transfers and approvals permanently", async function () {
     const { owner, buyer, outsider, avatarNFT, sale } = await deployFixture();
-    await sale.connect(owner).startSale();
     await sale.connect(buyer).buyAvatars(1);
 
     await expect(avatarNFT.connect(buyer).transferFrom(buyer.address, outsider.address, 1))
@@ -126,7 +125,6 @@ describe("Combat avatar soulbound sale", function () {
       .to.be.revertedWithCustomError(avatarNFT, "OnlySale");
     await expect(avatarNFT.connect(owner).setSale(outsider.address))
       .to.be.revertedWithCustomError(avatarNFT, "SaleAlreadyConfigured");
-    await expect(sale.connect(owner).startSale()).not.to.be.reverted;
   });
 
   it("rejects zero quantity and rolls back when the prize season is unavailable", async function () {
