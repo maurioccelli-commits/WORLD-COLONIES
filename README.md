@@ -74,7 +74,7 @@ La vista Render de desarrollo es una vista previa técnica y no equivale a una M
 
 - La rama candidata incluye contratos, interfaz y documentación actualizados, pero la CI no se ha vuelto a ejecutar sobre el último commit. No debe fusionarse hasta obtener una ejecución verde y revisar sus resultados.
 - Falta validar end-to-end las operaciones agrupadas con World App/MiniKit. El flag `WC_WORLD_APP_BATCH_READY` permanece desactivado.
-- El indexador no está alojado y `rankingApiUrl` sigue vacío. El finalizador Merkle sigue siendo manual; el worker autónomo con clave operativa separada aún no está implementado.
+- El indexador no está alojado y `rankingApiUrl` sigue vacío. El worker Merkle y su workflow están incorporados, con permiso de publicación limitado y revocable por temporada; permanecen desactivados hasta configurar y autorizar la wallet.
 - No se contratará auditoría externa paga; la validación continúa mediante pruebas automatizadas, análisis estático y revisión interna.
 - No se ha fusionado, desplegado ni enviado transacciones desde esta candidata.
 
