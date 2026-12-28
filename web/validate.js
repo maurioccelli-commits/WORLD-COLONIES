@@ -179,8 +179,10 @@ const actualHudTabs = [...hudMarkup.matchAll(/data-tab="([^"]+)"/g)].map(match =
 if (JSON.stringify(actualHudTabs) !== JSON.stringify(expectedHudTabs)) {
   throw new Error("Bottom HUD navigation is incorrect: " + actualHudTabs.join(", "));
 }
-if (/data-tab="reserves"|Ataque y defensa/.test(hudMarkup)) {
-  throw new Error("Attack/defense must not appear as a bottom HUD destination.");
+if (/data-tab="reserves"|Ataque y defensa/.test(hudMarkup) ||
+    html.includes('id="page-reserves"') || html.includes("Gestión de fuerzas") ||
+    !elementIds.includes("combatToolsPanel") || !elementIds.includes("buyShieldsBtn") || !elementIds.includes("buyBoostsBtn")) {
+  throw new Error("Combat resources must live inside Mis parcelas, not in a separate reserves/attack-defense page.");
 }
 if (!html.includes('id="page-market" class="page"') || !elementIds.includes("buySeasonTokenBtn") || !elementIds.includes("sellSeasonTokenBtn")) {
   throw new Error("The season-token market must have its own HUD page and buy/sell actions.");
