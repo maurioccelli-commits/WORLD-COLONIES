@@ -23,12 +23,12 @@ Este runbook separa el despliegue de prueba ya existente de cualquier despliegue
 
 ## 3. Parámetros de despliegue
 
-Los scripts aceptan parámetros de entorno. `deploy.js` bloquea World Chain Mainnet si faltan precios provisionales o el reparto de consumibles; los defaults solo se permiten en redes de prueba. `deploy-season-modules.js` está limitado a World Chain Sepolia:
+Los scripts aceptan parámetros de entorno. `deploy.js` exige configurar explícitamente en World Chain Mainnet los precios aprobados y el reparto fijo de consumibles; los defaults solo se permiten en redes de prueba. Los precios se guardan por temporada y pueden ajustarse antes del inicio; quedan congelados al comenzar. `deploy-season-modules.js` está limitado a World Chain Sepolia:
 
 | Variable | Default | Estado |
 |---|---:|---|
 | `LAND_PRICE_WLD` | 1 en testnet | Precio aprobado; Mainnet exige valor explícito |
-| `COMBAT_AVATAR_PRICE_WLD` | 2.5 en testnet | Provisional; Mainnet exige valor explícito |
+| `COMBAT_AVATAR_PRICE_WLD` | 2.5 en testnet | Precio inicial de referencia; configurable antes del inicio de la temporada |
 | `SHIELD_PRICE_WLD` | 0.05 | Precio inicial por temporada; configurable antes del inicio |
 | `ATTACK_BOOST_PRICE_WLD` | 0.05 | Precio inicial por temporada; configurable antes del inicio |
 | `CONSUMABLE_PRIZE_BPS` | 7250 | Reparto fijo aprobado |
