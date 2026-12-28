@@ -35,8 +35,9 @@
 - La compra agrupada de parcelas acepta hasta 100 por operación on-chain. La interfaz divide la cantidad en lotes de hasta 25 para respetar límites de World App.
 - El contrato selecciona los IDs disponibles internamente, en orden determinista, y ejecuta selección, reserva, cobro, reparto y mint en una transacción atómica. El navegador no envía listas de IDs y no se promete aleatoriedad ni contigüidad.
 - Los avatares se compran por unidad o en cantidad; cada avatar adicional amplía la capacidad de ataques por ronda. La ronda de seis horas no implica recompra automática del avatar.
-- Precio predeterminado histórico del avatar: 2,50 WLD.
-- Precio de parcela del script: 10 WLD por defecto; valor provisional, no aprobado para Mainnet. El ejemplo económico de 1 WLD no es un parámetro de despliegue aprobado.
+- Precio inicial de parcela: 1 WLD.
+- Precio inicial de avatar: 2,50 WLD.
+- Ambos precios pueden configurarse por temporada antes del inicio y quedan congelados al comenzar.
 
 ## 4. Producción y progresión
 
@@ -207,9 +208,8 @@ El 5% WLD de parcelas, avatares y consumibles se acumula o envía a la tesorerí
 
 - El owner inicia cada temporada y configura sus parámetros antes del inicio.
 - La liquidación de producción y el cálculo del snapshot están diseñados para ejecutarse al cierre.
-- La generación del ranking Merkle y publicación de la raíz siguen siendo manuales mediante `finalize-merkle-season.js`.
-- El indexador no está alojado y `rankingApiUrl` sigue vacío.
-- El worker autónomo con clave operativa separada, permisos limitados y revocables todavía no está implementado.
+- El script `finalize-merkle-season.js` y el workflow programado de publicación Merkle ya están implementados, pero permanecen desactivados hasta configurar explícitamente la variable de habilitación, la clave operativa y la red.
+- El indexador todavía no está alojado y `rankingApiUrl` sigue sin configurar.
 - No crear servicios pagos ni desplegar Mainnet sin autorización expresa.
 
 ## 10. Estado de despliegue
