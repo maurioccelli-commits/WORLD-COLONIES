@@ -2,7 +2,7 @@
 
 const http=require("node:http");
 const {JsonRpcProvider,Contract}=require("ethers");
-const {buildSeasonSnapshot,buildLiveRanking,eligibleAccountsFromLogs,SCORE_TOPICS}=require("./ranking-indexer");
+const {buildSeasonSnapshot,buildLiveRanking,scoredAccountsFromLogs,SCORE_TOPICS}=require("./ranking-indexer");
 const {createRankingStore}=require("./ranking-indexer-store");
 
 const RPC_URL=process.env.RPC_URL;
@@ -115,7 +115,7 @@ async function updateCandidateIndexUnlocked(seasonId,tokenAddress,fromBlock,toBl
   for(let start=state.cursor;start<=toBlock;start+=10000) {
    const end=Math.min(toBlock,start+9999);
    const logs=await provider.getLogs({address:tokenAddress,fromBlock:start,toBlock:end,topics:[SCORE_TOPICS]});
-   const accounts=eligibleAccountsFromLogs(logs);
+   const accounts=scoredAccountsFromLogs(logs);
    const block=await provider.getBlock(end);
    if(!block?.hash)throw new Error("Unable to verify the last block hash; refusing to advance the persistent indexer cursor.");
    await rankingStore.saveChunk({
@@ -133,7 +133,7 @@ async function updateCandidateIndexUnlocked(seasonId,tokenAddress,fromBlock,toBl
  for(let start=state.cursor;start<=toBlock;start+=10000) {
   const end=Math.min(toBlock,start+9999);
   const logs=await provider.getLogs({address:tokenAddress,fromBlock:start,toBlock:end,topics:[SCORE_TOPICS]});
-  for(const account of eligibleAccountsFromLogs(logs))state.accounts.add(account);
+  for(const account of scoredAccountsFromLogs(logs))state.accounts.add(account);
   state.cursor=end+1;
  }
  return [...state.accounts];
