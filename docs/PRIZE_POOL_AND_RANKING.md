@@ -4,7 +4,7 @@
 
 ## 1. Financiación del pozo
 
-Las ventas de parcelas, avatares y consumibles en WLD distribuyen cada ingreso de esta forma:
+Las ventas de parcelas y avatares en WLD distribuyen cada ingreso de esta forma:
 
 - 72,5% al pozo de premios de la temporada.
 - 12,5% a desarrollo y operación.
