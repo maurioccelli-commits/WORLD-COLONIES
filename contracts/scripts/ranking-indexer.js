@@ -271,7 +271,7 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   };
 }
 
-async function buildLiveRanking({provider,seasonManagerAddress,seasonId,fromBlock=0,chunkSize=10000,limit=30,candidateAccounts}) {
+async function buildLiveRanking({provider,seasonManagerAddress,seasonId,fromBlock=0,chunkSize=10000,limit=100,candidateAccounts}) {
   const manager=new Contract(seasonManagerAddress,MANAGER_ABI,provider);
   const [season,landAddress]=await Promise.all([manager.seasons(seasonId),manager.seasonLandNFT(seasonId)]);
   if(!season.token||/^0x0{40}$/i.test(season.token)||!landAddress||/^0x0{40}$/i.test(landAddress)) {
