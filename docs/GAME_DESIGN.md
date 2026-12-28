@@ -1,49 +1,52 @@
 # Diseño de juego — WORLD COLONIES
 
 ## Fantasía central
-
-Los jugadores compran parcelas soulbound, desarrollan su producción, obtienen CLY, adquieren avatares y compiten por producción pendiente de otras parcelas. El ranking final convierte el rendimiento de la temporada en premios WLD.
+Los jugadores compran parcelas soulbound, desarrollan su producción, obtienen CLY, adquieren avatares y compiten por la producción pendiente de otras parcelas. El incentivo económico central es el pozo de premios WLD de cada temporada.
 
 ## Temporadas
-
 - Token y contratos propios por temporada.
-- Duración configurable (15 días por defecto), tres fases iguales: Producción; Producción y ataques; Guerra total.
+- Duración configurable; tres fases iguales: Producción; Producción y ataques; Guerra total.
 - No hay temporadas superpuestas.
-- Ventas de parcelas durante toda la temporada; avatares desde fase 2 mediante apertura explícita del owner.
+- Las parcelas pueden comprarse durante toda la temporada.
+- Los avatares se habilitan automáticamente al comenzar la fase 2 según el reloj on-chain.
 
 ## Parcelas y producción
-
-- 18.000 parcelas: 16.500 en venta y 1.500 reservadas para premios especiales.
+- 18.000 parcelas: 16.500 destinadas a venta y 1.500 reservadas para premios especiales.
 - Parcelas y avatares NFT soulbound.
-- Niveles 1–10, producción base de 1 a 512 CLY/h, duplicando cada nivel.
-- Minería hasta +25% de producción y especialización defensiva hasta +10% de defensa.
-- Mejora común L1→L10 cuesta 5.110 CLY en total; parcelas especializadas pagan 25% adicional por mejora.
-- El jugador reclama todas sus parcelas en una transacción global cada 3 horas.
-- Solo la producción pendiente sin reclamar puede ser robada.
+- Niveles 1–10; producción base de 1 a 512 CLY/h, duplicando cada nivel.
+- Especialización minera hasta +25% de producción y defensiva hasta +10% de defensa en nivel 10.
+- El jugador reclama la producción pendiente de todas sus parcelas en una transacción global cada 3 horas.
+- La producción se acumula continuamente por segundo; las consultas y ataques no redondean a horas completas.
+- La interfaz muestra una estimación. El contrato recalcula el saldo pendiente al ejecutar el ataque.
+- Solo la producción pendiente sin reclamar puede ser robada. Si el propietario reclama primero, el ataque posterior solo puede robar lo que siga pendiente; si es cero, el botín es cero.
 
 ## Combate
-
 - Rondas argentinas fijas de seis horas: 22:00, 04:00, 10:00 y 16:00.
 - Un intento por avatar por ronda; un mismo jugador no repite objetivo en esa ronda.
-- La fuerza se calcula dividiendo el saldo CLY de wallet entre los avatares; no hay reservas ofensivas ni defensivas.
+- La fuerza se calcula con el saldo CLY de wallet dividido entre avatares; el CLY no se reserva ni se quema por atacar.
 - Defensa automática por nivel y especialización; no consume CLY.
 - Botín determinista: `R = P × 0,50 × ((A − D) / A)` cuando A>D; en otro caso cero.
-- Escudo: 0,05 WLD, 3 horas, dos usos diarios por parcela.
-- Potenciador: +25 puntos porcentuales, precio predeterminado0,15 WLD provisional.
+- Escudo: 0,05 WLD, dura 3 horas, máximo dos usos diarios por parcela.
+- Potenciador: 0,05 WLD y +25 puntos porcentuales fijos por ataque, con máximo 125%.
 
-## Elegibilidad y premios
+## Puntuación y ranking
+- La puntuación se genera solo mediante producción efectivamente cobrada y robos válidos no nulos.
+- CLY conserva 18 decimales; la comparación de puntuación del ranking usa 6 decimales.
+- Para igual puntuación principal se comparan cuatro variables: A) puntuación por producción cobrada; B) puntuación por robos válidos; C) cantidad de robos válidos; D) timestamp en que se alcanzó la puntuación final.
+- Cada variable otorga un punto a quien obtiene el mejor resultado. Si varios comparten el mejor valor de una variable, todos reciben ese punto.
+- Gana quien acumula más puntos; si persiste igualdad, se comparan los valores A, B, C y D en ese orden.
+- El desempate asigna posiciones consecutivas. Cada jugador recibe el premio de su posición; no se suman premios cuando el desempate resuelve el orden.
+- El ranking final se publica mediante snapshot Merkle.
+- Los ganadores cobran WLD según su puntuación y posición. No queman CLY ni necesitan conservar tokens para cobrar.
 
-- Producción reclamada y robos válidos acreditan elegibilidad.
-- Compras y transferencias entrantes no crean elegibilidad.
-- Gastar, vender o transferir saldo elegible consume elegibilidad.
-- Ranking final externo con raíz Merkle.
-- El ganador debe conservar el saldo elegible exacto del snapshot; el contrato lo quema y paga WLD en la misma transacción.
-- Top 30 con porcentajes definidos en `PRIZE_POOL_AND_RANKING.md`; reclamos por 30 días desde el cierre.
+## Premios
+- 100 posiciones: 15%, 10%, 7%, 5%, 4%, 3,5%, 3%, 2,5%, 2%, 1,5%; puestos 11–30: 1% cada uno; 31–50: 0,5% cada uno; 51–100: 0,33% cada uno.
+- Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo.
+- Los residuos de redondeo en la unidad mínima de WLD se asignan a los puestos superiores.
+- La hoja Merkle liga temporada, bloque snapshot, wallet, puntuación exacta, puesto e importe del premio.
 
 ## Economía
-
-Ventas de parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. La reserva de liquidez en WLD no crea por sí sola el pool; la contraparte CLY saldrá de la tesorería del proyecto.
+Las ventas de parcelas, avatares y consumibles distribuyen 72,5% a premios, 12,5% a desarrollo y operación, 10% al creador y 5% a tesorería de liquidez. El pozo de premios es el incentivo central; no existe obligación de sostener el precio del token de temporada al finalizar.
 
 ## Identidad
-
-World ID es opcional y solo verifica humanidad. No otorga ventajas competitivas ni modifica elegibilidad o premios.
+World ID es opcional y solo verifica humanidad. No otorga ventajas competitivas ni modifica puntuación, elegibilidad o premios.
