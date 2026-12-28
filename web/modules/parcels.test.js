@@ -5,8 +5,9 @@ const fs=require("node:fs");
 const vm=require("node:vm");
 const source=fs.readFileSync(require.resolve("./parcels.js"),"utf8");
 const context={};
-vm.runInNewContext(source+"\nthis.splitLandBatch=splitLandBatch;",context);
+vm.runInNewContext(source+"\nthis.splitLandBatch=splitLandBatch;this.landPurchaseAmounts=landPurchaseAmounts;",context);
 const splitBatch=context.splitLandBatch;
+const landAmounts=context.landPurchaseAmounts;
 
 test("parcel cards show defense from each parcel's actual progression state",()=>{
  assert.match(source,/currentProgression\?currentProgression\.defensePercentageOf\(id\):null/);
@@ -46,4 +47,15 @@ test("automatic quantity purchases use contract-assigned IDs and bounded 25-parc
  assert.doesNotMatch(source,/encodeFunctionData\(\"buyLands\"/);
  assert.doesNotMatch(source,/selectedLandBatch/);
  assert.doesNotMatch(source,/addSelectedLandToBatch|buySelectedLandBatch|clearLandBatch/);
+});
+
+test("parcel purchase reconciliation validates the contract's exact 72.5/12.5/5/10 split",()=>{
+ const amounts=landAmounts(10000n);
+ assert.equal(amounts.prize,7250n);
+ assert.equal(amounts.development,1250n);
+ assert.equal(amounts.liquidity,500n);
+ assert.equal(amounts.creator,1000n);
+ assert.equal(amounts.prize+amounts.development+amounts.liquidity+amounts.creator,10000n);
+ assert.match(source,/liquidityAmount\)===liquidity/);
+ assert.doesNotMatch(source,/price\*7500n|price\*1500n/);
 });
