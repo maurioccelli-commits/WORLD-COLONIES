@@ -146,14 +146,22 @@ describe("ProductionEngine", function () {
     expect(await token.balanceOf(recipients[0])).to.be.gt(0n);
   });
 
-  it("accrues complete hours and preserves fractional remainder", async function () {
+  it("accrues continuously through fractional hours and preserves the exact remainder", async function () {
     const { playerA, engine, token, start } = await fixture();
     await moveTo(start + 3 * 3600 + 1800);
     await engine.connect(playerA).claimProduction();
-    expect(await token.balanceOf(playerA.address)).to.equal(60);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
-    expect(await engine.lastAccruedAt(1)).to.equal(BigInt(start + 3 * 3600));
-    expect(await engine.lastAccruedAt(2)).to.equal(BigInt(start + 3 * 3600));
+    expect(await token.balanceOf(playerA.address)).to.equal(70);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(70);
+    expect(await engine.lastAccruedAt(1)).to.equal(BigInt(start + 3 * 3600 + 1800));
+    expect(await engine.lastAccruedAt(2)).to.equal(BigInt(start + 3 * 3600 + 1800));
+  });
+
+  it("previews five minutes of live production without waiting for a complete hour", async function () {
+    const rate = ethers.parseUnits("10", 18);
+    const { playerA, engine, start } = await fixture(undefined, undefined, rate);
+    await moveTo(start + 5 * 60);
+    const [, pending] = await engine.pendingProduction(1);
+    expect(pending).to.equal(ethers.parseUnits("0.833333333333333333", 18));
   });
 
   it("applies X2 only to the production seconds inside the event window", async function () {
