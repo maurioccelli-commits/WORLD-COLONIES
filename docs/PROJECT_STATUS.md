@@ -69,7 +69,7 @@ La candidata incluye selecci처n de parcelas en el contrato y compra agrupada at�
 
 ## 7. Validaci처n y pendientes
 
-- La CI del commit 056b342c5b1930dbcb2167f734a117bceaf0d6c4 termin처 correctamente en los tres workflows. Los cambios posteriores de esta revisi처n requieren una nueva ejecuci처n verde antes de considerar el PR listo.
+- CI completada correctamente en los tres workflows para el commit f24c511aed64bc759edb6d5015b60cba754a6ddc4: compilaci처n y pruebas de contratos, Devnet, Contracts CI, ranking-stress y verificaci처n Sepolia de solo lectura. Los tres commits posteriores solo modificaron documentaci처n.
 - Falta prueba end-to-end real de World App/MiniKit.
 - Falta alojar el indexador y automatizar el cierre Merkle con una clave operativa limitada.
 - Falta implementar el gestor de liquidez y definir la contraparte CLY.
