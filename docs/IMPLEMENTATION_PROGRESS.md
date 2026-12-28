@@ -1,3 +1,5 @@
+> **Documento histórico:** este registro describe la rama y el PR de reconstrucción anteriores. No representa el estado actual ni las reglas vigentes. Consultar [PROJECT_STATUS.md](PROJECT_STATUS.md), [SEASONAL_GAMEPLAY_SPEC.md](SEASONAL_GAMEPLAY_SPEC.md) y [PLAYER_RULES.md](PLAYER_RULES.md). Cualquier referencia a reservas de combate, niveles 1–5 o reparto 70/20/10 está obsoleta.
+
 # Avance de reconstrucción — WORLD COLONIES
 
 **Rama:** `architecture/modular-foundation`
