@@ -222,7 +222,7 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   }
   const candidates=[...accounts].sort();
   const rows=await queryInBatches(candidates,40,async account=>{
-    const [score,landCount,productionScore,theftScore,validTheftCount,lastScoreAccruedAt]=await Promise.all([
+    const [score,purchasedLandCount,productionScore,theftScore,validTheftCount,lastScoreAccruedAt]=await Promise.all([
       token.rankingScoreOf(account,{blockTag:snapshotBlock}),
       land.purchasedLandCountOf(account,{blockTag:snapshotBlock}),
       token.productionScoreOf(account,{blockTag:snapshotBlock}),
@@ -231,7 +231,7 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
       token.lastScoreAccruedAt(account,{blockTag:snapshotBlock})
     ]);
     return {
-      account,score:BigInt(score),landCount:BigInt(landCount),
+      account,score:BigInt(score),purchasedLandCount:BigInt(purchasedLandCount),
       productionScore:BigInt(productionScore),theftScore:BigInt(theftScore),
       validTheftCount:BigInt(validTheftCount),lastScoreAccruedAt:BigInt(lastScoreAccruedAt)
     };
@@ -290,21 +290,21 @@ async function buildLiveRanking({provider,seasonManagerAddress,seasonId,fromBloc
     }
   }
   const rows=await queryInBatches([...accounts],40,async account=>{
-    const [score,landCount,productionScore,theftScore,validTheftCount,lastScoreAccruedAt]=await Promise.all([
+    const [score,purchasedLandCount,productionScore,theftScore,validTheftCount,lastScoreAccruedAt]=await Promise.all([
       token.rankingScoreOf(account,{blockTag:snapshotBlock}),
-      land.landCountOf(account,{blockTag:snapshotBlock}),
+      land.purchasedLandCountOf(account,{blockTag:snapshotBlock}),
       token.productionScoreOf(account,{blockTag:snapshotBlock}),
       token.theftScoreOf(account,{blockTag:snapshotBlock}),
       token.validTheftCountOf(account,{blockTag:snapshotBlock}),
       token.lastScoreAccruedAt(account,{blockTag:snapshotBlock})
     ]);
     return {
-      account,score:BigInt(score),landCount:BigInt(landCount),
+      account,score:BigInt(score),purchasedLandCount:BigInt(purchasedLandCount),
       productionScore:BigInt(productionScore),theftScore:BigInt(theftScore),
       validTheftCount:BigInt(validTheftCount),lastScoreAccruedAt:BigInt(lastScoreAccruedAt)
     };
   });
-  const ranked=rankCandidates(rows.filter(row=>row.score/RANKING_SCALE>0n&&row.landCount>0n));
+  const ranked=rankCandidates(rows.filter(row=>row.score/RANKING_SCALE>0n&&row.purchasedLandCount>0n));
   return {
     schema:"world-colonies.live-ranking.v1",
     seasonId:Number(seasonId),snapshotBlock,
