@@ -40,7 +40,7 @@ function addAddress(set, value) {
   }
 }
 
-function eligibleAccountsFromLogs(logs) {
+function scoredAccountsFromLogs(logs) {
   const accounts = new Set();
   for (const log of logs) {
     let event;
@@ -218,7 +218,7 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   for(let start=scanStart;start<=snapshotBlock;start+=scanChunkSize) {
     const end=Math.min(snapshotBlock,start+scanChunkSize-1);
     const logs=await provider.getLogs({address:season.token,fromBlock:start,toBlock:end,topics:[SCORE_TOPICS]});
-    for(const account of eligibleAccountsFromLogs(logs)) accounts.add(account);
+    for(const account of scoredAccountsFromLogs(logs)) accounts.add(account);
   }
   const candidates=[...accounts].sort();
   const rows=await queryInBatches(candidates,40,async account=>{
@@ -286,7 +286,7 @@ async function buildLiveRanking({provider,seasonManagerAddress,seasonId,fromBloc
     for(let start=scanStart;start<=snapshotBlock;start+=scanChunkSize) {
       const end=Math.min(snapshotBlock,start+scanChunkSize-1);
       const logs=await provider.getLogs({address:season.token,fromBlock:start,toBlock:end,topics:[SCORE_TOPICS]});
-      for(const account of eligibleAccountsFromLogs(logs)) accounts.add(account);
+      for(const account of scoredAccountsFromLogs(logs)) accounts.add(account);
     }
   }
   const rows=await queryInBatches([...accounts],40,async account=>{
@@ -333,4 +333,4 @@ async function main() {
 
 if(require.main===module) main().catch(error=>{console.error(error);process.exitCode=1;});
 
-module.exports={eligibleAccountsFromLogs,rankCandidates,allocatePrizes,leafHash,buildMerkleTree,verifyProof,validateScanRange,normalizeScanRange,buildSeasonSnapshot,buildLiveRanking,SCORE_TOPICS,PRIZE_SCHEDULE_BPS,MAX_WINNERS,RANKING_SCALE};
+module.exports={scoredAccountsFromLogs,rankCandidates,allocatePrizes,leafHash,buildMerkleTree,verifyProof,validateScanRange,normalizeScanRange,buildSeasonSnapshot,buildLiveRanking,SCORE_TOPICS,PRIZE_SCHEDULE_BPS,MAX_WINNERS,RANKING_SCALE};
