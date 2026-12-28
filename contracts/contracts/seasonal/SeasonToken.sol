@@ -53,6 +53,7 @@ contract SeasonToken is ERC20 {
 
     error ZeroAddress();
     error OnlySeasonManager();
+    error OnlyPrizeVault();
     error OnlyMinter();
     error InvalidModule();
     error OnlyCombatController();
@@ -255,7 +256,7 @@ contract SeasonToken is ERC20 {
     /// @dev Only this season's registered prize vault may burn; ranking score is never modified.
     function burnForPrize(address account, uint256 amount) external {
         address prizeVault = ISeasonPrizeVaultRegistry(seasonManager).prizeVaultForSeason(seasonId);
-        if (msg.sender != prizeVault || prizeVault == address(0)) revert OnlySeasonManager();
+        if (msg.sender != prizeVault || prizeVault == address(0)) revert OnlyPrizeVault();
         if (account == address(0)) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
         if (amount > freeBalanceOf(account)) revert InsufficientFreeBalance();
