@@ -208,11 +208,14 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   const token=new Contract(season.token,TOKEN_ABI,provider);
   const land=new Contract(landAddress,LAND_ABI,provider);
   const vault=new Contract(vaultAddress,VAULT_ABI,provider);
-  if(!(await token.productionFinalized())) throw new Error("Production must be finalized before ranking snapshot.");
   const snapshotBlock=requestedSnapshotBlock===undefined?await provider.getBlockNumber():Number(requestedSnapshotBlock);
   const {fromBlock:scanStart,chunkSize:scanChunkSize}=normalizeScanRange(fromBlock,snapshotBlock,chunkSize);
-  if(snapshotBlock>await provider.getBlockNumber()) throw new Error("Requested snapshot block is in the future.");
-  const prizePool=await vault.prizePool(seasonId);
+  const latestBlock=await provider.getBlockNumber();
+  if(snapshotBlock>latestBlock) throw new Error("Requested snapshot block is in the future.");
+  if(!(await token.productionFinalized({blockTag:snapshotBlock}))) {
+    throw new Error("Production must be finalized at the requested snapshot block.");
+  }
+  const prizePool=await vault.prizePool(seasonId,{blockTag:snapshotBlock});
 
   const accounts=new Set();
   for(let start=scanStart;start<=snapshotBlock;start+=scanChunkSize) {
