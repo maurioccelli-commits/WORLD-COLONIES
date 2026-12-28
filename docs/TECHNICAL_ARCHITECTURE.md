@@ -55,7 +55,7 @@ El contrato calcula la fuerza por avatar desde el saldo de wallet dividido entre
 
 ### Consumibles
 
-La compra cobra WLD, reparte 72,5/12,5/10/5 y acredita inventario en la misma transacción. La activación de escudo verifica propiedad, ventana de temporada y máximo de dos usos diarios por parcela. El potenciador se consume al ejecutar un ataque.
+La compra cobra WLD, aplica el reparto BPS inmutable configurado para esa temporada y acredita inventario en la misma transacción. La activación de escudo verifica propiedad, ventana de temporada y máximo de dos usos diarios por parcela. El potenciador se consume al ejecutar un ataque.
 
 ### Claim de premio
 
@@ -63,7 +63,7 @@ El contrato verifica prueba Merkle, saldo elegible exacto y estado de claim; que
 
 ## 4. Reparto de ventas y mercado
 
-Parcelas, avatares y consumibles distribuyen 72,5% al pozo de premios, 12,5% a desarrollo/operación, 10% al creador y 5% a liquidez.
+Parcelas y avatares distribuyen 72,5% al pozo de premios, 12,5% a desarrollo/operación, 10% al creador y 5% a liquidez. El reparto de consumibles es independiente, inmutable por temporada y pendiente de aprobación.
 
 El 5% WLD puede acumularse o enviarse a una tesorería configurada. No hay todavía un gestor que cree el pool Uniswap y aporte automáticamente CLY como contraparte. La elección de fee tier, rango, capital y fuente de CLY sigue pendiente.
 
