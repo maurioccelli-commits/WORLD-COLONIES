@@ -82,7 +82,7 @@ Ejecutar verificaciones de solo lectura y pruebas controladas antes de abrir ven
 - Identidad y calendario de temporada.
 - Propietarios, permisos, autorizaciones y dependencias cruzadas.
 - NFT soulbound, ventas cerradas y fondos dirigidos a las tesorerías correctas.
-- Reparto on-chain de parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. La interfaz pública muestra 72,5% al pozo y 27,5% como otros destinos, sin desglosar el destino del creador.
+- Reparto aprobado on-chain de parcelas y avatares: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. El reparto de consumibles es independiente y aún requiere aprobación. La interfaz pública de parcelas/avatares muestra 72,5% al pozo y 27,5% como otros destinos, sin desglosar el destino del creador.
 - Producción, mejoras, combate, elegibilidad, ranking y reclamaciones.
 - Indexador, RPC archive, cursor, reconstrucción de snapshot y proofs.
 - Pool y liquidez.
@@ -109,7 +109,7 @@ Un resultado «correcto» debe provenir de una comprobación real; no basta con 
 - El reclamo de producción es global: el jugador reclama todas las parcelas en una sola transacción, con un intervalo de 3 horas entre reclamos. El primer reclamo se habilita 3 horas después de acuñar su primera parcela. Los reclamos quedan bloqueados durante la guerra total; al cierre se liquida también la fracción final.
 - Solo se puede robar la producción que permanece sin reclamar en la parcela. El CLY ya reclamado y acreditado en la billetera no puede ser robado. Cada ataque calcula sobre el saldo pendiente real al instante de ejecutarse.
 - Cada avatar permite un ataque por ronda global de 6 horas. Un mismo jugador no puede atacar dos veces la misma parcela durante esa ronda. El CLY disponible de la billetera se divide entre sus avatares; atacar no bloquea ni quema CLY.
-- Escudo: 0,05 WLD; cada activación protege una parcela durante 3 horas; máximo 2 usos por parcela y día calendario de Argentina. Potenciador: 0,15 WLD como valor provisional de despliegue (requiere confirmación final); se consume al ejecutar un ataque y suma 25 puntos porcentuales a la fuerza base del avatar. Los dos consumibles reparten ingresos 72,5/12,5/10/5. Los precios se fijan como parámetros inmutables al desplegar cada temporada mediante `SHIELD_PRICE_WLD` y `ATTACK_BOOST_PRICE_WLD`; el valor provisional del potenciador no debe llevarse a Mainnet sin confirmación.
+- Escudo: 0,05 WLD; cada activación protege una parcela durante 3 horas; máximo 2 usos por parcela y día calendario de Argentina. Potenciador: 0,15 WLD como valor provisional de despliegue (requiere confirmación final); se consume al ejecutar un ataque y suma 25 puntos porcentuales a la fuerza base del avatar. El reparto de los consumibles se fija en el constructor mediante `CONSUMABLE_PRIZE_BPS`, `CONSUMABLE_DEVELOPMENT_BPS`, `CONSUMABLE_CREATOR_BPS` y `CONSUMABLE_LIQUIDITY_BPS`; no está aprobado y debe confirmarse antes de habilitar ventas. Los precios se fijan como parámetros inmutables mediante `SHIELD_PRICE_WLD` y `ATTACK_BOOST_PRICE_WLD`; el valor provisional del potenciador no debe llevarse a Mainnet sin confirmación.
 
 ## Persistencia y recuperación
 
