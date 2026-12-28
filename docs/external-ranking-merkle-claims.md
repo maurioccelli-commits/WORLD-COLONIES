@@ -18,7 +18,7 @@ After `ProductionEngine.productionFinalized()` and `SeasonToken.productionFinali
 
 Only wallets with at least one parcel and a positive eligible balance enter the ranking. Purchased or transferred CLY does not create eligibility; production claims and valid steals update the separate eligible ledger. Sorting is descending eligible balance, with ascending wallet address as the deterministic tie-breaker.
 
-The approved 30-position schedule is: ranks 1–10 receive 20%, 15%, 10%, 8%, 7%, 6%, 5%, 4%, 3%, and 2%; ranks 11–20 receive 1.5% each; ranks 21–30 receive 0.5% each. If fewer than 30 eligible winners exist, the vacant shares from ranks 21–30 are redistributed equally among the actual participants. The prize allocator uses cumulative-floor rounding, equal treatment of tied scores, and includes all wallets tied at the 30th position.
+The approved 30-position schedule is: ranks 1–10 receive 20%, 15%, 10%, 8%, 7%, 6%, 5%, 4%, 3%, and 2%; ranks 11–20 receive 1.5% each; ranks 21–30 receive 0.5% each. Vacant rank shares are not redistributed. Only occupied rank positions are allocated; vacant shares and indivisible rounding residue remain in the prize vault for 30 days after season close, then are assigned to the administrator. The prize allocator uses cumulative-floor rounding, equal treatment of tied scores, and includes all wallets tied at the 30th position.
 
 ## Merkle format
 
@@ -41,7 +41,7 @@ The ranking endpoint serves the live top 30 before root publication and the fina
 1. Parcel, avatar and combat-consumable sales deposit their prize share in WLD into `MerklePrizeVault`, tagged to the season. All three sale types use the approved split: 72.5% prize pool, 12.5% development/operation, 10% creator and 5% liquidity.
 2. The finalizer settles all remaining production in bounded batches.
 3. The indexer reads the post-production snapshot and builds the final ranking and Merkle tree.
-4. The season administrator publishes the root, snapshot block, winner count, and total allocation.
+4. The season administrator publishes the root, snapshot block, winner count, and total winner allocation. This allocation may be less than the full prize pool because vacant positions and indivisible rounding residue are retained in the vault.
 5. A 24-hour public review period begins. The root is not yet claimable and ordinary token transfers remain locked during this review.
 6. After the review period, `finalizeSeason` marks season finality. The next season can proceed and ordinary token transfers become available.
 7. Each winner claims independently with their proof. `prizeClaimed[seasonId][wallet]` prevents a second claim; accounting is reduced before WLD is transferred.
@@ -52,7 +52,7 @@ The winner must preserve the exact eligible balance recorded in the snapshot unt
 
 The Merkle proof guarantees that the claimed wallet, snapshot score, rank, and amount are part of the published root. The contract does not recompute the entire ranking on-chain. Correctness of the root therefore depends on the deterministic indexer and the administrator publishing the independently reproducible result.
 
-Before finalizing a root, an operator or reviewer should independently rebuild the snapshot from the same chain, deployment block, and snapshot block, and confirm that the root and total allocation match. The one-day review period is a review window, not an on-chain fraud-proof/challenge mechanism. The 30-day prize-claim window is measured from the season end timestamp; unclaimed allocations can then be swept to the administrator.
+Before finalizing a root, an operator or reviewer should independently rebuild the snapshot from the same chain, deployment block, and snapshot block, and confirm that the root and total allocation match. The one-day review period is a review window, not an on-chain fraud-proof/challenge mechanism. The 30-day prize-claim window is measured from the season end timestamp; the later sweep assigns the full remaining prize-pool balance to the administrator, including unpaid winner allocations, vacant shares and rounding residue.
 
 ## Running the indexer
 
@@ -78,7 +78,7 @@ Required environment:
 
 For multiple seasons with different deployment blocks, set `DEPLOYMENT_BLOCK_<seasonId>`.
 
-Set `rankingApiUrl` in `web/config.js` to the public base URL of this read-only service. The repository intentionally does not provision a paid hosting service automatically.
+Set `rankingApiUrl` in `web/config.js` to the public base URL of this read-only service. The repository intentionally does not provision a paid hosting service automatically. The CLY counterpart for liquidity is sourced from the project treasury; the AMM manager remains to be implemented.
 
 ## Running the Merkle finalizer
 
