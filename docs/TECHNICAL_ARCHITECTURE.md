@@ -63,7 +63,7 @@ El contrato verifica prueba Merkle, puntuación histórica on-chain, parcela com
 
 ## 4. Reparto de ventas y mercado
 
-Parcelas y avatares distribuyen 72,5% al pozo de premios, 12,5% a desarrollo/operación, 10% al creador y 5% a liquidez. El reparto de consumibles es independiente, inmutable por temporada y pendiente de aprobación.
+Parcelas, avatares y consumibles distribuyen 72,5% al pozo de premios, 12,5% a desarrollo/operación, 10% al creador y 5% a liquidez. Los cuatro destinos son fijos y el contrato de consumibles rechaza cualquier reparto alternativo.
 
 El 5% WLD puede acumularse o enviarse a una tesorería configurada. No hay todavía un gestor que cree el pool Uniswap y aporte automáticamente CLY como contraparte. La elección de fee tier, rango, capital y fuente de CLY sigue pendiente.
 
