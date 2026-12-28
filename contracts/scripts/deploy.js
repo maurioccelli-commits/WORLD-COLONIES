@@ -50,7 +50,7 @@ async function main() {
   const [deployer] = await ethers.getSigners();
   const network = await ethers.provider.getNetwork();
   const chainId = Number(network.chainId);
-  const landPriceWld = mainnetEconomicValue("LAND_PRICE_WLD", "10", chainId);
+  const landPriceWld = mainnetEconomicValue("LAND_PRICE_WLD", "1", chainId);
   const avatarPriceWld = mainnetEconomicValue("COMBAT_AVATAR_PRICE_WLD", "2.5", chainId);
   const attackBoostPriceWld = mainnetEconomicValue("ATTACK_BOOST_PRICE_WLD", "0.05", chainId);
   const shieldPriceWld = mainnetEconomicValue("SHIELD_PRICE_WLD", "0.05", chainId);
@@ -61,7 +61,7 @@ async function main() {
   const localWorldChainFork = localWorldChainMainnetFork || localWorldChainSepoliaFork;
   if (chainId === 480 && !localWorldChainMainnetFork) {
     throw new Error(
-      "MAINNET BLOCKED: WORLD COLONIES is not audited; the approved 30-place prize schedule and tie allocation require CI verification and independent audit. " +
+      "MAINNET BLOCKED: public deployment remains disabled pending explicit authorization, verified Mainnet configuration, current CI and gas validation. " +
       "Do not deploy or accept real WLD."
     );
   }
