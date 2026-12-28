@@ -9,6 +9,10 @@ interface IRankingScoreSink {
 
 interface ISeasonClock {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function seasons(uint256 seasonId)
+        external
+        view
+        returns (address token, uint64 startTime, uint64 endTime);
 }
 
 interface IRankingFinality {
