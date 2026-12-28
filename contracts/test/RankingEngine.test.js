@@ -82,30 +82,30 @@ describe("RankingEngine", function () {
 
   it("tracks eligible balances and ignores tokens received by ordinary transfer", async function () {
     const { playerA, playerB, playerC, outsider, token, ranking, production, start } = await fixture();
-    await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1]);
-    await production.connect(playerB).claimProduction([2, 3]);
-    await production.connect(playerC).claimProduction([4]);
+    await moveTo(start + 3 * 3600);
+    await production.connect(playerA).claimProduction();
+    await production.connect(playerB).claimProduction();
+    await production.connect(playerC).claimProduction();
 
-    expect(await ranking.scores(playerA.address)).to.equal(10);
-    expect(await ranking.scores(playerB.address)).to.equal(20);
-    expect(await ranking.scores(playerC.address)).to.equal(10);
+    expect(await ranking.scores(playerA.address)).to.equal(30);
+    expect(await ranking.scores(playerB.address)).to.equal(60);
+    expect(await ranking.scores(playerC.address)).to.equal(30);
 
     await token.connect(playerB).transfer(outsider.address, 5);
-    expect(await ranking.scores(playerB.address)).to.equal(15);
+    expect(await ranking.scores(playerB.address)).to.equal(55);
     expect(await ranking.scores(outsider.address)).to.equal(0);
     expect(await ranking.scores(playerC.address)).to.equal(10);
   });
 
   it("keeps DEX transfers and eligible ranking scores synchronized during a global emergency pause and after resume", async function () {
     const { owner, playerA, playerB, outsider, manager, token, ranking, production, start } = await fixture();
-    await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1]);
-    await production.connect(playerB).claimProduction([2, 3]);
+    await moveTo(start + 3 * 3600);
+    await production.connect(playerA).claimProduction();
+    await production.connect(playerB).claimProduction();
 
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(10);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(30);
     expect(await ranking.scores(playerA.address)).to.equal(10);
-    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(20);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(60);
     expect(await ranking.scores(playerB.address)).to.equal(20);
 
     await manager.setEmergencyPause(true, ethers.id("global emergency pause"));
@@ -138,10 +138,10 @@ describe("RankingEngine", function () {
 
   it("finalizes the configured top N after the season closes", async function () {
     const { playerA, playerB, playerC, manager, token, ranking, production, start } = await fixture();
-    await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1]);
-    await production.connect(playerB).claimProduction([2, 3]);
-    await production.connect(playerC).claimProduction([4]);
+    await moveTo(start + 3 * 3600);
+    await production.connect(playerA).claimProduction();
+    await production.connect(playerB).claimProduction();
+    await production.connect(playerC).claimProduction();
     await token.connect(playerC).transfer(playerA.address, 5);
 
     const season = await manager.seasons(1);
@@ -170,10 +170,10 @@ describe("RankingEngine", function () {
 
   it("includes every player tied at the final paid position", async function () {
     const { playerA, playerB, playerC, manager, ranking, production, start } = await fixture(2);
-    await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1, 5]);
-    await production.connect(playerB).claimProduction([2, 3]);
-    await production.connect(playerC).claimProduction([4, 6]);
+    await moveTo(start + 3 * 3600);
+    await production.connect(playerA).claimProduction();
+    await production.connect(playerB).claimProduction();
+    await production.connect(playerC).claimProduction();
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
@@ -227,7 +227,7 @@ describe("RankingEngine", function () {
     const { playerA, manager, ranking, production, token } = await fixture();
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
-    await expect(production.connect(playerA).claimProduction([1]))
+    await expect(production.connect(playerA).claimProduction())
       .to.be.revertedWithCustomError(production, "ClaimsClosedAfterSeason");
     expect(await ranking.scores(playerA.address)).to.equal(0);
 
