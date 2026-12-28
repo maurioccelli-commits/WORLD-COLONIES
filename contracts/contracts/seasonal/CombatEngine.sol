@@ -218,7 +218,9 @@ contract CombatEngine is ReentrancyGuard {
         internal returns (uint256 pendingAmount, uint256 stolenAmount)
     {
         (address settledOwner, uint256 amount) = productionEngine.settleForCombat(landId);
-        if (settledOwner != defender || amount == 0) revert NoPendingProduction();
+        if (settledOwner != defender) revert InvalidTarget();
+        // A claim may execute before this attack. Resolve the valid attack against the
+        // execution-time pending balance, including zero, rather than reverting on stale UI data.
         pendingAmount = amount;
         if (attackForce > defenseForce) {
             stolenAmount = CombatMath.calculateLoot(pendingAmount, attackForce, defenseForce);
