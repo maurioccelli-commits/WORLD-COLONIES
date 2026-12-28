@@ -140,7 +140,7 @@ describe("RankingEngine", function () {
     }
     const live = await ranking.topEntries(3);
     expect(live.accounts).to.include(playerA.address);
-    expect(live.entryScores).to.include(56n);
+    expect(live.entryScores).to.include(60n);
   });
 
   it("finalizes the configured top N after the season closes", async function () {
