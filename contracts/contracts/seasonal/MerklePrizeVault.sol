@@ -17,10 +17,11 @@ interface IMerkleSeasonManager {
 interface IMerkleSeasonToken {
     function productionFinalized() external view returns (bool);
     function eligibleBalanceOf(address account) external view returns (uint256);
+    function burnEligibleForPrize(address account, uint256 amount) external;
 }
 
 interface IMerkleSeasonLandNFT {
-    function purchasedLandCountOf(address account) external view returns (uint256);
+    function landCountOf(address account) external view returns (uint256);
 }
 
 /// @notice Holds season prize pools and verifies individually claimed off-chain ranking allocations.
@@ -28,6 +29,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint64 public constant ROOT_REVIEW_PERIOD = 1 days;
+    uint64 public constant PRIZE_CLAIM_WINDOW = 30 days;
 
     IERC20 public immutable wld;
     IMerkleSeasonManager public immutable seasonManager;
@@ -42,6 +44,8 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     mapping(uint256 => bytes32) public merkleRoot;
     mapping(uint256 => bool) public rootPublished;
     mapping(uint256 => bool) public seasonFinalized;
+    mapping(uint256 => uint64) public finalizedAt;
+    mapping(uint256 => bool) public expiredPrizesSwept;
     mapping(uint256 => mapping(address => bool)) public prizeClaimed;
     uint256 public totalAccounted;
 
@@ -64,12 +68,15 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error InvalidProof();
     error EligibilityMismatch();
     error InvalidSnapshot();
+    error ClaimWindowExpired();
+    error PrizesAlreadySwept();
 
     event SaleAuthorizationChanged(address indexed sale, bool authorized);
     event PrizeDepositRecorded(uint256 indexed seasonId, address indexed sale, uint256 amount);
     event MerkleRootPublished(uint256 indexed seasonId, bytes32 indexed root, uint256 snapshotBlock, uint256 winnerCount, uint256 totalAllocated, uint64 reviewEndsAt);
     event SeasonPrizesFinalized(uint256 indexed seasonId, bytes32 indexed root, uint256 winnerCount, uint256 totalAllocated);
     event PrizeClaimed(uint256 indexed seasonId, address indexed winner, uint256 amount, uint256 rank);
+    event ExpiredPrizesAssignedToAdmin(uint256 indexed seasonId, address indexed administrator, uint256 amount);
 
     modifier onlySeasonAdmin() {
         _checkOwner();
@@ -128,6 +135,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         if (snapshotBlock_ == 0 || snapshotBlock_ > block.number) revert InvalidSnapshot();
         if (winners == 0) {
             if (root != bytes32(0) || allocated != 0) revert InvalidRoot();
+            allocated = prizePool[seasonId];
         } else {
             if (root == bytes32(0) || allocated != prizePool[seasonId]) revert InvalidRoot();
         }
@@ -146,6 +154,8 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         if (!rootPublished[seasonId]) revert RootNotPublished();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();
         if (block.timestamp < publishedAt[seasonId] + ROOT_REVIEW_PERIOD) revert ReviewPeriodActive();
+        (, , uint64 endTime) = seasonManager.seasons(seasonId);
+        finalizedAt[seasonId] = endTime;
         seasonFinalized[seasonId] = true;
         emit SeasonPrizesFinalized(seasonId, merkleRoot[seasonId], winnerCount[seasonId], totalAllocated[seasonId]);
     }
@@ -160,6 +170,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     ) external nonReentrant {
         if (!seasonManager.isModuleOperational(seasonId, 7)) revert ModulePaused();
         if (!seasonFinalized[seasonId]) revert RootNotPublished();
+        if (expiredPrizesSwept[seasonId] || block.timestamp > uint256(finalizedAt[seasonId]) + PRIZE_CLAIM_WINDOW) revert ClaimWindowExpired();
         if (prizeClaimed[seasonId][msg.sender]) revert AlreadyClaimed();
         if (amount == 0 || rank == 0) revert NoPrize();
 
@@ -167,20 +178,36 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         address landAddress = seasonManager.seasonLandNFT(seasonId);
         if (
             tokenAddress == address(0) || landAddress == address(0) ||
-            IMerkleSeasonLandNFT(landAddress).purchasedLandCountOf(msg.sender) == 0
+            IMerkleSeasonLandNFT(landAddress).landCountOf(msg.sender) == 0
         ) revert EligibilityMismatch();
 
-        // The leaf binds the immutable snapshot block. Current eligible balances may
-        // legitimately change after season finality, so claims never depend on them.
+        // The winner must preserve the exact eligible balance from snapshot through claim.
         bytes32 leaf = keccak256(abi.encode(seasonId, snapshotBlock[seasonId], msg.sender, eligibleScore, rank, amount));
         if (!MerkleProof.verify(proof, merkleRoot[seasonId], leaf)) revert InvalidProof();
+        if (IMerkleSeasonToken(tokenAddress).eligibleBalanceOf(msg.sender) != eligibleScore) revert EligibilityMismatch();
         if (claimedAmount[seasonId] + amount > totalAllocated[seasonId] || amount > totalAccounted) revert InvalidAmount();
 
         prizeClaimed[seasonId][msg.sender] = true;
+        IMerkleSeasonToken(tokenAddress).burnEligibleForPrize(msg.sender, eligibleScore);
         claimedAmount[seasonId] += amount;
         totalAccounted -= amount;
         wld.safeTransfer(msg.sender, amount);
         emit PrizeClaimed(seasonId, msg.sender, amount, rank);
+    }
+
+    /// @notice Assigns all unclaimed prize allocations to the administrator 30 days after season close.
+    function sweepExpiredPrizes(uint256 seasonId) external nonReentrant {
+        if (!seasonFinalized[seasonId]) revert RootNotPublished();
+        if (expiredPrizesSwept[seasonId]) revert PrizesAlreadySwept();
+        if (block.timestamp <= uint256(finalizedAt[seasonId]) + PRIZE_CLAIM_WINDOW) revert ClaimWindowExpired();
+        expiredPrizesSwept[seasonId] = true;
+        uint256 unclaimed = totalAllocated[seasonId] - claimedAmount[seasonId];
+        if (unclaimed != 0) {
+            totalAccounted -= unclaimed;
+            address administrator = seasonManager.owner();
+            wld.safeTransfer(administrator, unclaimed);
+            emit ExpiredPrizesAssignedToAdmin(seasonId, administrator, unclaimed);
+        }
     }
 
     function verifyPrize(
