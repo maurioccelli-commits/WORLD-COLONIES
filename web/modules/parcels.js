@@ -449,5 +449,3 @@ async function upgradeSelectedLand(){
   if(confirmed&&isCurrent()&&globeState.selected)await selectGlobeLand(Number(globeState.selected));
  }
 }
-
-this.landPurchaseAmounts=landPurchaseAmounts;this.splitLandBatch=splitLandBatch;
