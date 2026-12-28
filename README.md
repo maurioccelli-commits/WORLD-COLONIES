@@ -64,7 +64,7 @@ Reparto contractual aprobado para ventas de parcelas, avatares y consumibles:
 - 10% creador.
 - 5% reserva de liquidez.
 
-El 5% de WLD de parcelas y avatares puede acumularse o enviarse a una tesorería configurada. El reparto de ventas de consumibles aún requiere aprobación explícita y se configura como parámetros inmutables por temporada. La creación del pool Uniswap y la aportación de la contraparte CLY no están automatizadas ni aprobadas todavía. No se debe crear ni financiar un pool hasta definir precio, fee tier, rango y fuente de CLY.
+El 5% de WLD de parcelas, avatares y consumibles puede acumularse o enviarse a una tesorería configurada. La creación del pool Uniswap y la aportación de la contraparte CLY no están automatizadas ni aprobadas todavía. No se debe crear ni financiar un pool hasta definir precio, fee tier, rango y fuente de CLY.
 
 ## Devnet y vistas previas
 
