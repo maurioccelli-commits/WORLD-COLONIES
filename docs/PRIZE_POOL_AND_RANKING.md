@@ -83,7 +83,7 @@ La puntuación no depende del saldo CLY que conserve el jugador.
 - CLY recibido mediante una transferencia ERC-20 ordinaria.
 - Intentos de ataque con botín cero.
 
-Comprar, vender, transferir o gastar CLY después de obtener puntuación no reduce la puntuación ni elimina el derecho a cobrar el premio.
+Comprar, vender, transferir o gastar CLY después de obtener puntuación no reduce la puntuación ni elimina el derecho a cobrar el premio. No existe un saldo CLY elegible que deba conservarse, bloquearse, quemarse o entregarse para entrar en el ranking o cobrar. La titularidad de una parcela es una condición de participación separada del saldo de tokens.
 
 ## 5. Ranking final mediante indexador y Merkle
 
@@ -98,7 +98,7 @@ La raíz se publica en `MerklePrizeVault` y queda disponible durante 24 horas pa
 Para cobrar:
 
 1. La prueba Merkle debe corresponder a la temporada, bloque, wallet, puntuación, puesto e importe.
-2. El contrato verifica que la puntuación registrada para el ganador coincide con la hoja.
+2. El contrato verifica que la puntuación registrada para el ganador coincide con la hoja y que la wallet conserva al menos una parcela; esta última condición es independiente del saldo CLY.
 3. El contrato transfiere el premio WLD una sola vez.
 
 **No se quema CLY ni se exige entregar o conservar tokens para cobrar; el premio se transfiere en WLD.** La puntuación acumulada es independiente del balance ERC-20.
