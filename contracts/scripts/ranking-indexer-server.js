@@ -151,7 +151,8 @@ const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,"http://localhost");
   if(url.pathname==="/health"){
    const network=await provider.getNetwork();
-   send(res,200,{ok:true,chainId:network.chainId.toString()});return;
+   if(rankingStore)await rankingStore.healthCheck();
+   send(res,200,{ok:true,chainId:network.chainId.toString(),database:rankingStore?"connected":"memory-only"});return;
   }
   const rankingMatch=url.pathname.match(/^\/api\/seasons\/(\d+)\/ranking$/);
   if(rankingMatch){
@@ -175,5 +176,9 @@ const server=http.createServer(async(req,res)=>{
  }
 });
 
-server.listen(PORT,"0.0.0.0",()=>process.stdout.write("WORLD COLONIES ranking indexer listening on "+PORT+"\n"));
-process.on("SIGTERM",()=>{server.close(()=>provider.destroy().then(()=>process.exit(0)))});
+async function start(){
+ if(rankingStore)await rankingStore.initialize();
+ server.listen(PORT,"0.0.0.0",()=>process.stdout.write("WORLD COLONIES ranking indexer listening on "+PORT+"\\n"));
+}
+start().catch(error=>{console.error("Ranking indexer startup failed:",error);process.exit(1)});
+process.on("SIGTERM",()=>{server.close(async()=>{await provider.destroy();if(rankingStore)await rankingStore.close();process.exit(0)})});
