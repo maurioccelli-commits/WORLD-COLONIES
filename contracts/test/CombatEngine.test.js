@@ -120,7 +120,7 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     const first = await combat.attacks(1);
     expect(first.attackForce).to.equal(ethers.parseUnits("40", 18));
 
-    const transferAmount = ethers.parseUnits("20", 18);
+    const transferAmount = ethers.parseUnits("25", 18);
     await token.connect(attacker).transfer(owner.address, transferAmount);
     expect(await token.freeBalanceOf(attacker.address)).to.equal(await token.balanceOf(attacker.address));
 
