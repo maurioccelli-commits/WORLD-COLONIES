@@ -62,9 +62,9 @@ Orden determinista:
 1. Saldo elegible descendente.
 2. Dirección de wallet ascendente para ordenar wallets empatadas.
 
-La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, `eligibleScore`, `rank` y `amount`. La raíz se publica en `MerklePrizeVault` mediante una operación administrativa después del período de revisión.
+La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, `eligibleScore`, `rank` y `amount`. La raíz se publica en `MerklePrizeVault` por el administrador o por una wallet autorizada para esa temporada. El administrador puede revocar esa autorización y cancelar una raíz no finalizada durante el período de revisión.
 
-**Límite importante:** el contrato valida la prueba individual y las condiciones de cobro, pero no puede demostrar por sí solo que el indexador incluyó correctamente a todos los participantes ni que el ranking completo está libre de omisiones. El período de revisión de 24 horas es una ventana de revisión operativa, no un mecanismo on-chain de fraude/desafío. La publicación de la raíz sigue bajo autoridad administrativa.
+**Límite importante:** el contrato valida la prueba individual y las condiciones de cobro, pero no puede demostrar por sí solo que el indexador incluyó correctamente a todos los participantes ni que el ranking completo está libre de omisiones. El período de revisión de 24 horas es una ventana de revisión operativa, no un mecanismo on-chain de fraude/desafío. La publicación puede ejecutarla el administrador o el finalizador autorizado de esa temporada; el administrador conserva la facultad de revocar el permiso y cancelar una raíz antes de finalizarla.
 
 ## 5. Condición obligatoria para cobrar
 
@@ -83,7 +83,7 @@ El plazo para reclamar es de 30 días desde el timestamp de cierre de la tempora
 
 - La producción se liquida hasta el segundo exacto de cierre, incluida la fracción final.
 - El ranking usa el bloque snapshot de cierre y la raíz Merkle se prepara fuera de cadena.
-- La raíz se revisa durante 24 horas y después la publica la autoridad administrativa.
+- La raíz se publica por el administrador o un finalizador autorizado por temporada; se revisa durante 24 horas. El cierre final posterior es permissionless.
 - Los reclamos son individuales y atómicos: validar prueba, comprobar saldo elegible exacto, quemar saldo y pagar WLD.
 - El script `finalize-merkle-season.js` sigue siendo manual y requiere una cuenta administrativa autorizada.
 - El indexador y el worker de automatización todavía no están alojados. `rankingApiUrl` permanece vacío.
@@ -97,7 +97,7 @@ El feed de ataques muestra únicamente eventos `AttackResolved` confirmados por 
 ## 8. Pendiente antes de producción
 
 - Alojar y monitorear el indexador; configurar `rankingApiUrl`.
-- Automatizar el snapshot, generación de ranking y publicación de raíz con una clave operativa separada y permisos limitados/revocables.
+- Configurar y autorizar la clave operativa del worker Merkle, cuyo permiso de publicación está limitado por temporada y puede revocarse. El workflow de GitHub Actions ya está incorporado, pero permanece desactivado por defecto.
 - Validar los lotes de finalización y el gas en World Chain.
 - Completar revisión interna de permisos, invariantes, pruebas automatizadas y análisis estático; no se contratará auditoría externa paga.
 - Implementar el gestor de liquidez AMM. La contraparte CLY saldrá de la tesorería del proyecto; fee tier, rango, capital y política de gestión siguen pendientes.
