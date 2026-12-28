@@ -43,7 +43,18 @@ Este documento describe la arquitectura de la candidata actual. Para las reglas 
 
 ### Compra agrupada de parcelas
 
-El contrato selecciona internamente los IDs disponibles, cobra el total, distribuye WLD y acuña todos los NFT en una sola transacción atómica. No recibe listas de IDs desde el navegador ni utiliza VRF. Contrato y cliente admiten de 1 a 100 parcelas por operación.
+El contrato selecciona internamente los IDs disponibles, cobra el total, distribuye WLD y acuña todos los NFT en una sola transacción atómica. No recibe listas de IDs desde el navegador ni utiliza VRF. El contrato admite de 1 a 100 parcelas y el cliente construye una única UserOperation con `approve(WLD)` + `buyAvailableLands(quantity)`. Esto demuestra la capacidad del contrato y del payload del cliente, no la aceptación del lote máximo por World App. La documentación oficial confirma que MiniKit ejecuta atómicamente varias llamadas dentro de World App, pero no publica un máximo de llamadas ni un límite de gas aplicable a esta compra. Por eso `WC_WORLD_APP_BATCH_READY` permanece en `false` y todas las compras agrupadas siguen bloqueadas hasta una prueba real dentro de World App.
+
+Benchmark Hardhat local (compra directa del contrato; no incluye overhead de Smart Account, EntryPoint ni UserOperation):
+
+| Parcelas | Calldata `buyAvailableLands` | Gas consumido |
+|---:|---:|---:|
+| 1 | 36 bytes | 587.616 |
+| 25 | 36 bytes | 2.116.628 |
+| 50 | 36 bytes | 3.748.618 |
+| 100 | 36 bytes | 6.968.864 |
+
+La prueba real debe validar el envío MiniKit, la confirmación de UserOperation, el receipt on-chain, los eventos de todas las parcelas, el cobro total y el reparto. No se debe habilitar 100 solo porque pase Hardhat; se debe medir en World App una escalera de cantidades (1, 5, 10, 25, 50, 100) y fijar el máximo operativo en el mayor tamaño confirmado con margen suficiente.
 
 ### Reclamo de producción
 
@@ -90,5 +101,5 @@ El 5% WLD puede acumularse o enviarse a una tesorería configurada. No hay todav
 - PR #26 sigue en draft.
 - World Chain Sepolia tiene un despliegue técnico anterior con MockWLD y ventas detenidas; esta rama no lo modifica.
 - No hay despliegue Mainnet ni pool Uniswap financiado.
-- No hay CI verde asociada al último commit. No fusionar hasta ejecutar y revisar la CI actual.
-- Falta prueba end-to-end real de World App/MiniKit, indexador alojado, automatización del cierre Merkle, gestor de liquidez, confirmación de precios y auditoría externa.
+- En el head `a1f24d40ac705101e2b86a36a94a47f9ad6e7a68`, los tres workflows de CI finalizaron correctamente. Esto no sustituye la prueba end-to-end dentro de World App.
+- Falta prueba end-to-end real de World App/MiniKit (incluido el máximo de parcelas por UserOperation), indexador alojado, automatización del cierre Merkle, gestor de liquidez y confirmación de precios. No se ha contratado auditoría externa.
