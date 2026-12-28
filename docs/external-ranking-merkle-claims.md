@@ -18,7 +18,7 @@ After `ProductionEngine.productionFinalized()` and `SeasonToken.productionFinali
 
 Only wallets with at least one parcel and a positive eligible balance enter the ranking. Purchased or transferred CLY does not create eligibility; production claims and valid steals update the separate eligible ledger. Sorting is descending eligible balance, with ascending wallet address as the deterministic tie-breaker.
 
-The prize allocator reproduces the approved 30-position schedule, cumulative-floor rounding, equal treatment of tied scores, cutoff ties, and redistribution of vacant positions. Ties at the 30th position are included in full.
+The approved 30-position schedule is: ranks 1–10 receive 20%, 15%, 10%, 8%, 7%, 6%, 5%, 4%, 3%, and 2%; ranks 11–20 receive 1.5% each; ranks 21–30 receive 0.5% each. If fewer than 30 eligible winners exist, the vacant shares from ranks 21–30 are redistributed equally among the actual participants. The prize allocator uses cumulative-floor rounding, equal treatment of tied scores, and includes all wallets tied at the 30th position.
 
 ## Merkle format
 
