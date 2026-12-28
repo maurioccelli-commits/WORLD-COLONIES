@@ -857,7 +857,7 @@ async function readAdminSaleStatus(configKey){
   const abi=isLand?ADMIN_SALE_CONTROL_ABI:["function paused() view returns(bool)","function resumeSale()"];
   const sale=new ethers.Contract(address,abi,readProvider||provider);
   const paused=await sale.paused();
-  const started=isLand?await sale.saleStarted():true;
+  const started=await sale.saleStarted();
   return {configured:true,started,paused};
  }catch(_){return {configured:false,started:false,paused:true};}
 }
@@ -932,7 +932,7 @@ async function refreshAdminOperations(){
     const phaseTwoStart=start+Math.floor((end-start)/3);canOpen=now<end&&state!==3;
     detail+=" Venta de avatares automática desde fase 2 ("+formatSeasonTimestamp(phaseTwoStart)+"). "+(now<phaseTwoStart?"Apertura programada":now<end?"ventana de venta abierta":"temporada cerrada")+".";
     if(!avatarLocal.configured){operational=false;detail+=" Contrato de venta local sin comprobar.";}
-    else{operational=operational&&!avatarLocal.paused;detail+=" Contrato local: "+(avatarLocal.paused?"pausado":"sin pausa administrativa")+".";}
+    else{const windowExpected=now>=start+Math.floor((end-start)/3)&&now<end&&state===0;operational=operational&&(!windowExpected||avatarLocal.started)&&!avatarLocal.paused;detail+=" Contrato local: "+(avatarLocal.paused?"pausado":avatarLocal.started?"ventana automática abierta":"configurado; apertura según fase 2")+".";}
    }
    return {state,operational,detail,canOpen};
   })};
