@@ -17,7 +17,7 @@ Este runbook separa el despliegue de prueba ya existente de cualquier despliegue
 3. Confirmar chain ID, RPC, WLD oficial, direcciones de tesorerías y saldo de gas.
 4. Confirmar el owner/administrador de temporada y si la operación se hará mediante Safe.
 5. Confirmar duración de temporada y que la temporada anterior esté liquidada y finalizada.
-6. Confirmar precio de parcela, precio de avatar, precio de escudo y precio de potenciador.
+6. Aplicar el precio de parcela ya confirmado de 1 WLD y verificar los precios aprobados de avatar, escudo y potenciador.
 7. Confirmar direcciones de `DevelopmentTreasury`, `CreatorTreasury`, `MerklePrizeVault` y gestor de liquidez.
 8. No continuar si una dirección de tesorería no está verificada o si el destino de liquidez no puede recibir y administrar los fondos.
 
@@ -27,7 +27,7 @@ Los scripts aceptan parámetros de entorno. `deploy.js` bloquea World Chain Main
 
 | Variable | Default | Estado |
 |---|---:|---|
-| `LAND_PRICE_WLD` | 10 en testnet | Provisional; Mainnet exige valor explícito |
+| `LAND_PRICE_WLD` | 1 en testnet | Precio aprobado; Mainnet exige valor explícito |
 | `COMBAT_AVATAR_PRICE_WLD` | 2.5 en testnet | Provisional; Mainnet exige valor explícito |
 | `SHIELD_PRICE_WLD` | 0.05 | Precio de escudo |
 | `ATTACK_BOOST_PRICE_WLD` | 0.15 en testnet | Provisional; Mainnet exige valor explícito |
@@ -77,7 +77,7 @@ Cada venta de parcela, avatar o consumible reparte:
 - 10% creador.
 - 5% liquidez.
 
-El 5% WLD se acumula o se envía a la tesorería configurada. No hay un gestor que cree el pool Uniswap ni aporte automáticamente la contraparte CLY. No configurar una dirección de router o posición Uniswap como tesorería sin implementar y probar el gestor de liquidez. No usar fondos del pozo, desarrollo o creador para financiar CLY sin una decisión explícita.
+El 5% WLD se acumula o se envía a la tesorería configurada. La contraparte CLY saldrá de la tesorería del proyecto. Aún falta implementar y probar el gestor que transfiera y empareje ambos activos; no configurar una dirección de router o posición Uniswap como tesorería.
 
 ## 6. Verificación posterior
 
@@ -111,9 +111,8 @@ No desplegar ni abrir ventas si ocurre cualquiera de estas condiciones:
 
 - CI del último commit no está verde.
 - No hay autorización explícita para el despliegue.
-- Precio de parcela o potenciador sigue sin confirmar.
 - Direcciones de WLD/tesorerías no están verificadas.
-- No hay fuente de contraparte CLY ni gestor de liquidez probado.
+- La fuente CLY está definida en tesorería; falta implementar y probar el gestor de liquidez AMM.
 - No hay validación MiniKit para operaciones agrupadas.
 - Indexador/API no está disponible.
 - No hay plan de administración de claves ni auditoría/revisión de seguridad.
