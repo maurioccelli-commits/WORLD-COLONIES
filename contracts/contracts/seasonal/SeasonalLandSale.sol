@@ -34,12 +34,13 @@ interface ISeasonalLandNFT {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-/// @notice Primary land sale. Splits every WLD payment atomically: 75/15/10.
+/// @notice Primary land sale. Splits every WLD payment atomically: 72.5/12.5/10/5.
 contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
-    uint256 public constant PRIZE_BPS = 7_500;
-    uint256 public constant DEVELOPMENT_BPS = 1_500;
+    uint256 public constant PRIZE_BPS = 7_250;
+    uint256 public constant DEVELOPMENT_BPS = 1_250;
+    uint256 public constant LIQUIDITY_BPS = 500;
     uint256 public constant BPS_DENOMINATOR = 10_000;
     uint256 public constant MAX_SALE_LAND_ID = 16_500;
     uint256 public constant MAX_LAND_BATCH = 100;
@@ -50,6 +51,9 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     address public immutable prizeVault;
     address public immutable developmentTreasury;
     address public immutable creatorTreasury;
+    address public liquidityTreasury;
+    uint256 public liquidityReserveAccrued;
+    bool public liquidityTreasuryConfigured;
     uint256 public immutable landPrice;
 
     bool public saleStarted;
@@ -67,6 +71,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     error InvalidPrizeSeason();
     error SaleWindowClosed();
     error AdminOwnerMismatch();
+    error InvalidLiquidityTreasury();
+    error LiquidityTreasuryAlreadyConfigured();
 
     event SaleStarted(uint256 indexed landPrice);
     modifier onlySeasonAdmin() {
@@ -75,6 +81,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         _;
     }
 
+    event LiquidityTreasuryConfigured(address indexed treasury);
+
     event LandPurchased(
         address indexed buyer,
         uint256 indexed landId,
@@ -82,6 +90,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         uint256 totalPaid,
         uint256 prizeAmount,
         uint256 developmentAmount,
+        uint256 liquidityAmount,
         uint256 creatorAmount
     );
 
@@ -115,6 +124,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         prizeVault = prizeVault_;
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
+        liquidityTreasury = address(this);
         landPrice = landPrice_;
     }
 
@@ -123,6 +133,20 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         if (saleStarted) revert SaleAlreadyStarted();
         saleStarted = true;
         emit SaleStarted(landPrice);
+    }
+
+    /// @notice Sets the dedicated liquidity manager once; accrued 5% reserves are forwarded atomically.
+    function setLiquidityTreasury(address treasury) external onlySeasonAdmin {
+        if (liquidityTreasuryConfigured) revert LiquidityTreasuryAlreadyConfigured();
+        if (treasury == address(0) || treasury == address(this) || treasury.code.length == 0) revert InvalidLiquidityTreasury();
+        liquidityTreasuryConfigured = true;
+        liquidityTreasury = treasury;
+        emit LiquidityTreasuryConfigured(treasury);
+        uint256 accrued = liquidityReserveAccrued;
+        if (accrued != 0) {
+            liquidityReserveAccrued = 0;
+            wld.safeTransfer(treasury, accrued);
+        }
     }
 
     /// @notice Emergency pause; cannot change price, destinations, or collected funds.
@@ -197,12 +221,15 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         uint256 amount = landPrice * quantity;
         uint256 prizeAmount = Math.mulDiv(amount, PRIZE_BPS, BPS_DENOMINATOR);
         uint256 developmentAmount = Math.mulDiv(amount, DEVELOPMENT_BPS, BPS_DENOMINATOR);
-        uint256 creatorAmount = amount - prizeAmount - developmentAmount;
+        uint256 liquidityAmount = Math.mulDiv(amount, LIQUIDITY_BPS, BPS_DENOMINATOR);
+        uint256 creatorAmount = amount - prizeAmount - developmentAmount - liquidityAmount;
 
         wld.safeTransferFrom(msg.sender, address(this), amount);
         wld.safeTransfer(prizeVault, prizeAmount);
         IPrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
         wld.safeTransfer(developmentTreasury, developmentAmount);
+        if (liquidityTreasury == address(this)) liquidityReserveAccrued += liquidityAmount;
+        else wld.safeTransfer(liquidityTreasury, liquidityAmount);
         wld.safeTransfer(creatorTreasury, creatorAmount);
 
         firstLandId = landIds[0];
@@ -223,7 +250,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
                 landPrice,
                 Math.mulDiv(landPrice, PRIZE_BPS, BPS_DENOMINATOR),
                 Math.mulDiv(landPrice, DEVELOPMENT_BPS, BPS_DENOMINATOR),
-                landPrice - Math.mulDiv(landPrice, PRIZE_BPS, BPS_DENOMINATOR) - Math.mulDiv(landPrice, DEVELOPMENT_BPS, BPS_DENOMINATOR)
+                Math.mulDiv(landPrice, LIQUIDITY_BPS, BPS_DENOMINATOR),
+                landPrice - Math.mulDiv(landPrice, PRIZE_BPS, BPS_DENOMINATOR) - Math.mulDiv(landPrice, DEVELOPMENT_BPS, BPS_DENOMINATOR) - Math.mulDiv(landPrice, LIQUIDITY_BPS, BPS_DENOMINATOR)
             );
         }
 
