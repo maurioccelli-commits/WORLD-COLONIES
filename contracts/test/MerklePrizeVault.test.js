@@ -52,7 +52,7 @@ describe("MerklePrizeVault", function () {
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [address]);
   }
 
-  it("publishes a reviewed root, blocks transfers until finality, pays once and preserves accounting", async function () {
+  it("publishes a reviewed root, burns the exact eligible balance and pays once", async function () {
     const { player, outsider, wld, manager, token, production, vault, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address);
@@ -71,11 +71,12 @@ describe("MerklePrizeVault", function () {
     await vault.finalizeSeason(1);
     expect(await vault.seasonFinalized(1)).to.equal(true);
 
-    await token.connect(player).transfer(outsider.address, 1); // Later transfers must not invalidate the frozen snapshot proof.
     await expect(vault.connect(player).claimPrize(1, 100, 1, amount, []))
       .to.emit(vault, "PrizeClaimed")
       .withArgs(1, player.address, amount, 1);
     expect(await wld.balanceOf(player.address)).to.equal(amount);
+    expect(await token.balanceOf(player.address)).to.equal(0n);
+    expect(await token.eligibleBalanceOf(player.address)).to.equal(0n);
     expect(await vault.totalAccounted()).to.equal(0);
     await expect(vault.connect(player).claimPrize(1, 100, 1, amount, []))
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
@@ -95,6 +96,27 @@ describe("MerklePrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "EligibilityMismatch");
     await expect(vault.connect(player).claimPrize(1, 99, 1, 1000, []))
       .to.be.revertedWithCustomError(vault, "InvalidProof");
+    await token.connect(player).transfer(outsider.address, 1);
+    expect(await token.eligibleBalanceOf(player.address)).to.equal(99n);
+    await expect(vault.connect(player).claimPrize(1, 100, 1, 1000, []))
+      .to.be.revertedWithCustomError(vault, "EligibilityMismatch");
+  });
+
+  it("assigns unclaimed prizes to the administrator 30 days after season close", async function () {
+    const { owner, player, wld, token, production, vault, start, season } = await fixture();
+    await moveTo(start);
+    await mintAndFinalizeProduction(production, token, player.address);
+    await moveTo(Number(season.endTime));
+    const snapshotBlock = await ethers.provider.getBlockNumber();
+    const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
+    await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
+    await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
+    await vault.finalizeSeason(1);
+    await moveTo(Number(season.endTime) + 30 * 24 * 60 * 60 + 1);
+    await vault.sweepExpiredPrizes(1);
+    expect(await wld.balanceOf(owner.address)).to.equal(1000n);
+    expect(await vault.totalAccounted()).to.equal(0n);
+    expect(await vault.expiredPrizesSwept(1)).to.equal(true);
   });
 
   it("requires production finalization and a complete prize-pool allocation before root publication", async function () {
