@@ -45,5 +45,8 @@
     "cookie": "0.7.2",
     "solc": "0.8.39",
     "tmp": "0.2.7"
+  },
+  "dependencies": {
+    "postgres": "^3.4.7"
   }
 }
