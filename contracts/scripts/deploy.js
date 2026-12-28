@@ -181,6 +181,11 @@ async function main() {
   await (await vault.setSaleAuthorization(await avatarSale.getAddress(), true)).wait();
   await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
 
+  const consumables = await deployContract("CombatConsumables", [
+    deployer.address, wld, await land.getAddress(), await manager.getAddress(), await vault.getAddress(),
+    developmentTreasury, creatorTreasury, seasonId
+  ]);
+
   const liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
   if (liquidityTreasuryAddress) {
     if (!ethers.isAddress(liquidityTreasuryAddress) || (await ethers.provider.getCode(liquidityTreasuryAddress)) === "0x") {
@@ -188,6 +193,7 @@ async function main() {
     }
     await (await sale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
     await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+    await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
   }
 
   const production = await deployContract("ProductionEngine", [
@@ -241,6 +247,8 @@ async function main() {
     seasonId
   ]);
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
+  await (await consumables.setCombatEngine(await combat.getAddress())).wait();
+  await (await combat.setConsumables(await consumables.getAddress())).wait();
 
   const controllerAddress = await adminAssets.getAddress();
   const [registryOwner, controllerOwner, landController, avatarController, progressionController] = await Promise.all([
@@ -254,7 +262,7 @@ async function main() {
   }
 
   // Transfer every Ownable administrative surface to ADMIN_OWNER_ADDRESS only after setup is complete.
-  const ownableContracts = [manager, vault, land, sale, avatarNFT, avatarSale, progression, adminAssets];
+  const ownableContracts = [manager, vault, land, sale, avatarNFT, avatarSale, consumables, progression, adminAssets];
   for (const contract of ownableContracts) {
     await (await contract.transferOwnership(adminOwnerAddress)).wait();
     if ((await contract.owner()).toLowerCase() !== adminOwnerAddress.toLowerCase()) {
@@ -296,6 +304,7 @@ async function main() {
     rankingEngine: ethers.ZeroAddress,
     prizeVault: await vault.getAddress(),
     combatEngine: await combat.getAddress(),
+    combatConsumables: await consumables.getAddress(),
     landProgression: await progression.getAddress(),
     combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : localWorldChainSepoliaFork ? "SIMULATED ON LOCAL WORLD CHAIN SEPOLIA FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : chainId === 11155111 ? "DEPLOYED TO ETHEREUM SEPOLIA" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
