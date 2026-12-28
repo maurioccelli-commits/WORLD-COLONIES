@@ -11,7 +11,7 @@
 ## 2. Precio y venta
 
 - Precio predeterminado de testnet: 2,50 WLD por avatar. Mainnet exige configurar `COMBAT_AVATAR_PRICE_WLD` explícitamente; el precio queda inmutable en cada contrato de venta.
-- La venta de avatares requiere apertura explícita del owner desde el comienzo de la fase 2; no se abre automáticamente.
+- La venta de avatares se abre automáticamente al comienzo de la fase 2 según el reloj on-chain de SeasonManager; no requiere una transacción de apertura ni intervención del administrador. El administrador puede pausar, deshabilitar o reanudar el módulo AvatarSales.
 - La venta usa WLD oficial configurado para la temporada.
 - El reparto contractual de ventas es 72,5% al pozo de premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez.
 - La compra por cantidad es atómica: pago, reparto y acuñación se revierten juntos si falla alguna etapa.
@@ -30,11 +30,11 @@ El saldo CLY disponible de la wallet se divide equitativamente entre todos sus a
 
 Umbrales por avatar: 12,5 CLY = 10%; 25 = 20%; 50 = 30%; 100 = 40%; 200 = 50%; 400 = 60%; 800 = 70%; 1.600 = 80%; 3.200 = 90%; 6.400 = 100%.
 
-El potenciador suma 25 puntos porcentuales fijos, hasta 125%. El precio predeterminado de 0,15 WLD es provisional y requiere confirmación antes de Mainnet.
+El potenciador suma 25 puntos porcentuales fijos, hasta 125%. Su precio aprobado es 0,05 WLD por unidad.
 
 ## 5. Estado de implementación
 
 - `CombatAvatarNFT` y `CombatAvatarSale` están incluidos en la candidata.
 - La interfaz muestra la cantidad de avatares y calcula la fuerza por avatar.
-- La venta de avatares permanece detenida hasta que la temporada y los contratos estén configurados y se autorice la apertura.
+- La venta de avatares queda programada al registrar el NFT de la temporada y se abre automáticamente en fase 2 si el módulo no está pausado.
 - No se ha desplegado esta candidata en Mainnet.
