@@ -22,7 +22,7 @@ Estados: ACTIVE, PAUSED, DISABLED y COMPLETED. Los módulos se pueden pausar de 
 ## 2. Apertura de ventas
 
 - Parcelas: apertura explícita del owner; una vez abiertas, permanecen habilitadas desde el inicio hasta el cierre de temporada.
-- Avatares: apertura explícita del owner desde la fase 2 (primer tercio de temporada). En una temporada de 15 días, fase 2 comienza al iniciar el día 6.
+- Avatares: apertura automática al inicio de fase 2, calculada por SeasonManager a partir del inicio y duración configurados de la temporada. No requiere transacción de apertura ni keeper. El owner puede pausar, deshabilitar o reanudar el módulo AvatarSales.
 - Consumibles: habilitados durante la temporada cuando el módulo 9 está operativo y la temporada está activa.
 - No abrir ventas si la temporada anterior no fue liquidada y finalizada, o si no están configurados los destinos WLD.
 
