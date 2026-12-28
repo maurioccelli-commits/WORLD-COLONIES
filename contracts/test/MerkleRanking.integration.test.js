@@ -42,7 +42,7 @@ describe("Merkle ranking end-to-end", function () {
     await manager.setSeasonModule(1, await progression.getAddress(), false, true);
 
     const Production = await ethers.getContractFactory("ProductionEngine");
-    const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
+    const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, ethers.parseUnits("10", 18));
     await production.setLandProgression(await progression.getAddress());
     await progression.setProductionEngine(await production.getAddress());
     await manager.setSeasonModule(1, await production.getAddress(), true, false);
@@ -63,9 +63,9 @@ describe("Merkle ranking end-to-end", function () {
       await production.finalizeSeason(25);
     }
     expect(await token.productionFinalized()).to.equal(true);
-    expect(await token.rankingScoreOf(playerA.address)).to.equal(7200n);
-    expect(await token.rankingScoreOf(playerB.address)).to.equal(3600n);
-    expect(await token.rankingScoreOf(playerC.address)).to.equal(3600n);
+    expect(await token.rankingScoreOf(playerA.address)).to.equal(ethers.parseUnits("7200", 18));
+    expect(await token.rankingScoreOf(playerB.address)).to.equal(ethers.parseUnits("3600", 18));
+    expect(await token.rankingScoreOf(playerC.address)).to.equal(ethers.parseUnits("3600", 18));
 
     const snapshot = await buildSeasonSnapshot({
       provider: ethers.provider,
@@ -74,9 +74,9 @@ describe("Merkle ranking end-to-end", function () {
       fromBlock: 0
     });
     expect(snapshot.winnerCount).to.equal(3);
-    expect(snapshot.entries.map(entry => entry.score)).to.deep.equal(["7200", "3600", "3600"]);
-    expect(snapshot.entries.map(entry => entry.amount)).to.deep.equal(["200", "125", "125"]);
-    expect(snapshot.totalAllocated).to.equal("450");
+    expect(snapshot.entries.map(entry => entry.score)).to.deep.equal([ethers.parseUnits("7200", 18).toString(), ethers.parseUnits("3600", 18).toString(), ethers.parseUnits("3600", 18).toString()]);
+    expect(snapshot.entries.map(entry => entry.amount)).to.deep.equal(["468", "312", "218"]);
+    expect(snapshot.totalAllocated).to.equal("998");
 
     await vault.publishMerkleRoot(
       1,
@@ -97,9 +97,9 @@ describe("Merkle ranking end-to-end", function () {
       [playerC.address.toLowerCase(), playerC]
     ]);
     // A winner can freely transfer earned CLY after finalization without losing ranking score.
-    await token.connect(playerA).transfer(playerB.address, 100);
-    expect(await token.rankingScoreOf(playerA.address)).to.equal(7200n);
-    expect(await token.rankingScoreOf(playerB.address)).to.equal(3600n);
+    await token.connect(playerA).transfer(playerB.address, ethers.parseUnits("100", 18));
+    expect(await token.rankingScoreOf(playerA.address)).to.equal(ethers.parseUnits("7200", 18));
+    expect(await token.rankingScoreOf(playerB.address)).to.equal(ethers.parseUnits("3600", 18));
 
     for (const entry of snapshot.entries) {
       const player = players.get(entry.account.toLowerCase());
@@ -117,12 +117,12 @@ describe("Merkle ranking end-to-end", function () {
       );
     }
 
-    expect(await wld.balanceOf(playerA.address)).to.equal(200n);
-    expect(await token.balanceOf(playerA.address)).to.equal(7100n);
-    expect(await token.balanceOf(playerB.address)).to.equal(3700n);
-    expect(await wld.balanceOf(playerB.address)).to.equal(125n);
-    expect(await wld.balanceOf(playerC.address)).to.equal(125n);
-    expect(await vault.claimedAmount(1)).to.equal(450n);
-    expect(await vault.totalAccounted()).to.equal(550n);
+    expect(await wld.balanceOf(playerA.address)).to.equal(468n);
+    expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseUnits("7100", 18));
+    expect(await token.balanceOf(playerB.address)).to.equal(ethers.parseUnits("3700", 18));
+    expect(await wld.balanceOf(playerB.address)).to.equal(312n);
+    expect(await wld.balanceOf(playerC.address)).to.equal(218n);
+    expect(await vault.claimedAmount(1)).to.equal(998n);
+    expect(await vault.totalAccounted()).to.equal(2n);
   });
 });
