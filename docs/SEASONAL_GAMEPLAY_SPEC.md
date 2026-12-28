@@ -154,7 +154,7 @@ Contrato independiente `CombatConsumables` por temporada, vinculado al `CombatEn
 - Se consume al ejecutar el ataque, incluso si el defensor resiste y no hay botín.
 - Precio predeterminado de despliegue: 0,15 WLD, **provisional y pendiente de confirmación antes de Mainnet**.
 
-Los precios se fijan como parámetros inmutables al desplegar cada temporada mediante `SHIELD_PRICE_WLD` y `ATTACK_BOOST_PRICE_WLD`. No pueden modificarse después del despliegue. Los consumibles usan el mismo reparto de ventas.
+Los precios y el reparto de ingresos se fijan como parámetros inmutables al desplegar cada temporada. Variables: `SHIELD_PRICE_WLD`, `ATTACK_BOOST_PRICE_WLD`, `CONSUMABLE_PRIZE_BPS`, `CONSUMABLE_DEVELOPMENT_BPS`, `CONSUMABLE_CREATOR_BPS` y `CONSUMABLE_LIQUIDITY_BPS`. El reparto de consumibles todavía no está aprobado; la suma de los cuatro BPS debe ser 10.000 y Mainnet exige configurar explícitamente los cuatro valores.
 
 ## 7. Elegibilidad, ranking y premios
 
@@ -191,7 +191,7 @@ Los precios se fijan como parámetros inmutables al desplegar cada temporada med
 
 ## 8. Reparto de ventas y liquidez
 
-Reparto contractual de ventas de parcelas, avatares y consumibles:
+Reparto contractual aprobado de ventas de parcelas y avatares:
 
 | Destino | Porcentaje |
 |---|---:|
