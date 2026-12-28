@@ -120,7 +120,7 @@ describe("RankingEngine", function () {
 
     // Model a DEX sale: the seller transfers CLY to the pool.
     await token.connect(playerA).transfer(outsider.address, 4);
-    // Model a later purchase: pool inventory reaches a buyer as ordinary, non-eligible tokens.
+    // Model a later purchase: pool inventory reaches a buyer as ordinary purchased CLY.
     await token.connect(outsider).transfer(playerB.address, 4);
 
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(56);
