@@ -98,7 +98,7 @@ function createRankingStore({ connectionString, maxConnections = 5, ssl } = {}) 
         ]);
         const tuples = rows.map((_, index) => {
           const start = index * 4;
-          return `(${start + 1}, ${start + 2}, ${start + 3}, ${start + 4})`;
+          return `(${start + 1}::TEXT, ${start + 2}::TEXT, ${start + 3}::BIGINT, ${start + 4}::TEXT)`;
         }).join(", ");
         await tx.unsafe(
           `INSERT INTO ranking_indexer_candidates
