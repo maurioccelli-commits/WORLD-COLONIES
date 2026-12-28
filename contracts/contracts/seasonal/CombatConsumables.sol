@@ -63,6 +63,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
 
     error ZeroAddress();
     error InvalidSeason();
+    error InvalidPrice();
     error InvalidQuantity();
     error SaleUnavailable();
     error SeasonAdminMismatch();
@@ -96,6 +97,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         uint256 shieldPrice_,
         uint256 attackBoostPrice_
     ) Ownable(initialOwner) {
+        if (shieldPrice_ == 0 || attackBoostPrice_ == 0) revert InvalidPrice();
         if (initialOwner == address(0) || wld_ == address(0) || landNFT_ == address(0) ||
             seasonManager_ == address(0) || prizeVault_ == address(0) ||
             developmentTreasury_ == address(0) || creatorTreasury_ == address(0)) revert ZeroAddress();
@@ -108,6 +110,8 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
         seasonId = seasonId_;
+        SHIELD_PRICE = shieldPrice_;
+        ATTACK_BOOST_PRICE = attackBoostPrice_;
         liquidityTreasury = address(this);
     }
 
