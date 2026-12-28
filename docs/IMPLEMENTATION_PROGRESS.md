@@ -294,3 +294,12 @@
 - Se endureció `SeasonManager._setModuleState`: una vez que el estado on-chain llega a COMPLETED, ninguna ruta puede devolverlo a ACTIVE, PAUSED o DISABLED. El estado terminal queda impuesto por contrato, no solo por la interfaz.
 - Se añadió prueba para reactivación directa de combate y reapertura explícita de venta de parcelas; ambas deben revertir.
 - CI aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51852971914: compilación, pruebas de contratos, validación frontend, scripts, Safe, integración Sepolia, simulación local World Chain y ranking-stress completados correctamente. No se modificó ningún contrato desplegado ni se envió una transacción.
+
+
+## Corrección de reglas comerciales y apertura automática de avatares (28-12-2026)
+
+- Escudo y potenciador confirmados a 0,05 WLD por unidad; ambos usan el reparto 72,5/12,5/10/5.
+- La venta de avatares se determina directamente desde el reloj on-chain de SeasonManager y se habilita al entrar en fase 2, sin llamada manual de apertura ni transacción `startSale`.
+- El módulo AvatarSales mantiene controles administrativos de pausa, deshabilitación y reanudación.
+- Se actualizaron pruebas, scripts de Devnet, controles administrativos y documentación para eliminar la apertura manual.
+- La compilación falló inicialmente por visibilidad interna de `nextSeasonForSale`; se corrigió cambiando su visibilidad a `public`. La nueva ejecución de CI está en curso.
