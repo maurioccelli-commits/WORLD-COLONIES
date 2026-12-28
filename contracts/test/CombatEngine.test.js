@@ -41,6 +41,7 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     const rate = ethers.parseUnits("10", 18);
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, rate);
     await production.setLandProgression(await progression.getAddress());
+    await progression.setProductionEngine(await production.getAddress());
     await manager.setSeasonModule(1, await production.getAddress(), true, false);
 
     const Combat = await ethers.getContractFactory("CombatEngine");
