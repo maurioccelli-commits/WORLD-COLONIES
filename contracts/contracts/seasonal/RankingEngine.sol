@@ -22,7 +22,7 @@ interface IRankingSeasonLandNFT {
 /// @notice On-chain indexed max-heap of eligible balances; finalizes only the configured top N.
 /// @dev Score changes are supplied exclusively by the season's immutable ranking observer.
 contract RankingEngine {
-    uint256 public constant MAX_WINNERS = 30;
+    uint256 public constant MAX_WINNERS = 100;
     uint256 public constant MAX_FINALIZE_BATCH = 100;
 
     struct Entry {
