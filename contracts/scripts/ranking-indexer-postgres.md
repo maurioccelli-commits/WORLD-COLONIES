@@ -27,7 +27,7 @@ npm ci
 DATABASE_URL='postgresql://…' RPC_URL='https://…' SEASON_MANAGER_ADDRESS='0x…' DEPLOYMENT_BLOCK=0 npm run start:indexer
 ```
 
-The `/health` endpoint reports `database: "connected"` only after a database health check. If `DATABASE_URL` is configured but PostgreSQL cannot be reached, startup fails rather than silently switching to volatile memory.
+The `/health` endpoint reports `database: "connected"` only after a database health check. If `DATABASE_URL` is configured but PostgreSQL cannot be reached, startup fails rather than silently switching to volatile memory. When `NODE_ENV=production`, startup also refuses to run without `DATABASE_URL`; in-memory mode is limited to local development.
 
 ## Render and Railway
 
@@ -43,4 +43,4 @@ A Render Free PostgreSQL instance is suitable only for temporary integration tes
 - The last processed block hash is checked before resuming. A mismatch rewinds the cursor by twice the configured confirmation depth; stale candidate rows are harmless because ranking scores and land ownership are re-read from chain at the ranking snapshot.
 - Final Merkle snapshot reconstruction remains a full historical scan and verifies the rebuilt root against the on-chain root. PostgreSQL persistence accelerates the live ranking path; it does not replace chain state as the source of truth.
 
-Only one indexer instance should be used per chain/SeasonManager/season until distributed scan leasing is added. PostgreSQL stores candidate addresses and scan metadata, not balances, prizes, private keys or wallet secrets.
+Run `npm run test:indexer` for the unit suite. To exercise real persistence, set `TEST_DATABASE_URL` (and optionally `TEST_DATABASE_SSL=disable` for a trusted local database); the opt-in integration test verifies restart recovery, stale-write ordering, cursor rewind and the health check. CI skips this database-backed test unless a test database is explicitly provided.\n\nOnly one indexer instance should be used per chain/SeasonManager/season until distributed scan leasing is added. PostgreSQL stores candidate addresses and scan metadata, not balances, prizes, private keys or wallet secrets.
