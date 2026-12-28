@@ -3,12 +3,6 @@ function landPurchaseAmounts(price){
  return {prize,development,liquidity,creator:amount-prize-development-liquidity};
 }
 const LAND_BATCH_MAX_PER_OPERATION=100;
-function splitLandBatch(ids,maxSize=LAND_BATCH_MAX_PER_OPERATION){
- if(!Array.isArray(ids)||!Number.isInteger(maxSize)||maxSize<1)throw new Error("Tamaño de lote inválido.");
- const chunks=[];
- for(let i=0;i<ids.length;i+=maxSize)chunks.push(ids.slice(i,i+maxSize));
- return chunks;
-}
 async function loadOwnedLands(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentProvider=provider,currentLand=land;
  const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
