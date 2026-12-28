@@ -313,6 +313,14 @@ contract SeasonManager is Ownable {
     function activeAvatarSalesSeason() public view returns (uint256) {
         uint256 seasonId = nextSeasonForSale();
         if (seasonId == 0 || emergencyPaused || seasonAvatarNFT[seasonId] == address(0)) return 0;
+        if (seasonId > 1) {
+            address previousProduction = productionEngineForSeason[seasonId - 1];
+            address previousVault = prizeVaultForSeason[seasonId - 1];
+            if (previousProduction == address(0) || previousVault == address(0) ||
+                previousProduction.code.length == 0 || previousVault.code.length == 0) return 0;
+            if (!ISeasonProductionClosure(previousProduction).productionFinalized() ||
+                !ISeasonPrizeClosure(previousVault).seasonFinalized(seasonId - 1)) return 0;
+        }
         Season storage season = seasons[seasonId];
         uint256 phaseTwoStart = uint256(season.startTime) + (season.endTime - season.startTime) / 3;
         if (block.timestamp < phaseTwoStart || block.timestamp >= season.endTime) return 0;
