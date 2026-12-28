@@ -101,20 +101,6 @@ function createRankingStore({ connectionString, maxConnections = 5, ssl } = {}) 
         `;
       }
       await tx`
-          INSERT INTO ranking_indexer_candidates
-            (chain_id, manager_address, season_id, account)
-          VALUES ${tx(rows, "chain_id", "manager_address", "season_id", "account")}
-          ON CONFLICT DO NOTHING
-        `;
-      }
-      await tx`
-          INSERT INTO ranking_indexer_candidates
-            (chain_id, manager_address, season_id, account)
-          VALUES (${key.chainId}, ${key.managerAddress}, ${key.seasonId}, ${account.toLowerCase()})
-          ON CONFLICT DO NOTHING
-        `;
-      }
-      await tx`
         UPDATE ranking_indexer_seasons
         SET cursor_block = GREATEST(cursor_block, ${String(cursor)}::BIGINT),
             last_block_hash = ${blockHash || null}, updated_at = NOW()
