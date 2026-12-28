@@ -152,50 +152,31 @@ async function refreshAll(){
  }
 }
 
-function parcelDefensePercent(defenseReserve,parcelCount,tokensForFullProtection,defenseCap){
- const count=BigInt(parcelCount),required=BigInt(tokensForFullProtection);
- if(count===0n||required===0n)return null;
- const perParcel=BigInt(defenseReserve)/count;
- const raw=perParcel*100n*10n**18n/required;
- const cap=BigInt(defenseCap);
- return raw>cap?cap:raw;
-}
-
 async function renderLands(signal){
- const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentLand=land,currentProduction=production,currentCombat=combat,currentProgression=progression;
+ const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentLand=land,currentProduction=production,currentProgression=progression;
  const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  const host=$("landList");
  if(!ownedIds.length){if(isCurrent())host.innerHTML='<div class="empty">Todavía no tenés parcelas. Comprá la próxima parcela cuando la venta esté activa.</div>';return}
  const cards=[],displayIds=ownedIds.slice(0,60);
- let reservesDefenseForUi=0n;
- if(currentCombat&&currentProgression&&requestedWallet){
-  const reserves=await currentCombat.combatReservesOf(requestedWallet);
-  if(!isCurrent())return;
-  reservesDefenseForUi=BigInt(reserves.defense);
- }
  for(let offset=0;offset<displayIds.length;offset+=20){
   const batch=displayIds.slice(offset,offset+20);
   const data=await Promise.all(batch.map(async id=>{
-   const [minted,pending,required,cap]=await Promise.all([
+   const [minted,pending,defense]=await Promise.all([
     currentLand.mintedAt(id),
     currentProduction?currentProduction.pendingProduction(id):[0n,0n],
-    currentProgression?currentProgression.defenseTokensForFullProtectionOf(id):0n,
-    currentProgression?currentProgression.defenseCapOf(id):0n
+    currentProgression?currentProgression.defensePercentageOf(id):null
    ]);
-   let defensePercent=null;
-   if(currentCombat&&currentProgression&&required>0n){
-    defensePercent=parcelDefensePercent(BigInt(reservesDefenseForUi),ownedIds.length,required,cap);
-   }
-   return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n,defensePercent};
+   return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n,defensePercent:defense};
   }));
   if(!isCurrent())return;
   for(const item of data){
    const defenseText=item.defensePercent===null?"—":fmt(item.defensePercent,18,2)+"%";
-   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><small>Producción disponible</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>Protección asignada</small><div class="amount">'+defenseText+'</div><small>'+item.hours.toString()+' horas listas para reclamar</small></article>');
+   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><small>Producción sin reclamar</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>Defensa automática</small><div class="amount">'+defenseText+'</div><small>'+item.hours.toString()+' horas completas para reclamar</small></article>');
   }
  }
  if(!isCurrent())return;
- host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo procesa todas en lotes de hasta 50.</div>':"");
+ host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo global incluye todas tus parcelas en una única transacción.</div>':"");
+ if(typeof refreshProductionClaimButton==="function")await refreshProductionClaimButton(signal);
 }
 
 let landPurchaseInFlight=false,landUpgradeInFlight=false;
@@ -440,7 +421,7 @@ async function upgradeSelectedLand(){
   const id=Number(globeState.selected);
   const level=Number(await currentProgression.levelOf(id));
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-  if(level>=5)throw Error("La parcela ya alcanzó el nivel máximo.");
+  if(level>=10)throw Error("La parcela ya alcanzó el nivel máximo.");
   const specialization=level===1?Number($("landSpecialization").value):Number(await currentProgression.specializationOf(id));
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   if(![0,1,2].includes(specialization))throw Error("La especialización seleccionada no es válida.");
