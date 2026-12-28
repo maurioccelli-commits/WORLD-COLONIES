@@ -28,7 +28,7 @@
 - Escudo y potenciador: 0,05 WLD cada uno. Escudo: dos usos diarios por parcela, tres horas cada uno. Potenciador: +25 puntos porcentuales fijos por ataque.
 - Robo: `R = P × 0,50 × ((A − D) / A)` si A>D; de lo contrario cero. El límite 50% aplica a cada ataque individual.
 - Reparto de parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez.
-- Ranking final externo con Merkle. Para cobrar, el ganador debe conservar íntegro el saldo elegible exacto del snapshot; el contrato lo valida, quema y paga atómicamente. Plazo: 30 días desde el cierre. Los puestos vacantes no se redistribuyen; su saldo y los premios no reclamados pasan a administración después de 30 días.
+- Ranking final externo con Merkle, hasta 100 ganadores. Para cobrar, se exige una parcela comprada en la temporada y quemar CLY equivalente a la puntuación histórica exacta; no se exige conservar saldo del snapshot. La quema y el pago WLD son atómicos. Los pesos ocupados se normalizan para distribuir el pozo completo; plazo de claim: 30 días.
 
 ## 3. Contratos de la candidata
 
