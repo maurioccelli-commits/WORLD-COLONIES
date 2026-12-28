@@ -40,14 +40,14 @@ Antes del inicio de una temporada, verificar:
 
 ## 4. Economía y tesorerías
 
-Reparto de ventas de parcelas, avatares y consumibles:
+Reparto aprobado de ventas de parcelas y avatares:
 
 - 72,5% pozo de premios.
 - 12,5% desarrollo y operación.
 - 10% creador.
 - 5% liquidez.
 
-El 5% de WLD puede acumularse o enviarse a una tesorería de liquidez configurada. No hay un gestor que añada automáticamente la contraparte CLY al pool Uniswap; no apuntar el destino de liquidez a un router sin un gestor probado.
+El 5% de WLD de parcelas y avatares puede acumularse o enviarse a una tesorería de liquidez configurada. El reparto de consumibles es independiente y debe aprobarse/configurarse antes de abrir sus ventas. No hay un gestor que añada automáticamente la contraparte CLY al pool Uniswap; no apuntar el destino de liquidez a un router sin un gestor probado.
 
 ## 5. Cierre y premios
 
