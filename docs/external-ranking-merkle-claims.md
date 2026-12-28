@@ -1,97 +1,95 @@
-# External eligibility ranking and Merkle prize claims
+# Ranking externo y cobro de premios Merkle — WORLD COLONIES
 
-## Data source and snapshot
+## Fuente de puntuación y snapshot
 
-The season token remains the source of truth for eligible balances. The indexer does not write scores to contracts and does not accept player-submitted balances.
+El contrato SeasonToken conserva la fuente de verdad de la puntuación. El indexador no acepta saldos declarados por jugadores ni depende del balance ERC-20 que el jugador conserve.
 
-It discovers candidate wallets from the token's eligibility events:
+La puntuación principal se genera únicamente cuando:
+- Se acredita producción efectivamente cobrada.
+- Se acredita un robo válido con botín mayor que cero.
 
-- `EligibleMint`
-- `EligibleMoved`
-- `EligibilityConsumed`
-- `CombatCostBurned`
+Comprar CLY, recibir transferencias o realizar ataques con botín cero no genera puntuación.
 
-After `ProductionEngine.productionFinalized()` and `SeasonToken.productionFinalized()` are both true, the indexer pins a block number and reads, at that exact block:
+CLY conserva sus 18 decimales. La comparación de la puntuación principal y de las dos variables de puntuación usa seis decimales, convirtiendo unidades de 18 a 6 decimales sin modificar ni redondear los saldos ERC-20. El snapshot conserva la puntuación exacta para verificar el claim.
 
-- `SeasonToken.eligibleBalanceOf(wallet)`
-- `SeasonalLandNFT.landCountOf(wallet)`
+Después de `ProductionEngine.productionFinalized()` y `SeasonToken.productionFinalized()`, el indexador fija un bloque y consulta:
+- `SeasonToken.rankingScoreOf(wallet)`.
+- `SeasonToken.productionScoreOf(wallet)`.
+- `SeasonToken.theftScoreOf(wallet)`.
+- `SeasonToken.validTheftCountOf(wallet)`.
+- `SeasonToken.lastScoreAccruedAt(wallet)`.
+- `SeasonalLandNFT.landCountOf(wallet)`.
 
-Only wallets with at least one parcel and a positive eligible balance enter the ranking. Purchased or transferred CLY does not create eligibility; production claims and valid steals update the separate eligible ledger. Sorting is descending eligible balance, with ascending wallet address as the deterministic tie-breaker.
+Solo participan wallets con al menos una parcela y puntuación positiva.
 
-The approved 30-position schedule is: ranks 1–10 receive 20%, 15%, 10%, 8%, 7%, 6%, 5%, 4%, 3%, and 2%; ranks 11–20 receive 1.5% each; ranks 21–30 receive 0.5% each. Vacant rank shares are not redistributed. Only occupied rank positions are allocated; vacant shares and indivisible rounding residue remain in the prize vault for 30 days after season close, then are assigned to the administrator. The prize allocator uses cumulative-floor rounding, equal treatment of tied scores, and includes all wallets tied at the 30th position.
+## Desempate
 
-## Merkle format
+Cuando varios participantes tienen la misma puntuación principal a seis decimales, se comparan cuatro variables:
 
-Each leaf is:
+A. Mayor puntuación por producción efectivamente cobrada.
+B. Mayor puntuación obtenida por robos válidos.
+C. Mayor cantidad de robos válidos no nulos.
+D. Menor timestamp: quién alcanzó primero la puntuación total con la que terminó la temporada.
 
-`keccak256(abi.encode(seasonId, snapshotBlock, account, eligibleScore, rank, amount))`
+Cada variable otorga un punto a quien obtiene el mejor resultado. Si varios participantes comparten el mejor valor de una variable, todos reciben ese punto. Se ordena por puntos de desempate descendentes. Si persiste igualdad de puntos, se comparan los valores A, B, C y D en ese orden. La dirección de wallet es únicamente el último recurso técnico si los cuatro valores coinciden exactamente.
 
-Pairs are hashed in sorted order. The snapshot block is part of every leaf, so a proof cannot be reused for a different snapshot.
+El desempate asigna posiciones consecutivas. Cuando el orden queda resuelto, cada jugador cobra el porcentaje de su posición: no se suman ni comparten premios.
 
-The indexer emits a JSON snapshot with the root, winner allocations, and an individual proof for each winner. It also exposes:
+## Distribución de premios: 100 posiciones
 
+| Puesto | Porcentaje base |
+|---|---:|
+| 1.º | 15% |
+| 2.º | 10% |
+| 3.º | 7% |
+| 4.º | 5% |
+| 5.º | 4% |
+| 6.º | 3,5% |
+| 7.º | 3% |
+| 8.º | 2,5% |
+| 9.º | 2% |
+| 10.º | 1,5% |
+| 11.º–30.º | 1% cada uno |
+| 31.º–50.º | 0,5% cada uno |
+| 51.º–100.º | 0,33% cada uno |
+
+Los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo cuando hay menos de 100 ganadores. Los residuos indivisibles de la unidad mínima de WLD se asignan de forma determinista a los puestos superiores. El indexador limita el ranking a las primeras 100 posiciones después de resolver los desempates.
+
+## Formato y API Merkle
+
+La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, puntuación principal exacta, `rank` e importe del premio. La raíz compromete el orden y las asignaciones; el archivo de snapshot expone también las cuatro métricas y los puntos de desempate para revisión independiente.
+
+Endpoints:
 - `GET /health`
 - `GET /api/seasons/:seasonId/ranking`
 - `GET /api/seasons/:seasonId/proof/:wallet`
 
-The ranking endpoint serves the live top 30 before root publication and the final Merkle allocations after publication. It respects SeasonManager module 5 (external ranking): pausing that module pauses live/final ranking responses. The proof endpoint remains available for an already finalized root, while the vault independently enforces module 7 for claims.
+El endpoint de ranking sirve hasta 100 participantes en vivo antes de publicar la raíz y las asignaciones Merkle finales después de la publicación. Respeta SeasonManager módulo 5. El endpoint de prueba permanece disponible para una raíz finalizada; el vault controla de forma independiente el módulo 7 para claims.
 
-## On-chain lifecycle
+## Ciclo on-chain
 
-1. Parcel, avatar and combat-consumable sales deposit their prize share in WLD into `MerklePrizeVault`, tagged to the season. All three sale types use the approved split: 72.5% prize pool, 12.5% development/operation, 10% creator and 5% liquidity.
-2. The finalizer settles all remaining production in bounded batches.
-3. The indexer reads the post-production snapshot and builds the final ranking and Merkle tree.
-4. The season administrator or a per-season authorized finalizer publishes the root, snapshot block, winner count, and total winner allocation. This allocation may be less than the full prize pool because vacant positions and indivisible rounding residue are retained in the vault. The owner can cancel an unfinalized root during review and publish a corrected root.
-5. A 24-hour public review period begins. The root is not yet claimable and ordinary token transfers remain locked during this review.
-6. After the review period, `finalizeSeason` marks season finality. The next season can proceed and ordinary token transfers become available.
-7. Each winner claims independently with their proof. `prizeClaimed[seasonId][wallet]` prevents a second claim; accounting is reduced before WLD is transferred.
+1. Las ventas de parcelas, avatares y consumibles depositan en WLD el porcentaje del pozo en `MerklePrizeVault`.
+2. El finalizador liquida la producción restante en lotes acotados.
+3. El indexador construye el snapshot final y el árbol Merkle.
+4. El administrador o un finalizador autorizado por temporada publica raíz, bloque, cantidad de ganadores y total asignado.
+5. Se abre un período público de revisión de 24 horas. El administrador puede cancelar una raíz no finalizada y publicar una corregida.
+6. Al finalizar la revisión, `finalizeSeason` habilita los claims.
+7. Cada ganador reclama una sola vez con su prueba Merkle.
 
-The winner must preserve the exact eligible balance recorded in the snapshot until claiming. `claimPrize` checks `eligibleBalanceOf(wallet) == eligibleScore`, then burns that complete eligible balance and transfers the WLD prize in the same atomic transaction. Selling, transferring or spending any eligible CLY before claiming reduces eligibility and makes that proof unclaimable. The player is not prevented from transferring tokens after finality; doing so voluntarily forfeits the corresponding prize eligibility. Parcel ownership is also checked at claim time.
+## Condición de cobro
 
-## Trust and verification boundary
+El premio se determina por la puntuación y la posición del snapshot. `claimPrize` verifica la prueba Merkle, comprueba que la puntuación registrada coincide con la hoja y transfiere WLD una sola vez.
 
-The Merkle proof guarantees that the claimed wallet, snapshot score, rank, and amount are part of the published root. The contract does not recompute the entire ranking on-chain. Correctness of the root therefore depends on the deterministic indexer and the administrator or per-season authorized finalizer publishing the independently reproducible result.
+**No se quema CLY, no se exige conservar tokens y transferir o gastar CLY no elimina un premio ya ganado.** La puntuación es independiente del balance ERC-20.
 
-Before finalizing a root, an operator or reviewer should independently rebuild the snapshot from the same chain, deployment block, and snapshot block, and confirm that the root and total allocation match. The one-day review period is a review window, not an on-chain fraud-proof/challenge mechanism. The 30-day prize-claim window is measured from the season end timestamp; the later sweep assigns the full remaining prize-pool balance to the administrator, including unpaid winner allocations, vacant shares and rounding residue.
+La propiedad de al menos una parcela se verifica al reclamar. El plazo de cobro es de 30 días desde el cierre de la temporada; después, el vault puede asignar a administración el saldo no reclamado.
 
-## Running the indexer
+## Límites de verificación
 
-From `contracts/`:
+La prueba Merkle garantiza que wallet, snapshot, puntuación, puesto e importe pertenecen a la raíz publicada. El contrato no recalcula el ranking completo ni demuestra que el indexador incluyó a todos los participantes. Antes de finalizar, el operador debe reconstruir independientemente el snapshot usando la misma chain, bloque de despliegue y bloque snapshot. El período de 24 horas es una ventana de revisión operativa, no un challenge on-chain.
 
-```bash
-npm ci --include=optional --no-audit --no-fund
-RPC_URL=https://... \
-SEASON_MANAGER_ADDRESS=0x... \
-DEPLOYMENT_BLOCK=123456 \
-npm run start:indexer
-```
+## Ejecución del indexador y finalizador
 
-Required environment:
+Configurar `RPC_URL`, `SEASON_MANAGER_ADDRESS`, `DATABASE_URL` y `DEPLOYMENT_BLOCK`. Para varias temporadas, usar `DEPLOYMENT_BLOCK_<seasonId>`. La base PostgreSQL guarda candidatos y cursor; la blockchain sigue siendo fuente de verdad.
 
-- `RPC_URL`: archive-capable RPC for the deployment chain.
-- `SEASON_MANAGER_ADDRESS`: SeasonManager for this deployment.
-- `DEPLOYMENT_BLOCK`: first block to scan for eligibility events.
-- `PORT`: optional HTTP port (default 10000).
-- `ALLOWED_ORIGIN`: optional browser origin allowed by CORS (default `*`).
-- `RANKING_CACHE_TTL_MS`: optional in-memory cache duration (default 15000).
-- `INDEXER_CONFIRMATIONS`: blocks held back from the live event cursor to reduce reorg exposure (default 6).
-
-For multiple seasons with different deployment blocks, set `DEPLOYMENT_BLOCK_<seasonId>`.
-
-Set `rankingApiUrl` in `web/config.js` to the public base URL of this read-only service. The repository intentionally does not provision a paid hosting service automatically. The CLY counterpart for liquidity is sourced from the project treasury; the AMM manager remains to be implemented.
-
-## Running the Merkle finalizer
-
-From `contracts/`, with either the administrator or a wallet granted the per-season finalizer role:
-
-```bash
-SEASON_MANAGER_ADDRESS=0x... \
-DEPLOYMENT_BLOCK=123456 \
-npm run finalize:merkle-season -- --network worldchainSepolia
-```
-
-Set `SEASON_ID=1` to process one season; omit it to scan all configured seasons. The script reads ProductionEngine and MerklePrizeVault addresses from SeasonManager. Use `DEPLOYMENT_BLOCK_<seasonId>` to override the shared deployment block for a season. Optional `MERKLE_RANKING_OUTPUT_PATH` selects where the full snapshot and proofs are written. The script settles production, publishes the root, and only finalizes after the public review period has elapsed. If the review finds an error, the administrator can cancel the unfinalized root and publish a corrected one. Production finalization and vault finality are permissionless; root publication requires the owner or a wallet authorized for that season with `setAuthorizedFinalizer(seasonId, wallet, true)`. That role can only publish a root for the configured season; it cannot change module settings, sales, treasury destinations or withdraw funds. The owner can revoke it with `setAuthorizedFinalizer(seasonId, wallet, false)` and can cancel an unfinalized root with `cancelMerkleRoot(seasonId)`. Run the script again after the review period to complete season finality.
-
-The GitHub Actions workflow `.github/workflows/merkle-season-finalizer.yml` is disabled by default. It starts no runner until the repository variable `ENABLE_MERKLE_FINALIZER` is explicitly set to `YES`. Enabling it requires `MERKLE_FINALIZER_NETWORK`, `SEASON_MANAGER_ADDRESS`, `DEPLOYMENT_BLOCK` (and optional `SEASON_ID`), RPC secret and `MERKLE_FINALIZER_PRIVATE_KEY`; the key must be authorized for that season and funded with native gas. No secrets, variables, role grants or transactions are configured by this change.
-
-The legacy `PrizeVault` source in this branch now follows the same fixed-position rule and 30-day sweep, but already deployed Sepolia bytecode is unchanged. Its legacy finalizer remains available for the existing Sepolia deployment. New deployments use `MerklePrizeVault`; no Sepolia contract or configuration is modified by this refactor.
+`finalize-merkle-season.js` obtiene ProductionEngine y MerklePrizeVault desde SeasonManager. La wallet finalizadora requiere autorización por temporada con `setAuthorizedFinalizer(seasonId, wallet, true)`; ese permiso solo permite publicar la raíz y puede revocarse. El workflow de GitHub Actions permanece desactivado por defecto.
