@@ -71,7 +71,7 @@ El endpoint de ranking sirve hasta 100 participantes en vivo antes de publicar l
 1. Las ventas de parcelas, avatares y consumibles depositan en WLD el porcentaje del pozo en `MerklePrizeVault`.
 2. El finalizador liquida la producción restante en lotes acotados.
 3. El indexador construye el snapshot final y el árbol Merkle.
-4. El administrador o un finalizador autorizado por temporada publica raíz, bloque, cantidad de ganadores y total asignado. Si hay ganadores, `MerklePrizeVault` rechaza la publicación salvo que el total asignado sea exactamente igual al pozo completo de esa temporada; el indexador normaliza los pesos ocupados y distribuye también el residuo de redondeo.
+4. El administrador o un finalizador autorizado por temporada publica raíz, bloque, cantidad de ganadores y total asignado. Si hay ganadores, `MerklePrizeVault` rechaza la publicación salvo que el total asignado sea exactamente igual al pozo completo de esa temporada; el indexador normaliza los pesos ocupados y distribuye también el residuo de redondeo. Además, `SeasonToken` registra `productionFinalizedBlock` al cerrar la producción y el vault rechaza cualquier `snapshotBlock` anterior a ese bloque, incluso si la producción ya aparece finalizada al momento de publicar.
 5. Se abre un período público de revisión de 24 horas. El administrador puede cancelar una raíz no finalizada y publicar una corregida.
 6. Al finalizar la revisión, `finalizeSeason` habilita los claims.
 7. Cada ganador reclama una sola vez con su prueba Merkle.
