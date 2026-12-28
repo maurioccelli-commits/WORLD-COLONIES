@@ -13,6 +13,7 @@ const ALLOWED_ORIGIN=process.env.ALLOWED_ORIGIN||"*";
 const CACHE_TTL_MS=Number(process.env.RANKING_CACHE_TTL_MS||15000);
 const INDEXER_CONFIRMATIONS=Number(process.env.INDEXER_CONFIRMATIONS||6);
 const candidateIndexes=new Map();
+const indexerLocks=new Map();
 const rankingStore=process.env.DATABASE_URL?createRankingStore({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL||"require"}):null;
 const MANAGER_ABI=[
  "function prizeVaultForSeason(uint256) view returns(address)",
@@ -76,7 +77,26 @@ async function getFinalSnapshot(seasonId) {
  cache.set(key,{at:Date.now(),value});
  return value;
 }
+async function withSeasonIndexLock(key, task) {
+ const previous=indexerLocks.get(key)||Promise.resolve();
+ let release;
+ const current=new Promise(resolve=>{release=resolve});
+ indexerLocks.set(key,current);
+ await previous;
+ try { return await task(); }
+ finally {
+  release();
+  if(indexerLocks.get(key)===current) indexerLocks.delete(key);
+ }
+}
+
 async function updateCandidateIndex(seasonId,tokenAddress,fromBlock,toBlock,chainId) {
+ return withSeasonIndexLock(String(chainId)+":"+MANAGER_ADDRESS.toLowerCase()+":"+seasonId,async()=>{
+  return updateCandidateIndexUnlocked(seasonId,tokenAddress,fromBlock,toBlock,chainId);
+ });
+}
+
+async function updateCandidateIndexUnlocked(seasonId,tokenAddress,fromBlock,toBlock,chainId) {
  if(rankingStore) {
   const state=await rankingStore.loadSeason({
    chainId,managerAddress:MANAGER_ADDRESS,seasonId,tokenAddress,fromBlock
