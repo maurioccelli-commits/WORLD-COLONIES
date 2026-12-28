@@ -89,7 +89,7 @@ async function refreshPlayerParcels(signal,sessionEpoch,requestedWallet){
  drawGlobe();updateTargetBuyButton();
  await renderLands(signal);
  if(!current())return;
- setDisabled("claimAllBtn",!production||ownedIds.length===0||productionClaimInFlight);
+ if(typeof refreshProductionClaimButton==="function")await refreshProductionClaimButton(signal);
 }
 
 async function refreshAll(){
