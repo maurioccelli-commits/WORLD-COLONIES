@@ -33,8 +33,8 @@ interface IConsumableCombatIdentity {
 contract CombatConsumables is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    uint256 public constant SHIELD_PRICE = 0.05 ether;
-    uint256 public constant ATTACK_BOOST_PRICE = 0.05 ether;
+    uint256 public immutable SHIELD_PRICE;
+    uint256 public immutable ATTACK_BOOST_PRICE;
     uint256 public constant SHIELD_DURATION = 3 hours;
     uint256 public constant MAX_SHIELD_USES_PER_LOCAL_DAY = 2;
     uint256 public constant ARGENTINA_UTC_OFFSET = 3 hours;
@@ -92,7 +92,9 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         address prizeVault_,
         address developmentTreasury_,
         address creatorTreasury_,
-        uint256 seasonId_
+        uint256 seasonId_,
+        uint256 shieldPrice_,
+        uint256 attackBoostPrice_
     ) Ownable(initialOwner) {
         if (initialOwner == address(0) || wld_ == address(0) || landNFT_ == address(0) ||
             seasonManager_ == address(0) || prizeVault_ == address(0) ||
