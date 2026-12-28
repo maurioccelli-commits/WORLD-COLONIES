@@ -123,7 +123,7 @@ async function main() {
 
     wld,
     landPriceWld: process.env.LAND_PRICE_WLD || "10",
-    productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
+    productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
     seasonStart: seasonStart.toString(),
     maxWinners,
     prizeScheduleBps: schedule
@@ -312,7 +312,7 @@ async function main() {
     avatarSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     provisionalParameters: {
       landPriceWld: process.env.LAND_PRICE_WLD || "10",
-      tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
+      tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
       prizeScheduleBps: schedule,
       maxWinners
     }
