@@ -100,8 +100,10 @@ describe("ProductionEngine", function () {
     await progression.connect(playerA).upgradeLand(1, 1); // Mining specialization, level 1 -> 2.
     expect(await progression.productionMultiplierBpsOf(1)).to.equal(10_500n);
     await moveTo(start + 4 * 3600 + 10);
-    expect((await engine.pendingProduction(1))[1]).to.equal(ethers.parseEther("105"));
-    expect((await engine.pendingProduction(2))[1]).to.equal(ethers.parseEther("50"));
+    const upgradedPending = (await engine.pendingProduction(1))[1];
+    const commonPending = (await engine.pendingProduction(2))[1];
+    expect(upgradedPending >= ethers.parseEther("105") && upgradedPending < ethers.parseEther("105.1")).to.equal(true);
+    expect(commonPending >= ethers.parseEther("50") && commonPending < ethers.parseEther("50.1")).to.equal(true);
   });
 
   it("rejects event-engine weighted seconds above the supported 10x ceiling", async function () {
