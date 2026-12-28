@@ -11,7 +11,7 @@ Las ventas de parcelas y avatares en WLD distribuyen cada ingreso de esta forma:
 - 10% al creador.
 - 5% a liquidez del token de temporada.
 
-El pozo se conserva en WLD y permanece separado de los fondos de desarrollo, creador y liquidez. El 5% de liquidez puede acumularse en el contrato de venta o enviarse a la tesorería configurada; todavía no crea ni financia por sí solo el pool Uniswap.
+El pozo se conserva en WLD y permanece separado de los fondos de desarrollo, creador y liquidez. El 5% de liquidez puede acumularse en el contrato de venta o enviarse a la tesorería configurada; todavía no crea ni financia por sí solo el pool Uniswap. El reparto de ventas de escudos y potenciadores es independiente, se configura por temporada mediante BPS inmutables y requiere aprobación específica antes de habilitar esas ventas.
 
 Hay 16.500 parcelas destinadas a venta y 1.500 parcelas reservadas para premios especiales (18.000 en total). El precio de 1 WLD por parcela se ha usado como ejemplo económico; el script de despliegue conserva 10 WLD como valor provisional y no aprobado para Mainnet.
 
