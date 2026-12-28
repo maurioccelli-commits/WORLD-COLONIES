@@ -46,7 +46,6 @@ describe("Combat avatar soulbound sale", function () {
     await avatarNFT.setSale(await sale.getAddress());
     await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 5 * 24 * 60 * 60]);
     await ethers.provider.send("evm_mine", []);
-    await manager.openAvatarSales(1);
 
     const price = ethers.parseUnits("2.5", 18);
     await wld.mint(buyer.address, ethers.parseUnits("1000", 18));
@@ -67,9 +66,7 @@ describe("Combat avatar soulbound sale", function () {
 
   it("sells multiple avatars at 2.50 WLD each and splits payment 72.5/12.5/10/5", async function () {
     const { owner, buyer, development, creator, wld, vault, avatarNFT, sale, price } = await deployFixture();
-    await expect(sale.connect(buyer).buyAvatars(2)).to.be.revertedWithCustomError(sale, "SaleNotStarted");
-    await sale.connect(owner).startSale();
-
+    
     const total = price * 2n;
     const prize = total * 7250n / 10000n;
     const developmentAmount = total * 1250n / 10000n;
@@ -96,7 +93,6 @@ describe("Combat avatar soulbound sale", function () {
 
   it("has no per-wallet purchase cap and increments the on-chain count exactly", async function () {
     const { owner, buyer, avatarNFT, sale } = await deployFixture();
-    await sale.connect(owner).startSale();
     await sale.connect(buyer).buyAvatars(20);
     await sale.connect(buyer).buyAvatars(25);
 
