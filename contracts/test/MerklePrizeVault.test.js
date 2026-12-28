@@ -187,36 +187,21 @@ describe("MerklePrizeVault", function () {
     expect(await vault.expiredPrizesSwept(1)).to.equal(true);
   });
 
-  it("requires production finalization and leaves vacant prize shares outside winner allocation", async function () {
+  it("requires the complete prize pool to be allocated whenever at least one winner exists", async function () {
     const { player, token, production, vault, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address);
     await moveTo(Number(season.endTime));
     const snapshotBlock = await ethers.provider.getBlockNumber();
-    const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 200);
-    await expect(vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1001))
+
+    const partialLeaf = leafHash(1, snapshotBlock, player.address, 100, 1, 200);
+    await expect(vault.publishMerkleRoot(1, partialLeaf, snapshotBlock, 1, 200))
       .to.be.revertedWithCustomError(vault, "InvalidRoot");
-    await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 200);
-    expect(await vault.totalAllocated(1)).to.equal(200n);
+
+    const fullPoolLeaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
+    await vault.publishMerkleRoot(1, fullPoolLeaf, snapshotBlock, 1, 1000);
+    expect(await vault.totalAllocated(1)).to.equal(1000n);
     expect(await vault.prizePool(1)).to.equal(1000n);
   });
 
-  it("sweeps vacant and unclaimed shares after 30 days, not only the published allocation", async function () {
-    const { owner, player, wld, token, production, vault, start, season } = await fixture();
-    await moveTo(start);
-    await mintAndFinalizeProduction(production, token, player.address);
-    await moveTo(Number(season.endTime));
-    const snapshotBlock = await ethers.provider.getBlockNumber();
-    const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 200);
-    await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 200);
-    await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
-    await vault.finalizeSeason(1);
-    await vault.connect(player).claimPrize(1, 100, 1, 200, []);
-    await moveTo(Number(season.endTime) + 30 * 24 * 60 * 60 + 1);
-    await vault.sweepExpiredPrizes(1);
-    expect(await wld.balanceOf(player.address)).to.equal(200n);
-    expect(await wld.balanceOf(owner.address)).to.equal(800n);
-    expect(await vault.totalAccounted()).to.equal(0n);
-    expect(await vault.expiredPrizesSwept(1)).to.equal(true);
-  });
 });
