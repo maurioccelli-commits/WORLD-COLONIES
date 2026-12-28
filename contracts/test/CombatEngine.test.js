@@ -50,7 +50,7 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     );
     await manager.setSeasonModule(1, await combat.getAddress(), false, true);
     const ConsumablesMock = await ethers.getContractFactory("MockCombatConsumables");
-    const consumables = await ConsumablesMock.deploy(1, await land.getAddress());
+    const consumables = await ConsumablesMock.deploy(1, await land.getAddress(), await combat.getAddress());
     await combat.setConsumables(await consumables.getAddress());
 
     const phaseTwoStart = seasonStart + 2 * 24 * 60 * 60;
