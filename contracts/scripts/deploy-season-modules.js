@@ -335,7 +335,7 @@ async function main() {
       landProgression: progressionAddress, seasonEventEngine: eventAddress, combatEngine: combatAddress,
       combatConsumables: consumablesAddress
     },
-    productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
+    productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
     prizeScheduleBps: APPROVED_PRIZE_SCHEDULE_BPS,
     safeBatchTransactions: ownerIsSafe ? transactions.length : 0,
     broadcastAdministrativeTransactions: !ownerIsSafe
