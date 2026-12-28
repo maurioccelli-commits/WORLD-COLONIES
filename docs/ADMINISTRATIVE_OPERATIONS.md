@@ -61,6 +61,5 @@ El 5% de WLD de parcelas, avatares y consumibles puede acumularse o enviarse a u
 ## 6. Automatización pendiente
 
 - El indexador no está alojado y `rankingApiUrl` sigue vacío.
-- El worker de cierre y publicación no está implementado.
-- La automatización futura debe usar una clave operativa separada, con permisos limitados y revocables; nunca compartir la owner key.
+- El worker y workflow de cierre/publicación están implementados, pero no configurados ni activados. Requieren una clave operativa separada y permiso limitado/revocable por temporada; nunca compartir la owner key.
 - No crear infraestructura paga ni desplegar Mainnet sin autorización expresa.
