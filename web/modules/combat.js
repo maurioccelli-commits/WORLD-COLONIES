@@ -7,23 +7,44 @@ function combatAttackAvailability(used,avatarCount){
  return {used:usedCount,capacity,remaining:capacity>usedCount?capacity-usedCount:0n,exhausted:usedCount>=capacity};
 }
 
+function attackPercentForTokens(tokens){
+ const thresholds=[[6400,100],[3200,90],[1600,80],[800,70],[400,60],[200,50],[100,40],[50,30],[25,20],[12.5,10]];
+ const amount=Number(ethers.formatUnits(tokens,tokenDecimals));
+ for(const [minimum,percent] of thresholds)if(amount>=minimum)return percent;
+ return 0;
+}
+
 async function refreshCombat(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat,currentToken=token,currentAvatarNFT=avatarNFT,currentManager=manager;
  if(!currentCombat){
   const balance=currentToken&&requestedWallet?await currentToken.balanceOf(requestedWallet):0n;
   if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
   if($("attackBtn"))$("attackBtn").disabled=true;
-  setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(balance,tokenDecimals));setText("attackReserved","—");setText("defenseReserved","—");setText("defenseLands",String(ownedIds.length));setDisabled("assignAttackBtn",true);setDisabled("setDefenseBtn",true);return
+  setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(balance,tokenDecimals));
+  setText("attackReserved","No se bloquean");setText("defenseReserved","Automática");setText("defenseLands",String(ownedIds.length));
+  setDisabled("assignAttackBtn",true);setDisabled("setDefenseBtn",true);return;
  }
- const [used,reserves,avatarCount,phase]=await Promise.all([currentCombat.attacksUsedInWindow(requestedWallet),currentCombat.combatReservesOf(requestedWallet),currentAvatarNFT?currentAvatarNFT.avatarCountOf(requestedWallet):0n,currentManager.currentSeasonPhase(seasonId)]);
+ const [used,playerWindow,currentWindow,reserves,avatarCount,phase]=await Promise.all([
+  currentCombat.attacksUsedInWindow(requestedWallet),
+  currentCombat.attackWindowOf(requestedWallet),
+  currentCombat.currentAttackWindow(requestedWallet),
+  currentCombat.combatReservesOf(requestedWallet),
+  currentAvatarNFT?currentAvatarNFT.avatarCountOf(requestedWallet):0n,
+  currentManager.currentSeasonPhase(seasonId)
+ ]);
  if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
- const attackAvailability=combatAttackAvailability(used,avatarCount);
- setText("attacksUsed",String(attackAvailability.used)+" / "+String(attackAvailability.capacity));setText("attacksLeft",String(attackAvailability.remaining));
- setText("attackPower",fmt(reserves.freeBalance,tokenDecimals));setText("attackReserved",fmt(reserves.activeAttack,tokenDecimals));setText("defenseReserved",fmt(reserves.defense,tokenDecimals));setText("defenseLands",String(ownedIds.length));
- const active=combatPhaseEnabled(phase);setDisabled("assignAttackBtn",combatActionInFlight||!active||avatarCount===0n||BigInt(reserves.activeAttack)>0n);setDisabled("setDefenseBtn",combatActionInFlight||!active||ownedIds.length===0);
- if($("attackBtn"))$("attackBtn").disabled=combatActionInFlight||attackAvailability.exhausted||!active||BigInt(reserves.activeAttack)===0n;
+ const effectiveUsed=BigInt(playerWindow)===BigInt(currentWindow)?BigInt(used):0n;
+ const attackAvailability=combatAttackAvailability(effectiveUsed,avatarCount);
+ const perAvatar=avatarCount>0n?BigInt(reserves.freeBalance)/BigInt(avatarCount):0n;
+ const attackPercent=attackPercentForTokens(perAvatar);
+ setText("attacksUsed",String(attackAvailability.used)+" / "+String(attackAvailability.capacity));
+ setText("attacksLeft",String(attackAvailability.remaining));
+ setText("attackPower",fmt(perAvatar,tokenDecimals)+" CLY / avatar · "+attackPercent+"%");
+ setText("attackReserved","No se bloquean");setText("defenseReserved","Automática");setText("defenseLands",String(ownedIds.length));
+ const active=combatPhaseEnabled(phase);
+ setDisabled("assignAttackBtn",true);setDisabled("setDefenseBtn",true);
+ if($("attackBtn"))$("attackBtn").disabled=combatActionInFlight||attackAvailability.exhausted||!active||attackPercent===0;
 }
-
 async function pollAttackEvents(signal){
  if(!liveCombat||!readProvider){if(!signal?.aborted)setText("attackFeedStatus","Esperando contratos públicos");return}
  const currentCombat=liveCombat,currentProvider=readProvider;
@@ -67,54 +88,6 @@ function renderAttackFeed(){
   const time=document.createElement("span");time.className="feedTime";time.textContent="Bloque "+item.blockNumber+" · "+item.txHash.slice(0,10)+"…";
   row.append(line,time);host.appendChild(row);
  }
-}
-
-async function assignAttackReserve(){
- if(combatActionInFlight)return;
- if(refreshAllInFlight)refreshAllPending=true;
- combatActionInFlight=true;setDisabled("assignAttackBtn",true);setDisabled("setDefenseBtn",true);
- const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat;
- const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
- let confirmed=false;
- try{
-  if(!currentCombat)throw Error("El combate no está habilitado.");
-  const raw=String($("attackReserveAmount")?.value||"").trim();
-  if(!raw||!Number.isFinite(Number(raw))||Number(raw)<=0)throw Error("Ingresá una cantidad positiva de CLY.");
-  const amount=ethers.parseUnits(raw,tokenDecimals);
-  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentCombat,"assignAttack",[amount],provider);
-  log("Reserva de ataque confirmada · "+result.transactionHash);
-  const receipt=result.receipt;
-  if(Number(receipt.status)!==1)throw Object.assign(new Error("La reserva de ataque fue revertida"),{receipt});
-  confirmed=true;
-  if(isCurrent()){log("Tokens bloqueados para ataque durante 6 horas.");$("attackReserveAmount").value="";}
- }catch(e){if(isCurrent())log("Reserva de ataque: "+(e.shortMessage||e.message||String(e)));}
- finally{combatActionInFlight=false;}
- const refreshNeeded=confirmed||refreshAllPending;refreshAllPending=false;
- if(refreshNeeded&&wallet&&manager)await refreshAll().catch(e=>log("No se pudo actualizar tras reservar ataque: "+(e.message||String(e))));
-}
-
-async function setDefenseReserve(){
- if(combatActionInFlight)return;
- if(refreshAllInFlight)refreshAllPending=true;
- combatActionInFlight=true;setDisabled("assignAttackBtn",true);setDisabled("setDefenseBtn",true);
- const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat;
- const isCurrent=()=>sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
- let confirmed=false;
- try{
-  if(!currentCombat)throw Error("El combate no está habilitado.");
-  const raw=String($("defenseReserveAmount")?.value||"").trim();
-  if(raw===""||!Number.isFinite(Number(raw))||Number(raw)<0)throw Error("Ingresá una cantidad válida; cero retira toda la reserva.");
-  const amount=ethers.parseUnits(raw,tokenDecimals);
-  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentCombat,"setDefenseReserve",[amount],provider);
-  log("Reserva de defensa confirmada · "+result.transactionHash);
-  const receipt=result.receipt;
-  if(Number(receipt.status)!==1)throw Object.assign(new Error("La actualización de defensa fue revertida"),{receipt});
-  confirmed=true;
-  if(isCurrent()){log("Reserva general de defensa actualizada.");$("defenseReserveAmount").value="";}
- }catch(e){if(isCurrent())log("Reserva de defensa: "+(e.shortMessage||e.message||String(e)));}
- finally{combatActionInFlight=false;}
- const refreshNeeded=confirmed||refreshAllPending;refreshAllPending=false;
- if(refreshNeeded&&wallet&&manager)await refreshAll().catch(e=>log("No se pudo actualizar tras cambiar defensa: "+(e.message||String(e))));
 }
 
 async function attackLand(){
