@@ -50,7 +50,7 @@ const NFT_CONFIG_ABI = [
   "function seasonIdentityConfigured() view returns(bool)",
   "function transferOwnership(address newOwner)"
 ];
-const PROGRESSION_CONFIG_ABI = ["function setAdminController(address controller)"];
+const PROGRESSION_CONFIG_ABI = ["function setAdminController(address controller)","function setProductionEngine(address)"];
 
 async function requireCode(provider, address, label) {
   if (!ethers.isAddress(address) || (await provider.getCode(address)) === "0x") {
@@ -247,7 +247,6 @@ async function main() {
   const avatarSaleAddress = await avatarSale.getAddress();
 
   const productionInterface = new ethers.Interface(["function setLandProgression(address)"]);
-  const progressionInterface = new ethers.Interface(["function setProductionEngine(address)"]);
   const consumablesInterface = new ethers.Interface(["function setCombatEngine(address)","function setLiquidityTreasury(address)"]);
   const combatInterface = new ethers.Interface(["function setConsumables(address)"]);
   const liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
