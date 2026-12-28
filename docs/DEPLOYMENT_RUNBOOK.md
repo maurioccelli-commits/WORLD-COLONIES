@@ -23,19 +23,23 @@ Este runbook separa el despliegue de prueba ya existente de cualquier despliegue
 
 ## 3. Parámetros de despliegue
 
-Los scripts de despliegue aceptan parámetros de entorno; los valores siguientes son defaults de la candidata, no una aprobación automática para Mainnet:
+Los scripts aceptan parámetros de entorno. `deploy.js` bloquea World Chain Mainnet si faltan precios provisionales o el reparto de consumibles; los defaults solo se permiten en redes de prueba. `deploy-season-modules.js` está limitado a World Chain Sepolia:
 
 | Variable | Default | Estado |
 |---|---:|---|
 | `LAND_PRICE_WLD` | 10 | Provisional; confirmar antes de Mainnet |
 | `COMBAT_AVATAR_PRICE_WLD` | 2.5 | Default histórico; confirmar antes de Mainnet |
 | `SHIELD_PRICE_WLD` | 0.05 | Precio de escudo |
-| `ATTACK_BOOST_PRICE_WLD` | 0.15 | Provisional; confirmar antes de Mainnet |
+| `ATTACK_BOOST_PRICE_WLD` | 0.15 en testnet | Provisional; Mainnet exige valor explícito |
+| `CONSUMABLE_PRIZE_BPS` | 7250 en testnet | Reparto no aprobado; Mainnet exige valor explícito |
+| `CONSUMABLE_DEVELOPMENT_BPS` | 1250 en testnet | Reparto no aprobado; Mainnet exige valor explícito |
+| `CONSUMABLE_CREATOR_BPS` | 1000 en testnet | Reparto no aprobado; Mainnet exige valor explícito |
+| `CONSUMABLE_LIQUIDITY_BPS` | 500 en testnet | Reparto no aprobado; Mainnet exige valor explícito |
 | `LIQUIDITY_TREASURY_ADDRESS` | vacío | No apuntar a un router/EOA sin gestor probado |
 | `DEVELOPMENT_TREASURY_ADDRESS` | requerido | Dirección verificada |
 | `CREATOR_TREASURY_ADDRESS` | requerido | Dirección verificada |
 
-Los precios de escudo y potenciador quedan inmutables en cada `CombatConsumables` desplegado. Para cambiar un precio se debe desplegar una nueva temporada con el parámetro correcto; no hay setter post-despliegue.
+Los precios de escudo y potenciador y el reparto de consumibles quedan inmutables en cada `CombatConsumables` desplegado. Los cuatro BPS deben sumar exactamente 10.000. Para cambiar un precio o el reparto se debe desplegar una nueva temporada; no hay setters post-despliegue. `CombatAvatarSale` también recibe su precio como parámetro inmutable. Mainnet exige `LAND_PRICE_WLD`, `COMBAT_AVATAR_PRICE_WLD` y `ATTACK_BOOST_PRICE_WLD` explícitos.
 
 ## 4. Despliegue de una temporada nueva
 
