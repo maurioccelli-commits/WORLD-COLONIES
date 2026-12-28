@@ -128,7 +128,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         if (block.timestamp >= _seasonStart()) revert InvalidCombatEngine();
         if (engine == address(0) || engine.code.length == 0) revert InvalidCombatEngine();
         IConsumableCombatIdentity candidate = IConsumableCombatIdentity(engine);
-        if (candidate.seasonId() != seasonId || candidate.landNFT() != address(landNFT)) revert InvalidCombatEngine();
+        if (candidate.seasonId() != seasonId || candidate.landNFT() != address(landNFT) || candidate.seasonManager() != address(seasonManager)) revert InvalidCombatEngine();
         combatEngine = engine;
         emit CombatEngineConfigured(engine);
     }
