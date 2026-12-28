@@ -38,7 +38,7 @@ The ranking endpoint serves the live top 30 before root publication and the fina
 
 ## On-chain lifecycle
 
-1. Parcel and avatar sales deposit their prize share in WLD into `MerklePrizeVault`, tagged to the season. Their approved split is 72.5% prize pool, 12.5% development/operation, 10% creator and 5% liquidity. Combat-consumable sales use a separate split that is not yet approved; they must not be treated as prize-pool revenue until that configuration is explicitly decided.
+1. Parcel, avatar and combat-consumable sales deposit their prize share in WLD into `MerklePrizeVault`, tagged to the season. All three sale types use the approved split: 72.5% prize pool, 12.5% development/operation, 10% creator and 5% liquidity.
 2. The finalizer settles all remaining production in bounded batches.
 3. The indexer reads the post-production snapshot and builds the final ranking and Merkle tree.
 4. The season administrator publishes the root, snapshot block, winner count, and total allocation.
