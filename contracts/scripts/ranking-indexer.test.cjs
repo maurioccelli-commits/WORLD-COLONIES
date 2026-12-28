@@ -4,23 +4,18 @@ const assert=require("node:assert/strict");
 const {Interface}=require("ethers");
 const {eligibleAccountsFromLogs,allocatePrizes,leafHash,buildMerkleTree,verifyProof,validateScanRange,normalizeScanRange}=require("./ranking-indexer");
 
-test("eligibility event scan discovers mint, move, consume and burn participants",()=>{
- const iface=new Interface([
-  "event EligibleMint(address indexed account,uint256 amount)",
-  "event EligibleMoved(address indexed from,address indexed to,uint256 amount)",
-  "event EligibilityConsumed(address indexed account,uint256 amount,uint256 remaining)",
-  "event CombatCostBurned(address indexed account,uint256 amount,uint256 eligibleConsumed)"
- ]);
+test("ranking score scan discovers only accounts with accrued production or theft score",()=>{
+ const iface=new Interface(["event ScoreAccrued(address indexed account,uint256 amount,uint256 totalScore)"]);
  const accounts=[
   "0x0000000000000000000000000000000000000001",
   "0x0000000000000000000000000000000000000002",
   "0x0000000000000000000000000000000000000003"
  ];
  const logs=[
-  iface.encodeEventLog(iface.getEvent("EligibleMint"),[accounts[0],10]),
-  iface.encodeEventLog(iface.getEvent("EligibleMoved"),[accounts[0],accounts[1],3]),
-  iface.encodeEventLog(iface.getEvent("EligibilityConsumed"),[accounts[1],1,2]),
-  iface.encodeEventLog(iface.getEvent("CombatCostBurned"),[accounts[2],2,2])
+  iface.encodeEventLog(iface.getEvent("ScoreAccrued"),[accounts[0],10,10]),
+  iface.encodeEventLog(iface.getEvent("ScoreAccrued"),[accounts[1],5,5]),
+  iface.encodeEventLog(iface.getEvent("ScoreAccrued"),[accounts[0],2,12]),
+  iface.encodeEventLog(iface.getEvent("ScoreAccrued"),[accounts[2],7,7])
  ].map(log=>({topics:log.topics,data:log.data}));
  assert.deepEqual(eligibleAccountsFromLogs(logs),accounts);
 });
