@@ -207,6 +207,7 @@ async function main() {
     ethers.ZeroAddress
   ]);
   await (await production.setLandProgression(await progression.getAddress())).wait();
+  await (await progression.setProductionEngine(await production.getAddress())).wait();
   await (await manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)).wait();
 
   const adminAssets = await deployContract("AdminAssetController", [
