@@ -246,12 +246,12 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     function verifyPrize(
         uint256 seasonId,
         address account,
-        uint256 eligibleScore,
+        uint256 rankingScore,
         uint256 rank,
         uint256 amount,
         bytes32[] calldata proof
     ) external view returns (bool) {
-        bytes32 leaf = keccak256(abi.encode(seasonId, snapshotBlock[seasonId], account, eligibleScore, rank, amount));
+        bytes32 leaf = keccak256(abi.encode(seasonId, snapshotBlock[seasonId], account, rankingScore, rank, amount));
         return rootPublished[seasonId] && MerkleProof.verify(proof, merkleRoot[seasonId], leaf);
     }
 }
