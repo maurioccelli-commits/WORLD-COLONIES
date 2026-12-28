@@ -172,7 +172,7 @@ async function main() {
     throw new Error("La temporada ya tiene configuración de ranking/producción/premios o fue finalizada. Se detiene para evitar duplicados.");
   }
 
-  const landPrice = ethers.parseUnits(process.env.LAND_PRICE_WLD || "10", 18);
+  const landPrice = ethers.parseUnits(process.env.LAND_PRICE_WLD || "1", 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
   if (landPrice <= 0n || productionRate <= 0n) throw new Error("LAND_PRICE_WLD y TOKENS_PER_LAND_PER_HOUR deben ser mayores que cero.");
 
