@@ -152,6 +152,8 @@ function validateScanRange(fromBlock, snapshotBlock, chunkSize = 10000) {
 }
 
 async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromBlock=0,chunkSize=10000,snapshotBlock:requestedSnapshotBlock}) {
+  const scanStart = Number(fromBlock);
+  const scanChunkSize = Number(chunkSize);
   const manager=new Contract(seasonManagerAddress,MANAGER_ABI,provider);
   const [season,landAddress,vaultAddress]=await Promise.all([
     manager.seasons(seasonId),manager.seasonLandNFT(seasonId),manager.prizeVaultForSeason(seasonId)
@@ -164,14 +166,13 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   const vault=new Contract(vaultAddress,VAULT_ABI,provider);
   if(!(await token.productionFinalized())) throw new Error("Production must be finalized before ranking snapshot.");
   const snapshotBlock=requestedSnapshotBlock===undefined?await provider.getBlockNumber():Number(requestedSnapshotBlock);
-  validateScanRange(Number(fromBlock), snapshotBlock, Number(chunkSize));
+  validateScanRange(scanStart, snapshotBlock, scanChunkSize);
   if(snapshotBlock>await provider.getBlockNumber()) throw new Error("Requested snapshot block is in the future.");
   const prizePool=await vault.prizePool(seasonId);
 
   const accounts=new Set();
-  const topics=EVENT_IFACE;
-  for(let start=Number(fromBlock);start<=snapshotBlock;start+=chunkSize) {
-    const end=Math.min(snapshotBlock,start+chunkSize-1);
+  for(let start=scanStart;start<=snapshotBlock;start+=scanChunkSize) {
+    const end=Math.min(snapshotBlock,start+scanChunkSize-1);
     const logs=await provider.getLogs({address:season.token,fromBlock:start,toBlock:end,topics:[ELIGIBILITY_TOPICS]});
     for(const account of eligibleAccountsFromLogs(logs)) accounts.add(account);
   }
@@ -215,6 +216,8 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
 }
 
 async function buildLiveRanking({provider,seasonManagerAddress,seasonId,fromBlock=0,chunkSize=10000,limit=30,candidateAccounts}) {
+  const scanStart = Number(fromBlock);
+  const scanChunkSize = Number(chunkSize);
   const manager=new Contract(seasonManagerAddress,MANAGER_ABI,provider);
   const [season,landAddress]=await Promise.all([manager.seasons(seasonId),manager.seasonLandNFT(seasonId)]);
   if(!season.token||/^0x0{40}$/i.test(season.token)||!landAddress||/^0x0{40}$/i.test(landAddress)) {
@@ -223,10 +226,11 @@ async function buildLiveRanking({provider,seasonManagerAddress,seasonId,fromBloc
   const token=new Contract(season.token,TOKEN_ABI,provider);
   const land=new Contract(landAddress,LAND_ABI,provider);
   const snapshotBlock=await provider.getBlockNumber();
+  validateScanRange(scanStart, snapshotBlock, scanChunkSize);
   const accounts=new Set(candidateAccounts||[]);
   if(!candidateAccounts) {
-    for(let start=Number(fromBlock);start<=snapshotBlock;start+=chunkSize) {
-      const end=Math.min(snapshotBlock,start+chunkSize-1);
+    for(let start=scanStart;start<=snapshotBlock;start+=scanChunkSize) {
+      const end=Math.min(snapshotBlock,start+scanChunkSize-1);
       const logs=await provider.getLogs({address:season.token,fromBlock:start,toBlock:end,topics:[ELIGIBILITY_TOPICS]});
       for(const account of eligibleAccountsFromLogs(logs)) accounts.add(account);
     }
