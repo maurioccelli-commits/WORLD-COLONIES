@@ -113,6 +113,7 @@ async function processSeason({ manager, managerOwner, provider, operator, season
       return;
     }
     const seasonDeploymentBlock = process.env[`DEPLOYMENT_BLOCK_${seasonId}`] || deploymentBlock;
+    if (!seasonDeploymentBlock) throw new Error(`Season ${seasonId}: set DEPLOYMENT_BLOCK or DEPLOYMENT_BLOCK_${seasonId}.`);
     const fromBlock = Number(seasonDeploymentBlock);
     if (!Number.isSafeInteger(fromBlock) || fromBlock < 0) throw new Error(`Season ${seasonId}: invalid deployment block.`);
     const snapshot = await buildSeasonSnapshot({
