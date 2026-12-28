@@ -55,6 +55,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
     address public combatEngine;
     address public liquidityTreasury;
     uint256 public liquidityReserveAccrued;
+    bool public liquidityTreasuryConfigured;
     mapping(address => uint256) public shieldBalanceOf;
     mapping(address => uint256) public attackBoostBalanceOf;
     mapping(uint256 => mapping(uint256 => uint8)) public shieldUsesByLocalDay;
@@ -125,9 +126,8 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
     }
 
     function setLiquidityTreasury(address treasury) external onlySeasonAdmin {
-        if (liquidityTreasury != address(this) || treasury == address(0) || treasury == address(this) ||
-            treasury.code.length == 0) revert InvalidLiquidityTreasury();
         if (liquidityTreasuryConfigured) revert LiquidityTreasuryAlreadyConfigured();
+        if (treasury == address(0) || treasury == address(this) || treasury.code.length == 0) revert InvalidLiquidityTreasury();
         liquidityTreasuryConfigured = true;
         liquidityTreasury = treasury;
         emit LiquidityTreasuryConfigured(treasury);
@@ -137,8 +137,6 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
             wld.safeTransfer(treasury, accrued);
         }
     }
-
-    bool public liquidityTreasuryConfigured;
 
     function buyShields(uint256 quantity) external nonReentrant {
         if (quantity == 0) revert InvalidQuantity();
