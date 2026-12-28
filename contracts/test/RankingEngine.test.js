@@ -349,13 +349,13 @@ describe("RankingEngine", function () {
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
   });
 
-  it("supports the approved 30-position ranking capacity", async function () {
-    const { ranking, manager } = await fixture(30);
-    expect(await ranking.maxWinners()).to.equal(30);
-    expect(await ranking.MAX_WINNERS()).to.equal(30);
+  it("supports the approved 100-position live ranking capacity", async function () {
+    const { ranking, manager } = await fixture(100);
+    expect(await ranking.maxWinners()).to.equal(100);
+    expect(await ranking.MAX_WINNERS()).to.equal(100);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
-    await expect(Ranking.deploy(await manager.getAddress(), 1, 31))
+    await expect(Ranking.deploy(await manager.getAddress(), 1, 101))
       .to.be.revertedWithCustomError(ranking, "InvalidWinnerCount");
   });
 
