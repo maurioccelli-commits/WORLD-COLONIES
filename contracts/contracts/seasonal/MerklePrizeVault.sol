@@ -70,7 +70,6 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error InvalidProof();
     error WinnerMustOwnParcel();
     error RankingScoreMismatch();
-    error PrizeTokenBurnFailed();
     error InvalidSnapshot();
     error ClaimWindowExpired();
     error PrizesAlreadySwept();
