@@ -302,4 +302,4 @@
 - La venta de avatares se determina directamente desde el reloj on-chain de SeasonManager y se habilita al entrar en fase 2, sin llamada manual de apertura ni transacción `startSale`.
 - El módulo AvatarSales mantiene controles administrativos de pausa, deshabilitación y reanudación.
 - Se actualizaron pruebas, scripts de Devnet, controles administrativos y documentación para eliminar la apertura manual.
-- La compilación falló inicialmente por visibilidad interna de `nextSeasonForSale`; se corrigió cambiando su visibilidad a `public`. La nueva ejecución de CI está en curso.
+- La compilación falló inicialmente por visibilidad interna de `nextSeasonForSale`; se corrigió cambiando su visibilidad a `public`. Después, la CI de los tres workflows terminó correctamente en el commit `f24c511aed64bc759edb6d5015b60cba754a6ddc4`, incluyendo pruebas completas y verificación Sepolia de solo lectura. Los commits posteriores fueron solo documentación.
