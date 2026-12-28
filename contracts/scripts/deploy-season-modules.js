@@ -239,9 +239,11 @@ async function main() {
   const avatarSaleAddress = await avatarSale.getAddress();
 
   const productionInterface = new ethers.Interface(["function setLandProgression(address)"]);
+  const progressionInterface = new ethers.Interface(["function setProductionEngine(address)"]);
   const transactions = [
     createSafeTransaction(managerAddress, managerInterface, "setSeasonAvatarNFT", [seasonId.toString(), avatarAddress]),
     createSafeTransaction(productionAddress, productionInterface, "setLandProgression", [progressionAddress]),
+    createSafeTransaction(progressionAddress, progressionInterface, "setProductionEngine", [productionAddress]),
     createSafeTransaction(vaultAddress, vaultInterface, "setSaleAuthorization", [landSaleAddress, true]),
     createSafeTransaction(vaultAddress, vaultInterface, "setSaleAuthorization", [avatarSaleAddress, true]),
     createSafeTransaction(landAddress, landInterface, "setAdminController", [controllerAddress]),
@@ -273,6 +275,7 @@ async function main() {
     await (await avatarNFT.setAdminController(controllerAddress)).wait();
     await (await progression.setAdminController(controllerAddress)).wait();
     await (await production.setLandProgression(progressionAddress)).wait();
+    await (await progression.setProductionEngine(productionAddress)).wait();
     await (await manager.setSeasonRankingEngine(seasonId, rankingAddress)).wait();
     await (await manager.setSeasonEventEngine(seasonId, eventAddress)).wait();
     await (await vault.setRankingEngine(seasonId, rankingAddress)).wait();
