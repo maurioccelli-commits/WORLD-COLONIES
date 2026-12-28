@@ -33,4 +33,4 @@ El orden inverso también queda determinado por la blockchain: si el ataque se e
 ## Métricas para desempates
 - La producción reclamada se registra como puntuación por producción.
 - Un robo válido no nulo se registra como puntuación por robo y aumenta el contador de robos válidos.
-- El contrato registra el timestamp del último incremento de puntuación; al cierre identifica cuándo el jugador alcanzó la puntuación total con la que terminó.
+- El contrato registra el timestamp del último incremento que aumenta la puntuación a seis decimales; al cierre identifica cuándo el jugador alcanzó la puntuación total con la que terminó. La producción liquidada automáticamente se fecha al endTime de la temporada para que el orden de los lotes de finalización no dé ventajas.
