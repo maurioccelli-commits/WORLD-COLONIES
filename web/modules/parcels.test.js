@@ -22,18 +22,16 @@ test("parcel cards display only the unclaimed production and claimable complete 
  assert.match(source,/refreshProductionClaimButton/);
 });
 
-test("automatic parcel batch chunks stay within the 25-parcel MiniKit operation limit",()=>{
+test("automatic parcel batch chunks stay within the 100-parcel MiniKit operation limit",()=>{
  const ids=Array.from({length:60},(_,i)=>i+1);
- const chunks=splitBatch(ids,25);
- assert.equal(chunks.length,3);
- assert.equal(chunks[0].length,25);
- assert.equal(chunks[1].length,25);
- assert.equal(chunks[2].length,10);
- assert.deepEqual(Array.from(chunks).flat(),ids);
+ const chunks=splitBatch(ids,100);
+ assert.equal(chunks.length,1);
+ assert.equal(chunks[0].length,60);
+  assert.deepEqual(Array.from(chunks).flat(),ids);
 });
 
-test("automatic quantity purchases use contract-assigned IDs and bounded 25-parcel operations",()=>{
- assert.ok(source.includes("LAND_BATCH_MAX_PER_OPERATION=25"));
+test("automatic quantity purchases use contract-assigned IDs and bounded 100-parcel operations",()=>{
+ assert.ok(source.includes("LAND_BATCH_MAX_PER_OPERATION=100"));
  assert.ok(source.includes("requested<1||requested>100"));
  assert.ok(source.includes("for(let offset=0;offset<requested;offset+=LAND_BATCH_MAX_PER_OPERATION)"));
  assert.ok(source.includes("quantity=Math.min(LAND_BATCH_MAX_PER_OPERATION,requested-offset)"));
