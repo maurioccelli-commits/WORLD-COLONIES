@@ -68,8 +68,9 @@
   }
   function buyLands(quantity, chosenId) {
     quantity = Math.max(1,Math.min(100,Math.floor(Number(quantity)||1)));
-    const available = Array.from({length:22},(_,i)=>i+1).filter(id=>status(id)==='free');
-    const ids = chosenId ? [chosenId] : available.slice(0,quantity);
+    const available = [];
+    if (!chosenId) { for (let id=1; id<=16500 && available.length<quantity; id++) if (status(id)==='free') available.push(id); }
+    const ids = chosenId ? [chosenId] : available;
     if (ids.length !== quantity && !chosenId) return toast('No hay suficientes parcelas libres en este mapa de muestra.');
     if (ids.some(id=>status(id)!=='free')) return toast('Esa parcela ya no está disponible.');
     if (state.wld < ids.length) return toast('Saldo ficticio WLD insuficiente.');
