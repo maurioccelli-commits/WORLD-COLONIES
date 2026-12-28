@@ -25,8 +25,10 @@ test("automatic parcel batch chunks stay within the 25-parcel MiniKit operation 
  const ids=Array.from({length:60},(_,i)=>i+1);
  const chunks=splitBatch(ids,25);
  assert.equal(chunks.length,3);
- assert.deepEqual(chunks.map(chunk=>chunk.length),[25,25,10]);
- assert.deepEqual(chunks.flat(),ids);
+ assert.equal(chunks[0].length,25);
+ assert.equal(chunks[1].length,25);
+ assert.equal(chunks[2].length,10);
+ assert.deepEqual(Array.from(chunks).flat(),ids);
 });
 
 test("automatic quantity purchases use contract-assigned IDs and bounded 25-parcel operations",()=>{
