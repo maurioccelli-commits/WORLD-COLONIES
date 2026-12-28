@@ -193,7 +193,9 @@ async function main() {
   ]);
   const consumables = await deploy("CombatConsumables", [
     adminOwnerAddress, wldAddress, await land.getAddress(), managerAddress, vaultAddress,
-    developmentTreasury, creatorTreasury, seasonId
+    developmentTreasury, creatorTreasury, seasonId,
+    ethers.parseEther(process.env.SHIELD_PRICE_WLD || "0.05"),
+    ethers.parseEther(process.env.ATTACK_BOOST_PRICE_WLD || "0.15")
   ]);
   const controller = await deploy("AdminAssetController", [
     adminOwnerAddress, registryAddress, await land.getAddress(), await avatarNFT.getAddress(),
