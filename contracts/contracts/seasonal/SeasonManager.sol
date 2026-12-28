@@ -41,7 +41,7 @@ contract SeasonManager is Ownable {
     enum SeasonState { None, Scheduled, Active, Ended }
     enum SeasonPhase { NotStarted, Production, ProductionAndAttacks, TotalWar, Ended }
 
-    enum Module { LandSales, AvatarSales, Production, Combat, Upgrades, Ranking, PrizeProcessing, PrizeClaims, AdminGrants }
+    enum Module { LandSales, AvatarSales, Production, Combat, Upgrades, Ranking, PrizeProcessing, PrizeClaims, AdminGrants, Consumables }
     enum ModuleState { Active, Paused, Disabled, Completed }
     uint8 public constant AVATAR_SALES_PHASE_INDEX = 1;
 
@@ -316,7 +316,7 @@ contract SeasonManager is Ownable {
     }
 
     function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool) {
-        if (emergencyPaused || seasons[seasonId].token == address(0) || module > uint8(Module.AdminGrants)) return false;
+        if (emergencyPaused || seasons[seasonId].token == address(0) || module > uint8(Module.Consumables)) return false;
         return getModuleState(seasonId, Module(module)) == ModuleState.Active;
     }
 
