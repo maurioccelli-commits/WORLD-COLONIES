@@ -27,8 +27,8 @@ Los scripts aceptan parámetros de entorno. `deploy.js` bloquea World Chain Main
 
 | Variable | Default | Estado |
 |---|---:|---|
-| `LAND_PRICE_WLD` | 10 | Provisional; confirmar antes de Mainnet |
-| `COMBAT_AVATAR_PRICE_WLD` | 2.5 | Default histórico; confirmar antes de Mainnet |
+| `LAND_PRICE_WLD` | 10 en testnet | Provisional; Mainnet exige valor explícito |
+| `COMBAT_AVATAR_PRICE_WLD` | 2.5 en testnet | Provisional; Mainnet exige valor explícito |
 | `SHIELD_PRICE_WLD` | 0.05 | Precio de escudo |
 | `ATTACK_BOOST_PRICE_WLD` | 0.15 en testnet | Provisional; Mainnet exige valor explícito |
 | `CONSUMABLE_PRIZE_BPS` | 7250 en testnet | Reparto no aprobado; Mainnet exige valor explícito |
