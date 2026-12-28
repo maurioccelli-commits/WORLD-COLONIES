@@ -16,20 +16,19 @@ function attackPercentForTokens(tokens){
 
 async function refreshCombat(signal){
  await refreshCombatConsumables(signal).catch(error=>log("Consumibles: "+(error.message||String(error))));
- const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat,currentToken=token,currentAvatarNFT=avatarNFT,currentManager=manager;
+ const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat,currentToken=token,currentAvatarNFT=avatarNFT;
  if(!currentCombat){
   const balance=currentToken&&requestedWallet?await currentToken.balanceOf(requestedWallet):0n;
   if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
   setText("attacksUsed","—");setText("attacksLeft","—");setText("attackPower",fmt(balance,tokenDecimals));
   setText("defenseReserved","Automática");setText("defenseLands",String(ownedIds.length));return;
  }
- const [used,playerWindow,currentWindow,tokenBalance,avatarCount,phase]=await Promise.all([
+ const [used,playerWindow,currentWindow,tokenBalance,avatarCount]=await Promise.all([
   currentCombat.attacksUsedInWindow(requestedWallet),
   currentCombat.attackWindowOf(requestedWallet),
   currentCombat.currentAttackWindow(requestedWallet),
   currentToken?currentToken.balanceOf(requestedWallet):0n,
-  currentAvatarNFT?currentAvatarNFT.avatarCountOf(requestedWallet):0n,
-  currentManager.currentSeasonPhase(seasonId)
+  currentAvatarNFT?currentAvatarNFT.avatarCountOf(requestedWallet):0n
  ]);
  if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
  const effectiveUsed=BigInt(playerWindow)===BigInt(currentWindow)?BigInt(used):0n;
@@ -40,7 +39,6 @@ async function refreshCombat(signal){
  setText("attacksLeft",String(attackAvailability.remaining));
  setText("attackPower",fmt(perAvatar,tokenDecimals)+" CLY / avatar · "+attackPercent+"%");
  setText("defenseReserved","Automática");setText("defenseLands",String(ownedIds.length));
- const active=combatPhaseEnabled(phase);
 
 }
 async function pollAttackEvents(signal){
