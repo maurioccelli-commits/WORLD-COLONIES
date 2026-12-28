@@ -24,7 +24,8 @@
     return '<button class="plot '+cls+(state.selected===id?' selected':'')+'" data-plot="'+id+'" '+(s==='reserved'?'disabled':'')+'><small>PARCELA</small><strong>#'+String(id).padStart(3,'0')+'</strong><small>'+(s==='owned'?'Nivel '+l.level:s==='other'?'Ocupada':s==='reserved'?'Premio':'Disponible')+'</small></button>';
   }
   function renderMap() {
-    const visibleIds = [...new Set([...Array.from({length:24},(_,i)=>i+1), ...state.lands.map(x=>x.id)])].sort((a,b)=>a-b);\n    const map = visibleIds.map(plotButton).join('');
+    const visibleIds = [...new Set([...Array.from({length:24},(_,i)=>i+1), ...state.lands.map(x=>x.id)])].sort((a,b)=>a-b);
+    const map = visibleIds.map(plotButton).join('');
     $('homeMap').innerHTML = map; $('landMap').innerHTML = map;
     document.querySelectorAll('[data-plot]').forEach(btn => btn.addEventListener('click', () => selectPlot(Number(btn.dataset.plot))));
   }
