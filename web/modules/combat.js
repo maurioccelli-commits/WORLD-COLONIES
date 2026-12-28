@@ -153,15 +153,6 @@ async function refreshCombatConsumables(signal){
  setDisabled("buyShieldsBtn",!wld||!wallet||window.WC_WORLD_APP_BATCH_READY!==true);
  setDisabled("buyBoostsBtn",!wld||!wallet||window.WC_WORLD_APP_BATCH_READY!==true);
  if(window.WC_WORLD_APP_BATCH_READY!==true)notice("consumablesNotice","La compra atómica de consumibles se habilitará después de validar el flujo en World App/MiniKit.","warn");
- const selected=typeof globeState!=="undefined"?Number(globeState.selected||0):0;
- if(selected&&land){
-  try{
-   const [owner,activeUntil]=await Promise.all([land.ownerOf(selected),current.shieldActiveUntil(selected)]);
-   const mine=owner.toLowerCase()===requestedWallet.toLowerCase();
-  }catch(_){
-   setDisabled("targetShieldBtn",true);setDisabled("targetAttackBoostBtn",true);
-  }
- }
 }
 
 function readConsumableQuantity(id){
