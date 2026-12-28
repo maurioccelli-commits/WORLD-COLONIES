@@ -91,7 +91,7 @@ async function main() {
   }
 
   const price = ethers.parseUnits(process.env.LAND_PRICE_WLD || "10", 18);
-  const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
+  const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
   if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
 
@@ -206,6 +206,7 @@ async function main() {
     deployer.address,
     ethers.ZeroAddress
   ]);
+  await (await production.setLandProgression(await progression.getAddress())).wait();
   await (await manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)).wait();
 
   const adminAssets = await deployContract("AdminAssetController", [
