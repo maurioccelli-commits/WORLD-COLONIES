@@ -241,6 +241,7 @@ require(path.join(__dirname, "modules", "world-transactions.test.js"));
 require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
 require(path.join(__dirname, "modules", "combat.test.js"));
 require(path.join(__dirname, "modules", "parcels.test.js"));
+require(path.join(__dirname, "modules", "core.test.js"));
 require(path.join(__dirname, "modules", "land-purchase-journal.test.js"));
 require(path.join(__dirname, "modules", "admin-health.test.js"));
 require(path.join(__dirname, "modules", "season-creator.test.js"));
