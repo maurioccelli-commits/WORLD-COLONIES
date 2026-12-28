@@ -68,8 +68,8 @@ Limitación conocida: todavía se requiere una sola instancia del indexador por 
 - Defensa y ataque se asignan manualmente por ronda de seis horas; el CLY asignado no se quema.
 - Escudo: 0,05 WLD, 3 horas, máximo dos usos diarios por parcela.
 - Potenciador: 0,05 WLD, +25 puntos porcentuales fijos por ataque, máximo 125%.
-- Ranking: indexador externo; saldos elegibles en cadena como fuente de verdad; snapshot/Merkle al cierre; claim valida y quema el saldo elegible exacto atómicamente antes de pagar.
-- Las posiciones vacantes no se redistribuyen; fondos no reclamados siguen la regla de 30 días ya documentada.
+- Ranking: indexador externo de hasta 100 ganadores; puntuación histórica on-chain como fuente de verdad; snapshot/Merkle al cierre; claim exige parcela de la temporada y quema CLY equivalente a la puntuación exacta antes de pagar.
+- Los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo; premios no reclamados siguen la regla de 30 días.
 - No habrá auditoría externa paga.
 
 ## Infraestructura y gastos
