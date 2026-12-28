@@ -14,6 +14,9 @@ const CACHE_TTL_MS=Number(process.env.RANKING_CACHE_TTL_MS||15000);
 const INDEXER_CONFIRMATIONS=Number(process.env.INDEXER_CONFIRMATIONS||6);
 const candidateIndexes=new Map();
 const indexerLocks=new Map();
+if(process.env.NODE_ENV==="production"&&!process.env.DATABASE_URL) {
+ throw new Error("DATABASE_URL is required in production; refusing to start with volatile ranking state.");
+}
 const rankingStore=process.env.DATABASE_URL?createRankingStore({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL||"require"}):null;
 const MANAGER_ABI=[
  "function prizeVaultForSeason(uint256) view returns(address)",
