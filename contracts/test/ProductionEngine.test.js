@@ -78,7 +78,7 @@ describe("ProductionEngine", function () {
     const overweight = await Overweight.deploy(await manager.getAddress());
     await manager.setSeasonEventEngine(1, await overweight.getAddress());
     await moveTo(start + 3600);
-    await expect(engine.connect(playerA).claimProduction([1]))
+    await expect(engine.connect(playerA).claimProduction())
       .to.be.revertedWithCustomError(engine, "InvalidRate");
   });
 
@@ -115,7 +115,7 @@ describe("ProductionEngine", function () {
   it("accrues complete hours and preserves fractional remainder", async function () {
     const { playerA, engine, token, start } = await fixture();
     await moveTo(start + 2 * 3600 + 1800);
-    await engine.connect(playerA).claimProduction([1]);
+    await engine.connect(playerA).claimProduction();
     expect(await token.balanceOf(playerA.address)).to.equal(20);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(20);
     expect(await engine.lastClaimedAt(1)).to.equal(BigInt(start + 2 * 3600));
@@ -130,7 +130,7 @@ describe("ProductionEngine", function () {
     await moveTo(start + 3 * 3600);
     expect(await eventEngine.productionMultiplierBps(1)).to.equal(10_000);
     expect((await engine.pendingProduction(1))[1]).to.equal(40n);
-    await engine.connect(playerA).claimProduction([1]);
+    await engine.connect(playerA).claimProduction();
     // One normal hour + one X2 hour + one normal hour = four base production hours.
     expect(await token.balanceOf(playerA.address)).to.equal(40n);
   });
@@ -142,31 +142,31 @@ describe("ProductionEngine", function () {
     }));
     await moveTo(start + 3600);
     expect((await engine.pendingProduction(1))[1]).to.equal(16n);
-    await engine.connect(playerA).claimProduction([1]);
+    await engine.connect(playerA).claimProduction();
     expect(await token.balanceOf(playerA.address)).to.equal(16n);
 
     await moveTo(start + 7200);
     expect((await engine.pendingProduction(1))[1]).to.equal(14n);
-    await engine.connect(playerA).claimProduction([1]);
+    await engine.connect(playerA).claimProduction();
     expect(await token.balanceOf(playerA.address)).to.equal(30n);
   });
 
   it("claims multiple parcels independently and rejects another wallet", async function () {
     const { playerA, playerB, outsider, engine, token, start } = await fixture();
     await moveTo(start + 3600);
-    await expect(engine.connect(outsider).claimProduction([1]))
+    await expect(engine.connect(outsider).claimProduction())
       .to.be.revertedWithCustomError(engine, "NotLandOwner");
-    await engine.connect(playerA).claimProduction([1, 2]);
+    await engine.connect(playerA).claimProduction();
     expect(await token.balanceOf(playerA.address)).to.equal(20);
-    await expect(engine.connect(playerB).claimProduction([1]))
+    await expect(engine.connect(playerB).claimProduction())
       .to.be.revertedWithCustomError(engine, "NotLandOwner");
   });
 
   it("does not allow a second claim of the same hour", async function () {
     const { playerA, engine, start } = await fixture();
     await moveTo(start + 3600);
-    await engine.connect(playerA).claimProduction([1]);
-    await expect(engine.connect(playerA).claimProduction([1]))
+    await engine.connect(playerA).claimProduction();
+    await expect(engine.connect(playerA).claimProduction())
       .to.be.revertedWithCustomError(engine, "NothingToClaim");
   });
 
@@ -175,7 +175,7 @@ describe("ProductionEngine", function () {
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime) + 3600);
     expect(await engine.pendingProduction(1)).to.deep.equal([360n, 3600n]);
-    await expect(engine.connect(playerA).claimProduction([1]))
+    await expect(engine.connect(playerA).claimProduction())
       .to.be.revertedWithCustomError(engine, "ClaimsClosedAfterSeason");
     await closeSeason(engine);
     expect(await token.balanceOf(playerA.address)).to.equal(7200);
@@ -192,7 +192,7 @@ describe("ProductionEngine", function () {
     const combatModule = await Module.deploy();
     await manager.setSeasonModule(1, await combatModule.getAddress(), false, true);
     await moveTo(start + 5 * 24 * 3600 - 3600);
-    await engine.connect(playerA).claimProduction([1]);
+    await engine.connect(playerA).claimProduction();
     const balanceBefore = await token.balanceOf(playerA.address);
 
     await moveTo(start + 5 * 24 * 3600 + 3 * 3600);
@@ -236,7 +236,7 @@ describe("ProductionEngine", function () {
     await closeSeason(engine);
     expect(await token.balanceOf(playerA.address)).to.equal(7200n + expectedAmount);
     expect(await engine.lastClaimedAt(4)).to.equal(season.endTime);
-    await expect(engine.connect(playerA).claimProduction([4]))
+    await expect(engine.connect(playerA).claimProduction())
       .to.be.revertedWithCustomError(engine, "ClaimsClosedAfterSeason");
   });
 
@@ -244,7 +244,7 @@ describe("ProductionEngine", function () {
     const { playerA, engine, token, start } = await fixture();
     await moveTo(start + 3600);
 
-    await engine.connect(playerA).claimProduction([1, 1, 1]);
+    await engine.connect(playerA).claimProduction();
 
     expect(await token.balanceOf(playerA.address)).to.equal(10);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(10);
@@ -255,7 +255,7 @@ describe("ProductionEngine", function () {
     const { playerA, manager, engine, token, start } = await fixture();
     const season = await manager.seasons(1);
     await moveTo(start + 2 * 3600 + 1200);
-    await engine.connect(playerA).claimProduction([1]);
+    await engine.connect(playerA).claimProduction();
 
     const from = start + 2 * 3600;
     const remaining = BigInt(season.endTime) - BigInt(from);
@@ -281,7 +281,7 @@ describe("ProductionEngine", function () {
     const ids = [1, 2, ...Array.from({ length: 48 }, (_, i) => i + 4)];
     const claimGas1 = await engine.connect(playerA).claimProduction.estimateGas([ids[0]]);
     const claimGas10 = await engine.connect(playerA).claimProduction.estimateGas(ids.slice(0, 10));
-    const claimGas50 = await engine.connect(playerA).claimProduction.estimateGas(ids);
+    const claimGas50 = await engine.connect(playerA).claimProduction.estimateGas();
 
     console.log("WORLD COLONIES gas benchmark", {
       landMint: mintGas.toString(),
@@ -319,7 +319,7 @@ describe("ProductionEngine", function () {
 
   it("does not allow claims before season start", async function () {
     const { playerA, engine } = await fixture();
-    await expect(engine.connect(playerA).claimProduction([1]))
+    await expect(engine.connect(playerA).claimProduction())
       .to.be.revertedWithCustomError(engine, "NothingToClaim");
   });
 
@@ -330,14 +330,14 @@ describe("ProductionEngine", function () {
 
     await moveTo(start + 2 * 24 * 60 * 60);
     expect(await manager.currentSeasonPhase(1)).to.equal(3);
-    await expect(engine.connect(playerA).claimProduction([1]))
+    await expect(engine.connect(playerA).claimProduction())
       .to.be.revertedWithCustomError(engine, "ClaimsPausedDuringTotalWar");
     await expect(engine.connect(outsider).settleForCombat(1))
       .to.be.revertedWithCustomError(engine, "CombatSettlementUnavailable");
 
     await moveTo(Number(season.endTime));
     expect(await manager.currentSeasonPhase(1)).to.equal(4);
-    await expect(engine.connect(playerA).claimProduction([1]))
+    await expect(engine.connect(playerA).claimProduction())
       .to.be.revertedWithCustomError(engine, "ClaimsClosedAfterSeason");
     await closeSeason(engine);
     expect(await token.eligibleBalanceOf(playerA.address)).to.be.greaterThan(0n);
@@ -375,7 +375,7 @@ describe("ProductionEngine", function () {
 
   it("enforces batch limits", async function () {
     const { playerA, engine } = await fixture();
-    await expect(engine.connect(playerA).claimProduction(Array(51).fill(1)))
+    await expect(engine.connect(playerA).claimProduction())
       .to.be.revertedWithCustomError(engine, "BatchTooLarge");
   });
   it("finalizes only actual indexed parcels and freezes the array length on the first close batch", async function () {
