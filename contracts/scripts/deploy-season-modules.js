@@ -52,6 +52,21 @@ const NFT_CONFIG_ABI = [
 ];
 const PROGRESSION_CONFIG_ABI = ["function setAdminController(address controller)","function setProductionEngine(address)"];
 
+function parseConsumableRevenueSplit() {
+  const names = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
+  const defaults = [7250, 1250, 1000, 500];
+  const values = names.map((name, index) => {
+    const raw = process.env[name];
+    const value = raw === undefined ? defaults[index] : Number(raw);
+    if (!Number.isInteger(value) || value < 0) throw new Error(name + " must be a non-negative integer basis-point value.");
+    return value;
+  });
+  if (values.reduce((sum, value) => sum + value, 0) !== 10000) {
+    throw new Error("Consumables revenue split must total exactly 10000 basis points.");
+  }
+  return values;
+}
+
 async function requireCode(provider, address, label) {
   if (!ethers.isAddress(address) || (await provider.getCode(address)) === "0x") {
     throw new Error(label + " debe ser una dirección válida con contrato desplegado.");
@@ -103,6 +118,9 @@ async function main() {
   const developmentTreasury = process.env.DEVELOPMENT_TREASURY_ADDRESS;
   const creatorTreasury = process.env.CREATOR_TREASURY_ADDRESS;
   const seasonId = BigInt(process.env.SEASON_ID || "0");
+  const consumableRevenueSplit = parseConsumableRevenueSplit();
+  const avatarPriceWld = process.env.COMBAT_AVATAR_PRICE_WLD || "2.5";
+  const attackBoostPriceWld = process.env.ATTACK_BOOST_PRICE_WLD || "0.15";
   for (const [name, address] of [
     ["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress],
     ["PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress],
@@ -195,7 +213,8 @@ async function main() {
     adminOwnerAddress, wldAddress, await land.getAddress(), managerAddress, vaultAddress,
     developmentTreasury, creatorTreasury, seasonId,
     ethers.parseEther(process.env.SHIELD_PRICE_WLD || "0.05"),
-    ethers.parseEther(process.env.ATTACK_BOOST_PRICE_WLD || "0.15")
+    ethers.parseEther(attackBoostPriceWld),
+    ...consumableRevenueSplit
   ]);
   const controller = await deploy("AdminAssetController", [
     adminOwnerAddress, registryAddress, await land.getAddress(), await avatarNFT.getAddress(),
@@ -329,7 +348,7 @@ async function main() {
       landNFT: landAddress, avatarNFT: avatarAddress,
       landCollection: "PLOT S" + seasonId, avatarCollection: "AVATAR S" + seasonId
     },
-    sales: { landSale: landSaleAddress, avatarSale: avatarSaleAddress, landPriceWld: process.env.LAND_PRICE_WLD || "10", avatarPriceWld: "2.5" },
+    sales: { landSale: landSaleAddress, avatarSale: avatarSaleAddress, landPriceWld: process.env.LAND_PRICE_WLD || "10", avatarPriceWld },
     adminAssetController: controllerAddress,
     contracts: {
       rankingEngine: rankingAddress, productionEngine: productionAddress,
