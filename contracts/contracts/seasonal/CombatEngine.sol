@@ -15,6 +15,7 @@ interface ICombatLand {
 interface ICombatAvatarRegistry { function avatarCountOf(address account) external view returns (uint256); }
 interface ICombatLandProgression { function defensePercentageOf(uint256 landId) external view returns (uint256); }
 interface ICombatSeasonManager {
+    function owner() external view returns (address);
     function isSeasonActive(uint256 seasonId) external view returns (bool);
     function currentSeasonPhase(uint256 seasonId) external view returns (uint8);
     function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
