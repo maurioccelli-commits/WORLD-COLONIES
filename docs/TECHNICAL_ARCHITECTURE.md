@@ -80,7 +80,7 @@ El 5% WLD puede acumularse o enviarse a una tesorería configurada. No hay todav
 
 - El owner actual es una cuenta individual; no hay Safe 2-de-3 configurada.
 - La creación de temporada y parámetros iniciales son operaciones administrativas.
-- La publicación de la raíz Merkle sigue siendo manual. El worker autónomo con clave operativa separada y permisos limitados/revocables no está implementado.
+- El script y workflow del worker Merkle están implementados. Permanecen desactivados hasta que se configure explícitamente la variable de habilitación, la clave operativa separada, la red y el permiso limitado/revocable por temporada.
 - La pausa de módulos de juego no pausa transferencias ERC-20 ni swaps DEX externos.
 - No hay auditoría externa.
 - No desplegar Mainnet ni crear infraestructura paga sin autorización explícita.
