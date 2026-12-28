@@ -71,7 +71,7 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 
 - CI completada correctamente en los tres workflows para el commit f24c511aed64bc759edb6d5015b60cba754a6ddc: compilación y pruebas de contratos, Devnet, Contracts CI, ranking-stress y verificación Sepolia de solo lectura. Los tres commits posteriores solo modificaron documentación.
 - Falta prueba end-to-end real de World App/MiniKit.
-- Falta alojar el indexador y automatizar el cierre Merkle con una clave operativa limitada.
+- Falta alojar el indexador. El worker Merkle y el workflow están incorporados; la publicación usa un permiso limitado y revocable por temporada. Falta configurar la wallet, autorizarla y activar el workflow cuando se autorice.
 - Falta implementar el gestor de liquidez AMM; la contraparte CLY saldrá de la tesorería del proyecto.
 - Falta completar validación de gas en World Chain Mainnet y revisión interna final; no se contratará auditoría externa paga.
 - No crear infraestructura paga ni desplegar Mainnet sin autorización expresa.
