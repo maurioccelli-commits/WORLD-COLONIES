@@ -14,7 +14,8 @@ const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasonCount() view returns(uint256)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
-  "function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)"
+  "function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)",
+  "function setSeasonPrices(uint256 seasonId,uint256 landPrice,uint256 avatarPrice,uint256 shieldPrice,uint256 attackBoostPrice)"
 ];
 
 async function assertSafe(provider, safeAddress) {
@@ -86,16 +87,27 @@ async function main() {
   const seasonId = count + 1n;
   const tokenName = process.env.SEASON_TOKEN_NAME || "WORLD COLONIES Season " + seasonId;
   const tokenSymbol = process.env.SEASON_TOKEN_SYMBOL || "WC-S" + seasonId;
+  const prices = {
+    land: ethers.parseEther(process.env.LAND_PRICE_WLD || "1"),
+    avatar: ethers.parseEther(process.env.COMBAT_AVATAR_PRICE_WLD || "2.5"),
+    shield: ethers.parseEther(process.env.SHIELD_PRICE_WLD || "0.05"),
+    boost: ethers.parseEther(process.env.ATTACK_BOOST_PRICE_WLD || "0.05")
+  };
+  if (Object.values(prices).some(value => value <= 0n)) throw new Error("Todos los precios de temporada deben ser mayores que cero.");
   if (!tokenName.trim() || !tokenSymbol.trim()) throw new Error("El nombre y símbolo de la temporada no pueden estar vacíos.");
 
   if (!ownerIsSafe) {
     const tx = await manager.connect(operator).createSeason(tokenName, tokenSymbol, startTime, durationDays);
     const receipt = await tx.wait();
     const confirmedSeasonId = await manager.seasonCount();
+    const priceTx = await manager.connect(operator).setSeasonPrices(confirmedSeasonId, prices.land, prices.avatar, prices.shield, prices.boost);
+    const priceReceipt = await priceTx.wait();
     console.log(JSON.stringify({
       chainId: 4801, adminOwner: adminOwnerAddress, seasonManager: managerAddress,
       seasonId: confirmedSeasonId.toString(), tokenName, tokenSymbol,
-      startTime: startTime.toString(), transactionHash: receipt.hash,
+      startTime: startTime.toString(), durationDays: durationDays.toString(),
+      pricesWld: { land: process.env.LAND_PRICE_WLD || "1", avatar: process.env.COMBAT_AVATAR_PRICE_WLD || "2.5", shield: process.env.SHIELD_PRICE_WLD || "0.05", attackBoost: process.env.ATTACK_BOOST_PRICE_WLD || "0.05" },
+      transactionHash: receipt.hash, priceConfigurationTransactionHash: priceReceipt.hash,
       broadcast: true, adminMode: "single-owner"
     }, null, 2));
     console.log("Temporada creada por la billetera administradora. Confirmá el token y el ID en cadena antes de preparar sus módulos.");
@@ -107,14 +119,19 @@ async function main() {
       creatorAddress,
       name: "WORLD COLONIES · Crear temporada " + seasonId,
       description: "Única operación: SeasonManager.createSeason. Revisar nombre, símbolo y timestamp antes de solicitar las dos firmas.",
-      transactions: [createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "createSeason", [tokenName, tokenSymbol, startTime.toString(), durationDays.toString()])]
+      transactions: [
+        createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "createSeason", [tokenName, tokenSymbol, startTime.toString(), durationDays.toString()]),
+        createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "setSeasonPrices", [seasonId.toString(), prices.land.toString(), prices.avatar.toString(), prices.shield.toString(), prices.boost.toString()])
+      ]
     });
     writeBatch(batch, "create-season-" + seasonId + ".json");
     console.log(JSON.stringify({
       chainId: 4801, safe: adminOwnerAddress, seasonManager: managerAddress,
       proposedSeasonId: seasonId.toString(), tokenName, tokenSymbol,
       startTime: startTime.toString(), startTimeUtc: new Date(Number(startTime) * 1000).toISOString(),
-      transactionCount: 1, broadcast: false
+      durationDays: durationDays.toString(),
+      pricesWld: { land: process.env.LAND_PRICE_WLD || "1", avatar: process.env.COMBAT_AVATAR_PRICE_WLD || "2.5", shield: process.env.SHIELD_PRICE_WLD || "0.05", attackBoost: process.env.ATTACK_BOOST_PRICE_WLD || "0.05" },
+      transactionCount: 2, broadcast: false
     }, null, 2));
     console.log("IMPORTANTE: este script NO crea la temporada. Importá el JSON en la Safe, revisá la llamada y ejecutá con el umbral configurado. Después confirmá en cadena el seasonId y el token antes de desplegar módulos.");
   }
