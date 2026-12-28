@@ -24,7 +24,7 @@ describe("MerklePrizeVault", function () {
 
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
-    await manager.setSeasonModule(1, await production.getAddress(), true, false);
+    await manager.setSeasonModule(1, await production.getAddress(), true, true);
 
     const Vault = await ethers.getContractFactory("MerklePrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
@@ -42,12 +42,13 @@ describe("MerklePrizeVault", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
-  async function mintAndFinalizeProduction(production, token, player) {
+  async function mintAndFinalizeProduction(production, token, player, extraRecipient, extraAmount = 0) {
     const address = await production.getAddress();
     await ethers.provider.send("hardhat_impersonateAccount", [address]);
     await ethers.provider.send("hardhat_setBalance", [address, ethers.toBeHex(ethers.parseEther("1"))]);
     const signer = await ethers.getSigner(address);
     await token.connect(signer).mintEligibleForProduction(player, 100);
+    if (extraRecipient && extraAmount > 0) await token.connect(signer).mintEligibleForProduction(extraRecipient, extraAmount);
     await token.connect(signer).markProductionFinalized();
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [address]);
   }
@@ -76,7 +77,10 @@ describe("MerklePrizeVault", function () {
   it("publishes a reviewed root and atomically burns CLY equal to the accrued score", async function () {
     const { player, outsider, wld, manager, token, production, vault, start, season } = await fixture();
     await moveTo(start);
-    await mintAndFinalizeProduction(production, token, player.address);
+    await mintAndFinalizeProduction(production, token, player.address, outsider.address, 50);
+    await token.connect(outsider).transfer(player.address, 50);
+    expect(await token.balanceOf(player.address)).to.equal(150n);
+    expect(await token.rankingScoreOf(player.address)).to.equal(100n);
     await moveTo(Number(season.endTime));
 
     const snapshotBlock = await ethers.provider.getBlockNumber();
@@ -101,12 +105,72 @@ describe("MerklePrizeVault", function () {
       .to.emit(token, "PrizeTokenBurned").withArgs(player.address, 100n)
       .and.to.emit(vault, "PrizeClaimed").withArgs(1, player.address, amount, 1);
     expect(await wld.balanceOf(player.address)).to.equal(amount);
-    expect(await token.balanceOf(player.address)).to.equal(0n);
+    expect(await token.balanceOf(player.address)).to.equal(50n);
     expect(await token.eligibleBalanceOf(player.address)).to.equal(0n);
     expect(await token.rankingScoreOf(player.address)).to.equal(100n);
     expect(await vault.totalAccounted()).to.equal(0);
     await expect(vault.connect(player).claimPrize(1, 100, 1, amount, []))
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
+  });
+
+  it("reverts the CLY burn and claim accounting if the WLD payout fails", async function () {
+    const { player, wld, token, production, vault, start, season } = await fixture();
+    await moveTo(start);
+    await mintAndFinalizeProduction(production, token, player.address);
+    await moveTo(Number(season.endTime));
+    const snapshotBlock = await ethers.provider.getBlockNumber();
+    const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
+    await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
+    await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
+    await vault.finalizeSeason(1);
+
+    await wld.setTransfersDisabled(true);
+    await expect(vault.connect(player).claimPrize(1, 100, 1, 1000, []))
+      .to.be.revertedWithCustomError(wld, "TransfersDisabled");
+    expect(await token.balanceOf(player.address)).to.equal(100n);
+    expect(await token.rankingScoreOf(player.address)).to.equal(100n);
+    expect(await wld.balanceOf(player.address)).to.equal(0n);
+    expect(await vault.prizeClaimed(1, player.address)).to.equal(false);
+    expect(await vault.claimedAmount(1)).to.equal(0n);
+    expect(await vault.totalAccounted()).to.equal(1000n);
+
+    await wld.setTransfersDisabled(false);
+    await expect(vault.connect(player).claimPrize(1, 100, 1, 1000, []))
+      .to.emit(token, "PrizeTokenBurned").withArgs(player.address, 100n);
+    expect(await token.balanceOf(player.address)).to.equal(0n);
+    expect(await wld.balanceOf(player.address)).to.equal(1000n);
+  });
+
+  it("does not burn locked CLY and allows the claim after the lock is released", async function () {
+    const { player, wld, token, production, vault, start, season } = await fixture();
+    await moveTo(start);
+    await mintAndFinalizeProduction(production, token, player.address);
+    const productionAddress = await production.getAddress();
+    await ethers.provider.send("hardhat_impersonateAccount", [productionAddress]);
+    await ethers.provider.send("hardhat_setBalance", [productionAddress, ethers.toBeHex(ethers.parseEther("1"))]);
+    const controller = await ethers.getSigner(productionAddress);
+    await token.connect(controller).lockEligible(player.address, 25);
+    await ethers.provider.send("hardhat_stopImpersonatingAccount", [productionAddress]);
+    await moveTo(Number(season.endTime));
+    const snapshotBlock = await ethers.provider.getBlockNumber();
+    const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
+    await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
+    await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
+    await vault.finalizeSeason(1);
+
+    await expect(vault.connect(player).claimPrize(1, 100, 1, 1000, []))
+      .to.be.revertedWithCustomError(token, "InsufficientFreeBalance");
+    expect(await token.balanceOf(player.address)).to.equal(100n);
+    expect(await vault.prizeClaimed(1, player.address)).to.equal(false);
+
+    await ethers.provider.send("hardhat_impersonateAccount", [productionAddress]);
+    const controllerAfterEnd = await ethers.getSigner(productionAddress);
+    await token.connect(controllerAfterEnd).unlockEligible(player.address, 25);
+    await ethers.provider.send("hardhat_stopImpersonatingAccount", [productionAddress]);
+    await vault.connect(player).claimPrize(1, 100, 1, 1000, []);
+    expect(await token.balanceOf(player.address)).to.equal(0n);
+    expect(await token.lockedEligibleOf(player.address)).to.equal(0n);
+    expect(await wld.balanceOf(player.address)).to.equal(1000n);
   });
 
   it("rejects invalid proofs and requires enough CLY plus a purchased seasonal parcel", async function () {
