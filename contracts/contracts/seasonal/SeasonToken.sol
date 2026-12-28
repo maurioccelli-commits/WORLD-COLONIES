@@ -66,6 +66,8 @@ contract SeasonToken is ERC20 {
     error ProductionAlreadyFinalized();
     error ProductionEngineAlreadyConfigured();
     error SeasonClosing();
+    error OnlyPrizeVault();
+    error PrizeEligibilityMismatch();
 
     event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
     event EligibleMint(address indexed account, uint256 amount);
@@ -77,6 +79,7 @@ contract SeasonToken is ERC20 {
     event AttackReserveSet(address indexed account, uint256 amount, uint64 expiresAt);
     event DefenseReserveSet(address indexed account, uint256 amount);
     event CombatCostBurned(address indexed account, uint256 amount, uint256 eligibleConsumed);
+    event PrizeEligibilityBurned(address indexed account, uint256 amount);
 
     constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
         ERC20(name_, symbol_)
@@ -139,6 +142,19 @@ contract SeasonToken is ERC20 {
         if (!minters[msg.sender] || msg.sender != productionEngine) revert OnlyMinter();
         if (productionFinalized) revert ProductionAlreadyFinalized();
         productionFinalized = true;
+    }
+
+    /// @notice Burns the winner's complete remaining eligible balance during the atomic prize claim.
+    function burnEligibleForPrize(address account, uint256 amount) external {
+        address prizeVault = ISeasonPrizeVaultRegistry(seasonManager).prizeVaultForSeason(seasonId);
+        if (prizeVault == address(0) || msg.sender != prizeVault) revert OnlyPrizeVault();
+        if (
+            account == address(0) || amount == 0 || eligibleBalanceOf[account] != amount ||
+            lockedEligibleOf[account] != 0 || freeBalanceOf(account) < amount
+        ) revert PrizeEligibilityMismatch();
+        _burn(account, amount);
+        _decreaseEligible(account, amount);
+        emit PrizeEligibilityBurned(account, amount);
     }
 
     function _mintEligible(address account, uint256 amount) internal {
@@ -304,7 +320,11 @@ contract SeasonToken is ERC20 {
 
     function _writeEligible(address account, uint256 nextBalance) internal {
         eligibleBalanceOf[account] = nextBalance;
-        if (rankingEngine != address(0)) {
+        if (
+            rankingEngine != address(0) &&
+            !productionFinalized &&
+            !IRankingFinality(rankingEngine).finalized()
+        ) {
             IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
         }
     }
