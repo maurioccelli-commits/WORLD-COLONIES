@@ -25,12 +25,13 @@ function mainnetEconomicValue(name, fallback, chainId) {
 
 function parseConsumableRevenueSplit(chainId) {
   const names = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
-  const defaults = [null, null, null, null];
+  const defaults = [7250, 1250, 1000, 500];
   const values = names.map((name, index) => {
     const raw = process.env[name];
     if (chainId === 480 && raw === undefined) throw new Error(name + " must be explicitly configured before World Chain Mainnet deployment.");
+    if (chainId === 480 && raw === undefined) throw new Error(name + " must be explicitly configured before World Chain Mainnet deployment; consumables revenue split is pending approval.");
     const value = raw === undefined ? defaults[index] : Number(raw);
-    if (value === null || !Number.isInteger(value) || value < 0) throw new Error(name + " must be explicitly configured; the consumables revenue split is not approved for Mainnet.");
+    if (!Number.isInteger(value) || value < 0) throw new Error(name + " must be a non-negative integer basis-point value.");
     return value;
   });
   if (values.reduce((sum, value) => sum + value, 0) !== 10000) {
