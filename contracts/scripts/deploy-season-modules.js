@@ -119,7 +119,7 @@ async function main() {
   const creatorTreasury = process.env.CREATOR_TREASURY_ADDRESS;
   const seasonId = BigInt(process.env.SEASON_ID || "0");
   const consumableRevenueSplit = parseConsumableRevenueSplit();
-  if (!process.env.SHIELD_PRICE_WLD || !attackBoostPriceWld) throw new Error("SHIELD_PRICE_WLD y ATTACK_BOOST_PRICE_WLD deben definirse explícitamente: sus precios siguen pendientes de aprobación.");
+  if (!process.env.SHIELD_PRICE_WLD || !attackBoostPriceWld) throw new Error("SHIELD_PRICE_WLD y ATTACK_BOOST_PRICE_WLD deben definirse explícitamente: precio y utilidad ya aprobados; deben pasarse como parámetros de despliegue.");
   const avatarPriceWld = process.env.COMBAT_AVATAR_PRICE_WLD || "2.5";
   const attackBoostPriceWld = process.env.ATTACK_BOOST_PRICE_WLD;
   for (const [name, address] of [
