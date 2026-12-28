@@ -100,8 +100,9 @@ describe("Merkle ranking end-to-end", function () {
       [playerB.address.toLowerCase(), playerB],
       [playerC.address.toLowerCase(), playerC]
     ]);
-    // A winner can freely transfer earned CLY after finalization without losing ranking score.
-    await token.connect(playerA).transfer(playerB.address, ethers.parseUnits("7200", 18));
+    // Each winner must burn CLY equal to the exact score committed in the Merkle leaf.
+    expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseUnits("7200", 18));
+    expect(await token.balanceOf(playerB.address)).to.equal(ethers.parseUnits("3600", 18));
     expect(await token.rankingScoreOf(playerA.address)).to.equal(ethers.parseUnits("7200", 18));
     expect(await token.rankingScoreOf(playerB.address)).to.equal(ethers.parseUnits("3600", 18));
 
@@ -123,7 +124,8 @@ describe("Merkle ranking end-to-end", function () {
 
     expect(await wld.balanceOf(playerA.address)).to.equal(469n);
     expect(await token.balanceOf(playerA.address)).to.equal(0n);
-    expect(await token.balanceOf(playerB.address)).to.equal(ethers.parseUnits("10800", 18));
+    expect(await token.balanceOf(playerB.address)).to.equal(0n);
+    expect(await token.balanceOf(playerC.address)).to.equal(0n);
     expect(await wld.balanceOf(playerB.address)).to.equal(313n);
     expect(await wld.balanceOf(playerC.address)).to.equal(218n);
     expect(await vault.claimedAmount(1)).to.equal(1000n);
