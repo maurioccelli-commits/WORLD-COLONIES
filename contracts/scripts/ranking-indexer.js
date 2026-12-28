@@ -114,8 +114,14 @@ function allocatePrizes(ranked, prizePool, schedule = PRIZE_SCHEDULE_BPS) {
     winners[i].amount = pool * BigInt(schedule[i]) / occupiedWeight;
     winners[i].rank = i + 1;
   }
-  const allocated = winners.reduce((sum,entry)=>sum+BigInt(entry.amount),0n);
+  let allocated = winners.reduce((sum,entry)=>sum+BigInt(entry.amount),0n);
   if (allocated > pool) throw new Error(`Prize allocation exceeds pool: expected at most ${pool}, got ${allocated}`);
+  // Distribute indivisible token-unit residue deterministically to the highest-ranked winners.
+  let remainder = pool - allocated;
+  if (remainder > BigInt(winners.length)) throw new Error("Prize allocation rounding residue exceeds winner count.");
+  for (let i=0; remainder > 0n; i++,remainder--) winners[i].amount += 1n;
+  allocated = winners.reduce((sum,entry)=>sum+BigInt(entry.amount),0n);
+  if (allocated !== pool) throw new Error("Prize allocation must distribute the complete prize pool.");
   return winners;
 }
 
@@ -245,7 +251,13 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   const leaves=allocated.map(entry=>leafHash(seasonId,snapshotBlock,entry.account,entry.score,entry.rank,entry.amount));
   const tree=buildMerkleTree(leaves);
   const entries=allocated.map((entry,index)=>({
-    account:entry.account,score:entry.score.toString(),rank:entry.rank,amount:entry.amount.toString(),
+    account:entry.account,score:entry.score.toString(),
+    score6:(entry.score/RANKING_SCALE).toString(),
+    productionScore6:(entry.productionScore/RANKING_SCALE).toString(),
+    theftScore6:(entry.theftScore/RANKING_SCALE).toString(),
+    validTheftCount:entry.validTheftCount.toString(),
+    lastScoreAccruedAt:entry.lastScoreAccruedAt.toString(),
+    tieBreakPoints:entry.tieBreakPoints,rank:entry.rank,amount:entry.amount.toString(),
     leaf:leaves[index],proof:tree.proofs[index]
   }));
   return {
