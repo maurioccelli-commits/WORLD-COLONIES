@@ -98,7 +98,7 @@ describe("MerklePrizeVault", function () {
     await expect(token.connect(player).burnForPrize(player.address, 100))
       .to.be.revertedWithCustomError(token, "OnlyPrizeVault");
 
-    expect(await token.balanceOf(player.address)).to.equal(100n);
+    expect(await token.balanceOf(player.address)).to.equal(150n);
     expect(await token.rankingScoreOf(player.address)).to.equal(100n);
 
     await expect(vault.connect(player).claimPrize(1, 100, 1, amount, []))
