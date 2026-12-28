@@ -98,9 +98,11 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         uint256 attackBoostPrice_
     ) Ownable(initialOwner) {
         if (shieldPrice_ == 0 || attackBoostPrice_ == 0) revert InvalidPrice();
+        if (seasonId_ == 0) revert InvalidSeason();
         if (initialOwner == address(0) || wld_ == address(0) || landNFT_ == address(0) ||
             seasonManager_ == address(0) || prizeVault_ == address(0) ||
             developmentTreasury_ == address(0) || creatorTreasury_ == address(0)) revert ZeroAddress();
+        if (wld_.code.length == 0 || landNFT_.code.length == 0 || seasonManager_.code.length == 0 || prizeVault_.code.length == 0) revert InvalidSeason();
         if (IConsumableSeasonManager(seasonManager_).owner() != initialOwner) revert SeasonAdminMismatch();
         if (!IConsumableLand(landNFT_).seasonIdentityConfigured() || IConsumableLand(landNFT_).seasonId() != seasonId_) revert InvalidSeason();
         wld = IERC20(wld_);
