@@ -154,8 +154,9 @@ describe("RankingEngine", function () {
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
-    await expect(token.connect(playerB).transfer(playerA.address, 1))
-      .to.be.revertedWithCustomError(token, "SeasonClosing");
+    const playerBScoreBeforeClosingTransfer = await token.rankingScoreOf(playerB.address);
+    await token.connect(playerB).transfer(playerA.address, 1);
+    expect(await token.rankingScoreOf(playerB.address)).to.equal(playerBScoreBeforeClosingTransfer);
     await closeSeason(production);
     expect(await ranking.finalized()).to.equal(false);
     await ranking.finalize();
