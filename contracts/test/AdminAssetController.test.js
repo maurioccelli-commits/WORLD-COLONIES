@@ -22,6 +22,12 @@ describe("Registered player administration and atomic asset grants", function ()
     const progression = await Progression.deploy(
       await land.getAddress(), await manager.getAddress(), season.token, 1, owner.address, ethers.ZeroAddress
     );
+    const Production = await ethers.getContractFactory("ProductionEngine");
+    const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, ethers.parseEther("100"));
+    await production.setLandProgression(await progression.getAddress());
+    await progression.setProductionEngine(await production.getAddress());
+    await manager.setSeasonModule(1, await production.getAddress(), true, false);
+
     const Controller = await ethers.getContractFactory("AdminAssetController");
     const controller = await Controller.deploy(
       owner.address, await registry.getAddress(), await land.getAddress(),
@@ -33,25 +39,19 @@ describe("Registered player administration and atomic asset grants", function ()
     await avatar.setAdminController(await controller.getAddress());
     await progression.setAdminController(await controller.getAddress());
     await registry.connect(player).register();
-    return { owner, player, outsider, unregistered, manager, registry, land, avatar, progression, controller };
+    return { owner, player, outsider, unregistered, manager, registry, land, avatar, progression, production, controller };
   }
 
   async function fundPlayerForParcelUpgrades(context, landId, specialization) {
-    const { owner, player, manager, land, progression, controller } = context;
+    const { owner, player, manager, production, progression, controller } = context;
     await controller.connect(owner).grantLand(1, player.address, landId, 1, specialization);
     const season = await manager.seasons(1);
-    const Production = await ethers.getContractFactory("ProductionEngine");
-    const production = await Production.deploy(
-      await land.getAddress(), await manager.getAddress(), 1, ethers.parseEther("100")
-    );
-    await manager.setSeasonModule(1, await production.getAddress(), true, false);
-    await manager.setSeasonModule(1, await progression.getAddress(), false, true);
 
     await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
     await ethers.provider.send("evm_mine", []);
     await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 3 * 3600]);
     await ethers.provider.send("evm_mine", []);
-    await production.connect(player).claimProduction([landId]);
+    await production.connect(player).claimProduction();
 
     return await ethers.getContractAt("SeasonToken", season.token);
   }
