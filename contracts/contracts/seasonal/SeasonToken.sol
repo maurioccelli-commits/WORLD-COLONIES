@@ -40,6 +40,11 @@ contract SeasonToken is ERC20 {
     mapping(address => bool) public combatControllers;
     mapping(address => uint256) public eligibleBalanceOf;
     mapping(address => uint256) public rankingScoreOf;
+    // Raw CLY amounts (18 decimals) split by the source that generated ranking score.
+    mapping(address => uint256) public productionScoreOf;
+    mapping(address => uint256) public theftScoreOf;
+    mapping(address => uint256) public validTheftCountOf;
+    mapping(address => uint64) public lastScoreAccruedAt;
     mapping(address => uint256) public lockedEligibleOf;
     bool public productionFinalized;
 
@@ -124,7 +129,17 @@ contract SeasonToken is ERC20 {
         if (productionFinalized) revert ProductionAlreadyFinalized();
         (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
         if (block.timestamp < startTime) revert SeasonNotStarted();
-        _mintEligible(account, amount);
+        _mintEligible(account, amount, false);
+    }
+
+    /// @notice Credits a successful, non-zero theft as ranking score without changing the winner's claim conditions.
+    /// @dev Only ProductionEngine can call this after atomically deducting the target parcel's pending balance.
+    function mintEligibleForTheft(address account, uint256 amount) external {
+        if (!minters[msg.sender] || msg.sender != productionEngine) revert OnlyMinter();
+        if (productionFinalized) revert ProductionAlreadyFinalized();
+        (, uint64 startTime, uint64 endTime) = ISeasonClock(seasonManager).seasons(seasonId);
+        if (block.timestamp < startTime || block.timestamp >= endTime) revert SeasonNotActive();
+        _mintEligible(account, amount, true);
     }
 
     /// @notice Permanently closes production minting after every parcel has been settled.
@@ -134,11 +149,17 @@ contract SeasonToken is ERC20 {
         productionFinalized = true;
     }
 
-    function _mintEligible(address account, uint256 amount) internal {
+    function _mintEligible(address account, uint256 amount, bool isTheft) internal {
         if (account == address(0)) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
         _mint(account, amount);
         _increaseEligible(account, amount);
+        if (isTheft) {
+            theftScoreOf[account] += amount;
+            validTheftCountOf[account] += 1;
+        } else {
+            productionScoreOf[account] += amount;
+        }
         _increaseRankingScore(account, amount);
         emit EligibleMint(account, amount);
     }
@@ -259,6 +280,7 @@ contract SeasonToken is ERC20 {
         uint256 nextScore = rankingScoreOf[account] + amount;
         if (nextScore > type(uint192).max) revert InvalidAmount();
         rankingScoreOf[account] = nextScore;
+        lastScoreAccruedAt[account] = uint64(block.timestamp);
         if (
             rankingEngine != address(0) &&
             !productionFinalized &&
