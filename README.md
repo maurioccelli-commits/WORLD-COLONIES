@@ -1,70 +1,90 @@
 # WORLD COLONIES
 
-Juego Web3 competitivo por temporadas para World Chain. El mundo contiene 18.000 parcelas soulbound; los jugadores producen el token de la temporada, compiten mediante ataques deterministas y participan en un ranking con 30 posiciones premiadas.
+Juego Web3 competitivo por temporadas para World App y World Chain. Cada temporada tiene su propio token, parcelas y avatares soulbound, producción, combate y ranking con premios en WLD.
 
-## Vista previa y despliegue de prueba Sepolia
+## Estado de la candidata
 
-La vista Render es una vista previa visual, no un cliente web independiente ni una Mini App jugable en Sepolia. Los contratos de temporada 1 están desplegados en World Chain Sepolia (chain ID 4801) para verificación técnica, con ventas detenidas y MockWLD de prueba. La ruta aislada `/sepolia-game.html` reutiliza la interfaz completa del juego con MetaMask en modo solo lectura. El cliente Mini App principal mantiene como requisito World App + World Chain Mainnet (chain ID 480); no se deben mezclar las direcciones Sepolia con la configuración de producción.
+- Rama de trabajo: `optimization/atomic-sales-merkle-ranking`.
+- PR #26: [candidata en revisión](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/26), todavía en draft.
+- Esta rama no se ha fusionado ni desplegado. No modifica el despliegue de World Chain Sepolia existente y no ha enviado transacciones.
+- World Chain Sepolia tiene un despliegue de prueba técnico con MockWLD y ventas detenidas. No hay despliegue de juego en Mainnet ni ventas con WLD real.
+- La Mini App de producción está diseñada exclusivamente para World App en World Chain Mainnet (chain ID 480). No hay soporte de producción para MetaMask, WalletConnect ni billeteras externas.
+- World ID es opcional y solo verifica humanidad: no otorga ventajas en economía, combate, ranking, elegibilidad ni premios.
 
-## Mini App de World App
+## Reglas principales vigentes
 
-**Producto objetivo:** Mini App exclusiva de World App, sobre World Chain Mainnet (chainId 480). No habrá cliente web independiente ni soporte para MetaMask, WalletConnect u otras billeteras externas.
+### Temporadas y parcelas
 
-La URL de vista previa visual que aparece en etapas de desarrollo no constituye una versión pública del juego ni habilita operaciones reales. Fuera de World App, la aplicación debe mostrar que el juego solo está disponible dentro de World App, sin fallback de billetera.
+- Cada temporada dura una cantidad configurable de días (15 por defecto) y se divide en tres fases iguales: Producción; Producción y ataques; Guerra total.
+- Hay 18.000 parcelas: 1–16.500 para venta y 16.501–18.000 reservadas para premios especiales.
+- Parcelas y avatares son NFT soulbound: no se pueden transferir.
+- Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares se puede abrir desde la fase 2 mediante acción explícita del administrador.
+- La compra agrupada de parcelas se ejecuta de forma atómica; el contrato selecciona internamente IDs disponibles de forma determinista. No se promete aleatoriedad ni parcelas contiguas. El contrato admite hasta 100 por lote; la interfaz procesa lotes de hasta 25 para respetar los límites de World App.
 
-World ID es opcional y solo verifica humanidad. Los usuarios verificados y no verificados tienen exactamente las mismas reglas, funciones, saldos, producción, combate, ranking, elegibilidad y premios.
+### Producción y mejoras
 
-El feed del mundo publica únicamente eventos de combate confirmados. Identifica a los participantes por sus direcciones completas de billetera, nunca por nombre de usuario. Los robos muestran la cantidad exacta de CLY; los ataques sin botín muestran “y falló”.
+- Producción base por hora: nivel 1 = 1 CLY; cada nivel duplica la producción hasta nivel 10 = 512 CLY/h.
+- Especialización minera: +2,5 puntos porcentuales por nivel, hasta +25% en nivel 10.
+- Especialización defensiva: +1 punto porcentual de defensa por nivel, hasta +10% en nivel 10 y 110% de defensa total.
+- Costos de mejora común L1→L10: 10, 20, 40, 80, 160, 320, 640, 1.280 y 2.560 CLY (5.110 en total). Parcelas mineras y defensivas pagan un recargo del 25% en cada mejora (6.387,5 CLY en total).
+- El jugador reclama en una sola transacción la producción pendiente de todas sus parcelas, con un intervalo de 3 horas. El primer reclamo se habilita 3 horas después de acuñar su primera parcela. Los reclamos normales se bloquean durante Guerra total; al cierre se liquida la fracción final hasta el segundo exacto.
+- Solo se puede robar la producción que sigue sin reclamar en la parcela. El CLY ya reclamado y acreditado en la billetera queda fuera del alcance de los ataques.
 
-## Reglas principales aprobadas
+### Ataque y defensa
 
-- El mundo contiene 18.000 parcelas: IDs 1–16.500 para venta e IDs 16.501–18.000 reservados para recompensas especiales.
-- Cada temporada despliega contratos NFT independientes de parcelas y avatares, con nombre y símbolo propios (`WORLD COLONIES PLOT S1` / `PLOT-S1`, `WORLD COLONIES AVATAR S1` / `AVATAR-S1`). Los IDs visibles reinician en cada colección: `PLOT S1 00001`, `PLOT S2 00001`, etc. Cada NFT de parcelas mantiene su propio array compacto de IDs locales realmente acuñados; ProductionEngine liquida exclusivamente ese array y congela su longitud al iniciar el cierre.
-- La duración on-chain de cada temporada se configura al crearla; las tres fases tienen la misma duración: Producción, Producción y ataques, y Guerra total.
-- Los ataques se habilitan en las fases 2 y 3. Cada avatar da un intento por ronda fija de seis horas; las rondas argentinas comienzan a las 22:00, 04:00, 10:00 y 16:00. Cada atacante puede atacar un mismo objetivo una sola vez por ronda.
-- La reserva ofensiva queda bloqueada durante seis horas desde su asignación, independientemente del cambio de ronda. Se reparte por igual entre los avatares del atacante.
-- La reserva defensiva se reparte por igual entre todas las parcelas del defensor. Cada parcela convierte su cuota según su nivel: 100, 200, 400, 800 o 1.600 CLY para alcanzar 100% de protección; una parcela defensiva de nivel 2 o superior puede llegar a 110%.
-- Todos los tokens asignados cuentan para la fuerza, cualquiera sea su origen. Los tokens comprados o recibidos por transferencias ordinarias no obtienen elegibilidad para ranking ni premios.
-- Mejoras de parcela: 10, 20, 40 y 80 CLY de costo base por nivel; las parcelas mineras y defensivas pagan un recargo único del 25% sobre cada mejora. No se acumula.
-- Botín determinista: R = P × 0.50 × ((F_A − F_D) / F_A), solo cuando F_A > F_D. P es la producción acumulada disponible al atacar.
-- Los eventos X2 afectan exclusivamente la producción generada dentro de su intervalo. El calendario de eventos se configura antes del inicio y queda congelado al comenzar la temporada.
-- Las parcelas y los avatares admiten compras agrupadas en una sola transacción. La compra de parcelas acepta hasta 100 IDs por lote (por ejemplo, 50 parcelas en una operación), cobra un único total, ejecuta un único reparto 70/20/10, registra el depósito al pozo y acuña/indexa todas las parcelas antes de actualizar el ranking una sola vez. La operación completa es atómica. El ranking tiene 30 posiciones; empates y puestos vacantes se distribuyen según la especificación on-chain aprobada.
+- Las rondas argentinas son fijas: 22:00, 04:00, 10:00 y 16:00 (UTC−3).
+- Cada avatar habilita un intento por ronda. Un jugador no puede atacar la misma parcela más de una vez en la misma ronda; distintos jugadores sí pueden atacar el mismo objetivo.
+- El CLY disponible en la billetera se divide equitativamente entre los avatares del atacante. No se bloquea ni se quema por atacar.
+- La defensa se calcula automáticamente por nivel y especialización; no requiere reservar ni consumir CLY. El empate favorece al defensor.
+- Umbrales por avatar: 10% = 12,5 CLY; 20% = 25; 30% = 50; 40% = 100; 50% = 200; 60% = 400; 70% = 800; 80% = 1.600; 90% = 3.200; 100% = 6.400.
+- Potenciador: suma 25 puntos porcentuales fijos al ataque base, con máximo de 125%. Precio por defecto 0,15 WLD, provisional y pendiente de confirmación antes de Mainnet.
+- Escudo: 0,05 WLD; cada activación protege una parcela durante 3 horas, con un máximo de dos activaciones por parcela y día calendario de Argentina.
 
-## Devnet online de pruebas
+El robo individual se calcula sobre el saldo pendiente real en el instante del ataque:
 
-**Entorno aislado:** https://world-colonies-devnet.onrender.com/
+`R = P × 0,50 × ((A − D) / A)`
 
-- Chain ID 31338, red EVM Hardhat; no es World Chain, Sepolia ni Mainnet.
-- WLD ficticio (Mock WLD / mWLD), CLY ficticio y ETH ficticio para gas.
-- Ocho jugadores bot con billeteras independientes, diez parcelas y avatares soulbound.
-- Simulación acelerada: una hora de juego cada 30 segundos; producción, ataques y robos son transacciones on-chain en la devnet.
-- Botón **Saldo de prueba** en la interfaz: entrega 100 ETH ficticios y 1.000 mWLD por wallet cada 30 minutos.
-- Logs JSON automáticos: transacciones, hash, bloque, gas, producción, resultado de ataques y comprobaciones de invariantes.
-- Estado y últimos eventos: `/api/status`; salud: `/healthz`.
+Si A ≤ D, el robo es cero. El límite del 50% aplica a cada ataque individual; ataques de distintos jugadores se liquidan secuencialmente sobre el saldo actualizado.
 
-**Limitación del plan gratuito:** la cadena es efímera. Reinicios o nuevos despliegues reinician contratos, saldos y bots. El servicio puede suspenderse por inactividad. Persistencia y disponibilidad continua requieren infraestructura paga con disco persistente. No se habilita ni se cobra ningún recurso pago en esta etapa.
+### Elegibilidad y premios
 
-## Arquitectura
+- Producción reclamada y robos válidos acreditan saldo elegible.
+- Compras y transferencias entrantes no crean elegibilidad. Una transferencia, venta o gasto de CLY elegible consume elegibilidad del emisor.
+- El ranking final se calcula mediante un indexador externo y se publica con una raíz Merkle.
+- Para cobrar, el ganador debe conservar exactamente el saldo elegible del snapshot. El contrato valida la prueba, quema ese saldo y paga el premio WLD en la misma transacción.
+- Hay 30 posiciones premiadas. Los porcentajes están definidos en `docs/PRIZE_POOL_AND_RANKING.md`.
+- La revisión de 24 horas de la raíz no es un mecanismo on-chain de fraude/desafío. Los premios no reclamados pueden pasar a administración 30 días después del cierre.
 
-- Contratos Solidity modulares en contracts/.
-- Cliente web estático en web/.
-- Especificaciones y runbooks en docs/.
-- CI en GitHub Actions.
-- Preview estático en Render, separado de cualquier despliegue de contratos.
+### Ingresos y liquidez
 
-## Estado y seguridad
+Reparto contractual de las ventas de parcelas, avatares y consumibles:
 
-El núcleo contractual tiene pruebas automatizadas y CI reciente verde para los cambios de ranking en vivo. El cliente web aún debe completar validación funcional contra contratos desplegados. No hay contratos de juego desplegados en Sepolia ni Mainnet; las ventas no están activadas y no se ha utilizado WLD real.
+- 72,5% pozo de premios.
+- 12,5% desarrollo y operación.
+- 10% creador.
+- 5% reserva de liquidez.
 
-**Pendiente antes de producción:** validar gas de la finalización/reparto paginados en World Chain, ampliar pruebas de seguridad/fuzzing, integración real en Sepolia, revisión independiente/auditoría y cerrar los parámetros económicos pendientes (incluida liquidez y financiación de temporadas posteriores al agotamiento del inventario). La finalización paginada está implementada y probada con un empate de 105 wallets sin límite artificial de participantes. No se debe considerar auditado ni habilitar Mainnet hasta cerrar los puntos pendientes.
+El 5% de WLD puede acumularse o enviarse a una tesorería configurada. La creación del pool Uniswap y la aportación de la contraparte CLY no están automatizadas ni aprobadas todavía. No se debe crear ni financiar un pool hasta definir precio, fee tier, rango y fuente de CLY.
 
-## Documentación
+## Devnet y vistas previas
 
-- Diseño y reglas de temporada: docs/SEASONAL_GAMEPLAY_SPEC.md
-- Reglas públicas del jugador: docs/PLAYER_RULES.md
-- Pozo de premios y ranking: docs/PRIZE_POOL_AND_RANKING.md
-- Arquitectura técnica: docs/TECHNICAL_ARCHITECTURE.md
-- Diseño de contratos: docs/ONCHAIN_CONTRACT_DESIGN.md
-- Estado verificado del proyecto: docs/PROJECT_STATUS.md
-- Runbook de despliegue: docs/DEPLOYMENT_RUNBOOK.md
-- Cliente web: web/README.md
+La vista Render de desarrollo es una vista previa técnica y no equivale a una Mini App pública ni a un despliegue Mainnet. La devnet usa WLD/ETH ficticios y puede reiniciarse. No se habilita ni se cobra infraestructura paga sin autorización.
+
+## Estado de validación y seguridad
+
+- La rama candidata incluye contratos, interfaz y documentación actualizados, pero la CI no se ha vuelto a ejecutar sobre el último commit. No debe fusionarse hasta obtener una ejecución verde y revisar sus resultados.
+- Falta validar end-to-end las operaciones agrupadas con World App/MiniKit. El flag `WC_WORLD_APP_BATCH_READY` permanece desactivado.
+- El indexador no está alojado y `rankingApiUrl` sigue vacío. El finalizador Merkle sigue siendo manual; el worker autónomo con clave operativa separada aún no está implementado.
+- No hay auditoría externa.
+- No se ha fusionado, desplegado ni enviado transacciones desde esta candidata.
+
+## Documentación vigente
+
+- [Reglas para jugadores](docs/PLAYER_RULES.md)
+- [Especificación de juego por temporadas](docs/SEASONAL_GAMEPLAY_SPEC.md)
+- [Pozo de premios y ranking](docs/PRIZE_POOL_AND_RANKING.md)
+- [Ranking externo y reclamos Merkle](docs/external-ranking-merkle-claims.md)
+- [Economía, despliegue y automatización](docs/season-launch-and-automation.md)
+- [Liquidez Uniswap](docs/UNISWAP_LIQUIDITY.md)
+- [Estado del proyecto](docs/PROJECT_STATUS.md)
+- [Runbook de despliegue](docs/DEPLOYMENT_RUNBOOK.md)
