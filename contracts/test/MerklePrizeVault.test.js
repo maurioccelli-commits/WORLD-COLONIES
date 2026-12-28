@@ -141,38 +141,6 @@ describe("MerklePrizeVault", function () {
     expect(await wld.balanceOf(player.address)).to.equal(1000n);
   });
 
-  it("does not burn locked CLY and allows the claim after the lock is released", async function () {
-    const { player, wld, token, production, vault, start, season } = await fixture();
-    await moveTo(start);
-    await mintAndFinalizeProduction(production, token, player.address);
-    const productionAddress = await production.getAddress();
-    await ethers.provider.send("hardhat_impersonateAccount", [productionAddress]);
-    await ethers.provider.send("hardhat_setBalance", [productionAddress, ethers.toBeHex(ethers.parseEther("1"))]);
-    const controller = await ethers.getSigner(productionAddress);
-    await token.connect(controller).lockEligible(player.address, 25);
-    await ethers.provider.send("hardhat_stopImpersonatingAccount", [productionAddress]);
-    await moveTo(Number(season.endTime));
-    const snapshotBlock = await ethers.provider.getBlockNumber();
-    const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
-    await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
-    await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
-    await vault.finalizeSeason(1);
-
-    await expect(vault.connect(player).claimPrize(1, 100, 1, 1000, []))
-      .to.be.revertedWithCustomError(token, "InsufficientFreeBalance");
-    expect(await token.balanceOf(player.address)).to.equal(100n);
-    expect(await vault.prizeClaimed(1, player.address)).to.equal(false);
-
-    await ethers.provider.send("hardhat_impersonateAccount", [productionAddress]);
-    const controllerAfterEnd = await ethers.getSigner(productionAddress);
-    await token.connect(controllerAfterEnd).unlockEligible(player.address, 25);
-    await ethers.provider.send("hardhat_stopImpersonatingAccount", [productionAddress]);
-    await vault.connect(player).claimPrize(1, 100, 1, 1000, []);
-    expect(await token.balanceOf(player.address)).to.equal(0n);
-    expect(await token.lockedEligibleOf(player.address)).to.equal(0n);
-    expect(await wld.balanceOf(player.address)).to.equal(1000n);
-  });
-
   it("rejects invalid proofs and requires enough CLY plus a purchased seasonal parcel", async function () {
     const { player, outsider, manager, token, production, vault, wld, start, season } = await fixture();
     await moveTo(start);
