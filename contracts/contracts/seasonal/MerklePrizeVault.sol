@@ -16,6 +16,7 @@ interface IMerkleSeasonManager {
 
 interface IMerkleSeasonToken {
     function productionFinalized() external view returns (bool);
+    function productionFinalizedBlock() external view returns (uint256);
     function rankingScoreOf(address account) external view returns (uint256);
     function burnForPrize(address account, uint256 amount) external;
 }
@@ -149,9 +150,11 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
         if (block.timestamp < endTime) revert SeasonNotEnded();
-        if (!IMerkleSeasonToken(tokenAddress).productionFinalized()) revert ProductionNotFinalized();
+        IMerkleSeasonToken seasonToken = IMerkleSeasonToken(tokenAddress);
+        if (!seasonToken.productionFinalized()) revert ProductionNotFinalized();
         if (rootPublished[seasonId]) revert RootAlreadyPublished();
-        if (snapshotBlock_ == 0 || snapshotBlock_ > block.number) revert InvalidSnapshot();
+        uint256 finalizedBlock = seasonToken.productionFinalizedBlock();
+        if (snapshotBlock_ == 0 || snapshotBlock_ > block.number || snapshotBlock_ < finalizedBlock) revert InvalidSnapshot();
         if (winners == 0) {
             if (root != bytes32(0) || allocated != 0) revert InvalidRoot();
         } else {
