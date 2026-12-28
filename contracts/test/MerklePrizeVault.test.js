@@ -187,6 +187,25 @@ describe("MerklePrizeVault", function () {
     expect(await vault.expiredPrizesSwept(1)).to.equal(true);
   });
 
+  it("rejects a Merkle snapshot from before production was finalized", async function () {
+    const { player, token, production, vault, start, season } = await fixture();
+    await moveTo(start);
+    await mintAndFinalizeProduction(production, token, player.address);
+    const finalizedBlock = await token.productionFinalizedBlock();
+    expect(finalizedBlock).to.be.greaterThan(0n);
+    await moveTo(Number(season.endTime));
+
+    const staleSnapshotBlock = finalizedBlock - 1n;
+    const staleLeaf = leafHash(1, staleSnapshotBlock, player.address, 100, 1, 1000);
+    await expect(vault.publishMerkleRoot(1, staleLeaf, staleSnapshotBlock, 1, 1000))
+      .to.be.revertedWithCustomError(vault, "InvalidSnapshot");
+
+    const validSnapshotBlock = await ethers.provider.getBlockNumber();
+    const validLeaf = leafHash(1, validSnapshotBlock, player.address, 100, 1, 1000);
+    await expect(vault.publishMerkleRoot(1, validLeaf, validSnapshotBlock, 1, 1000))
+      .to.emit(vault, "MerkleRootPublished");
+  });
+
   it("requires the complete prize pool to be allocated whenever at least one winner exists", async function () {
     const { player, token, production, vault, start, season } = await fixture();
     await moveTo(start);
