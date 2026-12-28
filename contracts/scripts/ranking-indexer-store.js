@@ -93,12 +93,20 @@ function createRankingStore({ connectionString, maxConnections = 5, ssl } = {}) 
           season_id: key.seasonId,
           account: account.toLowerCase()
         }));
-        await tx`
-          INSERT INTO ranking_indexer_candidates
+        const values = rows.flatMap(row => [
+          row.chain_id, row.manager_address, row.season_id, row.account
+        ]);
+        const tuples = rows.map((_, index) => {
+          const start = index * 4;
+          return `(${start + 1}, ${start + 2}, ${start + 3}, ${start + 4})`;
+        }).join(", ");
+        await tx.unsafe(
+          `INSERT INTO ranking_indexer_candidates
             (chain_id, manager_address, season_id, account)
-          VALUES ${tx(rows, "chain_id", "manager_address", "season_id", "account")}
-          ON CONFLICT DO NOTHING
-        `;
+           VALUES ${tuples}
+           ON CONFLICT DO NOTHING`,
+          values
+        );
       }
       await tx`
         UPDATE ranking_indexer_seasons
