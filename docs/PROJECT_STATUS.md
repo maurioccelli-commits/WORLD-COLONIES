@@ -69,11 +69,11 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 
 ## 7. Validación y pendientes
 
-- CI completada correctamente en los tres workflows para el head `31df19a4223e87bc24f9f68b81d8806ccaef1284`: compilación y pruebas de contratos, Devnet, Contracts CI, ranking-stress, simulaciones en forks locales de World Chain Mainnet/Sepolia y verificación Sepolia de solo lectura.
+- CI completada correctamente en los tres workflows para el head de código `31df19a4223e87bc24f9f68b81d8806ccaef1284`: compilación y pruebas de contratos, Devnet, Contracts CI, ranking-stress, simulaciones en forks locales de World Chain Mainnet/Sepolia y verificación Sepolia de solo lectura. El commit posterior solo actualizó este estado.
 - Falta prueba end-to-end real de World App/MiniKit.
 - Falta alojar el indexador y configurar `rankingApiUrl`. El worker Merkle y el workflow están incorporados; la publicación usa un permiso limitado y revocable por temporada. Falta configurar la wallet, autorizarla en cada temporada y activar explícitamente el workflow.
 - Falta implementar el gestor de liquidez AMM; la contraparte CLY saldrá de la tesorería del proyecto.
-- Falta completar validación de gas en World Chain Mainnet y revisión interna final; no se contratará auditoría externa paga.
+- La simulación de despliegue en fork Mainnet estimó 45 transacciones y 0,000046978200394695 ETH en tarifas al snapshot del 28-12-2026; no incluye el gestor/pool AMM ni operaciones futuras. Repetir con parámetros y tarifas del día de despliegue y completar revisión interna final; no se contratará auditoría externa paga.
 - No crear infraestructura paga ni desplegar Mainnet sin autorización expresa.
 
 ## 8. Seguridad
