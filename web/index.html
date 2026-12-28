@@ -264,6 +264,8 @@ body{padding-bottom:104px}
           <button id="reconcileLandBatchBtn" class="secondary" onclick="reconcilePendingLandPurchasesFromButton()" style="display:none;width:100%;margin-bottom:6px">Revisar compra pendiente</button>
         </div>
         <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar esta parcela</button>
+        <button id="targetAttackBoostBtn" class="secondary" disabled onclick="attackSelectedLandWithBoost()" style="display:none;margin-top:6px">⚡ Atacar con potenciador (+25 puntos)</button>
+        <button id="targetShieldBtn" class="secondary" disabled onclick="activateSelectedShield()" style="display:none;margin-top:6px">🛡️ Activar escudo · 3 horas</button>
       </aside>
     </div>
     <section class="worldFeed"><div class="row"><b>⚔️ Ataques LIVE</b><span class="small muted" id="attackFeedStatus">Vista previa</span></div><div id="attackFeedList" class="worldFeedList"><div class="feedEmpty">Esperando ataques confirmados on-chain.</div></div></section>
@@ -295,7 +297,29 @@ body{padding-bottom:104px}
         </div>
       </section>
     </div>
-    <div class="notice" style="margin-top:12px">Los tokens reservados no se pueden transferir ni gastar. Un mismo CLY no puede contar para ataque y defensa al mismo tiempo. La reserva de defensa se libera al terminar la temporada.</div>
+    <section class="panel" style="margin-top:12px">
+      <h3>🛒 Consumibles de combate</h3>
+      <div class="layout">
+        <div class="panel">
+          <b>🛡️ Escudos · 0,05 WLD</b>
+          <p class="small muted">Cada escudo protege una parcela durante 3 horas. Máximo 2 activaciones por parcela y día argentino.</p>
+          <div class="metric"><small>Escudos disponibles</small><strong id="shieldInventory">—</strong></div>
+          <label class="small" for="shieldQuantity">Cantidad</label>
+          <input id="shieldQuantity" class="field" type="number" min="1" max="100" step="1" value="1">
+          <button id="buyShieldsBtn" onclick="buyShields()" style="width:100%;margin-top:7px">Comprar escudos</button>
+        </div>
+        <div class="panel">
+          <b>⚡ Potenciadores · 0,05 WLD</b>
+          <p class="small muted">Cada potenciador suma 25 puntos porcentuales al ataque de un avatar y se consume al ejecutar ese ataque.</p>
+          <div class="metric"><small>Potenciadores disponibles</small><strong id="boostInventory">—</strong></div>
+          <label class="small" for="boostQuantity">Cantidad</label>
+          <input id="boostQuantity" class="field" type="number" min="1" max="100" step="1" value="1">
+          <button id="buyBoostsBtn" onclick="buyAttackBoosts()" style="width:100%;margin-top:7px">Comprar potenciadores</button>
+        </div>
+      </div>
+      <div id="consumablesNotice" class="notice" style="margin-top:8px">Los consumibles estarán disponibles cuando el contrato de esta temporada esté conectado.</div>
+    </section>
+    <div class="notice" style="margin-top:12px">El CLY de la billetera se divide entre los avatares al atacar; no se bloquea ni se quema por atacar. La defensa de las parcelas es automática.</div>
     <div id="combatNotice" class="notice warn" style="margin-top:10px">Combate disponible cuando el módulo de esta temporada esté conectado.</div>
   </div>
 </section>
