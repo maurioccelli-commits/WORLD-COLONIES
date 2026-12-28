@@ -24,9 +24,9 @@
 - Rondas de combate argentinas fijas 22:00/04:00/10:00/16:00. Un intento por avatar y ronda; un jugador no repite objetivo en la misma ronda.
 - CLY de wallet dividido entre avatares; no se reserva ni quema por atacar. Defensa automática, sin reserva de CLY.
 - Umbrales de ataque 10%–100% desde 12,5 hasta 6.400 CLY por avatar; potenciador +25 puntos porcentuales, máximo125%.
-- Escudo 0,05 WLD, dos usos diarios por parcela, tres horas cada uno. Potenciador con precio predeterminado 0,15 WLD, provisional y pendiente de confirmación.
+- Escudo y potenciador: 0,05 WLD cada uno. Escudo: dos usos diarios por parcela, tres horas cada uno. Potenciador: +25 puntos porcentuales fijos por ataque.
 - Robo: `R = P × 0,50 × ((A − D) / A)` si A>D; de lo contrario cero. El límite 50% aplica a cada ataque individual.
-- Reparto de parcelas y avatares: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. El reparto de consumibles es independiente, configurable e inmutable; falta aprobación explícita.
+- Reparto de parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez.
 - Ranking final externo con Merkle. Para cobrar, el ganador debe conservar el saldo elegible exacto del snapshot; el contrato lo valida, quema y paga atómicamente. Plazo: 30 días desde el cierre.
 
 ## 3. Contratos de la candidata
@@ -49,13 +49,13 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 
 ## 5. Economía y liquidez
 
-- El reparto de parcelas y avatares está implementado. El contrato de consumibles acepta cuatro BPS inmutables y exige que sumen 10.000; su distribución comercial aún no está aprobada.
+- El reparto de parcelas, avatares y consumibles es 72,5/12,5/10/5. CombatConsumables recibe cuatro BPS inmutables y exige que sumen 10.000.
 - El 5% de WLD puede acumularse en los contratos o enviarse a una tesorería configurada.
 - No existe todavía un gestor que cree el pool Uniswap y aporte automáticamente la contraparte CLY. Falta definir fee tier, rango, capital y fuente de CLY.
 - Precio predeterminado de parcela en scripts: 10 WLD, provisional y no aprobado para Mainnet.
 - Precio de avatar predeterminado: 2,50 WLD.
 - Precio de escudo: 0,05 WLD.
-- Precio de potenciador: 0,15 WLD, provisional.
+- Precio de potenciador: 0,05 WLD.
 - Precio inicial hipotético de CLY: 0,001 WLD; escenario de análisis, no parámetro aprobado.
 
 ## 6. Ranking y operación
@@ -68,11 +68,11 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 
 ## 7. Validación y pendientes
 
-- Una ejecución de CI anterior al último conjunto de correcciones detectó errores de pruebas. Las correcciones se han incorporado después, pero **no hay una ejecución verde asociada al último commit**. No fusionar hasta volver a ejecutar y revisar la CI.
+- La CI del commit 056b342c5b1930dbcb2167f734a117bceaf0d6c4 terminó correctamente en los tres workflows. Los cambios posteriores de esta revisión requieren una nueva ejecución verde antes de considerar el PR listo.
 - Falta prueba end-to-end real de World App/MiniKit.
 - Falta alojar el indexador y automatizar el cierre Merkle con una clave operativa limitada.
 - Falta implementar el gestor de liquidez y definir la contraparte CLY.
-- Falta confirmar precio de parcela para Mainnet y precio del potenciador.
+- Falta confirmar precio de parcela para Mainnet.
 - Falta auditoría externa y validación de gas en World Chain Mainnet.
 - No crear infraestructura paga ni desplegar Mainnet sin autorización expresa.
 
