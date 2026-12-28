@@ -163,43 +163,18 @@ describe("SeasonManager and SeasonToken", function () {
       .to.equal(supplyBefore);
   });
 
-  it("prevents transfers of locked eligible tokens and preserves eligibility through unlock", async function () {
-    const { producer, combat, playerA, playerB, token, start } = await deployFixture();
+  it("allows the full wallet balance to be transferred without changing historical ranking score", async function () {
+    const { producer, playerA, playerB, token, start } = await deployFixture();
     await moveTo(start);
     await producer.mintEligible(await token.getAddress(), playerA.address, 100);
-    await combat.lockEligible(await token.getAddress(), playerA.address, 60);
 
-    await expect(token.connect(playerA).transfer(playerB.address, 41))
-      .to.be.revertedWithCustomError(token, "LockedTokens");
-    await token.connect(playerA).transfer(playerB.address, 40);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
-    expect(await token.lockedEligibleOf(playerA.address)).to.equal(60);
-
-    await combat.unlockEligible(await token.getAddress(), playerA.address, 60);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
-    expect(await token.lockedEligibleOf(playerA.address)).to.equal(0);
-    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(0);
-  });
-
-  it("moves locked eligibility without minting and releases only the remaining lock", async function () {
-    const { producer, combat, playerA, playerB, token, start } = await deployFixture();
-    await moveTo(start);
-    await producer.mintEligible(await token.getAddress(), playerA.address, 100);
-    const supplyBefore = await token.totalSupply();
-    await combat.lockEligible(await token.getAddress(), playerA.address, 80);
-    await combat.moveLockedEligible(await token.getAddress(), playerA.address, playerB.address, 30);
-
-    expect(await token.totalSupply()).to.equal(supplyBefore);
-    expect(await token.balanceOf(playerA.address)).to.equal(70);
-    expect(await token.balanceOf(playerB.address)).to.equal(30);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(70);
-    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(30);
-    expect(await token.lockedEligibleOf(playerA.address)).to.equal(50);
-
-    await combat.unlockEligible(await token.getAddress(), playerA.address, 50);
-    expect(await token.lockedEligibleOf(playerA.address)).to.equal(0);
-    expect(await token.eligibleBalanceOf(playerA.address) + await token.eligibleBalanceOf(playerB.address))
-      .to.equal(supplyBefore);
+    await token.connect(playerA).transfer(playerB.address, 75);
+    expect(await token.balanceOf(playerA.address)).to.equal(25);
+    expect(await token.freeBalanceOf(playerA.address)).to.equal(25);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(25);
+    expect(await token.balanceOf(playerB.address)).to.equal(75);
+    expect(await token.rankingScoreOf(playerA.address)).to.equal(100);
+    expect(await token.rankingScoreOf(playerB.address)).to.equal(0);
   });
 
   it("blocks transfers after season end until prize-ranking finality releases the season", async function () {
