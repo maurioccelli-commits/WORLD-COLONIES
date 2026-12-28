@@ -201,6 +201,8 @@ async function selectGlobeLand(id){
  setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","—");setText("targetLandState","—");setText("targetStatus","Consultando");
  notice("targetNotice","Consultando datos de la parcela…");
  $("targetAttackBtn").disabled=true;$("targetAttackBtn").style.display="none";
+ $("targetAttackBoostBtn").disabled=true;$("targetAttackBoostBtn").style.display="none";
+ $("targetShieldBtn").disabled=true;$("targetShieldBtn").style.display="none";
  setDisabled("targetBuyBtn",true);
  if(!land||!provider){
   const own=!wallet&&(id===118||id===119||id===168||id===169);
@@ -221,30 +223,54 @@ async function selectGlobeLand(id){
    updateTargetBuyButton();return;
   }
   const mine=owner.toLowerCase()===wallet.toLowerCase();
-  const [pending,defenseReserve,ownerParcelCount,defenseCap]=await Promise.all([production?production.pendingProduction(id):[0n,0n],token.activeDefenseReserveOf(owner),land.landCountOf(owner),progression?progression.defenseCapOf(id):ethers.parseUnits("100",18)]);
+  const [pending,defenseAvailable,seasonState,combatPhase]=await Promise.all([
+   production?production.pendingProduction(id):[0n,0n],
+   progression?progression.defensePercentageOf(id):0n,
+   manager.seasonState(seasonId),
+   manager.currentSeasonPhase(seasonId)
+  ]);
   const accumulated=pending[1]??pending.amount??0n;
-  const rawDefense=ownerParcelCount>0n?defenseReserve/ownerParcelCount:0n;
-  const defenseAvailable=rawDefense>defenseCap?defenseCap:rawDefense;
   setText("targetLandState",mine?"Tuya":"Ocupada");
   setText("targetStatus",mine?"Tuya":"Ocupada");updateTargetBuyButton();
   $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
   setText("targetAccumulated",fmt(accumulated,tokenDecimals)+" "+tokenSymbol);
   setText("targetDefense",fmt(defenseAvailable,tokenDecimals)+"%");
-  notice("targetNotice",mine?"Esta parcela pertenece a tu colonia.":combat?"Territorio ocupado. Podés iniciar un ataque.":"El combate todavía no está configurado.",mine?"warn":combat?"good":"warn");
-  const phase=Number(await manager.seasonState(seasonId));
+  notice("targetNotice",mine?"Esta parcela pertenece a tu colonia.":combat?"Territorio ocupado. Solo está expuesta la producción que todavía no fue reclamada.":"El combate todavía no está configurado.",mine?"warn":combat?"good":"warn");
   if(mine&&progression){
    const level=Number(await progression.levelOf(id));const specialization=Number(await progression.specializationOf(id));
    const cost=ethers.parseUnits(String(10*Math.pow(2,level-1)),tokenDecimals);
-   $("targetUpgradePanel").style.display=phase===2&&level<5?"":"none";
+   $("targetUpgradePanel").style.display=Number(seasonState)===2&&level<10?"":"none";
    $("landSpecialization").value=String(specialization);$("landSpecialization").disabled=level>1;
    setText("targetUpgradeCost","Nivel "+level+" → "+(level+1)+" · costo "+fmtExact(cost,tokenDecimals)+" CLY");
-   setDisabled("upgradeLandBtn",level>=5||await token.freeBalanceOf(wallet)<cost);
+   setDisabled("upgradeLandBtn",level>=10||await token.freeBalanceOf(wallet)<cost);
   }else $("targetUpgradePanel").style.display="none";
-  const used=combat?Number(await combat.attacksUsedInWindow(wallet)):5;
-  const activeAttack=combat?await token.activeAttackReserveOf(wallet):0n;
-  const canAttack=!mine&&!!combat&&phase===2&&used<5&&activeAttack>0n&&accumulated>0n;
+
+  const [usedRaw,playerWindow,currentWindow,avatarCount,balance,lastTargetWindow,boosts,shields,shieldUntil]=await Promise.all([
+   combat?combat.attacksUsedInWindow(wallet):0n,
+   combat?combat.attackWindowOf(wallet):0n,
+   combat?combat.currentAttackWindow(wallet):0n,
+   avatarNFT?avatarNFT.avatarCountOf(wallet):0n,
+   token?token.balanceOf(wallet):0n,
+   combat?combat.lastAttackWindowPlusOne(wallet,id):0n,
+   combatConsumables?combatConsumables.attackBoostBalanceOf(wallet):0n,
+   combatConsumables?combatConsumables.shieldBalanceOf(wallet):0n,
+   combatConsumables?combatConsumables.shieldActiveUntil(id):0n
+  ]);
+  const used=BigInt(playerWindow)===BigInt(currentWindow)?BigInt(usedRaw):0n;
+  const perAvatar=avatarCount>0n?balance/avatarCount:0n;
+  const attackPercent=attackPercentForTokens(perAvatar);
+  const alreadyTargeted=BigInt(lastTargetWindow)===BigInt(currentWindow)+1n;
+  const attackPhase=Number(combatPhase)===2||Number(combatPhase)===3;
+  const canAttack=!mine&&!!combat&&attackPhase&&avatarCount>used&&attackPercent>0&&accumulated>0n&&!alreadyTargeted;
   setDisabled("targetAttackBtn",!canAttack);$("targetAttackBtn").style.display=canAttack?"":"none";
-  if(!mine&&combat&&!canAttack)notice("targetNotice",accumulated===0n?"Esta parcela no tiene producción disponible para robar.":phase!==2?"Los ataques no están habilitados en esta fase.":used>=5?"Ya utilizaste tus cinco ataques de esta ventana.":activeAttack===0n?"Primero asigná CLY a la reserva de ataque; quedarán bloqueados durante 6 horas.":"No se puede atacar en este momento.","warn");
+  const boostButton=$("targetAttackBoostBtn");
+  if(boostButton){boostButton.style.display=canAttack&&boosts>0n?"":"none";boostButton.disabled=!canAttack||boosts===0n;}
+  const shieldButton=$("targetShieldBtn");
+  if(shieldButton){shieldButton.style.display=mine&&!!combatConsumables?"":"none";shieldButton.disabled=!mine||shields===0n||BigInt(shieldUntil)>BigInt(Math.floor(Date.now()/1000));}
+  if(!mine&&combat&&!canAttack){
+   const reason=accumulated===0n?"Esta parcela no tiene producción pendiente sin reclamar.":!attackPhase?"Los ataques no están habilitados en esta fase.":alreadyTargeted?"Ya atacaste esta parcela durante esta ronda de seis horas.":avatarCount<=used?"Ya utilizaste los ataques disponibles para tus avatares en esta ronda.":attackPercent===0?"No alcanzás el mínimo de CLY por avatar para atacar.":"No se puede atacar en este momento.";
+   notice("targetNotice",reason,"warn");
+  }
  }catch(e){
   setText("targetLandState","No disponible");setText("targetStatus","Error");updateTargetBuyButton();$("targetAttackBtn").style.display="none";
   notice("targetNotice","No se pudieron consultar los datos de esta parcela.");
@@ -254,6 +280,11 @@ async function attackSelectedLand(){
  if(!globeState.selected)return;
  $("targetLand").value=String(globeState.selected);
  await attackLand();
+}
+async function attackSelectedLandWithBoost(){
+ if(!globeState.selected)return;
+ $("targetLand").value=String(globeState.selected);
+ await attackLandWithBoost();
 }
 
 initGlobe();
