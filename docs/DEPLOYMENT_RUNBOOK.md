@@ -1,160 +1,117 @@
-# Despliegue y operación — WORLD COLONIES
+# Runbook de despliegue — WORLD COLONIES
 
-## Estado
+Este runbook separa el despliegue de prueba ya existente de cualquier despliegue futuro. Ningún paso de Mainnet se ejecuta sin autorización explícita.
 
-Este procedimiento prepara el despliegue del núcleo estacional en **World Chain Sepolia (chain ID 4801)**, incluidos el ranking de 30 puestos, PrizeVault, avatares soulbound y CombatEngine determinista. El combate económico no usa RNG. El script no inicia automáticamente las ventas. Mainnet permanece bloqueado por auditoría y parámetros económicos pendientes.
+## 1. Estado actual
 
-Ningún despliegue debe ejecutarse con WLD real hasta completar pruebas, parámetros económicos, reglas de premios de 30 puestos y empates implementadas exactamente, revisión independiente y auditoría.
+- PR #26, rama `optimization/atomic-sales-merkle-ranking`, permanece en draft.
+- World Chain Sepolia (chain ID 4801) tiene un despliegue de prueba técnico anterior con MockWLD y ventas detenidas.
+- Esta candidata no modifica Sepolia y no ha enviado transacciones.
+- No hay despliegue Mainnet ni pool Uniswap financiado.
+- No fusionar el PR hasta que la CI del último commit sea verde, MiniKit esté validado y los parámetros económicos estén confirmados.
 
-## Requisitos
+## 2. Preflight obligatorio
 
-- Node.js 22 o superior.
-- npm.
-- Acceso al repositorio y a World Chain Sepolia.
-- Una wallet de despliegue con ETH de testnet para gas.
-- RPC de World Chain Sepolia.
-- Direcciones de tesorería de prueba.
-- Nunca introducir claves privadas o frases semilla en el repositorio, documentos, issues o mensajes.
+1. Confirmar que la rama y el commit que se van a desplegar son los aprobados.
+2. Revisar PR, estado de CI, pruebas Solidity y diferencias de contratos.
+3. Confirmar chain ID, RPC, WLD oficial, direcciones de tesorerías y saldo de gas.
+4. Confirmar el owner/administrador de temporada y si la operación se hará mediante Safe.
+5. Confirmar duración de temporada y que la temporada anterior esté liquidada y finalizada.
+6. Confirmar precio de parcela, precio de avatar, precio de escudo y precio de potenciador.
+7. Confirmar direcciones de `DevelopmentTreasury`, `CreatorTreasury`, `MerklePrizeVault` y gestor de liquidez.
+8. No continuar si una dirección de tesorería no está verificada o si el destino de liquidez no puede recibir y administrar los fondos.
 
-## Instalación
+## 3. Parámetros de despliegue
 
-Desde la carpeta `contracts`:
+Los scripts de despliegue aceptan parámetros de entorno; los valores siguientes son defaults de la candidata, no una aprobación automática para Mainnet:
 
-```bash
-npm install
-```
+| Variable | Default | Estado |
+|---|---:|---|
+| `LAND_PRICE_WLD` | 10 | Provisional; confirmar antes de Mainnet |
+| `COMBAT_AVATAR_PRICE_WLD` | 2.5 | Default histórico; confirmar antes de Mainnet |
+| `SHIELD_PRICE_WLD` | 0.05 | Precio de escudo |
+| `ATTACK_BOOST_PRICE_WLD` | 0.15 | Provisional; confirmar antes de Mainnet |
+| `LIQUIDITY_TREASURY_ADDRESS` | vacío | No apuntar a un router/EOA sin gestor probado |
+| `DEVELOPMENT_TREASURY_ADDRESS` | requerido | Dirección verificada |
+| `CREATOR_TREASURY_ADDRESS` | requerido | Dirección verificada |
 
-## Variables de entorno
+Los precios de escudo y potenciador quedan inmutables en cada `CombatConsumables` desplegado. Para cambiar un precio se debe desplegar una nueva temporada con el parámetro correcto; no hay setter post-despliegue.
 
-Crear un archivo local `.env` dentro de `contracts` (no subirlo a Git):
+## 4. Despliegue de una temporada nueva
 
-```dotenv
-DEPLOYER_PRIVATE_KEY=0x...
-WORLDCHAIN_SEPOLIA_RPC_URL=https://...
-DEVELOPMENT_TREASURY_ADDRESS=0x...
-CREATOR_TREASURY_ADDRESS=0x...
-LAND_PRICE_WLD=1
-TOKENS_PER_LAND_PER_HOUR=10
-SEASON_START_DELAY_SECONDS=86400
-MAX_WINNERS=30
-# Obligatorio: exactamente 30 porcentajes enteros en puntos básicos, según la tabla aprobada.
-PRIZE_SCHEDULE_BPS=<30 valores separados por comas>
-```
+El script completo es `contracts/scripts/deploy.js`; el despliegue modular es `contracts/scripts/deploy-season-modules.js`. Usar uno u otro según el estado real de la temporada; no ejecutar ambos sobre la misma temporada.
 
-Los valores 10 WLD por parcela y 10 tokens por parcela/hora son parámetros de prueba/propuesta, no decisiones económicas finales. No existe tabla predeterminada: el script exige la tabla aprobada de 30 puestos y se detiene si falta o no contiene exactamente 30 valores. La tasa de producción se convierte a 18 decimales. Si no se especifica `WLD_TOKEN_ADDRESS`, el script despliega MockWLD y entrega 1.000.000 mWLD de prueba al deployer.
+El despliegue debe crear y vincular:
 
-## Ejecución
+1. `SeasonToken`, `SeasonalLandNFT`, `CombatAvatarNFT`.
+2. `SeasonManager` y el estado de temporada.
+3. `LandProgression` y `ProductionEngine`, vinculados mutuamente.
+4. `SeasonEventEngine`, con calendario congelado antes del inicio.
+5. `CombatEngine`.
+6. `CombatConsumables`, con precios definidos en constructor.
+7. `SeasonalLandSale` y `CombatAvatarSale`.
+8. `MerklePrizeVault` y autorizaciones de depósitos.
+9. `AdminAssetController`.
+10. Módulos de temporada autorizados y propiedad/administración transferida a la autoridad aprobada.
 
-```bash
-npm run compile
-npm test
-npm run deploy:sepolia
-```
+El módulo `Consumables` corresponde al ID 9 de `SeasonManager`. Antes de iniciar la temporada, comprobar que:
 
-El script:
+- `CombatConsumables.seasonManager()` coincide con `CombatEngine.seasonManager()`.
+- `CombatConsumables.combatEngine()` apunta al `CombatEngine` de esa temporada.
+- Ambos contratos comparten `seasonId` y `landNFT`.
+- `CombatEngine.consumables()` apunta a ese contrato.
+- `MerklePrizeVault.authorizedSales(CombatConsumables)` es true.
+- El módulo 9 está operativo y los precios on-chain coinciden con los aprobados.
+- Las ventas de parcelas, avatares y consumibles están autorizadas en el vault.
 
-1. Rechaza cualquier red distinta de World Chain Sepolia.
-2. Despliega MockWLD si no se proporcionó un token de prueba.
-3. Crea SeasonManager y una temporada futura de 15 días.
-4. Despliega y conecta RankingEngine antes del inicio.
-5. Despliega PrizeVault, fija ranking y calendario de 30 posiciones.
-6. Despliega el NFT soulbound de parcelas y la venta primaria.
-7. Autoriza la venta para registrar el 70% de cada compra en el pozo configurado.
-8. Despliega los avatares soulbound y su venta, con reparto 70/20/10.
-9. Despliega ProductionEngine y autoriza su emisión.
-10. Despliega CombatEngine determinista y lo registra en SeasonManager.
-11. Deja ambas ventas sin iniciar.
+## 5. Reparto y liquidez
 
-El script imprime todas las direcciones y parámetros utilizados. Guardar el resultado de forma segura en el registro de despliegue del proyecto.
+Cada venta de parcela, avatar o consumible reparte:
 
-## Verificación de integración en Sepolia
+- 72,5% pozo de premios.
+- 12,5% desarrollo y operación.
+- 10% creador.
+- 5% liquidez.
 
-Después de desplegar y guardar las direcciones impresas por el script, completar las variables `SEASON_ID`, `SEASON_MANAGER_ADDRESS`, `PRIZE_VAULT_ADDRESS`, `LAND_NFT_ADDRESS`, `LAND_SALE_ADDRESS`, `AVATAR_NFT_ADDRESS`, `AVATAR_SALE_ADDRESS`, `PRODUCTION_ENGINE_ADDRESS`, `RANKING_ENGINE_ADDRESS` y `COMBAT_ENGINE_ADDRESS` en el archivo `.env` local.
+El 5% WLD se acumula o se envía a la tesorería configurada. No hay un gestor que cree el pool Uniswap ni aporte automáticamente la contraparte CLY. No configurar una dirección de router o posición Uniswap como tesorería sin implementar y probar el gestor de liquidez. No usar fondos del pozo, desarrollo o creador para financiar CLY sin una decisión explícita.
 
-Ejecutar el verificador de solo lectura:
+## 6. Verificación posterior
 
-```bash
-npm run verify:sepolia
-```
+- Leer chain ID y todas las direcciones desplegadas.
+- Verificar roles, owners, módulos activos, pausas y autorizaciones de venta.
+- Verificar `ProductionEngine.landProgression` y `LandProgression.productionEngine`.
+- Verificar `CombatEngine.consumables`, `CombatConsumables.combatEngine` y ambos `SeasonManager`.
+- Verificar precios, duraciones, límite diario de escudos y reparto de ventas.
+- Ejecutar pruebas de compra agrupada, reclamo global, ataques, escudos, potenciadores, robos y claims Merkle en un entorno de prueba.
+- Confirmar que la pausa de módulos no pausa transferencias ERC-20 ni swaps DEX.
+- Confirmar que las ventas están detenidas hasta que la temporada y el pool estén listos.
 
-Comprueba chain ID, temporada y token, enlace SeasonToken/RankingEngine, 30 puestos, calendario de 30 entradas, autorizaciones de ventas, permisos de producción/combate, conexiones de contratos y que ambas ventas sigan detenidas. No envía transacciones ni activa ventas. Es una comprobación estructural previa; no sustituye las pruebas funcionales con varias wallets.
+## 7. World App / MiniKit
 
-## Pasos manuales posteriores
+- El cliente de producción se ejecuta dentro de World App en World Chain Mainnet.
+- La prueba MetaMask/Sepolia no sustituye la validación de MiniKit.
+- Mantener `WC_WORLD_APP_BATCH_READY=false` hasta validar el flujo atómico de aprobación + compra agrupada en un dispositivo real.
+- No habilitar compras agrupadas ni consumibles desde la interfaz antes de completar esa prueba.
 
-Antes de iniciar la venta:
+## 8. Ranking y cierre
 
-- Verificar el código fuente de cada contrato en el explorador.
-- Confirmar que el WLD usado es MockWLD de Sepolia y no un token desconocido.
-- Confirmar las tesorerías, precio, tasa de producción, fecha de inicio, los 30 puestos y la tabla proporcional exacta aprobada.
-- Probar compra de parcela y avatar, reparto 70/20/10, acuñación soulbound, producción, transferencias, elegibilidad, fuerza y liquidación determinista de combate.
-- Revisar que el ranking refleje los saldos elegibles y que transferencias entrantes no acrediten puntos.
-- No activar la venta mientras falten comprobaciones.
+- El indexador externo debe reconstruir elegibilidad y `landCountOf` al bloque snapshot.
+- `rankingApiUrl` debe estar configurado y el API probado antes de abrir temporada.
+- `finalize-merkle-season.js` sigue siendo manual; el worker autónomo y la clave operativa limitada todavía no están implementados.
+- El root requiere revisión operativa de 24 horas. La revisión no es un challenge on-chain.
+- Claims requieren saldo elegible exacto, quema y pago atómicos. El plazo de 30 días corre desde el cierre de temporada.
 
-La activación requiere llamar a `SeasonalLandSale.startSale()` desde la cuenta owner. No se ejecuta automáticamente para evitar ventas accidentales.
+## 9. Condiciones de no-go
 
-## Combate determinista
+No desplegar ni abrir ventas si ocurre cualquiera de estas condiciones:
 
-El CombatEngine vigente compara fuerza ofensiva y defensiva y calcula el botín mediante la fórmula aprobada. No usa RNG, callbacks ni proveedor externo de aleatoriedad. Las pruebas de Sepolia deben verificar la propiedad soulbound de avatares, el divisor por cantidad de avatares/parcelas, los límites de ataques y la conservación exacta de tokens/elegibilidad.
+- CI del último commit no está verde.
+- No hay autorización explícita para el despliegue.
+- Precio de parcela o potenciador sigue sin confirmar.
+- Direcciones de WLD/tesorerías no están verificadas.
+- No hay fuente de contraparte CLY ni gestor de liquidez probado.
+- No hay validación MiniKit para operaciones agrupadas.
+- Indexador/API no está disponible.
+- No hay plan de administración de claves ni auditoría/revisión de seguridad.
 
-## Mainnet
-
-El script bloquea intencionalmente chain ID 480. No retirar ese bloqueo hasta que:
-
-- La implementación esté completa.
-- La tabla proporcional de 30 puestos y la regla de empates estén implementadas exactamente y verificadas.
-- La finalización del ranking y el reparto de premios por lotes estén probados con grupos de empate arbitrariamente grandes.
-- La suite completa y pruebas de estrés/gas estén en verde.
-- Los contratos se desplieguen primero en Sepolia y se validen desde varias wallets.
-- Exista revisión independiente/auditoría y autorización explícita del propietario del proyecto.
-
-No se solicita ni se necesita compartir una clave privada con ChatGPT.
-
-
-## Hosting del cliente web
-
-El cliente web estático ya está publicado en Render:
-
-https://world-colonies-visual-preview.onrender.com/
-
-Servicio: world-colonies-visual-preview; carpeta publicada: web/. No requiere servidor, base de datos ni secretos. Render publica los commits de la rama main. Esta publicación solo actualiza el sitio estático; no despliega contratos, no activa ventas y no mueve WLD. El ranking y el feed públicos necesitan direcciones de contratos y RPC configuradas para mostrar datos reales; mientras no existan, la página es una vista previa visual.
-
-
-## Crear y configurar temporadas siguientes
-
-El contrato de venta es global y enruta cada contribución del 70% a la temporada actual o a la próxima temporada programada mediante `SeasonManager.nextSeasonForSale()`. La compra se revierte si la temporada elegida no tiene RankingEngine y calendario de premios listos.
-
-Para crear una temporada posterior, configurar estas variables locales:
-
-```dotenv
-SEASON_MANAGER_ADDRESS=0x...
-PRIZE_VAULT_ADDRESS=0x...
-LAND_NFT_ADDRESS=0x...
-SEASON_START_DELAY_SECONDS=86400
-TOKENS_PER_LAND_PER_HOUR=10
-MAX_WINNERS=30
-PRIZE_SCHEDULE_BPS=<30 valores separados por comas>
-# Opcional: SEASON_TOKEN_NAME, SEASON_TOKEN_SYMBOL
-```
-
-Ejecutar:
-
-```bash
-npm run create:season
-```
-
-El script exige que la wallet firmante sea owner tanto de SeasonManager como de PrizeVault. Crea el SeasonToken nuevo mediante SeasonManager, despliega RankingEngine y ProductionEngine, configura sus permisos y registra el calendario de premios en PrizeVault. Calcula el inicio para evitar solapamientos y programa la siguiente temporada después de la anterior.
-
-No despliega CombatEngine en temporadas posteriores; la integración de combate para cada temporada debe configurarse y verificarse como tarea separada. Después de la ejecución, agregar las direcciones nuevas bajo `seasonContracts[seasonId]` en `web/config.js`. No cambiar las direcciones globales del manager, venta, NFT ni PrizeVault.
-
-
-## Cierre de temporada y asignación de premios por lotes
-
-La finalización ya no depende de una única transacción que recorra a todos los participantes:
-
-1. Una vez alcanzado el fin inmutable de la temporada, llamar a PrizeVault.finalizeSeason(seasonId).
-2. Repetir la llamada mientras PrizeVault.seasonFinalized(seasonId) sea false. Cada llamada procesa un lote acotado; RankingEngine incluye a todos los empatados en el puesto de corte a través de varias llamadas, sin máximo artificial de wallets.
-3. Cuando RankingEngine.finalized() sea true, PrizeVault continúa descubriendo los grupos de puntuación y asignando los importes individuales por lotes.
-4. Los reclamos permanecen bloqueados hasta que PrizeVault.seasonFinalized(seasonId) sea true. El evento SeasonFinalizationProgress permite observar el avance; SeasonPrizesFinalized confirma el cierre completo.
-5. La web ofrece el botón “Continuar cierre del ranking” o “Continuar reparto de premios” y avanza un lote por transacción. No se debe presentar una finalización parcial como ranking final.
-
-La llamada alternativa processSeasonFinalization(seasonId, maxSteps) permite elegir un lote entre 1 y 100. No establece un máximo de wallets; solo limita el trabajo por transacción.
+No crear infraestructura paga ni modificar Sepolia/Mainnet sin autorización expresa.
