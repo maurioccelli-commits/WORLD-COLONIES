@@ -29,17 +29,17 @@ Los scripts aceptan parámetros de entorno. `deploy.js` bloquea World Chain Main
 |---|---:|---|
 | `LAND_PRICE_WLD` | 1 en testnet | Precio aprobado; Mainnet exige valor explícito |
 | `COMBAT_AVATAR_PRICE_WLD` | 2.5 en testnet | Provisional; Mainnet exige valor explícito |
-| `SHIELD_PRICE_WLD` | 0.05 | Precio de escudo |
-| `ATTACK_BOOST_PRICE_WLD` | 0.15 en testnet | Provisional; Mainnet exige valor explícito |
-| `CONSUMABLE_PRIZE_BPS` | 7250 en testnet | Reparto no aprobado; Mainnet exige valor explícito |
-| `CONSUMABLE_DEVELOPMENT_BPS` | 1250 en testnet | Reparto no aprobado; Mainnet exige valor explícito |
-| `CONSUMABLE_CREATOR_BPS` | 1000 en testnet | Reparto no aprobado; Mainnet exige valor explícito |
-| `CONSUMABLE_LIQUIDITY_BPS` | 500 en testnet | Reparto no aprobado; Mainnet exige valor explícito |
+| `SHIELD_PRICE_WLD` | 0.05 | Precio inicial por temporada; configurable antes del inicio |
+| `ATTACK_BOOST_PRICE_WLD` | 0.05 | Precio inicial por temporada; configurable antes del inicio |
+| `CONSUMABLE_PRIZE_BPS` | 7250 | Reparto fijo aprobado |
+| `CONSUMABLE_DEVELOPMENT_BPS` | 1250 | Reparto fijo aprobado |
+| `CONSUMABLE_CREATOR_BPS` | 1000 | Reparto fijo aprobado |
+| `CONSUMABLE_LIQUIDITY_BPS` | 500 | Reparto fijo aprobado |
 | `LIQUIDITY_TREASURY_ADDRESS` | vacío | No apuntar a un router/EOA sin gestor probado |
 | `DEVELOPMENT_TREASURY_ADDRESS` | requerido | Dirección verificada |
 | `CREATOR_TREASURY_ADDRESS` | requerido | Dirección verificada |
 
-Los precios de escudo y potenciador y el reparto de consumibles quedan inmutables en cada `CombatConsumables` desplegado. Los cuatro BPS deben sumar exactamente 10.000. Para cambiar un precio o el reparto se debe desplegar una nueva temporada; no hay setters post-despliegue. `CombatAvatarSale` también recibe su precio como parámetro inmutable. Mainnet exige `LAND_PRICE_WLD`, `COMBAT_AVATAR_PRICE_WLD` y `ATTACK_BOOST_PRICE_WLD` explícitos.
+Los precios de parcelas, avatares, escudos y potenciadores se configuran por temporada en `SeasonManager` antes del inicio y quedan congelados al comenzar. El reparto de parcelas, avatares y consumibles es fijo: 72,5/12,5/10/5. `CombatConsumables` y los scripts rechazan cualquier reparto alternativo. Mainnet exige que el despliegue proporcione explícitamente los precios económicos aprobados.
 
 ## 4. Despliegue de una temporada nueva
 
