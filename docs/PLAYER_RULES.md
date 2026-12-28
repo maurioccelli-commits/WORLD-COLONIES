@@ -15,7 +15,7 @@ Estas son las reglas vigentes de la candidata de contratos. Los parámetros econ
 ## 2. Parcelas y avatares
 
 - Hay 18.000 parcelas: IDs 1–16.500 destinados a venta e IDs 16.501–18.000 reservados para premios especiales.
-- Las parcelas y los avatares son NFT soulbound: no se pueden transferir.
+- Cada parcela cuesta 1 WLD. Las parcelas y los avatares son NFT soulbound: no se pueden transferir.
 - La compra agrupada de parcelas se realiza en una sola transacción atómica. El contrato elige internamente IDs disponibles de forma determinista; no promete aleatoriedad ni parcelas contiguas.
 - El contrato admite hasta 100 parcelas por operación; la interfaz procesa lotes de hasta 25 para respetar los límites de World App.
 - Cada avatar comprado habilita un intento de ataque por ronda de seis horas. Comprar otro avatar agrega otro intento por ronda; no significa que el mismo avatar se recompre cada seis horas.
@@ -88,9 +88,9 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 - Comprar CLY o recibirlo por una transferencia ordinaria no genera elegibilidad.
 - Las transferencias, ventas o gastos de saldo elegible consumen la elegibilidad del emisor. Comprar tokens después no la restaura.
 - El ranking final se calcula mediante un indexador externo y se fija con una raíz Merkle.
-- Para cobrar el premio, cada ganador debe conservar el saldo elegible exacto registrado en el snapshot de cierre. El contrato valida la prueba, quema ese saldo y paga el WLD en la misma transacción.
+- Para cobrar el premio, cada ganador debe conservar íntegramente y sin cambios el saldo elegible exacto registrado en el snapshot de cierre hasta el momento de reclamar. Si vende, transfiere o gasta cualquier parte, pierde la elegibilidad y no puede cobrar; las compras entrantes no la restauran. El contrato valida la prueba, quema ese saldo y paga el WLD en la misma transacción.
 - La raíz tiene una ventana de revisión operativa de 24 horas. Esa revisión no es un mecanismo on-chain de fraude/desafío.
-- El plazo para reclamar es de 30 días desde el cierre de la temporada. Después, los premios no reclamados pueden asignarse a administración.
+- El plazo para reclamar es de 30 días desde el cierre de la temporada. Si hay menos de 30 ganadores, se pagan únicamente las posiciones ocupadas: los porcentajes de puestos vacantes no se redistribuyen. Los importes vacantes, los premios no reclamados y los residuos indivisibles permanecen en el vault; después de los 30 días, el saldo restante se asigna a administración.
 - La distribución de las 30 posiciones está publicada en [Pozo de premios y ranking](PRIZE_POOL_AND_RANKING.md).
 
 ## 9. Ingresos de las ventas
