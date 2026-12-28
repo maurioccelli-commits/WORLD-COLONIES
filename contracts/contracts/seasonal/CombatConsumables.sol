@@ -27,6 +27,7 @@ interface IConsumablePrizeVault {
 interface IConsumableCombatIdentity {
     function seasonId() external view returns (uint256);
     function landNFT() external view returns (address);
+    function seasonManager() external view returns (address);
 }
 
 /// @notice WLD shop and activation ledger for the season's shield and one-attack boost.
