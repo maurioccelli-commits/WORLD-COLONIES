@@ -87,7 +87,7 @@ describe("RankingEngine", function () {
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [productionAddress]);
   });
 
-  it("tracks eligible balances and ignores tokens received by ordinary transfer", async function () {
+  it("tracks ranking score independently from token transfers", async function () {
     const { playerA, playerB, playerC, outsider, token, ranking, production, start } = await fixture();
     await moveTo(start + 3 * 3600);
     await production.connect(playerA).claimProduction();
@@ -99,12 +99,12 @@ describe("RankingEngine", function () {
     expect(await ranking.scores(playerC.address)).to.equal(60);
 
     await token.connect(playerB).transfer(outsider.address, 5);
-    expect(await ranking.scores(playerB.address)).to.equal(55);
+    expect(await ranking.scores(playerB.address)).to.equal(60);
     expect(await ranking.scores(outsider.address)).to.equal(0);
     expect(await ranking.scores(playerC.address)).to.equal(60);
   });
 
-  it("keeps DEX transfers and eligible ranking scores synchronized during a global emergency pause and after resume", async function () {
+  it("keeps ranking score independent from DEX balance movements during a global emergency pause and after resume", async function () {
     const { owner, playerA, playerB, outsider, manager, token, ranking, production, start } = await fixture();
     await moveTo(start + 3 * 3600);
     await production.connect(playerA).claimProduction();
@@ -124,7 +124,7 @@ describe("RankingEngine", function () {
     await token.connect(outsider).transfer(playerB.address, 4);
 
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(56);
-    expect(await ranking.scores(playerA.address)).to.equal(56);
+    expect(await ranking.scores(playerA.address)).to.equal(60);
     expect(await token.eligibleBalanceOf(outsider.address)).to.equal(0);
     expect(await ranking.scores(outsider.address)).to.equal(0);
     expect(await token.balanceOf(playerB.address)).to.equal(64);
