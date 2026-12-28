@@ -26,10 +26,10 @@ describe("SeasonManager modular operations", function () {
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
     expect(await manager.isAvatarSalesWindowOpen(1)).to.equal(false);
   });
-  it("does not auto-open avatars on day eight and requires the owner action", async function () {
+  it("does not auto-open avatar sales at the start of phase two and requires owner action", async function () {
     const { owner, manager, season } = await fixture();
     await manager.openLandSales(1);
-    await moveTo(Number(season.startTime) + 7 * 24 * 60 * 60);
+    await moveTo(Number(season.startTime) + 5 * 24 * 60 * 60);
     expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
     expect(await manager.isAvatarSalesWindowOpen(1)).to.equal(false);
     await expect(manager.openAvatarSales(1)).to.emit(manager, "AvatarSalesOpened").withArgs(1, owner.address);
