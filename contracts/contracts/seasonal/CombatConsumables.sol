@@ -39,9 +39,10 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
     uint256 public constant SHIELD_DURATION = 3 hours;
     uint256 public constant MAX_SHIELD_USES_PER_LOCAL_DAY = 2;
     uint256 public constant ARGENTINA_UTC_OFFSET = 3 hours;
-    uint256 public constant PRIZE_BPS = 7_250;
-    uint256 public constant DEVELOPMENT_BPS = 1_250;
-    uint256 public constant LIQUIDITY_BPS = 500;
+    uint256 public immutable PRIZE_BPS;
+    uint256 public immutable DEVELOPMENT_BPS;
+    uint256 public immutable CREATOR_BPS;
+    uint256 public immutable LIQUIDITY_BPS;
     uint256 public constant BPS_DENOMINATOR = 10_000;
     uint8 public constant CONSUMABLES_MODULE = 9;
 
@@ -65,6 +66,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
     error ZeroAddress();
     error InvalidSeason();
     error InvalidPrice();
+    error InvalidRevenueSplit();
     error InvalidQuantity();
     error SaleUnavailable();
     error SeasonAdminMismatch();
@@ -96,9 +98,14 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         address creatorTreasury_,
         uint256 seasonId_,
         uint256 shieldPrice_,
-        uint256 attackBoostPrice_
+        uint256 attackBoostPrice_,
+        uint256 prizeBps_,
+        uint256 developmentBps_,
+        uint256 creatorBps_,
+        uint256 liquidityBps_
     ) Ownable(initialOwner) {
         if (shieldPrice_ == 0 || attackBoostPrice_ == 0) revert InvalidPrice();
+        if (prizeBps_ + developmentBps_ + creatorBps_ + liquidityBps_ != BPS_DENOMINATOR) revert InvalidRevenueSplit();
         if (seasonId_ == 0) revert InvalidSeason();
         if (initialOwner == address(0) || wld_ == address(0) || landNFT_ == address(0) ||
             seasonManager_ == address(0) || prizeVault_ == address(0) ||
@@ -115,6 +122,10 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         seasonId = seasonId_;
         SHIELD_PRICE = shieldPrice_;
         ATTACK_BOOST_PRICE = attackBoostPrice_;
+        PRIZE_BPS = prizeBps_;
+        DEVELOPMENT_BPS = developmentBps_;
+        CREATOR_BPS = creatorBps_;
+        LIQUIDITY_BPS = liquidityBps_;
         liquidityTreasury = address(this);
     }
 
@@ -206,8 +217,9 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         if (!prizeVault.isSeasonReady(seasonId)) revert SaleUnavailable();
         prize = Math.mulDiv(total, PRIZE_BPS, BPS_DENOMINATOR);
         development = Math.mulDiv(total, DEVELOPMENT_BPS, BPS_DENOMINATOR);
+        creator = Math.mulDiv(total, CREATOR_BPS, BPS_DENOMINATOR);
         liquidity = Math.mulDiv(total, LIQUIDITY_BPS, BPS_DENOMINATOR);
-        creator = total - prize - development - liquidity;
+        creator += total - prize - development - creator - liquidity;
 
         wld.safeTransferFrom(msg.sender, address(this), total);
         wld.safeTransfer(address(prizeVault), prize);
