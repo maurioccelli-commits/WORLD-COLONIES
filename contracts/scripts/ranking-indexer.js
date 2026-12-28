@@ -107,6 +107,8 @@ function allocatePrizes(ranked, prizePool, schedule = PRIZE_SCHEDULE_BPS) {
   if (pool < 0n || schedule.length !== MAX_WINNERS || schedule.reduce((a,b)=>a+b,0) !== 10000) {
     throw new Error("Invalid prize pool or prize schedule.");
   }
+  // A zero-WLD pool has no claimable prize allocations, even if live ranking has participants.
+  if (pool === 0n) return [];
   const winners = ranked.slice(0,MAX_WINNERS).map(row=>({...row}));
   if (winners.length === 0) return [];
   const occupiedWeight = schedule.slice(0,winners.length).reduce((sum,bps)=>sum+BigInt(bps),0n);
@@ -241,7 +243,7 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   });
   const ranked=rankCandidates(rows
     .filter(row=>row.score/RANKING_SCALE>0n&&row.purchasedLandCount>0n));
-  if(!ranked.length) {
+  if(!ranked.length || BigInt(prizePool) === 0n) {
     return {
       schema:"world-colonies.merkle-ranking.v1",
       seasonId:Number(seasonId),chainId:(await provider.getNetwork()).chainId.toString(),
