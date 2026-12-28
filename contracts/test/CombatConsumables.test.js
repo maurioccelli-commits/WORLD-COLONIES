@@ -40,13 +40,13 @@ describe("CombatConsumables", function () {
   }
 
   it("rejects any consumables revenue split other than the approved 72.5/12.5/10/5", async function () {
-    const { owner, development, creator, wld, manager, land, vault } = await fixture();
+    const { owner, development, creator, wld, manager, land, vault, consumables } = await fixture();
     const Consumables = await ethers.getContractFactory("CombatConsumables");
     await expect(Consumables.deploy(
       owner.address, await wld.getAddress(), await land.getAddress(), await manager.getAddress(),
       await vault.getAddress(), development.address, creator.address, 1,
       ethers.parseEther("0.05"), ethers.parseEther("0.05"), 7000, 1500, 1000, 500
-    )).to.be.revertedWithCustomError(Consumables, "InvalidRevenueSplit");
+    )).to.be.revertedWithCustomError(consumables, "InvalidRevenueSplit");
   });
 
   it("sells shields and boosts at 0.05 WLD each with the approved 72.5/12.5/10/5 split", async function () {
