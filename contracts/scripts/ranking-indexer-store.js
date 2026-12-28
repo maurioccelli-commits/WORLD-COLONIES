@@ -86,8 +86,21 @@ function createRankingStore({ connectionString, maxConnections = 5, ssl } = {}) 
       seasonId: String(seasonId)
     };
     await sql.begin(async tx => {
-      for (const account of accounts) {
+      if (accounts.length) {
+        const rows = accounts.map(account => ({
+          chain_id: key.chainId,
+          manager_address: key.managerAddress,
+          season_id: key.seasonId,
+          account: account.toLowerCase()
+        }));
         await tx`
+          INSERT INTO ranking_indexer_candidates
+            (chain_id, manager_address, season_id, account)
+          VALUES ${tx(rows, "chain_id", "manager_address", "season_id", "account")}
+          ON CONFLICT DO NOTHING
+        `;
+      }
+      await tx`
           INSERT INTO ranking_indexer_candidates
             (chain_id, manager_address, season_id, account)
           VALUES (${key.chainId}, ${key.managerAddress}, ${key.seasonId}, ${account.toLowerCase()})
