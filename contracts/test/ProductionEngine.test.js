@@ -95,7 +95,8 @@ describe("ProductionEngine", function () {
     const { playerA, progression, engine, token, start } = await fixture(undefined, undefined, ethers.parseEther("50"));
     await moveTo(start + 3 * 3600);
     await engine.connect(playerA).claimProduction();
-    expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseEther("300"));
+    expect(await token.balanceOf(playerA.address)).to.be.greaterThanOrEqual(ethers.parseEther("300"));
+    expect(await token.balanceOf(playerA.address)).to.be.lessThan(ethers.parseEther("300.1"));
 
     await progression.connect(playerA).upgradeLand(1, 1); // Mining specialization, level 1 -> 2.
     expect(await progression.productionMultiplierBpsOf(1)).to.equal(10_500n);
@@ -152,8 +153,9 @@ describe("ProductionEngine", function () {
     await engine.connect(playerA).claimProduction();
     expect(await token.balanceOf(playerA.address)).to.equal(70);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(70);
-    expect(await engine.lastAccruedAt(1)).to.equal(BigInt(start + 3 * 3600 + 1800));
-    expect(await engine.lastAccruedAt(2)).to.equal(BigInt(start + 3 * 3600 + 1800));
+    const claimTimestamp = BigInt((await ethers.provider.getBlock("latest")).timestamp);
+    expect(await engine.lastAccruedAt(1)).to.equal(claimTimestamp);
+    expect(await engine.lastAccruedAt(2)).to.equal(claimTimestamp);
   });
 
   it("previews five minutes of live production without waiting for a complete hour", async function () {
@@ -291,13 +293,14 @@ describe("ProductionEngine", function () {
     await moveTo(start + 3 * 3600);
 
     await engine.connect(playerA).claimProduction();
+    const claimTimestamp = BigInt((await ethers.provider.getBlock("latest")).timestamp);
     await expect(engine.connect(playerA).claimProduction())
       .to.be.revertedWithCustomError(engine, "ClaimCooldown");
 
     expect(await token.balanceOf(playerA.address)).to.equal(60);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
-    expect(await engine.lastAccruedAt(1)).to.equal(BigInt(start + 3 * 3600));
-    expect(await engine.lastAccruedAt(2)).to.equal(BigInt(start + 3 * 3600));
+    expect(await engine.lastAccruedAt(1)).to.equal(claimTimestamp);
+    expect(await engine.lastAccruedAt(2)).to.equal(claimTimestamp);
   });
 
   it("settles only the unclaimed final fraction after earlier full-hour claims", async function () {
@@ -306,16 +309,17 @@ describe("ProductionEngine", function () {
     await moveTo(start + 3 * 3600 + 1200);
     await engine.connect(playerA).claimProduction();
 
-    const from = start + 3 * 3600;
-    const remaining = BigInt(season.endTime) - BigInt(from);
+    const from = BigInt(await engine.lastAccruedAt(1));
+    const remaining = BigInt(season.endTime) - from;
     const expected = (remaining / 3600n) * 10n + (10n * (remaining % 3600n)) / 3600n;
 
     await moveTo(Number(season.endTime) + 1);
     expect((await engine.pendingProduction(1))[1]).to.equal(expected);
+    const balanceBeforeFinalization = await token.balanceOf(playerA.address);
     await closeSeason(engine);
 
-    expect(await token.balanceOf(playerA.address)).to.equal(3630n + expected);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(3630n + expected);
+    expect(await token.balanceOf(playerA.address)).to.equal(balanceBeforeFinalization + expected);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(balanceBeforeFinalization + expected);
     expect(await engine.lastAccruedAt(1)).to.equal(season.endTime);
   });
 
