@@ -14,6 +14,7 @@ interface IAvatarSaleSeasonRouter {
     function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
     function isAvatarSalesWindowOpen(uint256 seasonId) external view returns (bool);
     function seasonAvatarNFT(uint256 seasonId) external view returns (address);
+    function avatarPriceOf(uint256 seasonId) external view returns (uint256);
 }
 
 interface IAvatarPrizeVaultRecorder {
@@ -32,7 +33,7 @@ interface ICombatAvatarNFT {
 contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
-    uint256 public immutable AVATAR_PRICE;
+    uint256 public immutable initialAvatarPrice;
     uint256 public constant PRIZE_BPS = 7_250;
     uint256 public constant DEVELOPMENT_BPS = 1_250;
     uint256 public constant LIQUIDITY_BPS = 500;
@@ -104,7 +105,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         prizeVault = prizeVault_;
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
-        AVATAR_PRICE = avatarPrice_;
+        initialAvatarPrice = avatarPrice_;
         liquidityTreasury = address(this);
     }
 
@@ -139,6 +140,11 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
             seasonManager.isAvatarSalesWindowOpen(activeSeason);
     }
 
+    function AVATAR_PRICE() public view returns (uint256) {
+        uint256 activeSeason = seasonManager.activeAvatarSalesSeason();
+        return activeSeason == 0 ? 0 : seasonManager.avatarPriceOf(activeSeason);
+    }
+
     /// @notice Buys any positive quantity; there is no per-wallet avatar cap.
     /// @dev Payment split, prize accounting and soulbound mint are atomic.
     function buyAvatars(uint256 quantity)
@@ -155,7 +161,9 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         if (!seasonManager.isModuleOperational(prizeSeasonId, 1) || !seasonManager.isAvatarSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
         if (!IAvatarPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
 
-        uint256 amount = AVATAR_PRICE * quantity;
+        uint256 unitPrice = seasonManager.avatarPriceOf(prizeSeasonId);
+        if (unitPrice == 0) revert InvalidPrice();
+        uint256 amount = unitPrice * quantity;
         uint256 prizeAmount = Math.mulDiv(amount, PRIZE_BPS, BPS_DENOMINATOR);
         uint256 developmentAmount = Math.mulDiv(amount, DEVELOPMENT_BPS, BPS_DENOMINATOR);
         uint256 liquidityAmount = Math.mulDiv(amount, LIQUIDITY_BPS, BPS_DENOMINATOR);
