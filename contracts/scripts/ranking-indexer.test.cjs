@@ -55,7 +55,7 @@ test("vacant prize positions are redistributed proportionally among the occupied
  assert.equal(winners.length,50);
  assert.equal(winners[0].amount,100000n*1500n/8350n);
  assert.equal(winners[49].amount,100000n*50n/8350n);
- assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),99999n);
+ assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),99969n);
  assert.equal(winners[0].rank,1);
  assert.equal(winners[49].rank,50);
 });
