@@ -143,7 +143,7 @@ function reconnectAfterWalletEvent(reason){
 }
 function clearWorldAppWalletSession(){
  walletSessionEpoch+=1;refreshCoordinator.invalidate();clearTimeout(walletReconnectTimer);
- wallet=null;signer=null;manager=null;land=null;sale=null;avatarNFT=null;avatarSale=null;playerRegistry=null;adminAssetController=null;token=null;production=null;combat=null;ranking=null;wld=null;
+ wallet=null;signer=null;manager=null;land=null;sale=null;avatarNFT=null;avatarSale=null;playerRegistry=null;adminAssetController=null;token=null;production=null;combat=null;combatConsumables=null;ranking=null;wld=null;
  hideAdminPanel();clearInterval(refreshTimer);clearInterval(liveRefreshTimer);
  setText("walletState","Billetera desconectada");setText("refreshStatus","Esperando billetera");
  if($("connectBtn"))$("connectBtn").textContent="Conectar World App";
