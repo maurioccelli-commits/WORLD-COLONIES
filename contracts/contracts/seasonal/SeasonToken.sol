@@ -119,7 +119,7 @@ contract SeasonToken is ERC20 {
     function mintEligible(address account, uint256 amount) external {
         if (!minters[msg.sender] || msg.sender != productionEngine) revert OnlyMinter();
         if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
-        _mintEligible(account, amount, false);
+        _mintEligible(account, amount, false, uint64(block.timestamp));
     }
 
     /// @notice Settles production accrued before season end, even if claimed after end.
@@ -129,7 +129,17 @@ contract SeasonToken is ERC20 {
         if (productionFinalized) revert ProductionAlreadyFinalized();
         (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
         if (block.timestamp < startTime) revert SeasonNotStarted();
-        _mintEligible(account, amount, false);
+        _mintEligible(account, amount, false, uint64(block.timestamp));
+    }
+
+    /// @notice Credits production that was accrued through the season end but settled later.
+    /// @dev Uses the accrual cutoff, not the later batch-finalizer transaction timestamp, for tie-break D.
+    function mintEligibleForProductionAt(address account, uint256 amount, uint64 scoreTimestamp) external {
+        if (!minters[msg.sender] || msg.sender != productionEngine) revert OnlyMinter();
+        if (productionFinalized) revert ProductionAlreadyFinalized();
+        (, uint64 startTime, uint64 endTime) = ISeasonClock(seasonManager).seasons(seasonId);
+        if (scoreTimestamp < startTime || scoreTimestamp > endTime || block.timestamp < endTime) revert SeasonNotActive();
+        _mintEligible(account, amount, false, scoreTimestamp);
     }
 
     /// @notice Credits a successful, non-zero theft as ranking score without changing the winner's claim conditions.
@@ -139,7 +149,7 @@ contract SeasonToken is ERC20 {
         if (productionFinalized) revert ProductionAlreadyFinalized();
         (, uint64 startTime, uint64 endTime) = ISeasonClock(seasonManager).seasons(seasonId);
         if (block.timestamp < startTime || block.timestamp >= endTime) revert SeasonNotActive();
-        _mintEligible(account, amount, true);
+        _mintEligible(account, amount, true, uint64(block.timestamp));
     }
 
     /// @notice Permanently closes production minting after every parcel has been settled.
@@ -149,7 +159,7 @@ contract SeasonToken is ERC20 {
         productionFinalized = true;
     }
 
-    function _mintEligible(address account, uint256 amount, bool isTheft) internal {
+    function _mintEligible(address account, uint256 amount, bool isTheft, uint64 scoreTimestamp) internal {
         if (account == address(0)) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
         _mint(account, amount);
@@ -160,7 +170,7 @@ contract SeasonToken is ERC20 {
         } else {
             productionScoreOf[account] += amount;
         }
-        _increaseRankingScore(account, amount);
+        _increaseRankingScore(account, amount, scoreTimestamp);
         emit EligibleMint(account, amount);
     }
 
@@ -276,11 +286,11 @@ contract SeasonToken is ERC20 {
         _writeEligible(account, eligibleBalanceOf[account] - amount);
     }
 
-    function _increaseRankingScore(address account, uint256 amount) internal {
+    function _increaseRankingScore(address account, uint256 amount, uint64 scoreTimestamp) internal {
         uint256 nextScore = rankingScoreOf[account] + amount;
         if (nextScore > type(uint192).max) revert InvalidAmount();
         rankingScoreOf[account] = nextScore;
-        lastScoreAccruedAt[account] = uint64(block.timestamp);
+        lastScoreAccruedAt[account] = scoreTimestamp;
         if (
             rankingEngine != address(0) &&
             !productionFinalized &&
