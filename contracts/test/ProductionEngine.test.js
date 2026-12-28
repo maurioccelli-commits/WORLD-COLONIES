@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("ProductionEngine", function () {
-  async function fixture(durationDays, eventWindow) {
+  async function fixture(durationDays, eventWindow, productionRate = 10) {
     const [owner, playerA, playerB, outsider] = await ethers.getSigners();
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await NFT.deploy(owner.address);
@@ -45,7 +45,7 @@ describe("ProductionEngine", function () {
     await manager.setSeasonModule(1, await progression.getAddress(), false, true);
 
     const Engine = await ethers.getContractFactory("ProductionEngine");
-    const engine = await Engine.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
+    const engine = await Engine.deploy(await land.getAddress(), await manager.getAddress(), 1, productionRate);
     await engine.setLandProgression(await progression.getAddress());
     await progression.setProductionEngine(await engine.getAddress());
     await manager.setSeasonModule(1, await engine.getAddress(), true, false);
@@ -92,16 +92,16 @@ describe("ProductionEngine", function () {
   });
 
   it("checkpoints the old production rate before a parcel upgrade", async function () {
-    const { playerA, progression, engine, token, start } = await fixture();
+    const { playerA, progression, engine, token, start } = await fixture(undefined, undefined, ethers.parseEther("50"));
     await moveTo(start + 3 * 3600);
     await engine.connect(playerA).claimProduction();
-    expect(await token.balanceOf(playerA.address)).to.equal(60n);
+    expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseEther("300"));
 
     await progression.connect(playerA).upgradeLand(1, 1); // Mining specialization, level 1 -> 2.
     expect(await progression.productionMultiplierBpsOf(1)).to.equal(10_500n);
     await moveTo(start + 4 * 3600 + 10);
-    expect((await engine.pendingProduction(1))[1]).to.equal(21n);
-    expect((await engine.pendingProduction(2))[1]).to.equal(10n);
+    expect((await engine.pendingProduction(1))[1]).to.equal(ethers.parseEther("105"));
+    expect((await engine.pendingProduction(2))[1]).to.equal(ethers.parseEther("50"));
   });
 
   it("rejects event-engine weighted seconds above the supported 10x ceiling", async function () {
