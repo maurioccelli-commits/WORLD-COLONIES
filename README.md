@@ -18,7 +18,7 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 - Cada temporada dura una cantidad configurable de días (15 por defecto) y se divide en tres fases iguales: Producción; Producción y ataques; Guerra total.
 - Hay 18.000 parcelas: 1–16.500 para venta y 16.501–18.000 reservadas para premios especiales.
 - Parcelas y avatares son NFT soulbound: no se pueden transferir.
-- Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares se puede abrir desde la fase 2 mediante acción explícita del administrador.
+- Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares se abre automáticamente al comenzar la fase 2; el administrador puede pausar o reanudar el módulo.
 - La compra agrupada de parcelas se ejecuta de forma atómica; el contrato selecciona internamente IDs disponibles de forma determinista. No se promete aleatoriedad ni parcelas contiguas. El contrato admite hasta 100 por lote; la interfaz procesa lotes de hasta 25 para respetar los límites de World App.
 
 ### Producción y mejoras
@@ -37,7 +37,7 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 - El CLY disponible en la billetera se divide equitativamente entre los avatares del atacante. No se bloquea ni se quema por atacar.
 - La defensa se calcula automáticamente por nivel y especialización; no requiere reservar ni consumir CLY. El empate favorece al defensor.
 - Umbrales por avatar: 10% = 12,5 CLY; 20% = 25; 30% = 50; 40% = 100; 50% = 200; 60% = 400; 70% = 800; 80% = 1.600; 90% = 3.200; 100% = 6.400.
-- Potenciador: suma 25 puntos porcentuales fijos al ataque base, con máximo de 125%. Precio por defecto 0,15 WLD, provisional y pendiente de confirmación antes de Mainnet.
+- Potenciador: suma 25 puntos porcentuales fijos al ataque base, con máximo de 125%. Precio aprobado: 0,05 WLD por unidad.
 - Escudo: 0,05 WLD; cada activación protege una parcela durante 3 horas, con un máximo de dos activaciones por parcela y día calendario de Argentina.
 
 El robo individual se calcula sobre el saldo pendiente real en el instante del ataque:
@@ -57,7 +57,7 @@ Si A ≤ D, el robo es cero. El límite del 50% aplica a cada ataque individual;
 
 ### Ingresos y liquidez
 
-Reparto contractual aprobado para ventas de parcelas y avatares:
+Reparto contractual aprobado para ventas de parcelas, avatares y consumibles:
 
 - 72,5% pozo de premios.
 - 12,5% desarrollo y operación.
