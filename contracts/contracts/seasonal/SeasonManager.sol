@@ -43,7 +43,7 @@ contract SeasonManager is Ownable {
 
     enum Module { LandSales, AvatarSales, Production, Combat, Upgrades, Ranking, PrizeProcessing, PrizeClaims, AdminGrants }
     enum ModuleState { Active, Paused, Disabled, Completed }
-    uint64 public constant LAND_SALES_WINDOW = 7 days;
+    uint8 public constant AVATAR_SALES_PHASE_INDEX = 1;
 
     struct Season {
         address token;
@@ -271,11 +271,13 @@ contract SeasonManager is Ownable {
         emit LandSalesOpened(seasonId, msg.sender);
     }
 
-    /// @notice Explicitly opens avatar sales from day eight; day eight never opens them automatically.
+    /// @notice Explicitly opens avatar sales when phase two (attacks) begins.
     function openAvatarSales(uint256 seasonId) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp < uint256(season.startTime) + LAND_SALES_WINDOW) revert AvatarSalesTooEarly();
+        uint64 phaseDuration = (season.endTime - season.startTime) / 3;
+        uint64 avatarSalesStart = season.startTime + phaseDuration;
+        if (block.timestamp < avatarSalesStart) revert AvatarSalesTooEarly();
         if (block.timestamp >= season.endTime) revert SaleWindowClosed();
         _requirePreviousSeasonFinalized(seasonId);
         uint256 previousOpen = activeAvatarSalesSeason;
@@ -329,7 +331,8 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         return activeAvatarSalesSeason == seasonId && !emergencyPaused &&
             getModuleState(seasonId, Module.AvatarSales) == ModuleState.Active &&
-            block.timestamp >= uint256(season.startTime) + LAND_SALES_WINDOW && block.timestamp < season.endTime;
+            block.timestamp >= uint256(season.startTime) + (season.endTime - season.startTime) / 3 &&
+            block.timestamp < season.endTime;
     }
 
     function setEmergencyPause(bool paused, bytes32 reasonHash) external onlyOwner {
