@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("Seasonal land sale", function () {
-  async function deployFixture() {
+  async function deployFixture(options = {}) {
     const [owner, buyer, development, creator, outsider] = await ethers.getSigners();
 
     const MockWLD = await ethers.getContractFactory("MockWLD");
@@ -13,7 +13,7 @@ describe("Seasonal land sale", function () {
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await manager.createSeason("Season 1", "S1", now + 1000);
     // Preserve this fixture's historical 10 WLD scenario explicitly; production defaults are 1 WLD.
-    const price = ethers.parseUnits("10", 18);
+    const price = options.landPrice ?? ethers.parseUnits("10", 18);
     await manager.setSeasonPrices(1, price, ethers.parseUnits("2.5", 18), ethers.parseUnits("0.05", 18), ethers.parseUnits("0.05", 18));
     const season = await manager.seasons(1);
 
@@ -173,15 +173,8 @@ describe("Seasonal land sale", function () {
   });
 
   it("runs the full 1/5/10/25/50/100 parcel matrix at a low-cost 0.001 WLD test-season price", async function () {
-    const { owner, buyer, wld, vault, land, manager, sale } = await deployFixture();
     const testUnitPrice = ethers.parseUnits("0.001", 18);
-    await manager.setSeasonPrices(
-      1,
-      testUnitPrice,
-      await manager.avatarPriceOf(1),
-      await manager.shieldPriceOf(1),
-      await manager.attackBoostPriceOf(1)
-    );
+    const { owner, buyer, wld, vault, land, sale } = await deployFixture({ landPrice: testUnitPrice });
     expect(await sale.landPrice()).to.equal(testUnitPrice);
     await sale.connect(owner).startSale();
 
