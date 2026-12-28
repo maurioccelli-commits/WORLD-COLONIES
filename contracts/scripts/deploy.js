@@ -343,7 +343,7 @@ async function main() {
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     avatarSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     provisionalParameters: {
-      landPriceWld: process.env.LAND_PRICE_WLD || "10",
+      landPriceWld,
       tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
       prizeScheduleBps: schedule,
       maxWinners
