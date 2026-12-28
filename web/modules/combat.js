@@ -162,8 +162,6 @@ async function refreshCombatConsumables(signal){
    if(shieldButton){shieldButton.style.display=mine?"":"none";shieldButton.disabled=!mine||shields===0n||BigInt(activeUntil)>BigInt(Math.floor(Date.now()/1000));}
    const attackButton=$("targetAttackBoostBtn");
    if(attackButton)attackButton.disabled=boosts===0n||combatActionInFlight||attackButton.style.display==="none";
-   const shieldButton=$("targetShieldBtn");
-   if(shieldButton)shieldButton.disabled=!mine||shields===0n||BigInt(activeUntil)>BigInt(Math.floor(Date.now()/1000));
   }catch(_){
    setDisabled("targetShieldBtn",true);setDisabled("targetAttackBoostBtn",true);
   }
