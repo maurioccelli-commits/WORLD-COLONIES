@@ -102,8 +102,12 @@ function createRankingStore({ connectionString, maxConnections = 5, ssl } = {}) 
       }
       await tx`
         UPDATE ranking_indexer_seasons
-        SET cursor_block = GREATEST(cursor_block, ${String(cursor)}::BIGINT),
-            last_block_hash = ${blockHash || null}, updated_at = NOW()
+        SET last_block_hash = CASE
+              WHEN ${String(cursor)}::BIGINT >= cursor_block THEN ${blockHash || null}
+              ELSE last_block_hash
+            END,
+            cursor_block = GREATEST(cursor_block, ${String(cursor)}::BIGINT),
+            updated_at = NOW()
         WHERE chain_id = ${key.chainId} AND manager_address = ${key.managerAddress}
           AND season_id = ${key.seasonId}
       `;
