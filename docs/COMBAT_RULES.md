@@ -13,7 +13,7 @@ Este documento refleja las reglas vigentes de la candidata. Las reglas históric
 
 ## 2. Fuerza de ataque
 
-El saldo CLY disponible en la wallet se divide equitativamente entre todos los avatares del jugador. No se bloquea, reserva ni quema CLY por atacar; puede reutilizarse en rondas posteriores.
+En cada ataque, el contrato consulta el saldo CLY actual de la wallet y lo divide equitativamente entre todos los avatares del jugador. No existe una asignación fija por ronda: vender o transferir CLY después de un ataque reduce la fuerza de los ataques posteriores; recibir o comprar CLY puede aumentarla. La fuerza ya registrada en un ataque ejecutado no cambia retroactivamente. El CLY nunca se bloquea, reserva ni quema por atacar.
 
 | Fuerza base | CLY por avatar |
 |---:|---:|
@@ -72,6 +72,6 @@ Si `A ≤ D`, el botín es cero.
 - Máximo dos activaciones por parcela y día calendario de Argentina.
 - Un escudo activo bloquea ataques durante su ventana.
 
-## 8. Relación con elegibilidad
+## 8. Relación con puntuación y premios
 
-La producción reclamada y los robos válidos actualizan elegibilidad. Los tokens comprados o recibidos no la crean. Gastar, vender o transferir tokens elegibles consume elegibilidad del emisor. Para reclamar un premio Merkle, el ganador debe conservar exactamente el saldo elegible del snapshot hasta el cobro.
+La producción reclamada y los robos válidos actualizan la puntuación histórica. Los tokens comprados o recibidos no crean puntos. Gastar, vender o transferir CLY no reduce la puntuación acumulada, pero sí puede reducir la fuerza de los ataques siguientes porque el combate consulta el saldo actual de la wallet. Para reclamar un premio Merkle, el ganador debe disponer en ese momento de CLY libre suficiente para quemar exactamente el importe de su puntuación; no existe saldo bloqueado ni reserva de CLY para combate.
