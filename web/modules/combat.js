@@ -126,7 +126,7 @@ async function attackLand(useBoost=false){
    const message=e.shortMessage||e.reason||e.message||"Ataque rechazado.";
    notice("targetNotice","No se pudo ejecutar el ataque: "+message,"warn");log(message);
   }
- }finally{combatActionInFlight=false;await refreshCombatConsumables().catch(()=>{});}
+ }finally{combatActionInFlight=false;await refreshCombatConsumables().catch(()=>{});const selected=typeof globeState!=="undefined"?Number(globeState.selected||0):0;if(selected&&typeof selectGlobeLand==="function")await selectGlobeLand(selected).catch(()=>{});}
  const refreshNeeded=confirmed||refreshAllPending;refreshAllPending=false;
  if(refreshNeeded&&wallet&&manager){
   await refreshAll().catch(e=>log("No se pudo actualizar tras el ataque: "+(e.message||String(e))));
@@ -161,7 +161,9 @@ async function refreshCombatConsumables(signal){
    const shieldButton=$("targetShieldBtn");
    if(shieldButton){shieldButton.style.display=mine?"":"none";shieldButton.disabled=!mine||shields===0n||BigInt(activeUntil)>BigInt(Math.floor(Date.now()/1000));}
    const attackButton=$("targetAttackBoostBtn");
-   if(attackButton){attackButton.style.display=!mine?"":"none";attackButton.disabled=boosts===0n||combatActionInFlight;}
+   if(attackButton)attackButton.disabled=boosts===0n||combatActionInFlight||attackButton.style.display==="none";
+   const shieldButton=$("targetShieldBtn");
+   if(shieldButton)shieldButton.disabled=!mine||shields===0n||BigInt(activeUntil)>BigInt(Math.floor(Date.now()/1000));
   }catch(_){
    setDisabled("targetShieldBtn",true);setDisabled("targetAttackBoostBtn",true);
   }
@@ -193,6 +195,8 @@ async function buyCombatConsumable(kind){
  log("Compra confirmada: "+quantity+" "+(isShield?"escudo(s)":"potenciador(es)")+" · "+fmt(total,18)+" WLD · "+batch.transactionHash);
  notice("consumablesNotice","Compra confirmada y verificada on-chain.","good");
  await refreshCombatConsumables();
+ const selected=typeof globeState!=="undefined"?Number(globeState.selected||0):0;
+ if(selected&&typeof selectGlobeLand==="function")await selectGlobeLand(selected);
 }
 
 async function buyShields(){
@@ -210,6 +214,7 @@ async function activateSelectedShield(){
   notice("targetNotice","Escudo activado para la parcela #"+id+" hasta "+new Date(Number(until)*1000).toLocaleTimeString("es-AR")+".","good");
   log("Escudo activado en parcela #"+id+" · "+result.transactionHash);
   await refreshCombatConsumables();
+  if(typeof selectGlobeLand==="function")await selectGlobeLand(id);
  }catch(error){notice("targetNotice",error.shortMessage||error.message||String(error));log("Activación de escudo: "+(error.message||String(error)))}
 }
 async function attackLandWithBoost(){return attackLand(true);}
