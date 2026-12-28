@@ -75,6 +75,7 @@ contract SeasonToken is ERC20 {
     event EligibleUnlocked(address indexed account, uint256 amount, uint256 remainingLocked);
     event RankingEngineConfigured(address indexed rankingEngine);
     event CombatCostBurned(address indexed account, uint256 amount, uint256 eligibleConsumed);
+    event PrizeTokenBurned(address indexed account, uint256 amount);
     event ScoreAccrued(address indexed account, uint256 amount, uint256 totalScore);
 
     constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
@@ -248,6 +249,22 @@ contract SeasonToken is ERC20 {
         _burn(account, amount);
         if (eligibleConsumed != 0) _decreaseEligible(account, eligibleConsumed);
         emit CombatCostBurned(account, amount, eligibleConsumed);
+    }
+
+    /// @notice Burns the exact season-token contribution required by a finalized prize claim.
+    /// @dev Only this season's registered prize vault may burn; ranking score is never modified.
+    function burnForPrize(address account, uint256 amount) external {
+        address prizeVault = ISeasonPrizeVaultRegistry(seasonManager).prizeVaultForSeason(seasonId);
+        if (msg.sender != prizeVault || prizeVault == address(0)) revert OnlySeasonManager();
+        if (account == address(0)) revert ZeroAddress();
+        if (amount == 0) revert InvalidAmount();
+        if (amount > freeBalanceOf(account)) revert InsufficientFreeBalance();
+
+        uint256 eligibleFree = eligibleBalanceOf[account] - lockedEligibleOf[account];
+        uint256 eligibleConsumed = amount < eligibleFree ? amount : eligibleFree;
+        _burn(account, amount);
+        if (eligibleConsumed != 0) _decreaseEligible(account, eligibleConsumed);
+        emit PrizeTokenBurned(account, amount);
     }
 
     function _update(address from, address to, uint256 value) internal override {
