@@ -40,7 +40,7 @@ Este documento describe la arquitectura de la candidata actual. Las reglas compl
 4. La selección, cobro, reparto y mint ocurren en una sola transacción; si falla una etapa, toda la transacción revierte.
 5. El navegador no envía una lista de IDs y no depende de aleatoriedad externa.
 
-La interfaz limita cada lote a 25 para adaptarse a World App, aunque el contrato admite hasta 100.
+La interfaz envía la compra completa en una sola operación atómica de hasta 100 parcelas; el contrato valida la cantidad y selecciona internamente todos los IDs disponibles.
 
 ## 4. Producción y reclamos
 
