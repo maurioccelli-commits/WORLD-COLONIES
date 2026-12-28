@@ -20,7 +20,7 @@ Después de `ProductionEngine.productionFinalized()` y `SeasonToken.productionFi
 - `SeasonToken.lastScoreAccruedAt(wallet)`.
 - `SeasonalLandNFT.landCountOf(wallet)`.
 
-Solo participan wallets con al menos una parcela y puntuación positiva.
+El ranking se ordena por puntos positivos obtenidos mediante producción efectivamente cobrada y robos válidos no nulos. La implementación actual mantiene como condición separada que la wallet tenga al menos una parcela; no exige ningún saldo CLY elegible ni saldo mínimo para puntuar o cobrar.
 
 ## Desempate
 
