@@ -11,6 +11,8 @@ interface IConsumableSeasonManager {
     function owner() external view returns (address);
     function isSeasonActive(uint256 seasonId) external view returns (bool);
     function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
+    function shieldPriceOf(uint256 seasonId) external view returns (uint256);
+    function attackBoostPriceOf(uint256 seasonId) external view returns (uint256);
 }
 
 interface IConsumableLand {
@@ -34,8 +36,8 @@ interface IConsumableCombatIdentity {
 contract CombatConsumables is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    uint256 public immutable SHIELD_PRICE;
-    uint256 public immutable ATTACK_BOOST_PRICE;
+    uint256 public immutable initialShieldPrice;
+    uint256 public immutable initialAttackBoostPrice;
     uint256 public constant SHIELD_DURATION = 3 hours;
     uint256 public constant MAX_SHIELD_USES_PER_LOCAL_DAY = 2;
     uint256 public constant ARGENTINA_UTC_OFFSET = 3 hours;
@@ -120,8 +122,8 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
         seasonId = seasonId_;
-        SHIELD_PRICE = shieldPrice_;
-        ATTACK_BOOST_PRICE = attackBoostPrice_;
+        initialShieldPrice = shieldPrice_;
+        initialAttackBoostPrice = attackBoostPrice_;
         PRIZE_BPS = prizeBps_;
         DEVELOPMENT_BPS = developmentBps_;
         CREATOR_BPS = creatorBps_;
@@ -158,10 +160,15 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         }
     }
 
+    function SHIELD_PRICE() public view returns (uint256) { return seasonManager.shieldPriceOf(seasonId); }
+    function ATTACK_BOOST_PRICE() public view returns (uint256) { return seasonManager.attackBoostPriceOf(seasonId); }
+
     function buyShields(uint256 quantity) external nonReentrant {
         if (quantity == 0) revert InvalidQuantity();
         _requireSaleOpen();
-        uint256 total = SHIELD_PRICE * quantity;
+        uint256 unitPrice = seasonManager.shieldPriceOf(seasonId);
+        if (unitPrice == 0) revert InvalidPrice();
+        uint256 total = unitPrice * quantity;
         (uint256 prize, uint256 development, uint256 liquidity, uint256 creator) = _collect(total);
         shieldBalanceOf[msg.sender] += quantity;
         emit ShieldsPurchased(msg.sender, quantity, total, prize, development, liquidity, creator);
@@ -170,7 +177,9 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
     function buyAttackBoosts(uint256 quantity) external nonReentrant {
         if (quantity == 0) revert InvalidQuantity();
         _requireSaleOpen();
-        uint256 total = ATTACK_BOOST_PRICE * quantity;
+        uint256 unitPrice = seasonManager.attackBoostPriceOf(seasonId);
+        if (unitPrice == 0) revert InvalidPrice();
+        uint256 total = unitPrice * quantity;
         (uint256 prize, uint256 development, uint256 liquidity, uint256 creator) = _collect(total);
         attackBoostBalanceOf[msg.sender] += quantity;
         emit AttackBoostsPurchased(msg.sender, quantity, total, prize, development, liquidity, creator);
