@@ -53,7 +53,7 @@ async function main() {
   const chainId = Number(network.chainId);
   const landPriceWld = mainnetEconomicValue("LAND_PRICE_WLD", "10", chainId);
   const avatarPriceWld = mainnetEconomicValue("COMBAT_AVATAR_PRICE_WLD", "2.5", chainId);
-  const attackBoostPriceWld = mainnetEconomicValue("ATTACK_BOOST_PRICE_WLD", "0.15", chainId);
+  const attackBoostPriceWld = mainnetEconomicValue("ATTACK_BOOST_PRICE_WLD", "0.05", chainId);
   const shieldPriceWld = mainnetEconomicValue("SHIELD_PRICE_WLD", "0.05", chainId);
   const consumableRevenueSplit = parseConsumableRevenueSplit(chainId);
 
