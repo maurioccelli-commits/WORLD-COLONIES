@@ -104,6 +104,16 @@ function createRankingStore({ connectionString, maxConnections = 5, ssl } = {}) 
     });
   }
 
+  async function rewindSeason({ chainId, managerAddress, seasonId, cursor }) {
+    await sql`
+      UPDATE ranking_indexer_seasons
+      SET cursor_block = ${String(cursor)}::BIGINT, last_block_hash = NULL, updated_at = NOW()
+      WHERE chain_id = ${String(chainId)}
+        AND manager_address = ${managerAddress.toLowerCase()}
+        AND season_id = ${String(seasonId)}
+    `;
+  }
+
   async function getCandidates({ chainId, managerAddress, seasonId }) {
     const rows = await sql`
       SELECT account FROM ranking_indexer_candidates
@@ -124,7 +134,7 @@ function createRankingStore({ connectionString, maxConnections = 5, ssl } = {}) 
     await sql.end({ timeout: 5 });
   }
 
-  return { initialize, loadSeason, saveChunk, getCandidates, healthCheck, close };
+  return { initialize, loadSeason, saveChunk, rewindSeason, getCandidates, healthCheck, close };
 }
 
 module.exports = { createRankingStore };
