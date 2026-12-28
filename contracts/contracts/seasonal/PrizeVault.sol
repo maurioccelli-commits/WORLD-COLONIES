@@ -297,7 +297,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         uint256 paidPositionsEnd = state.groupEnd < MAX_POSITIONS
             ? state.groupEnd
             : MAX_POSITIONS;
-        _prepareGroupAllocation(seasonId, state, count, paidPositionsEnd);
+        _prepareGroupAllocation(seasonId, state, paidPositionsEnd);
         state.payoutCursor = state.nextGroupStart;
         state.groupReady = true;
     }
@@ -305,7 +305,6 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function _prepareGroupAllocation(
         uint256 seasonId,
         AllocationState storage state,
-        uint256 winnerCount,
         uint256 paidPositionsEnd
     ) internal {
         uint256 groupBudget = _groupPrizeBudget(
