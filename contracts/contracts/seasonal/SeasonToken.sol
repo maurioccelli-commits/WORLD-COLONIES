@@ -119,7 +119,7 @@ contract SeasonToken is ERC20 {
     function mintEligible(address account, uint256 amount) external {
         if (!minters[msg.sender] || msg.sender != productionEngine) revert OnlyMinter();
         if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
-        _mintEligible(account, amount);
+        _mintEligible(account, amount, false);
     }
 
     /// @notice Settles production accrued before season end, even if claimed after end.
