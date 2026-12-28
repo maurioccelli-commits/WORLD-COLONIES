@@ -72,7 +72,7 @@ Si `A ≤ D`, el robo es cero. `P` es la producción pendiente real al instante 
 - Escudo: precio predeterminado 0,05 WLD, dura3h y permite dos activaciones por parcela por día calendario de Argentina.
 - Potenciador: precio predeterminado0,15 WLD, provisional; suma25 puntos porcentuales y se consume al ejecutar el ataque.
 - Los precios son parámetros inmutables del contrato de temporada y se fijan al desplegar mediante `SHIELD_PRICE_WLD` y `ATTACK_BOOST_PRICE_WLD`.
-- Ambos consumibles usan el reparto 72,5/12,5/10/5.
+- El reparto de consumibles se configura por temporada mediante cuatro BPS inmutables cuya suma debe ser 10.000. El reparto no está aprobado todavía; el despliegue Mainnet exige valores explícitos.
 - El escudo activo bloquea ataques durante su ventana.
 
 ## 7. Elegibilidad y premios
@@ -88,12 +88,14 @@ Si `A ≤ D`, el robo es cero. `P` es la producción pendiente real al instante 
 
 ## 8. Reparto de ingresos
 
-Ventas de parcelas, avatares y consumibles:
+Reparto aprobado de ventas de parcelas y avatares:
 
 - 72,5% pozo de premios.
 - 12,5% desarrollo y operación.
 - 10% creador.
 - 5% liquidez.
+
+El reparto de consumibles es independiente y pendiente de aprobación.
 
 El 5% WLD puede acumularse o enviarse a una tesorería configurada. No existe todavía un gestor que añada automáticamente la contraparte CLY al pool Uniswap.
 
