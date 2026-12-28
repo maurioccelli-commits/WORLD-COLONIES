@@ -83,7 +83,7 @@ Ejecutar verificaciones de solo lectura y pruebas controladas antes de abrir ven
 - Identidad y calendario de temporada.
 - Propietarios, permisos, autorizaciones y dependencias cruzadas.
 - NFT soulbound, ventas cerradas y fondos dirigidos a las tesorerías correctas.
-- Reparto aprobado on-chain de parcelas y avatares: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. El reparto de consumibles es independiente y aún requiere aprobación. La interfaz pública de parcelas/avatares muestra 72,5% al pozo y 27,5% como otros destinos, sin desglosar el destino del creador.
+- Reparto aprobado on-chain de parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. La interfaz pública de parcelas/avatares muestra 72,5% al pozo y 27,5% como otros destinos, sin desglosar el destino del creador.
 - Producción, mejoras, combate, elegibilidad, ranking y reclamaciones.
 - Indexador, RPC archive, cursor, reconstrucción de snapshot y proofs.
 - Pool y liquidez.
@@ -93,9 +93,9 @@ Un resultado «correcto» debe provenir de una comprobación real; no basta con 
 
 ### 7. Activar y publicar
 
-- Acción separada para abrir ventas de parcelas mediante openLandSales(seasonId).
-- Acción separada para abrir ventas de avatares mediante openAvatarSales(seasonId), habilitada desde el inicio de la segunda fase (primer tercio de la temporada; día 6 en una temporada de 15 días).
-- Confirmar que ambas ventas comienzan cerradas y que los módulos requeridos están operativos.
+- La apertura de ventas de parcelas sigue siendo una acción administrativa mediante openLandSales(seasonId).
+- La venta de avatares queda configurada al registrar el NFT de la temporada y se abre automáticamente al inicio de fase 2 mediante el reloj on-chain de SeasonManager. No requiere keeper ni transacción administrativa de apertura. El administrador puede pausar, deshabilitar o reanudar el módulo AvatarSales.
+- Confirmar que la venta de parcelas comienza cerrada y que la venta de avatares está configurada para abrir automáticamente en fase 2. Ambos módulos deben estar operativos.
 - Solo después de verificar las transacciones de activación, actualizar la configuración pública para que el juego muestre la nueva temporada.
 - Registrar el bloque y hashes de activación. Si la actualización pública falla, conservar la temporada anterior en la interfaz hasta reconciliarla.
 
@@ -110,7 +110,7 @@ Un resultado «correcto» debe provenir de una comprobación real; no basta con 
 - El reclamo de producción es global: el jugador reclama todas las parcelas en una sola transacción, con un intervalo de 3 horas entre reclamos. El primer reclamo se habilita 3 horas después de acuñar su primera parcela. Los reclamos quedan bloqueados durante la guerra total; al cierre se liquida también la fracción final.
 - Solo se puede robar la producción que permanece sin reclamar en la parcela. El CLY ya reclamado y acreditado en la billetera no puede ser robado. Cada ataque calcula sobre el saldo pendiente real al instante de ejecutarse.
 - Cada avatar permite un ataque por ronda global de 6 horas. Un mismo jugador no puede atacar dos veces la misma parcela durante esa ronda. El CLY disponible de la billetera se divide entre sus avatares; atacar no bloquea ni quema CLY.
-- Escudo: cada activación protege una parcela durante 3 horas; máximo 2 usos por parcela y día calendario de Argentina. El precio de 0,05 WLD es provisional, no aprobado. El potenciador de ataque (+25 puntos porcentuales fijos y un uso por ataque) y su precio de referencia de 0,15 WLD también siguen pendientes de aprobación final. El reparto de ingresos de consumibles es independiente del reparto aprobado para parcelas y avatares; no se habilitarán ventas hasta aprobar explícitamente sus cuatro porcentajes. `SHIELD_PRICE_WLD`, `ATTACK_BOOST_PRICE_WLD` y los cuatro `CONSUMABLE_*_BPS` deben definirse explícitamente al desplegar; no hay valores por defecto autorizados.
+- Escudo: cada activación protege una parcela durante 3 horas; máximo 2 usos por parcela y día calendario de Argentina. Escudo y potenciador cuestan 0,05 WLD cada uno. El potenciador suma 25 puntos porcentuales fijos por ataque. Ambos usan el mismo reparto aprobado para parcelas y avatares: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% tesorería de liquidez. `SHIELD_PRICE_WLD`, `ATTACK_BOOST_PRICE_WLD` y los cuatro `CONSUMABLE_*_BPS` deben definirse explícitamente al desplegar; no hay valores por defecto autorizados.
 
 ## Persistencia y recuperación
 
