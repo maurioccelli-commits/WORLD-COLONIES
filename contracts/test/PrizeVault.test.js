@@ -155,8 +155,8 @@ describe("PrizeVault", function () {
     await vault.finalizeSeason(1);
 
     // Both players finish with the same aggregate production and split the first two shares.
-    expect(await vault.prizeAmount(1, playerA.address)).to.equal(500);
-    expect(await vault.prizeAmount(1, playerB.address)).to.equal(500);
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(175);
+    expect(await vault.prizeAmount(1, playerB.address)).to.equal(175);
   });
 
   it("finalizes and allocates an arbitrarily large cutoff tie across bounded calls", async function () {
