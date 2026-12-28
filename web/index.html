@@ -183,6 +183,16 @@ body{padding-bottom:104px}
       </div>
       <div class="action"><button id="buyBtn" disabled onclick="switchTab(&quot;combat&quot;)">Elegir parcela en el mapa</button></div>
       <div id="saleNotice" class="notice warn" style="margin-top:12px">La venta requiere contratos desplegados y activados.</div>
+        <div class="notice" style="margin-top:8px">
+          <b>Compra agrupada automática</b>
+          <div class="small muted">Elegí la cantidad. El contrato asigna las parcelas disponibles y realiza cada lote de forma atómica. Hasta 100 parcelas; se procesa en lotes de hasta 25 por los límites de la operación de World App.</div>
+          <label class="small" for="parcelBatchQuantity" style="display:block;margin-top:8px">Cantidad de parcelas</label>
+          <input id="parcelBatchQuantity" class="field" type="number" min="1" max="100" step="1" value="1" inputmode="numeric">
+          <button id="buyParcelBatchBtn" onclick="buyAvailableParcelQuantity()" disabled style="width:100%;margin-top:8px">Comprar cantidad elegida</button>
+          <div id="parcelBatchStatus" class="small muted" role="status" aria-live="polite" style="margin-top:6px"></div>
+          <p class="small">La compra individual se realiza desde el mapa al seleccionar una parcela libre.</p>
+          <button id="reconcileLandBatchBtn" class="secondary" onclick="reconcilePendingLandPurchasesFromButton()" style="display:none;width:100%;margin-bottom:6px">Revisar compra pendiente</button>
+        </div>
       <div id="approvalPanel" class="notice" style="margin-top:10px;display:none">
         <b>Autorización de compra</b>
         <div id="approvalStatus" style="margin-top:4px">Consultando autorización…</div>
@@ -281,16 +291,6 @@ body{padding-bottom:104px}
          </div>
 
         <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar parcela seleccionada</button>
-        <div class="notice" style="margin-top:8px">
-          <b>Compra agrupada automática</b>
-          <div class="small muted">Elegí la cantidad. El contrato asigna las parcelas disponibles y realiza cada lote de forma atómica. Hasta 100 parcelas; se procesa en lotes de hasta 25 por los límites de la operación de World App.</div>
-          <label class="small" for="parcelBatchQuantity" style="display:block;margin-top:8px">Cantidad de parcelas</label>
-          <input id="parcelBatchQuantity" class="field" type="number" min="1" max="100" step="1" value="1" inputmode="numeric">
-          <button id="buyParcelBatchBtn" onclick="buyAvailableParcelQuantity()" disabled style="width:100%;margin-top:8px">Comprar cantidad elegida</button>
-          <div id="parcelBatchStatus" class="small muted" role="status" aria-live="polite" style="margin-top:6px"></div>
-          <p class="small">La compra desde el mapa sigue siendo individual: elegí una parcela libre y comprá solo esa parcela.</p>
-          <button id="reconcileLandBatchBtn" class="secondary" onclick="reconcilePendingLandPurchasesFromButton()" style="display:none;width:100%;margin-bottom:6px">Revisar compra pendiente</button>
-        </div>
         <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar esta parcela</button>
         <button id="targetAttackBoostBtn" class="secondary" disabled onclick="attackSelectedLandWithBoost()" style="display:none;margin-top:6px">⚡ Atacar con potenciador (+25 puntos)</button>
         <button id="targetShieldBtn" class="secondary" disabled onclick="activateSelectedShield()" style="display:none;margin-top:6px">🛡️ Activar escudo · 3 horas</button>
