@@ -12,7 +12,7 @@ async function refreshMerkleRanking(signal,sessionEpoch,requestedWallet,currentT
  try{
   const [snapshot,balance,block,pool,claimed,finalized,rootPublished]=await Promise.all([
    fetchExternalRanking(seasonId,signal),
-   currentToken.eligibleBalanceOf(requestedWallet),
+   currentToken.rankingScoreOf(requestedWallet),
    currentProvider.getBlock("latest"),
    currentVault?currentVault.prizePool(seasonId):0n,
    currentVault?currentVault.prizeClaimed(seasonId,requestedWallet):false,
@@ -22,8 +22,8 @@ async function refreshMerkleRanking(signal,sessionEpoch,requestedWallet,currentT
   if(!isCurrent())return;
   const entry=snapshot.entries.find(row=>row.account.toLowerCase()===requestedWallet.toLowerCase());
   const hasAllocation=!!entry&&entry.amount!==undefined;
-  const score=entry?BigInt(entry.score):balance;
-  setText("myScore",fmt(score,tokenDecimals));
+  const score=entry?(entry.score6!==undefined?BigInt(entry.score6):BigInt(entry.score)/1000000000000n):balance/1000000000000n;
+  setText("myScore",fmt(score,6));
   setText("rankingState",finalized?"Finalizado":rootPublished?"Raíz publicada · revisión pública":"En curso · indexador externo");
   setText("rankingLiveStatus",snapshot.mode==="merkle-final"?"MERKLE · "+snapshot.root.slice(0,10)+"…":"LIVE · bloque #"+snapshot.snapshotBlock);
   setText("prizePool",fmt(pool,18)+" WLD");
@@ -32,9 +32,9 @@ async function refreshMerkleRanking(signal,sessionEpoch,requestedWallet,currentT
   setDisabled("finalizeBtn",!canFinalize);
   setDisabled("claimPrizeBtn",!finalized||!hasAllocation||claimed);
   notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":hasAllocation&&finalized?"Tu premio está disponible para reclamar.":hasAllocation?"Tu asignación está publicada; espera la finalización tras el período de revisión.":finalized?"No tenés una asignación de premio en esta temporada.":"La clasificación se calcula fuera de la blockchain y se verifica con la raíz Merkle al cerrar la temporada.",hasAllocation?"good":"");
-  const rows=rankingRowsHtml(snapshot.entries.map(row=>row.account),snapshot.entries.map(row=>BigInt(row.score)),tokenDecimals);
+  const rows=rankingRowsHtml(snapshot.entries.map(row=>row.account),snapshot.entries.map(row=>row.score6!==undefined?BigInt(row.score6):BigInt(row.score)/1000000000000n),6);
   $("rankingList").innerHTML=rows.length
-   ?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows+'</tbody></table><div class="small muted" style="margin-top:8px">'+(snapshot.mode==="merkle-final"?"Ranking final · raíz Merkle verificada · ":"Ranking actualizado por indexador · ")+"Bloque #"+snapshot.snapshotBlock+'</div>'
+   ?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Puntuación</th></tr></thead><tbody>'+rows+'</tbody></table><div class="small muted" style="margin-top:8px">'+(snapshot.mode==="merkle-final"?"Ranking final · raíz Merkle verificada · ":"Ranking actualizado por indexador · ")+"Bloque #"+snapshot.snapshotBlock+'</div>'
    :'<div class="empty">Todavía no hay puntuaciones elegibles.</div>';
  }catch(error){
   if(isCurrent()){
@@ -50,9 +50,9 @@ async function refreshRanking(signal){
  const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  if(cfg.rankingApiUrl){await refreshMerkleRanking(signal,sessionEpoch,requestedWallet,currentToken,currentProvider,currentVault);return}
  if(!currentRanking){
-  const balance=await currentToken.eligibleBalanceOf(requestedWallet);
+  const balance=await currentToken.rankingScoreOf(requestedWallet);
   if(!isCurrent())return;
-  setText("myScore",fmt(balance,tokenDecimals));
+  setText("myScore",fmt(balance/1000000000000n,6));
   setText("rankingState","Indexador externo pendiente");
   setText("rankingLiveStatus","SIN INDEXADOR · configurar rankingApiUrl");
   $("rankingList").innerHTML='<div class="empty">El ranking se calcula fuera de la blockchain. El servicio del indexador todavía no está configurado.</div>';
@@ -63,7 +63,7 @@ async function refreshRanking(signal){
  const [score,block,seasonFinalized]=await Promise.all([currentRanking.scores(requestedWallet),currentProvider.getBlock("latest"),currentVault?currentVault.seasonFinalized(seasonId):false]);
  if(!isCurrent())return;
  const closed=Number(block.timestamp)>=Number(currentSeason.endTime);
- setText("myScore",fmt(score,tokenDecimals));
+ setText("myScore",fmt(score/1000000000000n,6));
  setText("rankingState",seasonFinalized?"Finalizado":rankingFinalized?"Reparto de premios en curso":closed?"Cierre del ranking por lotes":"En curso");
  setText("rankingLiveStatus","LIVE · "+new Date().toLocaleTimeString("es-AR"));
  if(currentVault){
@@ -96,8 +96,8 @@ async function refreshRanking(signal){
   accounts=live.accounts;scores=live.entryScores;
  }
  if(!isCurrent())return;
- const rows=rankingRowsHtml(accounts,scores,tokenDecimals);
- $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows+'</tbody></table><div class="small muted" style="margin-top:8px">'+(rankingFinalized?"Clasificación final · ":"Top 30 actualizado en vivo · ")+"Consulta on-chain · "+new Date().toLocaleTimeString("es-AR")+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles. El ranking se actualizará automáticamente.</div>';
+ const rows=rankingRowsHtml(accounts,scores.map(value=>BigInt(value)/1000000000000n),6);
+ $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows+'</tbody></table><div class="small muted" style="margin-top:8px">'+(rankingFinalized?"Clasificación final · ":"Top 100 actualizado en vivo · ")+"Consulta on-chain · "+new Date().toLocaleTimeString("es-AR")+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles. El ranking se actualizará automáticamente.</div>';
 }
 
 async function refreshPublicRanking(signal){
@@ -105,7 +105,7 @@ async function refreshPublicRanking(signal){
   try{
    const snapshot=await fetchExternalRanking(liveSeasonId,signal);
    if(signal?.aborted)return;
-   const rows=rankingRowsHtml(snapshot.entries.map(row=>row.account),snapshot.entries.map(row=>BigInt(row.score)),liveTokenDecimals);
+   const rows=rankingRowsHtml(snapshot.entries.map(row=>row.account),snapshot.entries.map(row=>row.score6!==undefined?BigInt(row.score6):BigInt(row.score)/1000000000000n),6);
    $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows+'</tbody></table><div class="small muted" style="margin-top:8px">'+(snapshot.mode==="merkle-final"?"Clasificación final · raíz Merkle":"Ranking externo en vivo")+" · bloque #"+snapshot.snapshotBlock+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles.</div>';
    setText("rankingLiveStatus",snapshot.mode==="merkle-final"?"MERKLE · "+snapshot.root.slice(0,10)+"…":"LIVE · indexador externo");
   }catch(error){if(!signal?.aborted)setText("rankingLiveStatus","SIN DATOS · "+(error.message||"indexador no disponible"))}
@@ -136,7 +136,7 @@ async function refreshPublicRanking(signal){
   accounts=live.accounts;scores=live.entryScores;
  }
  if(signal?.aborted)return;
- const rows=rankingRowsHtml(accounts,scores,liveTokenDecimals);
+ const rows=rankingRowsHtml(accounts,scores.map(value=>BigInt(value)/1000000000000n),6);
  $("rankingList").innerHTML=rows.length?'<table class="table"><thead><tr><th>#</th><th>Wallet</th><th>Saldo elegible</th></tr></thead><tbody>'+rows+'</tbody></table><div class="small muted" style="margin-top:8px">'+(finalized?"Clasificación final · ":"Top 30 actualizado en vivo · ")+"Consulta pública on-chain · "+new Date().toLocaleTimeString("es-AR")+'</div>':'<div class="empty">Todavía no hay puntuaciones elegibles. El ranking se actualizará automáticamente.</div>';
  setText("rankingLiveStatus","LIVE · "+new Date().toLocaleTimeString("es-AR"));
 }
