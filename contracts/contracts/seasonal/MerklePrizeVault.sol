@@ -67,7 +67,8 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error AlreadyClaimed();
     error NoPrize();
     error InvalidProof();
-    error EligibilityMismatch();
+    error WinnerMustOwnParcel();
+    error RankingScoreMismatch();
     error InvalidSnapshot();
     error ClaimWindowExpired();
     error PrizesAlreadySwept();
@@ -191,10 +192,10 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit SeasonPrizesFinalized(seasonId, merkleRoot[seasonId], winnerCount[seasonId], totalAllocated[seasonId]);
     }
 
-    /// @notice Claims a single Merkle allocation. The proof binds season, wallet, score, rank and amount.
+    /// @notice Claims a single Merkle allocation. The proof binds season, wallet, earned ranking points, rank and amount.
     function claimPrize(
         uint256 seasonId,
-        uint256 eligibleScore,
+        uint256 rankingScore,
         uint256 rank,
         uint256 amount,
         bytes32[] calldata proof
@@ -210,13 +211,13 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         if (
             tokenAddress == address(0) || landAddress == address(0) ||
             IMerkleSeasonLandNFT(landAddress).landCountOf(msg.sender) == 0
-        ) revert EligibilityMismatch();
+        ) revert WinnerMustOwnParcel();
 
         // Score is earned through effective production claims and valid thefts. It is
         // independent of the winner's remaining or transferred ERC-20 token balance.
-        bytes32 leaf = keccak256(abi.encode(seasonId, snapshotBlock[seasonId], msg.sender, eligibleScore, rank, amount));
+        bytes32 leaf = keccak256(abi.encode(seasonId, snapshotBlock[seasonId], msg.sender, rankingScore, rank, amount));
         if (!MerkleProof.verify(proof, merkleRoot[seasonId], leaf)) revert InvalidProof();
-        if (IMerkleSeasonToken(tokenAddress).rankingScoreOf(msg.sender) != eligibleScore) revert EligibilityMismatch();
+        if (IMerkleSeasonToken(tokenAddress).rankingScoreOf(msg.sender) != rankingScore) revert RankingScoreMismatch();
         if (claimedAmount[seasonId] + amount > totalAllocated[seasonId] || amount > totalAccounted) revert InvalidAmount();
 
         prizeClaimed[seasonId][msg.sender] = true;
