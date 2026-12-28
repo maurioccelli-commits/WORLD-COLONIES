@@ -59,7 +59,7 @@ Comprobar y completar, de forma granular e idempotente:
 - Permisos del token para producción, progresión y combate, con canMint y canMoveEligible estrictamente comprobados.
 - ProductionEngine y MerklePrizeVault registrados como módulos de cierre.
 - CombatEngine autorizado como controlador de combate.
-- CombatConsumables operativo como módulo 9, con precios, tesorerías y destino de liquidez verificados.
+- CombatConsumables vinculado como módulo 9; precios, reparto de ingresos y destino de liquidez deben contar con aprobación explícita antes de habilitar ventas.
 - Esquema de premios y tesorerías verificados.
 - Propietarios y roles finales: ningún contrato debe quedar bajo una cuenta temporal de despliegue cuando deba pertenecer a la administración.
 
@@ -109,7 +109,7 @@ Un resultado «correcto» debe provenir de una comprobación real; no basta con 
 - El reclamo de producción es global: el jugador reclama todas las parcelas en una sola transacción, con un intervalo de 3 horas entre reclamos. El primer reclamo se habilita 3 horas después de acuñar su primera parcela. Los reclamos quedan bloqueados durante la guerra total; al cierre se liquida también la fracción final.
 - Solo se puede robar la producción que permanece sin reclamar en la parcela. El CLY ya reclamado y acreditado en la billetera no puede ser robado. Cada ataque calcula sobre el saldo pendiente real al instante de ejecutarse.
 - Cada avatar permite un ataque por ronda global de 6 horas. Un mismo jugador no puede atacar dos veces la misma parcela durante esa ronda. El CLY disponible de la billetera se divide entre sus avatares; atacar no bloquea ni quema CLY.
-- Escudo: 0,05 WLD; cada activación protege una parcela durante 3 horas; máximo 2 usos por parcela y día calendario de Argentina. Potenciador: 0,15 WLD como valor provisional de despliegue (requiere confirmación final); se consume al ejecutar un ataque y suma 25 puntos porcentuales a la fuerza base del avatar. El reparto de los consumibles se fija en el constructor mediante `CONSUMABLE_PRIZE_BPS`, `CONSUMABLE_DEVELOPMENT_BPS`, `CONSUMABLE_CREATOR_BPS` y `CONSUMABLE_LIQUIDITY_BPS`; no está aprobado y debe confirmarse antes de habilitar ventas. Los precios se fijan como parámetros inmutables mediante `SHIELD_PRICE_WLD` y `ATTACK_BOOST_PRICE_WLD`; el valor provisional del potenciador no debe llevarse a Mainnet sin confirmación.
+- Escudo: cada activación protege una parcela durante 3 horas; máximo 2 usos por parcela y día calendario de Argentina. El precio de 0,05 WLD es provisional, no aprobado. El potenciador de ataque (+25 puntos porcentuales fijos y un uso por ataque) y su precio de referencia de 0,15 WLD también siguen pendientes de aprobación final. El reparto de ingresos de consumibles es independiente del reparto aprobado para parcelas y avatares; no se habilitarán ventas hasta aprobar explícitamente sus cuatro porcentajes. `SHIELD_PRICE_WLD`, `ATTACK_BOOST_PRICE_WLD` y los cuatro `CONSUMABLE_*_BPS` deben definirse explícitamente al desplegar; no hay valores por defecto autorizados.
 
 ## Persistencia y recuperación
 
