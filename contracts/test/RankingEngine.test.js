@@ -324,7 +324,7 @@ describe("RankingEngine", function () {
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
   });
 
-  it("exposes the current live top 30 in score order without finalizing the ranking", async function () {
+  it("exposes the current live top 100 in score order without finalizing the ranking", async function () {
     const { playerA, playerB, playerC, token, ranking } = await fixture(3);
     const tokenAddress = await token.getAddress();
     await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
