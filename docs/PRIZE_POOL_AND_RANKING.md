@@ -4,16 +4,16 @@
 
 ## 1. Financiación del pozo
 
-Las ventas de parcelas y avatares en WLD distribuyen cada ingreso de esta forma:
+Las ventas de parcelas, avatares, escudos y potenciadores en WLD distribuyen cada ingreso de esta forma:
 
 - 72,5% al pozo de premios de la temporada.
 - 12,5% a desarrollo y operación.
 - 10% al creador.
 - 5% a liquidez del token de temporada.
 
-El pozo se conserva en WLD y permanece separado de los fondos de desarrollo, creador y liquidez. El 5% de liquidez puede acumularse en el contrato de venta o enviarse a la tesorería configurada; todavía no crea ni financia por sí solo el pool Uniswap. El reparto de ventas de escudos y potenciadores es independiente, se configura por temporada mediante BPS inmutables y requiere aprobación específica antes de habilitar esas ventas.
+El pozo se conserva en WLD y permanece separado de los fondos de desarrollo, creador y liquidez. El 5% de liquidez puede acumularse en el contrato de venta o enviarse a la tesorería configurada; todavía no crea ni financia por sí solo el pool Uniswap. El precio confirmado de cada parcela es 1 WLD. Escudos y potenciadores también usan el mismo reparto 72,5/12,5/10/5.
 
-Hay 16.500 parcelas destinadas a venta y 1.500 parcelas reservadas para premios especiales (18.000 en total). El precio de 1 WLD por parcela se ha usado como ejemplo económico; el script de despliegue conserva 10 WLD como valor provisional y no aprobado para Mainnet.
+Hay 16.500 parcelas destinadas a venta y 1.500 parcelas reservadas para premios especiales (18.000 en total). El precio de 1 WLD por parcela está confirmado; los scripts usan ese valor por defecto en testnet y exigen configuración explícita en Mainnet.
 
 ## 2. Tabla de premios
 
@@ -35,7 +35,7 @@ La distribución de 30 posiciones, expresada en BPS sobre 10.000, es:
 | 21.º–30.º | 0,5% cada uno | 50 cada uno |
 | **Total** | **100%** | **10.000** |
 
-Si hay menos de 30 participantes efectivos, los porcentajes de las posiciones vacantes se redistribuyen en partes iguales entre todos los participantes efectivos. Si hay empates, el grupo comparte por igual la suma de los porcentajes de las posiciones consecutivas que ocupa. La dirección de wallet se usa como desempate técnico para ordenar el árbol de ranking de forma determinista, no para quitarle a un jugador su parte del empate.
+Si hay menos de 30 participantes efectivos, se pagan únicamente las posiciones ocupadas: los porcentajes de puestos vacantes **no se redistribuyen**. Esos fondos permanecen reservados en el vault durante 30 días desde el cierre; después pueden asignarse a administración mediante el barrido. Si hay empates, el grupo comparte por igual la suma de los porcentajes de las posiciones consecutivas que ocupa. La dirección de wallet solo ordena de forma determinista las hojas Merkle y nunca desempata ni altera la cuota igualitaria.
 
 Los importes se redondean hacia abajo a la unidad mínima de WLD; los residuos indivisibles permanecen contabilizados en el vault.
 
@@ -77,7 +77,7 @@ Para cobrar:
 
 Si el ganador vende, transfiere o gasta cualquier parte de sus tokens elegibles antes de reclamar, pierde la condición de cobro. No se impide la transferencia después de la finalización; el usuario decide libremente, pero la transferencia consume elegibilidad y hace que el claim deje de ser válido. Las compras entrantes no restauran la elegibilidad.
 
-El plazo para reclamar es de 30 días desde el timestamp de cierre de la temporada. Después, los premios no reclamados quedan vacantes y pueden asignarse a administración mediante la función de barrido del vault.
+El plazo para reclamar es de 30 días desde el timestamp de cierre de la temporada. Después, el barrido asigna a administración todo el saldo restante del pozo: premios no reclamados, porcentajes de puestos vacantes y residuos indivisibles.
 
 ## 6. Cierre y operación
 
@@ -99,7 +99,7 @@ El feed de ataques muestra únicamente eventos `AttackResolved` confirmados por 
 - Alojar y monitorear el indexador; configurar `rankingApiUrl`.
 - Automatizar el snapshot, generación de ranking y publicación de raíz con una clave operativa separada y permisos limitados/revocables.
 - Validar los lotes de finalización y el gas en World Chain.
-- Completar revisión independiente/auditoría.
-- Definir el gestor de liquidez y la fuente de CLY de contraparte para el pool Uniswap.
+- Completar revisión interna de permisos, invariantes, pruebas automatizadas y análisis estático; no se contratará auditoría externa paga.
+- Implementar el gestor de liquidez AMM. La contraparte CLY saldrá de la tesorería del proyecto; fee tier, rango, capital y política de gestión siguen pendientes.
 
 No se debe desplegar Mainnet ni fusionar esta candidata hasta completar esas verificaciones y recibir autorización explícita.
