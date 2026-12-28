@@ -29,6 +29,7 @@ interface ICombatSeasonToken { function balanceOf(address account) external view
 interface ICombatConsumables {
     function seasonId() external view returns (uint256);
     function landNFT() external view returns (address);
+    function combatEngine() external view returns (address);
     function isShieldActive(uint256 landId) external view returns (bool);
     function attackBoostBalanceOf(address account) external view returns (uint256);
     function consumeAttackBoost(address attacker) external;
@@ -157,7 +158,7 @@ contract CombatEngine is ReentrancyGuard {
         (, uint64 startTime,) = seasonManager.seasons(seasonId);
         if (block.timestamp >= startTime) revert InvalidConsumables();
         ICombatConsumables candidate = ICombatConsumables(consumables_);
-        if (candidate.seasonId() != seasonId || candidate.landNFT() != address(landNFT)) revert InvalidConsumables();
+        if (candidate.seasonId() != seasonId || candidate.landNFT() != address(landNFT) || candidate.combatEngine() != address(this)) revert InvalidConsumables();
         consumables = consumables_;
     }
 
