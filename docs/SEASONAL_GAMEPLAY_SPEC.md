@@ -32,7 +32,7 @@
   - IDs 1–16.500: inventario de venta.
   - IDs 16.501–18.000: reserva para premios especiales.
 - Parcelas y avatares son soulbound: no se transfieren ni agregan entre wallets.
-- La compra agrupada de parcelas acepta hasta 100 por operación on-chain. La interfaz divide la cantidad en lotes de hasta 25 para respetar límites de World App.
+- La compra agrupada de parcelas acepta de 1 a 100 unidades en una sola operación atómica desde World App; no divide una solicitud en transacciones parciales.
 - El contrato selecciona los IDs disponibles internamente, en orden determinista, y ejecuta selección, reserva, cobro, reparto y mint en una transacción atómica. El navegador no envía listas de IDs y no se promete aleatoriedad ni contigüidad.
 - Los avatares se compran por unidad o en cantidad; cada avatar adicional amplía la capacidad de ataques por ronda. La ronda de seis horas no implica recompra automática del avatar.
 - Precio inicial de parcela: 1 WLD.
