@@ -4,7 +4,7 @@ This is a contract-level test fixture, not a production price change or a live W
 
 ## Test price
 
-The test configures the season's land price to **0.001 WLD per parcel** through SeasonManager.setSeasonPrices before the season starts. The configured value is confined to the Hardhat test fixture; production defaults and deployed contracts are unchanged.
+The Hardhat fixture accepts a test-only land-price override and configures **0.001 WLD per parcel before the season start time** through SeasonManager.setSeasonPrices. The same on-chain configuration lock remains active: changing prices after the season starts correctly reverts. The configured value is confined to the fixture; production defaults and deployed contracts are unchanged.
 
 ## Batch matrix
 
