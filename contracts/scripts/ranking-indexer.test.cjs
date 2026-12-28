@@ -2,7 +2,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const {Interface}=require("ethers");
-const {eligibleAccountsFromLogs,rankCandidates,allocatePrizes,leafHash,buildMerkleTree,verifyProof,validateScanRange,normalizeScanRange,PRIZE_SCHEDULE_BPS,MAX_WINNERS,RANKING_SCALE}=require("./ranking-indexer");
+const {scoredAccountsFromLogs,rankCandidates,allocatePrizes,leafHash,buildMerkleTree,verifyProof,validateScanRange,normalizeScanRange,PRIZE_SCHEDULE_BPS,MAX_WINNERS,RANKING_SCALE}=require("./ranking-indexer");
 
 test("ranking score scan discovers only accounts with accrued production or theft score",()=>{
  const iface=new Interface(["event ScoreAccrued(address indexed account,uint256 amount,uint256 totalScore)"]);
@@ -17,7 +17,7 @@ test("ranking score scan discovers only accounts with accrued production or thef
   iface.encodeEventLog(iface.getEvent("ScoreAccrued"),[accounts[0],2,12]),
   iface.encodeEventLog(iface.getEvent("ScoreAccrued"),[accounts[2],7,7])
  ].map(log=>({topics:log.topics,data:log.data}));
- assert.deepEqual(eligibleAccountsFromLogs(logs),accounts);
+ assert.deepEqual(scoredAccountsFromLogs(logs),accounts);
 });
 
 test("four tie-break variables order equal six-decimal ranking scores",()=>{
