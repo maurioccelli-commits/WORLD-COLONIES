@@ -252,11 +252,11 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
                 msg.sender,
                 landId,
                 prizeSeasonId,
-                landPrice,
+                unitPrice,
                 Math.mulDiv(unitPrice, PRIZE_BPS, BPS_DENOMINATOR),
                 Math.mulDiv(unitPrice, DEVELOPMENT_BPS, BPS_DENOMINATOR),
                 Math.mulDiv(unitPrice, LIQUIDITY_BPS, BPS_DENOMINATOR),
-                landPrice - Math.mulDiv(unitPrice, PRIZE_BPS, BPS_DENOMINATOR) - Math.mulDiv(unitPrice, DEVELOPMENT_BPS, BPS_DENOMINATOR) - Math.mulDiv(unitPrice, LIQUIDITY_BPS, BPS_DENOMINATOR)
+                unitPrice - Math.mulDiv(unitPrice, PRIZE_BPS, BPS_DENOMINATOR) - Math.mulDiv(unitPrice, DEVELOPMENT_BPS, BPS_DENOMINATOR) - Math.mulDiv(unitPrice, LIQUIDITY_BPS, BPS_DENOMINATOR)
             );
         }
 
