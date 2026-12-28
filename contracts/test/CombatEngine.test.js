@@ -110,6 +110,27 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     expect(await token.balanceOf(attacker.address)).to.equal(balance + result.stolenAmount);
   });
 
+  it("recalculates each avatar's attack force after CLY is transferred out of the wallet", async function () {
+    const { attacker, outsider, production, token, combat, start } = await fixture();
+    await moveTo(start + 3 * 3600);
+    await production.connect(attacker).claimProduction();
+    await mintEligibleFromProduction(production, token, attacker.address, ethers.parseUnits("150", 18));
+
+    await combat.connect(attacker).attack(2);
+    const first = await combat.attacks(1);
+    expect(first.attackForce).to.equal(ethers.parseUnits("40", 18));
+
+    const transferAmount = ethers.parseUnits("30", 18);
+    await token.connect(attacker).transfer(outsider.address, transferAmount);
+    expect(await token.freeBalanceOf(attacker.address)).to.equal(await token.balanceOf(attacker.address));
+
+    await combat.connect(attacker).attack(5);
+    const second = await combat.attacks(2);
+    expect(second.attackForce).to.equal(ethers.parseUnits("30", 18));
+    expect(first.attackForce).to.equal(ethers.parseUnits("40", 18));
+    expect(await token.balanceOf(outsider.address)).to.equal(transferAmount);
+  });
+
   it("adds 25 percentage points for a one-use attack boost and consumes exactly one item", async function () {
     const { attacker, production, token, combat, consumables, start } = await fixture();
     await moveTo(start + 3 * 3600);
