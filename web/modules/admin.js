@@ -182,6 +182,28 @@ async function runMerkleHealthProbe(key,timeout){
   managerCheck.getModuleState(seasonId,7),managerCheck.emergencyPaused()
  ]));
  const labels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
+ if(key==="consumables"){
+  if(!combatConsumables||!combat||!manager||!sale)return {configured:false,detail:"CombatConsumables, CombatEngine, SeasonManager o venta WLD no configurados."};
+  const managerCheck=adminHealthContract(addr("seasonManager"),[
+   "function isModuleOperational(uint256,uint8) view returns(bool)",
+   "function emergencyPaused() view returns(bool)",
+   "function getModuleState(uint256,uint8) view returns(uint8)"
+  ]);
+  const vaultCheck=adminHealthContract(addr("prizeVault"),["function authorizedSales(address) view returns(bool)"]);
+  const [id,landAddress,engine,combatLink,shieldPrice,boostPrice,duration,dailyLimit,wldAddress,saleWld,authorized,operational,state,emergencyPaused]=await timeout(Promise.all([
+   combatConsumables.seasonId(),combatConsumables.landNFT(),combatConsumables.combatEngine(),combat.consumables(),
+   combatConsumables.SHIELD_PRICE(),combatConsumables.ATTACK_BOOST_PRICE(),combatConsumables.SHIELD_DURATION(),
+   combatConsumables.MAX_SHIELD_USES_PER_LOCAL_DAY(),combatConsumables.wld(),sale.wld(),
+   vaultCheck.authorizedSales(await combatConsumables.getAddress()),managerCheck.isModuleOperational(seasonId,9),
+   managerCheck.getModuleState(seasonId,9),managerCheck.emergencyPaused()
+  ]));
+  if(BigInt(id)!==BigInt(seasonId)||landAddress.toLowerCase()!==addr("landNFT").toLowerCase())throw Error("CombatConsumables apunta a otra temporada o colección de parcelas.");
+  if(engine.toLowerCase()!==(await combat.getAddress()).toLowerCase()||combatLink.toLowerCase()!==(await combatConsumables.getAddress()).toLowerCase())throw Error("CombatEngine y CombatConsumables no están vinculados entre sí.");
+  if(BigInt(shieldPrice)!==ethers.parseEther("0.05")||BigInt(boostPrice)!==ethers.parseEther("0.05")||BigInt(duration)!==10800n||BigInt(dailyLimit)!==2n)throw Error("Los precios o límites de escudos/potenciadores no coinciden con las reglas aprobadas.");
+  if(wldAddress.toLowerCase()!==saleWld.toLowerCase()||!authorized)throw Error("Los consumibles no usan el WLD de la venta de parcelas o no están autorizados en MerklePrizeVault.");
+  const paused=emergencyPaused||!operational||Number(state)!==0;
+  return {ok:true,degraded:paused,detail:"Escudos y potenciadores verificados. Precio: 0,05 WLD cada uno; escudo 3 h y 2 usos diarios por parcela; potenciador +25 puntos por ataque; reparto 72,5/12,5/10/5. Módulo "+(["ACTIVE","PAUSED","DISABLED","COMPLETED"][Number(state)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
+ }
  if(key==="ranking"){
   const snapshot=await timeout(fetchExternalRanking(seasonId));
   return {ok:true,degraded:!rankingOperational||Number(rankingState)!==0||emergencyPaused||(!snapshot.entries.length&&ended),detail:"Indexador externo "+(rankingOperational?"operativo":"pausado")+" · módulo "+(labels[Number(rankingState)]||"DESCONOCIDO")+". Modo "+snapshot.mode+"; "+snapshot.entries.length+" entradas visibles; bloque #"+snapshot.snapshotBlock+"; producción finalizada: "+(productionFinalized?"sí":"no")+"."};
@@ -274,7 +296,7 @@ async function runHealthProbe(key){
   ]));
   const controllerAddress=await adminAssetController.getAddress();
   if(registryOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||progressionOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(progressionSeason)!==BigInt(seasonId)||progressionSeasonManager.toLowerCase()!==controllerSeasonManager.toLowerCase()||[landController,avatarController,progressionController].some(value=>value.toLowerCase()!==controllerAddress.toLowerCase()))throw Error("Las autorizaciones entre Safe, registro, NFT y progresión no coinciden.");
-  return {ok:true,detail:"Concesiones atómicas operativas. Registro y contratos bajo Safe; parcelas nivel 1–5 y especialización común/minera/defensiva; avatares con límite por operación."};
+  return {ok:true,detail:"Concesiones atómicas operativas. Registro y contratos bajo Safe; parcelas nivel 1–10 y especialización común/minera/defensiva; avatares con límite por operación."};
  }
  if(key==="season"){
   if(!configured("seasonManager"))return {configured:false,detail:"Falta la dirección de SeasonManager."};
@@ -593,7 +615,7 @@ async function previewLandGrant(){
   const landId=BigInt(($("grantLandId")?.value||"").trim());
   const level=Number($("grantLandLevel")?.value);
   const specialization=Number($("grantLandType")?.value);
-  if(landId<1n||!Number.isInteger(level)||level<1||level>5||![0,1,2].includes(specialization))throw Error("Revisá el número de parcela, tipo y nivel (1 a 5).");
+  if(landId<1n||!Number.isInteger(level)||level<1||level>10||![0,1,2].includes(specialization))throw Error("Revisá el número de parcela, tipo y nivel (1 a 10).");
   if(!land||!adminAssetController)throw Error("NFT de parcelas o controlador administrativo no configurados.");
   const nftRead=new ethers.Contract(addr("landNFT"),["function exists(uint256) view returns(bool)","function MAX_LANDS() view returns(uint256)"],readProvider||provider);
   const [exists,max,controllerOwner,controllerProgression]=await Promise.all([
@@ -821,7 +843,7 @@ $("manualPrizeWallet")?.addEventListener("input",invalidateManualPrizePreview);
 const ADMIN_OPERATION_MODULES=[
  {id:0,name:"Venta de parcelas",sale:"land"},{id:1,name:"Venta de avatares",sale:"avatar"},
  {id:2,name:"Producción"},{id:3,name:"Combate"},{id:4,name:"Mejoras"},{id:5,name:"Indexador externo de ranking"},
- {id:6,name:"Procesamiento de premios"},{id:7,name:"Cobro de premios"},{id:8,name:"Concesiones administrativas"}
+ {id:6,name:"Procesamiento de premios"},{id:7,name:"Cobro de premios"},{id:8,name:"Concesiones administrativas"},{id:9,name:"Consumibles de combate"}
 ];
 const ADMIN_SALE_CONTROL_ABI=[
  "function saleStarted() view returns(bool)","function paused() view returns(bool)","function startSale()","function resumeSale()"
