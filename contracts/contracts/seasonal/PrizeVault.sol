@@ -393,7 +393,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function claimPrizeFor(uint256 seasonId, address winner) external onlySeasonAdmin nonReentrant {
         if (!seasonManager.isModuleOperational(seasonId, 7)) revert ModulePaused();
         if (!seasonFinalized[seasonId]) revert SeasonNotEnded();
-        if (expiredPrizesSwept[seasonId] || block.timestamp > uint256(finalizedAt[seasonId]) + 30 days) revert ClaimWindowExpired();
+        if (expiredPrizesSwept[seasonId] || block.timestamp > uint256(finalizedAt[seasonId]) + PRIZE_CLAIM_WINDOW) revert ClaimWindowExpired();
         if (winner == address(0)) revert ZeroAddress();
         if (prizeClaimed[seasonId][winner]) revert AlreadyClaimed();
         uint256 amount = prizeAmount[seasonId][winner];
@@ -411,7 +411,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function sweepExpiredPrizes(uint256 seasonId) external nonReentrant {
         if (!seasonFinalized[seasonId]) revert SeasonNotEnded();
         if (expiredPrizesSwept[seasonId]) revert PrizesAlreadySwept();
-        if (block.timestamp <= uint256(finalizedAt[seasonId]) + 30 days) revert ClaimWindowExpired();
+        if (block.timestamp <= uint256(finalizedAt[seasonId]) + PRIZE_CLAIM_WINDOW) revert ClaimWindowExpired();
         expiredPrizesSwept[seasonId] = true;
         uint256 unclaimed = prizePool[seasonId] - claimedAmount[seasonId];
         if (unclaimed != 0) {
