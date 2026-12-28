@@ -46,7 +46,6 @@ contract SeasonToken is ERC20 {
     mapping(address => uint256) public validTheftCountOf;
     mapping(address => uint64) public lastScoreAccruedAt;
     uint256 public constant RANKING_SCORE_SCALE = 1e12;
-    mapping(address => uint256) public lockedEligibleOf;
     bool public productionFinalized;
 
     bool private _movingEligible;
@@ -61,8 +60,6 @@ contract SeasonToken is ERC20 {
     error SeasonNotStarted();
     error InvalidAmount();
     error InsufficientEligibleBalance();
-    error InsufficientUnlockedEligibleBalance();
-    error LockedTokens();
     error RankingEngineAlreadyConfigured();
     error InsufficientFreeBalance();
     error ProductionAlreadyFinalized();
@@ -72,8 +69,6 @@ contract SeasonToken is ERC20 {
     event EligibleMint(address indexed account, uint256 amount);
     event EligibleMoved(address indexed from, address indexed to, uint256 amount);
     event EligibilityConsumed(address indexed account, uint256 amount, uint256 remaining);
-    event EligibleLocked(address indexed account, uint256 amount, uint256 totalLocked);
-    event EligibleUnlocked(address indexed account, uint256 amount, uint256 remainingLocked);
     event RankingEngineConfigured(address indexed rankingEngine);
     event CombatCostBurned(address indexed account, uint256 amount, uint256 eligibleConsumed);
     event PrizeTokenBurned(address indexed account, uint256 amount);
@@ -182,8 +177,7 @@ contract SeasonToken is ERC20 {
         if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
         if (from == address(0) || to == address(0) || from == to) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
-        if (eligibleBalanceOf[from] - lockedEligibleOf[from] < amount) revert InsufficientUnlockedEligibleBalance();
-        if (amount > freeBalanceOf(from)) revert InsufficientFreeBalance();
+        if (amount > balanceOf(from)) revert InsufficientFreeBalance();
 
         _movingEligible = true;
         _transfer(from, to, amount);
@@ -194,47 +188,9 @@ contract SeasonToken is ERC20 {
         emit EligibleMoved(from, to, amount);
     }
 
-    /// @notice Locks eligible tokens while an asynchronous attack awaits randomness.
-    function lockEligible(address account, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
-        if (account == address(0)) revert ZeroAddress();
-        if (amount == 0 || eligibleBalanceOf[account] - lockedEligibleOf[account] < amount) revert InsufficientUnlockedEligibleBalance();
-        if (amount > freeBalanceOf(account)) revert InsufficientFreeBalance();
-        lockedEligibleOf[account] += amount;
-        emit EligibleLocked(account, amount, lockedEligibleOf[account]);
-    }
-
-    /// @notice Releases a lock without changing the account's eligible balance.
-    /// @dev May be called after season end to cancel an unfulfilled attack.
-    function unlockEligible(address account, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (account == address(0)) revert ZeroAddress();
-        if (amount == 0 || lockedEligibleOf[account] < amount) revert InsufficientEligibleBalance();
-        lockedEligibleOf[account] -= amount;
-        emit EligibleUnlocked(account, amount, lockedEligibleOf[account]);
-    }
-
-    /// @notice Moves locked eligible tokens after a successful attack during the active season.
-    function moveLockedEligible(address from, address to, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
-        if (from == address(0) || to == address(0) || from == to) revert ZeroAddress();
-        if (amount == 0 || lockedEligibleOf[from] < amount) revert InsufficientEligibleBalance();
-        lockedEligibleOf[from] -= amount;
-        _movingEligible = true;
-        _transfer(from, to, amount);
-        _movingEligible = false;
-        _decreaseEligible(from, amount);
-        _increaseEligible(to, amount);
-        emit EligibleMoved(from, to, amount);
-        emit EligibleUnlocked(from, amount, lockedEligibleOf[from]);
-    }
-    /// @notice Available balance after preserving only explicitly locked eligible tokens.
+    /// @notice The entire ERC-20 wallet balance is available; combat never reserves CLY.
     function freeBalanceOf(address account) public view returns (uint256) {
-        uint256 locked = lockedEligibleOf[account];
-        uint256 balance = balanceOf(account);
-        return balance > locked ? balance - locked : 0;
+        return balanceOf(account);
     }
 
     /// @notice Burns available CLY for an on-chain game upgrade.
@@ -245,8 +201,8 @@ contract SeasonToken is ERC20 {
         if (account == address(0)) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
         if (amount > freeBalanceOf(account)) revert InsufficientFreeBalance();
-        uint256 eligibleFree = eligibleBalanceOf[account] - lockedEligibleOf[account];
-        uint256 eligibleConsumed = amount < eligibleFree ? amount : eligibleFree;
+        uint256 eligibleBalance = eligibleBalanceOf[account];
+        uint256 eligibleConsumed = amount < eligibleBalance ? amount : eligibleBalance;
         _burn(account, amount);
         if (eligibleConsumed != 0) _decreaseEligible(account, eligibleConsumed);
         emit CombatCostBurned(account, amount, eligibleConsumed);
@@ -259,10 +215,10 @@ contract SeasonToken is ERC20 {
         if (msg.sender != prizeVault || prizeVault == address(0)) revert OnlyPrizeVault();
         if (account == address(0)) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
-        if (amount > freeBalanceOf(account)) revert InsufficientFreeBalance();
+        if (amount > balanceOf(account)) revert InsufficientFreeBalance();
 
-        uint256 eligibleFree = eligibleBalanceOf[account] - lockedEligibleOf[account];
-        uint256 eligibleConsumed = amount < eligibleFree ? amount : eligibleFree;
+        uint256 eligibleBalance = eligibleBalanceOf[account];
+        uint256 eligibleConsumed = amount < eligibleBalance ? amount : eligibleBalance;
         _burn(account, amount);
         if (eligibleConsumed != 0) _decreaseEligible(account, eligibleConsumed);
         emit PrizeTokenBurned(account, amount);
@@ -277,12 +233,9 @@ contract SeasonToken is ERC20 {
                 : rankingEngine != address(0) && IRankingFinality(rankingEngine).finalized();
             if (!finalized) revert SeasonClosing();
         }
-        if (ordinaryTransfer && value > freeBalanceOf(from)) {
-            revert LockedTokens();
-        }
         super._update(from, to, value);
         if (ordinaryTransfer) {
-            uint256 eligible = eligibleBalanceOf[from] - lockedEligibleOf[from];
+            uint256 eligible = eligibleBalanceOf[from];
             uint256 consumed = value < eligible ? value : eligible;
             if (consumed != 0) {
                 _decreaseEligible(from, consumed);
