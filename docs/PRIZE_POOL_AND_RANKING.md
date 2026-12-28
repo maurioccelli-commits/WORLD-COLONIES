@@ -101,7 +101,7 @@ Para cobrar:
 2. El contrato verifica que la puntuación registrada para el ganador coincide con la hoja.
 3. El contrato transfiere el premio WLD una sola vez.
 
-**No se quema CLY, no se entrega token y no se exige conservar saldo elegible para cobrar.** La puntuación acumulada es independiente del balance ERC-20.
+**No se quema CLY ni se exige entregar o conservar tokens para cobrar; el premio se transfiere en WLD.** La puntuación acumulada es independiente del balance ERC-20.
 
 El plazo para reclamar es de 30 días desde el cierre de la temporada. Después, el saldo no reclamado puede asignarse a administración conforme a las reglas del vault.
 
