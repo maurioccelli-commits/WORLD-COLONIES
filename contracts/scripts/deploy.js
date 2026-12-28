@@ -122,6 +122,8 @@ async function main() {
   const price = ethers.parseUnits(landPriceWld, 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
+  const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
+  if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
   if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
 
   const simulationStartBlock = await ethers.provider.getBlockNumber();
@@ -159,12 +161,13 @@ async function main() {
   });
 
   const manager = await deployContract("SeasonManager", [deployer.address]);
-  const seasonTx = await manager.createSeason("WORLD COLONIES Season 1", "WC-S1", seasonStart);
+  const seasonTx = await manager.createSeason("WORLD COLONIES Season 1", "WC-S1", seasonStart, seasonDurationDays);
   await seasonTx.wait();
   // createSeason deploys the season-specific ERC-20 internally; keep its cost separate
   // from the reusable game contracts and their configuration transactions.
   const seasonTokenCreationTxHash = seasonTx.hash.toLowerCase();
   const seasonId = await manager.seasonCount();
+  await (await manager.setSeasonPrices(seasonId, ethers.parseEther(landPriceWld), ethers.parseEther(avatarPriceWld), ethers.parseEther(shieldPriceWld), ethers.parseEther(attackBoostPriceWld))).wait();
 
   // Ranking is calculated by the external event indexer. The vault stores only
   // a reviewed Merkle root and pays each winner against an individual proof.
