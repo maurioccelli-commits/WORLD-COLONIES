@@ -38,8 +38,15 @@ describe("PrizeVault", function () {
       await minter.mint(playerA.address, 4);
     }
 
+    const Progression = await ethers.getContractFactory("LandProgression");
+    const progression = await Progression.deploy(
+      await land.getAddress(), await manager.getAddress(), await token.getAddress(), 1, owner.address, ethers.ZeroAddress
+    );
+    await manager.setSeasonModule(1, await progression.getAddress(), false, true);
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
+    await production.setLandProgression(await progression.getAddress());
+    await progression.setProductionEngine(await production.getAddress());
     await manager.setSeasonModule(1, await production.getAddress(), true, false);
 
     await wld.mint(sale.address, 1000);
