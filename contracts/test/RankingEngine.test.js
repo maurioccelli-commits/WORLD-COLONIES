@@ -136,7 +136,7 @@ describe("RankingEngine", function () {
 
     // Resuming does not restore sold eligibility or promote purchased tokens.
     for (const account of [playerA.address, playerB.address, outsider.address]) {
-      expect(await ranking.scores(account)).to.equal(await token.eligibleBalanceOf(account));
+      expect(await ranking.scores(account)).to.equal(await token.rankingScoreOf(account));
     }
     const live = await ranking.topEntries(3);
     expect(live.accounts).to.include(playerA.address);
