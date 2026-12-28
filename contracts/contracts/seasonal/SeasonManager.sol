@@ -51,7 +51,20 @@ contract SeasonManager is Ownable {
         uint64 endTime;
     }
 
+    struct SeasonPrices {
+        uint256 landPrice;
+        uint256 avatarPrice;
+        uint256 shieldPrice;
+        uint256 attackBoostPrice;
+    }
+
+    uint256 public constant DEFAULT_LAND_PRICE = 1 ether;
+    uint256 public constant DEFAULT_AVATAR_PRICE = 2.5 ether;
+    uint256 public constant DEFAULT_SHIELD_PRICE = 0.05 ether;
+    uint256 public constant DEFAULT_ATTACK_BOOST_PRICE = 0.05 ether;
+
     uint256 public seasonCount;
+    mapping(uint256 => SeasonPrices) private _seasonPrices;
     mapping(uint256 => Season) public seasons;
     mapping(uint256 => address) public eventEngineForSeason;
 
@@ -67,6 +80,7 @@ contract SeasonManager is Ownable {
     error ZeroAddress();
     error InvalidStartTime();
     error InvalidSeasonDuration();
+    error InvalidSeasonPrices();
     error SeasonDurationOverflow();
     error SeasonOverlap();
     error UnknownSeason();
@@ -84,6 +98,7 @@ contract SeasonManager is Ownable {
     error AnotherSaleWindowActive();
 
     event SeasonCreated(uint256 indexed seasonId, address indexed token, uint64 startTime, uint64 endTime);
+    event SeasonPricesConfigured(uint256 indexed seasonId, uint256 landPrice, uint256 avatarPrice, uint256 shieldPrice, uint256 attackBoostPrice);
     event SeasonRankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
     event SeasonAvatarNFTConfigured(uint256 indexed seasonId, address indexed avatarNFT);
     event SeasonEventEngineConfigured(uint256 indexed seasonId, address indexed eventEngine);
@@ -127,8 +142,25 @@ contract SeasonManager is Ownable {
         SeasonToken token = new SeasonToken(address(this), seasonId, tokenName, tokenSymbol);
         tokenAddress = address(token);
         seasons[seasonId] = Season({token: tokenAddress, startTime: startTime, endTime: endTime});
+        _seasonPrices[seasonId] = SeasonPrices(DEFAULT_LAND_PRICE, DEFAULT_AVATAR_PRICE, DEFAULT_SHIELD_PRICE, DEFAULT_ATTACK_BOOST_PRICE);
+        emit SeasonPricesConfigured(seasonId, DEFAULT_LAND_PRICE, DEFAULT_AVATAR_PRICE, DEFAULT_SHIELD_PRICE, DEFAULT_ATTACK_BOOST_PRICE);
         emit SeasonCreated(seasonId, tokenAddress, startTime, endTime);
     }
+
+    /// @notice Sets all WLD prices for a season. Prices are frozen when the season starts.
+    function setSeasonPrices(uint256 seasonId, uint256 landPrice, uint256 avatarPrice, uint256 shieldPrice, uint256 attackBoostPrice) external onlyOwner {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (landPrice == 0 || avatarPrice == 0 || shieldPrice == 0 || attackBoostPrice == 0) revert InvalidSeasonPrices();
+        _seasonPrices[seasonId] = SeasonPrices(landPrice, avatarPrice, shieldPrice, attackBoostPrice);
+        emit SeasonPricesConfigured(seasonId, landPrice, avatarPrice, shieldPrice, attackBoostPrice);
+    }
+
+    function landPriceOf(uint256 seasonId) external view returns (uint256) { return _seasonPrices[seasonId].landPrice; }
+    function avatarPriceOf(uint256 seasonId) external view returns (uint256) { return _seasonPrices[seasonId].avatarPrice; }
+    function shieldPriceOf(uint256 seasonId) external view returns (uint256) { return _seasonPrices[seasonId].shieldPrice; }
+    function attackBoostPriceOf(uint256 seasonId) external view returns (uint256) { return _seasonPrices[seasonId].attackBoostPrice; }
 
     /// @notice Returns the phase for an arbitrary timestamp, including historical timestamps.
     function phaseAt(uint256 seasonId, uint64 timestamp) public view returns (SeasonPhase) {
