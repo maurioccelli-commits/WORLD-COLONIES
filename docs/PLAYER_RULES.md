@@ -17,7 +17,7 @@ Estas son las reglas vigentes de la candidata de contratos. Los parámetros econ
 - Hay 18.000 parcelas: IDs 1–16.500 destinados a venta e IDs 16.501–18.000 reservados para premios especiales.
 - Cada parcela cuesta 1 WLD. Las parcelas y los avatares son NFT soulbound: no se pueden transferir.
 - La compra agrupada de parcelas se realiza en una sola transacción atómica. El contrato elige internamente IDs disponibles de forma determinista; no promete aleatoriedad ni parcelas contiguas.
-- El contrato admite hasta 100 parcelas por operación; la interfaz procesa lotes de hasta 25 para respetar los límites de World App.
+- La compra agrupada permite adquirir de 1 a 100 parcelas en una sola operación atómica; el contrato asigna los IDs disponibles y cobra el total en esa misma operación.
 - Cada avatar comprado habilita un intento de ataque por ronda de seis horas. Comprar otro avatar agrega otro intento por ronda; no significa que el mismo avatar se recompre cada seis horas.
 
 ## 3. Producción y mejoras
