@@ -69,7 +69,7 @@ Los listados oficiales consultados publican direcciones para World Chain Mainnet
 
 ## Secuencia pendiente de integración
 
-1. Desplegar y verificar SeasonToken en World Chain Mainnet solo después de auditoría y autorización.
+1. Desplegar y verificar SeasonToken en World Chain Mainnet solo después de la revisión interna de seguridad y autorización explícita.
 2. Confirmar la dirección oficial de WLD en World Chain y verificar ambos tokens por chain ID.
 3. Definir fee tier, rango de precio, precio inicial, capital y política de gestión.
 4. Implementar el gestor que emparejará WLD del 5% de ventas con CLY transferido desde la tesorería del proyecto.
