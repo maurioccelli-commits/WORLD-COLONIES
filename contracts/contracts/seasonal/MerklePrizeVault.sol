@@ -16,8 +16,7 @@ interface IMerkleSeasonManager {
 
 interface IMerkleSeasonToken {
     function productionFinalized() external view returns (bool);
-    function eligibleBalanceOf(address account) external view returns (uint256);
-    function burnEligibleForPrize(address account, uint256 amount) external;
+    function rankingScoreOf(address account) external view returns (uint256);
 }
 
 interface IMerkleSeasonLandNFT {
@@ -213,14 +212,14 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
             IMerkleSeasonLandNFT(landAddress).landCountOf(msg.sender) == 0
         ) revert EligibilityMismatch();
 
-        // The winner must preserve the exact eligible balance from snapshot through claim.
+        // Score is earned through effective production claims and valid thefts. It is
+        // independent of the winner's remaining or transferred ERC-20 token balance.
         bytes32 leaf = keccak256(abi.encode(seasonId, snapshotBlock[seasonId], msg.sender, eligibleScore, rank, amount));
         if (!MerkleProof.verify(proof, merkleRoot[seasonId], leaf)) revert InvalidProof();
-        if (IMerkleSeasonToken(tokenAddress).eligibleBalanceOf(msg.sender) != eligibleScore) revert EligibilityMismatch();
+        if (IMerkleSeasonToken(tokenAddress).rankingScoreOf(msg.sender) != eligibleScore) revert EligibilityMismatch();
         if (claimedAmount[seasonId] + amount > totalAllocated[seasonId] || amount > totalAccounted) revert InvalidAmount();
 
         prizeClaimed[seasonId][msg.sender] = true;
-        IMerkleSeasonToken(tokenAddress).burnEligibleForPrize(msg.sender, eligibleScore);
         claimedAmount[seasonId] += amount;
         totalAccounted -= amount;
         wld.safeTransfer(msg.sender, amount);
