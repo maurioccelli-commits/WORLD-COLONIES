@@ -6,7 +6,7 @@
 
 - Rama candidata: `optimization/atomic-sales-merkle-ranking`.
 - PR #26: abierto como draft.
-- Último commit registrado al actualizar este documento: `8403297593b1c91c56871ecaf1e4560098d50c2a`.
+- Último commit registrado al actualizar este documento: `9d1f4571d98a6431ab105c57944634e867072db0`.
 - No se ha fusionado ni desplegado esta rama. No se enviaron transacciones desde esta candidata.
 - World Chain Sepolia (chain ID 4801) tiene un despliegue técnico anterior con MockWLD y ventas detenidas. Esta rama no modifica ese despliegue.
 - No hay despliegue Mainnet ni pool Uniswap financiado.
