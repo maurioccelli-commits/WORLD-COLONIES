@@ -101,7 +101,7 @@ describe("Merkle ranking end-to-end", function () {
       [playerC.address.toLowerCase(), playerC]
     ]);
     // A winner can freely transfer earned CLY after finalization without losing ranking score.
-    await token.connect(playerA).transfer(playerB.address, ethers.parseUnits("100", 18));
+    await token.connect(playerA).transfer(playerB.address, ethers.parseUnits("7200", 18));
     expect(await token.rankingScoreOf(playerA.address)).to.equal(ethers.parseUnits("7200", 18));
     expect(await token.rankingScoreOf(playerB.address)).to.equal(ethers.parseUnits("3600", 18));
 
@@ -122,8 +122,8 @@ describe("Merkle ranking end-to-end", function () {
     }
 
     expect(await wld.balanceOf(playerA.address)).to.equal(469n);
-    expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseUnits("7100", 18));
-    expect(await token.balanceOf(playerB.address)).to.equal(ethers.parseUnits("3700", 18));
+    expect(await token.balanceOf(playerA.address)).to.equal(0n);
+    expect(await token.balanceOf(playerB.address)).to.equal(ethers.parseUnits("10800", 18));
     expect(await wld.balanceOf(playerB.address)).to.equal(313n);
     expect(await wld.balanceOf(playerC.address)).to.equal(218n);
     expect(await vault.claimedAmount(1)).to.equal(1000n);
