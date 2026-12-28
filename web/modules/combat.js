@@ -158,10 +158,6 @@ async function refreshCombatConsumables(signal){
   try{
    const [owner,activeUntil]=await Promise.all([land.ownerOf(selected),current.shieldActiveUntil(selected)]);
    const mine=owner.toLowerCase()===requestedWallet.toLowerCase();
-   const shieldButton=$("targetShieldBtn");
-   if(shieldButton){shieldButton.style.display=mine?"":"none";shieldButton.disabled=!mine||shields===0n||BigInt(activeUntil)>BigInt(Math.floor(Date.now()/1000));}
-   const attackButton=$("targetAttackBoostBtn");
-   if(attackButton)attackButton.disabled=boosts===0n||combatActionInFlight||attackButton.style.display==="none";
   }catch(_){
    setDisabled("targetShieldBtn",true);setDisabled("targetAttackBoostBtn",true);
   }
