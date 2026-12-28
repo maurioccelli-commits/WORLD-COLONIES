@@ -23,7 +23,8 @@ describe("CombatConsumables", function () {
     const Consumables = await ethers.getContractFactory("CombatConsumables");
     const consumables = await Consumables.deploy(
       owner.address, await wld.getAddress(), await land.getAddress(), await manager.getAddress(),
-      await vault.getAddress(), development.address, creator.address, 1
+      await vault.getAddress(), development.address, creator.address, 1,
+      ethers.parseEther("0.05"), ethers.parseEther("0.15")
     );
     await vault.setSaleAuthorization(await consumables.getAddress(), true);
     await wld.mint(buyer.address, ethers.parseEther("10"));
@@ -43,7 +44,7 @@ describe("CombatConsumables", function () {
     await consumables.connect(buyer).buyShields(2);
     await consumables.connect(buyer).buyAttackBoosts(1);
 
-    const total = ethers.parseEther("0.15");
+    const total = ethers.parseEther("0.25");
     expect(await consumables.shieldBalanceOf(buyer.address)).to.equal(2n);
     expect(await consumables.attackBoostBalanceOf(buyer.address)).to.equal(1n);
     expect(await vault.prizePool(1)).to.equal(total * 7250n / 10000n);
