@@ -304,7 +304,7 @@ async function buildLiveRanking({provider,seasonManagerAddress,seasonId,fromBloc
       validTheftCount:BigInt(validTheftCount),lastScoreAccruedAt:BigInt(lastScoreAccruedAt)
     };
   });
-  const ranked=rankCandidates(rows.filter(row=>row.score>0n&&row.landCount>0n));
+  const ranked=rankCandidates(rows.filter(row=>row.score/RANKING_SCALE>0n&&row.landCount>0n));
   return {
     schema:"world-colonies.live-ranking.v1",
     seasonId:Number(seasonId),snapshotBlock,
