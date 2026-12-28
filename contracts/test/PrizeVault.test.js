@@ -82,9 +82,9 @@ describe("PrizeVault", function () {
 
   it("pays only the finalized ranking and allows each winner to claim once", async function () {
     const { playerA, playerB, manager, wld, vault, production, start } = await fixture();
-    await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1]);
-    await production.connect(playerB).claimProduction([2, 3]);
+    await moveTo(start + 3 * 3600);
+    await production.connect(playerA).claimProduction();
+    await production.connect(playerB).claimProduction();
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
@@ -106,9 +106,9 @@ describe("PrizeVault", function () {
 
   it("allows the owner to manually deliver only an already allocated prize once", async function () {
     const { owner, playerA, playerB, outsider, manager, wld, vault, production, start } = await fixture();
-    await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1]);
-    await production.connect(playerB).claimProduction([2, 3]);
+    await moveTo(start + 3 * 3600);
+    await production.connect(playerA).claimProduction();
+    await production.connect(playerB).claimProduction();
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
@@ -136,9 +136,9 @@ describe("PrizeVault", function () {
 
   it("splits the combined first and second place prizes equally on a tie", async function () {
     const { playerA, playerB, manager, vault, production, start } = await fixture();
-    await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1, 4]);
-    await production.connect(playerB).claimProduction([2, 3]);
+    await moveTo(start + 3 * 3600);
+    await production.connect(playerA).claimProduction();
+    await production.connect(playerB).claimProduction();
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
@@ -318,8 +318,8 @@ describe("PrizeVault", function () {
   it("redistributes all vacant positions equally when fewer than 30 players participate", async function () {
     const { playerA, manager, wld, vault, land, minter, production, start } = await fixture(30, false);
     await minter.mint(playerA.address, 1);
-    await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1]);
+    await moveTo(start + 3 * 3600);
+    await production.connect(playerA).claimProduction();
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
