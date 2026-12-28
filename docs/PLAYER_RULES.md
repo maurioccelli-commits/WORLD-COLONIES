@@ -82,16 +82,16 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 - **Potenciador de ataque:** 0,05 WLD por unidad. Se consume al ejecutar el ataque y suma 25 puntos porcentuales a la fuerza base.
 - Escudos y potenciadores usan el mismo reparto que parcelas y avatares: 72,5% pozo de premios, 12,5% desarrollo y operación, 10% creador y 5% tesorería de liquidez.
 
-## 8. Elegibilidad y premios
+## 8. Puntuación y premios
 
-- La producción reclamada y los robos válidos generan saldo elegible para el ranking.
-- Comprar CLY o recibirlo por una transferencia ordinaria no genera elegibilidad.
-- Las transferencias, ventas o gastos de saldo elegible consumen la elegibilidad del emisor. Comprar tokens después no la restaura.
-- El ranking final se calcula mediante un indexador externo y se fija con una raíz Merkle.
-- Para cobrar el premio, cada ganador debe conservar íntegramente y sin cambios el saldo elegible exacto registrado en el snapshot de cierre hasta el momento de reclamar. Si vende, transfiere o gasta cualquier parte, pierde la elegibilidad y no puede cobrar; las compras entrantes no la restauran. El contrato valida la prueba, quema ese saldo y paga el WLD en la misma transacción.
-- La raíz tiene una ventana de revisión operativa de 24 horas. Esa revisión no es un mecanismo on-chain de fraude/desafío.
-- El plazo para reclamar es de 30 días desde el cierre de la temporada. Si hay menos de 30 ganadores, se pagan únicamente las posiciones ocupadas: los porcentajes de puestos vacantes no se redistribuyen. Los importes vacantes, los premios no reclamados y los residuos indivisibles permanecen en el vault; después de los 30 días, el saldo restante se asigna a administración.
-- La distribución de las 30 posiciones está publicada en [Pozo de premios y ranking](PRIZE_POOL_AND_RANKING.md).
+- La producción efectivamente reclamada y los robos válidos con botín positivo generan puntos de ranking.
+- Comprar CLY o recibirlo por una transferencia no genera puntos. Vender, transferir o gastar CLY tampoco reduce la puntuación histórica.
+- La puntuación final se calcula mediante un indexador externo y se fija con una raíz Merkle.
+- Para cobrar, el ganador debe poseer al menos una parcela comprada durante esa temporada y disponer de CLY suficiente para quemar exactamente el importe de su puntuación final (18 decimales). No necesita conservar un saldo elegible del snapshot ni mantener los tokens originales: puede reunir CLY después. La quema y el pago WLD ocurren en la misma transacción.
+- La raíz tiene una ventana de revisión pública de 24 horas. Esa revisión no es un mecanismo on-chain de fraude/desafío.
+- Hay hasta 100 posiciones premiadas. Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo; el residuo indivisible se asigna a los puestos superiores.
+- El plazo para reclamar es de 30 días desde el cierre. Después, los premios no reclamados y cualquier importe vacante se asignan a administración.
+- La distribución completa de 100 posiciones está publicada en [Pozo de premios y ranking](PRIZE_POOL_AND_RANKING.md).
 
 ## 9. Ingresos de las ventas
 
