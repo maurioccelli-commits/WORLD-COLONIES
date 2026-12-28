@@ -35,7 +35,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     IMerkleSeasonManager public immutable seasonManager;
 
     mapping(address => bool) public authorizedSales;
-    mapping(address => bool) public authorizedFinalizers;
+    mapping(uint256 => mapping(address => bool)) public authorizedFinalizers;
     mapping(uint256 => uint256) public prizePool;
     mapping(uint256 => uint256) public claimedAmount;
     mapping(uint256 => uint256) public winnerCount;
@@ -74,7 +74,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error PrizesAlreadySwept();
 
     event SaleAuthorizationChanged(address indexed sale, bool authorized);
-    event FinalizerAuthorizationChanged(address indexed finalizer, bool authorized);
+    event FinalizerAuthorizationChanged(uint256 indexed seasonId, address indexed finalizer, bool authorized);
     event MerkleRootCancelled(uint256 indexed seasonId, bytes32 indexed previousRoot);
     event PrizeDepositRecorded(uint256 indexed seasonId, address indexed sale, uint256 amount);
     event MerkleRootPublished(uint256 indexed seasonId, bytes32 indexed root, uint256 snapshotBlock, uint256 winnerCount, uint256 totalAllocated, uint64 reviewEndsAt);
@@ -88,9 +88,9 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         _;
     }
 
-    modifier onlySeasonAdminOrFinalizer() {
+    modifier onlySeasonAdminOrFinalizer(uint256 seasonId) {
         if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
-        if (msg.sender != owner() && !authorizedFinalizers[msg.sender]) revert OnlyAuthorizedFinalizer();
+        if (msg.sender != owner() && !authorizedFinalizers[seasonId][msg.sender]) revert OnlyAuthorizedFinalizer();
         _;
     }
 
@@ -117,10 +117,12 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit SaleAuthorizationChanged(sale, authorized);
     }
 
-    function setAuthorizedFinalizer(address finalizer, bool authorized) external onlySeasonAdmin {
+    function setAuthorizedFinalizer(uint256 seasonId, address finalizer, bool authorized) external onlySeasonAdmin {
         if (finalizer == address(0)) revert ZeroAddress();
-        authorizedFinalizers[finalizer] = authorized;
-        emit FinalizerAuthorizationChanged(finalizer, authorized);
+        (address tokenAddress,,) = seasonManager.seasons(seasonId);
+        if (tokenAddress == address(0)) revert InvalidSeason();
+        authorizedFinalizers[seasonId][finalizer] = authorized;
+        emit FinalizerAuthorizationChanged(seasonId, finalizer, authorized);
     }
 
     function recordDeposit(uint256 seasonId, uint256 amount) external {
@@ -141,7 +143,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         uint256 snapshotBlock_,
         uint256 winners,
         uint256 allocated
-    ) external onlySeasonAdminOrFinalizer {
+    ) external onlySeasonAdminOrFinalizer(seasonId) {
         if (!seasonManager.isModuleOperational(seasonId, 5) || !seasonManager.isModuleOperational(seasonId, 6)) revert ModulePaused();
         (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
