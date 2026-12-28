@@ -190,15 +190,15 @@ async function runMerkleHealthProbe(key,timeout){
    "function getModuleState(uint256,uint8) view returns(uint8)"
   ]);
   const vaultCheck=adminHealthContract(addr("prizeVault"),["function authorizedSales(address) view returns(bool)"]);
-  const [id,landAddress,engine,combatLink,shieldPrice,boostPrice,duration,dailyLimit,wldAddress,saleWld,authorized,operational,state,emergencyPaused]=await timeout(Promise.all([
-   combatConsumables.seasonId(),combatConsumables.landNFT(),combatConsumables.combatEngine(),combat.consumables(),
+  const [id,landAddress,consumablesManager,engine,combatLink,engineManager,shieldPrice,boostPrice,duration,dailyLimit,wldAddress,saleWld,authorized,operational,state,emergencyPaused]=await timeout(Promise.all([
+   combatConsumables.seasonId(),combatConsumables.landNFT(),combatConsumables.seasonManager(),combatConsumables.combatEngine(),combat.consumables(),combat.seasonManager(),
    combatConsumables.SHIELD_PRICE(),combatConsumables.ATTACK_BOOST_PRICE(),combatConsumables.SHIELD_DURATION(),
    combatConsumables.MAX_SHIELD_USES_PER_LOCAL_DAY(),combatConsumables.wld(),sale.wld(),
    vaultCheck.authorizedSales(await combatConsumables.getAddress()),managerCheck.isModuleOperational(seasonId,9),
    managerCheck.getModuleState(seasonId,9),managerCheck.emergencyPaused()
   ]));
   if(BigInt(id)!==BigInt(seasonId)||landAddress.toLowerCase()!==addr("landNFT").toLowerCase())throw Error("CombatConsumables apunta a otra temporada o colección de parcelas.");
-  if(engine.toLowerCase()!==(await combat.getAddress()).toLowerCase()||combatLink.toLowerCase()!==(await combatConsumables.getAddress()).toLowerCase())throw Error("CombatEngine y CombatConsumables no están vinculados entre sí.");
+  if(consumablesManager.toLowerCase()!==manager.target.toLowerCase()||engineManager.toLowerCase()!==manager.target.toLowerCase()||engine.toLowerCase()!==(await combat.getAddress()).toLowerCase()||combatLink.toLowerCase()!==(await combatConsumables.getAddress()).toLowerCase())throw Error("CombatEngine y CombatConsumables no están vinculados entre sí.");
   if(BigInt(shieldPrice)!==ethers.parseEther("0.05")||BigInt(boostPrice)!==ethers.parseEther("0.15")||BigInt(duration)!==10800n||BigInt(dailyLimit)!==2n)throw Error("Los precios o límites de escudos/potenciadores no coinciden con las reglas aprobadas.");
   if(wldAddress.toLowerCase()!==saleWld.toLowerCase()||!authorized)throw Error("Los consumibles no usan el WLD de la venta de parcelas o no están autorizados en MerklePrizeVault.");
   const paused=emergencyPaused||!operational||Number(state)!==0;
