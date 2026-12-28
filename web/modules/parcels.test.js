@@ -5,7 +5,7 @@ const fs=require("node:fs");
 const vm=require("node:vm");
 const source=fs.readFileSync(require.resolve("./parcels.js"),"utf8");
 const context={};
-vm.runInNewContext(source+"\nthis.splitLandBatch=splitLandBatch;this.landPurchaseAmounts=landPurchaseAmounts;",context);
+vm.runInNewContext(source+"\nthis.landPurchaseAmounts=landPurchaseAmounts;",context);
 const landAmounts=context.landPurchaseAmounts;
 
 test("parcel cards show defense from each parcel's actual progression state",()=>{
