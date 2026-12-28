@@ -38,14 +38,14 @@ test("off-chain prize allocation shares occupied tie positions and leaves vacant
  assert.deepEqual(winners.map(row=>row.rank),[1,2,3,4]);
 });
 
-test("cutoff ties are all included and all 30 positions are distributed",()=>{
+test("cutoff ties are all included and indivisible remainder stays in the vault",()=>{
  const ranked=Array.from({length:35},(_,i)=>({
   account:"0x"+(i+1).toString(16).padStart(40,"0"),
   score:i<29?BigInt(100-i):1n
  }));
  const winners=allocatePrizes(ranked,1000000n);
  assert.equal(winners.length,35);
- assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),1000000n);
+ assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),999998n); // 2 indivisible units remain reserved in the vault
 });
 
 test("Merkle proofs bind season, snapshot block, account, score, rank and amount",()=>{
