@@ -38,7 +38,8 @@ describe("Combat avatar soulbound sale", function () {
       await manager.getAddress(),
       await vault.getAddress(),
       development.address,
-      creator.address
+      creator.address,
+      ethers.parseUnits("2.5", 18)
     );
 
     await vault.setSaleAuthorization(await sale.getAddress(), true);
