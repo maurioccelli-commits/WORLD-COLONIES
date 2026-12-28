@@ -38,11 +38,19 @@ describe("ProductionEngine", function () {
     const ranking = await Ranking.deploy(await manager.getAddress(), 1, 3);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
 
+    const Progression = await ethers.getContractFactory("LandProgression");
+    const progression = await Progression.deploy(
+      await land.getAddress(), await manager.getAddress(), await token.getAddress(), 1, owner.address, ethers.ZeroAddress
+    );
+    await manager.setSeasonModule(1, await progression.getAddress(), false, true);
+
     const Engine = await ethers.getContractFactory("ProductionEngine");
     const engine = await Engine.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
+    await engine.setLandProgression(await progression.getAddress());
+    await progression.setProductionEngine(await engine.getAddress());
     await manager.setSeasonModule(1, await engine.getAddress(), true, false);
 
-    return { owner, playerA, playerB, outsider, land, minter, manager, token, ranking, engine, eventEngine, start };
+    return { owner, playerA, playerB, outsider, land, minter, manager, token, ranking, progression, engine, eventEngine, start };
   }
 
   async function moveTo(timestamp) {
@@ -70,6 +78,19 @@ describe("ProductionEngine", function () {
       .to.be.revertedWithCustomError(Engine, "InvalidSeason");
     await expect(Engine.deploy(await land.getAddress(), await manager.getAddress(), 1, ethers.MaxUint256))
       .to.be.revertedWithCustomError(Engine, "InvalidRate");
+  });
+
+  it("checkpoints the old production rate before a parcel upgrade", async function () {
+    const { playerA, progression, engine, token, start } = await fixture();
+    await moveTo(start + 3600);
+    await engine.connect(playerA).claimProduction();
+    expect(await token.balanceOf(playerA.address)).to.equal(20n);
+
+    await progression.connect(playerA).upgradeLand(1, 1); // Mining specialization, level 1 -> 2.
+    expect(await progression.productionMultiplierBpsOf(1)).to.equal(10_500n);
+    await moveTo(start + 2 * 3600);
+    expect((await engine.pendingProduction(1))[1]).to.equal(21n);
+    expect((await engine.pendingProduction(2))[1]).to.equal(10n);
   });
 
   it("rejects event-engine weighted seconds above the supported 10x ceiling", async function () {
