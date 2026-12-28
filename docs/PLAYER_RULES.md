@@ -80,7 +80,7 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 
 - **Escudo:** 0,05 WLD por unidad. Una activación protege una parcela durante 3 horas. Máximo dos activaciones por parcela y día calendario de Argentina.
 - **Potenciador de ataque:** precio predeterminado de esta candidata: 0,15 WLD por unidad. Este precio es provisional y requiere confirmación antes de Mainnet. Se consume al ejecutar el ataque y suma 25 puntos porcentuales a la fuerza base.
-- Las ventas de consumibles usan el mismo reparto de ingresos de las ventas de parcelas y avatares.
+- El reparto de ingresos de escudos y potenciadores se informa antes de habilitar su venta y queda fijado en el contrato de la temporada; todavía requiere aprobación específica.
 
 ## 8. Elegibilidad y premios
 
@@ -95,7 +95,7 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 
 ## 9. Ingresos de las ventas
 
-La presentación pública informa que el **72,5%** de los ingresos va al pozo de premios y que el **27,5% restante** se destina a otros conceptos del proyecto. La interfaz pública no desglosa la participación del creador.
+Para las ventas de parcelas y avatares, la presentación pública informa que el **72,5%** de los ingresos va al pozo de premios y que el **27,5% restante** se destina a otros conceptos del proyecto. La interfaz pública no desglosa la participación del creador. El reparto de consumibles es independiente y se mostrará antes de habilitar esas ventas.
 
 ## 10. World ID
 
