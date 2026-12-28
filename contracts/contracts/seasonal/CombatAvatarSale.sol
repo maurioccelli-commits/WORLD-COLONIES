@@ -32,7 +32,7 @@ interface ICombatAvatarNFT {
 contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
-    uint256 public constant AVATAR_PRICE = 2_500_000_000_000_000_000; // 2.50 WLD (18 decimals)
+    uint256 public immutable AVATAR_PRICE;
     uint256 public constant PRIZE_BPS = 7_250;
     uint256 public constant DEVELOPMENT_BPS = 1_250;
     uint256 public constant LIQUIDITY_BPS = 500;
@@ -54,6 +54,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     error SaleAlreadyStarted();
     error SaleNotStarted();
     error InvalidQuantity();
+    error InvalidPrice();
     error InvalidPrizeSeason();
     error SaleWindowClosed();
     error AdminOwnerMismatch();
@@ -86,8 +87,10 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         address seasonManager_,
         address prizeVault_,
         address developmentTreasury_,
-        address creatorTreasury_
+        address creatorTreasury_,
+        uint256 avatarPrice_
     ) Ownable(initialOwner) {
+        if (avatarPrice_ == 0) revert InvalidPrice();
         if (
             initialOwner == address(0) ||
             wld_ == address(0) ||
@@ -105,6 +108,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         prizeVault = prizeVault_;
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
+        AVATAR_PRICE = avatarPrice_;
         liquidityTreasury = address(this);
     }
 
