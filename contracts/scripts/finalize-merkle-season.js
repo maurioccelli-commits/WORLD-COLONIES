@@ -75,7 +75,13 @@ async function processSeason({ manager, managerOwner, provider, operator, season
     return;
   }
 
-  let rootPublished = await vault.rootPublished(seasonId);
+  let rootPublished;
+  try {
+    rootPublished = await vault.rootPublished(seasonId);
+  } catch {
+    console.log(`Season ${seasonId}: registered vault is legacy/non-Merkle; use its legacy finalizer and skip.`);
+    return;
+  }
   const isOwner = operator.address.toLowerCase() === vaultOwner.toLowerCase();
   const canPublishRoot = isOwner || await vault.authorizedFinalizers(seasonId, operator.address);
   if (!rootPublished && !canPublishRoot) {
