@@ -364,10 +364,9 @@ contract ProductionEngine is ReentrancyGuard {
         nextRemainder = numerator % PRODUCTION_DENOMINATOR;
     }
 
-    function _settlementCutoff(uint64 from, uint64 cutoff) internal view returns (uint64) {
-        if (cutoff <= from) return from;
-        if (cutoff >= seasonEndTime) return cutoff;
-        return from + uint64((uint256(cutoff - from) / SECONDS_PER_HOUR) * SECONDS_PER_HOUR);
+    function _settlementCutoff(uint64 from, uint64 cutoff) internal pure returns (uint64) {
+        // Production accrues continuously; do not round gameplay settlement down to full hours.
+        return cutoff > from ? cutoff : from;
     }
 
     function _accrualStart(uint256 landId) internal view returns (uint64 from) {
