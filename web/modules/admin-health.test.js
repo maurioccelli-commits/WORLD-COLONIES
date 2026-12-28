@@ -27,11 +27,12 @@ test("administrative health dashboard covers every player-facing and operational
  }
 });
 
-test("ranking health probe checks token linkage, top-30 eligibility and pause state",()=>{
+test("ranking health probe compares the heap with persistent historical ranking scores, not transferable provenance",()=>{
  const fs=require("node:fs");
  const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
  assert.match(admin,/ranking\.topEntries\(30\)/);
- assert.match(admin,/eligibleBalanceOf\(account\)/);
+ assert.match(admin,/rankingScoreOf\(account\)/);
+ assert.doesNotMatch(admin,/tokenRead\.eligibleBalanceOf\(account\)/);
  assert.match(admin,/ranking\.seasonToken\(\)/);
  assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,5\)/);
  assert.match(admin,/managerCheck\.emergencyPaused\(\)/);
