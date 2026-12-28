@@ -28,7 +28,7 @@ interface ICombatAvatarNFT {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-/// @notice Primary soulbound-avatar sale. Fixed price and 72.5/12.5/10/5 payment split.
+/// @notice Primary soulbound-avatar sale. Immutable per-season price and approved 72.5/12.5/10/5 payment split.
 contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
