@@ -45,6 +45,7 @@ contract SeasonToken is ERC20 {
     mapping(address => uint256) public theftScoreOf;
     mapping(address => uint256) public validTheftCountOf;
     mapping(address => uint64) public lastScoreAccruedAt;
+    uint256 public constant RANKING_SCORE_SCALE = 1e12;
     mapping(address => uint256) public lockedEligibleOf;
     bool public productionFinalized;
 
@@ -287,10 +288,15 @@ contract SeasonToken is ERC20 {
     }
 
     function _increaseRankingScore(address account, uint256 amount, uint64 scoreTimestamp) internal {
-        uint256 nextScore = rankingScoreOf[account] + amount;
+        uint256 previousScore = rankingScoreOf[account];
+        uint256 nextScore = previousScore + amount;
         if (nextScore > type(uint192).max) revert InvalidAmount();
         rankingScoreOf[account] = nextScore;
-        lastScoreAccruedAt[account] = scoreTimestamp;
+        // Tie-break D records when the six-decimal ranking score actually advances,
+        // not when an accrual changes only sub-micro score dust.
+        if (nextScore / RANKING_SCORE_SCALE > previousScore / RANKING_SCORE_SCALE) {
+            lastScoreAccruedAt[account] = scoreTimestamp;
+        }
         if (
             rankingEngine != address(0) &&
             !productionFinalized &&
