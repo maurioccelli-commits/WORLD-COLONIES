@@ -240,6 +240,12 @@ async function main() {
 
   const productionInterface = new ethers.Interface(["function setLandProgression(address)"]);
   const progressionInterface = new ethers.Interface(["function setProductionEngine(address)"]);
+  const liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
+  if (liquidityTreasuryAddress) {
+    if (!ethers.isAddress(liquidityTreasuryAddress) || (await operator.provider.getCode(liquidityTreasuryAddress)) === "0x") {
+      throw new Error("LIQUIDITY_TREASURY_ADDRESS debe ser un contrato válido.");
+    }
+  }
   const transactions = [
     createSafeTransaction(managerAddress, managerInterface, "setSeasonAvatarNFT", [seasonId.toString(), avatarAddress]),
     createSafeTransaction(productionAddress, productionInterface, "setLandProgression", [progressionAddress]),
@@ -258,12 +264,17 @@ async function main() {
     createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), combatAddress, false, true]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonClosureModules", [seasonId.toString(), productionAddress, vaultAddress])
   ];
+  if (liquidityTreasuryAddress) {
+    const liquidityInterface = new ethers.Interface(["function setLiquidityTreasury(address)"]);
+    transactions.push(createSafeTransaction(landSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
+    transactions.push(createSafeTransaction(avatarSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
+  }
 
   if (ownerIsSafe) {
     const batch = createSafeBatch({
       chainId: 4801, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
       name: "WORLD COLONIES · Desplegar y configurar temporada " + seasonId,
-      description: "Quince operaciones administrativas: registrar avatar NFT, autorizar ventas, enlazar controladores, vincular progresión con producción, configurar ranking/eventos/producción/combate y registrar cierre. Requiere dos de tres firmas.",
+      description: transactions.length + " operaciones administrativas: registrar avatar NFT, autorizar ventas, enlazar controladores, vincular progresión con producción, configurar ranking/eventos/producción/combate, destino de liquidez opcional y cierre. Requiere dos de tres firmas.",
       transactions
     });
     writeBatch(batch, batchOutput);
@@ -284,6 +295,10 @@ async function main() {
     await (await manager.setSeasonModule(seasonId, progressionAddress, false, true)).wait();
     await (await manager.setSeasonModule(seasonId, combatAddress, false, true)).wait();
     await (await manager.setSeasonClosureModules(seasonId, productionAddress, vaultAddress)).wait();
+    if (liquidityTreasuryAddress) {
+      await (await landSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+      await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+    }
     if (!(await token.combatControllers(combatAddress))) throw new Error("CombatEngine no quedó autorizado como controlador de combate de la temporada.");
     console.log("Configuración de temporada ejecutada directamente por la billetera propietaria.");
   }
