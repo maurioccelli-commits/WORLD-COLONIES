@@ -117,6 +117,7 @@ async function updateCandidateIndexUnlocked(seasonId,tokenAddress,fromBlock,toBl
    const logs=await provider.getLogs({address:tokenAddress,fromBlock:start,toBlock:end,topics:[ELIGIBILITY_TOPICS]});
    const accounts=eligibleAccountsFromLogs(logs);
    const block=await provider.getBlock(end);
+   if(!block?.hash)throw new Error("Unable to verify the last block hash; refusing to advance the persistent indexer cursor.");
    await rankingStore.saveChunk({
     chainId,managerAddress:MANAGER_ADDRESS,seasonId,accounts,cursor:end+1,
     blockHash:block?.hash||null
