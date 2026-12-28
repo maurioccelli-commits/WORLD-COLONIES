@@ -195,8 +195,6 @@ async function main() {
   if (avatarSalesStart >= Number((await manager.seasons(seasonId)).endTime)) throw new Error("Devnet season ended before the phase-two avatar window.");
   await ethers.provider.send("evm_setNextBlockTimestamp", [avatarSalesStart]);
   await ethers.provider.send("evm_mine", []);
-  await manager.openAvatarSales(seasonId);
-  await (await avatarSale.startSale()).wait();
   for (let i = 1; i <= 8; i++) await (await avatarSale.connect(signers[i]).buyAvatars(1)).wait();
 
   const addresses = {
