@@ -128,7 +128,8 @@ async function main() {
     await manager.getAddress(),
     await vault.getAddress(),
     developmentTreasury,
-    creatorTreasury
+    creatorTreasury,
+    ethers.parseEther(process.env.COMBAT_AVATAR_PRICE_WLD || "2.5")
   ]);
   await (await vault.setSaleAuthorization(await avatarSale.getAddress(), true)).wait();
   await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
