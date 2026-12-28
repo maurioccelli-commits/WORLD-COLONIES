@@ -1,3 +1,5 @@
+> **Documento histórico de planificación:** la propuesta original se conserva como registro. La arquitectura implementada y las reglas actuales están en [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md) y [ONCHAIN_CONTRACT_DESIGN.md](ONCHAIN_CONTRACT_DESIGN.md). No usar este plan para configurar despliegues actuales.
+
 # Plan de reconstrucción arquitectónica modular — WORLD COLONIES
 
 **Estado:** propuesta técnica basada en la auditoría estructural de `devnet-online`.
