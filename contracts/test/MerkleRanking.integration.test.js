@@ -66,6 +66,10 @@ describe("Merkle ranking end-to-end", function () {
     expect(await token.rankingScoreOf(playerA.address)).to.equal(ethers.parseUnits("7200", 18));
     expect(await token.rankingScoreOf(playerB.address)).to.equal(ethers.parseUnits("3600", 18));
     expect(await token.rankingScoreOf(playerC.address)).to.equal(ethers.parseUnits("3600", 18));
+    expect(await token.productionScoreOf(playerA.address)).to.equal(ethers.parseUnits("7200", 18));
+    expect(await token.theftScoreOf(playerA.address)).to.equal(0n);
+    expect(await token.validTheftCountOf(playerA.address)).to.equal(0n);
+    expect(await token.lastScoreAccruedAt(playerA.address)).to.be.greaterThan(0n);
 
     const snapshot = await buildSeasonSnapshot({
       provider: ethers.provider,
