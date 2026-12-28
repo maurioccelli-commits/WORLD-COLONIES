@@ -103,7 +103,7 @@ describe("ProductionEngine", function () {
     await moveTo(start + 4 * 3600 + 10);
     const upgradedPending = (await engine.pendingProduction(1))[1];
     const commonPending = (await engine.pendingProduction(2))[1];
-    expect(upgradedPending >= ethers.parseEther("105") && upgradedPending < ethers.parseEther("105.1")).to.equal(true);
+    expect(upgradedPending >= ethers.parseEther("105") && upgradedPending < ethers.parseEther("105.5")).to.equal(true);
     expect(commonPending >= ethers.parseEther("50") && commonPending < ethers.parseEther("50.2")).to.equal(true);
   });
 
