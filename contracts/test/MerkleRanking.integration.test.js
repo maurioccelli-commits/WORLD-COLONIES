@@ -35,8 +35,16 @@ describe("Merkle ranking end-to-end", function () {
     await minter.mint(playerB.address, 3);
     await minter.mint(playerC.address, 4);
 
+    const Progression = await ethers.getContractFactory("LandProgression");
+    const progression = await Progression.deploy(
+      await land.getAddress(), await manager.getAddress(), await token.getAddress(), 1, owner.address, ethers.ZeroAddress
+    );
+    await manager.setSeasonModule(1, await progression.getAddress(), false, true);
+
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
+    await production.setLandProgression(await progression.getAddress());
+    await progression.setProductionEngine(await production.getAddress());
     await manager.setSeasonModule(1, await production.getAddress(), true, false);
 
     const Vault = await ethers.getContractFactory("MerklePrizeVault");
