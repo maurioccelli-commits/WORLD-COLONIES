@@ -847,15 +847,18 @@ const ADMIN_OPERATION_MODULES=[
  {id:6,name:"Procesamiento de premios"},{id:7,name:"Cobro de premios"},{id:8,name:"Concesiones administrativas"},{id:9,name:"Consumibles de combate"}
 ];
 const ADMIN_SALE_CONTROL_ABI=[
- "function paused() view returns(bool)","function resumeSale()"
+ "function saleStarted() view returns(bool)","function paused() view returns(bool)","function startSale()","function resumeSale()"
 ];
 async function readAdminSaleStatus(configKey){
  try{
   const address=addr(configKey);
   if(!ethers.isAddress(address)||address.toLowerCase()===zero.toLowerCase())return {configured:false,paused:true};
-  const sale=new ethers.Contract(address,ADMIN_SALE_CONTROL_ABI,readProvider||provider);
+  const isLand=configKey==="landSale";
+  const abi=isLand?ADMIN_SALE_CONTROL_ABI:["function paused() view returns(bool)","function resumeSale()"];
+  const sale=new ethers.Contract(address,abi,readProvider||provider);
   const paused=await sale.paused();
-  return {configured:true,paused};
+  const started=isLand?await sale.saleStarted():true;
+  return {configured:true,started,paused};
  }catch(_){return {configured:false,started:false,paused:true};}
 }
 const ADMIN_OPERATIONS_ABI=[
@@ -1023,6 +1026,7 @@ async function openAdminSale(kind){
   if(!ethers.isAddress(saleAddress)||saleAddress.toLowerCase()===zero.toLowerCase())throw Error("Contrato de venta no configurado.");
   const saleRead=new ethers.Contract(saleAddress,ADMIN_SALE_CONTROL_ABI,readProvider||provider);
   const descriptors=[];
+  if(!(await saleRead.saleStarted()))descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"startSale",args:[]});
   if(await saleRead.paused())descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"resumeSale",args:[]});
   descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:fn,args:[seasonId]});
   await submitAdminOperations(descriptors,"WORLD COLONIES · apertura venta "+kind,
