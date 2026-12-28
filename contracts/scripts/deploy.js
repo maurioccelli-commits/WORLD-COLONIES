@@ -25,12 +25,12 @@ function mainnetEconomicValue(name, fallback, chainId) {
 
 function parseConsumableRevenueSplit(chainId) {
   const names = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
-  const defaults = [7250, 1250, 1000, 500];
+  const defaults = [null, null, null, null];
   const values = names.map((name, index) => {
     const raw = process.env[name];
     if (chainId === 480 && raw === undefined) throw new Error(name + " must be explicitly configured before World Chain Mainnet deployment.");
     const value = raw === undefined ? defaults[index] : Number(raw);
-    if (!Number.isInteger(value) || value < 0) throw new Error(name + " must be a non-negative integer basis-point value.");
+    if (value === null || !Number.isInteger(value) || value < 0) throw new Error(name + " must be explicitly configured; the consumables revenue split is not approved for Mainnet.");
     return value;
   });
   if (values.reduce((sum, value) => sum + value, 0) !== 10000) {
@@ -53,6 +53,7 @@ async function main() {
   const landPriceWld = mainnetEconomicValue("LAND_PRICE_WLD", "10", chainId);
   const avatarPriceWld = mainnetEconomicValue("COMBAT_AVATAR_PRICE_WLD", "2.5", chainId);
   const attackBoostPriceWld = mainnetEconomicValue("ATTACK_BOOST_PRICE_WLD", "0.15", chainId);
+  const shieldPriceWld = mainnetEconomicValue("SHIELD_PRICE_WLD", "0.05", chainId);
   const consumableRevenueSplit = parseConsumableRevenueSplit(chainId);
 
   const localWorldChainMainnetFork = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true" && network.name === "hardhat" && chainId === 480;
@@ -213,7 +214,7 @@ async function main() {
   const consumables = await deployContract("CombatConsumables", [
     deployer.address, wld, await land.getAddress(), await manager.getAddress(), await vault.getAddress(),
     developmentTreasury, creatorTreasury, seasonId,
-    ethers.parseEther(process.env.SHIELD_PRICE_WLD || "0.05"),
+    ethers.parseEther(shieldPriceWld),
     ethers.parseEther(attackBoostPriceWld),
     ...consumableRevenueSplit
   ]);
