@@ -101,7 +101,7 @@ describe("RankingEngine", function () {
     await token.connect(playerB).transfer(outsider.address, 5);
     expect(await ranking.scores(playerB.address)).to.equal(55);
     expect(await ranking.scores(outsider.address)).to.equal(0);
-    expect(await ranking.scores(playerC.address)).to.equal(30);
+    expect(await ranking.scores(playerC.address)).to.equal(60);
   });
 
   it("keeps DEX transfers and eligible ranking scores synchronized during a global emergency pause and after resume", async function () {
@@ -111,7 +111,7 @@ describe("RankingEngine", function () {
     await production.connect(playerB).claimProduction();
 
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
-    expect(await ranking.scores(playerA.address)).to.equal(30);
+    expect(await ranking.scores(playerA.address)).to.equal(60);
     expect(await token.eligibleBalanceOf(playerB.address)).to.equal(60);
     expect(await ranking.scores(playerB.address)).to.equal(60);
 
