@@ -48,12 +48,12 @@ Si A ≤ D, el robo es cero. El límite del 50% aplica a cada ataque individual;
 
 ### Elegibilidad y premios
 
-- Producción reclamada y robos válidos acreditan saldo elegible.
-- Compras y transferencias entrantes no crean elegibilidad. Una transferencia, venta o gasto de CLY elegible consume elegibilidad del emisor.
+- La producción efectivamente reclamada y los robos válidos con botín positivo acreditan puntos de ranking.
+- Comprar, recibir, vender, transferir o gastar CLY no modifica la puntuación histórica.
 - El ranking final se calcula mediante un indexador externo y se publica con una raíz Merkle.
-- Para cobrar, el ganador debe conservar exactamente el saldo elegible del snapshot. El contrato valida la prueba, quema ese saldo y paga el premio WLD en la misma transacción.
-- Hay 30 posiciones premiadas. Los porcentajes están definidos en `docs/PRIZE_POOL_AND_RANKING.md`.
-- La revisión de 24 horas de la raíz no es un mecanismo on-chain de fraude/desafío. Los premios no reclamados pueden pasar a administración 30 días después del cierre.
+- Para cobrar, el ganador debe poseer al menos una parcela comprada en esa temporada y quemar CLY por un importe exactamente igual a su puntuación final. No necesita conservar el saldo del snapshot; puede reunir CLY después. La quema y el pago WLD son atómicos.
+- Hay hasta 100 posiciones premiadas. Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo.
+- La revisión pública de la raíz dura 24 horas. Los premios no reclamados pasan a administración 30 días después del cierre. La distribución completa está en `docs/PRIZE_POOL_AND_RANKING.md`.
 
 ### Ingresos y liquidez
 
