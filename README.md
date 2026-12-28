@@ -64,7 +64,7 @@ Reparto contractual aprobado para ventas de parcelas, avatares y consumibles:
 - 10% creador.
 - 5% reserva de liquidez.
 
-El 5% de WLD de parcelas, avatares y consumibles puede acumularse o enviarse a una tesorería configurada. La creación del pool Uniswap y la aportación de la contraparte CLY no están automatizadas ni aprobadas todavía. No se debe crear ni financiar un pool hasta definir precio, fee tier, rango y fuente de CLY.
+El 5% de WLD de parcelas, avatares y consumibles puede acumularse o enviarse a una tesorería configurada. La contraparte CLY saldrá de la tesorería del proyecto. La creación del pool Uniswap y el aporte automático WLD+CLY todavía no están implementados; faltan el gestor AMM y la definición de fee tier, rango, capital y política de gestión.
 
 ## Devnet y vistas previas
 
@@ -75,7 +75,7 @@ La vista Render de desarrollo es una vista previa técnica y no equivale a una M
 - La rama candidata incluye contratos, interfaz y documentación actualizados, pero la CI no se ha vuelto a ejecutar sobre el último commit. No debe fusionarse hasta obtener una ejecución verde y revisar sus resultados.
 - Falta validar end-to-end las operaciones agrupadas con World App/MiniKit. El flag `WC_WORLD_APP_BATCH_READY` permanece desactivado.
 - El indexador no está alojado y `rankingApiUrl` sigue vacío. El finalizador Merkle sigue siendo manual; el worker autónomo con clave operativa separada aún no está implementado.
-- No hay auditoría externa.
+- No se contratará auditoría externa paga; la validación continúa mediante pruebas automatizadas, análisis estático y revisión interna.
 - No se ha fusionado, desplegado ni enviado transacciones desde esta candidata.
 
 ## Documentación vigente
