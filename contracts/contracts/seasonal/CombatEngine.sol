@@ -25,6 +25,13 @@ interface ICombatProduction {
     function stealPendingProduction(uint256 landId, address expectedOwner, address attacker, uint256 amount) external;
 }
 interface ICombatSeasonToken { function balanceOf(address account) external view returns (uint256); }
+interface ICombatConsumables {
+    function seasonId() external view returns (uint256);
+    function landNFT() external view returns (address);
+    function isShieldActive(uint256 landId) external view returns (bool);
+    function attackBoostBalanceOf(address account) external view returns (uint256);
+    function consumeAttackBoost(address attacker) external;
+}
 
 /// @notice Deterministic combat. Attack windows are global; CLY is read from the wallet
 ///         at the instant of each attack and is never reserved, locked or burned.
@@ -50,6 +57,7 @@ contract CombatEngine is ReentrancyGuard {
     ICombatSeasonToken public immutable seasonToken;
     ICombatLandProgression public immutable landProgression;
     uint256 public immutable seasonId;
+    address public consumables;
 
     uint256 public nextAttackId = 1;
     mapping(uint256 => Attack) public attacks;
@@ -69,6 +77,12 @@ contract CombatEngine is ReentrancyGuard {
     error AttackLimitReached();
     error TargetAlreadyAttackedThisWindow();
     error ModulePaused();
+    error InvalidConsumables();
+    error ConsumablesAlreadyConfigured();
+    error ShieldActive();
+    error AttackBoostUnavailable();
+
+    event AttackBoostConsumed(uint256 indexed attackId, address indexed attacker);
 
     event AttackResolved(
         uint256 indexed attackId,
@@ -124,9 +138,29 @@ contract CombatEngine is ReentrancyGuard {
         freeBalance = activeAttack;
     }
 
-    /// @notice Each avatar grants one attempt per global six-hour round. CLY is divided
-    ///         equally across all owned avatars and converted through the approved threshold table.
+    /// @notice One attack per avatar each global six-hour round; wallet CLY is divided evenly.
     function attack(uint256 landId) external nonReentrant returns (uint256 attackId) {
+        return _attack(landId, false);
+    }
+
+    /// @notice Consumes one 0.05 WLD boost for this avatar's attack and adds 25 percentage points.
+    function attackWithBoost(uint256 landId) external nonReentrant returns (uint256 attackId) {
+        return _attack(landId, true);
+    }
+
+    /// @notice Binds the season's consumable ledger once, before the season starts.
+    function setConsumables(address consumables_) external {
+        if (msg.sender != seasonManager.owner()) revert InvalidConsumables();
+        if (consumables != address(0)) revert ConsumablesAlreadyConfigured();
+        if (consumables_ == address(0) || consumables_.code.length == 0) revert InvalidConsumables();
+        (, uint64 startTime,) = seasonManager.seasons(seasonId);
+        if (block.timestamp >= startTime) revert InvalidConsumables();
+        ICombatConsumables candidate = ICombatConsumables(consumables_);
+        if (candidate.seasonId() != seasonId || candidate.landNFT() != address(landNFT)) revert InvalidConsumables();
+        consumables = consumables_;
+    }
+
+    function _attack(uint256 landId, bool useBoost) internal returns (uint256 attackId) {
         if (!seasonManager.isModuleOperational(seasonId, 3)) revert ModulePaused();
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         uint8 phase = seasonManager.currentSeasonPhase(seasonId);
@@ -134,10 +168,18 @@ contract CombatEngine is ReentrancyGuard {
 
         address defender = landNFT.ownerOf(landId);
         if (defender == msg.sender) revert InvalidTarget();
+        if (consumables != address(0) && ICombatConsumables(consumables).isShieldActive(landId)) revert ShieldActive();
         (uint256 attackForce, uint256 defenseForce) = _snapshotForces(msg.sender, defender, landId);
+        if (useBoost) {
+            if (consumables == address(0) || ICombatConsumables(consumables).attackBoostBalanceOf(msg.sender) == 0) {
+                revert AttackBoostUnavailable();
+            }
+            attackForce += 25 ether;
+        }
         _consumeAttempt(msg.sender, landId);
         (uint256 productionAvailable, uint256 stolenAmount) =
             _settleAndResolve(landId, defender, attackForce, defenseForce);
+        if (useBoost) ICombatConsumables(consumables).consumeAttackBoost(msg.sender);
 
         Attack memory record = Attack({
             attacker: msg.sender,
@@ -150,6 +192,7 @@ contract CombatEngine is ReentrancyGuard {
             stolenAmount: stolenAmount
         });
         attackId = _recordAttack(record);
+        if (useBoost) emit AttackBoostConsumed(attackId, msg.sender);
     }
 
     function _snapshotForces(address attacker, address defender, uint256 landId)
