@@ -18,7 +18,7 @@ const TOKEN_ABI = [
   "event EligibilityConsumed(address indexed account,uint256 amount,uint256 remaining)",
   "event CombatCostBurned(address indexed account,uint256 amount,uint256 eligibleConsumed)"
 ];
-const LAND_ABI = ["function purchasedLandCountOf(address) view returns (uint256)"];
+const LAND_ABI = ["function landCountOf(address) view returns (uint256)"];
 const VAULT_ABI = ["function prizePool(uint256) view returns (uint256)"];
 const EVENT_IFACE = new Interface(TOKEN_ABI);
 const ELIGIBILITY_TOPICS = ["EligibleMint","EligibleMoved","EligibilityConsumed","CombatCostBurned"].map(name=>EVENT_IFACE.getEvent(name).topicHash);
@@ -171,7 +171,7 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   const rows=await queryInBatches(candidates,40,async account=>{
     const [score,landCount]=await Promise.all([
       token.eligibleBalanceOf(account,{blockTag:snapshotBlock}),
-      land.purchasedLandCountOf(account,{blockTag:snapshotBlock})
+      land.landCountOf(account,{blockTag:snapshotBlock})
     ]);
     return {account,score:BigInt(score),landCount:BigInt(landCount)};
   });
@@ -226,7 +226,7 @@ async function buildLiveRanking({provider,seasonManagerAddress,seasonId,fromBloc
   const rows=await queryInBatches([...accounts],40,async account=>{
     const [score,landCount]=await Promise.all([
       token.eligibleBalanceOf(account,{blockTag:snapshotBlock}),
-      land.purchasedLandCountOf(account,{blockTag:snapshotBlock})
+      land.landCountOf(account,{blockTag:snapshotBlock})
     ]);
     return {account,score:BigInt(score),landCount:BigInt(landCount)};
   });
