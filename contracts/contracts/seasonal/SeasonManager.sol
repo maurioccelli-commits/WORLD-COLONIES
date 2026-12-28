@@ -341,7 +341,7 @@ contract SeasonManager is Ownable {
         }
     }
 
-    function nextSeasonForSale() external view returns (uint256) {
+    function nextSeasonForSale() public view returns (uint256) {
         uint256 low = 1;
         uint256 high = seasonCount + 1;
         while (low < high) {
