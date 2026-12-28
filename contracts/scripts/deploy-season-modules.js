@@ -5,7 +5,6 @@ const path = require("node:path");
 const { ethers } = require("hardhat");
 const { createSafeBatch, createSafeTransaction } = require("./safe-transaction-builder");
 
-const APPROVED_PRIZE_SCHEDULE_BPS = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)];
 const SAFE_ABI = [
   "function getOwners() view returns(address[])",
   "function getThreshold() view returns(uint256)",
@@ -26,11 +25,7 @@ const MANAGER_ABI = [
 const VAULT_ABI = [
   "function owner() view returns(address)",
   "function wld() view returns(address)",
-  "function rankingEngineOf(uint256) view returns(address)",
-  "function scheduleConfigured(uint256) view returns(bool)",
-  "function setSaleAuthorization(address sale,bool authorized)",
-  "function setRankingEngine(uint256 seasonId,address rankingEngine)",
-  "function setPrizeSchedule(uint256 seasonId,uint16[] sharesBps)"
+  "function setSaleAuthorization(address sale,bool authorized)"
 ];
 const TOKEN_ABI = [
   "function seasonId() view returns(uint256)",
@@ -163,12 +158,12 @@ async function main() {
     throw new Error("La temporada ya comenzó o no queda margen suficiente para desplegar y configurar. Se requiere al menos " + minimumRemaining + " segundos.");
   }
   const token = new ethers.Contract(season.token, TOKEN_ABI, ethers.provider);
-  const [tokenSeasonId, tokenManager, currentRanking, currentProduction, productionFinalized, vaultRanking, scheduleConfigured] = await Promise.all([
+  const [tokenSeasonId, tokenManager, currentRanking, currentProduction, productionFinalized] = await Promise.all([
     token.seasonId(), token.seasonManager(), token.rankingEngine(), token.productionEngine(),
-    token.productionFinalized(), vault.rankingEngineOf(seasonId), vault.scheduleConfigured(seasonId)
+    token.productionFinalized()
   ]);
   if (BigInt(tokenSeasonId) !== seasonId || tokenManager.toLowerCase() !== managerAddress.toLowerCase()) throw new Error("El token de temporada no coincide con el manager o seasonId indicado.");
-  if (currentRanking !== ethers.ZeroAddress || currentProduction !== ethers.ZeroAddress || vaultRanking !== ethers.ZeroAddress || scheduleConfigured || productionFinalized) {
+  if (currentRanking !== ethers.ZeroAddress || currentProduction !== ethers.ZeroAddress || productionFinalized) {
     throw new Error("La temporada ya tiene configuración de ranking/producción/premios o fue finalizada. Se detiene para evitar duplicados.");
   }
 
@@ -200,7 +195,7 @@ async function main() {
   ]);
   await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
 
-  const ranking = await deploy("RankingEngine", [managerAddress, seasonId, 30]);
+  const ranking = await deploy("RankingEngine", [managerAddress, seasonId, 100]);
   const production = await deploy("ProductionEngine", [await land.getAddress(), managerAddress, seasonId, productionRate]);
   const progression = await deploy("LandProgression", [
     await land.getAddress(), managerAddress, season.token, seasonId, adminOwnerAddress, ethers.ZeroAddress
@@ -286,8 +281,6 @@ async function main() {
     createSafeTransaction(progressionAddress, progressionInterface, "setAdminController", [controllerAddress]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonRankingEngine", [seasonId.toString(), rankingAddress]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonEventEngine", [seasonId.toString(), eventAddress]),
-    createSafeTransaction(vaultAddress, vaultInterface, "setRankingEngine", [seasonId.toString(), rankingAddress]),
-    createSafeTransaction(vaultAddress, vaultInterface, "setPrizeSchedule", [seasonId.toString(), APPROVED_PRIZE_SCHEDULE_BPS]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), productionAddress, true, false]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), progressionAddress, false, true]),
     createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), combatAddress, false, true]),
@@ -322,8 +315,6 @@ async function main() {
     await (await progression.setProductionEngine(productionAddress)).wait();
     await (await manager.setSeasonRankingEngine(seasonId, rankingAddress)).wait();
     await (await manager.setSeasonEventEngine(seasonId, eventAddress)).wait();
-    await (await vault.setRankingEngine(seasonId, rankingAddress)).wait();
-    await (await vault.setPrizeSchedule(seasonId, APPROVED_PRIZE_SCHEDULE_BPS)).wait();
     await (await manager.setSeasonModule(seasonId, productionAddress, true, false)).wait();
     await (await manager.setSeasonModule(seasonId, progressionAddress, false, true)).wait();
     await (await manager.setSeasonModule(seasonId, combatAddress, false, true)).wait();
@@ -357,7 +348,6 @@ async function main() {
       combatConsumables: consumablesAddress
     },
     productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
-    prizeScheduleBps: APPROVED_PRIZE_SCHEDULE_BPS,
     safeBatchTransactions: ownerIsSafe ? transactions.length : 0,
     broadcastAdministrativeTransactions: !ownerIsSafe
   }, null, 2));
