@@ -24,7 +24,7 @@ El panel de actividad on-chain está en administración, no en la pantalla princ
 
 ## Funciones actuales de la interfaz
 
-- Consultar WLD, SeasonToken, saldo elegible, temporada y estado de los módulos.
+- Consultar WLD, saldo CLY, puntuación histórica de ranking, temporada y estado de los módulos.
 - Explorar las 18.000 parcelas y consultar propietario, nivel, especialización, producción pendiente y defensa efectiva.
 - Comprar parcelas en lotes desde Mis parcelas; el contrato elige IDs disponibles internamente. La interfaz limita cada operación a 25, aunque el contrato admite hasta 100. La selección desde el mapa es siempre una compra individual y no permite introducir cantidades.
 - Reclamar la producción de todas las parcelas en una sola transacción global, con intervalo de 3 horas. La interfaz muestra la próxima hora disponible y bloquea el botón durante Guerra total.
