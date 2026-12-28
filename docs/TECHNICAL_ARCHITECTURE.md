@@ -43,7 +43,7 @@ Este documento describe la arquitectura de la candidata actual. Para las reglas 
 
 ### Compra agrupada de parcelas
 
-El contrato selecciona internamente IDs disponibles, cobra el total, distribuye WLD y acuña todos los NFT en una transacción. No recibe listas de IDs desde el navegador ni utiliza VRF. Contrato: hasta 100 por lote; cliente: hasta25 por lote.
+El contrato selecciona internamente los IDs disponibles, cobra el total, distribuye WLD y acuña todos los NFT en una sola transacción atómica. No recibe listas de IDs desde el navegador ni utiliza VRF. Contrato y cliente admiten de 1 a 100 parcelas por operación.
 
 ### Reclamo de producción
 
