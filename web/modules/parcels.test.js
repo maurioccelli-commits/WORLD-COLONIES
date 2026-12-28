@@ -57,3 +57,11 @@ test("parcel purchase reconciliation validates the contract's exact 72.5/12.5/5/
  assert.match(source,/liquidityAmount\)===liquidity/);
  assert.doesNotMatch(source,/price\*7500n|price\*1500n/);
 });
+
+test("World App parcel purchases remain fail-closed until a real MiniKit batch and receipt test enables them",()=>{
+ const bootstrap=fs.readFileSync(require.resolve("./world-app.js"),"utf8");
+ assert.match(bootstrap,/WC_WORLD_APP_BATCH_READY=false/);
+ assert.match(source,/window\.WC_WORLD_APP_BATCH_READY!==true/);
+ assert.match(source,/La compra agrupada no está habilitada/);
+ assert.match(source,/setDisabled\("buyBtn",!saleAvailable\|\|window\.WC_WORLD_APP_BATCH_READY!==true\)/);
+});
