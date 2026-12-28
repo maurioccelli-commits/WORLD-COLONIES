@@ -47,7 +47,7 @@ async function refreshSeasonAndBalances(signal,sessionEpoch,requestedWallet){
  const now=Number(block.timestamp),start=Number(seasonInfo.startTime),end=Number(seasonInfo.endTime);
  setText("seasonClock",timeString(Math.max(0,now<start?start-now:end-now)));
  setText("seasonStatus",["Inexistente","Programada","Activa","Finalizada"][Number(seasonState)]||"—");
- setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(score,tokenDecimals));
+ setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("rankingScore",fmt(score,tokenDecimals));
  setText("prizePool",fmt(prizePool,18));setText("blockStatus","Bloque #"+block.number);
 }
 
