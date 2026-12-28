@@ -99,7 +99,7 @@ describe("ProductionEngine", function () {
 
     await progression.connect(playerA).upgradeLand(1, 1); // Mining specialization, level 1 -> 2.
     expect(await progression.productionMultiplierBpsOf(1)).to.equal(10_500n);
-    await moveTo(start + 2 * 3600);
+    await moveTo(start + 2 * 3600 + 10);
     expect((await engine.pendingProduction(1))[1]).to.equal(21n);
     expect((await engine.pendingProduction(2))[1]).to.equal(10n);
   });
