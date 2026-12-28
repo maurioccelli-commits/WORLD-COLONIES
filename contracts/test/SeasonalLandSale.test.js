@@ -12,6 +12,9 @@ describe("Seasonal land sale", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await manager.createSeason("Season 1", "S1", now + 1000);
+    // Preserve this fixture's historical 10 WLD scenario explicitly; production defaults are 1 WLD.
+    const price = ethers.parseUnits("10", 18);
+    await manager.setSeasonPrices(1, price, ethers.parseUnits("2.5", 18), ethers.parseUnits("0.05", 18), ethers.parseUnits("0.05", 18));
     const season = await manager.seasons(1);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
@@ -29,7 +32,6 @@ describe("Seasonal land sale", function () {
     expect(await land.name()).to.equal("WORLD COLONIES PLOT S1");
     expect(await land.symbol()).to.equal("PLOT-S1");
 
-    const price = ethers.parseUnits("10", 18);
     const Sale = await ethers.getContractFactory("SeasonalLandSale");
     const sale = await Sale.deploy(
       owner.address,
