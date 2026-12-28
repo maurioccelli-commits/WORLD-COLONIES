@@ -9,7 +9,7 @@ Estas son las reglas vigentes de la candidata de contratos. Los parámetros econ
 - Hay tres fases de igual duración: **Producción**, **Producción y ataques**, y **Guerra total**.
 - Los ataques están habilitados en las fases 2 y 3.
 - Las rondas de combate son fijas y comienzan a las **22:00, 04:00, 10:00 y 16:00**, hora de Argentina (UTC−3).
-- Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares requiere que la administración la abra desde la fase 2.
+- Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares se abre automáticamente al comenzar la fase 2 y el administrador puede pausar o reanudar el módulo.
 - Las temporadas no se superponen. La siguiente se habilita después del cierre, liquidación y finalización de premios de la anterior.
 
 ## 2. Parcelas y avatares
@@ -79,8 +79,8 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 ## 7. Escudos y potenciadores
 
 - **Escudo:** 0,05 WLD por unidad. Una activación protege una parcela durante 3 horas. Máximo dos activaciones por parcela y día calendario de Argentina.
-- **Potenciador de ataque:** precio predeterminado de esta candidata: 0,15 WLD por unidad. Este precio es provisional y requiere confirmación antes de Mainnet. Se consume al ejecutar el ataque y suma 25 puntos porcentuales a la fuerza base.
-- El reparto de ingresos de escudos y potenciadores se informa antes de habilitar su venta y queda fijado en el contrato de la temporada; todavía requiere aprobación específica.
+- **Potenciador de ataque:** 0,05 WLD por unidad. Se consume al ejecutar el ataque y suma 25 puntos porcentuales a la fuerza base.
+- Escudos y potenciadores usan el mismo reparto que parcelas y avatares: 72,5% pozo de premios, 12,5% desarrollo y operación, 10% creador y 5% tesorería de liquidez.
 
 ## 8. Elegibilidad y premios
 
@@ -95,7 +95,7 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 
 ## 9. Ingresos de las ventas
 
-Para las ventas de parcelas y avatares, la presentación pública informa que el **72,5%** de los ingresos va al pozo de premios y que el **27,5% restante** se destina a otros conceptos del proyecto. La interfaz pública no desglosa la participación del creador. El reparto de consumibles es independiente y se mostrará antes de habilitar esas ventas.
+Para las ventas de parcelas y avatares, la presentación pública informa que el **72,5%** de los ingresos va al pozo de premios y que el **27,5% restante** se destina a otros conceptos del proyecto. La interfaz pública no desglosa la participación del creador. El reparto de consumibles es el mismo que el de parcelas y avatares: 72,5/12,5/10/5.
 
 ## 10. World ID
 
