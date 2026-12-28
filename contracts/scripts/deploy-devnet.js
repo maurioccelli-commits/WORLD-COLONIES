@@ -172,7 +172,7 @@ async function main() {
   await (await sale.startSale()).wait();
   const latestBeforeLandSales = await ethers.provider.getBlock("latest");
   const landSalesStart = Math.max(Number(seasonStart), Number(latestBeforeLandSales.timestamp) + 1);
-  if (landSalesStart >= Number(seasonStart) + 7 * 86400) throw new Error("Devnet deployment took longer than the parcel-sale window.");
+  if (landSalesStart >= Number((await manager.seasons(seasonId)).endTime)) throw new Error("Devnet deployment took longer than the season.");
   await ethers.provider.send("evm_setNextBlockTimestamp", [landSalesStart]);
   await ethers.provider.send("evm_mine", []);
   const signers = await ethers.getSigners();
@@ -188,10 +188,10 @@ async function main() {
     botAccounts.push(bot.address); botLandIds.push(ids);
   }
 
-  const avatarOpeningTime = Number(seasonStart) + 7 * 86400;
+  const avatarOpeningTime = Number(seasonStart) + 5 * 86400;
   const latestBeforeAvatars = await ethers.provider.getBlock("latest");
   const avatarSalesStart = Math.max(avatarOpeningTime, Number(latestBeforeAvatars.timestamp) + 1);
-  if (avatarSalesStart >= Number((await manager.seasons(seasonId)).endTime)) throw new Error("Devnet season ended before the day-eight avatar window.");
+  if (avatarSalesStart >= Number((await manager.seasons(seasonId)).endTime)) throw new Error("Devnet season ended before the phase-two avatar window.");
   await ethers.provider.send("evm_setNextBlockTimestamp", [avatarSalesStart]);
   await ethers.provider.send("evm_mine", []);
   await manager.openAvatarSales(seasonId);
