@@ -86,17 +86,12 @@ From `contracts/`, with either the administrator or a wallet granted the per-sea
 
 ```bash
 SEASON_MANAGER_ADDRESS=0x... \
-PRODUCTION_ENGINE_ADDRESS=0x... \
-PRIZE_VAULT_ADDRESS=0x... \
-SEASON_ID=1 \
 DEPLOYMENT_BLOCK=123456 \
 npm run finalize:merkle-season -- --network worldchainSepolia
 ```
 
-Optional `MERKLE_RANKING_OUTPUT_PATH` selects where the full snapshot and proofs are written. The script settles production, publishes the root, and only finalizes after the public review period has elapsed. If the review finds an error, the administrator can cancel the unfinalized root and publish a corrected one. Production finalization and vault finality are permissionless; root publication requires the owner or a wallet authorized for that season with `setAuthorizedFinalizer(seasonId, wallet, true)`. That role can only publish a root for the configured season; it cannot change module settings, sales, treasury destinations or withdraw funds. The owner can revoke it with `setAuthorizedFinalizer(seasonId, wallet, false)` and can cancel an unfinalized root with `cancelMerkleRoot(seasonId)`. Run the script again after the review period to complete season finality.
+Set `SEASON_ID=1` to process one season; omit it to scan all configured seasons. The script reads ProductionEngine and MerklePrizeVault addresses from SeasonManager. Use `DEPLOYMENT_BLOCK_<seasonId>` to override the shared deployment block for a season. Optional `MERKLE_RANKING_OUTPUT_PATH` selects where the full snapshot and proofs are written. The script settles production, publishes the root, and only finalizes after the public review period has elapsed. If the review finds an error, the administrator can cancel the unfinalized root and publish a corrected one. Production finalization and vault finality are permissionless; root publication requires the owner or a wallet authorized for that season with `setAuthorizedFinalizer(seasonId, wallet, true)`. That role can only publish a root for the configured season; it cannot change module settings, sales, treasury destinations or withdraw funds. The owner can revoke it with `setAuthorizedFinalizer(seasonId, wallet, false)` and can cancel an unfinalized root with `cancelMerkleRoot(seasonId)`. Run the script again after the review period to complete season finality.
 
 The GitHub Actions workflow `.github/workflows/merkle-season-finalizer.yml` is disabled by default. It starts no runner until the repository variable `ENABLE_MERKLE_FINALIZER` is explicitly set to `YES`. Enabling it requires `MERKLE_FINALIZER_NETWORK`, `SEASON_MANAGER_ADDRESS`, `DEPLOYMENT_BLOCK` (and optional `SEASON_ID`), RPC secret and `MERKLE_FINALIZER_PRIVATE_KEY`; the key must be authorized for that season and funded with native gas. No secrets, variables, role grants or transactions are configured by this change.
-
-The script reads each season’s ProductionEngine and MerklePrizeVault addresses from SeasonManager; with no `SEASON_ID`, it scans all configured seasons. Set `SEASON_ID=1` to process only one season. Use `DEPLOYMENT_BLOCK_<seasonId>` to override the shared deployment block for a season.
 
 The legacy `PrizeVault` source in this branch now follows the same fixed-position rule and 30-day sweep, but already deployed Sepolia bytecode is unchanged. Its legacy finalizer remains available for the existing Sepolia deployment. New deployments use `MerklePrizeVault`; no Sepolia contract or configuration is modified by this refactor.
