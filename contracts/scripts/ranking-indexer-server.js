@@ -2,7 +2,7 @@
 
 const http=require("node:http");
 const {JsonRpcProvider,Contract}=require("ethers");
-const {buildSeasonSnapshot,buildLiveRanking,eligibleAccountsFromLogs,ELIGIBILITY_TOPICS}=require("./ranking-indexer");
+const {buildSeasonSnapshot,buildLiveRanking,eligibleAccountsFromLogs,SCORE_TOPICS}=require("./ranking-indexer");
 const {createRankingStore}=require("./ranking-indexer-store");
 
 const RPC_URL=process.env.RPC_URL;
@@ -114,7 +114,7 @@ async function updateCandidateIndexUnlocked(seasonId,tokenAddress,fromBlock,toBl
   }
   for(let start=state.cursor;start<=toBlock;start+=10000) {
    const end=Math.min(toBlock,start+9999);
-   const logs=await provider.getLogs({address:tokenAddress,fromBlock:start,toBlock:end,topics:[ELIGIBILITY_TOPICS]});
+   const logs=await provider.getLogs({address:tokenAddress,fromBlock:start,toBlock:end,topics:[SCORE_TOPICS]});
    const accounts=eligibleAccountsFromLogs(logs);
    const block=await provider.getBlock(end);
    if(!block?.hash)throw new Error("Unable to verify the last block hash; refusing to advance the persistent indexer cursor.");
@@ -132,7 +132,7 @@ async function updateCandidateIndexUnlocked(seasonId,tokenAddress,fromBlock,toBl
  }
  for(let start=state.cursor;start<=toBlock;start+=10000) {
   const end=Math.min(toBlock,start+9999);
-  const logs=await provider.getLogs({address:tokenAddress,fromBlock:start,toBlock:end,topics:[ELIGIBILITY_TOPICS]});
+  const logs=await provider.getLogs({address:tokenAddress,fromBlock:start,toBlock:end,topics:[SCORE_TOPICS]});
   for(const account of eligibleAccountsFromLogs(logs))state.accounts.add(account);
   state.cursor=end+1;
  }
@@ -150,7 +150,7 @@ async function getRanking(seasonId) {
     seasonId,mode:"merkle-final",finalized:snapshot.seasonFinalized,
     snapshotBlock:snapshot.snapshotBlock,root:snapshot.root,
     winnerCount:snapshot.winnerCount,
-    entries:snapshot.entries.map(({account,score,rank,amount})=>({account,score,rank,amount}))
+    entries:snapshot.entries.map(({account,score,score6,productionScore6,theftScore6,validTheftCount,lastScoreAccruedAt,tieBreakPoints,rank,amount})=>({account,score,score6,productionScore6,theftScore6,validTheftCount,lastScoreAccruedAt,tieBreakPoints,rank,amount}))
    };
   }
  }
@@ -162,7 +162,7 @@ async function getRanking(seasonId) {
  const candidates=await updateCandidateIndex(seasonId,season.token,fromBlock,toBlock,network.chainId.toString());
  const live=await buildLiveRanking({
   provider,seasonManagerAddress:MANAGER_ADDRESS,seasonId,
-  fromBlock,limit:30,candidateAccounts:candidates
+  fromBlock,limit:100,candidateAccounts:candidates
  });
  const value={...live,mode:"live",finalized:false};
  cache.set(key,{at:Date.now(),value});
