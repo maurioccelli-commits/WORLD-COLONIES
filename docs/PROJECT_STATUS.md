@@ -28,7 +28,7 @@
 - Escudo y potenciador: 0,05 WLD cada uno. Escudo: dos usos diarios por parcela, tres horas cada uno. Potenciador: +25 puntos porcentuales fijos por ataque.
 - Robo: `R = P × 0,50 × ((A − D) / A)` si A>D; de lo contrario cero. El límite 50% aplica a cada ataque individual.
 - Reparto de parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez.
-- Ranking final externo con Merkle. Para cobrar, el ganador debe conservar el saldo elegible exacto del snapshot; el contrato lo valida, quema y paga atómicamente. Plazo: 30 días desde el cierre.
+- Ranking final externo con Merkle. Para cobrar, el ganador debe conservar íntegro el saldo elegible exacto del snapshot; el contrato lo valida, quema y paga atómicamente. Plazo: 30 días desde el cierre. Los puestos vacantes no se redistribuyen; su saldo y los premios no reclamados pasan a administración después de 30 días.
 
 ## 3. Contratos de la candidata
 
@@ -63,15 +63,15 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 
 - Documentación del ranking externo y Merkle actualizada.
 - El indexador no está alojado y `rankingApiUrl` sigue vacío.
-- `finalize-merkle-season.js` sigue siendo manual y requiere autoridad administrativa.
-- El worker autónomo con clave operativa separada, permisos limitados y revocables no está implementado.
+- `finalize-merkle-season.js` recorre todas las temporadas configuradas y resuelve los módulos desde SeasonManager; puede publicar la raíz con la wallet administradora o una wallet autorizada por temporada.
+- El worker de GitHub Actions está implementado y desactivado por defecto. La wallet operativa solo puede publicar la raíz de las temporadas autorizadas; el administrador puede revocar el permiso y cancelar una raíz no finalizada.
 - La ventana de revisión de 24 horas es operativa, no un mecanismo on-chain de challenge.
 
 ## 7. Validación y pendientes
 
-- CI completada correctamente en los tres workflows para el commit f24c511aed64bc759edb6d5015b60cba754a6ddc: compilación y pruebas de contratos, Devnet, Contracts CI, ranking-stress y verificación Sepolia de solo lectura. Los tres commits posteriores solo modificaron documentación.
+- CI completada correctamente en los tres workflows para el head `31df19a4223e87bc24f9f68b81d8806ccaef1284`: compilación y pruebas de contratos, Devnet, Contracts CI, ranking-stress, simulaciones en forks locales de World Chain Mainnet/Sepolia y verificación Sepolia de solo lectura.
 - Falta prueba end-to-end real de World App/MiniKit.
-- Falta alojar el indexador. El worker Merkle y el workflow están incorporados; la publicación usa un permiso limitado y revocable por temporada. Falta configurar la wallet, autorizarla y activar el workflow cuando se autorice.
+- Falta alojar el indexador y configurar `rankingApiUrl`. El worker Merkle y el workflow están incorporados; la publicación usa un permiso limitado y revocable por temporada. Falta configurar la wallet, autorizarla en cada temporada y activar explícitamente el workflow.
 - Falta implementar el gestor de liquidez AMM; la contraparte CLY saldrá de la tesorería del proyecto.
 - Falta completar validación de gas en World Chain Mainnet y revisión interna final; no se contratará auditoría externa paga.
 - No crear infraestructura paga ni desplegar Mainnet sin autorización expresa.
