@@ -15,6 +15,30 @@ function parsePrizeSchedule() {
   }
   return values;
 }
+function mainnetEconomicValue(name, fallback, chainId) {
+  const configured = process.env[name];
+  if (chainId === 480 && !configured) {
+    throw new Error(name + " must be explicitly configured before World Chain Mainnet deployment.");
+  }
+  return configured || fallback;
+}
+
+function parseConsumableRevenueSplit(chainId) {
+  const names = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
+  const defaults = [7250, 1250, 1000, 500];
+  const values = names.map((name, index) => {
+    const raw = process.env[name];
+    if (chainId === 480 && raw === undefined) throw new Error(name + " must be explicitly configured before World Chain Mainnet deployment.");
+    const value = raw === undefined ? defaults[index] : Number(raw);
+    if (!Number.isInteger(value) || value < 0) throw new Error(name + " must be a non-negative integer basis-point value.");
+    return value;
+  });
+  if (values.reduce((sum, value) => sum + value, 0) !== 10000) {
+    throw new Error("Consumables revenue split must total exactly 10000 basis points.");
+  }
+  return values;
+}
+
 async function deployContract(name, args = []) {
   const Factory = await ethers.getContractFactory(name);
   const contract = await Factory.deploy(...args);
@@ -26,6 +50,10 @@ async function main() {
   const [deployer] = await ethers.getSigners();
   const network = await ethers.provider.getNetwork();
   const chainId = Number(network.chainId);
+  const landPriceWld = mainnetEconomicValue("LAND_PRICE_WLD", "10", chainId);
+  const avatarPriceWld = mainnetEconomicValue("COMBAT_AVATAR_PRICE_WLD", "2.5", chainId);
+  const attackBoostPriceWld = mainnetEconomicValue("ATTACK_BOOST_PRICE_WLD", "0.15", chainId);
+  const consumableRevenueSplit = parseConsumableRevenueSplit(chainId);
 
   const localWorldChainMainnetFork = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true" && network.name === "hardhat" && chainId === 480;
   const localWorldChainSepoliaFork = process.env.HARDHAT_FORK_WORLDCHAIN_SEPOLIA === "true" && network.name === "hardhat" && chainId === 4801;
@@ -90,7 +118,7 @@ async function main() {
     throw new Error("Development and creator treasury addresses must be valid EVM addresses.");
   }
 
-  const price = ethers.parseUnits(process.env.LAND_PRICE_WLD || "10", 18);
+  const price = ethers.parseUnits(landPriceWld, 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
   if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
@@ -122,7 +150,7 @@ async function main() {
     adminOwner: adminOwnerAddress,
 
     wld,
-    landPriceWld: process.env.LAND_PRICE_WLD || "10",
+    landPriceWld,
     productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
     seasonStart: seasonStart.toString(),
     maxWinners,
@@ -176,7 +204,8 @@ async function main() {
     await manager.getAddress(),
     await vault.getAddress(),
     developmentTreasury,
-    creatorTreasury
+    creatorTreasury,
+    ethers.parseEther(avatarPriceWld)
   ]);
   await (await vault.setSaleAuthorization(await avatarSale.getAddress(), true)).wait();
   await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
@@ -185,7 +214,8 @@ async function main() {
     deployer.address, wld, await land.getAddress(), await manager.getAddress(), await vault.getAddress(),
     developmentTreasury, creatorTreasury, seasonId,
     ethers.parseEther(process.env.SHIELD_PRICE_WLD || "0.05"),
-    ethers.parseEther(process.env.ATTACK_BOOST_PRICE_WLD || "0.15")
+    ethers.parseEther(attackBoostPriceWld),
+    ...consumableRevenueSplit
   ]);
 
   const liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
@@ -298,7 +328,7 @@ async function main() {
     landSale: await sale.getAddress(),
     combatAvatarNFT: await avatarNFT.getAddress(),
     combatAvatarSale: await avatarSale.getAddress(),
-    avatarPriceWld: "2.5",
+    avatarPriceWld,
     seasonManager: await manager.getAddress(),
     seasonToken: (await manager.seasons(seasonId)).token,
     productionEngine: await production.getAddress(),
