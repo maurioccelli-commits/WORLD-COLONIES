@@ -32,6 +32,7 @@ interface IProductionEventEngine {
 
 interface IProductionSeasonToken {
     function mintEligibleForProduction(address account, uint256 amount) external;
+    function mintEligibleForProductionAt(address account, uint256 amount, uint64 scoreTimestamp) external;
     function mintEligibleForTheft(address account, uint256 amount) external;
     function combatControllers(address account) external view returns (bool);
     function markProductionFinalized() external;
@@ -287,7 +288,7 @@ contract ProductionEngine is ReentrancyGuard {
 
         finalizationCursor = cursor;
         for (uint256 i; i < accountCount; ++i) {
-            seasonToken.mintEligibleForProduction(accounts[i], amounts[i]);
+            seasonToken.mintEligibleForProductionAt(accounts[i], amounts[i], seasonEndTime);
         }
 
         bool completed = cursor > snapshotMax;
