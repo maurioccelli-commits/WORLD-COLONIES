@@ -74,7 +74,7 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 - `D`: defensa total de la parcela.
 - Si A ≤ D, el robo es cero.
 - El robo individual no supera el 50% del saldo pendiente. Ese límite es por ataque; varios atacantes pueden robar secuencialmente sobre el saldo que va quedando.
-- El robo se descuenta al propietario y se acredita al atacante en la misma operación; no se crean tokens nuevos.
+- El botín se descuenta de la producción pendiente del propietario y se acredita al atacante como CLY en la misma operación; la producción no se duplica ni queda disponible para reclamar por el propietario.
 
 ## 7. Escudos y potenciadores
 
