@@ -20,7 +20,7 @@ Después de `ProductionEngine.productionFinalized()` y `SeasonToken.productionFi
 - `SeasonToken.lastScoreAccruedAt(wallet)`.
 - `SeasonalLandNFT.landCountOf(wallet)`.
 
-El ranking se ordena por puntos positivos obtenidos mediante producción efectivamente cobrada y robos válidos no nulos. La implementación actual mantiene como condición separada que la wallet tenga al menos una parcela; no exige ningún saldo CLY elegible ni saldo mínimo para puntuar o cobrar.
+El ranking se ordena por puntos positivos obtenidos mediante producción efectivamente cobrada y robos válidos no nulos. Para integrar el ranking, la wallet debe tener al menos una parcela comprada de esa temporada. El saldo CLY no modifica la puntuación.
 
 ## Desempate
 
@@ -78,11 +78,11 @@ El endpoint de ranking sirve hasta 100 participantes en vivo antes de publicar l
 
 ## Condición de cobro
 
-El premio se determina por la puntuación y la posición del snapshot. `claimPrize` verifica la prueba Merkle, comprueba que la puntuación registrada coincide con la hoja y transfiere WLD una sola vez.
+El premio se determina por la puntuación y la posición del snapshot. `claimPrize` verifica la prueba Merkle, comprueba que la puntuación registrada coincide con la hoja y que el ganador conserva al menos una parcela de esa temporada.
 
-**No se quema CLY, no se exige conservar tokens y transferir o gastar CLY no elimina un premio ya ganado.** La puntuación es independiente del balance ERC-20.
+Para cobrar, el ganador debe disponer de CLY suficiente para quemar exactamente una cantidad igual a su puntuación final (unidades de 18 decimales). El vault invoca `SeasonToken.burnForPrize`, que solo acepta llamadas del vault registrado para esa temporada. La quema y la transferencia WLD ocurren en la misma transacción: si cualquiera falla, todo se revierte. La quema no cambia la puntuación ni el puesto; no existe saldo elegible, bloqueo ni depósito separado. Transferir o gastar CLY no elimina los puntos, pero el jugador deberá volver a adquirir la cantidad necesaria si ya no la tiene.
 
-La propiedad de al menos una parcela se verifica al reclamar. El plazo de cobro es de 30 días desde el cierre de la temporada; después, el vault puede asignar a administración el saldo no reclamado.
+El plazo de cobro es de 30 días desde el cierre de la temporada; después, el vault puede asignar a administración el saldo no reclamado.
 
 ## Límites de verificación
 
