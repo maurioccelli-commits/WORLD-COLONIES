@@ -177,22 +177,18 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await token.rankingScoreOf(playerB.address)).to.equal(0);
   });
 
-  it("blocks transfers after season end until prize-ranking finality releases the season", async function () {
+  it("keeps ERC-20 transfers open after season end without changing historical ranking score", async function () {
     const { producer, playerA, playerB, manager, token, start } = await deployFixture();
     await moveTo(start);
     await producer.mintEligible(await token.getAddress(), playerA.address, 100);
     const season = await manager.seasons(1);
-    await moveTo(Number(season.endTime) - 2);
-    await token.connect(playerA).transfer(playerB.address, 10);
     await moveTo(Number(season.endTime));
-    await expect(token.connect(playerA).transfer(playerB.address, 10))
-      .to.be.revertedWithCustomError(token, "SeasonClosing");
-    await producer.markProductionFinalized(await token.getAddress());
-    const ranking = await ethers.getContractAt("RankingEngine", await token.rankingEngine());
-    await ranking.finalize();
     await token.connect(playerA).transfer(playerB.address, 10);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(80);
-    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(0);
+    expect(await token.balanceOf(playerA.address)).to.equal(90);
+    expect(await token.balanceOf(playerB.address)).to.equal(10);
+    expect(await token.rankingScoreOf(playerA.address)).to.equal(100);
+    expect(await token.rankingScoreOf(playerB.address)).to.equal(0);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(90);
   });
 
   it("blocks production minting and combat eligibility movement after season end", async function () {
