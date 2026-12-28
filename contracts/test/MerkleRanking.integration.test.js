@@ -57,12 +57,26 @@ describe("Merkle ranking end-to-end", function () {
     await vault.connect(sale).recordDeposit(1, 1000);
 
     await moveTo(Number(season.endTime) + 1);
+    const preFinalizationSnapshotBlock = await ethers.provider.getBlockNumber();
     let productionBatches = 0;
     while (!(await production.productionFinalized())) {
       if (++productionBatches > 10) throw new Error("Production finalization exceeded the test batch limit.");
       await production.finalizeSeason(25);
     }
     expect(await token.productionFinalized()).to.equal(true);
+    let historicalSnapshotError;
+    try {
+      await buildSeasonSnapshot({
+        provider: ethers.provider,
+        seasonManagerAddress: await manager.getAddress(),
+        seasonId: 1,
+        fromBlock: 0,
+        snapshotBlock: preFinalizationSnapshotBlock
+      });
+    } catch (error) {
+      historicalSnapshotError = error;
+    }
+    expect(historicalSnapshotError?.message).to.include("Production must be finalized at the requested snapshot block.");
     expect(await token.rankingScoreOf(playerA.address)).to.equal(ethers.parseUnits("7200", 18));
     expect(await token.rankingScoreOf(playerB.address)).to.equal(ethers.parseUnits("3600", 18));
     expect(await token.rankingScoreOf(playerC.address)).to.equal(ethers.parseUnits("3600", 18));
