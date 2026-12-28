@@ -29,7 +29,6 @@ function parseConsumableRevenueSplit(chainId) {
   const values = names.map((name, index) => {
     const raw = process.env[name];
     if (chainId === 480 && raw === undefined) throw new Error(name + " must be explicitly configured before World Chain Mainnet deployment.");
-    if (chainId === 480 && raw === undefined) throw new Error(name + " must be explicitly configured before World Chain Mainnet deployment; consumables revenue split is pending approval.");
     const value = raw === undefined ? defaults[index] : Number(raw);
     if (!Number.isInteger(value) || value < 0) throw new Error(name + " must be a non-negative integer basis-point value.");
     return value;
