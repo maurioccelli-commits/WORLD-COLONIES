@@ -1,69 +1,49 @@
-# Diseño del juego — WORLD COLONIES
+# Diseño de juego — WORLD COLONIES
 
-## Visión
+## Fantasía central
 
-WORLD COLONIES es un juego Web3 competitivo de temporadas sobre World Chain, con un mundo limitado a 18.000 parcelas. Los jugadores compran parcelas con WLD real; cada parcela produce el token de la temporada. Los jugadores pueden atacar parcelas rivales para robar producción acumulada y compiten por un pozo de premios al cierre.
+Los jugadores compran parcelas soulbound, desarrollan su producción, obtienen CLY, adquieren avatares y compiten por producción pendiente de otras parcelas. El ranking final convierte el rendimiento de la temporada en premios WLD.
 
-Cada temporada tiene un token propio, negociable contra WLD en un pool de Uniswap. Todos los tokens del saldo total aportan fuerza de ataque y defensa, independientemente de su procedencia; comprar tokens no concede elegibilidad para ranking ni premios. La competición reconoce únicamente el saldo elegible conservado en la wallet al instante de cierre.
+## Temporadas
 
-## Ciclo principal
+- Token y contratos propios por temporada.
+- Duración configurable (15 días por defecto), tres fases iguales: Producción; Producción y ataques; Guerra total.
+- No hay temporadas superpuestas.
+- Ventas de parcelas durante toda la temporada; avatares desde fase 2 mediante apertura explícita del owner.
 
-1. Conectar una wallet compatible con World Chain.
-2. Comprar una o más parcelas pagando WLD real.
-3. Acumular producción del token vigente en las parcelas.
-4. Retirar la producción acumulada, con disponibilidad por intervalos horarios.
-5. Atacar parcelas rivales para intentar robar parte de su producción acumulada.
-6. Administrar el saldo total de tokens, que determina la fuerza de ataque distribuida entre los avatares y la defensa distribuida entre las parcelas.
-7. Competir por el ranking de temporada.
-8. Al segundo exacto de finalización, tomar una instantánea on-chain del saldo elegible conservado en cada wallet y distribuir el pozo según las posiciones.
+## Parcelas y producción
 
-## Reglas centrales acordadas
+- 18.000 parcelas: 16.500 en venta y 1.500 reservadas para premios especiales.
+- Parcelas y avatares NFT soulbound.
+- Niveles 1–10, producción base de 1 a 512 CLY/h, duplicando cada nivel.
+- Minería hasta +25% de producción y especialización defensiva hasta +10% de defensa.
+- Mejora común L1→L10 cuesta 5.110 CLY en total; parcelas especializadas pagan 25% adicional por mejora.
+- El jugador reclama todas sus parcelas en una transacción global cada 3 horas.
+- Solo la producción pendiente sin reclamar puede ser robada.
 
-- Duración inicial de temporada: 15 días exactos (360 horas), con inicio y cierre fijados on-chain e inmutables una vez creada.
-- Mundo de máximo 18.000 parcelas, no transferibles ni vendibles entre jugadores.
-- Los avatares de combate también son NFT soulbound: se acuñan directamente al comprador, no se pueden transferir, vender, regalar, aprobar, quemar ni reasignar, ni siquiera por administración. Precio 2,50 WLD por avatar, sin límite por wallet; el pago se distribuye 70/20/10. El atacante no necesita parcelas.
-- Compra de parcelas con WLD real; las parcelas son NFT soulbound permanentemente vinculados a la wallet compradora.
-- Un token ERC-20 distinto por temporada.
-- Producción fija por parcela, con tasa por definir.
-- Retiro de producción por acumulación horaria.
-- Todos los tokens del saldo total cuentan por igual para fuerza ofensiva y defensiva, sin importar su procedencia. La elegibilidad se mantiene separada y solo se usa para ranking y premios.
-- Escala base aprobada: 1 token asignado = 1 punto porcentual (1%) de fuerza. La fuerza ofensiva se distribuye entre los avatares del atacante y la defensiva entre las parcelas del defensor. 100 tokens equivalen a 100% únicamente con 1 avatar atacante o 1 parcela defensora.
-- El atacante no necesita poseer parcelas: puede atacar con su avatar. La implementación debe usar la cantidad de avatares como divisor ofensivo y la cantidad de parcelas del defensor como divisor defensivo.
-- Cinco ataques por jugador cada seis horas. Los ataques fallidos consumen intento; no se acumulan intentos no utilizados.
-- Los ataques exitosos transfieren al atacante tanto el token robado como su atribución competitiva; el defensor pierde esa misma cantidad elegible.
-- **Los tokens de temporada pueden transferirse libremente, pero una transferencia ERC-20 ordinaria consume primero el saldo elegible del emisor. El receptor recibe tokens no elegibles: la transferencia no transmite ni crea puntos para el ranking.**
-- **La única excepción son los movimientos autorizados por las reglas del juego, como un robo exitoso, que transfiere al atacante exactamente la elegibilidad correspondiente y la descuenta al defensor.**
-- Comprar, recibir o transferir tokens ordinariamente no genera elegibilidad para ranking ni premios. Todos esos tokens sí cuentan para fuerza de combate al integrar el saldo total. Vender o transferir tokens ganados reduce primero el saldo elegible del emisor.
-- El ranking usa una instantánea en el segundo exacto del cierre y considera exclusivamente el saldo elegible.
-- El token de cada temporada tendrá un pool contra WLD en Uniswap.
-- Cada venta de parcela en WLD se distribuye en tres destinos separados: 70% al pozo de premios, 20% a desarrollo y operación y 10% a la participación del creador.
-- Propuesta inicial de ranking: premiar a los 20 primeros, con porcentajes por posición documentados en docs/PRIZE_POOL_AND_RANKING.md.
-- Los fondos del pozo de premios, desarrollo y posiciones de liquidez son circuitos separados.
+## Combate
 
-## Documentos de referencia
+- Rondas argentinas fijas de seis horas: 22:00, 04:00, 10:00 y 16:00.
+- Un intento por avatar por ronda; un mismo jugador no repite objetivo en esa ronda.
+- La fuerza se calcula dividiendo el saldo CLY de wallet entre los avatares; no hay reservas ofensivas ni defensivas.
+- Defensa automática por nivel y especialización; no consume CLY.
+- Botín determinista: `R = P × 0,50 × ((A − D) / A)` cuando A>D; en otro caso cero.
+- Escudo: 0,05 WLD, 3 horas, dos usos diarios por parcela.
+- Potenciador: +25 puntos porcentuales, precio predeterminado0,15 WLD provisional.
 
-- docs/SEASONAL_GAMEPLAY_SPEC.md: reglas funcionales completas.
-- docs/PLAYER_RULES.md: reglas públicas resumidas para jugadores.
-- docs/PRIZE_POOL_AND_RANKING.md: división de ingresos de parcelas, tabla de premios, ranking y contabilidad transparente.
-- docs/TECHNICAL_ARCHITECTURE.md: arquitectura técnica general.
-- docs/ONCHAIN_CONTRACT_DESIGN.md: diseño detallado de contratos y flujos on-chain.
+## Elegibilidad y premios
 
-La distribución económica 70/20/10 es el criterio vigente del diseño. La tabla top 20, empates y premios no reclamados siguen pendientes de aprobación final.
+- Producción reclamada y robos válidos acreditan elegibilidad.
+- Compras y transferencias entrantes no crean elegibilidad.
+- Gastar, vender o transferir saldo elegible consume elegibilidad.
+- Ranking final externo con raíz Merkle.
+- El ganador debe conservar el saldo elegible exacto del snapshot; el contrato lo quema y paga WLD en la misma transacción.
+- Top 30 con porcentajes definidos en `PRIZE_POOL_AND_RANKING.md`; reclamos por 30 días desde el cierre.
 
-## Estado de implementación
+## Economía
 
-Hay una primera implementación modular del núcleo estacional: NFT soulbound, venta 70/20/10, temporadas, token con saldo elegible, producción horaria, una primera versión provisional de combate, ranking indexado y PrizeVault. El combate actual no refleja las reglas vigentes y debe reemplazarse por comparación determinista de fuerzas y cálculo aprobado del botín. Ya existe una primera implementación de `CombatAvatarNFT` y `CombatAvatarSale`, compilada y probada en CI; falta integrar `avatarCountOf(wallet)` en `CombatEngine`. Los contratos aún no están desplegados ni auditados.
+Ventas de parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. La reserva de liquidez en WLD no crea por sí sola el pool ni aporta la contraparte CLY.
 
-El código recuperado inicialmente contenía una economía distinta basada en edificios, recursos y CLY común. Se conserva como material técnico reutilizable, no como implementación de las reglas estacionales.
+## Identidad
 
-No iniciar un despliegue de mainnet ni aceptar WLD real hasta que se aprueben los parámetros pendientes, se cierre la fuente de aleatoriedad, se complete la suite y la revisión independiente.
-\n\n### Selección de parcelas\nCada jugador puede comprar cualquier parcela libre del mapa, eligiendo su número entre 1 y 18.000. Una parcela ocupada no puede volver a comprarse. El orden de compra no está ligado al número de parcela.\n
-
-
-## Regla aprobada de combate: comparación de fuerzas y botín
-
-El botín se calcula sobre la producción acumulada que permanece disponible en la parcela al instante del ataque:
-
-`R = P × 0.50 × ((F_A − F_D) / F_A)`
-
-`P` es la producción disponible; `F_A`, la fuerza de ataque; `F_D`, la fuerza defensiva; `R`, el botín. La fórmula se aplica únicamente cuando `F_A > F_D`; si `F_A <= F_D`, el botín es cero. El máximo es 50% de la producción disponible. Una ventaja mínima puede producir un botín muy pequeño. No se redondean las fuerzas antes de compararlas; el cálculo contractual conserva precisión de punto fijo y redondea hacia abajo solo al final, a la unidad mínima del token. Cada atacante puede atacar cada objetivo una vez por período; no hay un límite acumulado global de robos por parcela. El importe descontado al defensor debe ser exactamente el acreditado al atacante. La especificación completa y la tabla de referencia están en `docs/SEASONAL_GAMEPLAY_SPEC.md`.
+World ID es opcional y solo verifica humanidad. No otorga ventajas competitivas ni modifica elegibilidad o premios.
