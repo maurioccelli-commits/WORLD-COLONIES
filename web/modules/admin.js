@@ -106,7 +106,7 @@ async function previewSeasonCreation(){
  try{
   if(!provider||!configured("seasonManager"))throw Error("SeasonManager o proveedor RPC no configurados.");
   const network=await provider.getNetwork();
-  if(Number(network.chainId)!==4801)throw Error("El creador web está habilitado solo en World Chain Sepolia (4801). Red actual: "+network.chainId+".");
+  if(Number(network.chainId)!==480)throw Error("El creador administrativo está habilitado solo en World Chain Mainnet (480). Red actual: "+network.chainId+".");
   const c=new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)","function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"],readProvider||provider);
   const [owner,count,block]=await Promise.all([c.owner(),c.seasonCount(),(readProvider||provider).getBlock("latest")]);
   if(!block)throw Error("No se pudo consultar el último bloque.");
