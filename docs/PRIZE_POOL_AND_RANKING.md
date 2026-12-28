@@ -1,6 +1,6 @@
 # Pozo de premios, elegibilidad y ranking — WORLD COLONIES
 
-**Estado:** reglas económicas y de elegibilidad definidas; los contratos de venta y premios, el indexador y el worker Merkle están en la rama candidata. El indexador aún no está alojado ni configurado; el workflow del worker está desactivado por defecto. No hay despliegue Mainnet y no se contratará auditoría externa paga.
+**Estado:** reglas económicas actualizadas para 100 posiciones, ranking con cuatro variables de desempate y premios proporcionales entre posiciones ocupadas. La rama sigue siendo candidata; no está fusionada ni desplegada.
 
 ## 1. Financiación del pozo
 
@@ -9,97 +9,112 @@ Las ventas de parcelas, avatares, escudos y potenciadores en WLD distribuyen cad
 - 72,5% al pozo de premios de la temporada.
 - 12,5% a desarrollo y operación.
 - 10% al creador.
-- 5% a liquidez del token de temporada.
+- 5% a la tesorería de liquidez.
 
-El pozo se conserva en WLD y permanece separado de los fondos de desarrollo, creador y liquidez. El 5% de liquidez puede acumularse en el contrato de venta o enviarse a la tesorería configurada; todavía no crea ni financia por sí solo el pool Uniswap. El precio confirmado de cada parcela es 1 WLD. Escudos y potenciadores también usan el mismo reparto 72,5/12,5/10/5.
+El pozo de premios en WLD es el incentivo económico central del juego. El pool de liquidez del token de temporada es secundario y no existe obligación de sostener su precio ni de recomprar CLY al terminar la temporada.
 
-Hay 16.500 parcelas destinadas a venta y 1.500 parcelas reservadas para premios especiales (18.000 en total). El precio de 1 WLD por parcela está confirmado; los scripts usan ese valor por defecto en testnet y exigen configuración explícita en Mainnet.
+## 2. Distribución de premios: 100 posiciones
 
-## 2. Tabla de premios
+La distribución base sobre 10.000 BPS es:
 
-La distribución de 30 posiciones, expresada en BPS sobre 10.000, es:
+| Puesto | Premio base |
+|---|---:|
+| 1.º | 15% |
+| 2.º | 10% |
+| 3.º | 7% |
+| 4.º | 5% |
+| 5.º | 4% |
+| 6.º | 3,5% |
+| 7.º | 3% |
+| 8.º | 2,5% |
+| 9.º | 2% |
+| 10.º | 1,5% |
+| 11.º–30.º | 1% cada uno |
+| 31.º–50.º | 0,5% cada uno |
+| 51.º–100.º | 0,33% cada uno |
+| **Total** | **100%** |
 
-| Puesto | Premio | BPS |
-|---|---:|---:|
-| 1.º | 20% | 2.000 |
-| 2.º | 15% | 1.500 |
-| 3.º | 10% | 1.000 |
-| 4.º | 8% | 800 |
-| 5.º | 7% | 700 |
-| 6.º | 6% | 600 |
-| 7.º | 5% | 500 |
-| 8.º | 4% | 400 |
-| 9.º | 3% | 300 |
-| 10.º | 2% | 200 |
-| 11.º–20.º | 1,5% cada uno | 150 cada uno |
-| 21.º–30.º | 0,5% cada uno | 50 cada uno |
-| **Total** | **100%** | **10.000** |
+### Menos de 100 ganadores
 
-Si hay menos de 30 participantes efectivos, se pagan únicamente las posiciones ocupadas: los porcentajes de puestos vacantes **no se redistribuyen**. Esos fondos permanecen reservados en el vault durante 30 días desde el cierre; después pueden asignarse a administración mediante el barrido. Si hay empates, el grupo comparte por igual la suma de los porcentajes de las posiciones consecutivas que ocupa. La dirección de wallet solo ordena de forma determinista las hojas Merkle y nunca desempata ni altera la cuota igualitaria.
+Los porcentajes de las posiciones ocupadas se normalizan para repartir el pozo completo. No se dejan premios vacantes sin distribuir.
 
-Los importes se redondean hacia abajo a la unidad mínima de WLD; los residuos indivisibles permanecen contabilizados en el vault.
+Para cada posición ocupada:
 
-## 3. Elegibilidad
+`premio_i = pozo × peso_i / suma_de_pesos_de_posiciones_ocupadas`
 
-El ranking se basa en el saldo elegible separado del saldo ERC-20:
+Ejemplo: con 50 ganadores, la suma de los pesos de las primeras 50 posiciones es 8.350 BPS. Cada premio se calcula respecto de esos 8.350 BPS, no respecto de 10.000. Así, el 100% del pozo se distribuye entre los 50 participantes.
 
-**Generan elegibilidad**
-- Producción reclamada y acreditada al jugador.
-- Producción obtenida mediante robos válidos, descontada al propietario y acreditada al atacante en una operación atómica.
+Los residuos indivisibles en la unidad mínima de WLD se asignan determinísticamente a los puestos superiores, empezando por el primero, hasta distribuir el pozo completo.
 
-**No generan elegibilidad**
-- CLY comprado en Uniswap.
+## 3. Puntuación y desempate
+
+La puntuación principal se genera exclusivamente mediante:
+
+- Producción efectivamente cobrada.
+- Producción obtenida mediante robos válidos y no nulos.
+
+CLY conserva sus 18 decimales. Para comparar la puntuación principal del ranking se utiliza una precisión separada de 6 decimales (conversión de unidades CLY de 18 a 6 decimales). Los saldos ERC-20 no se redondean ni modifican.
+
+Cuando varios participantes terminan con la misma puntuación principal a seis decimales, se comparan estas cuatro variables:
+
+| Variable | Criterio ganador |
+|---|---|
+| A | Mayor puntuación procedente de producción efectivamente cobrada. |
+| B | Mayor puntuación procedente de robos válidos. |
+| C | Mayor cantidad de robos válidos no nulos. |
+| D | Menor timestamp: quién alcanzó primero la puntuación total con la que terminó la temporada. |
+
+Cada variable otorga un punto a quien obtiene el mejor resultado. Si varios jugadores comparten el mejor resultado de una variable, todos reciben ese punto. Gana quien acumula más puntos.
+
+Si varios jugadores empatan también en puntos de desempate, el indexador compara los valores de A, B, C y D en ese orden para establecer un orden determinista. La dirección de wallet se utiliza únicamente como último recurso técnico si todos los valores anteriores coinciden exactamente.
+
+El ganador del desempate ocupa la posición superior y los demás ocupan las posiciones siguientes. Cada uno cobra el premio de su posición definitiva: no se suman ni comparten premios cuando las variables resuelven el orden.
+
+## 4. Elegibilidad
+
+La puntuación no depende del saldo CLY que conserve el jugador.
+
+**Generan puntuación**
+- Producción efectivamente reclamada y acreditada.
+- Robos válidos con importe efectivamente sustraído y acreditado.
+
+**No generan puntuación**
+- CLY comprado en un DEX.
 - CLY recibido mediante una transferencia ERC-20 ordinaria.
-- Tokens comprados o transferidos que se utilicen para atacar.
+- Intentos de ataque con botín cero.
 
-Los tokens comprados o recibidos sí pueden utilizarse para las mecánicas del juego. La elegibilidad es un ledger separado. El indexador usa `eligibleBalanceOf(wallet)` y `landCountOf(wallet)` en el bloque de snapshot.
+Comprar, vender, transferir o gastar CLY después de obtener puntuación no reduce la puntuación ni elimina el derecho a cobrar el premio.
 
-## 4. Ranking final mediante indexador y Merkle
+## 5. Ranking final mediante indexador y Merkle
 
-El ranking final se calcula fuera de la blockchain mediante un indexador. La fuente de verdad de los saldos elegibles sigue siendo el contrato; el indexador reconstruye el estado desde los eventos y consulta los saldos elegibles en el bloque de snapshot.
+El indexador reconstruye el ranking final desde eventos y consultas de solo lectura al contrato. El contrato conserva la fuente de verdad de las cantidades y métricas.
 
-Orden determinista:
-1. Saldo elegible descendente.
-2. Dirección de wallet ascendente para ordenar wallets empatadas.
+La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, puntuación principal exacta, posición e importe del premio. La puntuación exacta en la hoja permite verificar el registro on-chain aunque el orden competitivo compare a seis decimales.
 
-La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, `eligibleScore`, `rank` y `amount`. La raíz se publica en `MerklePrizeVault` por el administrador o por una wallet autorizada para esa temporada. El administrador puede revocar esa autorización y cancelar una raíz no finalizada durante el período de revisión.
+La raíz se publica en `MerklePrizeVault` y queda disponible durante 24 horas para revisión. El período de revisión es operativo; no constituye un sistema on-chain de challenge.
 
-**Límite importante:** el contrato valida la prueba individual y las condiciones de cobro, pero no puede demostrar por sí solo que el indexador incluyó correctamente a todos los participantes ni que el ranking completo está libre de omisiones. El período de revisión de 24 horas es una ventana de revisión operativa, no un mecanismo on-chain de fraude/desafío. La publicación puede ejecutarla el administrador o el finalizador autorizado de esa temporada; el administrador conserva la facultad de revocar el permiso y cancelar una raíz antes de finalizarla.
-
-## 5. Condición obligatoria para cobrar
-
-Cada ganador debe conservar íntegramente, desde el snapshot de cierre hasta reclamar, el saldo elegible exacto registrado en la hoja Merkle.
+## 6. Cobro del premio
 
 Para cobrar:
-1. La prueba Merkle debe corresponder a la temporada, bloque, wallet, saldo elegible, puesto e importe.
-2. El contrato comprueba que el saldo elegible actual coincide exactamente con el saldo del snapshot.
-3. En la misma transacción, el contrato quema ese saldo elegible y entrega el premio WLD.
 
-Si el ganador vende, transfiere o gasta cualquier parte de sus tokens elegibles antes de reclamar, pierde la condición de cobro. No se impide la transferencia después de la finalización; el usuario decide libremente, pero la transferencia consume elegibilidad y hace que el claim deje de ser válido. Las compras entrantes no restauran la elegibilidad.
+1. La prueba Merkle debe corresponder a la temporada, bloque, wallet, puntuación, puesto e importe.
+2. El contrato verifica que la puntuación registrada para el ganador coincide con la hoja.
+3. El contrato transfiere el premio WLD una sola vez.
 
-El plazo para reclamar es de 30 días desde el timestamp de cierre de la temporada. Después, el barrido asigna a administración todo el saldo restante del pozo: premios no reclamados, porcentajes de puestos vacantes y residuos indivisibles.
+**No se quema CLY, no se entrega token y no se exige conservar saldo elegible para cobrar.** La puntuación acumulada es independiente del balance ERC-20.
 
-## 6. Cierre y operación
+El plazo para reclamar es de 30 días desde el cierre de la temporada. Después, el saldo no reclamado puede asignarse a administración conforme a las reglas del vault.
 
-- La producción se liquida hasta el segundo exacto de cierre, incluida la fracción final.
-- El ranking usa el bloque snapshot de cierre y la raíz Merkle se prepara fuera de cadena.
-- La raíz se publica por el administrador o un finalizador autorizado por temporada; se revisa durante 24 horas. El cierre final posterior es permissionless.
-- Los reclamos son individuales y atómicos: validar prueba, comprobar saldo elegible exacto, quemar saldo y pagar WLD.
-- `finalize-merkle-season.js` admite la wallet administradora o una wallet autorizada para esa temporada; el workflow autónomo está incorporado pero desactivado por defecto.
-- El indexador todavía no está alojado y `rankingApiUrl` permanece vacío. El worker se ejecutará mediante GitHub Actions cuando se configure y autorice su wallet operativa.
+## 7. Producción continua y ataques
 
-## 7. Ranking LIVE y feed de ataques
+La producción se acumula continuamente por tiempo transcurrido. El mapa presenta una estimación; no reserva ni congela el saldo.
 
-El ranking LIVE debe consumir el API de solo lectura del indexador. El resultado LIVE es informativo durante la temporada; el ranking final se fija con el snapshot y la raíz Merkle.
-
-El feed de ataques muestra únicamente eventos `AttackResolved` confirmados por el contrato, con direcciones de atacante/defensor, parcela y CLY robado. Un ataque sin botín se muestra como fallo; no se muestran solicitudes pendientes ni resultados simulados.
+Al ejecutar un ataque, el contrato actualiza la producción pendiente hasta el timestamp efectivo de ejecución y aplica la fórmula de robo aprobada sobre ese saldo. Si el defensor cobra primero, el atacante solo puede robar el saldo pendiente restante; si es cero, el botín y la puntuación por robo son cero. Nunca se roba producción futura ni ya reclamada.
 
 ## 8. Pendiente antes de producción
 
-- Alojar y monitorear el indexador; configurar `rankingApiUrl`.
-- Configurar y autorizar la clave operativa del worker Merkle, cuyo permiso de publicación está limitado por temporada y puede revocarse. El workflow de GitHub Actions ya está incorporado, pero permanece desactivado por defecto.
-- Validar los lotes de finalización y el gas en World Chain.
-- Completar revisión interna de permisos, invariantes, pruebas automatizadas y análisis estático; no se contratará auditoría externa paga.
-- Implementar el gestor de liquidez AMM. La contraparte CLY saldrá de la tesorería del proyecto; fee tier, rango, capital y política de gestión siguen pendientes.
-
-No se debe desplegar Mainnet ni fusionar esta candidata hasta completar esas verificaciones y recibir autorización explícita.
+- Ejecutar CI completa para esta actualización de contratos, indexador y pruebas.
+- Completar integración end-to-end real de World App/MiniKit.
+- Alojar y monitorear el indexador y configurar `rankingApiUrl`.
+- Completar revisión interna de seguridad y simulaciones. No se contratará auditoría externa paga.
+- No fusionar ni desplegar sin autorización expresa.
