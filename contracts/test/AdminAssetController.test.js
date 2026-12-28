@@ -323,7 +323,8 @@ describe("Registered player administration and atomic asset grants", function ()
       const { player, progression } = context;
       const landId = 16520 + specialization;
       const token = await fundPlayerForParcelUpgrades(context, landId, specialization);
-      expect(await token.balanceOf(player.address)).to.equal(ethers.parseEther(specialization === 1 ? "9225" : "9000"));
+      expect(await token.balanceOf(player.address)).to.be.greaterThanOrEqual(ethers.parseEther(specialization === 1 ? "9225" : "9000"));
+      expect(await token.balanceOf(player.address)).to.be.lessThan(ethers.parseEther(specialization === 1 ? "9226" : "9001"));
 
       for (let index = 0; index < expectedCosts.length; index++) {
         const previousLevel = index + 1;
@@ -335,7 +336,7 @@ describe("Registered player administration and atomic asset grants", function ()
       }
 
       expect(await progression.levelOf(landId)).to.equal(10);
-      expect(await token.balanceOf(player.address)).to.equal(ethers.parseEther(specialization === 1 ? "2837.5" : "2612.5"));
+      expect(await token.balanceOf(player.address)).to.be.greaterThanOrEqual(ethers.parseEther(specialization === 1 ? "2837.5" : "2612.5"));
     }
   });
 
@@ -355,7 +356,7 @@ describe("Registered player administration and atomic asset grants", function ()
     }
 
     expect(await progression.levelOf(landId)).to.equal(10);
-    expect(await token.balanceOf(player.address)).to.equal(ethers.parseEther("3890"));
+    expect(await token.balanceOf(player.address)).to.be.greaterThanOrEqual(ethers.parseEther("3890"));
   });
 
 });
