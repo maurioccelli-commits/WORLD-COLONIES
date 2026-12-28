@@ -56,14 +56,14 @@ Si `A ≤ D`, el botín es cero.
 - `D`: defensa de la parcela.
 - El 50% es el máximo por ataque individual, no un límite agregado de toda la ronda.
 - Los ataques de jugadores distintos se liquidan secuencialmente; cada uno opera sobre el saldo que queda.
-- El CLY robado se descuenta al defensor y se acredita al atacante en la misma operación, sin acuñar tokens adicionales.
+- El botín se descuenta de la producción pendiente del defensor y se acredita como CLY al atacante en la misma operación; no se duplica la producción ni queda disponible para reclamar por el defensor.
 
 ## 6. Potenciador
 
 - Suma 25 puntos porcentuales fijos a la fuerza base; no multiplica por 1,25.
 - Fuerza máxima: 125%.
 - Se consume al ejecutar el ataque, aunque no haya botín.
-- Precio predeterminado: 0,15 WLD, provisional y pendiente de confirmación antes de Mainnet.
+- Precio inicial: 0,05 WLD por unidad; configurable para cada temporada antes de su inicio.
 
 ## 7. Escudo
 
