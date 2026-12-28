@@ -94,17 +94,26 @@ describe("ProductionEngine", function () {
   it("checkpoints the old production rate before a parcel upgrade", async function () {
     const { playerA, progression, engine, token, start } = await fixture(undefined, undefined, ethers.parseEther("50"));
     await moveTo(start + 3 * 3600);
-    await engine.connect(playerA).claimProduction();
+    const claimTx = await engine.connect(playerA).claimProduction();
+    const claimReceipt = await claimTx.wait();
+    const claimBlock = await ethers.provider.getBlock(claimReceipt.blockNumber);
     expect(await token.balanceOf(playerA.address)).to.be.greaterThanOrEqual(ethers.parseEther("300"));
     expect(await token.balanceOf(playerA.address)).to.be.lessThan(ethers.parseEther("300.1"));
 
-    await progression.connect(playerA).upgradeLand(1, 1); // Mining specialization, level 1 -> 2.
+    const upgradeTx = await progression.connect(playerA).upgradeLand(1, 1); // Mining specialization, level 1 -> 2.
+    const upgradeReceipt = await upgradeTx.wait();
+    const upgradeBlock = await ethers.provider.getBlock(upgradeReceipt.blockNumber);
     expect(await progression.productionMultiplierBpsOf(1)).to.equal(10_500n);
     await moveTo(start + 4 * 3600 + 10);
+    const latestBlock = await ethers.provider.getBlock("latest");
     const upgradedPending = (await engine.pendingProduction(1))[1];
     const commonPending = (await engine.pendingProduction(2))[1];
-    expect(upgradedPending >= ethers.parseEther("52.5") && upgradedPending < ethers.parseEther("52.7")).to.equal(true);
-    expect(commonPending >= ethers.parseEther("50") && commonPending < ethers.parseEther("50.2")).to.equal(true);
+    const commonExpected = ethers.parseEther("50") * BigInt(latestBlock.timestamp - claimBlock.timestamp) / 3600n;
+    const upgradedExpected = ethers.parseEther("50") * BigInt(upgradeBlock.timestamp - claimBlock.timestamp) / 3600n
+      + ethers.parseEther("50") * 10_500n * BigInt(latestBlock.timestamp - upgradeBlock.timestamp) / 36_000_000n;
+    const tolerance = ethers.parseEther("0.001");
+    expect(commonPending).to.be.closeTo(commonExpected, tolerance);
+    expect(upgradedPending).to.be.closeTo(upgradedExpected, tolerance);
   });
 
   it("rejects event-engine weighted seconds above the supported 10x ceiling", async function () {
