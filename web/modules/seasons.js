@@ -1,3 +1,9 @@
+async function refreshSeasonDurationRule(id=seasonId){
+ const season=await manager.seasons(id);
+ const days=Number(season.endTime-season.startTime)/86400;
+ if(Number.isFinite(days)&&days>0)setText("seasonDurationRule","Temporada de "+days+" días");
+}
+
 async function loadSeasonOptions(){
  const count=Number(await manager.seasonCount());
  if(count===0)throw Error("Todavía no hay temporadas creadas.");
@@ -16,6 +22,7 @@ async function loadSeasonOptions(){
  }
  seasonId=selected;
  select.value=String(selected);
+ await refreshSeasonDurationRule(selected).catch(()=>{});
  select.classList.remove("hidden");
 }
 
@@ -36,6 +43,7 @@ async function selectSeason(){
  const selected=Number($("seasonSelect").value);
  if(!selected||selected===seasonId)return;
  seasonId=selected;
+ await refreshSeasonDurationRule(selected).catch(()=>{});
  lastAttackBlock=0;attackFeedItems=[];renderAttackFeed();
  await loadSeasonToken();
  await initPublicLive(selected);
