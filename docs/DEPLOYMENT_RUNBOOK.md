@@ -99,13 +99,13 @@ El 5% WLD se acumula o se envía a la tesorería configurada. La contraparte CLY
 
 ## 8. Ranking y cierre
 
-- El indexador externo debe reconstruir elegibilidad y `landCountOf` al bloque snapshot.
+- El indexador externo debe reconstruir `rankingScoreOf`, métricas A–D y `landCountOf` al bloque snapshot; publica hasta 100 posiciones y aplica la redistribución proporcional del pozo entre las posiciones ocupadas.
 - `rankingApiUrl` debe estar configurado y el API probado antes de abrir temporada.
 - `finalize-merkle-season.js` recorre todas las temporadas configuradas y obtiene los módulos desde SeasonManager; `SEASON_ID` es opcional para limitar la ejecución a una sola temporada. El workflow `.github/workflows/merkle-season-finalizer.yml` está desactivado por defecto y no inicia runner hasta que `ENABLE_MERKLE_FINALIZER=YES`.
 - La wallet del worker debe ser separada y tener gas nativo. El administrador concede `setAuthorizedFinalizer(seasonId, wallet, true)` por temporada; ese permiso solo publica la raíz y puede revocarse con `false`. El administrador también puede cancelar una raíz no finalizada con `cancelMerkleRoot(seasonId)`.
 - Configurar en GitHub Actions el secreto `MERKLE_FINALIZER_PRIVATE_KEY`, el RPC secreto de la red, y las variables `MERKLE_FINALIZER_NETWORK`, `SEASON_MANAGER_ADDRESS` y `DEPLOYMENT_BLOCK`; `SEASON_ID` es opcional. El script descubre ProductionEngine y MerklePrizeVault desde SeasonManager.
 - El root requiere revisión operativa de 24 horas. La revisión no es un challenge on-chain.
-- Claims requieren saldo elegible exacto, quema y pago atómicos. El plazo de 30 días corre desde el cierre de temporada.
+- Claims verifican la puntuación y la posición de la hoja Merkle y pagan WLD una sola vez. No se quema CLY ni se exige conservar tokens; el plazo de 30 días corre desde el cierre de temporada.
 
 ## 9. Condiciones de no-go
 
