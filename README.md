@@ -64,7 +64,7 @@ Reparto contractual aprobado para ventas de parcelas, avatares y consumibles:
 - 10% creador.
 - 5% reserva de liquidez.
 
-El 5% de WLD de parcelas, avatares y consumibles puede acumularse o enviarse a una tesorería configurada. La contraparte CLY saldrá de la tesorería del proyecto. La creación del pool Uniswap y el aporte automático WLD+CLY todavía no están implementados; faltan el gestor AMM y la definición de fee tier, rango, capital y política de gestión.
+El 5% de WLD de parcelas, avatares y consumibles se destina a la reserva de liquidez; la contraparte CLY saldrá de la tesorería del proyecto. La creación del pool Uniswap y el aporte automático WLD+CLY todavía no están implementados. Las comisiones de swap de nuestra posición LP se contabilizan en una tesorería separada, se cobran como máximo una vez al día y, al finalizar y liquidarse la temporada, se transfieren al creador: WLD directamente y CLY convertido a WLD contra el pool con protecciones de precio. Ver [Comisiones del AMM y tesorería del creador](docs/AMM_FEES_AND_TREASURY.md).
 
 ## Devnet y vistas previas
 
@@ -86,5 +86,6 @@ La vista Render de desarrollo es una vista previa técnica y no equivale a una M
 - [Ranking externo y reclamos Merkle](docs/external-ranking-merkle-claims.md)
 - [Economía, despliegue y automatización](docs/season-launch-and-automation.md)
 - [Liquidez Uniswap](docs/UNISWAP_LIQUIDITY.md)
+- [Comisiones del AMM y tesorería del creador](docs/AMM_FEES_AND_TREASURY.md)
 - [Estado del proyecto](docs/PROJECT_STATUS.md)
 - [Runbook de despliegue](docs/DEPLOYMENT_RUNBOOK.md)
