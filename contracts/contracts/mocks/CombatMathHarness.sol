@@ -9,6 +9,8 @@ contract CombatMathHarness {
         return CombatMath.forcePerUnit(totalTokenBalance, unitCount);
     }
 
+    function attackPercentageForTokens(uint256 tokensPerAvatar) external pure returns (uint256) { return CombatMath.attackPercentageForTokens(tokensPerAvatar); }
+
     function calculateLoot(uint256 production, uint256 attackForce, uint256 defenseForce)
         external
         pure
