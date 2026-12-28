@@ -74,7 +74,7 @@ contract CombatEngine is ReentrancyGuard {
     error AttacksNotEnabled();
     error InvalidTarget();
     error AttackerNeedsAvatar();
-    error AttackerNeedsAttackReserve();
+    error InsufficientAttackBalance();
     error DefenderNeedsParcel();
     error NoPendingProduction();
     error AttackLimitReached();
@@ -129,16 +129,6 @@ contract CombatEngine is ReentrancyGuard {
         seasonToken = ICombatSeasonToken(seasonToken_);
         landProgression = ICombatLandProgression(landProgression_);
         seasonId = seasonId_;
-    }
-
-    /// @notice Compatibility read: attack power is the wallet balance; no reserve is locked.
-    function combatReservesOf(address player)
-        external view returns (uint256 activeAttack, uint256 defense, uint64 attackExpiresAt, uint256 freeBalance)
-    {
-        activeAttack = seasonToken.balanceOf(player);
-        defense = 0;
-        attackExpiresAt = 0;
-        freeBalance = activeAttack;
     }
 
     /// @notice One attack per avatar each global six-hour round; wallet CLY is divided evenly.
@@ -207,7 +197,7 @@ contract CombatEngine is ReentrancyGuard {
 
         uint256 tokensPerAvatar = seasonToken.balanceOf(attacker) / avatarCount;
         attackForce = CombatMath.attackPercentageForTokens(tokensPerAvatar);
-        if (attackForce == 0) revert AttackerNeedsAttackReserve();
+        if (attackForce == 0) revert InsufficientAttackBalance();
         defenseForce = landProgression.defensePercentageOf(landId);
     }
 
