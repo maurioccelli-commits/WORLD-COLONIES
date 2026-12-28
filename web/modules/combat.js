@@ -27,7 +27,7 @@ async function refreshCombat(signal){
   currentCombat.attacksUsedInWindow(requestedWallet),
   currentCombat.attackWindowOf(requestedWallet),
   currentCombat.currentAttackWindow(requestedWallet),
-  currentToken.balanceOf(requestedWallet),
+  currentToken?currentToken.balanceOf(requestedWallet):0n,
   currentAvatarNFT?currentAvatarNFT.avatarCountOf(requestedWallet):0n,
   currentManager.currentSeasonPhase(seasonId)
  ]);
