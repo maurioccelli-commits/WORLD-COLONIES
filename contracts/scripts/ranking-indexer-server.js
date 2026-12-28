@@ -2,7 +2,8 @@
 
 const http=require("node:http");
 const {JsonRpcProvider,Contract}=require("ethers");
-const {buildSeasonSnapshot,buildLiveRanking,eligibleAccountsFromLogs,ELIGIBILITY_TOPICS}=require("./ranking-indexer");\nconst {createRankingStore}=require("./ranking-indexer-store");
+const {buildSeasonSnapshot,buildLiveRanking,eligibleAccountsFromLogs,ELIGIBILITY_TOPICS}=require("./ranking-indexer");
+const {createRankingStore}=require("./ranking-indexer-store");
 
 const RPC_URL=process.env.RPC_URL;
 const MANAGER_ADDRESS=process.env.SEASON_MANAGER_ADDRESS;
@@ -11,7 +12,8 @@ const PORT=Number(process.env.PORT||10000);
 const ALLOWED_ORIGIN=process.env.ALLOWED_ORIGIN||"*";
 const CACHE_TTL_MS=Number(process.env.RANKING_CACHE_TTL_MS||15000);
 const INDEXER_CONFIRMATIONS=Number(process.env.INDEXER_CONFIRMATIONS||6);
-const candidateIndexes=new Map();\nconst rankingStore=process.env.DATABASE_URL?createRankingStore({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL||"require"}):null;
+const candidateIndexes=new Map();
+const rankingStore=process.env.DATABASE_URL?createRankingStore({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL||"require"}):null;
 const MANAGER_ABI=[
  "function prizeVaultForSeason(uint256) view returns(address)",
  "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
@@ -132,7 +134,8 @@ async function getRanking(seasonId) {
  if(existing&&Date.now()-existing.at<CACHE_TTL_MS)return existing.value;
  const [season,latestBlock]=await Promise.all([manager.seasons(seasonId),provider.getBlockNumber()]);
  const fromBlock=fromBlockFor(seasonId),toBlock=Math.max(fromBlock,latestBlock-INDEXER_CONFIRMATIONS);
- const network=await provider.getNetwork();\n const candidates=await updateCandidateIndex(seasonId,season.token,fromBlock,toBlock,network.chainId.toString());
+ const network=await provider.getNetwork();
+ const candidates=await updateCandidateIndex(seasonId,season.token,fromBlock,toBlock,network.chainId.toString());
  const live=await buildLiveRanking({
   provider,seasonManagerAddress:MANAGER_ADDRESS,seasonId,
   fromBlock,limit:30,candidateAccounts:candidates
@@ -178,7 +181,7 @@ const server=http.createServer(async(req,res)=>{
 
 async function start(){
  if(rankingStore)await rankingStore.initialize();
- server.listen(PORT,"0.0.0.0",()=>process.stdout.write("WORLD COLONIES ranking indexer listening on "+PORT+"\\n"));
+ server.listen(PORT,"0.0.0.0",()=>process.stdout.write("WORLD COLONIES ranking indexer listening on "+PORT+"\n"));
 }
 start().catch(error=>{console.error("Ranking indexer startup failed:",error);process.exit(1)});
 process.on("SIGTERM",()=>{server.close(async()=>{await provider.destroy();if(rankingStore)await rankingStore.close();process.exit(0)})});
