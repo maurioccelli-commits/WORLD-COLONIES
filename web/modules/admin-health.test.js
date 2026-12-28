@@ -110,8 +110,8 @@ test("reward claim health degrades when the claims module or global state blocks
 test("player and Sepolia rules display persistent ranking points and the 100-position prize schedule",()=>{
  const fs=require("node:fs");
  const root=require("node:path").resolve(__dirname,"../..");
- const mainHtml=fs.readFileSync(require("node:path").join(root,"index.html"),"utf8");
- const sepoliaHtml=fs.readFileSync(require("node:path").join(root,"sepolia-game.html"),"utf8");
+ const mainHtml=fs.readFileSync(require("node:path").join(root,"web","index.html"),"utf8");
+ const sepoliaHtml=fs.readFileSync(require("node:path").join(root,"web","sepolia-game.html"),"utf8");
  const parcels=fs.readFileSync(require("node:path").join(__dirname,"parcels.js"),"utf8");
  assert.match(mainHtml,/Puntuación de ranking/);
  assert.match(mainHtml,/hasta 100 ganadores/);
