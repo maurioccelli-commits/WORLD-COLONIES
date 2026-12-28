@@ -155,6 +155,23 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseUnits("39.075", 18));
   });
 
+  it("uses the parcel's live pending production at attack execution after the attacker waits", async function () {
+    const { attacker, production, token, combat, start } = await fixture();
+    const stalePreview = (await production.pendingProduction(2))[1];
+    await mintEligibleFromProduction(production, token, attacker.address, ethers.parseUnits("6400", 18));
+    await moveTo(start + 5 * 60);
+    const refreshedPreview = (await production.pendingProduction(2))[1];
+    expect(refreshedPreview).to.be.greaterThan(stalePreview);
+
+    await combat.connect(attacker).attack(2);
+    const result = await combat.attacks(1);
+    expect(result.productionAvailable).to.be.greaterThan(stalePreview);
+    expect(result.productionAvailable).to.be.greaterThanOrEqual(refreshedPreview);
+    expect(result.stolenAmount).to.be.greaterThan(0n);
+    expect(await token.theftScoreOf(attacker.address)).to.equal(result.stolenAmount);
+    expect(await token.validTheftCountOf(attacker.address)).to.equal(1n);
+  });
+
   it("records a valid zero-loot attack when the defender claims before execution", async function () {
     const { attacker, defender, production, token, combat, start } = await fixture();
     await moveTo(start + 3 * 3600);
@@ -167,6 +184,8 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     const result = await combat.attacks(1);
     expect(result.productionAvailable).to.equal(0n);
     expect(result.stolenAmount).to.equal(0n);
+    expect(await token.theftScoreOf(attacker.address)).to.equal(0n);
+    expect(await token.validTheftCountOf(attacker.address)).to.equal(0n);
     expect(await token.balanceOf(defender.address)).to.equal(defenderBalance);
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1n);
   });
