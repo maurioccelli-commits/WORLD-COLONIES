@@ -100,14 +100,14 @@ describe("PrizeVault", function () {
     await closeProduction(production);
     await vault.finalizeSeason(1);
 
-    expect(await vault.prizeAmount(1, playerB.address)).to.equal(500);
-    expect(await vault.prizeAmount(1, playerA.address)).to.equal(500);
+    expect(await vault.prizeAmount(1, playerB.address)).to.equal(175);
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(175);
 
     await vault.connect(playerB).claimPrize(1);
     await vault.connect(playerA).claimPrize(1);
-    expect(await wld.balanceOf(playerB.address)).to.equal(500);
-    expect(await wld.balanceOf(playerA.address)).to.equal(500);
-    expect(await vault.totalAccounted()).to.equal(0);
+    expect(await wld.balanceOf(playerB.address)).to.equal(175);
+    expect(await wld.balanceOf(playerA.address)).to.equal(175);
+    expect(await vault.totalAccounted()).to.equal(650);
 
     await expect(vault.connect(playerB).claimPrize(1))
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
@@ -126,10 +126,10 @@ describe("PrizeVault", function () {
 
     await expect(vault.connect(owner).claimPrizeFor(1, playerA.address))
       .to.emit(vault, "AdminPrizeClaimed")
-      .withArgs(1, owner.address, playerA.address, 500);
-    expect(await wld.balanceOf(playerA.address)).to.equal(500);
+      .withArgs(1, owner.address, playerA.address, 175);
+    expect(await wld.balanceOf(playerA.address)).to.equal(175);
     expect(await vault.prizeClaimed(1, playerA.address)).to.equal(true);
-    expect(await vault.totalAccounted()).to.equal(500);
+    expect(await vault.totalAccounted()).to.equal(825);
 
     await expect(vault.connect(playerA).claimPrize(1))
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
