@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("CombatEngine · reglas globales y producción no reclamada", function () {
-  async function fixture() {
+  async function fixture(options = {}) {
     const [owner, attacker, defender, secondAttacker, noAvatar] = await ethers.getSigners();
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);
@@ -54,7 +54,7 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     await combat.setConsumables(await consumables.getAddress());
 
     const phaseTwoStart = seasonStart + 2 * 24 * 60 * 60;
-    await moveTo(phaseTwoStart);
+    await moveTo(options.phaseOne ? seasonStart + 1 : phaseTwoStart);
     await landMinter.mint(attacker.address, 1);
     await landMinter.mint(defender.address, 2);
     await landMinter.mint(secondAttacker.address, 3);
@@ -84,8 +84,7 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
   }
 
   it("blocks attacks during the first production-only phase", async function () {
-    const { attacker, combat, phaseTwoStart } = await fixture();
-    await moveTo(phaseTwoStart - 1);
+    const { attacker, combat } = await fixture({ phaseOne: true });
     await expect(combat.connect(attacker).attack(2))
       .to.be.revertedWithCustomError(combat, "AttacksNotEnabled");
   });
