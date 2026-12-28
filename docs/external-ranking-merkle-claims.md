@@ -18,7 +18,7 @@ Después de `ProductionEngine.productionFinalized()` y `SeasonToken.productionFi
 - `SeasonToken.theftScoreOf(wallet)`.
 - `SeasonToken.validTheftCountOf(wallet)`.
 - `SeasonToken.lastScoreAccruedAt(wallet)`.
-- `SeasonalLandNFT.landCountOf(wallet)`.
+- `SeasonalLandNFT.purchasedLandCountOf(wallet)`.
 
 El ranking se ordena por puntos positivos obtenidos mediante producción efectivamente cobrada y robos válidos no nulos. Para integrar el ranking, la wallet debe tener al menos una parcela comprada de esa temporada. El saldo CLY no modifica la puntuación.
 
