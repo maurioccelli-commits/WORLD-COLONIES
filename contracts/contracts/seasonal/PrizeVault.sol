@@ -38,6 +38,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     uint256 public constant BPS = 10_000;
     uint256 public constant MAX_POSITIONS = 30;
     uint256 public constant MAX_PROCESS_BATCH = 100;
+    uint256 public constant PRIZE_CLAIM_WINDOW = 30 days;
 
     struct AllocationState {
         uint256 nextGroupStart;
@@ -375,7 +376,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function claimPrize(uint256 seasonId) external nonReentrant {
         if (!seasonManager.isModuleOperational(seasonId, 7)) revert ModulePaused();
         if (!seasonFinalized[seasonId]) revert SeasonNotEnded();
-        if (expiredPrizesSwept[seasonId] || block.timestamp > uint256(finalizedAt[seasonId]) + 30 days) revert ClaimWindowExpired();
+        if (expiredPrizesSwept[seasonId] || block.timestamp > uint256(finalizedAt[seasonId]) + PRIZE_CLAIM_WINDOW) revert ClaimWindowExpired();
         if (prizeClaimed[seasonId][msg.sender]) revert AlreadyClaimed();
         uint256 amount = prizeAmount[seasonId][msg.sender];
         if (amount == 0) revert NoPrize();
