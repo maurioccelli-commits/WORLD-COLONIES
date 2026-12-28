@@ -324,7 +324,7 @@ async function main() {
     mockWldAddress,
     seasonId: seasonId.toString(),
     seasonStart: seasonStart.toString(),
-    seasonDurationSeconds: 15 * 24 * 60 * 60,
+    seasonDurationSeconds: Number(seasonDurationDays * 86400n),
     deploymentBlock,
     playerRegistry: await registry.getAddress(),
     adminAssetController: await adminAssets.getAddress(),
