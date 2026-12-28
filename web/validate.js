@@ -184,6 +184,16 @@ if (/data-tab="reserves"|Ataque y defensa/.test(hudMarkup) ||
     !elementIds.includes("combatToolsPanel") || !elementIds.includes("buyShieldsBtn") || !elementIds.includes("buyBoostsBtn")) {
   throw new Error("Combat resources must live inside Mis parcelas, not in a separate reserves/attack-defense page.");
 }
+const landsStart=html.indexOf('<section id="page-lands"');
+const avatarsStart=html.indexOf('<section id="page-avatars"',landsStart);
+const combatStart=html.indexOf('<section id="page-combat"',avatarsStart);
+const rankingStart=html.indexOf('<section id="page-ranking"',combatStart);
+const landsMarkup=html.slice(landsStart,avatarsStart);
+const combatMarkup=html.slice(combatStart,rankingStart);
+if(!landsMarkup.includes('id="buyParcelBatchBtn"') || !landsMarkup.includes('id="parcelBatchQuantity"') ||
+   combatMarkup.includes('buyParcelBatchBtn') || combatMarkup.includes('parcelBatchQuantity')) {
+  throw new Error("Grouped parcel quantity must be entered only in Mis parcelas; map selection remains individual.");
+}
 if (!html.includes('id="page-market" class="page"') || !elementIds.includes("buySeasonTokenBtn") || !elementIds.includes("sellSeasonTokenBtn")) {
   throw new Error("The season-token market must have its own HUD page and buy/sell actions.");
 }
