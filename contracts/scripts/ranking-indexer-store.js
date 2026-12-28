@@ -96,7 +96,7 @@ function createRankingStore({ connectionString, maxConnections = 5, ssl } = {}) 
         await tx`
           INSERT INTO ranking_indexer_candidates
             (chain_id, manager_address, season_id, account)
-          VALUES ${tx(rows, "chain_id", "manager_address", "season_id", "account")}
+          VALUES ${sql(rows, "chain_id", "manager_address", "season_id", "account")}
           ON CONFLICT DO NOTHING
         `;
       }
