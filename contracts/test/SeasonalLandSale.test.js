@@ -54,6 +54,19 @@ describe("Seasonal land sale", function () {
     return { owner, buyer, development, creator, outsider, wld, manager, ranking, vault, land, sale, price };
   }
 
+  it("forwards the accumulated five-percent liquidity reserve to its configured manager", async function () {
+    const { buyer, wld, vault, sale, price } = await deployFixture();
+    await sale.startSale();
+    await sale.connect(buyer).buyLand(1);
+    const liquidity = price * 500n / 10000n;
+    const prize = price * 7250n / 10000n;
+    expect(await sale.liquidityReserveAccrued()).to.equal(liquidity);
+    await sale.setLiquidityTreasury(await vault.getAddress());
+    expect(await sale.liquidityReserveAccrued()).to.equal(0n);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize + liquidity);
+    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0n);
+  });
+
   it("keeps parcel sales open after day seven and closes them at the exact season end", async function () {
     const { owner, buyer, manager, sale } = await deployFixture();
     await sale.connect(owner).startSale();
