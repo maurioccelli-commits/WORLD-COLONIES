@@ -47,6 +47,7 @@ contract SeasonToken is ERC20 {
     mapping(address => uint64) public lastScoreAccruedAt;
     uint256 public constant RANKING_SCORE_SCALE = 1e12;
     bool public productionFinalized;
+    uint256 public productionFinalizedBlock;
 
     bool private _movingEligible;
 
@@ -154,6 +155,7 @@ contract SeasonToken is ERC20 {
         if (!minters[msg.sender] || msg.sender != productionEngine) revert OnlyMinter();
         if (productionFinalized) revert ProductionAlreadyFinalized();
         productionFinalized = true;
+        productionFinalizedBlock = block.number;
     }
 
     function _mintEligible(address account, uint256 amount, bool isTheft, uint64 scoreTimestamp) internal {
