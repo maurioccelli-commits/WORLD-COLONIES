@@ -41,7 +41,7 @@ The ranking endpoint serves the live top 30 before root publication and the fina
 1. Parcel, avatar and combat-consumable sales deposit their prize share in WLD into `MerklePrizeVault`, tagged to the season. All three sale types use the approved split: 72.5% prize pool, 12.5% development/operation, 10% creator and 5% liquidity.
 2. The finalizer settles all remaining production in bounded batches.
 3. The indexer reads the post-production snapshot and builds the final ranking and Merkle tree.
-4. The season administrator publishes the root, snapshot block, winner count, and total winner allocation. This allocation may be less than the full prize pool because vacant positions and indivisible rounding residue are retained in the vault.
+4. The season administrator or a per-season authorized finalizer publishes the root, snapshot block, winner count, and total winner allocation. This allocation may be less than the full prize pool because vacant positions and indivisible rounding residue are retained in the vault. The owner can cancel an unfinalized root during review and publish a corrected root.
 5. A 24-hour public review period begins. The root is not yet claimable and ordinary token transfers remain locked during this review.
 6. After the review period, `finalizeSeason` marks season finality. The next season can proceed and ordinary token transfers become available.
 7. Each winner claims independently with their proof. `prizeClaimed[seasonId][wallet]` prevents a second claim; accounting is reduced before WLD is transferred.
@@ -82,7 +82,7 @@ Set `rankingApiUrl` in `web/config.js` to the public base URL of this read-only 
 
 ## Running the Merkle finalizer
 
-From `contracts/`, with the administrator as the configured Hardhat signer:
+From `contracts/`, with either the administrator or a wallet granted the per-season finalizer role:
 
 ```bash
 SEASON_MANAGER_ADDRESS=0x... \
@@ -93,6 +93,6 @@ DEPLOYMENT_BLOCK=123456 \
 npm run finalize:merkle-season -- --network worldchainSepolia
 ```
 
-Optional `MERKLE_RANKING_OUTPUT_PATH` selects where the full snapshot and proofs are written. The script settles production, publishes the root once, and only finalizes after the public review period has elapsed. Run it again after the review period to complete season finality.
+Optional `MERKLE_RANKING_OUTPUT_PATH` selects where the full snapshot and proofs are written. The script settles production, publishes the root once, and only finalizes after the public review period has elapsed. Production finalization and vault finality are permissionless; root publication requires the owner or a wallet authorized for that season with `setAuthorizedFinalizer(seasonId, wallet, true)`. That role can only publish a root for the configured season; it cannot change module settings, sales, treasury destinations or withdraw funds. The owner can revoke it with `setAuthorizedFinalizer(seasonId, wallet, false)` and can cancel an unfinalized root with `cancelMerkleRoot(seasonId)`. Run the script again after the review period to complete season finality.
 
-The legacy `PrizeVault` and its finalizer remain available for the currently deployed Sepolia contracts. The new deployment script uses `MerklePrizeVault`; no Sepolia contract or configuration is modified by this refactor.
+The GitHub Actions workflow `.github/workflows/merkle-season-finalizer.yml` is disabled by default. It starts no runner until the repository variable `ENABLE_MERKLE_FINALIZER` is explicitly set to `YES`. Enabling it requires `MERKLE_FINALIZER_NETWORK`, the contract/season variables, RPC secret and `MERKLE_FINALIZER_PRIVATE_KEY`; the key must be authorized for that season and funded with native gas. No secrets, variables, role grants or transactions are configured by this change.\n\nThe legacy `PrizeVault` and its finalizer remain available for the currently deployed Sepolia contracts. The new deployment script uses `MerklePrizeVault`; no Sepolia contract or configuration is modified by this refactor.
