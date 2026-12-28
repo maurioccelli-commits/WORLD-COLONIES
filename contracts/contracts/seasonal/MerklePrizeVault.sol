@@ -135,9 +135,9 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         if (snapshotBlock_ == 0 || snapshotBlock_ > block.number) revert InvalidSnapshot();
         if (winners == 0) {
             if (root != bytes32(0) || allocated != 0) revert InvalidRoot();
-            allocated = prizePool[seasonId];
         } else {
-            if (root == bytes32(0) || allocated != prizePool[seasonId]) revert InvalidRoot();
+            // Vacant positions and indivisible rounding residue remain in the vault.
+            if (root == bytes32(0) || allocated > prizePool[seasonId]) revert InvalidRoot();
         }
         merkleRoot[seasonId] = root;
         snapshotBlock[seasonId] = snapshotBlock_;
@@ -201,7 +201,8 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         if (expiredPrizesSwept[seasonId]) revert PrizesAlreadySwept();
         if (block.timestamp <= uint256(finalizedAt[seasonId]) + PRIZE_CLAIM_WINDOW) revert ClaimWindowExpired();
         expiredPrizesSwept[seasonId] = true;
-        uint256 unclaimed = totalAllocated[seasonId] - claimedAmount[seasonId];
+        // Includes both unpaid winner allocations and vacant/unallocated prize shares.
+        uint256 unclaimed = prizePool[seasonId] - claimedAmount[seasonId];
         if (unclaimed != 0) {
             totalAccounted -= unclaimed;
             address administrator = seasonManager.owner();
