@@ -20,6 +20,19 @@ describe("CombatMath", function () {
     await expect(math.forcePerUnit(one, 0)).to.be.revertedWithCustomError(math, "ZeroForceUnits");
   });
 
+  it("maps the approved per-avatar CLY thresholds to the exact attack percentages", async function () {
+    const math = await deployHarness();
+    const table = [
+      ["12.5", "10"], ["25", "20"], ["50", "30"], ["100", "40"], ["200", "50"],
+      ["400", "60"], ["800", "70"], ["1600", "80"], ["3200", "90"], ["6400", "100"]
+    ];
+    for (const [tokens, percent] of table) {
+      expect(await math.attackPercentageForTokens(ethers.parseUnits(tokens, 18)))
+        .to.equal(ethers.parseUnits(percent, 18));
+    }
+    expect(await math.attackPercentageForTokens(ethers.parseUnits("12.49", 18))).to.equal(0n);
+  });
+
   it("matches the approved 100% attack reference table", async function () {
     const math = await deployHarness();
     const production = ethers.parseUnits("1000", 18);
