@@ -109,7 +109,7 @@ El plazo para reclamar es de 30 días desde el cierre de la temporada. Después,
 
 La producción se acumula continuamente por tiempo transcurrido. El mapa presenta una estimación; no reserva ni congela el saldo.
 
-Al ejecutar un ataque, el contrato actualiza la producción pendiente hasta el timestamp efectivo de ejecución y aplica la fórmula de robo aprobada sobre ese saldo. Si el defensor cobra primero, el atacante solo puede robar el saldo pendiente restante; si es cero, el botín y la puntuación por robo son cero. Nunca se roba producción futura ni ya reclamada.
+Al ejecutar un ataque, el contrato actualiza la producción pendiente hasta el timestamp efectivo de ejecución y aplica la fórmula de robo aprobada sobre ese saldo. Si el defensor cobra primero, ese saldo deja de estar pendiente. Como la producción continúa, el ataque posterior solo puede robar lo nuevo acumulado después del cobro; si no se acumuló nada, el botín y la puntuación por robo son cero. Nunca se roba producción futura ni ya reclamada.
 
 ## 8. Pendiente antes de producción
 
