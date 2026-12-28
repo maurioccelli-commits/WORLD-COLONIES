@@ -32,6 +32,11 @@ test("four tie-break variables order equal six-decimal ranking scores",()=>{
  assert.deepEqual(ranked.map(row=>row.tieBreakPoints),[3,1,0]);
 });
 
+test("a zero-WLD prize pool produces no Merkle prize winners",()=>{
+ const ranked=[{account:"0x0000000000000000000000000000000000000001",score:100n}];
+ assert.deepEqual(allocatePrizes(ranked,0n),[]);
+});
+
 test("100-position prize schedule is exact and pays all 100 occupied ranks",()=>{
  assert.equal(MAX_WINNERS,100);
  assert.equal(PRIZE_SCHEDULE_BPS.length,100);
