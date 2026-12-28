@@ -88,12 +88,12 @@ jobs:
           DEVELOPMENT_TREASURY_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
           CREATOR_TREASURY_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
           WLD_TOKEN_ADDRESS: "0x2cFc85d8E48F8EAB294be644d9E25C3030863003"
-          # Test-only values for a local fork simulation; not approved Mainnet launch prices.
+          # Local fork simulation values only; not a Mainnet deployment configuration.
           LAND_PRICE_WLD: "1"
           COMBAT_AVATAR_PRICE_WLD: "2.5"
           SHIELD_PRICE_WLD: "0.05"
-          ATTACK_BOOST_PRICE_WLD: "0.15"
-          # Test-only consumable split for simulation; not approved for live sales.
+          ATTACK_BOOST_PRICE_WLD: "0.05"
+          # Approved consumables split supplied to the local fork simulation; Mainnet still requires explicit deployment parameters.
           CONSUMABLE_PRIZE_BPS: "7250"
           CONSUMABLE_DEVELOPMENT_BPS: "1250"
           CONSUMABLE_CREATOR_BPS: "1000"
