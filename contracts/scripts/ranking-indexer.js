@@ -136,6 +136,21 @@ async function queryInBatches(items, batchSize, fn) {
   return output;
 }
 
+function validateScanRange(fromBlock, snapshotBlock, chunkSize = 10000) {
+  if (!Number.isSafeInteger(fromBlock) || fromBlock < 0) {
+    throw new Error("Deployment block must be a non-negative safe integer.");
+  }
+  if (!Number.isSafeInteger(snapshotBlock) || snapshotBlock < 0) {
+    throw new Error("Snapshot block must be a non-negative safe integer.");
+  }
+  if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) {
+    throw new Error("Log scan chunk size must be a positive safe integer.");
+  }
+  if (fromBlock > snapshotBlock) {
+    throw new Error("Deployment block is after the requested snapshot block.");
+  }
+}
+
 async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromBlock=0,chunkSize=10000,snapshotBlock:requestedSnapshotBlock}) {
   const manager=new Contract(seasonManagerAddress,MANAGER_ABI,provider);
   const [season,landAddress,vaultAddress]=await Promise.all([
@@ -149,6 +164,7 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   const vault=new Contract(vaultAddress,VAULT_ABI,provider);
   if(!(await token.productionFinalized())) throw new Error("Production must be finalized before ranking snapshot.");
   const snapshotBlock=requestedSnapshotBlock===undefined?await provider.getBlockNumber():Number(requestedSnapshotBlock);
+  validateScanRange(Number(fromBlock), snapshotBlock, Number(chunkSize));
   if(snapshotBlock>await provider.getBlockNumber()) throw new Error("Requested snapshot block is in the future.");
   const prizePool=await vault.prizePool(seasonId);
 
@@ -250,4 +266,4 @@ async function main() {
 
 if(require.main===module) main().catch(error=>{console.error(error);process.exitCode=1;});
 
-module.exports={eligibleAccountsFromLogs,allocatePrizes,leafHash,buildMerkleTree,verifyProof,buildSeasonSnapshot,buildLiveRanking,ELIGIBILITY_TOPICS,PRIZE_SCHEDULE_BPS};
+module.exports={eligibleAccountsFromLogs,allocatePrizes,leafHash,buildMerkleTree,verifyProof,validateScanRange,buildSeasonSnapshot,buildLiveRanking,ELIGIBILITY_TOPICS,PRIZE_SCHEDULE_BPS};
