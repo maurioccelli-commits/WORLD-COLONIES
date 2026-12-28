@@ -11,6 +11,10 @@ interface ISeasonClock {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
 }
 
+interface IRankingFinality {
+    function finalized() external view returns (bool);
+}
+
 interface ISeasonPrizeVaultRegistry {
     function prizeVaultForSeason(uint256 seasonId) external view returns (address);
 }
