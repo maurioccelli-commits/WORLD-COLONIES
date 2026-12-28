@@ -63,9 +63,9 @@ describe("Merkle ranking end-to-end", function () {
       await production.finalizeSeason(25);
     }
     expect(await token.productionFinalized()).to.equal(true);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(7200n);
-    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(3600n);
-    expect(await token.eligibleBalanceOf(playerC.address)).to.equal(3600n);
+    expect(await token.rankingScoreOf(playerA.address)).to.equal(7200n);
+    expect(await token.rankingScoreOf(playerB.address)).to.equal(3600n);
+    expect(await token.rankingScoreOf(playerC.address)).to.equal(3600n);
 
     const snapshot = await buildSeasonSnapshot({
       provider: ethers.provider,
@@ -96,6 +96,11 @@ describe("Merkle ranking end-to-end", function () {
       [playerB.address.toLowerCase(), playerB],
       [playerC.address.toLowerCase(), playerC]
     ]);
+    // A winner can freely transfer earned CLY after finalization without losing ranking score.
+    await token.connect(playerA).transfer(playerB.address, 100);
+    expect(await token.rankingScoreOf(playerA.address)).to.equal(7200n);
+    expect(await token.rankingScoreOf(playerB.address)).to.equal(3600n);
+
     for (const entry of snapshot.entries) {
       const player = players.get(entry.account.toLowerCase());
       await expect(vault.connect(player).claimPrize(
@@ -113,6 +118,8 @@ describe("Merkle ranking end-to-end", function () {
     }
 
     expect(await wld.balanceOf(playerA.address)).to.equal(200n);
+    expect(await token.balanceOf(playerA.address)).to.equal(7100n);
+    expect(await token.balanceOf(playerB.address)).to.equal(3700n);
     expect(await wld.balanceOf(playerB.address)).to.equal(125n);
     expect(await wld.balanceOf(playerC.address)).to.equal(125n);
     expect(await vault.claimedAmount(1)).to.equal(450n);
