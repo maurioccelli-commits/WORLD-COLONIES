@@ -17,6 +17,7 @@ interface IMerkleSeasonManager {
 interface IMerkleSeasonToken {
     function productionFinalized() external view returns (bool);
     function rankingScoreOf(address account) external view returns (uint256);
+    function burnForPrize(address account, uint256 amount) external;
 }
 
 interface IMerkleSeasonLandNFT {
@@ -69,6 +70,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error InvalidProof();
     error WinnerMustOwnParcel();
     error RankingScoreMismatch();
+    error PrizeTokenBurnFailed();
     error InvalidSnapshot();
     error ClaimWindowExpired();
     error PrizesAlreadySwept();
@@ -213,16 +215,18 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
             IMerkleSeasonLandNFT(landAddress).landCountOf(msg.sender) == 0
         ) revert WinnerMustOwnParcel();
 
-        // Score is earned through effective production claims and valid thefts. It is
-        // independent of the winner's remaining or transferred ERC-20 token balance.
+        // Score is earned through effective production claims and valid thefts. The
+        // winner must burn exactly that many season tokens to receive the WLD allocation.
         bytes32 leaf = keccak256(abi.encode(seasonId, snapshotBlock[seasonId], msg.sender, rankingScore, rank, amount));
         if (!MerkleProof.verify(proof, merkleRoot[seasonId], leaf)) revert InvalidProof();
         if (IMerkleSeasonToken(tokenAddress).rankingScoreOf(msg.sender) != rankingScore) revert RankingScoreMismatch();
         if (claimedAmount[seasonId] + amount > totalAllocated[seasonId] || amount > totalAccounted) revert InvalidAmount();
 
+        // Both operations are atomic: a failed burn or WLD transfer reverts the whole claim.
         prizeClaimed[seasonId][msg.sender] = true;
         claimedAmount[seasonId] += amount;
         totalAccounted -= amount;
+        IMerkleSeasonToken(tokenAddress).burnForPrize(msg.sender, rankingScore);
         wld.safeTransfer(msg.sender, amount);
         emit PrizeClaimed(seasonId, msg.sender, amount, rank);
     }
