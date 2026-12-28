@@ -237,7 +237,7 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
     };
   });
   const ranked=rankCandidates(rows
-    .filter(row=>row.score>0n&&row.landCount>0n));
+    .filter(row=>row.score/RANKING_SCALE>0n&&row.landCount>0n));
   if(!ranked.length) {
     return {
       schema:"world-colonies.merkle-ranking.v1",
