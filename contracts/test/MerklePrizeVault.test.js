@@ -73,7 +73,7 @@ describe("MerklePrizeVault", function () {
     expect(await vault.authorizedFinalizers(1, outsider.address)).to.equal(false);
   });
 
-  it("publishes a reviewed root, burns the exact eligible balance and pays once", async function () {
+  it("publishes a reviewed root, pays against accrued score and never burns CLY", async function () {
     const { player, outsider, wld, manager, token, production, vault, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address);
@@ -92,18 +92,24 @@ describe("MerklePrizeVault", function () {
     await vault.finalizeSeason(1);
     expect(await vault.seasonFinalized(1)).to.equal(true);
 
+    // Spending/transferring CLY after finalization must not erase score or the prize.
+    await token.connect(player).transfer(outsider.address, 25);
+    expect(await token.balanceOf(player.address)).to.equal(75n);
+    expect(await token.rankingScoreOf(player.address)).to.equal(100n);
+
     await expect(vault.connect(player).claimPrize(1, 100, 1, amount, []))
       .to.emit(vault, "PrizeClaimed")
       .withArgs(1, player.address, amount, 1);
     expect(await wld.balanceOf(player.address)).to.equal(amount);
-    expect(await token.balanceOf(player.address)).to.equal(0n);
-    expect(await token.eligibleBalanceOf(player.address)).to.equal(0n);
+    expect(await token.balanceOf(player.address)).to.equal(75n);
+    expect(await token.eligibleBalanceOf(player.address)).to.equal(75n);
+    expect(await token.rankingScoreOf(player.address)).to.equal(100n);
     expect(await vault.totalAccounted()).to.equal(0);
     await expect(vault.connect(player).claimPrize(1, 100, 1, amount, []))
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
   });
 
-  it("rejects a claim whose score or Merkle proof does not match the on-chain eligible balance", async function () {
+  it("rejects invalid score proofs but accepts the snapshot score after CLY is transferred", async function () {
     const { player, outsider, manager, token, production, vault, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address);
@@ -119,8 +125,10 @@ describe("MerklePrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "InvalidProof");
     await token.connect(player).transfer(outsider.address, 1);
     expect(await token.eligibleBalanceOf(player.address)).to.equal(99n);
+    expect(await token.rankingScoreOf(player.address)).to.equal(100n);
     await expect(vault.connect(player).claimPrize(1, 100, 1, 1000, []))
-      .to.be.revertedWithCustomError(vault, "EligibilityMismatch");
+      .to.emit(vault, "PrizeClaimed").withArgs(1, player.address, 1000n, 1);
+    expect(await token.balanceOf(player.address)).to.equal(99n);
   });
 
   it("assigns unclaimed prizes to the administrator 30 days after season close", async function () {
