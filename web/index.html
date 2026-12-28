@@ -215,7 +215,7 @@ body{padding-bottom:104px}
     </div>
     <div class="layout" style="margin-top:12px">
       <section class="panel">
-        <b>🛡️ Escudos · <span id="shieldPriceLabel">0,05 WLD</span></b>
+        <b>🛡️ Escudos · <span id="shieldPriceLabel">Precio configurado</span></b>
         <p class="small muted">Cada escudo protege una parcela durante 3 horas. Máximo 2 activaciones por parcela y día argentino.</p>
         <div class="metric"><small>Escudos disponibles</small><strong id="shieldInventory">—</strong></div>
         <label class="small" for="shieldQuantity">Cantidad</label>
@@ -223,8 +223,8 @@ body{padding-bottom:104px}
         <button id="buyShieldsBtn" onclick="buyShields()" style="width:100%;margin-top:7px">Comprar escudos</button>
       </section>
       <section class="panel">
-        <b>⚡ Potenciadores · <span id="boostPriceLabel">0,15 WLD · provisional</span></b>
-        <p class="small muted">Cada potenciador suma 25 puntos porcentuales al ataque de un avatar y se consume al ejecutar ese ataque.</p>
+        <b>⚡ Potenciadores · <span id="boostPriceLabel">Precio por confirmar</span></b>
+        <p class="small muted">Efecto propuesto: +25 puntos porcentuales al ataque de un avatar. El precio y la activación comercial requieren aprobación antes de habilitar compras.</p>
         <div class="metric"><small>Potenciadores disponibles</small><strong id="boostInventory">—</strong></div>
         <label class="small" for="boostQuantity">Cantidad</label>
         <input id="boostQuantity" class="field" type="number" min="1" max="100" step="1" value="1">
@@ -357,7 +357,7 @@ body{padding-bottom:104px}
   </section>
 <section class="panel" style="margin-top:12px">
     <h3>⚙️ Controles administrativos por módulo</h3>
-    <p class="small muted">Pausá o reanudá cada módulo sin detener los demás. La pausa global es para emergencias. Parcelas y avatares se abren por separado; avatares no antes del día ocho.</p>
+    <p class="small muted">Pausá o reanudá cada módulo sin detener los demás. La pausa global es para emergencias. Las parcelas se abren por separado; los avatares requieren una acción del owner desde el inicio de la segunda fase (día 6 en una temporada de 15 días).</p>
     <div class="healthActions"><button id="adminEmergencyPauseBtn" class="secondary" onclick="toggleAdminEmergencyPause()" disabled>Consultar pausa global…</button><button class="secondary" onclick="refreshAdminOperations()">Actualizar estados</button></div>
     <div id="adminOperationsGrid" class="healthGrid" aria-live="polite"></div>
     <div class="healthMeta" id="adminOperationsStatus" style="margin-top:10px" role="status" aria-live="polite">Sin consulta de estados.</div>
