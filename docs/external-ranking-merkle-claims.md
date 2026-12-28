@@ -53,7 +53,7 @@ El desempate asigna posiciones consecutivas. Cuando el orden queda resuelto, cad
 | 31.º–50.º | 0,5% cada uno |
 | 51.º–100.º | 0,33% cada uno |
 
-Los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo cuando hay menos de 100 ganadores. Los residuos indivisibles de la unidad mínima de WLD se asignan de forma determinista a los puestos superiores. El indexador limita el ranking a las primeras 100 posiciones después de resolver los desempates.
+Los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo cuando hay menos de 100 ganadores. Los residuos indivisibles de la unidad mínima de WLD se asignan de forma determinista a los puestos superiores. El indexador limita el ranking a las primeras 100 posiciones después de resolver los desempates. Si el pozo contiene cero WLD, el snapshot Merkle no crea ganadores ni asignaciones reclamables; el ranking en vivo sigue disponible para consulta.
 
 ## Formato y API Merkle
 
