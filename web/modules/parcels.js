@@ -37,9 +37,9 @@ async function loadOwnedLands(signal){
 async function refreshSeasonAndBalances(signal,sessionEpoch,requestedWallet){
  const current=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  const currentProvider=provider,currentManager=manager,currentWld=wld,currentToken=token,currentVault=vault;
- const [block,seasonInfo,seasonState,wb,tb,eb,prizePool]=await Promise.all([
+ const [block,seasonInfo,seasonState,wb,tb,score,prizePool]=await Promise.all([
   currentProvider.getBlock("latest"),currentManager.seasons(seasonId),currentManager.seasonState(seasonId),
-  currentWld.balanceOf(requestedWallet),currentToken.balanceOf(requestedWallet),currentToken.eligibleBalanceOf(requestedWallet),
+  currentWld.balanceOf(requestedWallet),currentToken.balanceOf(requestedWallet),currentToken.rankingScoreOf(requestedWallet),
   currentVault?currentVault.prizePool(seasonId):0n
  ]);
  if(!current())return;
@@ -47,7 +47,7 @@ async function refreshSeasonAndBalances(signal,sessionEpoch,requestedWallet){
  const now=Number(block.timestamp),start=Number(seasonInfo.startTime),end=Number(seasonInfo.endTime);
  setText("seasonClock",timeString(Math.max(0,now<start?start-now:end-now)));
  setText("seasonStatus",["Inexistente","Programada","Activa","Finalizada"][Number(seasonState)]||"—");
- setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(eb,tokenDecimals));
+ setText("wldBalance",fmt(wb,18));setText("tokenBalance",fmt(tb,tokenDecimals));setText("eligibleBalance",fmt(score,tokenDecimals));
  setText("prizePool",fmt(prizePool,18));setText("blockStatus","Bloque #"+block.number);
 }
 
