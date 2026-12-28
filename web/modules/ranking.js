@@ -91,7 +91,7 @@ async function refreshRanking(signal){
    for(const w of batch){accounts.push(w.account);scores.push(w.score);}
   }
  }else{
-  const live=await currentRanking.topEntries(30);
+  const live=await currentRanking.topEntries(100);
   if(!isCurrent())return;
   accounts=live.accounts;scores=live.entryScores;
  }
@@ -131,7 +131,7 @@ async function refreshPublicRanking(signal){
    for(const winner of batch){accounts.push(winner.account);scores.push(winner.score);}
   }
  }else{
-  const live=await currentRanking.topEntries(30);
+  const live=await currentRanking.topEntries(100);
   if(signal?.aborted)return;
   accounts=live.accounts;scores=live.entryScores;
  }
