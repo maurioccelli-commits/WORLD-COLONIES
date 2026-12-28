@@ -1,3 +1,5 @@
+> **Snapshot histórico del 24-12-2026:** esta auditoría registra el estado del repositorio en esa fecha. No refleja los cambios posteriores de la rama candidata. Para estado actual, consultar [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
 # Auditoría estructural del repositorio — 24-12-2026
 
 **Repositorio:** `maurioccelli-commits/WORLD-COLONIES`
