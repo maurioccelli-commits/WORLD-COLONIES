@@ -15,6 +15,7 @@ function attackPercentForTokens(tokens){
 }
 
 async function refreshCombat(signal){
+ await refreshCombatConsumables(signal).catch(error=>log("Consumibles: "+(error.message||String(error))));
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentCombat=combat,currentToken=token,currentAvatarNFT=avatarNFT,currentManager=manager;
  if(!currentCombat){
   const balance=currentToken&&requestedWallet?await currentToken.balanceOf(requestedWallet):0n;
@@ -90,7 +91,7 @@ function renderAttackFeed(){
  }
 }
 
-async function attackLand(){
+async function attackLand(useBoost=false){
  if(combatActionInFlight)return;
  if(refreshAllInFlight)refreshAllPending=true;
  combatActionInFlight=true;setDisabled("attackBtn",true);setDisabled("targetAttackBtn",true);
@@ -104,8 +105,9 @@ async function attackLand(){
   const id=Number(targetInput.value);
   if(!Number.isInteger(id)||id<=0)throw Error("Ingresá un ID de parcela válido.");
   $("targetAttackBtn").style.display="none";
-  notice("targetNotice","Ataque enviado. Esperando confirmación de la red…","warn");
-  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentCombat,"attack",[id],provider);
+  notice("targetNotice",useBoost?"Ataque con potenciador enviado. Esperando confirmación…":"Ataque enviado. Esperando confirmación de la red…","warn");
+  const method=useBoost?"attackWithBoost":"attack";
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentCombat,method,[id],provider);
   const receipt=result.receipt;
   if(Number(receipt.status)!==1)throw Object.assign(new Error("El ataque fue revertido"),{receipt});
   let resolved=null;
@@ -124,7 +126,7 @@ async function attackLand(){
    const message=e.shortMessage||e.reason||e.message||"Ataque rechazado.";
    notice("targetNotice","No se pudo ejecutar el ataque: "+message,"warn");log(message);
   }
- }finally{combatActionInFlight=false;}
+ }finally{combatActionInFlight=false;await refreshCombatConsumables().catch(()=>{});}
  const refreshNeeded=confirmed||refreshAllPending;refreshAllPending=false;
  if(refreshNeeded&&wallet&&manager){
   await refreshAll().catch(e=>log("No se pudo actualizar tras el ataque: "+(e.message||String(e))));
@@ -132,3 +134,79 @@ async function attackLand(){
  }
 }
 
+
+
+async function refreshCombatConsumables(signal){
+ const current=combatConsumables,requestedWallet=wallet,sessionEpoch=walletSessionEpoch;
+ if(!current||!requestedWallet){
+  setText("shieldInventory","—");setText("boostInventory","—");
+  setDisabled("buyShieldsBtn",true);setDisabled("buyBoostsBtn",true);
+  setDisabled("targetShieldBtn",true);setDisabled("targetAttackBoostBtn",true);
+  return;
+ }
+ const [shields,boosts]=await Promise.all([current.shieldBalanceOf(requestedWallet),current.attackBoostBalanceOf(requestedWallet)]);
+ if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
+ setText("shieldInventory",String(shields));
+ setText("boostInventory",String(boosts));
+ setDisabled("buyShieldsBtn",!wld||!wallet);
+ setDisabled("buyBoostsBtn",!wld||!wallet);
+ const selected=typeof globeState!=="undefined"?Number(globeState.selected||0):0;
+ if(selected&&land){
+  try{
+   const [owner,activeUntil]=await Promise.all([land.ownerOf(selected),current.shieldActiveUntil(selected)]);
+   const mine=owner.toLowerCase()===requestedWallet.toLowerCase();
+   const shieldButton=$("targetShieldBtn");
+   if(shieldButton){shieldButton.style.display=mine?"":"none";shieldButton.disabled=!mine||shields===0n||BigInt(activeUntil)>BigInt(Math.floor(Date.now()/1000));}
+   const attackButton=$("targetAttackBoostBtn");
+   if(attackButton){attackButton.style.display=!mine?"":"none";attackButton.disabled=boosts===0n||combatActionInFlight;}
+  }catch(_){
+   setDisabled("targetShieldBtn",true);setDisabled("targetAttackBoostBtn",true);
+  }
+ }
+}
+
+function readConsumableQuantity(id){
+ const raw=String($(id)?.value||"").trim();
+ if(!/^[1-9][0-9]*$/.test(raw))return 0n;
+ try{const value=BigInt(raw);return value<=100n?value:0n}catch{return 0n}
+}
+
+async function buyCombatConsumable(kind){
+ if(!combatConsumables||!wld||!wallet)throw Error("El contrato de consumibles no está conectado.");
+ if(window.WC_WORLD_APP_BATCH_READY!==true)throw Error("La compra requiere la operación atómica de aprobación + compra validada para World App.");
+ const isShield=kind==="shield";
+ const quantity=readConsumableQuantity(isShield?"shieldQuantity":"boostQuantity");
+ if(quantity===0n)throw Error("Ingresá una cantidad entera entre 1 y 100.");
+ const price=isShield?await combatConsumables.SHIELD_PRICE():await combatConsumables.ATTACK_BOOST_PRICE();
+ const total=price*quantity;
+ const method=isShield?"buyShields":"buyAttackBoosts";
+ const before=isShield?await combatConsumables.shieldBalanceOf(wallet):await combatConsumables.attackBoostBalanceOf(wallet);
+ const batch=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch([
+  {to:wld.target,data:wld.interface.encodeFunctionData("approve",[combatConsumables.target,total])},
+  {to:combatConsumables.target,data:combatConsumables.interface.encodeFunctionData(method,[quantity])}
+ ],{provider});
+ const after=isShield?await combatConsumables.shieldBalanceOf(wallet):await combatConsumables.attackBoostBalanceOf(wallet);
+ if(after-before!==quantity)throw Object.assign(new Error("La compra se confirmó, pero el inventario on-chain no coincide con la cantidad pagada."),{code:"CONSUMABLE_INVENTORY_MISMATCH",transactionHash:batch.transactionHash});
+ log("Compra confirmada: "+quantity+" "+(isShield?"escudo(s)":"potenciador(es)")+" · "+fmt(total,18)+" WLD · "+batch.transactionHash);
+ notice("consumablesNotice","Compra confirmada y verificada on-chain.","good");
+ await refreshCombatConsumables();
+}
+
+async function buyShields(){
+ try{await buyCombatConsumable("shield")}catch(error){notice("consumablesNotice",error.shortMessage||error.message||String(error));log("Compra de escudos: "+(error.message||String(error)))}
+}
+async function buyAttackBoosts(){
+ try{await buyCombatConsumable("boost")}catch(error){notice("consumablesNotice",error.shortMessage||error.message||String(error));log("Compra de potenciadores: "+(error.message||String(error)))}
+}
+async function activateSelectedShield(){
+ try{
+  const id=typeof globeState!=="undefined"?Number(globeState.selected||0):0;
+  if(!id||!combatConsumables)throw Error("Seleccioná primero una parcela propia.");
+  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(combatConsumables,"activateShield",[id],provider);
+  const until=await combatConsumables.shieldActiveUntil(id);
+  notice("targetNotice","Escudo activado para la parcela #"+id+" hasta "+new Date(Number(until)*1000).toLocaleTimeString("es-AR")+".","good");
+  log("Escudo activado en parcela #"+id+" · "+result.transactionHash);
+  await refreshCombatConsumables();
+ }catch(error){notice("targetNotice",error.shortMessage||error.message||String(error));log("Activación de escudo: "+(error.message||String(error)))}
+}
+async function attackLandWithBoost(){return attackLand(true);}
