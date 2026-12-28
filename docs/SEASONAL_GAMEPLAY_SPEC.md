@@ -152,9 +152,9 @@ Contrato independiente `CombatConsumables` por temporada, vinculado al `CombatEn
 - Suma 25 puntos porcentuales fijos a la fuerza base del avatar; no es un 25% multiplicativo.
 - Fuerza máxima con potenciador: 125%.
 - Se consume al ejecutar el ataque, incluso si el defensor resiste y no hay botín.
-- Precio predeterminado de despliegue: 0,15 WLD, **provisional y pendiente de confirmación antes de Mainnet**.
+- Precio inicial aprobado: 0,05 WLD por escudo y 0,05 WLD por potenciador; cada precio puede configurarse por temporada antes del inicio.
 
-Los precios y el reparto de ingresos se fijan como parámetros inmutables al desplegar cada temporada. Variables: `SHIELD_PRICE_WLD`, `ATTACK_BOOST_PRICE_WLD`, `CONSUMABLE_PRIZE_BPS`, `CONSUMABLE_DEVELOPMENT_BPS`, `CONSUMABLE_CREATOR_BPS` y `CONSUMABLE_LIQUIDITY_BPS`. El reparto contractual de consumibles está fijado en 72,5/12,5/10/5 BPS; el contrato y los scripts de despliegue rechazan cualquier variante.
+Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores) se configuran en `SeasonManager` antes del inicio y quedan congelados al comenzar. El reparto de ventas es fijo e idéntico para parcelas, avatares y consumibles: 72,5/12,5/10/5; los contratos y scripts rechazan cualquier variante.
 
 ## 7. Elegibilidad, ranking y premios
 
@@ -201,7 +201,7 @@ Reparto contractual aprobado de ventas de parcelas y avatares:
 | Creador | 10% |
 | Liquidez | 5% |
 
-El 5% WLD de parcelas y avatares puede acumularse o enviarse a una tesorería de liquidez configurada. El reparto de consumibles es independiente y requiere aprobación específica. No existe todavía un gestor que cree el pool Uniswap y aporte automáticamente la contraparte CLY. El precio hipotético inicial de 0,001 WLD por CLY es solo un escenario de análisis; no es un parámetro aprobado.
+El 5% WLD de parcelas, avatares y consumibles se acumula o envía a la tesorería de liquidez. El CLY para emparejar liquidez proviene de la tesorería del proyecto. El gestor AMM aún no está implementado: fee tier, rango, capital y política de gestión siguen pendientes. No hay precio objetivo de CLY aprobado.
 
 ## 9. Administración y automatización
 
