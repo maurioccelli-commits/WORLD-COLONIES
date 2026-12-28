@@ -17,7 +17,7 @@ Este documento describe la arquitectura de la candidata actual. Las reglas compl
 | `CombatEngine` | Rondas de seis horas, fuerza desde saldo de wallet, límites por avatar/objetivo y robo determinista. |
 | `CombatConsumables` | Escudos y potenciadores WLD, inventario no transferible y reparto de ventas. |
 | `MerklePrizeVault` | Depósitos WLD, raíz Merkle, claims individuales y barrido de premios vencidos. |
-| Indexador externo | Reconstrucción del ranking final y generación del árbol Merkle. No es fuente de verdad del saldo elegible. |
+| Indexador externo | Reconstrucción del ranking final y generación del árbol Merkle. La puntuación histórica on-chain de SeasonToken es la fuente de verdad. |
 
 `RankingEngine` puede permanecer como componente legacy/compatibilidad, pero no es la fuente autoritativa del ranking final. La clasificación final se obtiene fuera de cadena y se compromete mediante Merkle.
 
@@ -77,14 +77,14 @@ Si `A ≤ D`, el robo es cero. `P` es la producción pendiente real al instante 
 
 ## 7. Elegibilidad y premios
 
-- Producción reclamada y robos válidos acreditan elegibilidad.
-- Compras y transferencias entrantes no la crean.
-- Transferir, vender o gastar CLY elegible consume elegibilidad del emisor.
-- El indexador usa `eligibleBalanceOf` y `landCountOf` en el bloque snapshot.
-- Hoja Merkle: `keccak256(abi.encode(seasonId, snapshotBlock, account, eligibleScore, rank, amount))`.
-- El ganador debe conservar exactamente el saldo elegible del snapshot. `claimPrize` valida el saldo, lo quema y paga WLD en la misma transacción.
+- Producción efectivamente reclamada y robos válidos con botín positivo acreditan puntuación histórica.
+- Compras, transferencias, ventas y gastos de CLY no modifican la puntuación.
+- El indexador consulta `rankingScoreOf`, métricas A–D y posesión de una parcela comprada en el bloque snapshot.
+- Hoja Merkle: `keccak256(abi.encode(seasonId, snapshotBlock, account, rankingScore, rank, amount))`.
+- El ganador debe poseer una parcela comprada en esa temporada y quemar CLY por el importe exacto de su puntuación final. No conserva ni bloquea un saldo del snapshot.
+- La quema y el pago WLD son atómicos; si cualquiera falla, la transacción completa revierte.
 - La ventana de revisión de 24h no es un challenge on-chain.
-- Los premios no reclamados pueden barrerse 30 días después del cierre de temporada.
+- Hasta 100 posiciones; los pesos ocupados se normalizan para distribuir el pozo completo. Los premios no reclamados se barren 30 días después del cierre.
 
 ## 8. Reparto de ingresos
 
