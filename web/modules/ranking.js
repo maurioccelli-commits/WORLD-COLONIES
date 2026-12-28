@@ -67,13 +67,18 @@ async function refreshRanking(signal){
  setText("rankingState",seasonFinalized?"Finalizado":rankingFinalized?"Reparto de premios en curso":closed?"Cierre del ranking por lotes":"En curso");
  setText("rankingLiveStatus","LIVE · "+new Date().toLocaleTimeString("es-AR"));
  if(currentVault){
-  const [pool,prize,claimed]=await Promise.all([currentVault.prizePool(seasonId),currentVault.prizeAmount(seasonId,requestedWallet),currentVault.prizeClaimed(seasonId,requestedWallet)]);
+  const [pool,claimed,rootPublished,publishedAt,reviewPeriod]=await Promise.all([
+   currentVault.prizePool(seasonId),currentVault.prizeClaimed(seasonId,requestedWallet),
+   currentVault.rootPublished(seasonId),currentVault.publishedAt(seasonId),currentVault.ROOT_REVIEW_PERIOD()
+  ]);
   if(!isCurrent())return;
-  setText("prizePool",fmt(pool,18)+" WLD");setText("myPrize",fmt(prize,18)+" WLD");
-  setDisabled("claimPrizeBtn",!seasonFinalized||prize===0n||claimed);
-  setDisabled("finalizeBtn",!closed||seasonFinalized);
-  $("finalizeBtn").textContent=rankingFinalized?"Continuar reparto de premios":"Continuar cierre del ranking";
-  notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":prize>0n?"Tu premio está disponible para reclamar.":seasonFinalized?"La asignación de premios está completa.":"El cierre y la asignación avanzan por lotes después de la temporada.","good");
+  setText("prizePool",fmt(pool,18)+" WLD");
+  setText("myPrize","Consultar asignación Merkle");
+  const canFinalize=rootPublished&&!seasonFinalized&&BigInt(block.timestamp)>=BigInt(publishedAt)+BigInt(reviewPeriod);
+  setDisabled("claimPrizeBtn",true);
+  setDisabled("finalizeBtn",!canFinalize);
+  $("finalizeBtn").textContent="Finalizar premios Merkle";
+  notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":seasonFinalized?"El ranking está finalizado. Configurá el indexador para consultar tu asignación y reclamar con prueba Merkle.":rootPublished?"La raíz está publicada y en revisión.":"El ranking final y los premios requieren el indexador externo.","good");
  }
  let accounts=[],scores=[];
  if(finalizationStarted&&!rankingFinalized){
