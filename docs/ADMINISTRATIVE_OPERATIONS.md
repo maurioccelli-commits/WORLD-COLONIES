@@ -1,41 +1,66 @@
-# Administración modular de WORLD COLONIES
+# Operaciones administrativas — WORLD COLONIES
 
-La administración opera mediante el propietario configurado en los contratos. Cada módulo se pausa o reanuda independientemente. La pausa global es una salvaguarda de emergencia y no reemplaza los estados individuales. Ninguna acción administrativa puede alterar retroactivamente balances, producción, botines, elegibilidad, puntuaciones o premios ya determinados por las reglas.
+La administración opera mediante el owner de los contratos de temporada. En esta etapa la propiedad es una cuenta individual; no hay Safe 2-de-3 configurada. Ninguna acción administrativa puede alterar retroactivamente saldos, producción, botines, elegibilidad ni premios.
 
-| Índice | Módulo | Alcance |
+## 1. Módulos de temporada
+
+| ID | Módulo | Alcance |
 |---:|---|---|
 | 0 | LandSales | Compra de parcelas |
 | 1 | AvatarSales | Compra de avatares |
 | 2 | Production | Reclamos, liquidación para combate y cierre |
-| 3 | Combat | Reservas, defensa y ataques |
+| 3 | Combat | Ataques y resolución de botín |
 | 4 | Upgrades | Mejoras y especializaciones |
-| 5 | Ranking | Inicio y continuación de la instantánea final |
+| 5 | Ranking | Compatibilidad/operaciones auxiliares de ranking |
 | 6 | PrizeProcessing | Procesamiento y asignación de premios |
-| 7 | PrizeClaims | Cobro normal o administrativo de premios asignados |
+| 7 | PrizeClaims | Reclamos individuales |
 | 8 | AdminGrants | Concesiones administrativas |
+| 9 | Consumables | Compra y activación de escudos y potenciadores |
 
-Estados: ACTIVE, PAUSED, DISABLED y COMPLETED. Las ventas comienzan deshabilitadas y solo se activan mediante funciones de apertura específicas.
+Estados: ACTIVE, PAUSED, DISABLED y COMPLETED. Los módulos se pueden pausar de forma independiente. La pausa de módulos de juego no debe pausar transferencias ERC-20 ni swaps DEX externos.
 
-## Ventas
-- Parcelas: apertura administrativa independiente; una vez abierta, la compra permanece habilitada desde startTime hasta el instante anterior a endTime. En el bloque de endTime queda cerrada automáticamente.
-- Avatares: apertura administrativa explícita desde startTime + 7 días y hasta endTime. El día ocho es elegibilidad, no apertura automática.
-- El día ocho es elegibilidad para avatares, no apertura automática.
-- Para entrar al ranking de una temporada, la billetera debe tener al menos una parcela comprada en el NFT de esa misma temporada. Las parcelas otorgadas por administración no cumplen esta condición.
-- Cada SeasonToken y su NFT son independientes: comprar una parcela en una temporada anterior no habilita el ranking de la nueva.
-- El saldo elegible obtenido por combate antes de comprar la parcela se conserva; la primera compra sincroniza inmediatamente ese saldo con RankingEngine. Comprar avatares por sí solo no concede puntos ni elegibilidad de ranking.
-- La temporada siguiente no abre ventas hasta que la anterior haya terminado producción y asignación de premios. No se inventa una espera fija.
+## 2. Apertura de ventas
 
-## Pausas y dependencias
-- Los cambios registran actor, temporada, módulo, estado anterior/nuevo, timestamp y hash de motivo.
-- Pausar un módulo no borra cursores ni trabajo pendiente.
-- La pausa global bloquea operaciones protegidas; al quitarla, módulos individualmente pausados siguen pausados.
-- La pausa global no congela el ERC-20 de temporada: las transferencias ordinarias y las ventas/swaps en DEX pueden continuar. Bloquear el mercado durante una emergencia se considera una sanción innecesaria a los jugadores.
-- En una transferencia ordinaria, el token consume primero la elegibilidad libre del vendedor; los tokens recibidos por una transferencia normal no adquieren elegibilidad. El cambio del ledger elegible y la actualización del puntaje del ranking ocurren en la misma transacción.
-- Al reanudar, las funciones que dependan de elegibilidad deben consultar el ledger vigente (`eligibleBalanceOf`) y no una copia previa a la pausa. El puntaje indexado debe coincidir con ese ledger; no se restaura elegibilidad por el mero hecho de quitar la pausa. La prueba de RankingEngine cubre ventas y compras simuladas durante la pausa y verifica la igualdad tras reanudar.
-- La comprobación administrativa de Ranking contrasta el token y la temporada vinculados, consulta el estado real del módulo y compara los puntajes con `eligibleBalanceOf` para las 30 entradas principales. Es una comprobación acotada, no un escaneo completo de todas las billeteras.
-- Combate requiere producción operativa para liquidar la producción del objetivo.
-- Ranking requiere producción finalizada; reparto requiere ranking finalizado; cobro requiere asignación finalizada.
-- Las puntuaciones siguen sincronizándose mientras el procesamiento final del ranking está pausado.
-- Producción, ranking y asignación de premios son etapas separadas para que un fallo parcial no revierta otra etapa.
+- Parcelas: apertura explícita del owner; una vez abiertas, permanecen habilitadas desde el inicio hasta el cierre de temporada.
+- Avatares: apertura explícita del owner desde la fase 2 (primer tercio de temporada). En una temporada de 15 días, fase 2 comienza al iniciar el día 6.
+- Consumibles: habilitados durante la temporada cuando el módulo 9 está operativo y la temporada está activa.
+- No abrir ventas si la temporada anterior no fue liquidada y finalizada, o si no están configurados los destinos WLD.
 
-La interfaz debe mostrar estados on-chain y comprobaciones reales por módulo; un panel visual no equivale a una comprobación satisfactoria.
+## 3. Configuración y verificaciones
+
+Antes del inicio de una temporada, verificar:
+
+- `SeasonManager`, token, NFT de parcelas y avatares corresponden al mismo `seasonId`.
+- `LandProgression.productionEngine` y `ProductionEngine.landProgression` se apuntan mutuamente.
+- `CombatEngine.consumables` y `CombatConsumables.combatEngine` se apuntan mutuamente.
+- `CombatEngine` y `CombatConsumables` comparten `SeasonManager`, `seasonId` y NFT de parcelas.
+- `MerklePrizeVault` autorizó las ventas de parcelas, avatares y consumibles.
+- El módulo 9 está operativo; precios on-chain y límites de escudo coinciden con los aprobados.
+- Los destinos de desarrollo, creador y liquidez son contratos/direcciones verificados.
+
+## 4. Economía y tesorerías
+
+Reparto de ventas de parcelas, avatares y consumibles:
+
+- 72,5% pozo de premios.
+- 12,5% desarrollo y operación.
+- 10% creador.
+- 5% liquidez.
+
+El 5% de WLD puede acumularse o enviarse a una tesorería de liquidez configurada. No hay un gestor que añada automáticamente la contraparte CLY al pool Uniswap; no apuntar el destino de liquidez a un router sin un gestor probado.
+
+## 5. Cierre y premios
+
+- ProductionEngine liquida producción pendiente hasta el segundo exacto de `endTime`.
+- El indexador externo reconstruye saldos elegibles y ranking en el bloque snapshot.
+- La raíz Merkle se genera y publica mediante operación administrativa; el proceso sigue siendo manual.
+- La ventana de revisión de 24 horas es operativa, no un challenge on-chain.
+- El ganador debe conservar el saldo elegible exacto del snapshot. El contrato valida, quema y paga en una transacción.
+- El plazo de reclamo es de 30 días desde el cierre; luego pueden barrerse premios no reclamados a administración.
+
+## 6. Automatización pendiente
+
+- El indexador no está alojado y `rankingApiUrl` sigue vacío.
+- El worker de cierre y publicación no está implementado.
+- La automatización futura debe usar una clave operativa separada, con permisos limitados y revocables; nunca compartir la owner key.
+- No crear infraestructura paga ni desplegar Mainnet sin autorización expresa.
