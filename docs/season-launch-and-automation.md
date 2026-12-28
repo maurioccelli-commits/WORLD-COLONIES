@@ -100,7 +100,7 @@ Un resultado «correcto» debe provenir de una comprobación real; no basta con 
 
 ## Reglas económicas y de combate que deben reflejar los contratos y la interfaz
 
-- Cada temporada tiene tres fases iguales: producción; producción y ataques; guerra total. Con el valor predeterminado de 15 días, cada fase dura 5 días. Las ventas de parcelas permanecen abiertas durante toda la temporada; las ventas de avatares abren al comenzar la fase 2.
+- Cada temporada tiene tres fases iguales: producción; producción y ataques; guerra total. Con el valor predeterminado de 15 días, cada fase dura 5 días. Las ventas de parcelas permanecen abiertas durante toda la temporada; las ventas de avatares pueden abrirse desde el comienzo de la fase 2 mediante una acción explícita del owner; no se abren automáticamente.
 - La producción base por parcela comienza en 1 CLY/h en nivel 1 y duplica por nivel hasta 512 CLY/h en nivel 10. La especialización minera agrega hasta 25% en nivel 10 (+2,5 puntos porcentuales por nivel); la defensiva agrega hasta 10% de defensa (+1 punto por nivel), hasta 110% de defensa total.
 - El reclamo de producción es global: el jugador reclama todas las parcelas en una sola transacción, con un intervalo de 3 horas entre reclamos. El primer reclamo se habilita 3 horas después de acuñar su primera parcela. Los reclamos quedan bloqueados durante la guerra total; al cierre se liquida también la fracción final.
 - Solo se puede robar la producción que permanece sin reclamar en la parcela. El CLY ya reclamado y acreditado en la billetera no puede ser robado. Cada ataque calcula sobre el saldo pendiente real al instante de ejecutarse.
