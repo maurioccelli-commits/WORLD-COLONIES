@@ -74,7 +74,7 @@ async function main() {
     chainId,
     deployer: deployer.address,
     wld,
-    landPriceWld: process.env.LAND_PRICE_WLD || "10",
+    landPriceWld: process.env.LAND_PRICE_WLD || "1",
     productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
     seasonStart: seasonStart.toString(),
     maxWinners,
@@ -226,7 +226,7 @@ async function main() {
     landSaleStatus: "STARTED ON ISOLATED DEVNET WITH MOCK WLD ONLY",
     avatarSaleStatus: "STARTED ON ISOLATED DEVNET WITH MOCK WLD ONLY",
     provisionalParameters: {
-      landPriceWld: process.env.LAND_PRICE_WLD || "10",
+      landPriceWld: process.env.LAND_PRICE_WLD || "1",
       tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
       prizeScheduleBps: schedule,
       maxWinners
