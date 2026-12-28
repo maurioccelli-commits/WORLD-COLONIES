@@ -81,3 +81,15 @@ Los listados oficiales consultados publican direcciones para World Chain Mainnet
 10. Probar compra/venta real y comprobar que las compras no acreditan elegibilidad y que las ventas consumen primero elegibilidad.
 
 No se ha creado ningún pool ni se ha aportado liquidez. El contrato puede acumular o transferir el 5% WLD a una tesorería configurada, pero la creación y financiación del pool y la aportación de CLY siguen pendientes. El despliegue de Mainnet continúa bloqueado.
+
+## Comisiones de la posición LP
+
+Las comisiones de swap que genere la posición de liquidez del protocolo se contabilizan en una tesorería de comisiones separada. No se reinvierten automáticamente en la posición ni se mezclan con el pozo de premios, el 5% de ventas destinado a liquidez o el capital principal del pool.
+
+El gestor recoge las comisiones como máximo una vez por día por posición/temporada. La recolección diaria solo acumula y contabiliza WLD y CLY; no vende CLY ni distribuye fondos. Al finalizar y liquidarse la temporada se realiza una recolección final:
+
+- El WLD acumulado se transfiere al creador.
+- El CLY acumulado se intercambia por WLD contra el pool autorizado de esa temporada; el WLD obtenido se transfiere al creador.
+- Si la conversión no cumple los límites de slippage, impacto de precio o liquidez, el CLY queda pendiente en tesorería y se reintenta más adelante. No se fuerza la venta ni se utiliza el capital principal de la posición.
+
+La liquidación debe ser idempotente y auditable, con registro por token de lo cobrado, convertido y transferido. Los parámetros concretos de ejecución y la arquitectura del gestor siguen pendientes de definición e implementación. Ver [Comisiones del AMM y tesorería del creador](AMM_FEES_AND_TREASURY.md).
