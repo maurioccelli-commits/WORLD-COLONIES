@@ -80,6 +80,17 @@ describe("ProductionEngine", function () {
       .to.be.revertedWithCustomError(Engine, "InvalidRate");
   });
 
+  it("supports ten parcel levels and the exact +25% mining / +10% defensive bonuses at level ten", async function () {
+    const { owner, progression } = await fixture();
+    await progression.setAdminController(owner.address);
+    await progression.adminSetParcel(1, 10, 1);
+    await progression.adminSetParcel(2, 10, 2);
+    expect(await progression.levelOf(1)).to.equal(10n);
+    expect(await progression.productionMultiplierBpsOf(1)).to.equal(12_500n);
+    expect(await progression.defensePercentageOf(1)).to.equal(ethers.parseUnits("100", 18));
+    expect(await progression.defensePercentageOf(2)).to.equal(ethers.parseUnits("110", 18));
+  });
+
   it("checkpoints the old production rate before a parcel upgrade", async function () {
     const { playerA, progression, engine, token, start } = await fixture();
     await moveTo(start + 3600);
