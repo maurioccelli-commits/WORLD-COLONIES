@@ -26,7 +26,7 @@
 - Umbrales de ataque 10%–100% desde 12,5 hasta 6.400 CLY por avatar; potenciador +25 puntos porcentuales, máximo125%.
 - Escudo 0,05 WLD, dos usos diarios por parcela, tres horas cada uno. Potenciador con precio predeterminado 0,15 WLD, provisional y pendiente de confirmación.
 - Robo: `R = P × 0,50 × ((A − D) / A)` si A>D; de lo contrario cero. El límite 50% aplica a cada ataque individual.
-- Reparto de ventas de parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez.
+- Reparto de parcelas y avatares: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. El reparto de consumibles es independiente, configurable e inmutable; falta aprobación explícita.
 - Ranking final externo con Merkle. Para cobrar, el ganador debe conservar el saldo elegible exacto del snapshot; el contrato lo valida, quema y paga atómicamente. Plazo: 30 días desde el cierre.
 
 ## 3. Contratos de la candidata
@@ -49,7 +49,7 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 
 ## 5. Economía y liquidez
 
-- El reparto de ventas está implementado en contratos de parcelas, avatares y consumibles.
+- El reparto de parcelas y avatares está implementado. El contrato de consumibles acepta cuatro BPS inmutables y exige que sumen 10.000; su distribución comercial aún no está aprobada.
 - El 5% de WLD puede acumularse en los contratos o enviarse a una tesorería configurada.
 - No existe todavía un gestor que cree el pool Uniswap y aporte automáticamente la contraparte CLY. Falta definir fee tier, rango, capital y fuente de CLY.
 - Precio predeterminado de parcela en scripts: 10 WLD, provisional y no aprobado para Mainnet.
