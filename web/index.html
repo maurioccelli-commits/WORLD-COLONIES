@@ -299,7 +299,7 @@ body{padding-bottom:104px}
       <h3>🛒 Consumibles de combate</h3>
       <div class="layout">
         <div class="panel">
-          <b>🛡️ Escudos · 0,05 WLD</b>
+          <b>🛡️ Escudos · <span id="shieldPriceLabel">0,05 WLD</span></b>
           <p class="small muted">Cada escudo protege una parcela durante 3 horas. Máximo 2 activaciones por parcela y día argentino.</p>
           <div class="metric"><small>Escudos disponibles</small><strong id="shieldInventory">—</strong></div>
           <label class="small" for="shieldQuantity">Cantidad</label>
@@ -307,7 +307,7 @@ body{padding-bottom:104px}
           <button id="buyShieldsBtn" onclick="buyShields()" style="width:100%;margin-top:7px">Comprar escudos</button>
         </div>
         <div class="panel">
-          <b>⚡ Potenciadores · 0,05 WLD</b>
+          <b>⚡ Potenciadores · <span id="boostPriceLabel">0,15 WLD · provisional</span></b>
           <p class="small muted">Cada potenciador suma 25 puntos porcentuales al ataque de un avatar y se consume al ejecutar ese ataque.</p>
           <div class="metric"><small>Potenciadores disponibles</small><strong id="boostInventory">—</strong></div>
           <label class="small" for="boostQuantity">Cantidad</label>
