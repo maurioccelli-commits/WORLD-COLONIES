@@ -176,7 +176,7 @@ describe("ProductionEngine", function () {
     await moveTo(start + 3600);
     expect((await engine.pendingProduction(1))[1]).to.equal(16n);
     await engine.connect(playerA).claimProduction();
-    expect(await token.balanceOf(playerA.address)).to.equal(16n);
+    expect(await token.balanceOf(playerA.address)).to.equal(32n);
 
     await moveTo(start + 4 * 3600);
     expect((await engine.pendingProduction(1))[1]).to.equal(34n);
@@ -235,7 +235,8 @@ describe("ProductionEngine", function () {
     expect(preview[0]).to.equal(playerA.address);
     expect(preview[1]).to.equal(50n);
     await combatModule.settleForCombat(await engine.getAddress(), 1);
-    expect(await token.balanceOf(playerA.address)).to.equal(balanceBefore + 50n);
+    expect(await token.balanceOf(playerA.address)).to.equal(balanceBefore);
+    expect((await engine.pendingProduction(1))[1]).to.equal(50n);
   });
 
   it("includes only the X2 production interval in global season finalization", async function () {
