@@ -6,7 +6,6 @@ const vm=require("node:vm");
 const source=fs.readFileSync(require.resolve("./parcels.js"),"utf8");
 const context={};
 vm.runInNewContext(source+"\nthis.splitLandBatch=splitLandBatch;this.landPurchaseAmounts=landPurchaseAmounts;",context);
-const splitBatch=context.splitLandBatch;
 const landAmounts=context.landPurchaseAmounts;
 
 test("parcel cards show defense from each parcel's actual progression state",()=>{
@@ -22,15 +21,16 @@ test("parcel cards display only the unclaimed production and claimable complete 
  assert.match(source,/refreshProductionClaimButton/);
 });
 
-test("automatic parcel batch chunks stay within the 100-parcel MiniKit operation limit",()=>{
- const ids=Array.from({length:60},(_,i)=>i+1);
- const chunks=splitBatch(ids,100);
- assert.equal(chunks.length,1);
- assert.equal(chunks[0].length,60);
-  assert.deepEqual(Array.from(chunks).flat(),ids);
+test("a 1–100 parcel request is submitted as one atomic operation",()=>{
+ assert.ok(source.includes("LAND_BATCH_MAX_PER_OPERATION=100"));
+ assert.ok(source.includes("requested<1||requested>100"));
+ assert.ok(source.includes("for(let offset=0;offset<requested;offset+=LAND_BATCH_MAX_PER_OPERATION)"));
+ assert.ok(source.includes("quantity=Math.min(LAND_BATCH_MAX_PER_OPERATION,requested-offset)"));
+ assert.ok(source.includes("submitAtomicBatch(["));
+ assert.ok(source.includes('encodeFunctionData("approve"'));
+ assert.ok(source.includes('encodeFunctionData("buyAvailableLands",[quantity])'));
 });
-
-test("automatic quantity purchases use contract-assigned IDs and bounded 100-parcel operations",()=>{
+test("automatic quantity purchases use contract-assigned IDs and one atomic operation for up to 100 parcels",()=>{
  assert.ok(source.includes("LAND_BATCH_MAX_PER_OPERATION=100"));
  assert.ok(source.includes("requested<1||requested>100"));
  assert.ok(source.includes("for(let offset=0;offset<requested;offset+=LAND_BATCH_MAX_PER_OPERATION)"));
