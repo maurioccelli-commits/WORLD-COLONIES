@@ -172,6 +172,53 @@ describe("Seasonal land sale", function () {
     expect(events.filter(event=>event.name==="LandsPurchased")).to.have.length(1);
   });
 
+  it("runs the full 1/5/10/25/50/100 parcel matrix at a low-cost 0.001 WLD test-season price", async function () {
+    const { owner, buyer, wld, vault, land, manager, sale } = await deployFixture();
+    const testUnitPrice = ethers.parseUnits("0.001", 18);
+    await manager.setSeasonPrices(
+      1,
+      testUnitPrice,
+      await manager.avatarPriceOf(1),
+      await manager.shieldPriceOf(1),
+      await manager.attackBoostPriceOf(1)
+    );
+    expect(await sale.landPrice()).to.equal(testUnitPrice);
+    await sale.connect(owner).startSale();
+
+    let expectedMinted = 0n;
+    let expectedPrizePool = 0n;
+    for (const quantity of [1, 5, 10, 25, 50, 100]) {
+      const total = testUnitPrice * BigInt(quantity);
+      const balanceBefore = await wld.balanceOf(buyer.address);
+      const receipt = await (await sale.connect(buyer).buyAvailableLands(quantity)).wait();
+      expect(receipt.status).to.equal(1);
+      expect(await wld.balanceOf(buyer.address)).to.equal(balanceBefore - total);
+      expectedMinted += BigInt(quantity);
+      expectedPrizePool += total * 7250n / 10000n;
+      expect(await land.totalMinted()).to.equal(expectedMinted);
+      expect(await vault.prizePool(1)).to.equal(expectedPrizePool);
+
+      const events = receipt.logs.flatMap(log => {
+        try { const parsed = sale.interface.parseLog(log); return parsed ? [parsed] : []; }
+        catch { return []; }
+      });
+      expect(events.filter(event => event.name === "LandPurchased")).to.have.length(quantity);
+      const summary = events.filter(event => event.name === "LandsPurchased");
+      if (quantity === 1) {
+        expect(summary).to.have.length(0);
+      } else {
+        expect(summary).to.have.length(1);
+        expect(summary[0].args.quantity).to.equal(BigInt(quantity));
+        expect(summary[0].args.totalPaid).to.equal(total);
+      }
+    }
+
+    expect(expectedMinted).to.equal(191n);
+    expect(await land.ownerOf(1)).to.equal(buyer.address);
+    expect(await land.ownerOf(191)).to.equal(buyer.address);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(expectedPrizePool);
+  });
+
   it("benchmarks automatic batch calldata and gas for 1, 25, 50 and 100 parcels", async function () {
     const measurements=[];
     for(const size of [1,25,50,100]){
