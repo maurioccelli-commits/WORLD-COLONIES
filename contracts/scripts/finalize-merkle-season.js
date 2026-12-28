@@ -23,7 +23,7 @@ const VAULT_ABI = [
   "function owner() view returns(address)",
   "function seasonManager() view returns(address)",
   "function rootPublished(uint256) view returns(bool)",
-  "function authorizedFinalizers(address) view returns(bool)",
+  "function authorizedFinalizers(uint256,address) view returns(bool)",
   "function seasonFinalized(uint256) view returns(bool)",
   "function publishedAt(uint256) view returns(uint256)",
   "function ROOT_REVIEW_PERIOD() view returns(uint64)",
@@ -48,7 +48,7 @@ async function main() {
   }
   const rootAlreadyPublished = await vault.rootPublished(seasonId);
   const canPublishRoot = operator.address.toLowerCase()===vaultOwner.toLowerCase() ||
-    await vault.authorizedFinalizers(operator.address);
+    await vault.authorizedFinalizers(seasonId,operator.address);
   if(!rootAlreadyPublished && !canPublishRoot) {
     throw new Error("Signer is not authorized to publish a Merkle root. Grant the revocable finalizer role or use the administrator wallet.");
   }
