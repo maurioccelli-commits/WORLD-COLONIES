@@ -91,6 +91,8 @@ describe("MerklePrizeVault", function () {
     await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
     await vault.finalizeSeason(1);
     expect(await vault.seasonFinalized(1)).to.equal(true);
+    await expect(token.connect(player).burnForPrize(player.address, 100))
+      .to.be.revertedWithCustomError(token, "OnlyPrizeVault");
 
     expect(await token.balanceOf(player.address)).to.equal(100n);
     expect(await token.rankingScoreOf(player.address)).to.equal(100n);
