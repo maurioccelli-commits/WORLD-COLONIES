@@ -20,7 +20,6 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     await avatarMinter.mint(attacker.address, 1);
     await avatarMinter.mint(attacker.address, 2);
     await avatarMinter.mint(secondAttacker.address, 3);
-    await avatarMinter.mint(noAvatar.address, 4);
 
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
@@ -92,6 +91,7 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     const { attacker, defender, production, token, combat, start } = await fixture();
     await moveTo(start + 3 * 3600);
     await production.connect(attacker).claimProduction();
+    await mintEligibleFromProduction(production, token, attacker.address, ethers.parseUnits("150", 18));
     // Attacker owns two avatars. 210 CLY / 2 = 105 CLY per avatar => 40% by the approved table.
     const balance = await token.balanceOf(attacker.address);
     expect(balance).to.equal(ethers.parseUnits("210", 18));
@@ -111,6 +111,7 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     const { attacker, defender, secondAttacker, production, token, combat, start } = await fixture();
     await moveTo(start + 3 * 3600);
     await production.connect(attacker).claimProduction();
+    await mintEligibleFromProduction(production, token, attacker.address, ethers.parseUnits("12800", 18));
     await mintEligibleFromProduction(production, token, secondAttacker.address, ethers.parseUnits("6400", 18));
 
     await combat.connect(attacker).attack(2);
@@ -145,11 +146,12 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
   });
 
   it("allows an avatar owner without a parcel to attack if they have CLY, but does not grant ranking eligibility", async function () {
-    const { noAvatar, secondAttacker, defender, production, token, combat, start } = await fixture();
+    const { noAvatar, secondAttacker, defender, avatarMinter, production, token, combat, start } = await fixture();
     await moveTo(start + 3 * 3600);
     await mintEligibleFromProduction(production, token, secondAttacker.address, ethers.parseUnits("6400", 18));
     await expect(combat.connect(noAvatar).attack(2))
       .to.be.revertedWithCustomError(combat, "AttackerNeedsAvatar");
+    await avatarMinter.mint(noAvatar.address, 5);
     await mintEligibleFromProduction(production, token, noAvatar.address, ethers.parseUnits("6400", 18));
     await expect(combat.connect(noAvatar).attack(2)).to.emit(combat, "AttackResolved");
     expect(await token.eligibleBalanceOf(noAvatar.address)).to.be.greaterThan(0n);
