@@ -79,6 +79,7 @@ contract ProductionEngine is ReentrancyGuard {
     error InvalidSeason();
     error ProgressionAlreadyConfigured();
     error ProgressionNotConfigured();
+    error OnlyLandProgression();
     error InvalidProgression();
     error ClaimCooldown();
     error NoOwnedLands();
@@ -104,6 +105,7 @@ contract ProductionEngine is ReentrancyGuard {
         uint64 claimedAt
     );
     event ProductionAccrued(uint256 indexed landId, address indexed owner, uint256 amount, uint256 pendingTotal);
+    event LandCheckpointed(uint256 indexed landId, uint64 checkpointAt, uint256 accruedAmount);
     event ProductionStolen(
         uint256 indexed landId,
         address indexed previousOwner,
@@ -152,6 +154,16 @@ contract ProductionEngine is ReentrancyGuard {
         landProgression = candidate;
         progressionConfigured = true;
         emit LandProgressionConfigured(progression_);
+    }
+
+    /// @notice Checkpoints production immediately before a parcel level or specialization changes.
+    /// @dev Called only by the configured LandProgression contract; uses the exact second to avoid retroactive upgrades.
+    function checkpointLand(uint256 landId) external nonReentrant {
+        if (!progressionConfigured || msg.sender != address(landProgression)) revert OnlyLandProgression();
+        if (productionFinalized) revert ProductionAlreadyFinalized();
+        uint64 checkpointAt = uint64(block.timestamp);
+        uint256 accrued = _accrueLandExact(landId, checkpointAt);
+        emit LandCheckpointed(landId, checkpointAt, accrued);
     }
 
     /// @notice Claims all pending production from every parcel owned by the caller in one atomic transaction.
@@ -310,6 +322,19 @@ contract ProductionEngine is ReentrancyGuard {
         (accrued, nextRemainder) = _calculateAccrued(landId, from, settleTo);
         productionRemainderNumerator[landId] = nextRemainder;
         lastAccruedAt[landId] = settleTo;
+        if (accrued != 0) {
+            pendingProductionOf[landId] += accrued;
+            emit ProductionAccrued(landId, landNFT.ownerOf(landId), accrued, pendingProductionOf[landId]);
+        }
+    }
+
+    function _accrueLandExact(uint256 landId, uint64 cutoff) internal returns (uint256 accrued) {
+        uint64 from = _accrualStart(landId);
+        if (cutoff <= from) return 0;
+        uint256 nextRemainder;
+        (accrued, nextRemainder) = _calculateAccrued(landId, from, cutoff);
+        productionRemainderNumerator[landId] = nextRemainder;
+        lastAccruedAt[landId] = cutoff;
         if (accrued != 0) {
             pendingProductionOf[landId] += accrued;
             emit ProductionAccrued(landId, landNFT.ownerOf(landId), accrued, pendingProductionOf[landId]);
