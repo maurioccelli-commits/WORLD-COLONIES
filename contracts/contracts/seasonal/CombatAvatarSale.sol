@@ -131,6 +131,14 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         _unpause();
     }
 
+    /// @notice Backward-compatible status view; true only while the automatic phase-two window is open.
+    function saleStarted() external view returns (bool) {
+        uint256 activeSeason = seasonManager.activeAvatarSalesSeason();
+        return activeSeason != 0 &&
+            seasonManager.seasonAvatarNFT(activeSeason) == address(avatarNFT) &&
+            seasonManager.isAvatarSalesWindowOpen(activeSeason);
+    }
+
     /// @notice Buys any positive quantity; there is no per-wallet avatar cap.
     /// @dev Payment split, prize accounting and soulbound mint are atomic.
     function buyAvatars(uint256 quantity)
