@@ -154,40 +154,41 @@ Contrato independiente `CombatConsumables` por temporada, vinculado al `CombatEn
 - Se consume al ejecutar el ataque, incluso si el defensor resiste y no hay botín.
 - Precio predeterminado de despliegue: 0,15 WLD, **provisional y pendiente de confirmación antes de Mainnet**.
 
-Los precios y el reparto de ingresos se fijan como parámetros inmutables al desplegar cada temporada. Variables: `SHIELD_PRICE_WLD`, `ATTACK_BOOST_PRICE_WLD`, `CONSUMABLE_PRIZE_BPS`, `CONSUMABLE_DEVELOPMENT_BPS`, `CONSUMABLE_CREATOR_BPS` y `CONSUMABLE_LIQUIDITY_BPS`. El reparto de consumibles todavía no está aprobado; la suma de los cuatro BPS debe ser 10.000 y Mainnet exige configurar explícitamente los cuatro valores.
+Los precios y el reparto de ingresos se fijan como parámetros inmutables al desplegar cada temporada. Variables: `SHIELD_PRICE_WLD`, `ATTACK_BOOST_PRICE_WLD`, `CONSUMABLE_PRIZE_BPS`, `CONSUMABLE_DEVELOPMENT_BPS`, `CONSUMABLE_CREATOR_BPS` y `CONSUMABLE_LIQUIDITY_BPS`. El reparto contractual de consumibles está fijado en 72,5/12,5/10/5 BPS; el contrato y los scripts de despliegue rechazan cualquier variante.
 
 ## 7. Elegibilidad, ranking y premios
 
 ### Elegibilidad
 
-- Producción reclamada y robos válidos generan saldo elegible.
-- Tokens comprados o recibidos por transferencias ordinarias no crean elegibilidad.
-- Las transferencias, ventas o gastos consumen elegibilidad del emisor; una compra posterior no la restaura.
-- Los tokens comprados/transferidos pueden usarse en las mecánicas del juego, pero no generan elegibilidad por sí mismos.
+- La producción efectivamente reclamada y los robos válidos con botín positivo generan puntuación histórica.
+- Comprar, recibir, vender, transferir o gastar CLY no crea ni reduce la puntuación histórica.
+- El saldo actual de CLY de la wallet determina la fuerza de los ataques futuros; no se bloquea ni reserva CLY para atacar o defender.
 
 ### Ranking externo y Merkle
 
-- El ranking final se calcula fuera de cadena mediante un indexador.
-- Los saldos elegibles en cadena son la fuente de verdad; el indexador procesa eventos y consulta `eligibleBalanceOf` y `landCountOf` en el bloque de snapshot.
-- Orden: saldo elegible descendente; dirección ascendente como orden técnico determinista en caso de empate.
-- La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, `eligibleScore`, `rank` y `amount`.
-- El owner publica la raíz después de una ventana de revisión de 24 horas. Esa revisión es operativa; no es una prueba de fraude on-chain ni un challenge automático.
+- El ranking final se calcula fuera de cadena mediante un indexador; la puntuación on-chain del token es la fuente de verdad.
+- El indexador reconstruye candidatos desde eventos y consulta `rankingScoreOf`, `productionScoreOf`, `theftScoreOf`, `validTheftCountOf`, `lastScoreAccruedAt` y la posesión de al menos una parcela comprada en el bloque snapshot.
+- La puntuación principal y las variables A/B se comparan a seis decimales; los balances ERC-20 conservan sus 18 decimales.
+- La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, `rankingScore`, `rank` y `amount`.
+- La raíz se publica tras una ventana de revisión pública de 24 horas. Esa revisión es operativa; no es un challenge automático on-chain.
 - El contrato valida el claim individual, pero no demuestra matemáticamente que el indexador incluyó a todos los participantes.
 
 ### Condición de cobro
 
-- Cada ganador debe conservar el saldo elegible exacto del snapshot desde el cierre hasta el claim.
-- El contrato valida la prueba, comprueba que el saldo elegible actual sea exactamente el snapshot, quema el saldo y paga el premio WLD en la misma transacción.
-- Vender, transferir o gastar cualquier parte del saldo elegible antes del claim invalida la condición de cobro.
+- Para cobrar, el ganador debe poseer al menos una parcela comprada en esa temporada y disponer de CLY suficiente para quemar exactamente su puntuación final (18 decimales).
+- No necesita conservar un saldo del snapshot ni los tokens originales: puede reunir CLY después del cierre. Comprar, vender, transferir o gastar CLY no modifica su puntuación histórica.
+- El contrato valida la prueba Merkle, comprueba la puntuación on-chain, quema el importe exacto y paga WLD en la misma transacción.
 - El plazo es de 30 días desde el timestamp de cierre. Después, los premios no reclamados pueden barrerse a administración.
 
-### Pesos del top 30
+### Pesos del top 100
 
-- Puestos 1–10: 20%, 15%, 10%, 8%, 7%, 6%, 5%, 4%, 3%, 2%.
-- Puestos 11–20: 1,5% cada uno.
-- Puestos 21–30: 0,5% cada uno.
-- Si hay menos de 30 participantes efectivos, los porcentajes de posiciones vacantes se redistribuyen por partes iguales entre los participantes efectivos.
-- Los empates comparten por igual la suma de los porcentajes de las posiciones que ocupan.
+- Puestos 1–10: 15%, 10%, 7%, 5%, 4%, 3,5%, 3%, 2,5%, 2% y 1,5%.
+- Puestos 11–30: 1% cada uno.
+- Puestos 31–50: 0,5% cada uno.
+- Puestos 51–100: 0,33% cada uno.
+- Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo.
+- Los residuos indivisibles de la unidad mínima de WLD se asignan de forma determinista a los puestos superiores.
+- Los desempates se resuelven mediante puntuación A–D y orden técnico por wallet como último fallback; cada ganador recibe el premio de su posición definitiva.
 
 ## 8. Reparto de ventas y liquidez
 
