@@ -73,7 +73,7 @@ describe("MerklePrizeVault", function () {
     expect(await vault.authorizedFinalizers(1, outsider.address)).to.equal(false);
   });
 
-  it("publishes a reviewed root, pays against accrued score and never burns CLY", async function () {
+  it("publishes a reviewed root and atomically burns CLY equal to the accrued score", async function () {
     const { player, outsider, wld, manager, token, production, vault, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address);
@@ -92,14 +92,12 @@ describe("MerklePrizeVault", function () {
     await vault.finalizeSeason(1);
     expect(await vault.seasonFinalized(1)).to.equal(true);
 
-    // Spending/transferring CLY after finalization must not erase score or the prize.
-    await token.connect(player).transfer(outsider.address, 100);
-    expect(await token.balanceOf(player.address)).to.equal(0n);
+    expect(await token.balanceOf(player.address)).to.equal(100n);
     expect(await token.rankingScoreOf(player.address)).to.equal(100n);
 
     await expect(vault.connect(player).claimPrize(1, 100, 1, amount, []))
-      .to.emit(vault, "PrizeClaimed")
-      .withArgs(1, player.address, amount, 1);
+      .to.emit(token, "PrizeTokenBurned").withArgs(player.address, 100n)
+      .and.to.emit(vault, "PrizeClaimed").withArgs(1, player.address, amount, 1);
     expect(await wld.balanceOf(player.address)).to.equal(amount);
     expect(await token.balanceOf(player.address)).to.equal(0n);
     expect(await token.eligibleBalanceOf(player.address)).to.equal(0n);
@@ -127,8 +125,13 @@ describe("MerklePrizeVault", function () {
     expect(await token.balanceOf(player.address)).to.equal(0n);
     expect(await token.rankingScoreOf(player.address)).to.equal(100n);
     await expect(vault.connect(player).claimPrize(1, 100, 1, 1000, []))
-      .to.emit(vault, "PrizeClaimed").withArgs(1, player.address, 1000n, 1);
+      .to.be.revertedWithCustomError(token, "InsufficientFreeBalance");
+    await token.connect(outsider).transfer(player.address, 100);
+    await expect(vault.connect(player).claimPrize(1, 100, 1, 1000, []))
+      .to.emit(token, "PrizeTokenBurned").withArgs(player.address, 100n)
+      .and.to.emit(vault, "PrizeClaimed").withArgs(1, player.address, 1000n, 1);
     expect(await token.balanceOf(player.address)).to.equal(0n);
+    expect(await token.rankingScoreOf(player.address)).to.equal(100n);
   });
 
   it("assigns unclaimed prizes to the administrator 30 days after season close", async function () {
