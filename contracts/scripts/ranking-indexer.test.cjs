@@ -25,7 +25,7 @@ test("eligibility event scan discovers mint, move, consume and burn participants
  assert.deepEqual(eligibleAccountsFromLogs(logs),accounts);
 });
 
-test("off-chain prize allocation mirrors tie groups and redistributes vacant positions",()=>{
+test("off-chain prize allocation shares occupied tie positions and leaves vacant shares reserved",()=>{
  const ranked=[
   {account:"0x0000000000000000000000000000000000000001",score:100n},
   {account:"0x0000000000000000000000000000000000000002",score:90n},
@@ -33,8 +33,8 @@ test("off-chain prize allocation mirrors tie groups and redistributes vacant pos
   {account:"0x0000000000000000000000000000000000000004",score:80n}
  ];
  const winners=allocatePrizes(ranked,100000n);
- assert.deepEqual(winners.map(row=>row.amount),[31750n,24250n,24250n,19750n]);
- assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),100000n);
+ assert.deepEqual(winners.map(row=>row.amount),[20000n,12500n,12500n,8000n]);
+ assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),53000n);
  assert.deepEqual(winners.map(row=>row.rank),[1,2,3,4]);
 });
 
