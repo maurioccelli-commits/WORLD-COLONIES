@@ -42,7 +42,7 @@ Los jugadores compran parcelas soulbound, desarrollan su producción, obtienen C
 
 ## Economía
 
-Ventas de parcelas y avatares: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. El reparto de consumibles es independiente y aún no está aprobado. La reserva de liquidez en WLD no crea por sí sola el pool ni aporta la contraparte CLY.
+Ventas de parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. La reserva de liquidez en WLD no crea por sí sola el pool; la contraparte CLY saldrá de la tesorería del proyecto.
 
 ## Identidad
 
