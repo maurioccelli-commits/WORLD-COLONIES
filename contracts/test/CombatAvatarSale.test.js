@@ -129,7 +129,6 @@ describe("Combat avatar soulbound sale", function () {
 
   it("rejects zero quantity and rolls back when the prize season is unavailable", async function () {
     const { owner, buyer, sale } = await deployFixture();
-    await sale.connect(owner).startSale();
     await expect(sale.connect(buyer).buyAvatars(0))
       .to.be.revertedWithCustomError(sale, "InvalidQuantity");
   });
@@ -147,9 +146,8 @@ describe("Combat avatar soulbound sale", function () {
     expect(await avatarNFT.avatarCountOf(buyer.address)).to.equal(0);
   });
 
-  it("restricts sale administration to the owner", async function () {
+  it("restricts pause and resume administration to the owner", async function () {
     const { outsider, sale } = await deployFixture();
-    await expect(sale.connect(outsider).startSale()).to.be.reverted;
     await expect(sale.connect(outsider).pauseSale()).to.be.reverted;
     await expect(sale.connect(outsider).resumeSale()).to.be.reverted;
   });
