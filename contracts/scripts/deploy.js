@@ -183,7 +183,9 @@ async function main() {
 
   const consumables = await deployContract("CombatConsumables", [
     deployer.address, wld, await land.getAddress(), await manager.getAddress(), await vault.getAddress(),
-    developmentTreasury, creatorTreasury, seasonId
+    developmentTreasury, creatorTreasury, seasonId,
+    ethers.parseEther(process.env.SHIELD_PRICE_WLD || "0.05"),
+    ethers.parseEther(process.env.ATTACK_BOOST_PRICE_WLD || "0.15")
   ]);
 
   const liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
