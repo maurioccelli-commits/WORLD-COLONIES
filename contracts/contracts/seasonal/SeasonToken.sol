@@ -59,7 +59,6 @@ contract SeasonToken is ERC20 {
     error SeasonNotActive();
     error SeasonNotStarted();
     error InvalidAmount();
-    error InsufficientEligibleBalance();
     error RankingEngineAlreadyConfigured();
     error InsufficientFreeBalance();
     error ProductionAlreadyFinalized();
@@ -194,7 +193,7 @@ contract SeasonToken is ERC20 {
     }
 
     /// @notice Burns available CLY for an on-chain game upgrade.
-    /// @dev Unlocked eligible ranking balance is consumed first; no combat balance is reserved.
+    /// @dev Historical score is unaffected; eligible provenance is reduced only for bookkeeping.
     function burnFree(address account, uint256 amount) external {
         if (!combatControllers[msg.sender]) revert OnlyCombatController();
         if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
@@ -209,7 +208,7 @@ contract SeasonToken is ERC20 {
     }
 
     /// @notice Burns the exact season-token contribution required by a finalized prize claim.
-    /// @dev Only this season's registered prize vault may burn; ranking score is never modified.
+    /// @dev Checks the actual ERC-20 wallet balance; ranking score is never modified.
     function burnForPrize(address account, uint256 amount) external {
         address prizeVault = ISeasonPrizeVaultRegistry(seasonManager).prizeVaultForSeason(seasonId);
         if (msg.sender != prizeVault || prizeVault == address(0)) revert OnlyPrizeVault();
