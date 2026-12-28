@@ -34,10 +34,10 @@ Este documento describe la arquitectura de la candidata actual. Para las reglas 
 
 - `MerklePrizeVault`: depósitos WLD, raíz Merkle, claims individuales y barrido de premios vencidos.
 - `RankingEngine` puede existir como componente legacy/compatibilidad, pero no es la fuente autoritativa del ranking final.
-- El indexador externo reconstruye el ranking en el bloque snapshot usando `eligibleBalanceOf` y `landCountOf`. La fuente de verdad de los saldos elegibles sigue siendo el contrato.
-- La hoja Merkle liga temporada, bloque, wallet, saldo elegible, posición e importe.
-- El ganador conserva el saldo elegible exacto; el contrato lo valida, lo quema y paga WLD atómicamente.
-- La revisión de 24 horas es operativa, no un mecanismo de challenge on-chain.
+- El indexador externo reconstruye el ranking en el bloque snapshot usando `rankingScoreOf`, métricas de desempate y `purchasedLandCountOf`. La puntuación histórica on-chain es la fuente de verdad.
+- La hoja Merkle liga temporada, bloque, wallet, puntuación histórica, posición e importe.
+- Para cobrar, el ganador debe poseer una parcela comprada en esa temporada y quemar CLY igual a su puntuación final; no necesita conservar los tokens del snapshot.
+- La quema y el pago WLD son atómicos. La revisión de 24 horas es operativa, no un mecanismo de challenge on-chain.
 
 ## 3. Flujos atómicos
 
@@ -59,7 +59,7 @@ La compra cobra WLD, aplica el reparto BPS inmutable configurado para esa tempor
 
 ### Claim de premio
 
-El contrato verifica prueba Merkle, saldo elegible exacto y estado de claim; quema el saldo elegible y transfiere el WLD en la misma transacción.
+El contrato verifica prueba Merkle, puntuación histórica on-chain, parcela comprada y estado de claim; quema CLY equivalente a la puntuación y transfiere WLD en la misma transacción.
 
 ## 4. Reparto de ventas y mercado
 
