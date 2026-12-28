@@ -78,7 +78,7 @@ Si `A ≤ D`, el robo es cero. `P` es la producción pendiente real al instante 
 ## 7. Elegibilidad y premios
 
 - Producción efectivamente reclamada y robos válidos con botín positivo acreditan puntuación histórica.
-- Compras, transferencias, ventas y gastos de CLY no modifican la puntuación.
+- Compras, transferencias, ventas y gastos de CLY no modifican la puntuación. Las transferencias ERC-20 permanecen habilitadas tras `endTime` y durante la revisión Merkle; el ranking no depende del balance.
 - El indexador consulta `rankingScoreOf`, métricas A–D y posesión de una parcela comprada en el bloque snapshot.
 - Hoja Merkle: `keccak256(abi.encode(seasonId, snapshotBlock, account, rankingScore, rank, amount))`.
 - El ganador debe poseer una parcela comprada en esa temporada y quemar CLY por el importe exacto de su puntuación final. No conserva ni bloquea un saldo del snapshot.
