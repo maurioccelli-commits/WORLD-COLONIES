@@ -52,6 +52,27 @@ describe("MerklePrizeVault", function () {
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [address]);
   }
 
+  it("allows a revocable finalizer key to publish roots but not administer the vault", async function () {
+    const { owner, player, outsider, token, production, vault, start, season } = await fixture();
+    await vault.setAuthorizedFinalizer(outsider.address, true);
+    expect(await vault.authorizedFinalizers(outsider.address)).to.equal(true);
+    await moveTo(start);
+    await mintAndFinalizeProduction(production, token, player.address);
+    await moveTo(Number(season.endTime));
+    const snapshotBlock = await ethers.provider.getBlockNumber();
+    const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 200);
+    await expect(vault.connect(outsider).publishMerkleRoot(1, leaf, snapshotBlock, 1, 200))
+      .to.emit(vault, "MerkleRootPublished");
+    await expect(vault.connect(outsider).setAuthorizedFinalizer(player.address, true))
+      .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(outsider.address);
+    await vault.cancelMerkleRoot(1);
+    expect(await vault.rootPublished(1)).to.equal(false);
+    await vault.setAuthorizedFinalizer(outsider.address, false);
+    await expect(vault.connect(outsider).publishMerkleRoot(1, leaf, snapshotBlock, 1, 200))
+      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
+    expect(await vault.authorizedFinalizers(outsider.address)).to.equal(false);
+  });
+
   it("publishes a reviewed root, burns the exact eligible balance and pays once", async function () {
     const { player, outsider, wld, manager, token, production, vault, start, season } = await fixture();
     await moveTo(start);
