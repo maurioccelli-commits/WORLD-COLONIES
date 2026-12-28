@@ -2,7 +2,7 @@
 
 const http=require("node:http");
 const {JsonRpcProvider,Contract}=require("ethers");
-const {buildSeasonSnapshot,buildLiveRanking,eligibleAccountsFromLogs,ELIGIBILITY_TOPICS}=require("./ranking-indexer");
+const {buildSeasonSnapshot,buildLiveRanking,eligibleAccountsFromLogs,ELIGIBILITY_TOPICS}=require("./ranking-indexer");\nconst {createRankingStore}=require("./ranking-indexer-store");
 
 const RPC_URL=process.env.RPC_URL;
 const MANAGER_ADDRESS=process.env.SEASON_MANAGER_ADDRESS;
@@ -11,7 +11,7 @@ const PORT=Number(process.env.PORT||10000);
 const ALLOWED_ORIGIN=process.env.ALLOWED_ORIGIN||"*";
 const CACHE_TTL_MS=Number(process.env.RANKING_CACHE_TTL_MS||15000);
 const INDEXER_CONFIRMATIONS=Number(process.env.INDEXER_CONFIRMATIONS||6);
-const candidateIndexes=new Map();
+const candidateIndexes=new Map();\nconst rankingStore=process.env.DATABASE_URL?createRankingStore({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL||"require"}):null;
 const MANAGER_ABI=[
  "function prizeVaultForSeason(uint256) view returns(address)",
  "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
@@ -74,7 +74,31 @@ async function getFinalSnapshot(seasonId) {
  cache.set(key,{at:Date.now(),value});
  return value;
 }
-async function updateCandidateIndex(seasonId,tokenAddress,fromBlock,toBlock) {
+async function updateCandidateIndex(seasonId,tokenAddress,fromBlock,toBlock,chainId) {
+ if(rankingStore) {
+  const state=await rankingStore.loadSeason({
+   chainId,managerAddress:MANAGER_ADDRESS,seasonId,tokenAddress,fromBlock
+  });
+  if(state.cursor>Number(fromBlock)&&state.lastBlockHash) {
+   const previous=await provider.getBlock(state.cursor-1);
+   if(!previous||previous.hash.toLowerCase()!==state.lastBlockHash.toLowerCase()) {
+    const rewindTo=Math.max(Number(fromBlock),state.cursor-1-INDEXER_CONFIRMATIONS*2);
+    await rankingStore.rewindSeason({chainId,managerAddress:MANAGER_ADDRESS,seasonId,cursor:rewindTo});
+    state.cursor=rewindTo;
+   }
+  }
+  for(let start=state.cursor;start<=toBlock;start+=10000) {
+   const end=Math.min(toBlock,start+9999);
+   const logs=await provider.getLogs({address:tokenAddress,fromBlock:start,toBlock:end,topics:[ELIGIBILITY_TOPICS]});
+   const accounts=eligibleAccountsFromLogs(logs);
+   const block=await provider.getBlock(end);
+   await rankingStore.saveChunk({
+    chainId,managerAddress:MANAGER_ADDRESS,seasonId,accounts,cursor:end+1,
+    blockHash:block?.hash||null
+   });
+  }
+  return rankingStore.getCandidates({chainId,managerAddress:MANAGER_ADDRESS,seasonId});
+ }
  let state=candidateIndexes.get(seasonId);
  if(!state||state.tokenAddress.toLowerCase()!==tokenAddress.toLowerCase()) {
   state={tokenAddress,cursor:Number(fromBlock),accounts:new Set()};
@@ -108,7 +132,7 @@ async function getRanking(seasonId) {
  if(existing&&Date.now()-existing.at<CACHE_TTL_MS)return existing.value;
  const [season,latestBlock]=await Promise.all([manager.seasons(seasonId),provider.getBlockNumber()]);
  const fromBlock=fromBlockFor(seasonId),toBlock=Math.max(fromBlock,latestBlock-INDEXER_CONFIRMATIONS);
- const candidates=await updateCandidateIndex(seasonId,season.token,fromBlock,toBlock);
+ const network=await provider.getNetwork();\n const candidates=await updateCandidateIndex(seasonId,season.token,fromBlock,toBlock,network.chainId.toString());
  const live=await buildLiveRanking({
   provider,seasonManagerAddress:MANAGER_ADDRESS,seasonId,
   fromBlock,limit:30,candidateAccounts:candidates
