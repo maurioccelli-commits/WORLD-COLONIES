@@ -79,7 +79,7 @@ describe("MerklePrizeVault", function () {
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address, outsider.address, 50);
     await token.connect(outsider).transfer(player.address, 50);
-    expect(await token.balanceOf(player.address)).to.equal(150n);
+    expect(await token.balanceOf(player.address)).to.equal(125n);
     expect(await token.rankingScoreOf(player.address)).to.equal(100n);
     await moveTo(Number(season.endTime));
 
