@@ -14,6 +14,7 @@ const finalizer = fs.readFileSync(path.join(__dirname, "finalize-season.js"), "u
 const keeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/season-finalizer.yml"), "utf8");
 const merkleFinalizer = fs.readFileSync(path.join(__dirname, "finalize-merkle-season.js"), "utf8");
 const merkleWorkerWorkflow = fs.readFileSync(path.join(root, ".github/workflows/merkle-season-finalizer.yml"), "utf8");
+const merkleVault = fs.readFileSync(path.join(__dirname, "../contracts/seasonal/MerklePrizeVault.sol"), "utf8");
 
 test("Sepolia workflow passes every required verifier address from the deployment report", () => {
   const required = [
@@ -87,10 +88,12 @@ test("Merkle worker scans configured seasons and has only revocable per-season r
   assert.match(merkleFinalizer, /seasonCount\(\)/);
   assert.match(merkleFinalizer, /productionEngineForSeason\(seasonId\)/);
   assert.match(merkleFinalizer, /prizeVaultForSeason\(seasonId\)/);
-  assert.match(merkleFinalizer, /authorizedFinalizers\(seasonId,operator\.address\)/);
+  assert.match(merkleFinalizer, /authorizedFinalizers\(seasonId,\s*operator\.address\)/);
   assert.match(merkleFinalizer, /publishMerkleRoot\(/);
   assert.match(merkleFinalizer, /ROOT_REVIEW_PERIOD/);
-  assert.match(merkleFinalizer, /cancelMerkleRoot/);
+  assert.match(merkleVault, /setAuthorizedFinalizer\(uint256 seasonId, address finalizer, bool authorized\)/);
+  assert.match(merkleVault, /cancelMerkleRoot\(uint256 seasonId\)/);
+  assert.match(merkleVault, /authorizedFinalizers\[seasonId\]\[msg\.sender\]/);
   assert.match(merkleWorkerWorkflow, /vars\.ENABLE_MERKLE_FINALIZER == 'YES'/);
   assert.match(merkleWorkerWorkflow, /MERKLE_FINALIZER_PRIVATE_KEY/);
   assert.match(merkleWorkerWorkflow, /MERKLE_FINALIZER_NETWORK/);
