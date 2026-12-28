@@ -89,8 +89,9 @@ describe("MerklePrizeVault", function () {
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, amount);
     expect(await vault.rootPublished(1)).to.equal(true);
     expect(await vault.seasonFinalized(1)).to.equal(false);
-    await expect(token.connect(player).transfer((await ethers.getSigners())[0].address, 1))
-      .to.be.revertedWithCustomError(token, "SeasonClosing");
+    await token.connect(player).transfer(outsider.address, 25);
+    expect(await token.balanceOf(player.address)).to.equal(125n);
+    expect(await token.rankingScoreOf(player.address)).to.equal(100n);
 
     await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
     await vault.finalizeSeason(1);
@@ -105,7 +106,7 @@ describe("MerklePrizeVault", function () {
       .to.emit(token, "PrizeTokenBurned").withArgs(player.address, 100n)
       .and.to.emit(vault, "PrizeClaimed").withArgs(1, player.address, amount, 1);
     expect(await wld.balanceOf(player.address)).to.equal(amount);
-    expect(await token.balanceOf(player.address)).to.equal(50n);
+    expect(await token.balanceOf(player.address)).to.equal(25n);
     expect(await token.eligibleBalanceOf(player.address)).to.equal(0n);
     expect(await token.rankingScoreOf(player.address)).to.equal(100n);
     expect(await vault.totalAccounted()).to.equal(0);
