@@ -58,7 +58,7 @@ function parseConsumableRevenueSplit() {
   const values = names.map((name, index) => {
     const raw = process.env[name];
     const value = raw === undefined ? defaults[index] : Number(raw);
-    if (value === null || !Number.isInteger(value) || value < 0) throw new Error(name + " must be explicitly configured; the consumables revenue split has not been approved.");
+    if (value === null || !Number.isInteger(value) || value < 0) throw new Error(name + " must be explicitly configured; the approved consumables split must be passed explicitly at deployment.");
     return value;
   });
   if (values.reduce((sum, value) => sum + value, 0) !== 10000) {
