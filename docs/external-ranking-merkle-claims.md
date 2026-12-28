@@ -14,9 +14,9 @@ It discovers candidate wallets from the token's eligibility events:
 After `ProductionEngine.productionFinalized()` and `SeasonToken.productionFinalized()` are both true, the indexer pins a block number and reads, at that exact block:
 
 - `SeasonToken.eligibleBalanceOf(wallet)`
-- `SeasonalLandNFT.purchasedLandCountOf(wallet)`
+- `SeasonalLandNFT.landCountOf(wallet)`
 
-Only wallets with a purchased parcel and a positive eligible balance enter the ranking. Sorting is descending eligible balance, with ascending wallet address as the deterministic tie-breaker.
+Only wallets with at least one parcel and a positive eligible balance enter the ranking. Purchased or transferred CLY does not create eligibility; production claims and valid steals update the separate eligible ledger. Sorting is descending eligible balance, with ascending wallet address as the deterministic tie-breaker.
 
 The prize allocator reproduces the approved 30-position schedule, cumulative-floor rounding, equal treatment of tied scores, cutoff ties, and redistribution of vacant positions. Ties at the 30th position are included in full.
 
@@ -38,21 +38,21 @@ The ranking endpoint serves the live top 30 before root publication and the fina
 
 ## On-chain lifecycle
 
-1. Sales deposit WLD into `MerklePrizeVault`, tagged to the season.
+1. Parcel, avatar and combat-consumable sales deposit their prize share in WLD into `MerklePrizeVault`, tagged to the season. The full sale split is 72.5% prize pool, 12.5% development/operation, 10% creator and 5% liquidity.
 2. The finalizer settles all remaining production in bounded batches.
 3. The indexer reads the post-production snapshot and builds the final ranking and Merkle tree.
 4. The season administrator publishes the root, snapshot block, winner count, and total allocation.
-5. A 24-hour public review period begins. The root is not yet claimable and the season remains transfer-locked.
-6. After the review period, `finalizeSeason` marks season finality. The next season can proceed and eligible tokens can transfer again.
+5. A 24-hour public review period begins. The root is not yet claimable and ordinary token transfers remain locked during this review.
+6. After the review period, `finalizeSeason` marks season finality. The next season can proceed and ordinary token transfers become available.
 7. Each winner claims independently with their proof. `prizeClaimed[seasonId][wallet]` prevents a second claim; accounting is reduced before WLD is transferred.
 
-Claims do not compare the winner's current eligible balance to the snapshot score. Balances may legitimately change after season finality; the proof binds the historical score and snapshot block. Parcel ownership remains checked at claim time.
+The winner must preserve the exact eligible balance recorded in the snapshot until claiming. `claimPrize` checks `eligibleBalanceOf(wallet) == eligibleScore`, then burns that complete eligible balance and transfers the WLD prize in the same atomic transaction. Selling, transferring or spending any eligible CLY before claiming reduces eligibility and makes that proof unclaimable. The player is not prevented from transferring tokens after finality; doing so voluntarily forfeits the corresponding prize eligibility. Parcel ownership is also checked at claim time.
 
 ## Trust and verification boundary
 
 The Merkle proof guarantees that the claimed wallet, snapshot score, rank, and amount are part of the published root. The contract does not recompute the entire ranking on-chain. Correctness of the root therefore depends on the deterministic indexer and the administrator publishing the independently reproducible result.
 
-Before finalizing a root, an operator or reviewer should independently rebuild the snapshot from the same chain, deployment block, and snapshot block, and confirm that the root and total allocation match. The one-day review period is a review window, not an on-chain fraud-proof/challenge mechanism.
+Before finalizing a root, an operator or reviewer should independently rebuild the snapshot from the same chain, deployment block, and snapshot block, and confirm that the root and total allocation match. The one-day review period is a review window, not an on-chain fraud-proof/challenge mechanism. The 30-day prize-claim window is measured from the season end timestamp; unclaimed allocations can then be swept to the administrator.
 
 ## Running the indexer
 
