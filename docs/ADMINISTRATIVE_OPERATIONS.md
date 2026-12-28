@@ -52,10 +52,10 @@ El 5% de WLD de parcelas y avatares puede acumularse o enviarse a una tesorería
 ## 5. Cierre y premios
 
 - ProductionEngine liquida producción pendiente hasta el segundo exacto de `endTime`.
-- El indexador externo reconstruye saldos elegibles y ranking en el bloque snapshot.
-- La raíz Merkle se genera y publica mediante operación administrativa; el proceso sigue siendo manual.
-- La ventana de revisión de 24 horas es operativa, no un challenge on-chain.
-- El ganador debe conservar el saldo elegible exacto del snapshot. El contrato valida, quema y paga en una transacción.
+- El indexador externo reconstruye la puntuación histórica y el ranking de hasta 100 ganadores en el bloque snapshot.
+- El worker `finalize-merkle-season.js` y su workflow programado ya están implementados. Permanecen inactivos hasta configurar explícitamente la variable de habilitación, la clave operativa y la red; no se activan automáticamente en esta candidata.
+- La ventana de revisión de 24 horas es pública y operativa, no un challenge on-chain.
+- Para cobrar, el ganador debe poseer una parcela comprada esa temporada y quemar CLY igual a su puntuación final; no necesita conservar el saldo del snapshot.
 - El plazo de reclamo es de 30 días desde el cierre; luego pueden barrerse premios no reclamados a administración.
 
 ## 6. Automatización pendiente
