@@ -141,11 +141,27 @@ async function prepareSeasonCreation(){
   const tokenName=($("seasonTokenName")?.value||"").trim(),tokenSymbol=($("seasonTokenSymbol")?.value||"").trim();
   if(!tokenName||!tokenSymbol)throw Error("El nombre y el símbolo del token no pueden quedar vacíos.");
   const duration=preview.schedule.durationDays.toString();
-  const descriptor={to:addr("seasonManager"),abi:["function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)"],method:"createSeason(string,string,uint64,uint64)",args:[tokenName,tokenSymbol,preview.schedule.startTime.toString(),duration]};
-  const mode=adminSafeMode?"preparar un lote Safe 2-de-3":"crear la temporada con la billetera propietaria";
+  const parseSeasonPrice=(id,label)=>{
+   const raw=($(id)?.value||"").trim();
+   if(!raw)throw Error("Ingresá el precio de "+label+".");
+   let value;
+   try{value=ethers.parseUnits(raw,18);}catch{throw Error("El precio de "+label+" no es válido; usá hasta 18 decimales.");}
+   if(value<=0n)throw Error("El precio de "+label+" debe ser mayor que cero.");
+   return value;
+  };
+  const prices=[
+   parseSeasonPrice("seasonLandPrice","parcela"),
+   parseSeasonPrice("seasonAvatarPrice","avatar"),
+   parseSeasonPrice("seasonShieldPrice","escudo"),
+   parseSeasonPrice("seasonAttackBoostPrice","potenciador")
+  ];
+  const managerAddress=addr("seasonManager");
+  const descriptor={to:managerAddress,abi:["function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)"],method:"createSeason(string,string,uint64,uint64)",args:[tokenName,tokenSymbol,preview.schedule.startTime.toString(),duration]};
+  const pricesDescriptor={to:managerAddress,abi:["function setSeasonPrices(uint256 seasonId,uint256 landPrice,uint256 avatarPrice,uint256 shieldPrice,uint256 attackBoostPrice)"],method:"setSeasonPrices",args:[preview.id,...prices]};
+  const mode=adminSafeMode?"preparar un lote Safe 2-de-3":"crear la temporada y fijar sus precios con la billetera propietaria";
   if(!window.confirm("Se propone la temporada #"+preview.id+" de "+duration+" días, inicio "+formatSeasonTimestamp(preview.schedule.startTime)+" y cierre "+formatSeasonTimestamp(preview.schedule.endTime)+". No se abrirán ventas ni se desplegarán módulos. ¿Confirmás "+mode+"?"))return;
   setDisabled("prepareSeasonCreationBtn",true);
-  await submitAdminOperations([descriptor],"WORLD COLONIES · Crear temporada "+preview.id,"Crear token propio y temporada #"+preview.id+" de "+duration+" días. Inicio "+preview.schedule.startTime+"; cierre "+preview.schedule.endTime+". Revisar el calendario antes de firmar.");
+  await submitAdminOperations([descriptor,pricesDescriptor],"WORLD COLONIES · Crear temporada "+preview.id,"Crear token propio y temporada #"+preview.id+" de "+duration+" días y configurar precios WLD de parcela/avatar/escudo/potenciador antes del inicio. Inicio "+preview.schedule.startTime+"; cierre "+preview.schedule.endTime+". Revisar calendario y precios antes de firmar.");
   if(adminSafeMode){
    setText("seasonCreatorPreview","Lote Safe preparado para la temporada #"+preview.id+". No se creó la temporada: descargá el JSON del panel de firma Safe, importalo y ejecutalo con dos firmas.");
   }else{
