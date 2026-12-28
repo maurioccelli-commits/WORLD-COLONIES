@@ -200,7 +200,7 @@ Reparto contractual aprobado de ventas de parcelas y avatares:
 | Creador | 10% |
 | Liquidez | 5% |
 
-El 5% WLD puede acumularse o enviarse a una tesorería de liquidez configurada. No existe todavía un gestor que cree el pool Uniswap y aporte automáticamente la contraparte CLY. El precio hipotético inicial de 0,001 WLD por CLY es solo un escenario de análisis; no es un parámetro aprobado.
+El 5% WLD de parcelas y avatares puede acumularse o enviarse a una tesorería de liquidez configurada. El reparto de consumibles es independiente y requiere aprobación específica. No existe todavía un gestor que cree el pool Uniswap y aporte automáticamente la contraparte CLY. El precio hipotético inicial de 0,001 WLD por CLY es solo un escenario de análisis; no es un parámetro aprobado.
 
 ## 9. Administración y automatización
 
