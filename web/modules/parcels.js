@@ -2,7 +2,7 @@ function landPurchaseAmounts(price){
  const amount=BigInt(price),prize=amount*7250n/10000n,development=amount*1250n/10000n,liquidity=amount*500n/10000n;
  return {prize,development,liquidity,creator:amount-prize-development-liquidity};
 }
-const LAND_BATCH_MAX_PER_OPERATION=25;
+const LAND_BATCH_MAX_PER_OPERATION=100;
 function splitLandBatch(ids,maxSize=LAND_BATCH_MAX_PER_OPERATION){
  if(!Array.isArray(ids)||!Number.isInteger(maxSize)||maxSize<1)throw new Error("Tamaño de lote inválido.");
  const chunks=[];
