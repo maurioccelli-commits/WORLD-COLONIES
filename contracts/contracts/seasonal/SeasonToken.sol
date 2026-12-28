@@ -40,10 +40,6 @@ contract SeasonToken is ERC20 {
     mapping(address => bool) public combatControllers;
     mapping(address => uint256) public eligibleBalanceOf;
     mapping(address => uint256) public lockedEligibleOf;
-    // Combat reserves are independent from the ranking-eligibility ledger.
-    mapping(address => uint256) public attackReserveOf;
-    mapping(address => uint64) public attackReserveUntil;
-    mapping(address => uint256) public defenseReserveOf;
     bool public productionFinalized;
 
     bool private _movingEligible;
@@ -61,8 +57,6 @@ contract SeasonToken is ERC20 {
     error LockedTokens();
     error RankingEngineAlreadyConfigured();
     error InsufficientFreeBalance();
-    error AttackReserveStillActive();
-    error InvalidAttackExpiry();
     error ProductionAlreadyFinalized();
     error ProductionEngineAlreadyConfigured();
     error SeasonClosing();
@@ -76,8 +70,6 @@ contract SeasonToken is ERC20 {
     event EligibleLocked(address indexed account, uint256 amount, uint256 totalLocked);
     event EligibleUnlocked(address indexed account, uint256 amount, uint256 remainingLocked);
     event RankingEngineConfigured(address indexed rankingEngine);
-    event AttackReserveSet(address indexed account, uint256 amount, uint64 expiresAt);
-    event DefenseReserveSet(address indexed account, uint256 amount);
     event CombatCostBurned(address indexed account, uint256 amount, uint256 eligibleConsumed);
     event PrizeEligibilityBurned(address indexed account, uint256 amount);
 
@@ -218,56 +210,15 @@ contract SeasonToken is ERC20 {
         emit EligibleMoved(from, to, amount);
         emit EligibleUnlocked(from, amount, lockedEligibleOf[from]);
     }
-    /// @notice Available balance after all active combat and eligibility locks.
+    /// @notice Available balance after preserving only explicitly locked eligible tokens.
     function freeBalanceOf(address account) public view returns (uint256) {
         uint256 locked = lockedEligibleOf[account];
-        if (ISeasonClock(seasonManager).isSeasonActive(seasonId)) {
-            locked += defenseReserveOf[account];
-            if (block.timestamp < attackReserveUntil[account]) locked += attackReserveOf[account];
-        }
         uint256 balance = balanceOf(account);
         return balance > locked ? balance - locked : 0;
     }
 
-    /// @notice Active attack allocation. It expires after six hours or automatically at season end.
-    function activeAttackReserveOf(address account) external view returns (uint256) {
-        return ISeasonClock(seasonManager).isSeasonActive(seasonId) && block.timestamp < attackReserveUntil[account]
-            ? attackReserveOf[account] : 0;
-    }
-
-    /// @notice Defense reserve is automatically released when its season ends.
-    function activeDefenseReserveOf(address account) external view returns (uint256) {
-        return ISeasonClock(seasonManager).isSeasonActive(seasonId) ? defenseReserveOf[account] : 0;
-    }
-
-    /// @notice Locks CLY for attack for a caller-selected amount and fixed expiry.
-    function reserveAttack(address account, uint256 amount, uint64 expiresAt) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
-        if (account == address(0)) revert ZeroAddress();
-        if (amount == 0) revert InvalidAmount();
-        if (block.timestamp < attackReserveUntil[account]) revert AttackReserveStillActive();
-        (,, uint64 seasonEnd) = ISeasonClock(seasonManager).seasons(seasonId);
-        if (expiresAt != block.timestamp + 6 hours || expiresAt > seasonEnd) revert InvalidAttackExpiry();
-        if (amount > freeBalanceOf(account)) revert InsufficientFreeBalance();
-        attackReserveOf[account] = amount;
-        attackReserveUntil[account] = expiresAt;
-        emit AttackReserveSet(account, amount, expiresAt);
-    }
-
-    /// @notice Sets the player's general defense reserve; zero releases it.
-    function setDefenseReserve(address account, uint256 amount) external {
-        if (!combatControllers[msg.sender]) revert OnlyCombatController();
-        if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
-        if (account == address(0)) revert ZeroAddress();
-        uint256 current = defenseReserveOf[account];
-        if (amount > current && amount - current > freeBalanceOf(account)) revert InsufficientFreeBalance();
-        defenseReserveOf[account] = amount;
-        emit DefenseReserveSet(account, amount);
-    }
-
-    /// @notice Burns unreserved CLY for an on-chain game upgrade.
-    /// @dev Eligible ranking balance is consumed first; attack/defense reserves remain protected.
+    /// @notice Burns available CLY for an on-chain game upgrade.
+    /// @dev Unlocked eligible ranking balance is consumed first; no combat balance is reserved.
     function burnFree(address account, uint256 amount) external {
         if (!combatControllers[msg.sender]) revert OnlyCombatController();
         if (!ISeasonClock(seasonManager).isSeasonActive(seasonId)) revert SeasonNotActive();
