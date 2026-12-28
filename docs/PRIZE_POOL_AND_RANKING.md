@@ -1,6 +1,6 @@
 # Pozo de premios, elegibilidad y ranking — WORLD COLONIES
 
-**Estado:** reglas económicas y de elegibilidad definidas; los contratos de venta y premios y la integración Merkle están en la rama candidata. El indexador no está alojado, el cierre Merkle sigue siendo una operación administrativa y no hay despliegue ni auditoría de Mainnet.
+**Estado:** reglas económicas y de elegibilidad definidas; los contratos de venta y premios, el indexador y el worker Merkle están en la rama candidata. El indexador aún no está alojado ni configurado; el workflow del worker está desactivado por defecto. No hay despliegue Mainnet y no se contratará auditoría externa paga.
 
 ## 1. Financiación del pozo
 
@@ -85,8 +85,8 @@ El plazo para reclamar es de 30 días desde el timestamp de cierre de la tempora
 - El ranking usa el bloque snapshot de cierre y la raíz Merkle se prepara fuera de cadena.
 - La raíz se publica por el administrador o un finalizador autorizado por temporada; se revisa durante 24 horas. El cierre final posterior es permissionless.
 - Los reclamos son individuales y atómicos: validar prueba, comprobar saldo elegible exacto, quemar saldo y pagar WLD.
-- El script `finalize-merkle-season.js` sigue siendo manual y requiere una cuenta administrativa autorizada.
-- El indexador y el worker de automatización todavía no están alojados. `rankingApiUrl` permanece vacío.
+- `finalize-merkle-season.js` admite la wallet administradora o una wallet autorizada para esa temporada; el workflow autónomo está incorporado pero desactivado por defecto.
+- El indexador todavía no está alojado y `rankingApiUrl` permanece vacío. El worker se ejecutará mediante GitHub Actions cuando se configure y autorice su wallet operativa.
 
 ## 7. Ranking LIVE y feed de ataques
 
