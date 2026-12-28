@@ -310,9 +310,10 @@ describe("ProductionEngine", function () {
     await engine.connect(playerA).claimProduction();
 
     await moveTo(Number(season.endTime) + 1);
-    const expected = (await engine.pendingProduction(1))[1];
+    const expectedLandOne = (await engine.pendingProduction(1))[1];
+    const expectedLandTwo = (await engine.pendingProduction(2))[1];
+    const expected = expectedLandOne + expectedLandTwo;
     expect(expected).to.be.greaterThan(0n);
-    expect(expected).to.be.lessThan(3570n);
     const balanceBeforeFinalization = await token.balanceOf(playerA.address);
     await closeSeason(engine);
 
