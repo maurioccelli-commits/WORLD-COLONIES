@@ -32,6 +32,7 @@ interface IProductionEventEngine {
 
 interface IProductionSeasonToken {
     function mintEligibleForProduction(address account, uint256 amount) external;
+    function mintEligibleForTheft(address account, uint256 amount) external;
     function combatControllers(address account) external view returns (bool);
     function markProductionFinalized() external;
 }
