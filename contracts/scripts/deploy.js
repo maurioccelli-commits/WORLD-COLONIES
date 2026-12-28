@@ -181,6 +181,15 @@ async function main() {
   await (await vault.setSaleAuthorization(await avatarSale.getAddress(), true)).wait();
   await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
 
+  const liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
+  if (liquidityTreasuryAddress) {
+    if (!ethers.isAddress(liquidityTreasuryAddress) || (await ethers.provider.getCode(liquidityTreasuryAddress)) === "0x") {
+      throw new Error("LIQUIDITY_TREASURY_ADDRESS debe ser un contrato válido.");
+    }
+    await (await sale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+    await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+  }
+
   const production = await deployContract("ProductionEngine", [
     await land.getAddress(),
     await manager.getAddress(),
