@@ -90,11 +90,12 @@ if (!adminSource.includes("submitAtomicBatch(transactions,{provider})") ||
   throw new Error("Player registration, rewards, upgrades, approvals, and administrative operations must be routed through MiniKit (or Safe export).");
 }
 if (!productionSource.includes('submitContractCall(currentProduction,"claimProduction"') ||
-    !combatSource.includes('submitContractCall(currentCombat,"assignAttack"') ||
-    !combatSource.includes('submitContractCall(currentCombat,"setDefenseReserve"') ||
-    !combatSource.includes('submitContractCall(currentCombat,"attack"') ||
+    !combatSource.includes('const method=useBoost?"attackWithBoost":"attack"') ||
+    !combatSource.includes('submitContractCall(currentCombat,method,[id],provider)') ||
+    !combatSource.includes('submitContractCall(combatConsumables,"activateShield"') ||
+    !combatSource.includes('submitAtomicBatch([') ||
     !rewardsSource.includes('submitContractCall(vault,"finalizeSeason"')) {
-  throw new Error("Production, combat, and season-finalization writes must use the confirmed MiniKit adapter.");
+  throw new Error("Production, combat, consumables, and season-finalization writes must use the confirmed MiniKit adapter.");
 }
 if (/new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(seasonsSource) ||
     /new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(tokensSource)) {
