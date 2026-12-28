@@ -2,7 +2,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const {Interface}=require("ethers");
-const {eligibleAccountsFromLogs,allocatePrizes,leafHash,buildMerkleTree,verifyProof,validateScanRange}=require("./ranking-indexer");
+const {eligibleAccountsFromLogs,allocatePrizes,leafHash,buildMerkleTree,verifyProof,validateScanRange,normalizeScanRange}=require("./ranking-indexer");
 
 test("eligibility event scan discovers mint, move, consume and burn participants",()=>{
  const iface=new Interface([
@@ -69,9 +69,9 @@ test("snapshot scan rejects invalid or future deployment ranges before building 
  assert.throws(()=>validateScanRange(0,Number.MAX_SAFE_INTEGER+1,10000),/non-negative safe integer/);
 });
 
-test("scan range validation accepts normalized numeric strings and rejects bad chunk sizes",()=>{
- const fromBlock=Number("100");
- const chunkSize=Number("2500");
- assert.doesNotThrow(()=>validateScanRange(fromBlock,5000,chunkSize));
- assert.throws(()=>validateScanRange(100,5000,Number("invalid")),/positive safe integer/);
+test("scan range normalization safely converts numeric configuration values",()=>{
+ assert.deepEqual(normalizeScanRange("100",5000,"2500"),{fromBlock:100,chunkSize:2500});
+ assert.throws(()=>normalizeScanRange("invalid",5000,"2500"),/non-negative safe integer/);
+ assert.throws(()=>normalizeScanRange("100",5000,"invalid"),/positive safe integer/);
+ assert.throws(()=>normalizeScanRange("5001",5000,"2500"),/after the requested snapshot block/);
 });
