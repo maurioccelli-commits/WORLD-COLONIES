@@ -45,6 +45,8 @@ describe("CombatConsumables", function () {
     await consumables.connect(buyer).buyAttackBoosts(1);
 
     const total = ethers.parseEther("0.25");
+    expect(await consumables.SHIELD_PRICE()).to.equal(ethers.parseEther("0.05"));
+    expect(await consumables.ATTACK_BOOST_PRICE()).to.equal(ethers.parseEther("0.15"));
     expect(await consumables.shieldBalanceOf(buyer.address)).to.equal(2n);
     expect(await consumables.attackBoostBalanceOf(buyer.address)).to.equal(1n);
     expect(await vault.prizePool(1)).to.equal(total * 7250n / 10000n);
