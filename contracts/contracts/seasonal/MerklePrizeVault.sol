@@ -155,8 +155,8 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         if (winners == 0) {
             if (root != bytes32(0) || allocated != 0) revert InvalidRoot();
         } else {
-            // Vacant positions and indivisible rounding residue remain in the vault.
-            if (root == bytes32(0) || allocated > prizePool[seasonId]) revert InvalidRoot();
+            // When winners exist, the indexer must redistribute the complete pool among occupied ranks.
+            if (root == bytes32(0) || allocated != prizePool[seasonId]) revert InvalidRoot();
         }
         merkleRoot[seasonId] = root;
         snapshotBlock[seasonId] = snapshotBlock_;
