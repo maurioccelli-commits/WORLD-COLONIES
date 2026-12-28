@@ -99,6 +99,7 @@
   $('quantity').addEventListener('input',()=>{$('buyTotal').textContent=fmt(Math.max(1,Math.min(100,Number($('quantity').value)||1)))+' WLD';});
   $('buy').addEventListener('click',()=>buyLands($('quantity').value));
   $('claim').addEventListener('click',claim);
+  $('advance').addEventListener('click',()=>{state.lastClaim-=3600000;save();claim();});
   $('recruit').addEventListener('click',()=>{
     if(state.wld<2.5)return toast('Saldo ficticio WLD insuficiente.');
     state.wld-=2.5;state.avatars++;save();render();toast('Avatar de prueba reclutado.');
