@@ -35,6 +35,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     IMerkleSeasonManager public immutable seasonManager;
 
     mapping(address => bool) public authorizedSales;
+    mapping(address => bool) public authorizedFinalizers;
     mapping(uint256 => uint256) public prizePool;
     mapping(uint256 => uint256) public claimedAmount;
     mapping(uint256 => uint256) public winnerCount;
@@ -53,6 +54,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error InvalidSeason();
     error InvalidAmount();
     error OnlyAuthorizedSale();
+    error OnlyAuthorizedFinalizer();
     error InsufficientUnaccountedBalance();
     error AdminOwnerMismatch();
     error SeasonNotEnded();
@@ -72,6 +74,8 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error PrizesAlreadySwept();
 
     event SaleAuthorizationChanged(address indexed sale, bool authorized);
+    event FinalizerAuthorizationChanged(address indexed finalizer, bool authorized);
+    event MerkleRootCancelled(uint256 indexed seasonId, bytes32 indexed previousRoot);
     event PrizeDepositRecorded(uint256 indexed seasonId, address indexed sale, uint256 amount);
     event MerkleRootPublished(uint256 indexed seasonId, bytes32 indexed root, uint256 snapshotBlock, uint256 winnerCount, uint256 totalAllocated, uint64 reviewEndsAt);
     event SeasonPrizesFinalized(uint256 indexed seasonId, bytes32 indexed root, uint256 winnerCount, uint256 totalAllocated);
@@ -81,6 +85,12 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     modifier onlySeasonAdmin() {
         _checkOwner();
         if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
+        _;
+    }
+
+    modifier onlySeasonAdminOrFinalizer() {
+        if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
+        if (msg.sender != owner() && !authorizedFinalizers[msg.sender]) revert OnlyAuthorizedFinalizer();
         _;
     }
 
@@ -107,6 +117,12 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit SaleAuthorizationChanged(sale, authorized);
     }
 
+    function setAuthorizedFinalizer(address finalizer, bool authorized) external onlySeasonAdmin {
+        if (finalizer == address(0)) revert ZeroAddress();
+        authorizedFinalizers[finalizer] = authorized;
+        emit FinalizerAuthorizationChanged(finalizer, authorized);
+    }
+
     function recordDeposit(uint256 seasonId, uint256 amount) external {
         if (!authorizedSales[msg.sender]) revert OnlyAuthorizedSale();
         (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
@@ -125,7 +141,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         uint256 snapshotBlock_,
         uint256 winners,
         uint256 allocated
-    ) external onlySeasonAdmin {
+    ) external onlySeasonAdminOrFinalizer {
         if (!seasonManager.isModuleOperational(seasonId, 5) || !seasonManager.isModuleOperational(seasonId, 6)) revert ModulePaused();
         (address tokenAddress,, uint64 endTime) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
@@ -146,6 +162,20 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         publishedAt[seasonId] = block.timestamp;
         rootPublished[seasonId] = true;
         emit MerkleRootPublished(seasonId, root, snapshotBlock_, winners, allocated, uint64(block.timestamp + ROOT_REVIEW_PERIOD));
+    }
+
+    /// @notice Lets the administrator cancel an unfinalized root during review so a corrected root can be published.
+    function cancelMerkleRoot(uint256 seasonId) external onlySeasonAdmin {
+        if (!rootPublished[seasonId]) revert RootNotPublished();
+        if (seasonFinalized[seasonId]) revert AlreadyFinalized();
+        bytes32 previousRoot = merkleRoot[seasonId];
+        rootPublished[seasonId] = false;
+        merkleRoot[seasonId] = bytes32(0);
+        snapshotBlock[seasonId] = 0;
+        winnerCount[seasonId] = 0;
+        publishedAt[seasonId] = 0;
+        totalAllocated[seasonId] = 0;
+        emit MerkleRootCancelled(seasonId, previousRoot);
     }
 
     /// @notice Finalizes season closure only after the committed root has been available for review.
