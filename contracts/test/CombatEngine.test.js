@@ -171,6 +171,7 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     expect(await token.productionScoreOf(attacker.address)).to.equal(ethers.parseUnits("6400", 18));
     expect(await token.theftScoreOf(attacker.address)).to.equal(result.stolenAmount);
     expect(await token.validTheftCountOf(attacker.address)).to.equal(1n);
+    expect(await token.lastScoreAccruedAt(attacker.address)).to.be.greaterThan(BigInt(start + 5 * 60));
   });
 
   it("records a valid zero-loot attack when the defender claims before execution", async function () {
