@@ -273,7 +273,7 @@ async function buildLiveRanking({provider,seasonManagerAddress,seasonId,fromBloc
   if(!candidateAccounts) {
     for(let start=scanStart;start<=snapshotBlock;start+=scanChunkSize) {
       const end=Math.min(snapshotBlock,start+scanChunkSize-1);
-      const logs=await provider.getLogs({address:season.token,fromBlock:start,toBlock:end,topics:[ELIGIBILITY_TOPICS]});
+      const logs=await provider.getLogs({address:season.token,fromBlock:start,toBlock:end,topics:[SCORE_TOPICS]});
       for(const account of eligibleAccountsFromLogs(logs)) accounts.add(account);
     }
   }
