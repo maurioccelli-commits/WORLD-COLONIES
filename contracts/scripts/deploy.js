@@ -247,6 +247,7 @@ async function main() {
     seasonId
   ]);
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
+  await (await vault.setSaleAuthorization(await consumables.getAddress(), true)).wait();
   await (await consumables.setCombatEngine(await combat.getAddress())).wait();
   await (await combat.setConsumables(await consumables.getAddress())).wait();
 
