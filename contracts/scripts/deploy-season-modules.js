@@ -349,7 +349,7 @@ async function main() {
       landNFT: landAddress, avatarNFT: avatarAddress,
       landCollection: "PLOT S" + seasonId, avatarCollection: "AVATAR S" + seasonId
     },
-    sales: { landSale: landSaleAddress, avatarSale: avatarSaleAddress, landPriceWld: process.env.LAND_PRICE_WLD || "10", avatarPriceWld },
+    sales: { landSale: landSaleAddress, avatarSale: avatarSaleAddress, landPriceWld: process.env.LAND_PRICE_WLD || "1", avatarPriceWld },
     adminAssetController: controllerAddress,
     contracts: {
       rankingEngine: rankingAddress, productionEngine: productionAddress,
