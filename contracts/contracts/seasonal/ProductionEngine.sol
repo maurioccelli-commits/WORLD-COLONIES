@@ -239,7 +239,7 @@ contract ProductionEngine is ReentrancyGuard {
         if (amount == 0 || amount > pending) revert InvalidLootAmount();
 
         pendingProductionOf[landId] = pending - amount;
-        seasonToken.mintEligibleForProduction(attacker, amount);
+        seasonToken.mintEligibleForTheft(attacker, amount);
         emit ProductionStolen(landId, expectedOwner, attacker, amount, pending - amount);
     }
 
