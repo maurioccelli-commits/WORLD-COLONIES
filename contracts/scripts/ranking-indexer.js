@@ -19,7 +19,7 @@ const TOKEN_ABI = [
   "function lastScoreAccruedAt(address) view returns (uint64)",
   "event ScoreAccrued(address indexed account,uint256 amount,uint256 totalScore)"
 ];
-const LAND_ABI = ["function landCountOf(address) view returns (uint256)"];
+const LAND_ABI = ["function purchasedLandCountOf(address) view returns (uint256)"];
 const VAULT_ABI = ["function prizePool(uint256) view returns (uint256)"];
 const EVENT_IFACE = new Interface(TOKEN_ABI);
 const SCORE_TOPICS = ["ScoreAccrued"].map(name=>EVENT_IFACE.getEvent(name).topicHash);
@@ -224,7 +224,7 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   const rows=await queryInBatches(candidates,40,async account=>{
     const [score,landCount,productionScore,theftScore,validTheftCount,lastScoreAccruedAt]=await Promise.all([
       token.rankingScoreOf(account,{blockTag:snapshotBlock}),
-      land.landCountOf(account,{blockTag:snapshotBlock}),
+      land.purchasedLandCountOf(account,{blockTag:snapshotBlock}),
       token.productionScoreOf(account,{blockTag:snapshotBlock}),
       token.theftScoreOf(account,{blockTag:snapshotBlock}),
       token.validTheftCountOf(account,{blockTag:snapshotBlock}),
@@ -237,7 +237,7 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
     };
   });
   const ranked=rankCandidates(rows
-    .filter(row=>row.score/RANKING_SCALE>0n&&row.landCount>0n));
+    .filter(row=>row.score/RANKING_SCALE>0n&&row.purchasedLandCount>0n));
   if(!ranked.length) {
     return {
       schema:"world-colonies.merkle-ranking.v1",
