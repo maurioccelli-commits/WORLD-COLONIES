@@ -12,6 +12,8 @@ const moduleSetup = fs.readFileSync(path.join(__dirname, "deploy-season-modules.
 const verifier = fs.readFileSync(path.join(__dirname, "verify-sepolia.js"), "utf8");
 const finalizer = fs.readFileSync(path.join(__dirname, "finalize-season.js"), "utf8");
 const keeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/season-finalizer.yml"), "utf8");
+const merkleFinalizer = fs.readFileSync(path.join(__dirname, "finalize-merkle-season.js"), "utf8");
+const merkleWorkerWorkflow = fs.readFileSync(path.join(root, ".github/workflows/merkle-season-finalizer.yml"), "utf8");
 
 test("Sepolia workflow passes every required verifier address from the deployment report", () => {
   const required = [
@@ -79,4 +81,18 @@ test("scheduled keeper is main-only and disabled without explicit confirmation",
   assert.ok(keeperWorkflow.includes('cron: "*/5 * * * *"'));
   assert.ok(finalizer.includes('process.env.CONFIRM_SEASON_FINALIZATION !== "YES"'));
   assert.ok(finalizer.includes("chainId) !== 4801"));
+});
+
+test("Merkle worker scans configured seasons and has only revocable per-season root publication authority", () => {
+  assert.match(merkleFinalizer, /seasonCount\(\)/);
+  assert.match(merkleFinalizer, /productionEngineForSeason\(seasonId\)/);
+  assert.match(merkleFinalizer, /prizeVaultForSeason\(seasonId\)/);
+  assert.match(merkleFinalizer, /authorizedFinalizers\(seasonId,operator\.address\)/);
+  assert.match(merkleFinalizer, /publishMerkleRoot\(/);
+  assert.match(merkleFinalizer, /ROOT_REVIEW_PERIOD/);
+  assert.match(merkleFinalizer, /cancelMerkleRoot/);
+  assert.match(merkleWorkerWorkflow, /vars\.ENABLE_MERKLE_FINALIZER == 'YES'/);
+  assert.match(merkleWorkerWorkflow, /MERKLE_FINALIZER_PRIVATE_KEY/);
+  assert.match(merkleWorkerWorkflow, /MERKLE_FINALIZER_NETWORK/);
+  assert.doesNotMatch(merkleWorkerWorkflow, /PRODUCTION_ENGINE_ADDRESS|PRIZE_VAULT_ADDRESS/);
 });
