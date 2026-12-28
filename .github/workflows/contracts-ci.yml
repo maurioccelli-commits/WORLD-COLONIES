@@ -91,6 +91,13 @@ jobs:
           # Test-only values for a local fork simulation; not approved Mainnet launch prices.
           LAND_PRICE_WLD: "1"
           COMBAT_AVATAR_PRICE_WLD: "2.5"
+          SHIELD_PRICE_WLD: "0.05"
+          ATTACK_BOOST_PRICE_WLD: "0.15"
+          # Test-only consumable split for simulation; not approved for live sales.
+          CONSUMABLE_PRIZE_BPS: "7250"
+          CONSUMABLE_DEVELOPMENT_BPS: "1250"
+          CONSUMABLE_CREATOR_BPS: "1000"
+          CONSUMABLE_LIQUIDITY_BPS: "500"
           DEPLOYMENT_REPORT_PATH: "worldchain-mainnet-fork-simulation.json"
         run: npm run simulate:worldchain-mainnet-fork
       - name: Upload World Chain Mainnet fork simulation report
