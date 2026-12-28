@@ -10,7 +10,7 @@
 
 ## 2. Precio y venta
 
-- Precio predeterminado histórico: 2,50 WLD por avatar.
+- Precio predeterminado de testnet: 2,50 WLD por avatar. Mainnet exige configurar `COMBAT_AVATAR_PRICE_WLD` explícitamente; el precio queda inmutable en cada contrato de venta.
 - La venta de avatares requiere apertura explícita del owner desde el comienzo de la fase 2; no se abre automáticamente.
 - La venta usa WLD oficial configurado para la temporada.
 - El reparto contractual de ventas es 72,5% al pozo de premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez.
