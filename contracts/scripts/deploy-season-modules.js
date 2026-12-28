@@ -154,7 +154,7 @@ async function main() {
   }
 
   const landPrice = ethers.parseUnits(process.env.LAND_PRICE_WLD || "10", 18);
-  const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
+  const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
   if (landPrice <= 0n || productionRate <= 0n) throw new Error("LAND_PRICE_WLD y TOKENS_PER_LAND_PER_HOUR deben ser mayores que cero.");
 
   console.log("Preflight correcto. Se desplegarán colecciones NFT, ventas y módulos exclusivos de la temporada.", {
@@ -238,8 +238,10 @@ async function main() {
   const landSaleAddress = await landSale.getAddress();
   const avatarSaleAddress = await avatarSale.getAddress();
 
+  const productionInterface = new ethers.Interface(["function setLandProgression(address)"]);
   const transactions = [
     createSafeTransaction(managerAddress, managerInterface, "setSeasonAvatarNFT", [seasonId.toString(), avatarAddress]),
+    createSafeTransaction(productionAddress, productionInterface, "setLandProgression", [progressionAddress]),
     createSafeTransaction(vaultAddress, vaultInterface, "setSaleAuthorization", [landSaleAddress, true]),
     createSafeTransaction(vaultAddress, vaultInterface, "setSaleAuthorization", [avatarSaleAddress, true]),
     createSafeTransaction(landAddress, landInterface, "setAdminController", [controllerAddress]),
@@ -259,7 +261,7 @@ async function main() {
     const batch = createSafeBatch({
       chainId: 4801, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
       name: "WORLD COLONIES · Desplegar y configurar temporada " + seasonId,
-      description: "Catorce operaciones administrativas: registrar avatar NFT, autorizar ventas, enlazar controladores, configurar ranking/eventos/producción/combate y registrar cierre. Las colecciones NFT y módulos ya están desplegados y sus direcciones verificadas. Requiere dos de tres firmas.",
+      description: "Quince operaciones administrativas: registrar avatar NFT, autorizar ventas, enlazar controladores, vincular progresión con producción, configurar ranking/eventos/producción/combate y registrar cierre. Requiere dos de tres firmas.",
       transactions
     });
     writeBatch(batch, batchOutput);
@@ -270,6 +272,7 @@ async function main() {
     await (await land.setAdminController(controllerAddress)).wait();
     await (await avatarNFT.setAdminController(controllerAddress)).wait();
     await (await progression.setAdminController(controllerAddress)).wait();
+    await (await production.setLandProgression(progressionAddress)).wait();
     await (await manager.setSeasonRankingEngine(seasonId, rankingAddress)).wait();
     await (await manager.setSeasonEventEngine(seasonId, eventAddress)).wait();
     await (await vault.setRankingEngine(seasonId, rankingAddress)).wait();
