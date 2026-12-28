@@ -39,6 +39,12 @@ test("Sepolia workflow passes every required verifier address from the deploymen
   }
 });
 
+test("season module setup accepts only the approved consumables revenue split", () => {
+  assert.match(moduleSetup, /const approved = \[7250, 1250, 1000, 500\]/);
+  assert.match(moduleSetup, /values\.some\(\(value, index\) => value !== approved\[index\]\)/);
+  assert.match(moduleSetup, /approved 72\.5\/12\.5\/10\/5 distribution/);
+});
+
 test("initial deployment validates a Safe owner before transferring administrative ownership", () => {
   assert.match(deploy, /getModulesPaginated/);
   assert.match(deploy, /owners\.length !== 3/);
