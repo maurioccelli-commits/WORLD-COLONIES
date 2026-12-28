@@ -65,7 +65,7 @@ describe("RankingEngine", function () {
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [productionAddress]);
   }
 
-  it("excludes balances until a parcel is purchased, then synchronizes the existing balance", async function () {
+  it("keeps earned points out of the ranking until the first parcel is purchased", async function () {
     const { playerA, token, ranking, land, minter, production, start } = await fixture(3, false);
     const productionAddress = await production.getAddress();
     await ethers.provider.send("hardhat_impersonateAccount", [productionAddress]);
@@ -104,7 +104,7 @@ describe("RankingEngine", function () {
     expect(await ranking.scores(playerC.address)).to.equal(60);
   });
 
-  it("keeps ranking score independent from DEX balance movements during a global emergency pause and after resume", async function () {
+  it("keeps earned ranking points independent from token transfers during a global emergency pause and after resume", async function () {
     const { owner, playerA, playerB, outsider, manager, token, ranking, production, start } = await fixture();
     await moveTo(start + 3 * 3600);
     await production.connect(playerA).claimProduction();
@@ -118,7 +118,7 @@ describe("RankingEngine", function () {
     await manager.setEmergencyPause(true, ethers.id("global emergency pause"));
     expect(await manager.isModuleOperational(1, 5)).to.equal(false);
 
-    // Model a DEX sale: the seller transfers eligible tokens to the pool.
+    // Model a DEX sale: the seller transfers CLY to the pool.
     await token.connect(playerA).transfer(outsider.address, 4);
     // Model a later purchase: pool inventory reaches a buyer as ordinary, non-eligible tokens.
     await token.connect(outsider).transfer(playerB.address, 4);
@@ -134,7 +134,7 @@ describe("RankingEngine", function () {
     await manager.setEmergencyPause(false, ethers.id("global emergency pause lifted"));
     expect(await manager.isModuleOperational(1, 5)).to.equal(true);
 
-    // Resuming does not restore sold eligibility or promote purchased tokens.
+    // Resuming does not change already-earned ranking points after token transfers.
     expect(await ranking.scores(playerA.address)).to.equal(60n);
     expect(await ranking.scores(playerB.address)).to.equal(60n);
     expect(await ranking.scores(outsider.address)).to.equal(0n);
@@ -164,8 +164,8 @@ describe("RankingEngine", function () {
 
     const first = await ranking.winnerAt(0);
     const second = await ranking.winnerAt(1);
-    expect(first.score).to.equal(await token.eligibleBalanceOf(first.account));
-    expect(second.score).to.equal(await token.eligibleBalanceOf(second.account));
+    expect(first.score).to.equal(await token.rankingScoreOf(first.account));
+    expect(second.score).to.equal(await token.rankingScoreOf(second.account));
     expect(first.score).to.be.greaterThanOrEqual(second.score);
     expect([playerA.address, playerB.address, playerC.address]).to.include(first.account);
 
@@ -241,8 +241,8 @@ describe("RankingEngine", function () {
 
     await closeSeason(production);
     await ranking.finalize();
-    expect(await token.eligibleBalanceOf(playerA.address)).to.be.greaterThan(0);
-    expect(await ranking.scores(playerA.address)).to.equal(await token.eligibleBalanceOf(playerA.address));
+    expect(await token.rankingScoreOf(playerA.address)).to.be.greaterThan(0);
+    expect(await ranking.scores(playerA.address)).to.equal(await token.rankingScoreOf(playerA.address));
     expect(await ranking.finalizationStarted()).to.equal(true);
   });
 
