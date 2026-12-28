@@ -70,7 +70,6 @@ describe("PrizeVault", function () {
   async function markProductionFinalized(production, manager) {
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
-    const token = await ethers.getContractAt("SeasonToken", season.token);
     const productionAddress = await production.getAddress();
     await ethers.provider.send("hardhat_impersonateAccount", [productionAddress]);
     await ethers.provider.send("hardhat_setBalance", [productionAddress, ethers.toBeHex(ethers.parseEther("1"))]);
