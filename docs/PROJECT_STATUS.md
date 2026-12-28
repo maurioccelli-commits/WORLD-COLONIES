@@ -17,6 +17,7 @@
 - 18.000 parcelas: 16.500 para venta y 1.500 reservadas para premios especiales.
 - Temporadas de duración configurable (15 días por defecto), tres fases iguales: Producción; Producción y ataques; Guerra total.
 - Parcelas y avatares soulbound.
+- Venta de avatares automática al comenzar la fase 2 según el reloj de SeasonManager; el módulo puede pausarse, deshabilitarse o reanudarse desde administración.
 - Producción base: nivel 1 = 1 CLY/h; nivel 10 = 512 CLY/h. Minería hasta +25%; especialización defensiva hasta +10% y 110% total.
 - Mejoras L1→L10 con costos base 10/20/40/80/160/320/640/1.280/2.560 CLY; las especializaciones minera/defensiva pagan 25% adicional por mejora.
 - Reclamo global de todas las parcelas en una transacción cada 3 horas; bloqueado durante Guerra total. La liquidación final incluye la fracción hasta `endTime`.
