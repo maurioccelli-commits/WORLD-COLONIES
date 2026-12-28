@@ -13,6 +13,10 @@ const MANAGER_ABI = [
 const TOKEN_ABI = [
   "function productionFinalized() view returns (bool)",
   "function rankingScoreOf(address) view returns (uint256)",
+  "function productionScoreOf(address) view returns (uint256)",
+  "function theftScoreOf(address) view returns (uint256)",
+  "function validTheftCountOf(address) view returns (uint256)",
+  "function lastScoreAccruedAt(address) view returns (uint64)",
   "event ScoreAccrued(address indexed account,uint256 amount,uint256 totalScore)"
 ];
 const LAND_ABI = ["function landCountOf(address) view returns (uint256)"];
@@ -20,10 +24,13 @@ const VAULT_ABI = ["function prizePool(uint256) view returns (uint256)"];
 const EVENT_IFACE = new Interface(TOKEN_ABI);
 const SCORE_TOPICS = ["ScoreAccrued"].map(name=>EVENT_IFACE.getEvent(name).topicHash);
 const ABI = AbiCoder.defaultAbiCoder();
+const MAX_WINNERS = 100;
+const RANKING_SCALE = 10n ** 12n; // CLY has 18 decimals; ranking comparisons use six.
 const PRIZE_SCHEDULE_BPS = [
-  2000,1500,1000,800,700,600,500,400,300,200,
-  150,150,150,150,150,150,150,150,150,150,
-  50,50,50,50,50,50,50,50,50,50
+  1500,1000,700,500,400,350,300,250,200,150,
+  ...Array(20).fill(100),
+  ...Array(20).fill(50),
+  ...Array(50).fill(33)
 ];
 const BPS = 10000n;
 
@@ -43,34 +50,69 @@ function eligibleAccountsFromLogs(logs) {
   return [...accounts].sort();
 }
 
+function compareTieMetrics(a, b) {
+  if (a.tieBreakPoints !== b.tieBreakPoints) return b.tieBreakPoints - a.tieBreakPoints;
+  const aProduction = BigInt(a.productionScore) / RANKING_SCALE;
+  const bProduction = BigInt(b.productionScore) / RANKING_SCALE;
+  if (aProduction !== bProduction) return aProduction > bProduction ? -1 : 1;
+  const aTheft = BigInt(a.theftScore) / RANKING_SCALE;
+  const bTheft = BigInt(b.theftScore) / RANKING_SCALE;
+  if (aTheft !== bTheft) return aTheft > bTheft ? -1 : 1;
+  if (BigInt(a.validTheftCount) !== BigInt(b.validTheftCount)) {
+    return BigInt(a.validTheftCount) > BigInt(b.validTheftCount) ? -1 : 1;
+  }
+  if (BigInt(a.lastScoreAccruedAt) !== BigInt(b.lastScoreAccruedAt)) {
+    return BigInt(a.lastScoreAccruedAt) < BigInt(b.lastScoreAccruedAt) ? -1 : 1;
+  }
+  return a.account.toLowerCase() < b.account.toLowerCase() ? -1
+    : a.account.toLowerCase() > b.account.toLowerCase() ? 1 : 0;
+}
+
+function rankCandidates(rows) {
+  const byScore = [...rows].sort((a,b) => {
+    const as = BigInt(a.score) / RANKING_SCALE;
+    const bs = BigInt(b.score) / RANKING_SCALE;
+    return as === bs ? 0 : as > bs ? -1 : 1;
+  });
+  const output = [];
+  for (let start = 0; start < byScore.length;) {
+    let end = start + 1;
+    const score6 = BigInt(byScore[start].score) / RANKING_SCALE;
+    while (end < byScore.length && BigInt(byScore[end].score) / RANKING_SCALE === score6) end++;
+    const group = byScore.slice(start,end).map(row => ({...row,tieBreakPoints:0}));
+    if (group.length > 1) {
+      const metrics = [
+        { value: row => BigInt(row.productionScore) / RANKING_SCALE, higher: true },
+        { value: row => BigInt(row.theftScore) / RANKING_SCALE, higher: true },
+        { value: row => BigInt(row.validTheftCount), higher: true },
+        { value: row => BigInt(row.lastScoreAccruedAt), higher: false }
+      ];
+      for (const metric of metrics) {
+        const values = group.map(metric.value);
+        const best = values.reduce((current,value) =>
+          metric.higher ? (value > current ? value : current) : (value < current ? value : current)
+        );
+        for (let i=0;i<group.length;i++) if (values[i] === best) group[i].tieBreakPoints++;
+      }
+      group.sort(compareTieMetrics);
+    }
+    output.push(...group);
+    start=end;
+  }
+  return output;
+}
+
 function allocatePrizes(ranked, prizePool, schedule = PRIZE_SCHEDULE_BPS) {
   const pool = BigInt(prizePool);
-  if (pool < 0n || schedule.length !== 30 || schedule.reduce((a,b)=>a+b,0) !== 10000) {
+  if (pool < 0n || schedule.length !== MAX_WINNERS || schedule.reduce((a,b)=>a+b,0) !== 10000) {
     throw new Error("Invalid prize pool or prize schedule.");
   }
-  if (ranked.length === 0) return [];
-  const cutoffIndex = Math.min(ranked.length, 30) - 1;
-  const cutoffScore = BigInt(ranked[cutoffIndex].score);
-  const winners = ranked.filter(entry => BigInt(entry.score) >= cutoffScore);
-
-  let start = 0;
-  while (start < winners.length) {
-    let end = start + 1;
-    while (end < winners.length && BigInt(winners[end].score) === BigInt(winners[start].score)) end++;
-    let sharesBefore = 0n;
-    let sharesAfter = 0n;
-    for (let i=0;i<Math.min(start,30);i++) sharesBefore += BigInt(schedule[i]);
-    sharesAfter = sharesBefore;
-    for (let i=start;i<Math.min(end,30);i++) sharesAfter += BigInt(schedule[i]);
-    const groupBudget = pool * sharesAfter / BPS - pool * sharesBefore / BPS;
-    const groupSize = BigInt(end-start);
-    const perWinner = groupBudget / groupSize;
-    for (let i=start;i<end;i++) {
-      // Tied wallets receive the same whole-unit share. Any indivisible remainder stays in the vault.
-      winners[i].amount = perWinner;
-      winners[i].rank = i + 1;
-    }
-    start = end;
+  const winners = ranked.slice(0,MAX_WINNERS).map(row=>({...row}));
+  if (winners.length === 0) return [];
+  const occupiedWeight = schedule.slice(0,winners.length).reduce((sum,bps)=>sum+BigInt(bps),0n);
+  for (let i=0;i<winners.length;i++) {
+    winners[i].amount = pool * BigInt(schedule[i]) / occupiedWeight;
+    winners[i].rank = i + 1;
   }
   const allocated = winners.reduce((sum,entry)=>sum+BigInt(entry.amount),0n);
   if (allocated > pool) throw new Error(`Prize allocation exceeds pool: expected at most ${pool}, got ${allocated}`);
@@ -174,16 +216,22 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
   }
   const candidates=[...accounts].sort();
   const rows=await queryInBatches(candidates,40,async account=>{
-    const [score,landCount]=await Promise.all([
+    const [score,landCount,productionScore,theftScore,validTheftCount,lastScoreAccruedAt]=await Promise.all([
       token.rankingScoreOf(account,{blockTag:snapshotBlock}),
-      land.landCountOf(account,{blockTag:snapshotBlock})
+      land.landCountOf(account,{blockTag:snapshotBlock}),
+      token.productionScoreOf(account,{blockTag:snapshotBlock}),
+      token.theftScoreOf(account,{blockTag:snapshotBlock}),
+      token.validTheftCountOf(account,{blockTag:snapshotBlock}),
+      token.lastScoreAccruedAt(account,{blockTag:snapshotBlock})
     ]);
-    return {account,score:BigInt(score),landCount:BigInt(landCount)};
+    return {
+      account,score:BigInt(score),landCount:BigInt(landCount),
+      productionScore:BigInt(productionScore),theftScore:BigInt(theftScore),
+      validTheftCount:BigInt(validTheftCount),lastScoreAccruedAt:BigInt(lastScoreAccruedAt)
+    };
   });
-  const ranked=rows
-    .filter(row=>row.score>0n&&row.landCount>0n)
-    .sort((a,b)=>a.score===b.score?(a.account<b.account?-1:a.account>b.account?1:0):(a.score>b.score?-1:1))
-    .map(row=>({account:row.account,score:row.score}));
+  const ranked=rankCandidates(rows
+    .filter(row=>row.score>0n&&row.landCount>0n));
   if(!ranked.length) {
     return {
       schema:"world-colonies.merkle-ranking.v1",
@@ -230,20 +278,29 @@ async function buildLiveRanking({provider,seasonManagerAddress,seasonId,fromBloc
     }
   }
   const rows=await queryInBatches([...accounts],40,async account=>{
-    const [score,landCount]=await Promise.all([
-      token.eligibleBalanceOf(account,{blockTag:snapshotBlock}),
-      land.landCountOf(account,{blockTag:snapshotBlock})
+    const [score,landCount,productionScore,theftScore,validTheftCount,lastScoreAccruedAt]=await Promise.all([
+      token.rankingScoreOf(account,{blockTag:snapshotBlock}),
+      land.landCountOf(account,{blockTag:snapshotBlock}),
+      token.productionScoreOf(account,{blockTag:snapshotBlock}),
+      token.theftScoreOf(account,{blockTag:snapshotBlock}),
+      token.validTheftCountOf(account,{blockTag:snapshotBlock}),
+      token.lastScoreAccruedAt(account,{blockTag:snapshotBlock})
     ]);
-    return {account,score:BigInt(score),landCount:BigInt(landCount)};
+    return {
+      account,score:BigInt(score),landCount:BigInt(landCount),
+      productionScore:BigInt(productionScore),theftScore:BigInt(theftScore),
+      validTheftCount:BigInt(validTheftCount),lastScoreAccruedAt:BigInt(lastScoreAccruedAt)
+    };
   });
-  const ranked=rows.filter(row=>row.score>0n&&row.landCount>0n)
-    .sort((a,b)=>a.score===b.score?(a.account<b.account?-1:a.account>b.account?1:0):(a.score>b.score?-1:1));
+  const ranked=rankCandidates(rows.filter(row=>row.score>0n&&row.landCount>0n));
   return {
     schema:"world-colonies.live-ranking.v1",
     seasonId:Number(seasonId),snapshotBlock,
     productionFinalized:await token.productionFinalized(),
-    entries:ranked.slice(0,Math.max(1,Math.min(100,Number(limit)))).map((row,index)=>({
-      account:row.account,score:row.score.toString(),rank:index+1
+    entries:ranked.slice(0,Math.max(1,Math.min(MAX_WINNERS,Number(limit)))).map((row,index)=>({
+      account:row.account,score:row.score.toString(),
+      score6:(row.score/RANKING_SCALE).toString(),
+      tieBreakPoints:row.tieBreakPoints,rank:index+1
     }))
   };
 }
@@ -264,4 +321,4 @@ async function main() {
 
 if(require.main===module) main().catch(error=>{console.error(error);process.exitCode=1;});
 
-module.exports={eligibleAccountsFromLogs,allocatePrizes,leafHash,buildMerkleTree,verifyProof,validateScanRange,normalizeScanRange,buildSeasonSnapshot,buildLiveRanking,SCORE_TOPICS,PRIZE_SCHEDULE_BPS};
+module.exports={eligibleAccountsFromLogs,rankCandidates,allocatePrizes,leafHash,buildMerkleTree,verifyProof,validateScanRange,normalizeScanRange,buildSeasonSnapshot,buildLiveRanking,SCORE_TOPICS,PRIZE_SCHEDULE_BPS,MAX_WINNERS,RANKING_SCALE};
