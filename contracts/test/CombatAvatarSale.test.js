@@ -64,6 +64,17 @@ describe("Combat avatar soulbound sale", function () {
     expect(await sale.paused()).to.equal(true);
   });
 
+  it("reports the automatic phase-two window as saleStarted without an owner transaction", async function () {
+    const { sale, manager, season } = await deployFixture();
+    expect(await sale.saleStarted()).to.equal(false);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 5 * 24 * 60 * 60]);
+    await ethers.provider.send("evm_mine", []);
+    expect(await manager.activeAvatarSalesSeason()).to.equal(1n);
+    expect(await sale.saleStarted()).to.equal(true);
+    await manager.setModuleState(1, 1, 1, ethers.id("pause avatar sales"));
+    expect(await sale.saleStarted()).to.equal(false);
+  });
+
   it("sells multiple avatars at 2.50 WLD each and splits payment 72.5/12.5/10/5", async function () {
     const { owner, buyer, development, creator, wld, vault, avatarNFT, sale, price } = await deployFixture();
     
