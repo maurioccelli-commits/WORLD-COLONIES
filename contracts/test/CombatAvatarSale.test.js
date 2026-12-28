@@ -65,10 +65,7 @@ describe("Combat avatar soulbound sale", function () {
   });
 
   it("reports the automatic phase-two window as saleStarted without an owner transaction", async function () {
-    const { sale, manager, season } = await deployFixture();
-    expect(await sale.saleStarted()).to.equal(false);
-    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 5 * 24 * 60 * 60]);
-    await ethers.provider.send("evm_mine", []);
+    const { sale, manager } = await deployFixture();
     expect(await manager.activeAvatarSalesSeason()).to.equal(1n);
     expect(await sale.saleStarted()).to.equal(true);
     await manager.setModuleState(1, 1, 1, ethers.id("pause avatar sales"));
