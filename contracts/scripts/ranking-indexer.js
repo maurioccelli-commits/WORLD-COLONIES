@@ -330,8 +330,8 @@ async function main() {
   });
   const output=path.resolve(process.env.OUTPUT_PATH);
   fs.mkdirSync(path.dirname(output),{recursive:true});
-  fs.writeFileSync(output,JSON.stringify(snapshot,null,2)+"\\n",{flag:"wx"});
-  process.stdout.write(JSON.stringify({output,root:snapshot.root,winnerCount:snapshot.winnerCount,snapshotBlock:snapshot.snapshotBlock,totalAllocated:snapshot.totalAllocated})+"\\n");
+  fs.writeFileSync(output,JSON.stringify(snapshot,null,2)+"\n",{flag:"wx"});
+  process.stdout.write(JSON.stringify({output,root:snapshot.root,winnerCount:snapshot.winnerCount,snapshotBlock:snapshot.snapshotBlock,totalAllocated:snapshot.totalAllocated})+"\n");
 }
 
 if(require.main===module) main().catch(error=>{console.error(error);process.exitCode=1;});
