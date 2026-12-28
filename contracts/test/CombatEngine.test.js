@@ -155,7 +155,7 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     expect(await token.eligibleBalanceOf(defender.address)).to.equal(ethers.parseUnits("39.075", 18));
   });
 
-  it("keeps claimed production safe and makes only the remaining parcel balance robbable", async function () {
+  it("records a valid zero-loot attack when the defender claims before execution", async function () {
     const { attacker, defender, production, token, combat, start } = await fixture();
     await moveTo(start + 3 * 3600);
     await production.connect(attacker).claimProduction();
@@ -163,9 +163,12 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     const defenderBalance = await token.balanceOf(defender.address);
     await mintEligibleFromProduction(production, token, attacker.address, ethers.parseUnits("6400", 18));
 
-    await expect(combat.connect(attacker).attack(2))
-      .to.be.revertedWithCustomError(combat, "NoPendingProduction");
+    await expect(combat.connect(attacker).attack(2)).to.emit(combat, "AttackResolved");
+    const result = await combat.attacks(1);
+    expect(result.productionAvailable).to.equal(0n);
+    expect(result.stolenAmount).to.equal(0n);
     expect(await token.balanceOf(defender.address)).to.equal(defenderBalance);
+    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1n);
   });
 
   it("allows an avatar owner without a parcel to attack if they have CLY, but does not grant ranking eligibility", async function () {
@@ -218,12 +221,14 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     await expect(combat.connect(attacker).attack(2)).to.emit(combat, "AttackResolved");
   });
 
-  it("does not consume an attack attempt when the target has no complete production hour", async function () {
+  it("can attack against production accrued for only one second", async function () {
     const { attacker, production, combat, token, start } = await fixture();
     await moveTo(start + 1);
     await mintEligibleFromProduction(production, token, attacker.address, ethers.parseUnits("6400", 18));
-    await expect(combat.connect(attacker).attack(2))
-      .to.be.revertedWithCustomError(combat, "NoPendingProduction");
-    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(0n);
+    await expect(combat.connect(attacker).attack(2)).to.emit(combat, "AttackResolved");
+    const result = await combat.attacks(1);
+    expect(result.productionAvailable).to.equal(ethers.parseUnits("0.002777777777777777", 18));
+    expect(result.stolenAmount).to.be.greaterThan(0n);
+    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(1n);
   });
 });
