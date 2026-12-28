@@ -70,7 +70,7 @@ describe("MerklePrizeVault", function () {
     await vault.setAuthorizedFinalizer(1, outsider.address, false);
     await expect(vault.connect(outsider).publishMerkleRoot(1, leaf, snapshotBlock, 1, 200))
       .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
-    expect(await vault.authorizedFinalizers(outsider.address)).to.equal(false);
+    expect(await vault.authorizedFinalizers(1, outsider.address)).to.equal(false);
   });
 
   it("publishes a reviewed root, burns the exact eligible balance and pays once", async function () {
