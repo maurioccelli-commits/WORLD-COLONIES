@@ -37,7 +37,8 @@ La implementación actual despliega por temporada:
 7. LandProgression
 8. SeasonEventEngine
 9. CombatEngine
-10. AdminAssetController
+10. CombatConsumables
+11. AdminAssetController
 
 No deben desplegarse de nuevo en cada temporada: SeasonManager, PlayerRegistry, el token WLD y MerklePrizeVault, que ya soporta contabilidad separada por seasonId. El SeasonToken sí es nuevo, pero lo crea la etapa 2.
 
@@ -49,7 +50,8 @@ Comprobar y completar, de forma granular e idempotente:
 
 - Identidad de temporada de ambos NFT y asociación con PlayerRegistry.
 - Direcciones de venta configuradas en sus NFT.
-- Autorización de ambas ventas para depositar en MerklePrizeVault.
+- Autorización de las ventas de parcelas, avatares y consumibles para depositar en MerklePrizeVault.
+- CombatConsumables vinculado al CombatEngine correcto de la temporada; CombatEngine debe apuntar al contrato CombatConsumables correspondiente.
 - AdminAssetController vinculado a los NFT, registro y progresión.
 - Registro del NFT de avatares en SeasonManager.
 - RankingEngine vinculado al token y al vault para las integraciones que aún lo requieren.
@@ -57,6 +59,7 @@ Comprobar y completar, de forma granular e idempotente:
 - Permisos del token para producción, progresión y combate, con canMint y canMoveEligible estrictamente comprobados.
 - ProductionEngine y MerklePrizeVault registrados como módulos de cierre.
 - CombatEngine autorizado como controlador de combate.
+- CombatConsumables operativo como módulo 9, con precios, tesorerías y destino de liquidez verificados.
 - Esquema de premios y tesorerías verificados.
 - Propietarios y roles finales: ningún contrato debe quedar bajo una cuenta temporal de despliegue cuando deba pertenecer a la administración.
 
@@ -79,7 +82,7 @@ Ejecutar verificaciones de solo lectura y pruebas controladas antes de abrir ven
 - Identidad y calendario de temporada.
 - Propietarios, permisos, autorizaciones y dependencias cruzadas.
 - NFT soulbound, ventas cerradas y fondos dirigidos a las tesorerías correctas.
-- División de ventas de parcelas 75/15/10 en contrato y presentación pública 75/25.
+- Reparto on-chain de parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. La interfaz pública muestra 72,5% al pozo y 27,5% como otros destinos, sin desglosar el destino del creador.
 - Producción, mejoras, combate, elegibilidad, ranking y reclamaciones.
 - Indexador, RPC archive, cursor, reconstrucción de snapshot y proofs.
 - Pool y liquidez.
@@ -90,10 +93,19 @@ Un resultado «correcto» debe provenir de una comprobación real; no basta con 
 ### 7. Activar y publicar
 
 - Acción separada para abrir ventas de parcelas mediante openLandSales(seasonId).
-- Acción separada para abrir ventas de avatares mediante openAvatarSales(seasonId), habilitada únicamente desde el día ocho por la regla on-chain.
+- Acción separada para abrir ventas de avatares mediante openAvatarSales(seasonId), habilitada desde el inicio de la segunda fase (primer tercio de la temporada; día 6 en una temporada de 15 días).
 - Confirmar que ambas ventas comienzan cerradas y que los módulos requeridos están operativos.
 - Solo después de verificar las transacciones de activación, actualizar la configuración pública para que el juego muestre la nueva temporada.
 - Registrar el bloque y hashes de activación. Si la actualización pública falla, conservar la temporada anterior en la interfaz hasta reconciliarla.
+
+## Reglas económicas y de combate que deben reflejar los contratos y la interfaz
+
+- Cada temporada tiene tres fases iguales: producción; producción y ataques; guerra total. Con el valor predeterminado de 15 días, cada fase dura 5 días. Las ventas de parcelas permanecen abiertas durante toda la temporada; las ventas de avatares abren al comenzar la fase 2.
+- La producción base por parcela comienza en 1 CLY/h en nivel 1 y duplica por nivel hasta 512 CLY/h en nivel 10. La especialización minera agrega hasta 25% en nivel 10 (+2,5 puntos porcentuales por nivel); la defensiva agrega hasta 10% de defensa (+1 punto por nivel), hasta 110% de defensa total.
+- El reclamo de producción es global: el jugador reclama todas las parcelas en una sola transacción, con un intervalo de 3 horas entre reclamos. El primer reclamo se habilita 3 horas después de acuñar su primera parcela. Los reclamos quedan bloqueados durante la guerra total; al cierre se liquida también la fracción final.
+- Solo se puede robar la producción que permanece sin reclamar en la parcela. El CLY ya reclamado y acreditado en la billetera no puede ser robado. Cada ataque calcula sobre el saldo pendiente real al instante de ejecutarse.
+- Cada avatar permite un ataque por ronda global de 6 horas. Un mismo jugador no puede atacar dos veces la misma parcela durante esa ronda. El CLY disponible de la billetera se divide entre sus avatares; atacar no bloquea ni quema CLY.
+- Escudo: 0,05 WLD; cada activación protege una parcela durante 3 horas; máximo 2 usos por parcela y día calendario de Argentina. Potenciador: 0,05 WLD; se consume al ejecutar un ataque y suma 25 puntos porcentuales a la fuerza base del avatar. Los dos consumibles reparten ingresos 72,5/12,5/10/5.
 
 ## Persistencia y recuperación
 
@@ -132,7 +144,7 @@ La solución debe añadir una autoridad operativa limitada y revocable, separada
 ## Diferencias y parámetros que deben corregirse antes de implementar
 
 - El script actual deploy-season-modules.js está bloqueado explícitamente a World Chain Sepolia (chain ID 4801), mientras web/config.js apunta a World Chain Mainnet (chain ID 480). El panel web de creación también rechaza cualquier red distinta de Sepolia. Hay que separar los entornos y no cambiar la red objetivo por accidente.
-- El script usa por defecto 10 WLD por parcela, 10 tokens por parcela/hora y 2,5 WLD por avatar. Esos defaults no deben convertirse silenciosamente en parámetros de temporada; el panel debe mostrar y exigir confirmación de los valores aprobados antes de desplegar.
+- El script usa por defecto 10 WLD por parcela, 1 CLY por parcela/hora y 2,5 WLD por avatar. El precio de parcela de 10 WLD sigue siendo un valor provisional del script, no un precio aprobado para Mainnet. Esos defaults no deben convertirse silenciosamente en parámetros de temporada; el panel debe mostrar y exigir confirmación de los valores aprobados antes de desplegar.
 - El script de despliegue actual no crea ni añade liquidez al pool de Uniswap.
 - El indexador está implementado, pero no está alojado y rankingApiUrl continúa vacío.
 - La rama no contiene todavía el asistente completo de siete etapas ni el worker autónomo de cierre.
