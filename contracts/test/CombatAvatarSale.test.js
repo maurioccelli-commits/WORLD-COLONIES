@@ -135,7 +135,6 @@ describe("Combat avatar soulbound sale", function () {
 
   it("reverts oversized quantities atomically before taking payment or minting", async function () {
     const { owner, buyer, wld, avatarNFT, sale } = await deployFixture();
-    await sale.connect(owner).startSale();
 
     const buyerBalanceBefore = await wld.balanceOf(buyer.address);
     await expect(sale.connect(buyer).buyAvatars(ethers.MaxUint256)).to.be.reverted;
@@ -154,7 +153,6 @@ describe("Combat avatar soulbound sale", function () {
 
   it("pauses purchases without allowing funds to remain in the sale", async function () {
     const { owner, buyer, sale, wld } = await deployFixture();
-    await sale.connect(owner).startSale();
     await sale.connect(owner).pauseSale();
     await expect(sale.connect(buyer).buyAvatars(1)).to.be.revertedWithCustomError(sale, "EnforcedPause");
     expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
