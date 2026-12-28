@@ -47,7 +47,7 @@ Reparto aprobado de ventas de parcelas y avatares:
 - 10% creador.
 - 5% liquidez.
 
-El 5% de WLD de parcelas y avatares puede acumularse o enviarse a una tesorería de liquidez configurada. El reparto de consumibles es independiente y debe aprobarse/configurarse antes de abrir sus ventas. No hay un gestor que añada automáticamente la contraparte CLY al pool Uniswap; no apuntar el destino de liquidez a un router sin un gestor probado.
+El 5% de WLD de parcelas, avatares y consumibles puede acumularse o enviarse a una tesorería de liquidez configurada. Todos usan el reparto fijo 72,5/12,5/10/5. La contraparte CLY proviene de la tesorería del proyecto. El gestor AMM aún no está implementado; no apuntar la tesorería directamente a un router sin un gestor probado.
 
 ## 5. Cierre y premios
 
