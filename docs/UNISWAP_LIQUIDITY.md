@@ -17,7 +17,7 @@ El reparto contractual de ingresos por ventas de parcelas, avatares y consumible
 
 El 5% de WLD se acumula en cada contrato de venta o se envía a la dirección de tesorería de liquidez configurada. Esto **no significa que el contrato ya cree el pool ni añada liquidez automáticamente**: todavía hace falta un gestor de liquidez. La contraparte CLY saldrá de la tesorería del proyecto; el gestor deberá verificar el saldo y la autorización de transferencia antes de aportar ambos activos. No se debe usar el pozo de premios ni los fondos de desarrollo/creador como contraparte.
 
-La elegibilidad competitiva es independiente del mercado: comprar CLY en Uniswap no acredita elegibilidad; vender o transferir CLY elegible consume primero la elegibilidad del emisor; una transferencia entrante no crea elegibilidad.
+La puntuación histórica es independiente del mercado: comprar, vender o transferir CLY no crea ni reduce puntos de ranking. Los puntos solo provienen de producción efectivamente reclamada y robos válidos con botín positivo. Para reclamar un premio, el ganador reúne CLY suficiente y quema exactamente su puntuación final.
 
 ## Despliegues oficiales verificados en World Chain Mainnet
 
@@ -78,7 +78,7 @@ Los listados oficiales consultados publican direcciones para World Chain Mainnet
 7. Aportar la contraparte CLY aprobada, sin crear elegibilidad artificial.
 8. Verificar el pool con Factory.getPool y consultar su liquidez.
 9. Publicar la URL del pool en `web/config.js`.
-10. Probar compra/venta real y comprobar que las compras no acreditan elegibilidad y que las ventas consumen primero elegibilidad.
+10. Probar compra/venta real y comprobar que las operaciones de mercado no modifican la puntuación histórica ni los puntos de ranking.
 
 No se ha creado ningún pool ni se ha aportado liquidez. El contrato puede acumular o transferir el 5% WLD a una tesorería configurada, pero la creación y financiación del pool y la aportación de CLY siguen pendientes. El despliegue de Mainnet continúa bloqueado.
 
