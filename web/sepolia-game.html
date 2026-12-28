@@ -259,7 +259,7 @@ body{padding-bottom:104px}
         <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar parcela seleccionada</button>
         <div class="notice" style="margin-top:8px">
           <b>Compra agrupada automática</b>
-          <div class="small muted">Elegí la cantidad. El contrato asigna las parcelas disponibles y realiza cada lote de forma atómica. Hasta 100 parcelas; se procesa en lotes de hasta 25 por los límites de la operación de World App.</div>
+          <div class="small muted">Elegí la cantidad. El contrato asigna las parcelas disponibles y realiza cada lote de forma atómica. Hasta 100 parcelas en una sola operación atómica.</div>
           <label class="small" for="parcelBatchQuantity" style="display:block;margin-top:8px">Cantidad de parcelas</label>
           <input id="parcelBatchQuantity" class="field" type="number" min="1" max="100" step="1" value="1" inputmode="numeric">
           <button id="buyParcelBatchBtn" onclick="buyAvailableParcelQuantity()" disabled style="width:100%;margin-top:8px">Comprar cantidad elegida</button>
