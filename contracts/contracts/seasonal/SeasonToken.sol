@@ -27,8 +27,8 @@ interface ISeasonPrizeFinality {
     function seasonFinalized(uint256 seasonId) external view returns (bool);
 }
 
-/// @notice Tradable season ERC-20 with a separate, non-transferable eligibility ledger.
-/// @dev Ordinary outgoing transfers consume the sender's eligible balance first.
+/// @notice Tradable season ERC-20 with a separate ranking score ledger.
+/// @dev Ranking score accrues only when production is actually credited or stolen; token spending never reduces it.
 contract SeasonToken is ERC20 {
     uint256 public immutable seasonId;
     address public immutable seasonManager;
@@ -39,6 +39,7 @@ contract SeasonToken is ERC20 {
     mapping(address => bool) public minters;
     mapping(address => bool) public combatControllers;
     mapping(address => uint256) public eligibleBalanceOf;
+    mapping(address => uint256) public rankingScoreOf;
     mapping(address => uint256) public lockedEligibleOf;
     bool public productionFinalized;
 
@@ -60,9 +61,6 @@ contract SeasonToken is ERC20 {
     error ProductionAlreadyFinalized();
     error ProductionEngineAlreadyConfigured();
     error SeasonClosing();
-    error OnlyPrizeVault();
-    error PrizeEligibilityMismatch();
-
     event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
     event EligibleMint(address indexed account, uint256 amount);
     event EligibleMoved(address indexed from, address indexed to, uint256 amount);
@@ -71,7 +69,7 @@ contract SeasonToken is ERC20 {
     event EligibleUnlocked(address indexed account, uint256 amount, uint256 remainingLocked);
     event RankingEngineConfigured(address indexed rankingEngine);
     event CombatCostBurned(address indexed account, uint256 amount, uint256 eligibleConsumed);
-    event PrizeEligibilityBurned(address indexed account, uint256 amount);
+    event ScoreAccrued(address indexed account, uint256 amount, uint256 totalScore);
 
     constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
         ERC20(name_, symbol_)
@@ -136,24 +134,12 @@ contract SeasonToken is ERC20 {
         productionFinalized = true;
     }
 
-    /// @notice Burns the winner's complete remaining eligible balance during the atomic prize claim.
-    function burnEligibleForPrize(address account, uint256 amount) external {
-        address prizeVault = ISeasonPrizeVaultRegistry(seasonManager).prizeVaultForSeason(seasonId);
-        if (prizeVault == address(0) || msg.sender != prizeVault) revert OnlyPrizeVault();
-        if (
-            account == address(0) || amount == 0 || eligibleBalanceOf[account] != amount ||
-            lockedEligibleOf[account] != 0 || freeBalanceOf(account) < amount
-        ) revert PrizeEligibilityMismatch();
-        _burn(account, amount);
-        _decreaseEligible(account, amount);
-        emit PrizeEligibilityBurned(account, amount);
-    }
-
     function _mintEligible(address account, uint256 amount) internal {
         if (account == address(0)) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
         _mint(account, amount);
         _increaseEligible(account, amount);
+        _increaseRankingScore(account, amount);
         emit EligibleMint(account, amount);
     }
 
@@ -269,14 +255,21 @@ contract SeasonToken is ERC20 {
         _writeEligible(account, eligibleBalanceOf[account] - amount);
     }
 
-    function _writeEligible(address account, uint256 nextBalance) internal {
-        eligibleBalanceOf[account] = nextBalance;
+    function _increaseRankingScore(address account, uint256 amount) internal {
+        uint256 nextScore = rankingScoreOf[account] + amount;
+        if (nextScore > type(uint192).max) revert InvalidAmount();
+        rankingScoreOf[account] = nextScore;
         if (
             rankingEngine != address(0) &&
             !productionFinalized &&
             !IRankingFinality(rankingEngine).finalized()
         ) {
-            IRankingScoreSink(rankingEngine).updateScore(account, nextBalance);
+            IRankingScoreSink(rankingEngine).updateScore(account, nextScore);
         }
+        emit ScoreAccrued(account, amount, nextScore);
+    }
+
+    function _writeEligible(address account, uint256 nextBalance) internal {
+        eligibleBalanceOf[account] = nextBalance;
     }
 }
