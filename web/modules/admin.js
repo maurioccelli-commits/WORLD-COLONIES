@@ -724,13 +724,13 @@ async function refreshSeasonWinnersReview(){
   if(cfg.rankingApiUrl||!ranking){
    if(!cfg.rankingApiUrl)throw Error("El indexador externo no está configurado en web/config.js.");
    const snapshot=await fetchExternalRanking(seasonId);
-   const rows=await Promise.all(snapshot.entries.slice(0,30).map(async entry=>({
+   const rows=await Promise.all(snapshot.entries.slice(0,100).map(async entry=>({
     rank:entry.rank,account:entry.account,score:BigInt(entry.score),amount:entry.amount===undefined?null:BigInt(entry.amount),
     claimed:entry.amount===undefined?false:await vault.prizeClaimed(seasonId,entry.account)
    })));
    const table=document.createElement("table");table.className="adminWinnersTable";
    const head=document.createElement("thead"),headRow=document.createElement("tr");
-   for(const label of ["Puesto","Billetera","Saldo elegible","Premio WLD","Estado"]){const th=document.createElement("th");th.textContent=label;headRow.append(th);}
+   for(const label of ["Puesto","Billetera","Puntuación CLY","Premio WLD","Estado"]){const th=document.createElement("th");th.textContent=label;headRow.append(th);}
    head.append(headRow);table.append(head);
    const body=document.createElement("tbody");
    for(const item of rows){
