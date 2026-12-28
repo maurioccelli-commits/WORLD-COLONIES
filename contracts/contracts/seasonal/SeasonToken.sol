@@ -9,22 +9,10 @@ interface IRankingScoreSink {
 
 interface ISeasonClock {
     function isSeasonActive(uint256 seasonId) external view returns (bool);
-    function seasons(uint256 seasonId)
-        external
-        view
-        returns (address token, uint64 startTime, uint64 endTime);
-}
-
-interface IRankingFinality {
-    function finalized() external view returns (bool);
 }
 
 interface ISeasonPrizeVaultRegistry {
     function prizeVaultForSeason(uint256 seasonId) external view returns (address);
-}
-
-interface ISeasonPrizeFinality {
-    function seasonFinalized(uint256 seasonId) external view returns (bool);
 }
 
 /// @notice Tradable season ERC-20 with a separate ranking score ledger.
@@ -64,7 +52,6 @@ contract SeasonToken is ERC20 {
     error InsufficientFreeBalance();
     error ProductionAlreadyFinalized();
     error ProductionEngineAlreadyConfigured();
-    error SeasonClosing();
     event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
     event EligibleMint(address indexed account, uint256 amount);
     event EligibleMoved(address indexed from, address indexed to, uint256 amount);
@@ -227,13 +214,8 @@ contract SeasonToken is ERC20 {
 
     function _update(address from, address to, uint256 value) internal override {
         bool ordinaryTransfer = from != address(0) && to != address(0) && from != to && !_movingEligible;
-        if (ordinaryTransfer && block.timestamp >= _seasonEnd()) {
-            address prizeVault = ISeasonPrizeVaultRegistry(seasonManager).prizeVaultForSeason(seasonId);
-            bool finalized = prizeVault != address(0)
-                ? ISeasonPrizeFinality(prizeVault).seasonFinalized(seasonId)
-                : rankingEngine != address(0) && IRankingFinality(rankingEngine).finalized();
-            if (!finalized) revert SeasonClosing();
-        }
+        // ERC-20 transfers remain open after season end and during Merkle review.
+        // Ranking is based on historical score, never on the current token balance.
         super._update(from, to, value);
         if (ordinaryTransfer) {
             uint256 eligible = eligibleBalanceOf[from];
@@ -243,10 +225,6 @@ contract SeasonToken is ERC20 {
                 emit EligibilityConsumed(from, consumed, eligibleBalanceOf[from]);
             }
         }
-    }
-
-    function _seasonEnd() internal view returns (uint64 endTime) {
-        (,, endTime) = ISeasonClock(seasonManager).seasons(seasonId);
     }
 
     function _increaseEligible(address account, uint256 amount) internal {
