@@ -174,7 +174,7 @@ const duplicateIds = elementIds.filter((id, index) => elementIds.indexOf(id) !==
 if (duplicateIds.length) throw new Error("Duplicate HTML element IDs: " + [...new Set(duplicateIds)].join(", "));
 if (!elementIds.includes("refreshStatus")) throw new Error("The independent refresh status indicator is missing.");
 const hudMarkup = html.match(/<nav class="hud"[\s\S]*?<\/nav>/)?.[0] || "";
-const expectedHudTabs = ["colony", "combat", "lands", "avatars", "market", "ranking", "rules"];
+const expectedHudTabs = ["colony", "lands", "avatars", "market", "ranking", "rules"];
 const actualHudTabs = [...hudMarkup.matchAll(/data-tab="([^"]+)"/g)].map(match => match[1]).filter(tab => tab !== "admin");
 if (JSON.stringify(actualHudTabs) !== JSON.stringify(expectedHudTabs)) {
   throw new Error("Bottom HUD navigation is incorrect: " + actualHudTabs.join(", "));
