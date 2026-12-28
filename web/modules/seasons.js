@@ -22,11 +22,13 @@ async function loadSeasonOptions(){
 async function loadSeasonModules(){
  const productionAddress=seasonAddress("productionEngine");
  const combatAddress=seasonAddress("combatEngine");
+ const consumablesAddress=seasonAddress("combatConsumables");
  const progressionAddress=seasonAddress("landProgression");
  const rankingAddress=seasonAddress("rankingEngine");
  production=productionAddress!==zero?new ethers.Contract(productionAddress,PRODUCTION_ABI,provider):null;
  progression=progressionAddress!==zero?new ethers.Contract(progressionAddress,LAND_PROGRESSION_ABI,provider):null;
  combat=combatAddress!==zero?new ethers.Contract(combatAddress,COMBAT_ABI,provider):null;
+ combatConsumables=consumablesAddress!==zero?new ethers.Contract(consumablesAddress,COMBAT_CONSUMABLES_ABI,provider):null;
  ranking=rankingAddress!==zero?new ethers.Contract(rankingAddress,RANK_ABI,provider):null;
 }
 
