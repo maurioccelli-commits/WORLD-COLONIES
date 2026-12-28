@@ -18,8 +18,8 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     const avatarMinter = await AvatarMinter.deploy(await avatars.getAddress());
     await avatars.setSale(await avatarMinter.getAddress());
     await avatarMinter.mint(attacker.address, 1);
-    await avatarMinter.mint(attacker.address, 2);
-    await avatarMinter.mint(secondAttacker.address, 3);
+    await avatarMinter.mint(attacker.address, 1);
+    await avatarMinter.mint(secondAttacker.address, 1);
 
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
