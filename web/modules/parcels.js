@@ -1,3 +1,7 @@
+function landPurchaseAmounts(price){
+ const amount=BigInt(price),prize=amount*7250n/10000n,development=amount*1250n/10000n,liquidity=amount*500n/10000n;
+ return {prize,development,liquidity,creator:amount-prize-development-liquidity};
+}
 const LAND_BATCH_MAX_PER_OPERATION=25;
 function splitLandBatch(ids,maxSize=LAND_BATCH_MAX_PER_OPERATION){
  if(!Array.isArray(ids)||!Number.isInteger(maxSize)||maxSize<1)throw new Error("Tamaño de lote inválido.");
@@ -293,8 +297,8 @@ async function reconcilePendingLandPurchases(){
    }catch{}}
    const quantity=Number(row.quantity||row.ids.length),expectedIds=row.ids.length?[...row.ids]:[...events.keys()];
    const price=BigInt(row.price),total=price*BigInt(quantity);
-   const prize=price*7500n/10000n,development=price*1500n/10000n,creator=price-prize-development;
-   const individual=expectedIds.length===quantity&&expectedIds.every(id=>{const event=events.get(Number(id));return event&&Number(event.prizeSeasonId)===Number(row.seasonId)&&BigInt(event.totalPaid)===price&&BigInt(event.prizeAmount)===prize&&BigInt(event.developmentAmount)===development&&BigInt(event.creatorAmount)===creator});
+   const {prize,development,liquidity,creator}=landPurchaseAmounts(price);
+   const individual=expectedIds.length===quantity&&expectedIds.every(id=>{const event=events.get(Number(id));return event&&Number(event.prizeSeasonId)===Number(row.seasonId)&&BigInt(event.totalPaid)===price&&BigInt(event.prizeAmount)===prize&&BigInt(event.developmentAmount)===development&&BigInt(event.liquidityAmount)===liquidity&&BigInt(event.creatorAmount)===creator});
    const ordered=[...expectedIds].sort((a,b)=>a-b);
    const summaryValid=quantity===1
     ? !summary
@@ -336,10 +340,10 @@ async function buySelectedLandUnit(id){
       {to:currentSale.target,data:currentSale.interface.encodeFunctionData("buyLand",[id])}
     ],{provider,onSubmitted:info=>journal.update(row.id,{status:"submitted",userOpHash:info.userOpHash,transactionHash:info.transactionHash||null,submittedAt:Date.now()})});
     if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió durante la compra."),{code:"STALE_SESSION"});
-    const prize=price*7500n/10000n,development=price*1500n/10000n,creator=price-prize-development;
+    const {prize,development,liquidity,creator}=landPurchaseAmounts(price);
     let individual=null,summary=null;
     for(const entry of result.receipt.logs){try{if(entry.address.toLowerCase()!==currentSale.target.toLowerCase())continue;const parsed=currentSale.interface.parseLog(entry);if(parsed?.name==="LandPurchased"&&Number(parsed.args.landId)===id&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())individual=parsed.args;if(parsed?.name==="LandsPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())summary=parsed.args}catch{}}
-    const validIndividual=individual&&Number(individual.prizeSeasonId)===Number(seasonId)&&BigInt(individual.totalPaid)===price&&BigInt(individual.prizeAmount)===prize&&BigInt(individual.developmentAmount)===development&&BigInt(individual.creatorAmount)===creator;
+    const validIndividual=individual&&Number(individual.prizeSeasonId)===Number(seasonId)&&BigInt(individual.totalPaid)===price&&BigInt(individual.prizeAmount)===prize&&BigInt(individual.developmentAmount)===development&&BigInt(individual.liquidityAmount)===liquidity&&BigInt(individual.creatorAmount)===creator;
     if(!validIndividual||summary)throw Object.assign(new Error("Los eventos de la compra unitaria no coinciden; se requiere conciliación."),{code:"PURCHASE_EVENTS_MISMATCH",transactionHash:result.transactionHash});
     journal.update(row.id,{status:"confirmed",userOpHash:result.userOpHash,transactionHash:result.transactionHash,confirmedAt:Date.now()});confirmed=true;
     notice("targetNotice","Parcela #"+id+" comprada y NFT entregado.","good");
@@ -380,9 +384,9 @@ async function buyAvailableParcelQuantity(){
      if(parsed?.name==="LandPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())events.push(parsed.args);
      if(parsed?.name==="LandsPurchased"&&parsed.args.buyer.toLowerCase()===requestedWallet.toLowerCase())summary=parsed.args;
     }catch{}}
-    const prize=price*7500n/10000n,development=price*1500n/10000n,creator=price-prize-development;
+    const {prize,development,liquidity,creator}=landPurchaseAmounts(price);
     const ids=events.map(event=>Number(event.landId)),unique=new Set(ids);
-    const individual=events.length===quantity&&unique.size===quantity&&events.every(event=>Number(event.prizeSeasonId)===Number(seasonId)&&BigInt(event.totalPaid)===price&&BigInt(event.prizeAmount)===prize&&BigInt(event.developmentAmount)===development&&BigInt(event.creatorAmount)===creator);
+    const individual=events.length===quantity&&unique.size===quantity&&events.every(event=>Number(event.prizeSeasonId)===Number(seasonId)&&BigInt(event.totalPaid)===price&&BigInt(event.prizeAmount)===prize&&BigInt(event.developmentAmount)===development&&BigInt(event.liquidityAmount)===liquidity&&BigInt(event.creatorAmount)===creator);
     const summaryValid=quantity===1?!summary:!!summary&&Number(summary.prizeSeasonId)===Number(seasonId)&&Number(summary.quantity)===quantity&&BigInt(summary.totalPaid)===total&&Number(summary.firstLandId)===ids[0]&&Number(summary.lastLandId)===ids[ids.length-1];
     if(!individual||!summaryValid)throw Object.assign(new Error("Los eventos de la compra agrupada no coinciden; se requiere conciliación."),{code:"PURCHASE_EVENTS_MISMATCH",transactionHash:result.transactionHash});
     journal.update(row.id,{ids,status:"confirmed",userOpHash:result.userOpHash,transactionHash:result.transactionHash,confirmedAt:Date.now()});
@@ -445,3 +449,5 @@ async function upgradeSelectedLand(){
   if(confirmed&&isCurrent()&&globeState.selected)await selectGlobeLand(Number(globeState.selected));
  }
 }
+
+this.landPurchaseAmounts=landPurchaseAmounts;this.splitLandBatch=splitLandBatch;
