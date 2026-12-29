@@ -6,11 +6,12 @@ async function refreshSeasonDurationRule(id=seasonId){
 
 async function startSeasonCountdown(id=seasonId){
  const season=await manager.seasons(id);
- const presaleStart=Number(await manager.presaleStartTimeOf(id));
  const start=Number(season.startTime),end=Number(season.endTime);
+ let presaleStart=start;
+ try{presaleStart=Number(await manager.presaleStartTimeOf(id));}catch{presaleStart=start;}
  const tick=()=>{
   const now=Math.floor(Date.now()/1000);
-  if(now<presaleStart)setText("seasonStatus","La preventa comienza en "+timeString(presaleStart-now));
+  if(now<presaleStart)setText("seasonStatus",(presaleStart<start?"La preventa comienza en ":"La temporada comienza en ")+timeString(presaleStart-now));
   else if(now<start)setText("seasonStatus","La preventa termina en "+timeString(start-now)+" · parcelas sin producción");
   else if(now<end)setText("seasonStatus","La temporada termina en "+timeString(end-now));
   else setText("seasonStatus","Temporada finalizada");
