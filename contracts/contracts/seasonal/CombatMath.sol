@@ -15,13 +15,13 @@ library CombatMath {
     ///      the returned value is percentage points scaled by 1e18. Dividing by unitCount
     ///      distributes the wallet's total force evenly across avatars or parcels without
     ///      reducing precision to whole percentages.
-    function forcePerUnit(uint256 assignedReserve, uint256 unitCount)
+    function forcePerUnit(uint256 walletBalance, uint256 unitCount)
         internal
         pure
         returns (uint256)
     {
         if (unitCount == 0) revert ZeroForceUnits();
-        return assignedReserve / unitCount;
+        return walletBalance / unitCount;
     }
 
     /// @notice Maps each avatar's current wallet allocation to the approved attack threshold table.
