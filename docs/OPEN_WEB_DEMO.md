@@ -50,3 +50,12 @@ Abrir `/web/open-demo.html` desde el mismo hosting estático que sirve el direct
 - El receptor no modifica saldos ni estado del juego; solo acepta eventos de diagnóstico.
 - La demo aplica el bonus minero vigente como +2,5 puntos porcentuales por nivel.
 - Los registros de Render no sustituyen una base de datos durable; para histórico indefinido hará falta una solución de almacenamiento persistente.
+
+
+## Producción de objetivos rivales
+
+- Los objetivos de combate ahora acumulan CLY según una tasa por hora y el tiempo transcurrido desde su último cálculo.
+- Configuración de muestra: Colonia Norte 8 CLY/h, Los Guardianes 6 CLY/h e Imperio Verde 5 CLY/h.
+- Los CLY pendientes se conservan en el estado local y siguen acumulándose entre sesiones; al volver a abrir la demo se calcula el tiempo transcurrido.
+- Un ataque calcula el botín sobre la producción rival pendiente acumulada y descuenta el importe robado.
+- Estos valores son parámetros de simulación para probar el flujo, no equivalen a la economía ni a defensas reales de contratos.
