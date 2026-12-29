@@ -171,6 +171,61 @@ body:not(.colony-view) #homeHero{display:none}
 @media(max-width:520px){.rulesCards{grid-template-columns:1fr}.rulesCard{min-height:78px;padding:13px}.ruleDetail{padding:12px}}
 /* Sepolia demo is player-facing and read-only: no admin console. */
 #page-admin,.tab[data-tab="admin"],#adminTab{display:none!important}
+
+/* Tablas de reglas: cuadrícula completa y contenido centrado en cada celda */
+#page-rules .ruleDetail .rulesTable{
+  width:100%;
+  border-collapse:collapse;
+  border-spacing:0;
+  table-layout:fixed;
+  text-align:center;
+}
+#page-rules .ruleDetail .rulesTable th,
+#page-rules .ruleDetail .rulesTable td{
+  border:1px solid #3a596f;
+  padding:10px 9px;
+  text-align:center!important;
+  vertical-align:middle!important;
+  overflow-wrap:anywhere;
+}
+#page-rules .ruleDetail .rulesTable th{
+  background:#17364d;
+  color:#bde8ed;
+  font-weight:800;
+  line-height:1.35;
+}
+#page-rules .ruleDetail .rulesTable td{
+  color:#e3eff5;
+  background:#0b1b2a;
+}
+#page-rules .ruleDetail .rulesTable tbody tr:nth-child(even) td{
+  background:#12283a;
+}
+#page-rules .ruleDetail .rulesTable tbody tr:hover td{
+  background:#18364a;
+}
+#page-rules .ruleDetail .rulesTable td:first-child{
+  width:auto;
+  color:#a8e2df;
+  font-weight:800;
+}
+#page-rules .ruleDetail .rulesTable.levels td,
+#page-rules .ruleDetail .rulesTable.prizeTable td{
+  font-variant-numeric:tabular-nums;
+}
+#page-rules .ruleDetail .rulesTable.parcelTypesTable{
+  min-width:720px;
+}
+#page-rules .ruleDetail .rulesTable.parcelTypesTable th,
+#page-rules .ruleDetail .rulesTable.parcelTypesTable td{
+  padding:9px 7px;
+}
+#page-rules .ruleDetail .rulesTable.parcelTypesTable th:nth-child(1){width:15%}
+#page-rules .ruleDetail .rulesTable.parcelTypesTable th:nth-child(2){width:10%}
+#page-rules .ruleDetail .rulesTable.parcelTypesTable th:nth-child(3){width:19%}
+#page-rules .ruleDetail .rulesTable.parcelTypesTable th:nth-child(4){width:20%}
+#page-rules .ruleDetail .rulesTable.parcelTypesTable th:nth-child(5){width:36%}
+
 </style>
 </head>
 <body class="colony-view">
