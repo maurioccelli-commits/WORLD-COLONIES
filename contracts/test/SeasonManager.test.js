@@ -264,7 +264,7 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(token, "SeasonNotActive");
   });
 
-  it("creates distinct season tokens and accepts configurable whole-day durations without a 90-day cap", async function () {
+  it("creates distinct season tokens and accepts administrator-selected whole-day durations within uint64 calendar bounds", async function () {
     const [owner] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
