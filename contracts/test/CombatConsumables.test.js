@@ -11,6 +11,7 @@ describe("CombatConsumables", function () {
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const startTime = Math.floor((now + 2 * 86400 - 3 * 3600) / 86400) * 86400 + 15 * 3600 + 3 * 3600 + 100;
     await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 1", "S1", startTime, 15, 0);
+    await manager.setSeasonPrices(1, ethers.parseEther("1"), ethers.parseEther("2.5"), ethers.parseEther("0.05"), ethers.parseEther("0.05"));
 
     const Land = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await Land.deploy(owner.address);
@@ -24,7 +25,7 @@ describe("CombatConsumables", function () {
     const consumables = await Consumables.deploy(
       owner.address, await wld.getAddress(), await land.getAddress(), await manager.getAddress(),
       await vault.getAddress(), development.address, creator.address, 1,
-      ethers.parseEther("0.05"), ethers.parseEther("0.05"), 7500, 1000, 1000, 500
+      7500, 1000, 1000, 500
     );
     await vault.setSaleAuthorization(await consumables.getAddress(), true);
     await wld.mint(buyer.address, ethers.parseEther("10"));
@@ -45,11 +46,11 @@ describe("CombatConsumables", function () {
     await expect(Consumables.deploy(
       owner.address, await wld.getAddress(), await land.getAddress(), await manager.getAddress(),
       await vault.getAddress(), development.address, creator.address, 1,
-      ethers.parseEther("0.05"), ethers.parseEther("0.05"), 7000, 1500, 1000, 500
+      7000, 1500, 1000, 500
     )).to.be.revertedWithCustomError(consumables, "InvalidRevenueSplit");
   });
 
-  it("sells shields and boosts at 0.05 WLD each with the approved 75/10/10/5 split", async function () {
+  it("sells shields and boosts at administrator-configured prices with the approved 75/10/10/5 split", async function () {
     const { buyer, development, creator, wld, vault, consumables } = await fixture();
     await consumables.connect(buyer).buyShields(2);
     await consumables.connect(buyer).buyAttackBoosts(1);
