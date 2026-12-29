@@ -59,7 +59,7 @@ Comprobar y completar, de forma granular e idempotente:
 - Permisos del token para producción, progresión y combate, con canMint y canMoveEligible estrictamente comprobados.
 - ProductionEngine y MerklePrizeVault registrados como módulos de cierre.
 - CombatEngine autorizado como controlador de combate.
-- CombatConsumables vinculado como módulo 9; configurar escudo y potenciador a 0,05 WLD cada uno y aplicar el reparto aprobado 75/10/5/10. Verificar la tesorería de liquidez configurada.
+- CombatConsumables vinculado como módulo 9; configurar manualmente los precios de escudo y potenciador y aplicar el reparto aprobado 75/10/5/10. Verificar la tesorería de liquidez configurada.
 - Esquema de premios y tesorerías verificados.
 - Propietarios y roles finales: ningún contrato debe quedar bajo una cuenta temporal de despliegue cuando deba pertenecer a la administración.
 
@@ -68,7 +68,7 @@ Cada suboperación muestra «pendiente», «confirmada» o «error», además de
 ### 5. Preparar token y liquidez
 
 - Verificar el token de temporada y sus parámetros.
-- Crear o localizar el pool de Uniswap correspondiente al token nuevo y WLD.
+- Crear o localizar el pool de liquidez correspondiente al token nuevo y WLD.
 - El 5% de las ventas de parcelas, avatares y consumibles se dirige a la tesorería de liquidez WLD y forma parte del 15% total destinado a desarrollo y operación. Actualmente, los contratos no añaden automáticamente ese WLD al pool ni aportan la cantidad equivalente de CLY desde la tesorería; ese mecanismo sigue pendiente y no debe presentarse como liquidez automática ya implementada.
 - Añadir liquidez inicial solo después de mostrar el importe de WLD, cantidad de CLY, precio inicial, dirección del pool y slippage, y tras confirmar el origen y autorización de ambos activos.
 - Verificar que el pool sea el correcto y que el intercambio funcione.
@@ -110,7 +110,7 @@ Un resultado «correcto» debe provenir de una comprobación real; no basta con 
 - El reclamo de producción es global: el jugador reclama todas las parcelas en una sola transacción, con un intervalo de 3 horas entre reclamos. El primer reclamo se habilita 3 horas después de acuñar su primera parcela. Los reclamos quedan bloqueados durante la guerra total; al cierre se liquida también la fracción final.
 - Solo se puede robar la producción que permanece sin reclamar en la parcela. El CLY ya reclamado y acreditado en la billetera no puede ser robado. Cada ataque calcula sobre el saldo pendiente real al instante de ejecutarse.
 - Cada avatar permite un ataque por ronda global de 6 horas. Un mismo jugador no puede atacar dos veces la misma parcela durante esa ronda. El CLY disponible de la billetera se divide entre sus avatares; atacar no bloquea ni quema CLY.
-- Escudo: cada activación protege una parcela durante 3 horas; máximo 2 usos por parcela y día calendario de Argentina. Escudo y potenciador cuestan 0,05 WLD cada uno. El potenciador suma 25 puntos porcentuales fijos por ataque. Ambos usan el mismo reparto aprobado para parcelas y avatares: 75% premios, 10% desarrollo directo, 5% tesorería de liquidez dentro del 15% de desarrollo/operación y 10% creador. Los precios y cuatro porcentajes se pasan como parámetros inmutables al desplegar cada temporada.
+- Escudo: cada activación protege una parcela durante 3 horas; máximo 2 usos por parcela y día calendario de Argentina. El precio de escudo y potenciador se selecciona manualmente para cada temporada. El potenciador suma 25 puntos porcentuales fijos por ataque. Ambos usan el mismo reparto aprobado para parcelas y avatares: 75% premios, 10% desarrollo directo, 5% tesorería de liquidez dentro del 15% de desarrollo/operación y 10% creador. Los precios y cuatro porcentajes se pasan como parámetros inmutables al desplegar cada temporada.
 
 ## Persistencia y recuperación
 
@@ -150,7 +150,7 @@ La solución debe añadir una autoridad operativa limitada y revocable, separada
 
 - El script actual deploy-season-modules.js está bloqueado explícitamente a World Chain Sepolia (chain ID 4801), mientras web/config.js apunta a World Chain Mainnet (chain ID 480). El panel web de creación también rechaza cualquier red distinta de Sepolia. Hay que separar los entornos y no cambiar la red objetivo por accidente.
 - Los precios de parcelas, avatares, escudos y potenciadores, así como la duración de temporada, deben ser elegidos explícitamente por el administrador para cada temporada. Ningún script debe aplicar precios ni duración por defecto.
-- El script de despliegue actual no crea ni añade liquidez al pool de Uniswap. El 5% de WLD incluido en el 15% de desarrollo y operación se reserva/deriva a una tesorería, pero falta implementar y aprobar el aporte emparejado de CLY.
+- El script de despliegue actual no crea ni añade liquidez al pool de liquidez. El 5% de WLD incluido en el 15% de desarrollo y operación se reserva/deriva a una tesorería, pero falta implementar y aprobar el aporte emparejado de CLY.
 - El indexador está implementado, pero no está alojado y rankingApiUrl continúa vacío.
 - La rama no contiene todavía el asistente completo de siete etapas ni el worker autónomo de cierre.
 
