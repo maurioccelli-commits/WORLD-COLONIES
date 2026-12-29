@@ -176,14 +176,35 @@ function drawGlobe(){
  $("globeSelectionLabel").textContent=globeState.selected?"Parcela #"+globeState.selected:"Ninguna parcela seleccionada";
 }
 function hitGlobe(x,y){
- let best=null,bestD=Infinity;
- const limit=Math.max(8,10*Math.min(2.2,Math.sqrt(globeState.zoom)));
- for(const p of globeState.points){
-  const q=projectGlobe(p);if(q.depth<=0)continue;
-  const d=Math.hypot(q.x-x,q.y-y);
-  if(d<bestD&&d<limit){bestD=d;best=p}
+ // Convertir el toque a una coordenada exacta sobre la semiesfera visible.
+ // Buscar el centro más cercano falla en los polos porque allí las celdas
+ // convergen y sus centros quedan separados por menos de un píxel.
+ const radius=Math.min(globeState.width,globeState.height)*.445*globeState.zoom;
+ if(radius>0){
+  const sx=(x-globeState.width/2)/radius;
+  const sy=(globeState.height/2-y)/radius;
+  const rr=sx*sx+sy*sy;
+  if(rr<=1){
+   const cameraDepth=Math.sqrt(Math.max(0,1-rr));
+   const cp=Math.cos(globeState.pitch),sp=Math.sin(globeState.pitch);
+   const cy=Math.cos(globeState.yaw),yawSin=Math.sin(globeState.yaw);
+   // Invertir exactamente las rotaciones aplicadas en projectGlobe().
+   const cameraY=sy;
+   const worldY=cameraY*cp+cameraDepth*sp;
+   const cameraZ=-cameraY*sp+cameraDepth*cp;
+   const worldX=sx*cy+cameraZ*yawSin;
+   const worldZ=-sx*yawSin+cameraZ*cy;
+   const lat=Math.asin(Math.max(-1,Math.min(1,worldY)));
+   let lon=Math.atan2(worldZ,worldX);
+   if(lon<0)lon+=Math.PI*2;
+   const row=Math.max(0,Math.min(globeState.gridDown-1,
+    Math.floor((lat+Math.PI/2)/Math.PI*globeState.gridDown)));
+   const col=Math.max(0,Math.min(globeState.gridAcross-1,
+    Math.floor(lon/(Math.PI*2)*globeState.gridAcross)));
+   return globeState.points[row*globeState.gridAcross+col]||null;
+  }
  }
- return best;
+ return null;
 }
 function setGlobeZoom(z){
  const next=Math.max(.85,Math.min(5.5,z));
