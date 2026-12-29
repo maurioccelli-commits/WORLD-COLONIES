@@ -7,7 +7,8 @@
     "consumables": {
       "shieldPriceWld": null,
       "attackBoostPriceWld": null
-    }
+    },
+    "presaleDays": 3
   },
   "approval": {
     "administratorApproved": false,
