@@ -486,3 +486,17 @@ async function attackSelectedLandWithBoost(){
 }
 
 initGlobe();
+
+
+// Visible build marker: identifies the preview and the renderer actually active.
+(function addPreviewBuildMarker(){
+ const marker=document.createElement("div");
+ marker.id="previewBuildMarker";
+ marker.textContent="PREVIEW 2026.12.29-A · comprobando motor…";
+ marker.setAttribute("aria-label","Versión de la vista previa y motor gráfico activo");
+ marker.style.cssText="position:fixed;z-index:1190;right:10px;bottom:calc(112px + env(safe-area-inset-bottom));padding:5px 8px;border:1px solid #456477;border-radius:8px;background:#071522eF;color:#c6dce8;font:9px/1.25 ui-monospace,SFMono-Regular,monospace;letter-spacing:.02em;pointer-events:none;box-shadow:0 3px 12px #0007;max-width:calc(100vw - 20px);white-space:nowrap";
+ document.body.appendChild(marker);
+ const update=()=>{marker.textContent="PREVIEW 2026.12.29-A · "+(globeState.gl?"WEBGL2":"CANVAS 2D")};
+ update();
+ setTimeout(update,250);
+})();
