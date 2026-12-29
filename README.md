@@ -16,10 +16,10 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 
 ### Temporadas y parcelas
 
-- Cada temporada dura una cantidad configurable de días (15 por defecto) y se divide en tres fases iguales: Producción; Producción y ataques; Guerra total.
+- Cada temporada dura la cantidad de días elegida manualmente por el administrador y se divide en tres fases iguales: Producción; Producción y ataques; Guerra total.
 - Hay 18.000 parcelas: 1–16.500 para venta y 16.501–18.000 reservadas para premios especiales.
 - Parcelas y avatares son NFT soulbound: no se pueden transferir.
-- Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares se abre automáticamente al comenzar la fase 2; el administrador puede pausar o reanudar el módulo.
+- Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares requiere una apertura explícita del administrador desde el inicio de la fase 2; luego puede pausarse o reanudarse.
 - La compra agrupada de parcelas se ejecuta de forma atómica; el contrato selecciona internamente IDs disponibles de forma determinista. No se promete aleatoriedad ni parcelas contiguas. El contrato admite hasta 100 por lote; la interfaz procesa lotes de hasta 25 para respetar los límites de World App.
 
 ### Producción y mejoras
