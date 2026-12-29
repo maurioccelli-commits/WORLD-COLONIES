@@ -11,7 +11,7 @@ Las ventas de parcelas, avatares, escudos y potenciadores en WLD distribuyen cad
 - 10% al creador.
 - 5% a la tesorería de liquidez, incluido dentro del 15% total de desarrollo y operación.
 
-El pozo de premios en WLD es el incentivo económico central del juego. El pool de liquidez del token de temporada es secundario y no existe obligación de sostener su precio ni de recomprar CLY al terminar la temporada.
+El reparto interno de las ventas es 75% al pozo de premios, 10% a desarrollo directo, 5% a la tesorería de liquidez (dentro del 15% de desarrollo y operación) y 10% al creador. La presentación pública muestra 75% al pozo y 25% a desarrollo y operación, sin desglosar el creador. El pozo de premios en WLD es el incentivo económico central del juego. El pool de liquidez del token de temporada es secundario y no existe obligación de sostener su precio ni de recomprar CLY al terminar la temporada.
 
 ## 2. Distribución de premios: 100 posiciones
 
