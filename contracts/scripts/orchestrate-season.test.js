@@ -12,7 +12,7 @@ test("orchestrator is restricted to World Chain Sepolia and individual-wallet tr
   assert.match(source, /chainId\) !== 4801/);
   assert.match(source, /single-owner/);
   assert.match(source, /ADMIN_OWNER_ADDRESS/);
-  assert.match(source, /getCode(process.env.ADMIN_OWNER_ADDRESS)/);
+  assert.match(source, /getCode\(process\.env\.ADMIN_OWNER_ADDRESS\)/);
   assert.match(source, /La administración Safe todavía no está habilitada/);
 });
 
