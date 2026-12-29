@@ -283,44 +283,6 @@ async function main() {
   deploymentJournal.recordStep("admin-wiring", { status: "completed" });
   console.log("Configuración de temporada ejecutada directamente por la billetera EOA propietaria.");
 
-  deploymentJournal.recordStep("admin-wiring", { status: ownerIsSafe ? "safe-batch-pending" : "started" });
-
-  if (ownerIsSafe) {
-    const batch = createSafeBatch({
-      chainId: 4801, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
-      name: "WORLD COLONIES · Desplegar y configurar temporada " + seasonId,
-      description: transactions.length + " operaciones administrativas: registrar avatar NFT, autorizar ventas y consumibles, enlazar controladores, vincular progresión con producción, configurar ranking/eventos/producción/combate, activar escudos y potenciadores, destino de liquidez opcional y cierre. Requiere dos de tres firmas.",
-      transactions
-    });
-    writeBatch(batch, batchOutput);
-  } else {
-    await (await manager.setSeasonAvatarNFT(seasonId, avatarAddress)).wait();
-    await (await vault.setSaleAuthorization(landSaleAddress, true)).wait();
-    await (await vault.setSaleAuthorization(avatarSaleAddress, true)).wait();
-    await (await land.setAdminController(controllerAddress)).wait();
-    await (await avatarNFT.setAdminController(controllerAddress)).wait();
-    await (await progression.setAdminController(controllerAddress)).wait();
-    await (await production.setLandProgression(progressionAddress)).wait();
-    await (await progression.setProductionEngine(productionAddress)).wait();
-    await (await manager.setSeasonRankingEngine(seasonId, rankingAddress)).wait();
-    await (await manager.setSeasonEventEngine(seasonId, eventAddress)).wait();
-    await (await manager.setSeasonModule(seasonId, productionAddress, true, false)).wait();
-    await (await manager.setSeasonModule(seasonId, progressionAddress, false, true)).wait();
-    await (await manager.setSeasonModule(seasonId, combatAddress, false, true)).wait();
-    await (await vault.setSaleAuthorization(consumablesAddress, true)).wait();
-    await (await consumables.setCombatEngine(combatAddress)).wait();
-    await (await combat.setConsumables(consumablesAddress)).wait();
-    await (await manager.setSeasonClosureModules(seasonId, productionAddress, vaultAddress)).wait();
-    if (liquidityTreasuryAddress) {
-      await (await landSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
-      await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
-      await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
-    }
-    if (!(await token.combatControllers(combatAddress))) throw new Error("CombatEngine no quedó autorizado como controlador de combate de la temporada.");
-    console.log("Configuración de temporada ejecutada directamente por la billetera propietaria.");
-    deploymentJournal.recordStep("admin-wiring", { status: "completed" });
-  }
-
   console.log(JSON.stringify({
     chainId: 4801, seasonId: seasonId.toString(), seasonToken: season.token,
     presaleStart: Number(presaleStartTime), seasonStart: Number(season.startTime), seasonEnd: Number(season.endTime),
