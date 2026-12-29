@@ -39,21 +39,23 @@
     return issues;
   };
   let flushing = false;
+  function telemetryStatus(message) { const el = $('telemetryStatus'); if (el) el.textContent = message; }
   async function flushTelemetry() {
     if (flushing || !navigator.onLine || !eventQueue.length) return;
-    flushing = true;
+    flushing = true; telemetryStatus('Enviando eventos de prueba…');
     try {
       while (eventQueue.length) {
         const response = await fetch(API_URL, {
           method: 'POST', mode: 'cors', headers: {'content-type':'application/json'},
           body: JSON.stringify(eventQueue[0]), keepalive: true
         });
-        if (!response.ok) break;
+        if (!response.ok) { telemetryStatus('Registro pendiente de sincronización.'); break; }
         eventQueue.shift();
         try { localStorage.setItem(QUEUE_KEY, JSON.stringify(eventQueue)); } catch {}
       }
-    } catch {}
+    } catch { telemetryStatus('Registro pendiente; se reintentará automáticamente.'); }
     flushing = false;
+    if (!eventQueue.length) telemetryStatus('Eventos sincronizados con el registro central.');
   }
   function audit(eventType, data = {}) {
     const event = {
