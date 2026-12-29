@@ -35,8 +35,6 @@
 - La compra agrupada de parcelas acepta de 1 a 100 unidades en una sola operación atómica desde World App; no divide una solicitud en transacciones parciales.
 - El contrato selecciona los IDs disponibles internamente, en orden determinista, y ejecuta selección, reserva, cobro, reparto y mint en una transacción atómica. El navegador no envía listas de IDs y no se promete aleatoriedad ni contigüidad.
 - Los avatares se compran por unidad o en cantidad; cada avatar adicional amplía la capacidad de ataques por ronda. La ronda de seis horas no implica recompra automática del avatar.
-- Precio inicial de parcela: 1 WLD.
-- Precio inicial de avatar: 2,50 WLD.
 - Los precios de parcela y avatar son elegidos por el administrador para cada temporada y quedan congelados al comenzar la preventa.
 
 ## 4. Producción y progresión
