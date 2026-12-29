@@ -15,7 +15,7 @@
 ## 2. Reglas vigentes
 
 - 18.000 parcelas: 16.500 para venta y 1.500 reservadas para premios especiales.
-- Temporadas de duración configurable (15 días por defecto), tres fases iguales: Producción; Producción y ataques; Guerra total.
+- Temporadas con duración elegida manualmente por el administrador, divididas en tres fases iguales: Producción; Producción y ataques; Guerra total.
 - Parcelas y avatares soulbound.
 - Venta de avatares automática al comenzar la fase 2 según el reloj de SeasonManager; el módulo puede pausarse, deshabilitarse o reanudarse desde administración.
 - Producción base: nivel 1 = 1 CLY/h; nivel 10 = 512 CLY/h. Minería hasta +25%; especialización defensiva hasta +10% y 110% total.
