@@ -156,8 +156,7 @@ async function main() {
     await manager.getAddress(),
     await vault.getAddress(),
     developmentTreasury,
-    creatorTreasury,
-    price
+    creatorTreasury
   ]);
   await (await vault.setSaleAuthorization(await sale.getAddress(), true)).wait();
   await (await land.setSale(await sale.getAddress())).wait();
@@ -173,8 +172,7 @@ async function main() {
     await manager.getAddress(),
     await vault.getAddress(),
     developmentTreasury,
-    creatorTreasury,
-    ethers.parseEther(avatarPriceWld)
+    creatorTreasury
   ]);
   await (await vault.setSaleAuthorization(await avatarSale.getAddress(), true)).wait();
   await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
