@@ -163,6 +163,8 @@ async function processSeason({ manager, managerOwner, provider, operator, season
 }
 
 async function main() {
+  const network = await ethers.provider.getNetwork();
+  if (Number(network.chainId) !== 4801) throw new Error("El cierre Merkle automatizado está limitado a World Chain Sepolia (4801). Mainnet requiere una habilitación y revisión separadas.");
   if (!process.env.SEASON_MANAGER_ADDRESS) throw new Error("Missing required environment variable: SEASON_MANAGER_ADDRESS");
   const [operator] = await ethers.getSigners();
   const manager = new ethers.Contract(process.env.SEASON_MANAGER_ADDRESS, MANAGER_ABI, operator);
