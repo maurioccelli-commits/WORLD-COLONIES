@@ -159,7 +159,10 @@ async function renderLands(signal){
  if(currentProduction){
   try{
    const values=await Promise.all([currentProduction.CLAIM_INTERVAL(),currentManager.currentSeasonPhase(seasonId),(readProvider||provider).getBlock("latest")]);
-   interval=BigInt(values[0]);phase=Number(values[1]);now=BigInt(values[2].timestamp);cooldownSupported=typeof currentProduction.lastParcelClaimAt==="function";
+   interval=BigInt(values[0]);phase=Number(values[1]);now=BigInt(values[2].timestamp);
+   if(typeof currentProduction.lastParcelClaimAt==="function"){
+    try{await currentProduction.lastParcelClaimAt(ownedIds[0]);cooldownSupported=true}catch{cooldownSupported=false}
+   }
   }catch{}
  }
  const cards=[],displayIds=ownedIds.slice(0,60);
