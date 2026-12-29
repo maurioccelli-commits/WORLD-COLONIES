@@ -49,7 +49,7 @@ Los contratos son la autoridad de las operaciones que el diseño haya asignado a
 - Producción: `ProductionEngine`.
 - Combate: `CombatEngine`, `CombatMath`.
 - Competición: `RankingEngine`.
-- Premios: `PrizeVault`.
+- Premios: `MerklePrizeVault`.
 
 No se propone crear un contrato por cada carpeta del backend ni dividir contratos sin un análisis de seguridad, llamadas cruzadas, gas y despliegue. Las fronteras on-chain deben minimizar privilegios, dependencias circulares y transacciones innecesarias.
 
@@ -151,7 +151,7 @@ Cada archivo tendrá una responsabilidad. Los endpoints de faucet y RPC deben co
 | parcels | Compra, propiedad y mejoras; titularidad se verifica en contrato |
 | production | Cálculo/consulta de producción; liquidación según contrato |
 | attacks | Solicitud y lectura del resultado de ataques; no altera tokens por fuera del contrato |
-| defense | Reservas y asignaciones de defensa según mecanismo aprobado |
+| defense | Defensa calculada por nivel y especialización, sin reservas ni asignaciones de CLY |
 | tokens | Lectura de saldos y procedencia; transferencias y bloqueos bajo autoridad contractual |
 | economy | Parámetros económicos versionados; no puede modificar parámetros inmutables de temporada |
 | rounds | Cálculo de ventanas globales y presentación; la validación contractual usa tiempo de bloque |
@@ -214,7 +214,7 @@ Las pruebas y especificaciones vigentes deben proteger, como mínimo:
 
 - Fuerza: todos los tokens cuentan para fuerza sin importar procedencia; elegibilidad para ranking/premios es un registro distinto.
 - Escala: 1 token asignado = 1 punto porcentual antes de la distribución por avatares/parcelas.
-- Ataques: reserva explícita y bloqueo temporal; los tokens bloqueados no se gastan ni se asignan simultáneamente a defensa.
+- Ataques: fuerza calculada al ejecutar cada ataque usando el saldo CLY actual de la wallet dividido entre sus avatares; el CLY no se bloquea, reserva ni quema. La defensa deriva del nivel y especialización de la parcela y no utiliza reservas de CLY.
 - Repetición: límite por atacante + parcela + ronda fija de seis horas, no cooldown móvil, conforme a la regla vigente aprobada.
 - Robo: se calcula sobre producción disponible en el instante del ataque: `R = P × 0.50 × ((F_A − F_D) / F_A)`, solo cuando `F_A > F_D`; redondeo final hacia abajo a unidad mínima; débito y crédito deben ser exactamente iguales.
 - Ranking: tokens comprados/transferidos normalmente no adquieren elegibilidad; la excepción de robo válido debe preservar la procedencia conforme al contrato.
