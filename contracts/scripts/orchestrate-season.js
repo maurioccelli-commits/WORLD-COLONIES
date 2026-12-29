@@ -210,7 +210,7 @@ async function main() {
     }
     state.stage = "modules-deployed-and-configured";
     state.completedAt = new Date().toISOString();
-    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\\n", { mode: 0o600 });
+    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
     console.log("Reanudación terminada. Las ventas siguen cerradas.");
     return;
   }
