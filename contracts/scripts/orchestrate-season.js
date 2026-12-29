@@ -17,6 +17,10 @@ const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasonCount() view returns(uint256)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
+  "function presaleStartTimeOf(uint256) view returns(uint64)",
+  "function seasonLandNFT(uint256) view returns(address)",
+  "function seasonAvatarNFT(uint256) view returns(address)",
+  "function eventEngineForSeason(uint256) view returns(address)",
   "function productionEngineForSeason(uint256) view returns(address)",
   "function prizeVaultForSeason(uint256) view returns(address)",
   "function landPriceOf(uint256) view returns(uint256)",
@@ -133,6 +137,81 @@ async function main() {
 
   if (process.env.CONFIRM_SEASON_ORCHESTRATION !== "YES") {
     console.log("\nVista previa únicamente. No se ha enviado ninguna transacción. Para ejecutar, el administrador debe aprobar expresamente la configuración y volver a iniciar el proceso.\n");
+    return;
+  }
+
+  const resumeIdText = String(process.env.RESUME_SEASON_ID || "").trim();
+  if (resumeIdText) {
+    if (!/^\\d+$/.test(resumeIdText) || BigInt(resumeIdText) <= 0n) {
+      throw new Error("RESUME_SEASON_ID debe ser un identificador positivo.");
+    }
+    const resumeId = BigInt(resumeIdText);
+    const stateFile = path.join(STATE_DIR, "season-" + resumeId + ".json");
+    if (!fs.existsSync(stateFile)) {
+      throw new Error("No existe un registro local para reanudar la temporada " + resumeId + ". No se creará otra temporada.");
+    }
+    const state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+    if (state.stage !== "season-created-needs-module-preparation" || String(state.seasonId) !== resumeId.toString()) {
+      throw new Error("La temporada no está en una etapa reanudable segura. Solo se reanuda una creación confirmada sin inicio de despliegue de módulos.");
+    }
+    if (
+      String(state.adminOwner).toLowerCase() !== process.env.ADMIN_OWNER_ADDRESS.toLowerCase() ||
+      Number(state.durationDays) !== Number(process.env.SEASON_DURATION_DAYS) ||
+      Number(state.presaleDays) !== Number(process.env.PRESALE_DURATION_DAYS) ||
+      String(state.pricesWld.land) !== process.env.LAND_PRICE_WLD ||
+      String(state.pricesWld.avatar) !== process.env.COMBAT_AVATAR_PRICE_WLD ||
+      String(state.pricesWld.shield) !== process.env.SHIELD_PRICE_WLD ||
+      String(state.pricesWld.attackBoost) !== process.env.ATTACK_BOOST_PRICE_WLD
+    ) throw new Error("La configuración actual no coincide exactamente con la aprobada para la temporada parcial.");
+    const latest = await ethers.provider.getBlock("latest");
+    const count = await manager.seasonCount();
+    if (!latest || count !== resumeId) throw new Error("La temporada indicada ya no es la última temporada registrada.");
+    const [season, presaleStart, landNFT, avatarNFT, eventEngine, productionEngine, prizeVault] = await Promise.all([
+      manager.seasons(resumeId), manager.presaleStartTimeOf(resumeId), manager.seasonLandNFT(resumeId),
+      manager.seasonAvatarNFT(resumeId), manager.eventEngineForSeason(resumeId),
+      manager.productionEngineForSeason(resumeId), manager.prizeVaultForSeason(resumeId)
+    ]);
+    if (season.token.toLowerCase() !== String(state.seasonToken).toLowerCase()) {
+      throw new Error("El token de la temporada no coincide con el registro local.");
+    }
+    if (BigInt(latest.timestamp) >= BigInt(presaleStart)) {
+      throw new Error("La preventa ya comenzó; no se reanuda una preparación incompleta fuera de su margen seguro.");
+    }
+    const expectedPrices = [
+      ethers.parseEther(process.env.LAND_PRICE_WLD), ethers.parseEther(process.env.COMBAT_AVATAR_PRICE_WLD),
+      ethers.parseEther(process.env.SHIELD_PRICE_WLD), ethers.parseEther(process.env.ATTACK_BOOST_PRICE_WLD)
+    ];
+    const actualPrices = await Promise.all([
+      manager.landPriceOf(resumeId), manager.avatarPriceOf(resumeId),
+      manager.shieldPriceOf(resumeId), manager.attackBoostPriceOf(resumeId)
+    ]);
+    if (!actualPrices.every((value, index) => value === expectedPrices[index])) {
+      throw new Error("Los precios on-chain no coinciden con la configuración aprobada; requiere revisión administrativa.");
+    }
+    const token = new ethers.Contract(season.token, [
+      "function rankingEngine() view returns(address)",
+      "function productionEngine() view returns(address)"
+    ], ethers.provider);
+    const [rankingEngine, tokenProduction] = await Promise.all([token.rankingEngine(), token.productionEngine()]);
+    if ([landNFT, avatarNFT, eventEngine, productionEngine, prizeVault, rankingEngine, tokenProduction]
+      .some(address => address !== ethers.ZeroAddress)) {
+      throw new Error("Se detectó configuración parcial de módulos. No se repetirá el despliegue automáticamente; requiere recuperación manual con las direcciones existentes.");
+    }
+    console.log("Reanudando temporada ya creada", { seasonId: resumeId.toString(), presaleStart: Number(presaleStart) });
+    const childEnv = { ...process.env, SEASON_ID: resumeId.toString() };
+    try {
+      runHardhat("deploy-season-modules.js", childEnv);
+    } catch (error) {
+      state.stage = "module-preparation-incomplete";
+      state.error = error.message;
+      state.lastUpdatedAt = new Date().toISOString();
+      fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\\n", { mode: 0o600 });
+      throw error;
+    }
+    state.stage = "modules-deployed-and-configured";
+    state.completedAt = new Date().toISOString();
+    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\\n", { mode: 0o600 });
+    console.log("Reanudación terminada. Las ventas siguen cerradas.");
     return;
   }
 
