@@ -87,6 +87,6 @@ La recuperación cubre interrupciones durante la fase de despliegue de contratos
 
 ### Cierre y vault compatible con 100 posiciones
 
-La temporada usa exclusivamente `MerklePrizeVault` y el indexador Merkle con la tabla aprobada de 100 posiciones. La implementación anterior de premios por 30 posiciones y su finalizador fueron retirados del flujo de esta rama. El preflight exige `ROOT_REVIEW_PERIOD()` de 24 horas.
+La temporada usa exclusivamente `MerklePrizeVault` y el indexador Merkle con la tabla aprobada de 100 posiciones. El preflight exige `ROOT_REVIEW_PERIOD()` de 24 horas.
 
 El cierre Merkle está limitado a World Chain Sepolia en esta etapa y exige `SEASON_ID` explícito más `CONFIRM_MERKLE_SEASON_FINALIZATION=YES`. No procesa todas las temporadas por omisión. La publicación de raíz abre la revisión pública de 24 horas antes de habilitar los cobros individuales.
