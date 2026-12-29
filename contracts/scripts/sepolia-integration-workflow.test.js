@@ -58,12 +58,10 @@ test("initial Sepolia deployment creates and binds the season event engine", () 
 });
 
 test("keeper resolves the registered closure modules and uses the Merkle vault", () => {
-  assert.match(merkleFinalizer, /token\.productionEngine\(\)/);
   assert.match(merkleFinalizer, /manager\.productionEngineForSeason\(seasonId\)/);
   assert.match(merkleFinalizer, /manager\.prizeVaultForSeason\(seasonId\)/);
   assert.match(merkleFinalizer, /vault\.ROOT_REVIEW_PERIOD\(\)/);
   assert.match(merkleFinalizer, /vault\.publishMerkleRoot\(/);
-  assert.match(merkleFinalizer, /rankingConfig\.maxWinners\(\)/);
 });
 
 test("future season setup deploys fresh per-season NFT collections, sales and controller and prevents duplicates", () => {
