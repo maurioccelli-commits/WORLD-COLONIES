@@ -22,7 +22,7 @@ interface ISaleSeasonRouter {
 interface ISeasonTokenRankingView { function rankingEngine() external view returns (address); }
 interface ISeasonRankingRefresh { function refreshAccount(address account) external; }
 
-interface IPrizeVaultRecorder {
+interface IMerklePrizeVaultRecorder {
     function isSeasonReady(uint256 seasonId) external view returns (bool);
     function recordDeposit(uint256 seasonId, uint256 amount) external;
 }
@@ -223,7 +223,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         uint256 prizeSeasonId = seasonManager.activeLandSalesSeason();
         if (prizeSeasonId == 0 || seasonManager.seasonLandNFT(prizeSeasonId) != address(landNFT) || !landNFT.seasonIdentityConfigured() || landNFT.seasonId() != prizeSeasonId) revert InvalidPrizeSeason();
         if (!seasonManager.isModuleOperational(prizeSeasonId, 0) || !seasonManager.isLandSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
-        if (!IPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
+        if (!IMerklePrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
 
         uint256 unitPrice = seasonManager.landPriceOf(prizeSeasonId);
         if (unitPrice == 0) revert InvalidPrice();
@@ -236,7 +236,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
 
         wld.safeTransferFrom(msg.sender, address(this), amount);
         wld.safeTransfer(prizeVault, prizeAmount);
-        IPrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
+        IMerklePrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
         wld.safeTransfer(developmentTreasury, developmentAmount);
         if (liquidityTreasury == address(this)) liquidityReserveAccrued += liquidityAmount;
         else wld.safeTransfer(liquidityTreasury, liquidityAmount);
