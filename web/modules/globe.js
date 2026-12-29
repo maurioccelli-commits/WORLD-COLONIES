@@ -1,8 +1,14 @@
 const GLOBE_TOTAL=18000;
-const globeState={points:[],yaw:-0.48,pitch:0.18,zoom:1.12,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,canvas:null,ctx:null,width:0,height:0,raf:0};
+const globeState={points:[],yaw:-0.48,pitch:0.18,rotation:null,zoom:1.12,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,lastTrackball:null,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,canvas:null,ctx:null,width:0,height:0,raf:0};
+function qNormalize(q){const n=Math.hypot(...q)||1;return q.map(v=>v/n)}
+function qMultiply(a,b){return [a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]]}
+function qRotate(q,v){const p=[0,v[0],v[1],v[2]],c=[q[0],-q[1],-q[2],-q[3]],r=qMultiply(qMultiply(q,p),c);return [r[1],r[2],r[3]]}
+function qFromTo(a,b){const d=Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2]));if(d<-.999999){let axis=Math.abs(a[0])<.8?[0,-a[2],a[1]]:[-a[2],0,a[0]];const n=Math.hypot(...axis)||1;return [0,axis[0]/n,axis[1]/n,axis[2]/n]}return qNormalize([1+d,a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]])}
+function trackballVector(clientX,clientY){const c=globeState.canvas,rect=c.getBoundingClientRect(),radius=Math.max(40,Math.min(rect.width,rect.height)*.445*globeState.zoom),x=(clientX-rect.left-rect.width/2)/radius,y=-(clientY-rect.top-rect.height/2)/radius,d=x*x+y*y;if(d<=1)return [x,y,Math.sqrt(1-d)];const n=Math.sqrt(d);return [x/n,y/n,0]}
+function ensureGlobeRotation(){if(!globeState.rotation){const cy=Math.cos(globeState.yaw/2),sy=Math.sin(globeState.yaw/2),cp=Math.cos(globeState.pitch/2),sp=Math.sin(globeState.pitch/2);globeState.rotation=qNormalize(qMultiply([cy,0,sy,0],[cp,sp,0,0]));}}
 function initGlobe(){
  const canvas=$("worldGlobe");if(!canvas)return;
- globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");
+ globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");ensureGlobeRotation();
  if(!globeState.points.length){
   const across=120,down=150;
   // Se dejan libres las cinco filas polares de cada extremo.
@@ -43,7 +49,7 @@ function initGlobe(){
    }
    if(globeState.pointers.size>2)return;
    globeState.drag=true;globeState.moved=false;globeState.downX=e.clientX;globeState.downY=e.clientY;
-   globeState.lastX=e.clientX;globeState.lastY=e.clientY;canvas.classList.add("dragging");
+   globeState.lastX=e.clientX;globeState.lastY=e.clientY;globeState.lastTrackball=trackballVector(e.clientX,e.clientY);canvas.classList.add("dragging");
   });
   canvas.addEventListener("pointermove",e=>{
    if(globeState.pointers.has(e.pointerId))globeState.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -54,13 +60,12 @@ function initGlobe(){
     return;
    }
    if(!globeState.drag)return;
-   const dx=e.clientX-globeState.lastX,dy=e.clientY-globeState.lastY;
    if(Math.hypot(e.clientX-globeState.downX,e.clientY-globeState.downY)>5)globeState.moved=true;
-   globeState.lastX=e.clientX;globeState.lastY=e.clientY;
    if(globeState.moved){
-    const r=Math.min(canvas.clientWidth,canvas.clientHeight)*.43*globeState.zoom;
-    globeState.yaw-=dx/Math.max(70,r);
-    globeState.pitch=Math.max(-1.35,Math.min(1.35,globeState.pitch+dy/Math.max(70,r)));
+    const next=trackballVector(e.clientX,e.clientY),previous=globeState.lastTrackball||next;
+    const delta=qFromTo(previous,next);
+    globeState.rotation=qNormalize(qMultiply(delta,globeState.rotation));
+    globeState.lastTrackball=next;globeState.lastX=e.clientX;globeState.lastY=e.clientY;
     scheduleGlobeDraw();
    }
   });
@@ -80,7 +85,7 @@ function initGlobe(){
   canvas.addEventListener("wheel",e=>{e.preventDefault();setGlobeZoom(globeState.zoom*(e.deltaY<0?1.22:1/1.22))},{passive:false});
   $("globeZoomIn").addEventListener("click",()=>setGlobeZoom(globeState.zoom*1.35));
   $("globeZoomOut").addEventListener("click",()=>setGlobeZoom(globeState.zoom/1.35));
-  $("globeReset").addEventListener("click",()=>{globeState.yaw=-.48;globeState.pitch=.18;globeState.zoom=1.12;drawGlobe()});
+  $("globeReset").addEventListener("click",()=>{globeState.yaw=-.48;globeState.pitch=.18;globeState.rotation=null;ensureGlobeRotation();globeState.zoom=1.12;drawGlobe()});
   $("closeTargetPanel").addEventListener("click",()=>{$("targetPanel").classList.add("is-hidden")});
   window.addEventListener("resize",resizeGlobe);
  }
@@ -95,8 +100,9 @@ function resizeGlobe(){
  globeState.ctx.setTransform(dpr,0,0,dpr,0,0);drawGlobe();
 }
 function projectGlobe(p){
- const cy=Math.cos(globeState.yaw),sy=Math.sin(globeState.yaw),cp=Math.cos(globeState.pitch),sp=Math.sin(globeState.pitch);
- const x=p.x*cy-p.z*sy,z=p.x*sy+p.z*cy,y=p.y*cp-z*sp,depth=p.y*sp+z*cp;
+ ensureGlobeRotation();
+ const rotated=qRotate(globeState.rotation,[p.x,p.y,p.z]);
+ const x=rotated[0],y=rotated[1],depth=rotated[2];
  const r=Math.min(globeState.width,globeState.height)*.445*globeState.zoom;
  return {x:globeState.width/2+x*r,y:globeState.height/2-y*r,depth,r};
 }
@@ -144,10 +150,10 @@ function drawGlobe(){
  }
  for(let k=0;k<6;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*Math.abs(Math.cos(k*Math.PI/6)),r,0,0,Math.PI*2);ctx.stroke()}
  const across=globeState.gridAcross,down=globeState.gridDown;
- const cyaw=Math.cos(globeState.yaw),syaw=Math.sin(globeState.yaw),cp=Math.cos(globeState.pitch),sp=Math.sin(globeState.pitch);
+ ensureGlobeRotation();
  const gridVertices=globeState.gridVertices.map(line=>line.map(p=>{
-  const xx=p.x*cyaw-p.z*syaw,zz=p.x*syaw+p.z*cyaw,yy=p.y*cp-zz*sp,depth=p.y*sp+zz*cp;
-  return {x:cx+xx*r,y:cy-yy*r,depth};
+  const rotated=qRotate(globeState.rotation,[p.x,p.y,p.z]);
+  return {x:cx+rotated[0]*r,y:cy-rotated[1]*r,depth:rotated[2]};
  }));
  // Dibujar siempre las 18.000 parcelas. La optimización no debe omitir
  // parcelas visibles: se conserva el renderizado directo sin arrays temporales.
@@ -194,14 +200,10 @@ function hitGlobe(x,y){
   const rr=sx*sx+sy*sy;
   if(rr<=1){
    const cameraDepth=Math.sqrt(Math.max(0,1-rr));
-   const cp=Math.cos(globeState.pitch),sp=Math.sin(globeState.pitch);
-   const cy=Math.cos(globeState.yaw),yawSin=Math.sin(globeState.yaw);
-   // Invertir exactamente las rotaciones aplicadas en projectGlobe().
-   const cameraY=sy;
-   const worldY=cameraY*cp+cameraDepth*sp;
-   const cameraZ=-cameraY*sp+cameraDepth*cp;
-   const worldX=sx*cy+cameraZ*yawSin;
-   const worldZ=-sx*yawSin+cameraZ*cy;
+   // Invertir exactamente la orientación 3D aplicada al planeta.
+   ensureGlobeRotation();
+   const world=qRotate([globeState.rotation[0],-globeState.rotation[1],-globeState.rotation[2],-globeState.rotation[3]],[sx,sy,cameraDepth]);
+   const worldX=world[0],worldY=world[1],worldZ=world[2];
    const lat=Math.asin(Math.max(-1,Math.min(1,worldY)));
    let lon=Math.atan2(worldZ,worldX);
    if(lon<0)lon+=Math.PI*2;
