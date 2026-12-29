@@ -15,7 +15,7 @@ async function main() {
   if (chainId !== 4801) {
     throw new Error("Read-only verification is restricted to World Chain Sepolia (4801).");
   }
-  if (!/^\\d+$/.test(process.env.SEASON_ID || "") || Number(process.env.SEASON_ID) < 1) {
+  if (!/^\d+$/.test(process.env.SEASON_ID || "") || Number(process.env.SEASON_ID) < 1) {
     throw new Error("SEASON_ID must explicitly identify the season being verified.");
   }
   const seasonId = BigInt(process.env.SEASON_ID);
