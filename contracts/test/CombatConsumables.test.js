@@ -24,7 +24,7 @@ describe("CombatConsumables", function () {
     const consumables = await Consumables.deploy(
       owner.address, await wld.getAddress(), await land.getAddress(), await manager.getAddress(),
       await vault.getAddress(), development.address, creator.address, 1,
-      ethers.parseEther("0.05"), ethers.parseEther("0.05"), 7250, 1250, 1000, 500
+      ethers.parseEther("0.05"), ethers.parseEther("0.05"), 7500, 1000, 1000, 500
     );
     await vault.setSaleAuthorization(await consumables.getAddress(), true);
     await wld.mint(buyer.address, ethers.parseEther("10"));
@@ -39,7 +39,7 @@ describe("CombatConsumables", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
-  it("rejects any consumables revenue split other than the approved 72.5/12.5/10/5", async function () {
+  it("rejects any consumables revenue split other than the approved 75/10/10/5", async function () {
     const { owner, development, creator, wld, manager, land, vault, consumables } = await fixture();
     const Consumables = await ethers.getContractFactory("CombatConsumables");
     await expect(Consumables.deploy(
@@ -49,7 +49,7 @@ describe("CombatConsumables", function () {
     )).to.be.revertedWithCustomError(consumables, "InvalidRevenueSplit");
   });
 
-  it("sells shields and boosts at 0.05 WLD each with the approved 72.5/12.5/10/5 split", async function () {
+  it("sells shields and boosts at 0.05 WLD each with the approved 75/10/10/5 split", async function () {
     const { buyer, development, creator, wld, vault, consumables } = await fixture();
     await consumables.connect(buyer).buyShields(2);
     await consumables.connect(buyer).buyAttackBoosts(1);
@@ -57,14 +57,14 @@ describe("CombatConsumables", function () {
     const total = ethers.parseEther("0.15");
     expect(await consumables.SHIELD_PRICE()).to.equal(ethers.parseEther("0.05"));
     expect(await consumables.ATTACK_BOOST_PRICE()).to.equal(ethers.parseEther("0.05"));
-    expect(await consumables.PRIZE_BPS()).to.equal(7250n);
-    expect(await consumables.DEVELOPMENT_BPS()).to.equal(1250n);
+    expect(await consumables.PRIZE_BPS()).to.equal(7500n);
+    expect(await consumables.DEVELOPMENT_BPS()).to.equal(1000n);
     expect(await consumables.CREATOR_BPS()).to.equal(1000n);
     expect(await consumables.LIQUIDITY_BPS()).to.equal(500n);
     expect(await consumables.shieldBalanceOf(buyer.address)).to.equal(2n);
     expect(await consumables.attackBoostBalanceOf(buyer.address)).to.equal(1n);
-    expect(await vault.prizePool(1)).to.equal(total * 7250n / 10000n);
-    expect(await wld.balanceOf(development.address)).to.equal(total * 1250n / 10000n);
+    expect(await vault.prizePool(1)).to.equal(total * 7500n / 10000n);
+    expect(await wld.balanceOf(development.address)).to.equal(total * 1000n / 10000n);
     expect(await wld.balanceOf(creator.address)).to.equal(total * 1000n / 10000n);
     expect(await consumables.liquidityReserveAccrued()).to.equal(total * 500n / 10000n);
     expect(await wld.balanceOf(await consumables.getAddress())).to.equal(total * 500n / 10000n);
