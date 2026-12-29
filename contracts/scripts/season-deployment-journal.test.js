@@ -140,3 +140,15 @@ test("season module deployment uses journaled signed deployments and guards NFT 
   assert.match(deploySource, /recordStep\("admin-wiring", \{ status: "completed" \}\)/);
   assert.doesNotMatch(deploySource, /factory\.deploy\(\.\.\.args\)/);
 });
+
+test("journal refuses a different deployer wallet", async () => {
+  const f = fixture();
+  const args = { ...f.state, ethers: {}, provider: { getCode: async () => "0x" }, signer: { address: f.state.adminOwner }, filePath: f.filePath };
+  const first = await openDeploymentJournal(args);
+  first.close();
+  await assert.rejects(
+    () => openDeploymentJournal({ ...args, signer: { address: "0x0000000000000000000000000000000000000003" } }),
+    /identidad del journal no coincide/
+  );
+  f.cleanup();
+});
