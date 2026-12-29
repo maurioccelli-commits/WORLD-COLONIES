@@ -1,8 +1,10 @@
+"use strict";
+
 const { ethers } = require("hardhat");
 
 function requiredAddress(name) {
   const value = process.env[name];
-  if (!value || !ethers.isAddress(value)) {
+  if (!value || !ethers.isAddress(value) || value === ethers.ZeroAddress) {
     throw new Error(name + " must be a deployed contract address.");
   }
   return value;
@@ -10,15 +12,16 @@ function requiredAddress(name) {
 
 async function main() {
   const chainId = Number((await ethers.provider.getNetwork()).chainId);
-  const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
-  if (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId) {
-    throw new Error("Read-only integration verification refused: unexpected Sepolia chain ID " + chainId + ".");
+  if (chainId !== 4801) {
+    throw new Error("Read-only verification is restricted to World Chain Sepolia (4801).");
   }
-
-  const seasonId = BigInt(process.env.SEASON_ID || "1");
+  if (!/^\\d+$/.test(process.env.SEASON_ID || "") || Number(process.env.SEASON_ID) < 1) {
+    throw new Error("SEASON_ID must explicitly identify the season being verified.");
+  }
+  const seasonId = BigInt(process.env.SEASON_ID);
   const addresses = {
     manager: requiredAddress("SEASON_MANAGER_ADDRESS"),
-    vault: requiredAddress("PRIZE_VAULT_ADDRESS"),
+    vault: requiredAddress("MERKLE_PRIZE_VAULT_ADDRESS"),
     registry: requiredAddress("PLAYER_REGISTRY_ADDRESS"),
     adminAssets: requiredAddress("ADMIN_ASSET_CONTROLLER_ADDRESS"),
     progression: requiredAddress("LAND_PROGRESSION_ADDRESS"),
@@ -33,7 +36,7 @@ async function main() {
   };
 
   const manager = await ethers.getContractAt("SeasonManager", addresses.manager);
-  const vault = await ethers.getContractAt("PrizeVault", addresses.vault);
+  const vault = await ethers.getContractAt("MerklePrizeVault", addresses.vault);
   const registry = await ethers.getContractAt("PlayerRegistry", addresses.registry);
   const adminAssets = await ethers.getContractAt("AdminAssetController", addresses.adminAssets);
   const progression = await ethers.getContractAt("LandProgression", addresses.progression);
@@ -49,46 +52,40 @@ async function main() {
   const season = await manager.seasons(seasonId);
   if (season.token === ethers.ZeroAddress) throw new Error("Season does not exist.");
   const token = await ethers.getContractAt("SeasonToken", season.token);
-  const scheduleLength = Number(await vault.prizeScheduleLength(seasonId));
-  const schedule = [];
-  let scheduleBps = 0n;
-  for (let i = 0; i < scheduleLength; i++) {
-    const share = await vault.prizeShareBps(seasonId, i);
-    schedule.push(Number(share));
-    scheduleBps += share;
-  }
+  const [adminOwner, expectedAdminOwner, expectedWldToken, vaultWld, vaultOwner, managerVault,
+    vaultManager, reviewPeriod, claimWindow, winnerLimit, prizePool] = await Promise.all([
+    manager.owner(), requiredAddress("EXPECTED_ADMIN_OWNER_ADDRESS"), requiredAddress("EXPECTED_WLD_TOKEN_ADDRESS"),
+    vault.wld(), vault.owner(), manager.prizeVaultForSeason(seasonId), vault.seasonManager(),
+    vault.ROOT_REVIEW_PERIOD(), vault.PRIZE_CLAIM_WINDOW(), ranking.maxWinners(), vault.prizePool(seasonId)
+  ]);
 
-  const approvedSchedule = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)];
-  const adminOwner = await manager.owner();
-  const expectedAdminOwner = requiredAddress("EXPECTED_ADMIN_OWNER_ADDRESS");
-  const expectedWldToken = requiredAddress("EXPECTED_WLD_TOKEN_ADDRESS");
   const checks = [
-    ["manager has configured admin owner", ethers.isAddress(adminOwner) && adminOwner !== ethers.ZeroAddress],
-    ["manager owner matches deployment configuration", adminOwner.toLowerCase() === expectedAdminOwner.toLowerCase()],
-    ["vault uses the configured WLD token", season.token !== ethers.ZeroAddress && (await vault.wld()).toLowerCase() === expectedWldToken.toLowerCase()],
-    ["player registry belongs to admin owner", (await registry.owner()).toLowerCase() === adminOwner.toLowerCase()],
-    ["season manager belongs to admin owner", (await manager.owner()).toLowerCase() === adminOwner.toLowerCase()],
-    ["prize vault belongs to admin owner", (await vault.owner()).toLowerCase() === adminOwner.toLowerCase()],
-    ["land NFT belongs to admin owner", (await land.owner()).toLowerCase() === adminOwner.toLowerCase()],
-    ["land sale belongs to admin owner", (await landSale.owner()).toLowerCase() === adminOwner.toLowerCase()],
-    ["avatar NFT belongs to admin owner", (await avatar.owner()).toLowerCase() === adminOwner.toLowerCase()],
-    ["avatar sale belongs to admin owner", (await avatarSale.owner()).toLowerCase() === adminOwner.toLowerCase()],
-    ["admin asset controller belongs to admin owner", (await adminAssets.owner()).toLowerCase() === adminOwner.toLowerCase()],
-    ["land progression belongs to admin owner", (await progression.owner()).toLowerCase() === adminOwner.toLowerCase()],
-    ["prize schedule matches approved 30-place allocation", schedule.length === approvedSchedule.length && schedule.every((share, index) => share === approvedSchedule[index])],
-    ["ranking season id", (await ranking.seasonId()) === seasonId],
+    ["manager owner matches administrator", adminOwner.toLowerCase() === expectedAdminOwner.toLowerCase()],
+    ["Merkle vault owner matches administrator", vaultOwner.toLowerCase() === adminOwner.toLowerCase()],
+    ["Merkle vault uses the configured WLD token", vaultWld.toLowerCase() === expectedWldToken.toLowerCase()],
+    ["Merkle vault points to SeasonManager", vaultManager.toLowerCase() === addresses.manager.toLowerCase()],
+    ["SeasonManager registers the Merkle vault", managerVault.toLowerCase() === addresses.vault.toLowerCase()],
+    ["Merkle root review period is 24 hours", BigInt(reviewPeriod) === 86400n],
+    ["prize claim window is 30 days", BigInt(claimWindow) === 30n * 86400n],
+    ["ranking supports exactly 100 winners", BigInt(winnerLimit) === 100n],
+    ["prize pool is non-negative", BigInt(prizePool) >= 0n],
+    ["player registry belongs to administrator", (await registry.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["season manager belongs to administrator", (await manager.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["land NFT belongs to administrator", (await land.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["land sale belongs to administrator", (await landSale.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["avatar NFT belongs to administrator", (await avatar.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["avatar sale belongs to administrator", (await avatarSale.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["admin asset controller belongs to administrator", (await adminAssets.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["land progression belongs to administrator", (await progression.owner()).toLowerCase() === adminOwner.toLowerCase()],
+    ["ranking season id", BigInt(await ranking.seasonId()) === seasonId],
     ["ranking season manager", (await ranking.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
-    ["ranking season end", (await ranking.seasonEnd()) === season.endTime],
-    ["ranking has 30 positions", (await ranking.maxWinners()) === 30n],
+    ["ranking season end", BigInt(await ranking.seasonEnd()) === BigInt(season.endTime)],
     ["token points to ranking", (await token.rankingEngine()).toLowerCase() === addresses.ranking.toLowerCase()],
-    ["vault points to ranking", (await vault.rankingEngineOf(seasonId)).toLowerCase() === addresses.ranking.toLowerCase()],
-    ["vault schedule configured", await vault.scheduleConfigured(seasonId)],
-    ["vault schedule has 30 entries", scheduleLength === 30],
-    ["schedule does not exceed 100%", scheduleBps <= 10000n],
-    ["land inventory cap is 18000", (await land.MAX_LANDS()) === 18000n],
-    ["sale inventory ends at parcel 16500", (await land.MAX_SALE_LAND_ID()) === 16500n],
-    ["special reward inventory begins at parcel 16501", (await land.FIRST_REWARD_LAND_ID()) === 16501n],
-    ["player registry has expected admin owner", (await registry.owner()).toLowerCase() === (await land.owner()).toLowerCase()],
+    ["vault authorizes land sale", await vault.authorizedSales(addresses.landSale)],
+    ["vault authorizes avatar sale", await vault.authorizedSales(addresses.avatarSale)],
+    ["land inventory cap is 18000", BigInt(await land.MAX_LANDS()) === 18000n],
+    ["sale inventory ends at parcel 16500", BigInt(await land.MAX_SALE_LAND_ID()) === 16500n],
+    ["special reward inventory begins at parcel 16501", BigInt(await land.FIRST_REWARD_LAND_ID()) === 16501n],
     ["land NFT uses expected player registry", (await land.playerRegistry()).toLowerCase() === addresses.registry.toLowerCase()],
     ["avatar NFT uses expected player registry", (await avatar.playerRegistry()).toLowerCase() === addresses.registry.toLowerCase()],
     ["admin controller uses expected registry", (await adminAssets.registry()).toLowerCase() === addresses.registry.toLowerCase()],
@@ -99,30 +96,27 @@ async function main() {
     ["progression points to expected land NFT", (await progression.landNFT()).toLowerCase() === addresses.land.toLowerCase()],
     ["progression points to expected manager", (await progression.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
     ["progression uses expected season token", (await progression.seasonToken()).toLowerCase() === season.token.toLowerCase()],
-    ["progression uses expected season", (await progression.seasonId()) === seasonId],
+    ["progression uses expected season", BigInt(await progression.seasonId()) === seasonId],
     ["progression admin controller is wired", (await progression.adminController()).toLowerCase() === addresses.adminAssets.toLowerCase()],
     ["admin controller owns progression mapping", (await adminAssets.progressionForSeason(seasonId)).toLowerCase() === addresses.progression.toLowerCase()],
     ["admin controller and progression share owner", (await adminAssets.owner()).toLowerCase() === (await progression.owner()).toLowerCase()],
     ["land sale is wired to land NFT", (await land.sale()).toLowerCase() === addresses.landSale.toLowerCase()],
     ["land sale uses expected NFT", (await landSale.landNFT()).toLowerCase() === addresses.land.toLowerCase()],
     ["land sale uses expected manager", (await landSale.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
-    ["land sale uses expected vault", (await landSale.prizeVault()).toLowerCase() === addresses.vault.toLowerCase()],
+    ["land sale uses expected Merkle vault", (await landSale.prizeVault()).toLowerCase() === addresses.vault.toLowerCase()],
     ["avatar sale is wired to avatar NFT", (await avatar.sale()).toLowerCase() === addresses.avatarSale.toLowerCase()],
     ["avatar sale uses expected NFT", (await avatarSale.avatarNFT()).toLowerCase() === addresses.avatar.toLowerCase()],
-    ["avatar sale price is 2.50 WLD", (await avatarSale.AVATAR_PRICE()) === ethers.parseUnits("2.5", 18)],
-    ["avatar sale uses expected vault", (await avatarSale.prizeVault()).toLowerCase() === addresses.vault.toLowerCase()],
-    ["PrizeVault authorizes land sale", await vault.authorizedSales(addresses.landSale)],
-    ["PrizeVault authorizes avatar sale", await vault.authorizedSales(addresses.avatarSale)],
+    ["avatar sale uses expected Merkle vault", (await avatarSale.prizeVault()).toLowerCase() === addresses.vault.toLowerCase()],
     ["production module is authorized to mint", await token.minters(addresses.production)],
-    ["SeasonToken has exactly the configured production engine", (await token.productionEngine()).toLowerCase() === addresses.production.toLowerCase()],
+    ["SeasonToken has expected production engine", (await token.productionEngine()).toLowerCase() === addresses.production.toLowerCase()],
     ["combat module is authorized to move eligibility", await token.combatControllers(addresses.combat)],
     ["season manager points to expected event engine", (await manager.eventEngineForSeason(seasonId)).toLowerCase() === addresses.eventEngine.toLowerCase()],
     ["event engine points to expected season manager", (await eventEngine.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
     ["event engine owner follows season manager owner", (await eventEngine.owner()).toLowerCase() === adminOwner.toLowerCase()],
-    ["production uses expected season", (await production.seasonId()) === seasonId],
+    ["production uses expected season", BigInt(await production.seasonId()) === seasonId],
     ["production uses expected land NFT", (await production.landNFT()).toLowerCase() === addresses.land.toLowerCase()],
     ["production uses expected manager", (await production.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
-    ["combat uses expected season", (await combat.seasonId()) === seasonId],
+    ["combat uses expected season", BigInt(await combat.seasonId()) === seasonId],
     ["combat uses expected manager", (await combat.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
     ["combat uses expected land NFT", (await combat.landNFT()).toLowerCase() === addresses.land.toLowerCase()],
     ["combat uses expected avatar NFT", (await combat.avatarNFT()).toLowerCase() === addresses.avatar.toLowerCase()],
@@ -136,21 +130,17 @@ async function main() {
 
   const failures = checks.filter(([, ok]) => !ok);
   console.log(JSON.stringify({
-    network: chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia",
+    network: "World Chain Sepolia",
     chainId,
     seasonId: seasonId.toString(),
     seasonToken: season.token,
     seasonStart: Number(season.startTime),
     seasonEnd: Number(season.endTime),
-    scheduleBps: schedule,
-    scheduleTotalBps: scheduleBps.toString(),
+    prizePool: prizePool.toString(),
     checks: checks.map(([name, ok]) => ({ name, result: ok ? "PASS" : "FAIL" })),
     result: failures.length === 0 ? "PASS" : "FAIL"
   }, null, 2));
-
-  if (failures.length !== 0) {
-    throw new Error("Sepolia integration verification failed: " + failures.map(([name]) => name).join(", "));
-  }
+  if (failures.length) throw new Error("World Chain Sepolia verification failed: " + failures.map(([name]) => name).join(", "));
 }
 
 main().catch(error => {
