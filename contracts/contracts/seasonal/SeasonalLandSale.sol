@@ -13,6 +13,7 @@ interface ISaleSeasonRouter {
     function activeLandSalesSeason() external view returns (uint256);
     function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
     function isLandSalesWindowOpen(uint256 seasonId) external view returns (bool);
+    function isPresaleActive(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
     function seasonLandNFT(uint256 seasonId) external view returns (address);
     function landPriceOf(uint256 seasonId) external view returns (uint256);
@@ -54,6 +55,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     address public immutable creatorTreasury;
     address public liquidityTreasury;
     uint256 public liquidityReserveAccrued;
+    mapping(uint256 => uint256) public presaleGrossRaised;
+    mapping(uint256 => uint256) public presaleLiquidityAccrued;
     bool public liquidityTreasuryConfigured;
     uint256 public immutable initialLandPrice;
 
@@ -83,6 +86,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     }
 
     event LiquidityTreasuryConfigured(address indexed treasury);
+    event PresaleFundsRecorded(uint256 indexed seasonId, uint256 grossRaised, uint256 liquidityAllocated);
 
     event LandPurchased(
         address indexed buyer,
@@ -227,6 +231,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         uint256 prizeAmount = Math.mulDiv(amount, PRIZE_BPS, BPS_DENOMINATOR);
         uint256 developmentAmount = Math.mulDiv(amount, DEVELOPMENT_BPS, BPS_DENOMINATOR);
         uint256 liquidityAmount = Math.mulDiv(amount, LIQUIDITY_BPS, BPS_DENOMINATOR);
+        bool isPresalePurchase = seasonManager.isPresaleActive(prizeSeasonId);
         uint256 creatorAmount = amount - prizeAmount - developmentAmount - liquidityAmount;
 
         wld.safeTransferFrom(msg.sender, address(this), amount);
@@ -235,6 +240,13 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         wld.safeTransfer(developmentTreasury, developmentAmount);
         if (liquidityTreasury == address(this)) liquidityReserveAccrued += liquidityAmount;
         else wld.safeTransfer(liquidityTreasury, liquidityAmount);
+        if (isPresalePurchase) {
+            presaleGrossRaised[prizeSeasonId] += amount;
+            presaleLiquidityAccrued[prizeSeasonId] += liquidityAmount;
+            emit PresaleFundsRecorded(
+                prizeSeasonId, presaleGrossRaised[prizeSeasonId], presaleLiquidityAccrued[prizeSeasonId]
+            );
+        }
         wld.safeTransfer(creatorTreasury, creatorAmount);
 
         firstLandId = landIds[0];
