@@ -7,7 +7,7 @@ Este flujo está limitado a **World Chain Sepolia (chainId 4801)**. No despliega
 ## Separación de responsabilidades
 
 1. **Crear la temporada:** el primer script prepara la llamada `SeasonManager.createSeason`. Con una Safe, genera un JSON para Safe Transaction Builder; con propietario EOA, la ejecuta directamente.
-2. **Desplegar activos y módulos:** después de crear la temporada, la cuenta operadora despliega diez contratos nuevos: `SeasonalLandNFT`, `CombatAvatarNFT`, `SeasonalLandSale`, `CombatAvatarSale`, `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine`, `CombatEngine` y un `AdminAssetController` exclusivo de esa temporada. Cada NFT se configura con el `seasonId` confirmado y reinicia su ID local desde `00001`.
+2. **Desplegar activos y módulos:** después de crear la temporada, la cuenta operadora despliega once contratos nuevos: `SeasonalLandNFT`, `CombatAvatarNFT`, `SeasonalLandSale`, `CombatAvatarSale`, `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine`, `CombatEngine` y un `AdminAssetController` exclusivo de esa temporada. Cada NFT se configura con el `seasonId` confirmado y reinicia su ID local desde `00001`.
 3. **Configurar la temporada:** si el propietario es una Safe, el script genera un lote JSON con catorce llamadas administrativas. La Safe las ejecuta con dos de sus tres firmantes. Si el propietario es una EOA, el script ejecuta esas llamadas desde la billetera propietaria.
 
 Cada temporada tiene sus propios contratos NFT de parcelas y avatares, sus propias ventas y su propio controlador administrativo. Los identificadores visibles son `PLOT S1 00001`, `PLOT S2 00001`, etc.; el array compacto de parcelas pertenece al NFT de esa temporada y almacena los IDs locales realmente acuñados.
@@ -70,7 +70,7 @@ La última llamada vincula el NFT de parcelas a ProductionEngine y registra los 
 ## Límites y precauciones
 
 - Ningún script solicita firmas de la Safe ni envía las llamadas administrativas.
-- El paso 2 sí despliega diez contratos desde la cuenta operadora y consume gas. En modo Safe, solo las llamadas administrativas quedan pendientes de las firmas.
+- El paso 2 sí despliega once contratos desde la cuenta operadora y consume gas. En modo Safe, solo las llamadas administrativas quedan pendientes de las firmas.
 - Si la temporada empieza antes de terminar la configuración, el script se detiene; no se intenta una configuración retroactiva.
 - Los archivos JSON incluyen el checksum de integridad compatible con Transaction Builder, se generan localmente y se excluyen de Git. No compartir archivos que incluyan información privada añadida manualmente.
 - La CI prueba la estructura y legibilidad ABI del formato JSON, pero todavía no se ha hecho una importación real en la interfaz de Safe ni una ejecución en Sepolia. Esa prueba visual sigue pendiente.
