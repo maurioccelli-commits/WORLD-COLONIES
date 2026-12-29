@@ -27,6 +27,7 @@ describe("Combat avatar soulbound sale", function () {
     expect(await avatarNFT.name()).to.equal("WORLD COLONIES AVATAR S1");
     expect(await avatarNFT.symbol()).to.equal("AVATAR-S1");
     await manager.setSeasonAvatarNFT(1, await avatarNFT.getAddress());
+    await manager.setSeasonPrices(1, ethers.parseEther("1"), ethers.parseUnits("2.5", 18), ethers.parseUnits("0.05", 18), ethers.parseUnits("0.05", 18));
 
     const Sale = await ethers.getContractFactory("CombatAvatarSale");
     const sale = await Sale.deploy(
@@ -36,14 +37,14 @@ describe("Combat avatar soulbound sale", function () {
       await manager.getAddress(),
       await vault.getAddress(),
       development.address,
-      creator.address,
-      ethers.parseUnits("2.5", 18)
+      creator.address
     );
 
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await avatarNFT.setSale(await sale.getAddress());
     await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 5 * 24 * 60 * 60]);
     await ethers.provider.send("evm_mine", []);
+    await manager.openAvatarSales(1);
 
     const price = ethers.parseUnits("2.5", 18);
     await wld.mint(buyer.address, ethers.parseUnits("1000", 18));
@@ -62,15 +63,18 @@ describe("Combat avatar soulbound sale", function () {
     expect(await sale.paused()).to.equal(true);
   });
 
-  it("reports the automatic phase-two window as saleStarted without an owner transaction", async function () {
-    const { sale, manager } = await deployFixture();
+  it("reports avatar sales only after explicit administrator opening in phase two", async function () {
+    const { owner, sale, manager } = await deployFixture({ openAvatarSales: false });
+    expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
+    expect(await sale.saleStarted()).to.equal(false);
+    await manager.openAvatarSales(1);
     expect(await manager.activeAvatarSalesSeason()).to.equal(1n);
     expect(await sale.saleStarted()).to.equal(true);
     await manager.setModuleState(1, 1, 1, ethers.id("pause avatar sales"));
     expect(await sale.saleStarted()).to.equal(false);
   });
 
-  it("sells multiple avatars at 2.50 WLD each and splits payment 75/10/5/10", async function () {
+  it("sells multiple avatars at the administrator-configured season price and splits payment 75/10/5/10", async function () {
     const { owner, buyer, development, creator, wld, vault, avatarNFT, sale, price } = await deployFixture();
     
     const total = price * 2n;
