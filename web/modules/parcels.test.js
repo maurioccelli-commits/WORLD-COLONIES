@@ -17,8 +17,11 @@ test("parcel cards show defense from each parcel's actual progression state",()=
 test("parcel cards display only the unclaimed production and claimable complete hours",()=>{
  assert.match(source,/currentProduction\.pendingProduction\(id\)/);
  assert.match(source,/Producción sin reclamar/);
- assert.match(source,/horas completas para reclamar/);
+ assert.match(source,/horas completas acumuladas/);
  assert.match(source,/refreshProductionClaimButton/);
+ assert.match(source,/lastParcelClaimAt/);
+ assert.match(source,/data-claim-ready/);
+ assert.match(source,/claimSingleProduction/);
 });
 
 test("a 1–100 parcel request is submitted as one atomic operation",()=>{
