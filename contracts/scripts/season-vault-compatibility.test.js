@@ -10,6 +10,7 @@ const deploy = fs.readFileSync(path.join(__dirname, "deploy-season-modules.js"),
 const merkleFinalizer = fs.readFileSync(path.join(__dirname, "finalize-merkle-season.js"), "utf8");
 const packageJson = JSON.parse(fs.readFileSync(path.join(contractsDir, "package.json"), "utf8"));
 const indexer = fs.readFileSync(path.join(__dirname, "ranking-indexer.js"), "utf8");
+const { allocatePrizes, PRIZE_SCHEDULE_BPS, MAX_WINNERS } = require("./ranking-indexer");
 
 test("100-position season deployment requires MerklePrizeVault and its 24-hour review window", () => {
   assert.match(deploy, /function ROOT_REVIEW_PERIOD\(\) view returns\(uint64\)/);
@@ -38,4 +39,16 @@ test("Merkle indexer uses the approved 100-position prize schedule and redistrib
   assert.match(indexer, /Array\(50\)\.fill\(33\)/);
   assert.match(indexer, /occupiedWeight/);
   assert.match(indexer, /allocated !== pool/);
+});
+
+test("100-position schedule sums to 100% and redistributes all WLD with fewer winners", () => {
+  assert.equal(MAX_WINNERS, 100);
+  assert.equal(PRIZE_SCHEDULE_BPS.length, 100);
+  assert.equal(PRIZE_SCHEDULE_BPS.reduce((sum, share) => sum + share, 0), 10000);
+  const rows = Array.from({ length: 50 }, (_, index) => ({ account: "0x" + (index + 1).toString(16).padStart(40, "0"), score: String(1000 - index) }));
+  const allocated = allocatePrizes(rows, 1000000n);
+  assert.equal(allocated.length, 50);
+  assert.equal(allocated.reduce((sum, row) => sum + row.amount, 0n), 1000000n);
+  assert.equal(allocated[0].rank, 1);
+  assert.equal(allocated[49].rank, 50);
 });
