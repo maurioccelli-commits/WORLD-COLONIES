@@ -1,5 +1,5 @@
 const GLOBE_TOTAL=18000;
-const globeState={points:[],yaw:-0.48,pitch:0.18,rotation:null,zoom:1.12,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,lastTrackball:null,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,canvas:null,ctx:null,width:0,height:0,raf:0};
+const globeState={points:[],yaw:-0.48,pitch:0.18,rotation:null,zoom:1.12,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,lastTrackball:null,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,pinchLastAngle:0,canvas:null,ctx:null,width:0,height:0,raf:0};
 function qNormalize(q){const n=Math.hypot(...q)||1;return q.map(v=>v/n)}
 function qMultiply(a,b){return [a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]]}
 function qRotate(q,v){const p=[0,v[0],v[1],v[2]],c=[q[0],-q[1],-q[2],-q[3]],r=qMultiply(qMultiply(q,p),c);return [r[1],r[2],r[3]]}
@@ -44,7 +44,9 @@ function initGlobe(){
    if(globeState.pointers.size===2){
     const pts=[...globeState.pointers.values()];
     globeState.pinchStartDistance=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
-    globeState.pinchStartZoom=globeState.zoom;globeState.moved=true;globeState.drag=false;
+    globeState.pinchStartZoom=globeState.zoom;
+    globeState.pinchLastAngle=Math.atan2(pts[1].y-pts[0].y,pts[1].x-pts[0].x);
+    globeState.moved=true;globeState.drag=false;
     canvas.classList.remove("dragging");return;
    }
    if(globeState.pointers.size>2)return;
@@ -56,7 +58,18 @@ function initGlobe(){
    if(globeState.pointers.size>=2){
     const pts=[...globeState.pointers.values()];
     const distance=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    const angle=Math.atan2(pts[1].y-pts[0].y,pts[1].x-pts[0].x);
+    let twist=angle-globeState.pinchLastAngle;
+    while(twist>Math.PI)twist-=Math.PI*2;
+    while(twist<-Math.PI)twist+=Math.PI*2;
+    if(Math.abs(twist)>.0001){
+     const half=twist/2,roll=[Math.cos(half),0,0,Math.sin(half)];
+     ensureGlobeRotation();
+     globeState.rotation=qNormalize(qMultiply(roll,globeState.rotation));
+     globeState.pinchLastAngle=angle;
+    }
     if(globeState.pinchStartDistance>0)setGlobeZoom(globeState.pinchStartZoom*distance/globeState.pinchStartDistance);
+    scheduleGlobeDraw();
     return;
    }
    if(!globeState.drag)return;
