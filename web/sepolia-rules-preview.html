@@ -34,11 +34,11 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 .world-view #page-combat .globeControls{right:18px;bottom:18px}
 .world-view #page-combat .globeLayout>div:first-child>.row{position:absolute;left:18px;bottom:55px;z-index:4}
 .world-view #page-combat .targetPanel.is-hidden{display:none!important}
-.targetPanel{position:absolute;z-index:6;right:16px;top:68px;bottom:16px;width:min(220px,calc(100vw - 32px));max-height:25dvh;overflow:auto;padding:7px!important;gap:4px;background:#091725ed;border:1px solid #3a6477;box-shadow:0 12px 40px #0009;backdrop-filter:blur(12px)}
+.targetPanel{position:absolute;z-index:6;left:50%;right:auto;transform:translateX(-50%);top:68px;bottom:16px;width:min(240px,calc(100vw - 32px));max-height:25dvh;overflow:auto;padding:7px!important;gap:4px;background:#091725ed;border:1px solid #3a6477;box-shadow:0 12px 40px #0009;backdrop-filter:blur(12px)}
 .world-view #page-combat>.layout{display:none}
 .worldExit{position:absolute;z-index:8;left:16px;top:15px;padding:8px 12px!important;background:#102a3b!important;border:1px solid #4a7789!important;color:#eafaff!important}.globeWallet{position:absolute;z-index:9;right:16px;top:15px;max-width:min(48vw,360px);padding:8px 12px;border:1px solid #4a7789;border-radius:999px;background:#071522ed;color:#dff8ff;font:11px/1.3 ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 5px 18px #0008;pointer-events:none}
 @media(max-width:700px){
- .world-view #page-combat .targetPanel{top:auto;left:auto;right:10px;bottom:62px;width:min(220px,calc(100vw - 32px));max-height:18dvh;padding:6px!important;gap:3px}
+ .world-view #page-combat .targetPanel{top:auto;left:50%;right:auto;transform:translateX(-50%);bottom:62px;width:min(240px,calc(100vw - 32px));max-height:18dvh;padding:6px!important;gap:3px}
  .world-view #page-combat .targetOrb{display:none}
  .world-view #page-combat #targetParcelInfo{display:flex;align-items:center;gap:8px}
  .world-view #page-combat #targetParcelInfo .eyebrow{display:none}
