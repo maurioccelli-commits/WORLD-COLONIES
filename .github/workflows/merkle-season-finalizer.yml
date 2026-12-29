@@ -63,6 +63,6 @@ jobs:
           DEPLOYMENT_BLOCK: ${{ vars.DEPLOYMENT_BLOCK }}
           MERKLE_RANKING_OUTPUT_PATH: ./artifacts/merkle-ranking.json
           FINALIZER_NETWORK: ${{ vars.MERKLE_FINALIZER_NETWORK }}
-        run: npm run finalize:merkle-season -- --network "$FINALIZER_NETWORK"
+        run: npm run finalize:season -- --network "$FINALIZER_NETWORK"
 
     
