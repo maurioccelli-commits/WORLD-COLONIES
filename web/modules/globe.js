@@ -67,7 +67,7 @@ function initGlobeRenderer(){
    outColor=vec4(c,1.0);return;
   }
   if(v_depth<=0.0)discard;
-  vec3 c=v_status>1.5?vec3(1.0,.14,.14):(v_status>.5?vec3(1.0,.68,.0):vec3(.78,.86,.94));
+  vec3 c=v_status>1.5?vec3(.82,.34,.40):(v_status>.5?vec3(1.0,.68,.0):vec3(.78,.86,.94));
   float alpha=v_status>.5?.96:.13;
   float edge=min(min(v_uv.x,1.0-v_uv.x),min(v_uv.y,1.0-v_uv.y));
   float aa=max(fwidth(edge),.001);
@@ -352,7 +352,7 @@ function drawGlobe(){
    if(a.depth>0||b.depth>0){gridPath.moveTo(a.x,a.y);gridPath.lineTo(b.x,b.y);}
   }
  }
- ctx.fillStyle="#ff2424";ctx.globalAlpha=.96;ctx.fill(ownPath);
+ ctx.fillStyle="#d66b78";ctx.globalAlpha=.96;ctx.fill(ownPath);
  ctx.fillStyle="#ffb000";ctx.globalAlpha=.90;ctx.fill(occupiedPath);
  ctx.fillStyle="#dcecff";ctx.globalAlpha=.12;ctx.fill(freePath);
  ctx.globalAlpha=1;ctx.strokeStyle="#000000";ctx.lineWidth=Math.max(.8,1.05*Math.min(2.8,Math.sqrt(globeState.zoom)));ctx.stroke(gridPath);
@@ -507,7 +507,7 @@ initGlobe();
  marker.setAttribute("aria-label","Versión de la vista previa y motor gráfico activo");
  marker.style.cssText="position:fixed;z-index:1190;right:10px;bottom:calc(112px + env(safe-area-inset-bottom));padding:5px 8px;border:1px solid #456477;border-radius:8px;background:#071522eF;color:#c6dce8;font:9px/1.25 ui-monospace,SFMono-Regular,monospace;letter-spacing:.02em;pointer-events:none;box-shadow:0 3px 12px #0007;max-width:calc(100vw - 20px);white-space:nowrap";
  document.body.appendChild(marker);
- const update=()=>{marker.textContent=globeState.gl?"PREVIEW 2026.12.29-D · WEBGL2":"PREVIEW 2026.12.29-D · CANVAS 2D · "+(globeState.glError||"causa desconocida").slice(0,72)};
+ const update=()=>{marker.textContent=globeState.gl?"PREVIEW 2026.12.29-E · WEBGL2":"PREVIEW 2026.12.29-E · CANVAS 2D · "+(globeState.glError||"causa desconocida").slice(0,72)};
  update();
  setTimeout(update,250);
 })();
