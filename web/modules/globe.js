@@ -216,7 +216,7 @@ function hitGlobe(x,y){
  return null;
 }
 function setGlobeZoom(z){
- const next=Math.max(.85,Math.min(5.5,z));
+ const next=Math.max(.85,Math.min(7.0,z));
  if(Math.abs(next-globeState.zoom)<.001)return;
  globeState.zoom=next;drawGlobe();
 }
