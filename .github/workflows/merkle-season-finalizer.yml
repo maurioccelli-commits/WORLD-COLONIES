@@ -36,16 +36,18 @@ jobs:
       - name: Validate finalizer configuration
         env:
           DEPLOYER_PRIVATE_KEY: ${{ secrets.MERKLE_FINALIZER_PRIVATE_KEY }}
-          WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
           WORLDCHAIN_SEPOLIA_RPC_URL: ${{ secrets.WORLDCHAIN_SEPOLIA_RPC_URL }}
           FINALIZER_NETWORK: ${{ vars.MERKLE_FINALIZER_NETWORK }}
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
           SEASON_ID: ${{ vars.SEASON_ID }}
           DEPLOYMENT_BLOCK: ${{ vars.DEPLOYMENT_BLOCK }}
+          CONFIRM_MERKLE_SEASON_FINALIZATION: ${{ secrets.CONFIRM_MERKLE_SEASON_FINALIZATION }}
         run: |
           set -euo pipefail
           test -n "$DEPLOYER_PRIVATE_KEY" || { echo "Missing MERKLE_FINALIZER_PRIVATE_KEY"; exit 1; }
           test -n "$SEASON_MANAGER_ADDRESS" || { echo "Missing SEASON_MANAGER_ADDRESS"; exit 1; }
+          test -n "$SEASON_ID" || { echo "Missing SEASON_ID"; exit 1; }
+          test "$CONFIRM_MERKLE_SEASON_FINALIZATION" = "YES" || { echo "Explicit finalization approval is required"; exit 1; }
           test -n "$DEPLOYMENT_BLOCK" || { echo "Missing DEPLOYMENT_BLOCK"; exit 1; }
           test "$FINALIZER_NETWORK" = "worldchainSepolia" || { echo "This branch only permits World Chain Sepolia finalization"; exit 1; }
           test -n "$WORLDCHAIN_SEPOLIA_RPC_URL" || { echo "Missing WORLDCHAIN_SEPOLIA_RPC_URL"; exit 1; }
