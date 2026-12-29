@@ -160,18 +160,10 @@ body{padding-bottom:104px}
 </head>
 <body>
 <main class="wrap">
-<div class="notice warn" style="margin:12px auto;max-width:1180px">DEMO WORLD CHAIN SEPOLIA · MODO SOLO LECTURA · No se envían transacciones ni se habilitan compras, reclamos, ataques ni administración.</div>
 <header class="top">
   <div class="brand"><div class="logo"></div><div><div class="eyebrow">World Chain · Seasonal strategy</div><h1>WORLD COLONIES</h1></div></div>
   <div class="wallet"><span id="walletState" class="status">Billetera desconectada</span><select id="seasonSelect" class="field hidden" style="width:auto;max-width:180px;padding:9px" onchange="selectSeason()"></select><button id="connectBtn" onclick="connectWallet()">Conectar MetaMask</button><button class="secondary hidden" id="faucetBtn" onclick="requestDevnetFaucet()">Saldo de prueba</button></div>
 </header>
-<section class="hero">
-  <div class="heroText"><div class="eyebrow" id="seasonLabel">Candidata de reglas · revisión</div><h2>Conquistá territorio.<br>Defendé tu colonia.</h2><p>Interfaz original de Sepolia, conectada al código de reglas actualizado para revisar pantallas, cálculos y restricciones antes de un nuevo despliegue.</p><span class="pill" id="networkPill">Vista previa visual · contratos aún no activos</span></div>
-</section>
-<section class="panel" style="margin:12px 0;border-color:#8b6b37;background:linear-gradient(135deg,#2a2114,#111b27)">
-  <div class="row"><h3 style="margin:0;color:#f5d99b">🧪 Versión de revisión · reglas candidatas</h3><span class="pill">Solo lectura</span></div>
-  <p class="small" style="margin:8px 0 0;color:#ead7ad">Esta copia conserva la interfaz del juego publicado en Sepolia y carga los módulos de la candidata de reglas. Los contratos que se consultan en Sepolia pertenecen al despliegue anterior: sus datos no prueban que las reglas nuevas estén activas on-chain. Todas las escrituras están bloqueadas; no se realizan compras, reclamos, ataques, mejoras ni transacciones.</p>
-</section>
 <section class="grid">
   <div class="stat"><small>Temporada · inicio / cierre</small><strong id="seasonClock">—</strong><em id="seasonStatus">Conectá tu wallet</em></div>
   <div class="stat"><small>WLD disponible</small><strong id="wldBalance">—</strong><em>Compra de parcelas</em></div>
@@ -190,6 +182,14 @@ body{padding-bottom:104px}
 </nav>
 
 <section id="page-colony" class="page active">
+  <div class="notice warn" style="margin:12px auto;max-width:1180px">DEMO WORLD CHAIN SEPOLIA · MODO SOLO LECTURA · No se envían transacciones ni se habilitan compras, reclamos, ataques ni administración.</div>
+  <section class="hero">
+    <div class="heroText"><div class="eyebrow" id="seasonLabel">Candidata de reglas · revisión</div><h2>Conquistá territorio.<br>Defendé tu colonia.</h2><p>Interfaz original de Sepolia, conectada al código de reglas actualizado para revisar pantallas, cálculos y restricciones antes de un nuevo despliegue.</p><span class="pill" id="networkPill">Vista previa visual · contratos aún no activos</span></div>
+  </section>
+  <section class="panel" style="margin:12px 0;border-color:#8b6b37;background:linear-gradient(135deg,#2a2114,#111b27)">
+    <div class="row"><h3 style="margin:0;color:#f5d99b">🧪 Versión de revisión · reglas candidatas</h3><span class="pill">Solo lectura</span></div>
+    <p class="small" style="margin:8px 0 0;color:#ead7ad">Esta copia conserva la interfaz del juego publicado en Sepolia y carga los módulos de la candidata de reglas. Los contratos que se consultan en Sepolia pertenecen al despliegue anterior: sus datos no prueban que las reglas nuevas estén activas on-chain. Todas las escrituras están bloqueadas; no se realizan compras, reclamos, ataques, mejoras ni transacciones.</p>
+  </section>
   <section class="panel" style="margin-bottom:12px">
     <div class="row"><h3>🪪 Registro de jugador</h3><span class="pill">On-chain</span></div>
     <p class="small muted">Registrá esta billetera una sola vez. El registro es permanente y permite recibir concesiones administrativas de parcelas y avatares.</p>
