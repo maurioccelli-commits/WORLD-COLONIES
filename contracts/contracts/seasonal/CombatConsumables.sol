@@ -36,8 +36,6 @@ interface IConsumableCombatIdentity {
 contract CombatConsumables is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    uint256 public immutable initialShieldPrice;
-    uint256 public immutable initialAttackBoostPrice;
     uint256 public constant SHIELD_DURATION = 3 hours;
     uint256 public constant MAX_SHIELD_USES_PER_LOCAL_DAY = 2;
     uint256 public constant ARGENTINA_UTC_OFFSET = 3 hours;
@@ -119,8 +117,6 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
         seasonId = seasonId_;
-        initialShieldPrice = shieldPrice_;
-        initialAttackBoostPrice = attackBoostPrice_;
         PRIZE_BPS = prizeBps_;
         DEVELOPMENT_BPS = developmentBps_;
         CREATOR_BPS = creatorBps_;
