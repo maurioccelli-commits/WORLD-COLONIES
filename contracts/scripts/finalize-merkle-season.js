@@ -165,19 +165,21 @@ async function processSeason({ manager, managerOwner, provider, operator, season
 async function main() {
   const network = await ethers.provider.getNetwork();
   if (Number(network.chainId) !== 4801) throw new Error("El cierre Merkle automatizado está limitado a World Chain Sepolia (4801). Mainnet requiere una habilitación y revisión separadas.");
+  if (process.env.CONFIRM_MERKLE_SEASON_FINALIZATION !== "YES") throw new Error("Para enviar transacciones de cierre, configurá CONFIRM_MERKLE_SEASON_FINALIZATION=YES después de revisar la temporada y las direcciones.");
   if (!process.env.SEASON_MANAGER_ADDRESS) throw new Error("Missing required environment variable: SEASON_MANAGER_ADDRESS");
+  if (!process.env.SEASON_ID || !/^\\d+$/.test(process.env.SEASON_ID) || Number(process.env.SEASON_ID) < 1) {
+    throw new Error("SEASON_ID debe indicar explícitamente la temporada que se va a cerrar; no se procesan todas las temporadas implícitamente.");
+  }
   const [operator] = await ethers.getSigners();
   const manager = new ethers.Contract(process.env.SEASON_MANAGER_ADDRESS, MANAGER_ABI, operator);
   const managerOwner = await manager.owner();
   const seasonCount = Number(await manager.seasonCount());
-  const requestedSeason = process.env.SEASON_ID ? Number(process.env.SEASON_ID) : null;
+  const requestedSeason = Number(process.env.SEASON_ID);
   const deploymentBlock = process.env.DEPLOYMENT_BLOCK || "";
-  if (requestedSeason !== null && (!Number.isSafeInteger(requestedSeason) || requestedSeason < 1 || requestedSeason > seasonCount)) {
+  if (!Number.isSafeInteger(requestedSeason) || requestedSeason < 1 || requestedSeason > seasonCount) {
     throw new Error(`SEASON_ID must be between 1 and the configured season count (${seasonCount}).`);
   }
-  const seasons = requestedSeason === null
-    ? Array.from({ length: seasonCount }, (_, index) => index + 1)
-    : [requestedSeason];
+  const seasons = [requestedSeason];
   if (seasons.length === 0) {
     console.log("No seasons are configured; no transaction was sent.");
     return;
