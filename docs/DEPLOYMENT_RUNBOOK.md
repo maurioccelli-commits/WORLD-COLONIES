@@ -39,7 +39,7 @@ Los scripts aceptan parámetros de entorno. `deploy.js` exige configurar explíc
 | `DEVELOPMENT_TREASURY_ADDRESS` | requerido | Dirección verificada |
 | `CREATOR_TREASURY_ADDRESS` | requerido | Dirección verificada |
 
-Los precios de parcelas, avatares, escudos y potenciadores se configuran por temporada en `SeasonManager` antes del inicio y quedan congelados al comenzar. El reparto de parcelas, avatares y consumibles es fijo: 72,5/12,5/10/5. `CombatConsumables` y los scripts rechazan cualquier reparto alternativo. Mainnet exige que el despliegue proporcione explícitamente los precios económicos aprobados.
+Los precios de parcelas, avatares, escudos y potenciadores se configuran por temporada en `SeasonManager` antes del inicio y quedan congelados al comenzar. El reparto de parcelas, avatares y consumibles es fijo: 75/10/5/10. `CombatConsumables` y los scripts rechazan cualquier reparto alternativo. Mainnet exige que el despliegue proporcione explícitamente los precios económicos aprobados.
 
 ## 4. Despliegue de una temporada nueva
 
@@ -72,12 +72,12 @@ El módulo `Consumables` corresponde al ID 9 de `SeasonManager`. Antes de inicia
 
 Cada venta de parcela, avatar o consumible reparte:
 
-- 72,5% pozo de premios.
-- 12,5% desarrollo y operación.
+- 75% pozo de premios.
+- 10% desarrollo directo.
 - 10% creador.
-- 5% liquidez.
+- 5% liquidez, incluido dentro del 15% de desarrollo y operación.
 
-El 5% WLD se acumula o se envía a la tesorería configurada. La contraparte CLY saldrá de la tesorería del proyecto. Aún falta implementar y probar el gestor que transfiera y empareje ambos activos; no configurar una dirección de router o posición Uniswap como tesorería.
+El 5% WLD incluido en la partida de desarrollo y operación se acumula o se envía a la tesorería configurada. La contraparte CLY saldrá de la tesorería del proyecto. Aún falta implementar y probar el gestor que transfiera y empareje ambos activos; no configurar una dirección de router o posición Uniswap como tesorería.
 
 ## 6. Verificación posterior
 
