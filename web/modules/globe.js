@@ -4,22 +4,22 @@ function initGlobe(){
  const canvas=$("worldGlobe");if(!canvas)return;
  globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");
  if(!globeState.points.length){
-  const across=50,down=60;
-  const cubeSphere=(x,y,z)=>{
-   const xx=x*Math.sqrt(Math.max(0,1-y*y/2-z*z/2+y*y*z*z/3));
-   const yy=y*Math.sqrt(Math.max(0,1-z*z/2-x*x/2+z*z*x*x/3));
-   const zz=z*Math.sqrt(Math.max(0,1-x*x/2-y*y/2+x*x*y*y/3));
-   const len=Math.hypot(xx,yy,zz)||1;return {x:xx/len,y:yy/len,z:zz/len};
+  const across=120,down=150;
+  globeState.gridAcross=across;globeState.gridDown=down;
+  const sphere=(lat,lon)=>{
+   const c=Math.cos(lat);return {x:c*Math.cos(lon),y:Math.sin(lat),z:c*Math.sin(lon)};
   };
-  const faces=[
-   (u,v)=>cubeSphere(1,v,-u),(u,v)=>cubeSphere(-1,v,u),
-   (u,v)=>cubeSphere(u,1,-v),(u,v)=>cubeSphere(u,-1,v),
-   (u,v)=>cubeSphere(u,v,1),(u,v)=>cubeSphere(-u,v,-1)
-  ];
-  globeState.cubeFaces=faces;globeState.cubeAcross=across;globeState.cubeDown=down;
-  for(let face=0;face<6;face++)for(let row=0;row<down;row++)for(let col=0;col<across;col++){
-   const p=faces[face](-1+(col+.5)*2/across,1-(row+.5)*2/down);
-   globeState.points.push({...p,id:face*across*down+row*across+col+1,face,row,col});
+  globeState.gridVertices=[];
+  for(let row=0;row<=down;row++){
+   const lat=-Math.PI/2+Math.PI*row/down,line=[];
+   for(let col=0;col<=across;col++){
+    const lon=2*Math.PI*col/across;line.push(sphere(lat,lon));
+   }
+   globeState.gridVertices.push(line);
+  }
+  for(let row=0;row<down;row++)for(let col=0;col<across;col++){
+   const lat=-Math.PI/2+Math.PI*(row+.5)/down,lon=2*Math.PI*(col+.5)/across;
+   globeState.points.push({...sphere(lat,lon),id:row*across+col+1,row,col});
   }
  }
  resizeGlobe();
@@ -135,24 +135,19 @@ function drawGlobe(){
   ctx.beginPath();ctx.ellipse(cx,yy,rx,r*.105,0,0,Math.PI*2);ctx.stroke();
  }
  for(let k=0;k<6;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*Math.abs(Math.cos(k*Math.PI/6)),r,0,0,Math.PI*2);ctx.stroke()}
- const across=globeState.cubeAcross,down=globeState.cubeDown;
+ const across=globeState.gridAcross,down=globeState.gridDown;
  const cyaw=Math.cos(globeState.yaw),syaw=Math.sin(globeState.yaw),cp=Math.cos(globeState.pitch),sp=Math.sin(globeState.pitch);
- const faceVertices=[];
- for(let face=0;face<6;face++){
-  const verts=new Array((down+1)*(across+1)),fn=globeState.cubeFaces[face];
-  for(let row=0;row<=down;row++)for(let col=0;col<=across;col++){
-   const p=fn(-1+col*2/across,1-row*2/down);
-   const xx=p.x*cyaw-p.z*syaw,zz=p.x*syaw+p.z*cyaw,yy=p.y*cp-zz*sp,depth=p.y*sp+zz*cp;
-   verts[row*(across+1)+col]={x:cx+xx*r,y:cy-yy*r,depth};
-  }
-  faceVertices.push(verts);
- }
+ const gridVertices=globeState.gridVertices.map(line=>line.map(p=>{
+  const xx=p.x*cyaw-p.z*syaw,zz=p.x*syaw+p.z*cyaw,yy=p.y*cp-zz*sp,depth=p.y*sp+zz*cp;
+  return {x:cx+xx*r,y:cy-yy*r,depth};
+ }));
  // Dibujar siempre las 18.000 parcelas. La optimización no debe omitir
  // parcelas visibles: se conserva el renderizado directo sin arrays temporales.
  const scale=Math.min(2.8,Math.sqrt(globeState.zoom));
  for(let pointIndex=0;pointIndex<points.length;pointIndex++){
-  const p=points[pointIndex],v=faceVertices[p.face],i=p.row*(across+1)+p.col;
-  const depth=(v[i].depth+v[i+1].depth+v[i+across+2].depth+v[i+across+1].depth)/4;
+  const p=points[pointIndex],row=p.row,col=p.col;
+  const a=gridVertices[row][col],b=gridVertices[row][col+1],c=gridVertices[row+1][col+1],d=gridVertices[row+1][col];
+  const depth=(a.depth+b.depth+c.depth+d.depth)/4;
   if(depth<=0)continue;
   const isSelected=p.id===globeState.selected;
   // On-chain status when connected; illustrative samples only in disconnected preview.
@@ -161,7 +156,6 @@ function drawGlobe(){
   const occupied=wallet?globeOccupiedIds.has(p.id):previewOccupied;
   const own=wallet?occupied&&ownedIds.includes(p.id):previewOwned;
   const color=own?"#ff2424":occupied?"#ffb000":"#dcecff";
-  const a=v[i],b=v[i+1],c=v[i+across+2],d=v[i+across+1];
   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
   ctx.globalAlpha=own ? .96 : occupied ? .90 : .12;ctx.fillStyle=color;ctx.fill();
   ctx.globalAlpha=1;ctx.strokeStyle="#000000";
