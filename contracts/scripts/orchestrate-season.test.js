@@ -48,6 +48,9 @@ test("orchestration runs creation before module deployment and refuses blind ret
 test("partial season recovery requires an explicit ID, matching config and pre-presale state", () => {
   assert.match(source, /RESUME_SEASON_ID/);
   assert.match(source, /season-created-needs-module-preparation/);
+  assert.match(source, /module-preparation-incomplete/);
+  assert.match(source, /wiringStatus/);
+  assert.match(source, /No se reintenta automáticamente: requiere reconciliar/);
   assert.match(source, /La configuración actual no coincide exactamente/);
   assert.match(source, /La preventa ya comenzó/);
   assert.match(source, /Se detectó configuración parcial de módulos/);
