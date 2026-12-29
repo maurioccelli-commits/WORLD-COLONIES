@@ -17,7 +17,6 @@ on:
       - "devnet/**"
       - ".github/workflows/contracts-ci.yml"
       - ".github/workflows/sepolia-integration.yml"
-      - ".github/workflows/season-finalizer.yml"
       - ".github/workflows/merkle-season-finalizer.yml"
 
 jobs:
