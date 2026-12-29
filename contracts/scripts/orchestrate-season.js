@@ -142,7 +142,7 @@ async function main() {
 
   const resumeIdText = String(process.env.RESUME_SEASON_ID || "").trim();
   if (resumeIdText) {
-    if (!/^\\d+$/.test(resumeIdText) || BigInt(resumeIdText) <= 0n) {
+    if (!/^\d+$/.test(resumeIdText) || BigInt(resumeIdText) <= 0n) {
       throw new Error("RESUME_SEASON_ID debe ser un identificador positivo.");
     }
     const resumeId = BigInt(resumeIdText);
@@ -205,7 +205,7 @@ async function main() {
       state.stage = "module-preparation-incomplete";
       state.error = error.message;
       state.lastUpdatedAt = new Date().toISOString();
-      fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\\n", { mode: 0o600 });
+      fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
       throw error;
     }
     state.stage = "modules-deployed-and-configured";
