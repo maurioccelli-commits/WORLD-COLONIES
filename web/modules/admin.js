@@ -197,7 +197,7 @@ async function runMerkleHealthProbe(key,timeout){
    "function emergencyPaused() view returns(bool)",
    "function getModuleState(uint256,uint8) view returns(uint8)"
   ]);
-  const vaultCheck=adminHealthContract(addr("prizeVault"),["function authorizedSales(address) view returns(bool)"]);
+  const vaultCheck=adminHealthContract(addr("merklePrizeVault"),["function authorizedSales(address) view returns(bool)"]);
   const [id,landAddress,consumablesManager,engine,combatLink,engineManager,shieldPrice,boostPrice,prizeBps,developmentBps,creatorBps,liquidityBps,duration,dailyLimit,wldAddress,saleWld,authorized,operational,state,emergencyPaused]=await timeout(Promise.all([
    combatConsumables.seasonId(),combatConsumables.landNFT(),combatConsumables.seasonManager(),combatConsumables.combatEngine(),combat.consumables(),combat.seasonManager(),
    combatConsumables.SHIELD_PRICE(),combatConsumables.ATTACK_BOOST_PRICE(),combatConsumables.PRIZE_BPS(),combatConsumables.DEVELOPMENT_BPS(),combatConsumables.CREATOR_BPS(),combatConsumables.LIQUIDITY_BPS(),combatConsumables.SHIELD_DURATION(),
