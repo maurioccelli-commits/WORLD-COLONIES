@@ -127,3 +127,14 @@ test("deployment journal retries the exact signed transaction after a broadcast 
   resumed.close();
   f.cleanup();
 });
+
+const deploySource = fs.readFileSync(path.join(__dirname, "deploy-season-modules.js"), "utf8");
+
+test("season module deployment uses journaled signed deployments and guards NFT setup on resume", () => {
+  assert.match(deploySource, /openDeploymentJournal/);
+  assert.match(deploySource, /deploymentJournal\.deploy\(name, args\)/);
+  assert.match(deploySource, /new ethers\.Wallet\(process\.env\.DEPLOYER_PRIVATE_KEY/);
+  assert.match(deploySource, /seasonIdentityConfigured\(\)/);
+  assert.match(deploySource, /currentLandSale/);
+  assert.doesNotMatch(deploySource, /factory\.deploy\(\.\.\.args\)/);
+});
