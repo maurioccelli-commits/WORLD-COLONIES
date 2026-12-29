@@ -643,7 +643,7 @@ async function readAdminSaleStatus(configKey){
 const ADMIN_OPERATIONS_ABI=[
  "function getModuleState(uint256,uint8) view returns(uint8)","function isModuleOperational(uint256,uint8) view returns(bool)",
  "function emergencyPaused() view returns(bool)","function activeLandSalesSeason() view returns(uint256)",
- "function activeAvatarSalesSeason() view returns(uint256)","function seasons(uint256) view returns(address,uint64,uint64)",
+ "function activeAvatarSalesSeason() view returns(uint256)","function avatarSalesOpened(uint256) view returns(bool)","function seasons(uint256) view returns(address,uint64,uint64)",
  "function openLandSales(uint256)","function openAvatarSales(uint256)","function setModuleState(uint256,uint8,uint8,bytes32)",
  "function setEmergencyPause(bool,bytes32)"
 ];
@@ -765,7 +765,11 @@ async function openAdminSale(kind){
   const descriptors=[];
   if(!(await saleRead.saleStarted()))descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"startSale",args:[]});
   if(await saleRead.paused())descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"resumeSale",args:[]});
-  descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:fn,args:[seasonId]});
+  if(kind==="avatar"&&await adminOperationsContract().avatarSalesOpened(seasonId)){
+   descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:"setModuleState",args:[seasonId,1,0,ethers.id("Admin panel: resume avatar sales")]});
+  }else{
+   descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:fn,args:[seasonId]});
+  }
   await submitAdminOperations(descriptors,"WORLD COLONIES · apertura venta "+kind,
    "Preparación local de la venta y apertura explícita on-chain de "+kind+" para temporada "+seasonId+".");
   {
