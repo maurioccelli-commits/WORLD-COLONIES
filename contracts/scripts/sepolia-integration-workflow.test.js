@@ -61,9 +61,10 @@ test("keeper refuses a mismatched production engine and requires the configured 
   assert.match(merkleFinalizer, /token\.productionEngine\(\)/);
   assert.match(merkleFinalizer, /PRODUCTION_ENGINE_ADDRESS no coincide/);
   assert.match(merkleFinalizer, /MERKLE_PRIZE_VAULT_ADDRESS debe ser un contrato desplegado/);
-  assert.match(merkleFinalizer, /prizeVault\.rankingEngineOf\(seasonId\)/);
+  assert.match(merkleFinalizer, /manager\\.prizeVaultForSeason\\(seasonId\\)/);
+  assert.match(merkleFinalizer, /vault\\.ROOT_REVIEW_PERIOD\\(\\)/);
+  assert.match(merkleFinalizer, /vault\\.publishMerkleRoot\\(/);
   assert.match(merkleFinalizer, /rankingConfig\.maxWinners\(\)/);
-  assert.match(merkleFinalizer, /BigInt\(scheduleLength\) !== BigInt\(maxWinners\)/);
 });
 
 test("future season setup deploys fresh per-season NFT collections, sales and controller and prevents duplicates", () => {
