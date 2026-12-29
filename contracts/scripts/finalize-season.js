@@ -104,15 +104,16 @@ async function main() {
     throw new Error("PRIZE_VAULT_ADDRESS debe ser un contrato desplegado: el cierre incluye obligatoriamente la asignación de premios.");
   }
   const prizeVault = new ethers.Contract(prizeVaultAddress, PRIZE_VAULT_ABI, operator);
-  const [vaultManager, vaultRanking, scheduleConfigured, scheduleLength] = await Promise.all([
+  const rankingConfig = new ethers.Contract(rankingAddress, ["function maxWinners() view returns(uint8)"], ethers.provider);
+  const [vaultManager, vaultRanking, scheduleConfigured, scheduleLength, maxWinners] = await Promise.all([
     prizeVault.seasonManager(), prizeVault.rankingEngineOf(seasonId),
-    prizeVault.scheduleConfigured(seasonId), prizeVault.prizeScheduleLength(seasonId)
+    prizeVault.scheduleConfigured(seasonId), prizeVault.prizeScheduleLength(seasonId), rankingConfig.maxWinners()
   ]);
   if (
     vaultManager.toLowerCase() !== managerAddress.toLowerCase() ||
     vaultRanking.toLowerCase() !== rankingAddress.toLowerCase() ||
-    !scheduleConfigured || BigInt(scheduleLength) !== 30n
-  ) throw new Error("PrizeVault no está vinculado al manager/ranking de esta temporada o no tiene la tabla aprobada de 30 puestos.");
+    !scheduleConfigured || BigInt(scheduleLength) !== BigInt(maxWinners)
+  ) throw new Error("PrizeVault no está vinculado al manager/ranking de esta temporada o la tabla de premios no cubre exactamente todas las posiciones configuradas en RankingEngine.");
 
   const tokenProduction = await token.productionFinalized();
   if (tokenProduction !== await production.productionFinalized()) {
