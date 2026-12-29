@@ -741,7 +741,7 @@ async function setAdminModuleState(id,state){
  try{
   if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá una billetera autorizada.");
   const item=ADMIN_OPERATION_MODULES[id];
-  if(!item||(item.sale&&state!==1))throw Error("Las ventas solo se pausan aquí y se reanudan mediante su apertura específica.");
+  if(!item||(item.sale&&state!==1&&!(item.sale==="avatar"&&state===0)))throw Error("Las ventas solo se pausan aquí; su apertura requiere la acción administrativa específica.");
   const action=state===1?"pausar":"reanudar";
   if(!window.confirm("¿Confirmás "+action+" "+item.name+" en la temporada "+seasonId+"?"))return;
   await submitAdminOperations([{to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:"setModuleState",args:[seasonId,id,state,ethers.id("Admin panel: "+action+" "+item.name)]}],
