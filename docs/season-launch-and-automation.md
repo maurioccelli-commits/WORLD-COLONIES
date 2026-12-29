@@ -69,7 +69,7 @@ Cada suboperación muestra «pendiente», «confirmada» o «error», además de
 
 - Verificar el token de temporada y sus parámetros.
 - Crear o localizar el pool de Uniswap correspondiente al token nuevo y WLD.
-- El 5% de las ventas de parcelas y avatares se dirige a una tesorería de liquidez WLD. Actualmente, los contratos no añaden automáticamente ese WLD al pool ni aportan la cantidad equivalente de CLY desde la tesorería; ese mecanismo sigue pendiente y no debe presentarse como liquidez automática ya implementada.
+- El 5% de las ventas de parcelas, avatares y consumibles se dirige a la tesorería de liquidez WLD y forma parte del 15% total destinado a desarrollo y operación. Actualmente, los contratos no añaden automáticamente ese WLD al pool ni aportan la cantidad equivalente de CLY desde la tesorería; ese mecanismo sigue pendiente y no debe presentarse como liquidez automática ya implementada.
 - Añadir liquidez inicial solo después de mostrar el importe de WLD, cantidad de CLY, precio inicial, dirección del pool y slippage, y tras confirmar el origen y autorización de ambos activos.
 - Verificar que el pool sea el correcto y que el intercambio funcione.
 - No retirar ni reutilizar liquidez de una temporada anterior.
@@ -83,7 +83,7 @@ Ejecutar verificaciones de solo lectura y pruebas controladas antes de abrir ven
 - Identidad y calendario de temporada.
 - Propietarios, permisos, autorizaciones y dependencias cruzadas.
 - NFT soulbound, ventas cerradas y fondos dirigidos a las tesorerías correctas.
-- Reparto aprobado on-chain de parcelas, avatares y consumibles: 75% premios, 10% desarrollo directo, 5% liquidez dentro del 15% de desarrollo/operación y 10% creador. La interfaz pública de parcelas/avatares muestra 75% al pozo y 25% como otros destinos, sin desglosar el destino del creador.
+- Reparto aprobado on-chain de parcelas, avatares y consumibles: 75% premios, 10% desarrollo directo, 5% liquidez (ambos integran el 15% de desarrollo y operación) y 10% creador. La interfaz pública muestra 75% al pozo y 25% a desarrollo y operación, sin desglosar el destino del creador.
 - Producción, mejoras, combate, elegibilidad, ranking y reclamaciones.
 - Indexador, RPC archive, cursor, reconstrucción de snapshot y proofs.
 - Pool y liquidez.
