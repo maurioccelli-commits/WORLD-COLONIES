@@ -503,13 +503,13 @@ initGlobe();
 (function addPreviewBuildMarker(){
  const marker=document.createElement("div");
  marker.id="previewBuildMarker";
- marker.textContent="PREVIEW 2026.12.29-C · comprobando motor…";
+ marker.textContent="WEBGL2";
  marker.setAttribute("aria-label","Versión de la vista previa y motor gráfico activo");
  marker.style.cssText="position:absolute;z-index:20;top:46px;right:14px;display:inline-flex;align-items:center;padding:5px 8px;border:1px solid #456477;border-radius:99px;background:#071522ef;color:#c6dce8;font:9px/1.25 ui-monospace,SFMono-Regular,monospace;letter-spacing:.02em;pointer-events:none;white-space:nowrap;box-shadow:0 2px 8px #0005";
  const globeStage=document.querySelector("#page-combat .globeStage");
  if(!globeStage)return;
  globeStage.appendChild(marker);
- const update=()=>{marker.textContent=globeState.gl?"PREVIEW 2026.12.29-H · WEBGL2":"PREVIEW 2026.12.29-H · CANVAS 2D · "+(globeState.glError||"causa desconocida").slice(0,72)};
+ const update=()=>{marker.textContent=globeState.gl?"WEBGL2":"CANVAS 2D"};
  update();
  setTimeout(update,250);
 })();
