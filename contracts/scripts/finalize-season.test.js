@@ -31,7 +31,9 @@ test("keeper checks season ownership, module links and prize schedule before tra
   assert.match(source, /productionManager\.toLowerCase\(\) !== managerAddress\.toLowerCase\(\)/);
   assert.match(source, /rankingManager\.toLowerCase\(\) !== managerAddress\.toLowerCase\(\)/);
   assert.match(source, /vaultRanking\.toLowerCase\(\) !== rankingAddress\.toLowerCase\(\)/);
-  assert.match(source, /BigInt\(scheduleLength\) !== 30n/);
+  assert.match(source, /rankingConfig\.maxWinners\(\)/);
+  assert.match(source, /BigInt\(scheduleLength\) !== BigInt\(maxWinners\)/);
+  assert.doesNotMatch(source, /BigInt\(scheduleLength\) !== 30n/);
   assert.match(source, /isModuleOperational\(seasonId, 2\)/);
   assert.match(source, /isModuleOperational\(seasonId, 5\)/);
   assert.match(source, /isModuleOperational\(seasonId, 6\)/);
