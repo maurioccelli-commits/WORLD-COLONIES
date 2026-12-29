@@ -27,6 +27,8 @@ test("all season prices and duration must be supplied explicitly", () => {
 test("execution requires explicit approval and leaves sales closed", () => {
   assert.match(source, /CONFIRM_SEASON_ORCHESTRATION !== "YES"/);
   assert.match(source, /salesOpen: false/);
+  assert.match(source, /productionFinalized\(\)/);
+  assert.match(source, /seasonFinalized\(beforeCount\)/);
   assert.match(source, /Las ventas siguen cerradas/);
 });
 
