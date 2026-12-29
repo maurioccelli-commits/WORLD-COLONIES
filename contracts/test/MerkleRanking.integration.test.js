@@ -20,7 +20,7 @@ describe("Merkle ranking end-to-end", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const start = now + 100;
-    await manager.createSeason("Merkle E2E", "ME2E", start);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Merkle E2E", "ME2E", start, 15, 0);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
 
