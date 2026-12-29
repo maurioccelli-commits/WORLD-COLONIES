@@ -16,21 +16,19 @@ describe("Seasonal land sale", function () {
     if (presaleDays > 0) {
       await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 1", "S1", seasonStart, 15, presaleDays);
     } else {
-      await manager.createSeason("Season 1", "S1", seasonStart);
+      await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 1", "S1", seasonStart, 15, 0);
     }
-    // Preserve this fixture's historical 10 WLD scenario explicitly; production defaults are 1 WLD.
+    // Explicit test price; production code does not supply defaults.
     const price = options.landPrice ?? ethers.parseUnits("10", 18);
     await manager.setSeasonPrices(1, price, ethers.parseUnits("2.5", 18), ethers.parseUnits("0.05", 18), ethers.parseUnits("0.05", 18));
     const season = await manager.seasons(1);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
-    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 30);
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 100);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
 
-    const Vault = await ethers.getContractFactory("PrizeVault");
+    const Vault = await ethers.getContractFactory("MerklePrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
-    await vault.setRankingEngine(1, await ranking.getAddress());
-    await vault.setPrizeSchedule(1, [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)]);
 
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);
