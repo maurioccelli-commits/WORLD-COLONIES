@@ -24,6 +24,9 @@ test("default season finalizer uses Merkle claims; legacy finalizer remains expl
   assert.equal(packageJson.scripts["finalize:legacy-season"], "hardhat run scripts/finalize-season.js --network worldchainSepolia");
   assert.match(merkleFinalizer, /chainId\) !== 4801/);
   assert.match(merkleFinalizer, /ROOT_REVIEW_PERIOD\(\)/);
+  assert.match(merkleFinalizer, /CONFIRM_MERKLE_SEASON_FINALIZATION !== "YES"/);
+  assert.match(merkleFinalizer, /SEASON_ID debe indicar explícitamente/);
+  assert.doesNotMatch(merkleFinalizer, /requestedSeason === null/);
 });
 
 test("Merkle indexer uses the approved 100-position prize schedule and redistributes the full pool", () => {
