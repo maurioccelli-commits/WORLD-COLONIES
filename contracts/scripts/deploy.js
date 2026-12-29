@@ -66,15 +66,8 @@ async function main() {
       "Do not deploy or accept real WLD."
     );
   }
-  const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
-  if (!localWorldChainFork && (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId)) {
-    throw new Error(`Unsupported chain ID ${chainId}. Expected Sepolia chain ID ${expectedSepoliaChainId}.`);
-  }
-
-  // Ethereum Sepolia preparation requires an explicit administrator address;
-  // never silently make the transaction deployer the owner on this path.
-  if (process.env.REQUIRE_ADMIN_OWNER_ADDRESS === "true" && !process.env.ADMIN_OWNER_ADDRESS) {
-    throw new Error("ADMIN_OWNER_ADDRESS is required for the Ethereum Sepolia deployment.");
+  if (!localWorldChainFork && chainId !== 4801) {
+    throw new Error(`Unsupported chain ID ${chainId}. This deployment path is restricted to World Chain Sepolia (4801).`);
   }
   // Current administration uses one wallet. A future Safe can be supplied
   // as the same owner address without changing Ownable-based contracts.
@@ -148,7 +141,7 @@ async function main() {
     ? "LOCAL World Chain Mainnet fork (no public transactions)"
     : localWorldChainSepoliaFork
       ? "LOCAL World Chain Sepolia fork (no public transactions)"
-      : (chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia"), {
+      : "World Chain Sepolia", {
     chainId,
     deployer: deployer.address,
     adminOwner: adminOwnerAddress,
@@ -344,7 +337,7 @@ async function main() {
     combatEngine: await combat.getAddress(),
     combatConsumables: await consumables.getAddress(),
     landProgression: await progression.getAddress(),
-    combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : localWorldChainSepoliaFork ? "SIMULATED ON LOCAL WORLD CHAIN SEPOLIA FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : chainId === 11155111 ? "DEPLOYED TO ETHEREUM SEPOLIA" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
+    combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : localWorldChainSepoliaFork ? "SIMULATED ON LOCAL WORLD CHAIN SEPOLIA FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     avatarSaleStatus: "AUTOMATIC: opens at phase two when the AvatarSales module is configured and not paused",
     provisionalParameters: {
@@ -513,7 +506,7 @@ async function main() {
     transactionFees,
     note: localWorldChainFork
       ? `Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain ${localWorldChainMainnetFork ? "Mainnet" : "Sepolia"}. L1 data fees and operator fees were queried from the chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live eth_feeHistory from the matching public network. No signed transaction was broadcast to the public chain.`
-      : "Ethereum Sepolia local-fork simulation report; this report does not estimate World Chain fees."
+      : "World Chain local-fork simulation report."
   };
   if (liveWorldChainProvider) await liveWorldChainProvider.destroy();
 
