@@ -154,6 +154,13 @@ body{padding-bottom:104px}
  .world-view #page-combat .globeControls{bottom:88px}
 }
 
+/* Rules index and independent detail pages */
+.rulesIntro{margin:8px 0 16px}.rulesIntro h2{margin:4px 0;font-size:24px}.rulesCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rulesCard{display:flex;align-items:center;gap:13px;text-align:left;min-height:90px;padding:16px;border:1px solid #29465d;border-radius:16px;background:linear-gradient(145deg,#12283a,#0b1927);color:#edf6fb}
+.rulesCard:active{transform:scale(.99);border-color:#55d8cf}.rulesCardIcon{font-size:25px;flex:0 0 34px;text-align:center}
+.rulesCard b,.rulesCard small{display:block}.rulesCard b{font-size:14px}.rulesCard small{margin-top:5px;color:#9db4c4;font-size:11px;line-height:1.4}
+.rulesArrow{margin-left:auto;color:#55d8cf;font-size:26px}.rulesBack{margin:0 0 12px}.ruleDetail{padding:16px;overflow-x:auto}.ruleDetail h3{margin:0 0 14px}.ruleDetail .rulesTable{width:100%}
+@media(max-width:520px){.rulesCards{grid-template-columns:1fr}.rulesCard{min-height:78px;padding:13px}.ruleDetail{padding:12px}}
 /* Sepolia demo is player-facing and read-only: no admin console. */
 #page-admin,.tab[data-tab="admin"],#adminTab{display:none!important}
 </style>
@@ -484,68 +491,32 @@ body{padding-bottom:104px}
 </section>
 
 <section id="page-rules" class="page">
-  <div class="rulesGrid">
-    <section class="panel rulesPanel">
-      <h3>📜 Temporadas, parcelas y producción</h3>
-      <table class="rulesTable">
-        <thead><tr><th>Concepto</th><th>Regla</th></tr></thead>
-        <tbody>
-          <tr><td>Temporada</td><td>15 días, divididos en 3 fases de 5 días cada una.</td></tr>
-          <tr><td>Fases</td><td><div>1. Producción</div><div>2. Producción y ataques</div><div>3. Guerra total</div></td></tr>
-          <tr><td>Parcelas</td><td>18.000 en total: 16.500 destinadas a venta y 1.500 reservadas para premios especiales. NFT soulbound.</td></tr>
-          <tr><td>Compra de tierras</td><td>1 WLD. NFT soulbound (intransferible). Compra individual desde el mapa o por lotes de 1 a 100 parcelas.</td></tr>
-          <tr><td>Avatares</td><td>2,50 WLD. NFT soulbound. Disponibles durante las fases 2 y 3. Compra por lotes de 1 a 100.</td></tr>
-          <tr><td>Producción</td><td>Token propio de cada temporada. Reclamo global cada 3 horas; no se puede reclamar durante Guerra total.</td></tr>
-          <tr><td>Ingresos de ventas</td><td colspan="1"><div>**72,5%** destinado al pozo de premios.</div><div>**27,5%** destinado a desarrollo y operación.</div></td></tr>
-        </tbody>
-      </table>
-      <h3>📈 Producción por nivel</h3>
-      <table class="rulesTable levels">
-        <thead><tr><th>Nivel</th><th>CLY / parcela / hora</th><th>Nivel</th><th>CLY / parcela / hora</th></tr></thead>
-        <tbody>
-          <tr><td>1</td><td>1</td><td>6</td><td>32</td></tr>
-          <tr><td>2</td><td>2</td><td>7</td><td>64</td></tr>
-          <tr><td>3</td><td>4</td><td>8</td><td>128</td></tr>
-          <tr><td>4</td><td>8</td><td>9</td><td>256</td></tr>
-          <tr><td>5</td><td>16</td><td>10</td><td>512</td></tr>
-        </tbody>
-      </table>
-      <p class="rulesNote">**Especialización minera:** +2,5 puntos porcentuales por nivel (hasta +25%). **Especialización defensiva:** +1 punto de defensa por nivel (hasta +10%). Se elige al pasar de nivel 1 a 2 y queda fija durante la temporada. Las parcelas especializadas pagan 25% adicional en cada mejora.</p>
-    </section>
-    <section class="panel rulesPanel">
-      <h3>⚔️ Ataque y defensa</h3>
-      <table class="rulesTable">
-        <thead><tr><th>Concepto</th><th>Regla</th></tr></thead>
-        <tbody>
-          <tr><td>Rondas</td><td>Rondas globales de seis horas: 22:00, 04:00, 10:00 y 16:00, hora de Argentina. Cada avatar permite un ataque por ronda; un atacante no puede repetir objetivo en la misma ronda.</td></tr>
-          <tr><td>Disponibilidad</td><td>Se puede atacar sin poseer parcelas. Los ataques solo están habilitados en las fases 2 y 3.</td></tr>
-          <tr><td>Fuerza</td><td>Se calcula con el saldo CLY actual de la wallet dividido entre todos sus avatares. Umbrales por avatar: 12,5 CLY = 10%; 25 = 20%; 50 = 30%; 100 = 40%; 200 = 50%; 400 = 60%; 800 = 70%; 1.600 = 80%; 3.200 = 90%; 6.400 = 100%.</td></tr>
-          <tr><td>Defensa</td><td>Asignar CLY a un ataque no bloquea, reserva ni quema tokens. La defensa es automática según nivel y especialización; no existe reserva defensiva de CLY. El empate favorece al defensor.</td></tr>
-          <tr><td>Botín</td><td>Solo se puede robar producción pendiente y no reclamada. El CLY ya reclamado y acreditado en la wallet no puede ser robado.</td></tr>
-        </tbody>
-      </table>
-      <p class="rulesNote">**Cálculo del botín:** si A es mayor que D, R = P × 0,50 × ((A − D) / A). Si A ≤ D, el robo es cero. P es la producción pendiente real; el límite del 50% aplica a cada ataque individual.</p>
-      <h3>🛡️ Consumibles</h3>
-      <table class="rulesTable">
-        <thead><tr><th>Objeto</th><th>Efecto y condiciones</th></tr></thead>
-        <tbody>
-          <tr><td>Escudo</td><td>Precio inicial 0,05 WLD; protege una parcela durante 3 horas; máximo 2 activaciones por parcela y día calendario argentino.</td></tr>
-          <tr><td>Potenciador</td><td>Precio inicial 0,05 WLD; suma 25 puntos porcentuales fijos al ataque, hasta un máximo de 125%; se consume al atacar.</td></tr>
-        </tbody>
-      </table>
-      <h3>🏆 Puntuación y premios</h3>
-      <table class="rulesTable">
-        <thead><tr><th>Concepto</th><th>Regla</th></tr></thead>
-        <tbody>
-          <tr><td>Puntuación</td><td>Solo la producción efectivamente reclamada y los robos válidos con botín positivo generan puntuación. Comprar o recibir CLY no genera puntos; gastar, vender o transferir CLY no borra los puntos históricos.</td></tr>
-          <tr><td>Reclamo</td><td>Para cobrar un premio WLD se requiere una parcela comprada en esa temporada y quemar, en la misma transacción, CLY equivalente exactamente a la puntuación final.</td></tr>
-          <tr><td>Distribución</td><td>Hasta 100 ganadores. Puestos 1.º–10.º: 15%, 10%, 7%, 5%, 4%, 3,5%, 3%, 2,5%, 2% y 1,5%; puestos 11.º–30.º: 1% cada uno; 31.º–50.º: 0,5% cada uno; 51.º–100.º: 0,33% cada uno.</td></tr>
-          <tr><td>Liquidación</td><td>Con menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo. La raíz Merkle tiene 24 horas de revisión pública; el plazo de reclamo es de 30 días desde el cierre.</td></tr>
-        </tbody>
-      </table>
-    </section>
-  </div>
-</section>
+<div id="rulesIndex">
+<div class="rulesIntro"><div class="eyebrow">WORLD COLONIES · GUÍA</div><h2>Reglas del juego</h2><p class="small muted">Elegí una categoría para consultar sus reglas completas.</p></div>
+<div class="rulesCards">
+<button class="rulesCard" data-rule-open="season"><span class="rulesCardIcon">📜</span><span><b>Temporadas, parcelas y producción</b><small>Duración, fases, compras, NFT e ingresos.</small></span><span class="rulesArrow">›</span></button>
+<button class="rulesCard" data-rule-open="levels"><span class="rulesCardIcon">📈</span><span><b>Producción por nivel</b><small>Rendimiento, especializaciones y mejoras.</small></span><span class="rulesArrow">›</span></button>
+<button class="rulesCard" data-rule-open="combat"><span class="rulesCardIcon">⚔️</span><span><b>Ataque y defensa</b><small>Rondas, fuerza, defensa y botín.</small></span><span class="rulesArrow">›</span></button>
+<button class="rulesCard" data-rule-open="items"><span class="rulesCardIcon">🛡️</span><span><b>Consumibles</b><small>Escudos y potenciadores.</small></span><span class="rulesArrow">›</span></button>
+<button class="rulesCard" data-rule-open="prizes"><span class="rulesCardIcon">🏆</span><span><b>Puntuación y premios</b><small>Cómo sumar puntos y cobrar recompensas.</small></span><span class="rulesArrow">›</span></button>
+</div></div>
+<div id="rulesDetails" class="hidden"><button type="button" class="secondary rulesBack" id="rulesBack">← Todas las reglas</button>
+<div id="rule-season" class="ruleDetail panel hidden"><h3>📜 Temporadas, parcelas y producción</h3><table class="rulesTable"><thead><tr><th>Concepto</th><th>Regla</th></tr></thead><tbody>
+<tr><td>Temporada</td><td>15 días, divididos en 3 fases de 5 días cada una.</td></tr><tr><td>Fases</td><td><div>1. Producción</div><div>2. Producción y ataques</div><div>3. Guerra total</div></td></tr><tr><td>Parcelas</td><td>18.000 en total: 16.500 destinadas a venta y 1.500 reservadas para premios especiales. NFT soulbound.</td></tr><tr><td>Compra de tierras</td><td>1 WLD. NFT soulbound (intransferible). Compra individual desde el mapa o por lotes de 1 a 100 parcelas.</td></tr><tr><td>Avatares</td><td>2,50 WLD. NFT soulbound. Disponibles durante las fases 2 y 3. Compra por lotes de 1 a 100.</td></tr><tr><td>Producción</td><td>Token propio de cada temporada. Reclamo global cada 3 horas; no se puede reclamar durante Guerra total.</td></tr><tr><td>Ingresos de ventas</td><td><div><b>72,5%</b> destinado al pozo de premios.</div><div><b>27,5%</b> destinado a desarrollo y operación.</div></td></tr>
+</tbody></table></div>
+<div id="rule-levels" class="ruleDetail panel hidden"><h3>📈 Producción por nivel</h3><table class="rulesTable levels"><thead><tr><th>Nivel</th><th>CLY / parcela / hora</th><th>Nivel</th><th>CLY / parcela / hora</th></tr></thead><tbody>
+<tr><td>1</td><td>1</td><td>6</td><td>32</td></tr><tr><td>2</td><td>2</td><td>7</td><td>64</td></tr><tr><td>3</td><td>4</td><td>8</td><td>128</td></tr><tr><td>4</td><td>8</td><td>9</td><td>256</td></tr><tr><td>5</td><td>16</td><td>10</td><td>512</td></tr>
+</tbody></table><p class="rulesNote"><b>Especialización minera:</b> +2,5 puntos porcentuales por nivel (hasta +25%). <b>Especialización defensiva:</b> +1 punto de defensa por nivel (hasta +10%). Se elige al pasar de nivel 1 a 2 y queda fija durante la temporada. Las parcelas especializadas pagan 25% adicional en cada mejora.</p></div>
+<div id="rule-combat" class="ruleDetail panel hidden"><h3>⚔️ Ataque y defensa</h3><table class="rulesTable"><thead><tr><th>Concepto</th><th>Regla</th></tr></thead><tbody>
+<tr><td>Rondas</td><td>Rondas globales de seis horas: 22:00, 04:00, 10:00 y 16:00, hora de Argentina. Cada avatar permite un ataque por ronda; un atacante no puede repetir objetivo en la misma ronda.</td></tr><tr><td>Disponibilidad</td><td>Se puede atacar sin poseer parcelas. Los ataques solo están habilitados en las fases 2 y 3.</td></tr><tr><td>Fuerza</td><td>Se calcula con el saldo CLY actual de la wallet dividido entre todos sus avatares. Umbrales por avatar: 12,5 CLY = 10%; 25 = 20%; 50 = 30%; 100 = 40%; 200 = 50%; 400 = 60%; 800 = 70%; 1.600 = 80%; 3.200 = 90%; 6.400 = 100%.</td></tr><tr><td>Defensa</td><td>Asignar CLY a un ataque no bloquea, reserva ni quema tokens. La defensa es automática según nivel y especialización; no existe reserva defensiva de CLY. El empate favorece al defensor.</td></tr><tr><td>Botín</td><td>Solo se puede robar producción pendiente y no reclamada. El CLY ya reclamado y acreditado en la wallet no puede ser robado.</td></tr>
+</tbody></table><p class="rulesNote"><b>Cálculo del botín:</b> si A es mayor que D, R = P × 0,50 × ((A − D) / A). Si A ≤ D, el robo es cero. P es la producción pendiente real; el límite del 50% aplica a cada ataque individual.</p></div>
+<div id="rule-items" class="ruleDetail panel hidden"><h3>🛡️ Consumibles</h3><table class="rulesTable"><thead><tr><th>Objeto</th><th>Efecto y condiciones</th></tr></thead><tbody>
+<tr><td>Escudo</td><td>Precio inicial 0,05 WLD; protege una parcela durante 3 horas; máximo 2 activaciones por parcela y día calendario argentino.</td></tr><tr><td>Potenciador</td><td>Precio inicial 0,05 WLD; suma 25 puntos porcentuales fijos al ataque, hasta un máximo de 125%; se consume al atacar.</td></tr>
+</tbody></table></div>
+<div id="rule-prizes" class="ruleDetail panel hidden"><h3>🏆 Puntuación y premios</h3><table class="rulesTable"><thead><tr><th>Concepto</th><th>Regla</th></tr></thead><tbody>
+<tr><td>Puntuación</td><td>Solo la producción efectivamente reclamada y los robos válidos con botín positivo generan puntuación. Comprar o recibir CLY no genera puntos; gastar, vender o transferir CLY no borra los puntos históricos.</td></tr><tr><td>Reclamo</td><td>Para cobrar un premio WLD se requiere una parcela comprada en esa temporada y quemar, en la misma transacción, CLY equivalente exactamente a la puntuación final.</td></tr><tr><td>Distribución</td><td>Hasta 100 ganadores. Puestos 1.º–10.º: 15%, 10%, 7%, 5%, 4%, 3,5%, 3%, 2,5%, 2% y 1,5%; puestos 11.º–30.º: 1% cada uno; 31.º–50.º: 0,5% cada uno; 51.º–100.º: 0,33% cada uno.</td></tr><tr><td>Liquidación</td><td>Con menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo. La raíz Merkle tiene 24 horas de revisión pública; el plazo de reclamo es de 30 días desde el cierre.</td></tr>
+</tbody></table></div>
+</div></section>
 <p class="foot">WORLD COLONIES · Copia de revisión · Solo lectura · Los contratos Sepolia existentes no implementan necesariamente esta candidata. No se envían transacciones.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
@@ -570,5 +541,15 @@ body{padding-bottom:104px}
 <script src="./modules/admin-health.js"></script>
 <script src="./modules/season-creator.js"></script>
 <script src="./modules/admin.js"></script>
+<script>
+(()=> {
+ const index=document.getElementById("rulesIndex"),details=document.getElementById("rulesDetails"),back=document.getElementById("rulesBack");
+ if(!index||!details||!back)return;
+ function showRule(key){index.classList.add("hidden");details.classList.remove("hidden");details.querySelectorAll(".ruleDetail").forEach(el=>el.classList.toggle("hidden",el.id!=="rule-"+key));window.scrollTo({top:0,behavior:"smooth"});}
+ function showIndex(){details.classList.add("hidden");index.classList.remove("hidden");details.querySelectorAll(".ruleDetail").forEach(el=>el.classList.add("hidden"));window.scrollTo({top:0,behavior:"smooth"});}
+ index.addEventListener("click",e=>{const card=e.target.closest("[data-rule-open]");if(card)showRule(card.dataset.ruleOpen);});
+ back.addEventListener("click",showIndex);
+})();
+</script>
 </body>
 </html>
