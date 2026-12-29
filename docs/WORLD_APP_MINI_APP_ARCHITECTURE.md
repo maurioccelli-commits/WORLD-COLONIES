@@ -150,7 +150,7 @@ After the contracts are deployed and their Mainnet addresses are independently v
 | ProductionEngine | `claimProduction` |
 | CombatEngine | `assignAttack`, `setDefenseReserve`, `attack` |
 | LandProgression | `upgradeLand` |
-| MerklePrizeVault | `finalizeSeason`, `claimPrize`, `claimPrizeFor` |
+| MerklePrizeVault | `publishMerkleRoot`, `finalizeSeason`, `claimPrize`, `sweepExpiredPrizes` |
 | AdminAssetController | `grantLand`, `grantAvatars` |
 | SeasonManager | `createSeason`, `setModuleState`, `setEmergencyPause`, `openLandSales`, `openAvatarSales` |
 
