@@ -1,0 +1,16 @@
+{
+  "$schema": "./season-config.schema.json",
+  "season": {
+    "durationDays": null,
+    "landPriceWld": null,
+    "avatarPriceWld": null,
+    "consumables": {
+      "shieldPriceWld": null,
+      "attackBoostPriceWld": null
+    }
+  },
+  "approval": {
+    "administratorApproved": false,
+    "openSalesApproved": false
+  }
+}
