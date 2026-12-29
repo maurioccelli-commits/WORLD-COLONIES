@@ -174,7 +174,7 @@ async function main() {
   }
 
   const landPrice = ethers.parseUnits(process.env.LAND_PRICE_WLD, 18);
-  const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
+  const productionRate = ethers.parseUnits("1", 18);
   if (landPrice <= 0n || productionRate <= 0n) throw new Error("LAND_PRICE_WLD y TOKENS_PER_LAND_PER_HOUR deben ser mayores que cero.");
 
   const journalSigner = new ethers.Wallet(process.env.DEPLOYER_PRIVATE_KEY, ethers.provider);
