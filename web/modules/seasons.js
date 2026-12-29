@@ -4,6 +4,22 @@ async function refreshSeasonDurationRule(id=seasonId){
  if(Number.isFinite(days)&&days>0)setText("seasonDurationRule","Temporada de "+days+" días");
 }
 
+async function startSeasonCountdown(id=seasonId){
+ const season=await manager.seasons(id);
+ const presaleStart=Number(await manager.presaleStartTimeOf(id));
+ const start=Number(season.startTime),end=Number(season.endTime);
+ const tick=()=>{
+  const now=Math.floor(Date.now()/1000);
+  if(now<presaleStart)setText("seasonStatus","La preventa comienza en "+timeString(presaleStart-now));
+  else if(now<start)setText("seasonStatus","La preventa termina en "+timeString(start-now)+" · parcelas sin producción");
+  else if(now<end)setText("seasonStatus","La temporada termina en "+timeString(end-now));
+  else setText("seasonStatus","Temporada finalizada");
+ };
+ tick();
+ if(window.wcSeasonCountdownTimer)clearInterval(window.wcSeasonCountdownTimer);
+ window.wcSeasonCountdownTimer=setInterval(tick,1000);
+}
+
 async function loadSeasonOptions(){
  const count=Number(await manager.seasonCount());
  if(count===0)throw Error("Todavía no hay temporadas creadas.");
@@ -14,7 +30,7 @@ async function loadSeasonOptions(){
  select.innerHTML="";
  for(let id=1;id<=count;id++){
   const state=Number(await manager.seasonState(id));
-  const label=["Inexistente","Programada","Activa","Finalizada"][state]||"—";
+  const label=["Inexistente","Programada","Activa","Finalizada","Preventa"][state]||"—";
   const option=document.createElement("option");
   option.value=String(id);
   option.textContent="Temporada "+id+" · "+label;
@@ -23,6 +39,7 @@ async function loadSeasonOptions(){
  seasonId=selected;
  select.value=String(selected);
  await refreshSeasonDurationRule(selected).catch(()=>{});
+ await startSeasonCountdown(selected).catch(()=>{});
  select.classList.remove("hidden");
 }
 
@@ -44,6 +61,7 @@ async function selectSeason(){
  if(!selected||selected===seasonId)return;
  seasonId=selected;
  await refreshSeasonDurationRule(selected).catch(()=>{});
+ await startSeasonCountdown(selected).catch(()=>{});
  lastAttackBlock=0;attackFeedItems=[];renderAttackFeed();
  await loadSeasonToken();
  await initPublicLive(selected);
