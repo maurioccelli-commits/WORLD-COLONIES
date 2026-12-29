@@ -11,7 +11,13 @@ describe("Seasonal land sale", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Season 1", "S1", now + 1000);
+    const presaleDays = options.presaleDays ?? 0;
+    const seasonStart = now + 1000 + presaleDays * 24 * 60 * 60;
+    if (presaleDays > 0) {
+      await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 1", "S1", seasonStart, 15, presaleDays);
+    } else {
+      await manager.createSeason("Season 1", "S1", seasonStart);
+    }
     // Preserve this fixture's historical 10 WLD scenario explicitly; production defaults are 1 WLD.
     const price = options.landPrice ?? ethers.parseUnits("10", 18);
     await manager.setSeasonPrices(1, price, ethers.parseUnits("2.5", 18), ethers.parseUnits("0.05", 18), ethers.parseUnits("0.05", 18));
@@ -48,13 +54,32 @@ describe("Seasonal land sale", function () {
     await land.setSale(await sale.getAddress());
     await manager.setSeasonLandNFT(1, await land.getAddress());
     await manager.openLandSales(1);
-    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [
+      Number(presaleDays > 0 ? await manager.presaleStartTimeOf(1) : season.startTime)
+    ]);
     await ethers.provider.send("evm_mine", []);
     await wld.mint(buyer.address, ethers.parseUnits("100", 18));
     await wld.connect(buyer).approve(await sale.getAddress(), ethers.MaxUint256);
 
     return { owner, buyer, development, creator, outsider, wld, manager, ranking, vault, land, sale, price };
   }
+
+  it("records presale revenue and its liquidity allocation without extending production time", async function () {
+    const { buyer, wld, manager, sale, price } = await deployFixture({ presaleDays: 2 });
+    await sale.startSale();
+    await sale.connect(buyer).buyLand(20);
+    expect(await manager.isPresaleActive(1)).to.equal(true);
+    expect(await sale.presaleGrossRaised(1)).to.equal(price);
+    expect(await sale.presaleLiquidityAccrued(1)).to.equal(price * 500n / 10000n);
+
+    const season = await manager.seasons(1);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
+    await ethers.provider.send("evm_mine", []);
+    expect(await manager.isPresaleActive(1)).to.equal(false);
+    await sale.connect(buyer).buyLand(21);
+    expect(await sale.presaleGrossRaised(1)).to.equal(price);
+    expect(await sale.presaleLiquidityAccrued(1)).to.equal(price * 500n / 10000n);
+  });
 
   it("forwards the accumulated five-percent liquidity reserve to its configured manager", async function () {
     const { buyer, wld, vault, sale, price } = await deployFixture();
