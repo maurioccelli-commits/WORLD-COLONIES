@@ -40,11 +40,12 @@ async function productionClaimAvailability(signal){
 }
 
 async function refreshProductionClaimButton(signal){
- const allButton=$("claimAllBtn"),batchButton=$("claimBatchBtn"),singleButtons=document.querySelectorAll(".parcelClaimBtn");
+ const allButton=$("claimAllBtn"),batchButton=$("claimBatchBtn"),singleButton=$("claimSingleBtn"),singleInput=$("claimSingleLandId"),singleButtons=document.querySelectorAll(".parcelClaimBtn");
  if(!allButton&&!batchButton)return;
  if(!production||!wallet||ownedIds.length===0){
   if(allButton)allButton.disabled=true;
   if(batchButton)batchButton.disabled=true;
+  if(singleButton)singleButton.disabled=true;
   singleButtons.forEach(button=>button.disabled=true);
   setText("claimAllStatus","Conectá tu billetera y adquirí una parcela.");
   return;
@@ -56,11 +57,13 @@ async function refreshProductionClaimButton(signal){
   if(allButton)allButton.disabled=disabled;
   if(batchButton)batchButton.disabled=disabled;
   const readySet=new Set(status.readyIds.map(Number));
+  if(singleButton)singleButton.disabled=disabled||!singleInput||!readySet.has(Number(singleInput.value));
   singleButtons.forEach(button=>button.disabled=disabled||!readySet.has(Number(button.dataset.landId))||button.dataset.claimReady!=="true");
   setText("claimAllStatus",status.reason);
  }catch(error){
   if(allButton)allButton.disabled=true;
   if(batchButton)batchButton.disabled=true;
+  if(singleButton)singleButton.disabled=true;
   singleButtons.forEach(button=>button.disabled=true);
   setText("claimAllStatus",error.shortMessage||error.message||String(error));
  }
@@ -135,6 +138,14 @@ async function claimProductionBatch(){
   log("Reclamo por lote: "+message);notice("productionClaimNotice",message,"warn");
   await refreshProductionClaimButton().catch(()=>{});
  }
+}
+
+async function claimSpecificParcelFromInput(){
+ const id=Number($("claimSingleLandId")?.value);
+ if(!Number.isInteger(id)||!ownedIds.includes(id)){
+  notice("productionClaimNotice","Ingresá el número de una parcela que pertenezca a tu billetera.","warn");return;
+ }
+ await claimSingleProduction(id);
 }
 
 async function claimSingleProduction(landId){
