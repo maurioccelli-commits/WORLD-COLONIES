@@ -50,6 +50,6 @@ test("package exposes the orchestration command", () => {
 test("presale duration is configurable and defaults to three days in the example", () => {
   const example = JSON.parse(fs.readFileSync(path.join(__dirname, "../season-config.example.json"), "utf8"));
   assert.equal(example.season.presaleDays, 3);
-  assert.match(source, /presaleDays: Number\\(process\\.env\\.PRESALE_DURATION_DAYS\\)/);
+  assert.match(source, /presaleDays: Number\(process\.env\.PRESALE_DURATION_DAYS\)/);
   assert.match(source, /PRESALE_DURATION_DAYS debe ser un entero entre 0 y 30/);
 });
