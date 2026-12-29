@@ -774,7 +774,7 @@ async function openAdminSale(kind){
   descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:fn,args:[seasonId]});
   await submitAdminOperations(descriptors,"WORLD COLONIES · apertura venta "+kind,
    "Preparación local de la venta y apertura explícita on-chain de "+kind+" para temporada "+seasonId+".");
-  if(!adminSafeMode){
+  {
    const managerRead=adminOperationsContract();
    const [activeSeason,saleState]=await Promise.all([managerRead.activeLandSalesSeason(),readAdminSaleStatus("landSale")]);
    if(Number(activeSeason)!==Number(seasonId)||!saleState.configured||saleState.paused)throw Error("La transacción se confirmó, pero la apertura de venta no quedó en el estado esperado.");
@@ -789,7 +789,7 @@ async function toggleAdminEmergencyPause(){
   if(!window.confirm(next?"¿Activar la pausa global de emergencia?":"¿Quitar la pausa global? Los módulos individualmente pausados seguirán pausados."))return;
   await submitAdminOperations([{to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:"setEmergencyPause",args:[next,ethers.id("Admin panel: emergency pause "+next)]}],
    "WORLD COLONIES · "+(next?"pausa global":"reanudar pausa global"),"Cambio de pausa global de emergencia.");
-  if(!adminSafeMode){
+  {
    const actual=await adminOperationsContract().emergencyPaused();
    if(actual!==next)throw Error("La transacción se confirmó, pero la pausa global no refleja el estado solicitado.");
    log("Pausa global "+(next?"activada":"desactivada")+" y verificada on-chain.");
