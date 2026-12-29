@@ -69,10 +69,10 @@ Si `A ≤ D`, el robo es cero. `P` es la producción pendiente real al instante 
 
 ## 6. Consumibles
 
-- Escudo: precio predeterminado 0,05 WLD, dura3h y permite dos activaciones por parcela por día calendario de Argentina.
-- Escudo y potenciador: 0,05 WLD cada uno como precio inicial; cada precio se configura por temporada antes de su inicio. El potenciador suma 25 puntos porcentuales y se consume al ejecutar el ataque.
+- Escudo: precio elegido por el administrador para cada temporada, dura3h y permite dos activaciones por parcela por día calendario de Argentina.
+- Escudo y potenciador: precio elegido por el administrador para cada temporada antes de su inicio. El potenciador suma 25 puntos porcentuales y se consume al ejecutar el ataque.
 - `SeasonManager.setSeasonPrices` configura los precios de parcela, avatar, escudo y potenciador antes del inicio; al comenzar la temporada quedan congelados.
-- El reparto de ventas es fijo para parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. El contrato de consumibles rechaza cualquier variante.
+- El reparto de ventas es fijo para parcelas, avatares y consumibles: 75% premios, 10% desarrollo directo, 5% liquidez dentro del 15% de desarrollo y operación y 10% creador. El contrato de consumibles rechaza cualquier variante.
 - El escudo activo bloquea ataques durante su ventana.
 
 ## 7. Elegibilidad y premios
@@ -90,14 +90,14 @@ Si `A ≤ D`, el robo es cero. `P` es la producción pendiente real al instante 
 
 Reparto aprobado de ventas de parcelas y avatares:
 
-- 72,5% pozo de premios.
-- 12,5% desarrollo y operación.
+- 75% pozo de premios.
+- 10% desarrollo directo.
 - 10% creador.
 - 5% liquidez.
 
-Los consumibles usan el mismo reparto contractual 72,5/12,5/10/5 que parcelas y avatares.
+Los consumibles usan el mismo reparto contractual 75/10/5/10 que parcelas y avatares.
 
-El 5% WLD puede acumularse o enviarse a una tesorería configurada. No existe todavía un gestor que añada automáticamente la contraparte CLY al pool Uniswap.
+El 5% WLD puede acumularse o enviarse a una tesorería configurada. No existe todavía un gestor que añada automáticamente la contraparte CLY al pool de liquidez del token de temporada.
 
 ## 9. Atomicidad y controles de seguridad
 
