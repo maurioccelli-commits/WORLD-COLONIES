@@ -119,7 +119,8 @@ async function main() {
   const consumableRevenueSplit = parseConsumableRevenueSplit();
   const attackBoostPriceWld = process.env.ATTACK_BOOST_PRICE_WLD;
   if (!process.env.SHIELD_PRICE_WLD || !attackBoostPriceWld) throw new Error("SHIELD_PRICE_WLD y ATTACK_BOOST_PRICE_WLD deben definirse explícitamente: precio y utilidad ya aprobados; deben pasarse como parámetros de despliegue.");
-  const avatarPriceWld = process.env.COMBAT_AVATAR_PRICE_WLD || "2.5";
+  const avatarPriceWld = process.env.COMBAT_AVATAR_PRICE_WLD;
+  if (!process.env.LAND_PRICE_WLD || !avatarPriceWld) throw new Error("LAND_PRICE_WLD y COMBAT_AVATAR_PRICE_WLD deben ser elegidos explícitamente por el administrador.");
   for (const [name, address] of [
     ["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress],
     ["MERKLE_PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress],
@@ -172,7 +173,7 @@ async function main() {
     throw new Error("La temporada ya tiene configuración de ranking/producción/premios o fue finalizada. Se detiene para evitar duplicados.");
   }
 
-  const landPrice = ethers.parseUnits(process.env.LAND_PRICE_WLD || "1", 18);
+  const landPrice = ethers.parseUnits(process.env.LAND_PRICE_WLD, 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
   if (landPrice <= 0n || productionRate <= 0n) throw new Error("LAND_PRICE_WLD y TOKENS_PER_LAND_PER_HOUR deben ser mayores que cero.");
 
