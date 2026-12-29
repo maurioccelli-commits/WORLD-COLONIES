@@ -18,7 +18,11 @@ const MANAGER_ABI = [
   "function seasonCount() view returns(uint256)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
   "function productionEngineForSeason(uint256) view returns(address)",
-  "function prizeVaultForSeason(uint256) view returns(address)"
+  "function prizeVaultForSeason(uint256) view returns(address)",
+  "function landPriceOf(uint256) view returns(uint256)",
+  "function avatarPriceOf(uint256) view returns(uint256)",
+  "function shieldPriceOf(uint256) view returns(uint256)",
+  "function attackBoostPriceOf(uint256) view returns(uint256)"
 ];
 
 function requireConfiguration(env) {
@@ -130,7 +134,34 @@ async function main() {
   }
 
   const childEnv = { ...process.env };
-  runHardhat("create-season.js", childEnv);
+  try {
+    runHardhat("create-season.js", childEnv);
+  } catch (error) {
+    const observedCount = await manager.seasonCount();
+    if (observedCount === beforeCount + 1n) {
+      const partialSeason = await manager.seasons(observedCount);
+      const expected = [
+        ethers.parseEther(process.env.LAND_PRICE_WLD),
+        ethers.parseEther(process.env.COMBAT_AVATAR_PRICE_WLD),
+        ethers.parseEther(process.env.SHIELD_PRICE_WLD),
+        ethers.parseEther(process.env.ATTACK_BOOST_PRICE_WLD)
+      ];
+      const actual = await Promise.all([
+        manager.landPriceOf(observedCount), manager.avatarPriceOf(observedCount),
+        manager.shieldPriceOf(observedCount), manager.attackBoostPriceOf(observedCount)
+      ]);
+      const pricesMatch = actual.every((value, index) => value === expected[index]);
+      const recovery = {
+        ...plan, seasonId: observedCount.toString(), seasonToken: partialSeason.token,
+        startTime: Number(partialSeason.startTime), endTime: Number(partialSeason.endTime),
+        stage: pricesMatch ? "season-created-needs-module-preparation" : "season-created-price-configuration-incomplete",
+        error: error.message, createdAt: new Date().toISOString(), salesOpen: false
+      };
+      const recoveryFile = saveState(recovery);
+      console.error("Se detectó una creación parcial y se guardó su estado para evitar duplicados:", recoveryFile);
+    }
+    throw error;
+  }
   const seasonId = await manager.seasonCount();
   if (seasonId !== beforeCount + 1n) throw new Error("La creación no produjo exactamente un nuevo ID de temporada. Se detiene sin repetir la operación.");
   const season = await manager.seasons(seasonId);
@@ -150,7 +181,15 @@ async function main() {
   console.log("Temporada creada y registrada localmente:", stateFile);
 
   childEnv.SEASON_ID = seasonId.toString();
-  runHardhat("deploy-season-modules.js", childEnv);
+  try {
+    runHardhat("deploy-season-modules.js", childEnv);
+  } catch (error) {
+    state.stage = "module-preparation-incomplete";
+    state.error = error.message;
+    state.lastUpdatedAt = new Date().toISOString();
+    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\\n", { mode: 0o600 });
+    throw error;
+  }
   state.stage = "modules-deployed-and-configured";
   state.completedAt = new Date().toISOString();
   fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
