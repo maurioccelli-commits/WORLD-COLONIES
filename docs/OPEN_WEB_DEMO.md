@@ -11,8 +11,13 @@ La demo en `web/open-demo.html` permite recorrer y probar las mecánicas princip
 - No contiene direcciones de contratos ni ejecuta llamadas RPC.
 - No crea transacciones, UserOperations, approvals ni transferencias.
 - WLD y CLY son números ficticios, sin valor, no convertibles ni retirables.
-- Las acciones se procesan únicamente en JavaScript local.
-- El estado se guarda en localStorage del navegador; no hay backend ni sincronización entre dispositivos.
+- La simulación de juego se procesa en JavaScript local; no se sincroniza el estado jugable ni existe multijugador.
+- Los eventos de diagnóstico se envían a `demo-api/` en un servicio independiente de Render. Se registran compras, mejoras, cobros, ataques, reclutamientos, reinicios, acciones rechazadas y errores JavaScript.
+- Cada evento incluye un identificador anónimo de sesión, fecha, datos de la acción, estado antes/después cuando corresponde y validaciones de consistencia.
+- Si el servicio no responde, los eventos quedan en una cola local y se reintentan automáticamente.
+- El receptor valida el esquema, limita el tamaño de los eventos, restringe CORS al dominio de la demo y aplica un límite por sesión.
+- El receptor no guarda direcciones IP ni datos de billeteras; no hay autenticación de usuarios ni datos personales intencionales.
+- Los eventos se escriben en los logs de aplicación de Render. La consulta central está sujeta a la retención disponible en Render; no es almacenamiento permanente ni una base de datos.
 - El botón de reinicio elimina el estado de la demo y restaura los valores iniciales.
 - La página es independiente de la Mini App y de la demo Sepolia existente.
 
@@ -34,3 +39,14 @@ La demo no implementa persistencia de servidor, cuentas, multijugador real, sinc
 ## Acceso
 
 Abrir `/web/open-demo.html` desde el mismo hosting estático que sirve el directorio `web`. No cambiar el punto de entrada principal ni desplegar automáticamente esta rama.
+
+
+## Diagnóstico centralizado
+
+- API: `POST /api/events`; salud: `GET /healthz`.
+- Servicio: `world-colonies-demo-telemetry` (plan gratuito, Node.js, sin base de datos).
+- El análisis de eventos se realiza consultando los logs de aplicación de ese servicio en Render y filtrando `world_colonies_demo_event`.
+- La cola del navegador conserva eventos no enviados para reintentar cuando el servicio vuelva a estar disponible.
+- El receptor no modifica saldos ni estado del juego; solo acepta eventos de diagnóstico.
+- La demo aplica el bonus minero vigente como +2,5 puntos porcentuales por nivel.
+- Los registros de Render no sustituyen una base de datos durable; para histórico indefinido hará falta una solución de almacenamiento persistente.
