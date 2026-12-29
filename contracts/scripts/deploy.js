@@ -180,8 +180,6 @@ async function main() {
   const consumables = await deployContract("CombatConsumables", [
     deployer.address, wld, await land.getAddress(), await manager.getAddress(), await vault.getAddress(),
     developmentTreasury, creatorTreasury, seasonId,
-    ethers.parseEther(shieldPriceWld),
-    ethers.parseEther(attackBoostPriceWld),
     ...consumableRevenueSplit
   ]);
 
