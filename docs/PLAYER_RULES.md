@@ -80,7 +80,7 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 
 - **Escudo:** 0,05 WLD por unidad. Una activación protege una parcela durante 3 horas. Máximo dos activaciones por parcela y día calendario de Argentina.
 - **Potenciador de ataque:** 0,05 WLD por unidad. Se consume al ejecutar el ataque y suma 25 puntos porcentuales a la fuerza base.
-- Escudos y potenciadores usan el mismo reparto que parcelas y avatares: 72,5% pozo de premios, 12,5% desarrollo y operación, 10% creador y 5% tesorería de liquidez.
+- Escudos y potenciadores usan el mismo reparto que parcelas y avatares: 75% pozo de premios, 10% desarrollo directo, 5% tesorería de liquidez (incluida dentro del 15% de desarrollo y operación) y 10% creador.
 
 ## 8. Puntuación y premios
 
@@ -95,7 +95,7 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 
 ## 9. Ingresos de las ventas
 
-Para las ventas de parcelas y avatares, la presentación pública informa que el **72,5%** de los ingresos va al pozo de premios y que el **27,5% restante** se destina a otros conceptos del proyecto. La interfaz pública no desglosa la participación del creador. El reparto de consumibles es el mismo que el de parcelas y avatares: 72,5/12,5/10/5.
+Para las ventas de parcelas y avatares, la presentación pública informa que el **75%** de los ingresos va al pozo de premios y que el **25% restante** se destina a otros conceptos del proyecto. La interfaz pública no desglosa la participación del creador. El reparto de consumibles es el mismo que el de parcelas y avatares: 75/10/5/10.
 
 ## 10. World ID
 
