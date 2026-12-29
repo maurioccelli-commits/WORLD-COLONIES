@@ -5,20 +5,26 @@ function initGlobe(){
  globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");
  if(!globeState.points.length){
   const across=120,down=150;
+  // Se dejan libres las cinco filas polares de cada extremo.
+  // Las 18.000 parcelas se redistribuyen entre -84° y +84°.
+  const poleMarginRows=5;
+  const latMin=-Math.PI/2+Math.PI*poleMarginRows/150;
+  const latMax=Math.PI/2-Math.PI*poleMarginRows/150;
   globeState.gridAcross=across;globeState.gridDown=down;
+  globeState.gridLatMin=latMin;globeState.gridLatMax=latMax;
   const sphere=(lat,lon)=>{
    const c=Math.cos(lat);return {x:c*Math.cos(lon),y:Math.sin(lat),z:c*Math.sin(lon)};
   };
   globeState.gridVertices=[];
   for(let row=0;row<=down;row++){
-   const lat=-Math.PI/2+Math.PI*row/down,line=[];
+   const lat=latMin+(latMax-latMin)*row/down,line=[];
    for(let col=0;col<=across;col++){
     const lon=2*Math.PI*col/across;line.push(sphere(lat,lon));
    }
    globeState.gridVertices.push(line);
   }
   for(let row=0;row<down;row++)for(let col=0;col<across;col++){
-   const lat=-Math.PI/2+Math.PI*(row+.5)/down,lon=2*Math.PI*(col+.5)/across;
+   const lat=latMin+(latMax-latMin)*(row+.5)/down,lon=2*Math.PI*(col+.5)/across;
    globeState.points.push({...sphere(lat,lon),id:row*across+col+1,row,col});
   }
  }
@@ -198,8 +204,10 @@ function hitGlobe(x,y){
    const lat=Math.asin(Math.max(-1,Math.min(1,worldY)));
    let lon=Math.atan2(worldZ,worldX);
    if(lon<0)lon+=Math.PI*2;
+   // Los casquetes polares quedan libres: no corresponden a ninguna parcela.
+   if(lat<globeState.gridLatMin||lat>globeState.gridLatMax)return null;
    const row=Math.max(0,Math.min(globeState.gridDown-1,
-    Math.floor((lat+Math.PI/2)/Math.PI*globeState.gridDown)));
+    Math.floor((lat-globeState.gridLatMin)/(globeState.gridLatMax-globeState.gridLatMin)*globeState.gridDown)));
    const col=Math.max(0,Math.min(globeState.gridAcross-1,
     Math.floor(lon/(Math.PI*2)*globeState.gridAcross)));
    return globeState.points[row*globeState.gridAcross+col]||null;
