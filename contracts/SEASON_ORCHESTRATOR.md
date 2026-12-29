@@ -48,7 +48,7 @@ Un lote pendiente no se considera ejecutado. La recuperación automática actual
 - No abrir ventas ni iniciar una temporada como efecto secundario de desplegar contratos.
 - Parar ante direcciones inconsistentes, configuración parcial, saldo insuficiente, red incorrecta o margen temporal insuficiente.
 - Registrar hashes y verificar recibos y estado on-chain después de cada operación.
-- Mantener un registro de progreso para reanudar después de una interrupción sin duplicar contratos ni transacciones.
+- Mantener un registro local de etapa y configuración aprobada. La reanudación automática solo está habilitada antes de iniciar el despliegue de módulos; si este comenzó y falla, detenerse y reconciliar manualmente las direcciones on-chain. No afirmar idempotencia completa hasta implementar el journal persistente por contrato.
 
 ## Cierre y siguiente temporada
 
