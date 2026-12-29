@@ -22,7 +22,7 @@
 - Cada fase ocupa exactamente un tercio de la duración configurada.
 - Ataques habilitados solo en fases 2 y 3.
 - Las ventas de parcelas pueden permanecer abiertas durante toda la temporada.
-- La venta de avatares se habilita automáticamente al comenzar la fase 2 según el reloj on-chain de SeasonManager, sin keeper ni transacción de apertura; el administrador puede pausar o deshabilitar el módulo.
+- La venta de avatares permanece cerrada hasta una transacción explícita del administrador desde el comienzo de la fase 2; luego puede pausarse o reanudarse.
 - Al llegar a `endTime`, se bloquean ataques y reclamos normales. ProductionEngine liquida hasta el segundo exacto de cierre, incluida la fracción final.
 - La temporada siguiente no debe abrirse antes de que la liquidación, el snapshot, la raíz y el estado de premios de la anterior estén finalizados.
 
@@ -37,7 +37,7 @@
 - Los avatares se compran por unidad o en cantidad; cada avatar adicional amplía la capacidad de ataques por ronda. La ronda de seis horas no implica recompra automática del avatar.
 - Precio inicial de parcela: 1 WLD.
 - Precio inicial de avatar: 2,50 WLD.
-- Ambos precios pueden configurarse por temporada antes del inicio y quedan congelados al comenzar.
+- Los precios de parcela y avatar son elegidos por el administrador para cada temporada y quedan congelados al comenzar la preventa.
 
 ## 4. Producción y progresión
 
