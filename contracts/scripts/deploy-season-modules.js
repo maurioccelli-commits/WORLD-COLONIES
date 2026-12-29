@@ -1,17 +1,9 @@
 "use strict";
 
-const fs = require("node:fs");
-const path = require("node:path");
 const { ethers } = require("hardhat");
-const { createSafeBatch, createSafeTransaction } = require("./safe-transaction-builder");
 const { openDeploymentJournal } = require("./season-deployment-journal");
 let deploymentJournal;
 
-const SAFE_ABI = [
-  "function getOwners() view returns(address[])",
-  "function getThreshold() view returns(uint256)",
-  "function getModulesPaginated(address,uint256) view returns(address[],address)"
-];
 const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
@@ -72,31 +64,6 @@ async function requireCode(provider, address, label) {
     throw new Error(label + " debe ser una dirección válida con contrato desplegado.");
   }
 }
-async function assertSafe(provider, address) {
-  await requireCode(provider, address, "ADMIN_OWNER_ADDRESS");
-  const safe = new ethers.Contract(address, SAFE_ABI, provider);
-  const [owners, threshold] = await Promise.all([safe.getOwners(), safe.getThreshold()]);
-  const [modules] = await safe.getModulesPaginated("0x0000000000000000000000000000000000000001", 10);
-  if (owners.length !== 3 || new Set(owners.map(x => x.toLowerCase())).size !== 3 || BigInt(threshold) !== 2n || modules.length !== 0) {
-    throw new Error("La Safe debe conservar exactamente 3 firmantes, umbral 2 y ningún módulo habilitado.");
-  }
-}
-function outputPath(defaultName) {
-  return process.env.SAFE_BATCH_OUTPUT
-    ? path.resolve(process.env.SAFE_BATCH_OUTPUT)
-    : path.join(__dirname, "..", "safe-batches", defaultName);
-}
-function assertOutputAvailable(defaultName) {
-  const output = outputPath(defaultName);
-  fs.mkdirSync(path.dirname(output), { recursive: true });
-  fs.accessSync(path.dirname(output), fs.constants.W_OK);
-  if (fs.existsSync(output)) throw new Error("El archivo de salida ya existe; no se desplegará nada para evitar duplicados: " + output);
-  return output;
-}
-function writeBatch(batch, output) {
-  fs.writeFileSync(output, JSON.stringify(batch, null, 2) + "\n", { flag: "wx" });
-  console.log("Archivo Safe Transaction Builder creado:", output);
-}
 async function deploy(name, args) {
   if (!deploymentJournal) throw new Error("El journal de despliegue no está inicializado.");
   return deploymentJournal.deploy(name, args);
@@ -109,6 +76,7 @@ async function main() {
   if (!operator) throw new Error("Falta DEPLOYER_PRIVATE_KEY para desplegar los contratos.");
 
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || operator.address;
+  if (!ethers.isAddress(adminOwnerAddress) || adminOwnerAddress.toLowerCase() !== operator.address.toLowerCase()) throw new Error("Las primeras temporadas requieren que el operador sea la misma billetera EOA propietaria.");
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   const vaultAddress = process.env.MERKLE_PRIZE_VAULT_ADDRESS;
   const registryAddress = process.env.PLAYER_REGISTRY_ADDRESS;
@@ -132,16 +100,11 @@ async function main() {
   for (const [name, address] of [["SEASON_MANAGER_ADDRESS", managerAddress], ["MERKLE_PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress], ["WLD_TOKEN_ADDRESS", wldAddress]]) {
     await requireCode(ethers.provider, address, name);
   }
-  const ownerIsSafe = (await ethers.provider.getCode(adminOwnerAddress)) !== "0x";
-  if (ownerIsSafe) await assertSafe(ethers.provider, adminOwnerAddress);
-  else if (operator.address.toLowerCase() !== adminOwnerAddress.toLowerCase()) {
-    throw new Error("Para administración individual, el operador debe ser la billetera propietaria indicada por ADMIN_OWNER_ADDRESS.");
-  }
+  if ((await ethers.provider.getCode(adminOwnerAddress)) !== "0x") throw new Error("ADMIN_OWNER_ADDRESS debe ser una billetera EOA, no un contrato.");
   if (seasonId <= 0n) throw new Error("SEASON_ID debe ser el identificador confirmado de la temporada recién creada.");
 
-  const batchOutput = ownerIsSafe ? assertOutputAvailable("configure-season-" + seasonId + ".json") : null;
-  const manager = new ethers.Contract(managerAddress, MANAGER_ABI, ownerIsSafe ? ethers.provider : operator);
-  const vault = new ethers.Contract(vaultAddress, VAULT_ABI, ownerIsSafe ? ethers.provider : operator);
+  const manager = new ethers.Contract(managerAddress, MANAGER_ABI, operator);
+  const vault = new ethers.Contract(vaultAddress, VAULT_ABI, operator);
   const [managerOwner, vaultOwner, registryOwner, vaultWld, vaultReviewPeriod, season, registeredLandNFT, registeredAvatarNFT, existingEventEngine] = await Promise.all([
     manager.owner(), vault.owner(), new ethers.Contract(registryAddress, REGISTRY_ABI, ethers.provider).owner(),
     vault.wld(), vault.ROOT_REVIEW_PERIOD(), manager.seasons(seasonId), manager.seasonLandNFT(seasonId), manager.seasonAvatarNFT(seasonId),
@@ -188,7 +151,7 @@ async function main() {
 
   console.log("Preflight correcto. Se desplegarán colecciones NFT, ventas y módulos exclusivos de la temporada.", {
     chainId: 4801, seasonId: seasonId.toString(), adminOwner: adminOwnerAddress,
-    adminMode: ownerIsSafe ? "Safe" : "single-owner", operator: operator.address
+    adminMode: "EOA", operator: operator.address
   });
 
   // Every season receives fresh NFT contracts. Local IDs restart at 1 inside each collection.
@@ -274,13 +237,8 @@ async function main() {
     combatLand.toLowerCase() !== (await land.getAddress()).toLowerCase() ||
     combatAvatar.toLowerCase() !== (await avatarNFT.getAddress()).toLowerCase() || combatSeason !== seasonId ||
     consumablesLand.toLowerCase() !== (await land.getAddress()).toLowerCase() || consumablesSeason !== seasonId
-  ) throw new Error("La verificación posterior al despliegue no coincide. No se prepara la configuración Safe.");
+  ) throw new Error("La verificación posterior al despliegue no coincide. No se prepara la vinculación administrativa.");
 
-  const managerInterface = new ethers.Interface(MANAGER_ABI);
-  const vaultInterface = new ethers.Interface(VAULT_ABI);
-  const landInterface = new ethers.Interface(NFT_CONFIG_ABI);
-  const avatarInterface = new ethers.Interface(NFT_CONFIG_ABI);
-  const progressionInterface = new ethers.Interface(PROGRESSION_CONFIG_ABI);
   const rankingAddress = await ranking.getAddress();
   const productionAddress = await production.getAddress();
   const progressionAddress = await progression.getAddress();
@@ -293,40 +251,37 @@ async function main() {
   const landSaleAddress = await landSale.getAddress();
   const avatarSaleAddress = await avatarSale.getAddress();
 
-  const productionInterface = new ethers.Interface(["function setLandProgression(address)"]);
-  const consumablesInterface = new ethers.Interface(["function setCombatEngine(address)","function setLiquidityTreasury(address)"]);
-  const combatInterface = new ethers.Interface(["function setConsumables(address)"]);
   const liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
-  if (liquidityTreasuryAddress) {
-    if (!ethers.isAddress(liquidityTreasuryAddress) || (await operator.provider.getCode(liquidityTreasuryAddress)) === "0x") {
-      throw new Error("LIQUIDITY_TREASURY_ADDRESS debe ser un contrato válido.");
-    }
+  if (liquidityTreasuryAddress && (!ethers.isAddress(liquidityTreasuryAddress) || (await operator.provider.getCode(liquidityTreasuryAddress)) === "0x")) {
+    throw new Error("LIQUIDITY_TREASURY_ADDRESS debe ser un contrato válido.");
   }
-  const transactions = [
-    createSafeTransaction(managerAddress, managerInterface, "setSeasonAvatarNFT", [seasonId.toString(), avatarAddress]),
-    createSafeTransaction(productionAddress, productionInterface, "setLandProgression", [progressionAddress]),
-    createSafeTransaction(progressionAddress, progressionInterface, "setProductionEngine", [productionAddress]),
-    createSafeTransaction(vaultAddress, vaultInterface, "setSaleAuthorization", [landSaleAddress, true]),
-    createSafeTransaction(vaultAddress, vaultInterface, "setSaleAuthorization", [avatarSaleAddress, true]),
-    createSafeTransaction(landAddress, landInterface, "setAdminController", [controllerAddress]),
-    createSafeTransaction(avatarAddress, avatarInterface, "setAdminController", [controllerAddress]),
-    createSafeTransaction(progressionAddress, progressionInterface, "setAdminController", [controllerAddress]),
-    createSafeTransaction(managerAddress, managerInterface, "setSeasonRankingEngine", [seasonId.toString(), rankingAddress]),
-    createSafeTransaction(managerAddress, managerInterface, "setSeasonEventEngine", [seasonId.toString(), eventAddress]),
-    createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), productionAddress, true, false]),
-    createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), progressionAddress, false, true]),
-    createSafeTransaction(managerAddress, managerInterface, "setSeasonModule", [seasonId.toString(), combatAddress, false, true]),
-    createSafeTransaction(vaultAddress, vaultInterface, "setSaleAuthorization", [consumablesAddress, true]),
-    createSafeTransaction(consumablesAddress, consumablesInterface, "setCombatEngine", [combatAddress]),
-    createSafeTransaction(combatAddress, combatInterface, "setConsumables", [consumablesAddress]),
-    createSafeTransaction(managerAddress, managerInterface, "setSeasonClosureModules", [seasonId.toString(), productionAddress, vaultAddress])
-  ];
+
+  deploymentJournal.recordStep("admin-wiring", { status: "started" });
+  await (await manager.setSeasonAvatarNFT(seasonId, avatarAddress)).wait();
+  await (await vault.setSaleAuthorization(landSaleAddress, true)).wait();
+  await (await vault.setSaleAuthorization(avatarSaleAddress, true)).wait();
+  await (await land.setAdminController(controllerAddress)).wait();
+  await (await avatarNFT.setAdminController(controllerAddress)).wait();
+  await (await progression.setAdminController(controllerAddress)).wait();
+  await (await production.setLandProgression(progressionAddress)).wait();
+  await (await progression.setProductionEngine(productionAddress)).wait();
+  await (await manager.setSeasonRankingEngine(seasonId, rankingAddress)).wait();
+  await (await manager.setSeasonEventEngine(seasonId, eventAddress)).wait();
+  await (await manager.setSeasonModule(seasonId, productionAddress, true, false)).wait();
+  await (await manager.setSeasonModule(seasonId, progressionAddress, false, true)).wait();
+  await (await manager.setSeasonModule(seasonId, combatAddress, false, true)).wait();
+  await (await vault.setSaleAuthorization(consumablesAddress, true)).wait();
+  await (await consumables.setCombatEngine(combatAddress)).wait();
+  await (await combat.setConsumables(consumablesAddress)).wait();
+  await (await manager.setSeasonClosureModules(seasonId, productionAddress, vaultAddress)).wait();
   if (liquidityTreasuryAddress) {
-    const liquidityInterface = new ethers.Interface(["function setLiquidityTreasury(address)"]);
-    transactions.push(createSafeTransaction(landSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
-    transactions.push(createSafeTransaction(avatarSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
-    transactions.push(createSafeTransaction(consumablesAddress, consumablesInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
+    await (await landSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+    await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+    await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
   }
+  if (!(await token.combatControllers(combatAddress))) throw new Error("CombatEngine no quedó autorizado como controlador de combate de la temporada.");
+  deploymentJournal.recordStep("admin-wiring", { status: "completed" });
+  console.log("Configuración de temporada ejecutada directamente por la billetera EOA propietaria.");
 
   deploymentJournal.recordStep("admin-wiring", { status: ownerIsSafe ? "safe-batch-pending" : "started" });
 
@@ -369,7 +324,7 @@ async function main() {
   console.log(JSON.stringify({
     chainId: 4801, seasonId: seasonId.toString(), seasonToken: season.token,
     presaleStart: Number(presaleStartTime), seasonStart: Number(season.startTime), seasonEnd: Number(season.endTime),
-    adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner",
+    adminOwner: adminOwnerAddress, adminMode: "EOA",
     deployedBy: operator.address,
     collections: {
       landNFT: landAddress, avatarNFT: avatarAddress,
@@ -383,13 +338,11 @@ async function main() {
       combatConsumables: consumablesAddress
     },
     productionTokensPerLandPerHour: "1",
-    safeBatchTransactions: ownerIsSafe ? transactions.length : 0,
-    broadcastAdministrativeTransactions: !ownerIsSafe
+    broadcastAdministrativeTransactions: true
   }, null, 2));
-  if (ownerIsSafe) console.log("Los contratos nuevos están desplegados; importá el JSON en Safe Transaction Builder y ejecutalo con dos de los tres firmantes. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
-  else console.log("Los contratos de la temporada quedaron desplegados y configurados. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
+  console.log("Los contratos de la temporada quedaron desplegados y configurados por la billetera EOA. Las ventas permanecen cerradas hasta una apertura administrativa posterior.");
   const journalContracts = Object.fromEntries(Object.entries(deploymentJournal.snapshot().deployments).map(([name, item]) => [name, { address: item.address, status: item.status, transactionHash: item.transactionHash }]));
-  deploymentJournal.recordStep("module-deployment", { status: ownerIsSafe ? "contracts-deployed-safe-batch-created" : "deployed-and-wired", contracts: journalContracts });
+  deploymentJournal.recordStep("module-deployment", { status: "deployed-and-wired", contracts: journalContracts });
   console.log("Journal persistente:", deploymentJournal.file);
 }
 
