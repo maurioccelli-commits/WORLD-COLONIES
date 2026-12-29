@@ -1,6 +1,6 @@
 # Diseño on-chain — WORLD COLONIES
 
-Este documento describe la arquitectura de la candidata actual. Las reglas completas están en `SEASONAL_GAMEPLAY_SPEC.md`; las reglas para jugadores están en `PLAYER_RULES.md`. Las especificaciones históricas de reservas ofensivas/defensivas y reparto 70/20/10 quedan obsoletas.
+Este documento describe la arquitectura de la candidata actual. Las reglas completas están en `SEASONAL_GAMEPLAY_SPEC.md`; las reglas para jugadores están en `PLAYER_RULES.md`. El diseño de contratos debe seguir exclusivamente las reglas vigentes de combate, economía y premios descritas en las especificaciones actuales.
 
 ## 1. Contratos y responsabilidades
 
