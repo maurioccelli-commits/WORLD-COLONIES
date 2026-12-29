@@ -75,6 +75,7 @@ function initGlobe(){
   $("globeZoomIn").addEventListener("click",()=>setGlobeZoom(globeState.zoom*1.35));
   $("globeZoomOut").addEventListener("click",()=>setGlobeZoom(globeState.zoom/1.35));
   $("globeReset").addEventListener("click",()=>{globeState.yaw=-.48;globeState.pitch=.18;globeState.zoom=1;drawGlobe()});
+  $("closeTargetPanel").addEventListener("click",()=>{$("targetPanel").classList.add("is-hidden")});
   window.addEventListener("resize",resizeGlobe);
  }
  drawGlobe();
@@ -212,6 +213,7 @@ function setGlobeZoom(z){
  globeState.zoom=next;drawGlobe();
 }
 async function selectGlobeLand(id){
+ $("targetPanel").classList.remove("is-hidden");
  globeState.selected=id;drawGlobe();$("targetUpgradePanel").style.display="none";
  setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","—");setText("targetLandState","—");setText("targetStatus","Consultando");
  notice("targetNotice","Consultando datos de la parcela…");
