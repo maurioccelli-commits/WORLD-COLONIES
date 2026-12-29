@@ -7,7 +7,7 @@ Este flujo está limitado a **World Chain Sepolia (chainId 4801)**. No despliega
 ## Separación de responsabilidades
 
 1. **Crear la temporada:** el primer script prepara la llamada `SeasonManager.createSeason`. Con una Safe, genera un JSON para Safe Transaction Builder; con propietario EOA, la ejecuta directamente.
-2. **Desplegar activos y módulos:** después de crear la temporada, la cuenta operadora despliega once contratos nuevos: `SeasonalLandNFT`, `CombatAvatarNFT`, `SeasonalLandSale`, `CombatAvatarSale`, `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine`, `CombatEngine` y un `AdminAssetController` exclusivo de esa temporada. Cada NFT se configura con el `seasonId` confirmado y reinicia su ID local desde `00001`.
+2. **Desplegar activos y módulos:** después de crear la temporada, la cuenta operadora despliega once contratos nuevos: `SeasonalLandNFT`, `CombatAvatarNFT`, `SeasonalLandSale`, `CombatAvatarSale`, `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine`, `CombatEngine`, `CombatConsumables` y un `AdminAssetController` exclusivo de esa temporada. Cada NFT se configura con el `seasonId` confirmado y reinicia su ID local desde `00001`.
 3. **Configurar la temporada:** si el propietario es una Safe, el script genera un lote JSON con catorce llamadas administrativas. La Safe las ejecuta con dos de sus tres firmantes. Si el propietario es una EOA, el script ejecuta esas llamadas desde la billetera propietaria.
 
 Cada temporada tiene sus propios contratos NFT de parcelas y avatares, sus propias ventas y su propio controlador administrativo. Los identificadores visibles son `PLOT S1 00001`, `PLOT S2 00001`, etc.; el array compacto de parcelas pertenece al NFT de esa temporada y almacena los IDs locales realmente acuñados.
@@ -30,7 +30,7 @@ Con propietario Safe, se crea `contracts/safe-batches/create-season-N.json`; imp
 
 Configurar:
 
-- `DEPLOYER_PRIVATE_KEY`: cuenta operadora que paga el gas de los diez despliegues. Nunca compartirla.
+- `DEPLOYER_PRIVATE_KEY`: cuenta operadora que paga el gas de los once despliegues. Nunca compartirla.
 - `ADMIN_OWNER_ADDRESS`, `SEASON_MANAGER_ADDRESS`, `PRIZE_VAULT_ADDRESS` y `PLAYER_REGISTRY_ADDRESS`.
 - `WLD_TOKEN_ADDRESS`, `DEVELOPMENT_TREASURY_ADDRESS` y `CREATOR_TREASURY_ADDRESS`. WLD debe coincidir con `PrizeVault.wld()`.
 - `SEASON_ID`: ID confirmado en el paso anterior.
@@ -44,7 +44,7 @@ Ejecutar:
 npm run prepare:season-modules
 ```
 
-El script está limitado a World Chain Sepolia (4801), exige al menos una hora de margen (configurable, nunca menos de 15 minutos), comprueba que no exista un lote previo y rechaza temporadas que ya tengan NFT o módulos registrados. Despliega diez contratos. La metadata de las colecciones muestra nombres como `PLOT S2 00001` y `AVATAR S2 00001`. En modo Safe, transfiere la propiedad de ambos NFT a la Safe y prepara el lote administrativo; no lo ejecuta. Las ventas permanecen sin iniciar.
+El script está limitado a World Chain Sepolia (4801), exige al menos una hora de margen (configurable, nunca menos de 15 minutos), comprueba que no exista un lote previo y rechaza temporadas que ya tengan NFT o módulos registrados. Despliega once contratos. La metadata de las colecciones muestra nombres como `PLOT S2 00001` y `AVATAR S2 00001`. En modo Safe, transfiere la propiedad de ambos NFT a la Safe y prepara el lote administrativo; no lo ejecuta. Las ventas permanecen sin iniciar.
 
 ## Paso 3 — revisar y ejecutar el lote Safe
 
