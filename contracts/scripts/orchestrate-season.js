@@ -151,8 +151,17 @@ async function main() {
       throw new Error("No existe un registro local para reanudar la temporada " + resumeId + ". No se creará otra temporada.");
     }
     const state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
-    if (state.stage !== "season-created-needs-module-preparation" || String(state.seasonId) !== resumeId.toString()) {
-      throw new Error("La temporada no está en una etapa reanudable segura. Solo se reanuda una creación confirmada sin inicio de despliegue de módulos.");
+    if (!["season-created-needs-module-preparation", "module-preparation-incomplete"].includes(state.stage) || String(state.seasonId) !== resumeId.toString()) {
+      throw new Error("La temporada no está en una etapa reanudable segura. Solo se reanudan despliegues incompletos sin inicio del wiring administrativo.");
+    }
+    const journalFile = path.join(CONTRACTS_DIR, ".season-journal",
+      "chain-4801-season-" + resumeId + "-" + process.env.SEASON_MANAGER_ADDRESS.toLowerCase() + ".json");
+    if (fs.existsSync(journalFile)) {
+      const journal = JSON.parse(fs.readFileSync(journalFile, "utf8"));
+      const wiringStatus = journal.steps?.["admin-wiring"]?.status;
+      if (wiringStatus) {
+        throw new Error("El journal indica que el wiring administrativo ya comenzó (" + wiringStatus + "). No se reintenta automáticamente: requiere reconciliar las transacciones y direcciones on-chain.");
+      }
     }
     if (
       String(state.adminOwner).toLowerCase() !== process.env.ADMIN_OWNER_ADDRESS.toLowerCase() ||
