@@ -53,8 +53,8 @@ function requireConfiguration(env) {
     try { parsed = ethers.parseUnits(env[key], 18); } catch { throw new Error(key + " no es un importe WLD válido."); }
     if (parsed <= 0n) throw new Error(key + " debe ser mayor que cero.");
   }
-  if (!/^\d+$/.test(env.SEASON_DURATION_DAYS) || Number(env.SEASON_DURATION_DAYS) < 1 || Number(env.SEASON_DURATION_DAYS) > 365) {
-    throw new Error("SEASON_DURATION_DAYS debe ser un entero entre 1 y 365.");
+  if (!/^\d+$/.test(env.SEASON_DURATION_DAYS) || !Number.isSafeInteger(Number(env.SEASON_DURATION_DAYS)) || Number(env.SEASON_DURATION_DAYS) < 1) {
+    throw new Error("SEASON_DURATION_DAYS debe ser un entero positivo y seguro elegido por el administrador.");
   }
   if (!/^\d+$/.test(env.PRESALE_DURATION_DAYS) || Number(env.PRESALE_DURATION_DAYS) < 0 || Number(env.PRESALE_DURATION_DAYS) > 30) {
     throw new Error("PRESALE_DURATION_DAYS debe ser un entero entre 0 y 30.");
