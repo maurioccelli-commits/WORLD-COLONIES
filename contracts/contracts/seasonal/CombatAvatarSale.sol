@@ -128,7 +128,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         _unpause();
     }
 
-    /// @notice Backward-compatible status view; true only after the administrator opens the phase-two sale.
+    /// @notice Reports whether the administrator-opened phase-two avatar sale is currently available.
     function saleStarted() external view returns (bool) {
         uint256 activeSeason = seasonManager.activeAvatarSalesSeason();
         return activeSeason != 0 &&
