@@ -3,4 +3,5 @@ artifacts/
 cache/
 coverage/
 .env
-\n.season-journal/\n
+
+.season-journal/
