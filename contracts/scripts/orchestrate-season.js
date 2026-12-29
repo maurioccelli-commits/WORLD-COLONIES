@@ -60,9 +60,9 @@ function requireConfiguration(env) {
     throw new Error("PRESALE_DURATION_DAYS debe ser un entero entre 0 y 30.");
   }
   const split = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
-  const expected = ["7250", "1250", "1000", "500"];
+  const expected = ["7500", "1000", "1000", "500"];
   for (let i = 0; i < split.length; i++) {
-    if (env[split[i]] !== expected[i]) throw new Error("La distribución aprobada de ingresos de consumibles debe ser 72,5/12,5/10/5.");
+    if (env[split[i]] !== expected[i]) throw new Error("La distribución aprobada de ingresos de consumibles debe ser 75/10/10/5 (75/15/10 total, liquidez incluida en desarrollo y operación).");
   }
   if (!env.DEPLOYER_PRIVATE_KEY) throw new Error("Falta la cuenta operadora de prueba.");
   if (!env.ADMIN_OWNER_ADDRESS) throw new Error("Falta la billetera administradora individual.");
