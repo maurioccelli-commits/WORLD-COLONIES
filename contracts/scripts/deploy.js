@@ -86,7 +86,6 @@ async function main() {
   const productionRate = ethers.parseUnits("1", 18);
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
   if (!process.env.SEASON_DURATION_DAYS || !/^\d+$/.test(process.env.SEASON_DURATION_DAYS)) throw new Error("SEASON_DURATION_DAYS must be selected explicitly by the administrator.");
-  if (!process.env.SEASON_DURATION_DAYS || !/^\d+$/.test(process.env.SEASON_DURATION_DAYS)) throw new Error("SEASON_DURATION_DAYS must be selected explicitly by the administrator.");
   const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS);
   if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
   const presaleDays = BigInt(process.env.PRESALE_DURATION_DAYS ?? "3");
