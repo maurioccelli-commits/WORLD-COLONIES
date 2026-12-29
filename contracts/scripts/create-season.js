@@ -132,6 +132,8 @@ async function main() {
     console.log(JSON.stringify({
       chainId: 4801, safe: adminOwnerAddress, seasonManager: managerAddress,
       proposedSeasonId: seasonId.toString(), tokenName, tokenSymbol,
+      presaleStartTime: (startTime - presaleDays * 86400n).toString(),
+      presaleDays: presaleDays.toString(),
       startTime: startTime.toString(), startTimeUtc: new Date(Number(startTime) * 1000).toISOString(),
       durationDays: durationDays.toString(),
       pricesWld: { land: process.env.LAND_PRICE_WLD || "1", avatar: process.env.COMBAT_AVATAR_PRICE_WLD || "2.5", shield: process.env.SHIELD_PRICE_WLD || "0.05", attackBoost: process.env.ATTACK_BOOST_PRICE_WLD || "0.05" },
