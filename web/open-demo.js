@@ -2,12 +2,58 @@
   'use strict';
   const KEY = 'world-colonies-open-demo-v1';
   const fmt = n => Number(n).toLocaleString('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2});
-  const initial = () => ({
-    wld: 250, cly: 0, score: 0, avatars: 1, selected: null, lastClaim: Date.now(),
-    lands: [], attacks: {}, rivalPending: { "Colonia Norte": 74, "Los Guardianes": 110, "Imperio Verde": 48 }
-  });
+  const RIVAL_CONFIG = {
+    "Colonia Norte": { productionPerHour: 8, defense: 70, lands: 8 },
+    "Los Guardianes": { productionPerHour: 6, defense: 85, lands: 6 },
+    "Imperio Verde": { productionPerHour: 5, defense: 55, lands: 5 }
+  };
+  const initial = () => {
+    const now = Date.now();
+    return {
+      wld: 250, cly: 0, score: 0, avatars: 1, selected: null, lastClaim: now,
+      lands: [], attacks: {},
+      rivals: Object.fromEntries(Object.entries(RIVAL_CONFIG).map(([name, config]) => [name, {
+        pending: ({ "Colonia Norte": 74, "Los Guardianes": 110, "Imperio Verde": 48 })[name],
+        lastAccruedAt: now,
+        productionPerHour: config.productionPerHour,
+        defense: config.defense,
+        lands: config.lands
+      }]))
+    };
+  };
   let state;
   try { state = JSON.parse(localStorage.getItem(KEY)) || initial(); } catch { state = initial(); }
+  // Upgrade saved demo states created before rival production was time-based.
+  if (!state.rivals) {
+    const now = Date.now();
+    state.rivals = Object.fromEntries(Object.entries(RIVAL_CONFIG).map(([name, config]) => [name, {
+      pending: (state.rivalPending && state.rivalPending[name]) || 0,
+      lastAccruedAt: now,
+      productionPerHour: config.productionPerHour,
+      defense: config.defense,
+      lands: config.lands
+    }]));
+    delete state.rivalPending;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  }
+  for (const [name, config] of Object.entries(RIVAL_CONFIG)) {
+    if (!state.rivals[name]) state.rivals[name] = {pending:0,lastAccruedAt:Date.now(),...config};
+  }
+  const accrueRival = name => {
+    const rival = state.rivals[name];
+    if (!rival) return 0;
+    const now = Date.now();
+    const elapsedHours = Math.max(0, now - rival.lastAccruedAt) / 3600000;
+    const generated = elapsedHours * rival.productionPerHour;
+    rival.pending += generated;
+    rival.lastAccruedAt = now;
+    return generated;
+  };
+  const accrueAllRivals = () => Object.keys(state.rivals).forEach(accrueRival);
+  const rivalPendingNow = name => {
+    accrueRival(name);
+    return state.rivals[name]?.pending || 0;
+  };
   const $ = id => document.getElementById(id);
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
   const API_URL = 'https://world-colonies-demo-telemetry.onrender.com/api/events';
@@ -112,8 +158,13 @@
     $('force').textContent = state.avatars ? Math.round(state.cly / state.avatars) + ' pts' : '0 pts';
   }
   function renderTargets() {
-    const names = Object.keys(state.rivalPending);
-    $('targets').innerHTML = names.map((name,i)=>'<div class="item"><div><b>'+name+'</b><small>Producción pendiente: '+fmt(state.rivalPending[name])+' CLY · Defensa '+[70,85,55][i]+'%</small></div><button class="btn secondary" data-attack="'+i+'">Atacar</button></div>').join('');
+    accrueAllRivals();
+    const names = Object.keys(state.rivals);
+    $('targets').innerHTML = names.map((name,i)=>{
+      const rival = state.rivals[name];
+      return '<div class="item"><div><b>'+name+'</b><small>'+rival.lands+' parcelas · Producción: '+fmt(rival.productionPerHour)+' CLY/h · Pendiente: '+fmt(rival.pending)+' CLY · Defensa '+rival.defense+'%</small></div><button class="btn secondary" data-attack="'+i+'">Atacar</button></div>';
+    }).join('');
+    save();
     document.querySelectorAll('[data-attack]').forEach(btn => btn.addEventListener('click',()=>attack(Number(btn.dataset.attack))));
   }
   function renderRanking() {
@@ -160,13 +211,18 @@
   }
   function attack(index) {
     if (!state.avatars) return rejectAction('combat_attack', 'Necesitás al menos un avatar.');
-    const names = Object.keys(state.rivalPending), name = names[index], defense = [70,85,55][index];
-    const force = state.cly / state.avatars;
-    if (force <= defense) return rejectAction('combat_attack', 'Ataque rechazado: la defensa rival ganó el empate o superó tu fuerza.', {target:name, attackForce:force, defense});
-    const before = snapshot(); const pendingBefore = state.rivalPending[name];
+    const names = Object.keys(state.rivals), name = names[index], rival = state.rivals[name];
+    if (!rival) return rejectAction('combat_attack', 'Objetivo rival inexistente.', {index});
+    const generatedSinceLastAction = accrueRival(name);
+    const force = state.cly / state.avatars, defense = rival.defense;
+    if (force <= defense) {
+      save();
+      return rejectAction('combat_attack', 'Ataque rechazado: la defensa rival ganó el empate o superó tu fuerza.', {target:name, attackForce:force, defense, generatedSinceLastAction, pendingCly:rival.pending});
+    }
+    const before = snapshot(), pendingBefore = rival.pending;
     const loot = pendingBefore * 0.5 * (force-defense)/force;
-    state.rivalPending[name] -= loot; state.cly += loot; state.score += loot;
-    save(); audit('combat_attack_simulated', {target:name, attackForce:force, defense, pendingBefore, lootCly:loot, pendingAfter:state.rivalPending[name], before, after:snapshot()}); render(); toast('Ataque válido: '+fmt(loot)+' CLY ficticios acreditados.');
+    rival.pending -= loot; state.cly += loot; state.score += loot;
+    save(); audit('combat_attack_simulated', {target:name, attackForce:force, defense, generatedSinceLastAction, productionPerHour:rival.productionPerHour, pendingBefore, lootCly:loot, pendingAfter:rival.pending, before, after:snapshot()}); render(); toast('Ataque válido: '+fmt(loot)+' CLY ficticios acreditados.');
   }
   $('quantity').addEventListener('input',()=>{$('buyTotal').textContent=fmt(Math.max(1,Math.min(100,Number($('quantity').value)||1)))+' WLD';});
   $('buy').addEventListener('click',()=>buyLands($('quantity').value));
@@ -185,7 +241,9 @@
     document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+btn.dataset.view));
   }));
   document.querySelectorAll('[data-goto]').forEach(btn=>btn.addEventListener('click',()=>document.querySelector('[data-view="'+btn.dataset.goto+'"]').click()));
+  accrueAllRivals();
   render();
   audit('session_started', {restoredFromLocalStorage: Boolean(localStorage.getItem(KEY))});
+  setInterval(() => { accrueAllRivals(); save(); renderTargets(); }, 15000);
   setInterval(flushTelemetry, 15000);
 })();
