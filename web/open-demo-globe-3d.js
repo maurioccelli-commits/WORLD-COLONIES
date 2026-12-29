@@ -1,16 +1,18 @@
 (()=>{'use strict';
 const canvas=document.getElementById('demoGlobe');if(!canvas)return;
 const gl=canvas.getContext('webgl',{antialias:true,alpha:true});if(!gl){const r=document.getElementById('globeReadout');if(r)r.textContent='WebGL no disponible en este navegador';return}
-const COLS=50,ROWS=60,PER=COLS*ROWS,verts=[],colors=[],edges=[],centers=[];
+const COLS=120,ROWS=150,PER=COLS*ROWS,verts=[],colors=[],edges=[],centers=[];
 let yaw=-.55,pitch=.18,zoom=1,selected=0,drag=null,W=1,H=1,dpr=1;
-function norm(x,y,z){const l=Math.hypot(x,y,z);return[x/l,y/l,z/l]}
-function cube(f,u,v){switch(f){case 0:return norm(1,v,-u);case 1:return norm(-1,v,u);case 2:return norm(u,1,-v);case 3:return norm(u,-1,v);case 4:return norm(u,v,1);default:return norm(-u,v,-1)}}
+function sphere(lat,lon){const c=Math.cos(lat);return[c*Math.cos(lon),Math.sin(lat),c*Math.sin(lon)]}
 function color(id){if(id>16500)return[.38,.43,.48];if((id>=118&&id<=125)||(id>=168&&id<=175)||(id>=318&&id<=323))return[1,.62,.22];return[.92,.23,.27]}
 function addTri(a,b,c,col){for(const p of [a,b,c]){verts.push(...p);colors.push(...col)}}
-for(let f=0;f<6;f++)for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
- const id=f*PER+y*COLS+x+1,u0=-1+2*x/COLS,u1=-1+2*(x+1)/COLS,v0=1-2*y/ROWS,v1=1-2*(y+1)/ROWS;
- const a=cube(f,u0,v0),b=cube(f,u1,v0),c=cube(f,u1,v1),d=cube(f,u0,v1),col=color(id);
- addTri(a,b,c,col);addTri(a,c,d,col);edges.push(...a,...b,...b,...c,...c,...d,...d,...a);centers.push({id,p:cube(f,(u0+u1)/2,(v0+v1)/2)});
+for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+ const id=y*COLS+x+1,lat0=-Math.PI/2+Math.PI*y/ROWS,lat1=-Math.PI/2+Math.PI*(y+1)/ROWS,lon0=2*Math.PI*x/COLS,lon1=2*Math.PI*(x+1)/COLS;
+ const a=sphere(lat0,lon0),b=sphere(lat0,lon1),c=sphere(lat1,lon1),d=sphere(lat1,lon0),col=color(id);
+ // A single latitude/longitude mesh: neighboring plots reuse the same mathematical grid coordinates.
+ addTri(a,c,b,col);addTri(a,d,c,col);
+ edges.push(...a,...b,...b,...c,...c,...d,...d,...a);
+ centers.push({id,p:sphere((lat0+lat1)/2,(lon0+lon1)/2)});
 }
 const vs='attribute vec3 p;attribute vec3 c;uniform mat4 m;varying vec3 v;void main(){v=c;gl_Position=m*vec4(p,1.0);}';
 const fs='precision mediump float;varying vec3 v;void main(){float light=.62+.38*max(0.0,normalize(vec3(-.45,.55,.8)).z);gl_FragColor=vec4(v*light,1.0);}';
