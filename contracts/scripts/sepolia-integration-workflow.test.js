@@ -63,7 +63,8 @@ test("keeper refuses a mismatched production engine and requires the configured 
   assert.match(finalizer, /PRODUCTION_ENGINE_ADDRESS no coincide/);
   assert.match(finalizer, /PRIZE_VAULT_ADDRESS debe ser un contrato desplegado/);
   assert.match(finalizer, /prizeVault\.rankingEngineOf\(seasonId\)/);
-  assert.match(finalizer, /BigInt\(scheduleLength\) !== 30n/);
+  assert.match(finalizer, /rankingConfig\.maxWinners\(\)/);
+  assert.match(finalizer, /BigInt\(scheduleLength\) !== BigInt\(maxWinners\)/);
 });
 
 test("future season setup deploys fresh per-season NFT collections, sales and controller and prevents duplicates", () => {
