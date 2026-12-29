@@ -270,17 +270,7 @@ async function runHealthProbe(key){
   if(code!=="0x")throw Error("Las primeras temporadas requieren una billetera EOA administradora; no se utiliza Safe.");
    if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("La billetera propietaria no coincide con el administrador configurado.");
    return {ok:true,detail:"Billetera EOA administradora verificada. Las primeras temporadas se operan sin Safe."};
-  const safe=new ethers.Contract(owner,[
-   "function getOwners() view returns(address[])",
-   "function getThreshold() view returns(uint256)",
-   "function getModulesPaginated(address,uint256) view returns(address[],address)"
-  ],readProvider||provider);
-  const [owners,threshold,modules]=await timeout(Promise.all([
-   safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)
-  ]));
-  const unique=new Set(owners.map(x=>x.toLowerCase())).size===3;
-  if(owners.length!==3||!unique||BigInt(threshold)!==2n||modules[0].length!==0)throw Error("La Safe debe tener 3 propietarios distintos, umbral 2 y ningún módulo habilitado.");
-  return {ok:true,detail:"Safe compatible verificada: 3 propietarios, umbral 2-de-3 y sin módulos habilitados."};
+
  }
  if(key==="players"){
   if(!configured("playerRegistry"))return {configured:false,detail:"PlayerRegistry no está configurado."};
@@ -429,7 +419,7 @@ async function runAllHealthChecks(){
  adminHealthRunning=false;setDisabled("runAllHealthBtn",false);renderAdminHealth();
 }
 
-function assertSafeAssetExecution(){
+function assertAdminAssetExecution(){
  if(!adminExecutionReady||!wallet||!adminOwnerAddress||wallet.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("Esta operación requiere conectar la billetera propietaria del contrato.");
  if(!adminAssetController)throw Error("AdminAssetController no está configurado.");
 }
@@ -443,7 +433,7 @@ async function registeredRecipient(raw){
 }
 async function configureSeasonProgression(){
  try{
-  assertSafeAssetExecution();
+  assertAdminAssetExecution();
   if(!adminAssetController)throw Error("AdminAssetController no está configurado.");
   const address=( $("adminProgressionAddress")?.value||"").trim();
   if(!ethers.isAddress(address))throw Error("Ingresá la dirección válida del contrato LandProgression.");
@@ -486,7 +476,7 @@ async function previewLandGrant(){
 }
 async function executeLandGrant(){
  try{
-  assertSafeAssetExecution();
+  assertAdminAssetExecution();
   if(!landGrantCandidate||landGrantCandidate.seasonId!==seasonId)throw Error("Primero verificá la concesión para la temporada seleccionada.");
   const {recipient,landId,level,specialization,progressionAddress}=landGrantCandidate;
   if(!(await playerRegistry.isRegistered(recipient)))throw Error("La billetera dejó de figurar como registrada.");
@@ -520,7 +510,7 @@ async function previewAvatarGrant(){
 }
 async function executeAvatarGrant(){
  try{
-  assertSafeAssetExecution();
+  assertAdminAssetExecution();
   if(!avatarGrantCandidate)throw Error("Primero verificá la concesión de avatares.");
   const {recipient,quantity,seasonId:grantSeasonId}=avatarGrantCandidate;
   if(grantSeasonId!==seasonId)throw Error("La temporada seleccionada cambió. Volvé a verificar la concesión.");
