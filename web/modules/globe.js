@@ -1,5 +1,5 @@
 const GLOBE_TOTAL=18000;
-const globeState={points:[],yaw:-0.48,pitch:0.18,rotation:null,zoom:1.12,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,lastTrackball:null,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,pinchLastAngle:0,canvas:null,ctx:null,width:0,height:0,raf:0};
+const globeState={points:[],yaw:-0.48,pitch:0.18,rotation:null,zoom:1.12,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,lastTrackball:null,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,pinchLastAngle:0,interacting:false,canvas:null,ctx:null,width:0,height:0,raf:0};
 function qNormalize(q){const n=Math.hypot(...q)||1;return q.map(v=>v/n)}
 function qMultiply(a,b){return [a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]]}
 function qRotate(q,v){const p=[0,v[0],v[1],v[2]],c=[q[0],-q[1],-q[2],-q[3]],r=qMultiply(qMultiply(q,p),c);return [r[1],r[2],r[3]]}
@@ -40,6 +40,7 @@ function initGlobe(){
   canvas.addEventListener("pointerdown",e=>{
    if(e.button!==undefined&&e.button!==0)return;
    globeState.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   globeState.interacting=true;
    canvas.setPointerCapture(e.pointerId);
    if(globeState.pointers.size===2){
     const pts=[...globeState.pointers.values()];
@@ -68,7 +69,7 @@ function initGlobe(){
      globeState.rotation=qNormalize(qMultiply(roll,globeState.rotation));
      globeState.pinchLastAngle=angle;
     }
-    if(globeState.pinchStartDistance>0)setGlobeZoom(globeState.pinchStartZoom*distance/globeState.pinchStartDistance);
+    if(globeState.pinchStartDistance>0)setGlobeZoom(globeState.pinchStartZoom*distance/globeState.pinchStartDistance,true);
     scheduleGlobeDraw();
     return;
    }
@@ -84,17 +85,17 @@ function initGlobe(){
   });
   const stop=e=>{
    globeState.pointers.delete(e.pointerId);
-   if(globeState.pointers.size>0){globeState.drag=false;canvas.classList.remove("dragging");return}
+   if(globeState.pointers.size>0){globeState.drag=false;globeState.interacting=false;canvas.classList.remove("dragging");drawGlobe();return}
    if(!globeState.drag)return;
    const wasClick=!globeState.moved;
-   globeState.drag=false;canvas.classList.remove("dragging");
+   globeState.drag=false;globeState.interacting=false;canvas.classList.remove("dragging");drawGlobe();
    if(wasClick){
     const rect=canvas.getBoundingClientRect();
     const hit=hitGlobe(e.clientX-rect.left,e.clientY-rect.top);
     if(hit)selectGlobeLand(hit.id);
    }
   };
-  canvas.addEventListener("pointerup",stop);canvas.addEventListener("pointercancel",e=>{globeState.pointers.delete(e.pointerId);globeState.drag=false;canvas.classList.remove("dragging")});
+  canvas.addEventListener("pointerup",stop);canvas.addEventListener("pointercancel",e=>{globeState.pointers.delete(e.pointerId);globeState.drag=false;globeState.interacting=false;canvas.classList.remove("dragging");drawGlobe()});
   canvas.addEventListener("wheel",e=>{e.preventDefault();setGlobeZoom(globeState.zoom*(e.deltaY<0?1.22:1/1.22))},{passive:false});
   $("globeZoomIn").addEventListener("click",()=>setGlobeZoom(globeState.zoom*1.35));
   $("globeZoomOut").addEventListener("click",()=>setGlobeZoom(globeState.zoom/1.35));
@@ -140,6 +141,8 @@ function drawGlobe(){
  glow.addColorStop(0,"#b94b55");glow.addColorStop(.18,"#963640");glow.addColorStop(.48,"#702832");glow.addColorStop(.78,"#4b1d2b");glow.addColorStop(1,"#281522");
  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=glow;ctx.fill();
  ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
+ // Durante el gesto se omite el detalle decorativo para priorizar la respuesta táctil.
+ if(!globeState.interacting){
  // Textura planetaria: mares oscuros, relieve mineral, cráteres y vetas bajo la cuadrícula.
  const terrainSeed=(n)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
  for(let n=0;n<190;n++){
@@ -162,18 +165,25 @@ function drawGlobe(){
   ctx.beginPath();ctx.ellipse(cx,yy,rx,r*.105,0,0,Math.PI*2);ctx.stroke();
  }
  for(let k=0;k<6;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*Math.abs(Math.cos(k*Math.PI/6)),r,0,0,Math.PI*2);ctx.stroke()}
+ }
  const across=globeState.gridAcross,down=globeState.gridDown;
  ensureGlobeRotation();
- const gridVertices=globeState.gridVertices.map(line=>line.map(p=>{
-  const rotated=qRotate(globeState.rotation,[p.x,p.y,p.z]);
-  return {x:cx+rotated[0]*r,y:cy-rotated[1]*r,depth:rotated[2]};
- }));
+ const step=globeState.interacting?3:1;
+ const gridVertices=[];
+ for(let row=0;row<=down;row+=step){
+  const line=[];
+  for(let col=0;col<=across;col+=step){
+   const p=globeState.gridVertices[row][col],rotated=qRotate(globeState.rotation,[p.x,p.y,p.z]);
+   line.push({x:cx+rotated[0]*r,y:cy-rotated[1]*r,depth:rotated[2]});
+  }
+  gridVertices.push(line);
+ }
  // Dibujar siempre las 18.000 parcelas. La optimización no debe omitir
  // parcelas visibles: se conserva el renderizado directo sin arrays temporales.
  const scale=Math.min(2.8,Math.sqrt(globeState.zoom));
- for(let pointIndex=0;pointIndex<points.length;pointIndex++){
-  const p=points[pointIndex],row=p.row,col=p.col;
-  const a=gridVertices[row][col],b=gridVertices[row][col+1],c=gridVertices[row+1][col+1],d=gridVertices[row+1][col];
+ for(let row=0;row<down;row+=step)for(let col=0;col<across;col+=step){
+  const p=points[row*across+col];
+  const a=gridVertices[row/step][col/step],b=gridVertices[row/step][col/step+1],c=gridVertices[row/step+1][col/step+1],d=gridVertices[row/step+1][col/step];
   const depth=(a.depth+b.depth+c.depth+d.depth)/4;
   if(depth<=0)continue;
   const isSelected=p.id===globeState.selected;
@@ -231,10 +241,10 @@ function hitGlobe(x,y){
  }
  return null;
 }
-function setGlobeZoom(z){
+function setGlobeZoom(z,deferDraw=false){
  const next=Math.max(.85,Math.min(7.0,z));
  if(Math.abs(next-globeState.zoom)<.001)return;
- globeState.zoom=next;drawGlobe();
+ globeState.zoom=next;if(!deferDraw)drawGlobe();
 }
 async function selectGlobeLand(id){
  $("targetPanel").classList.remove("is-hidden");
