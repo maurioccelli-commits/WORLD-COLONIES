@@ -23,23 +23,25 @@ Este runbook separa el despliegue de prueba ya existente de cualquier despliegue
 
 ## 3. Parámetros de despliegue
 
-Los scripts aceptan parámetros de entorno. `deploy.js` exige configurar explícitamente en World Chain Mainnet los precios aprobados y el reparto fijo de consumibles; los defaults solo se permiten en redes de prueba. Los precios se guardan por temporada y pueden ajustarse antes del inicio; quedan congelados al comenzar. `deploy-season-modules.js` está limitado a World Chain Sepolia:
+Los scripts aceptan parámetros de entorno. Los cuatro precios y la duración de cada temporada deben ser elegidos explícitamente por el administrador; no se aplican valores económicos ni de duración por defecto. La preventa tiene un valor inicial configurable de 3 días (rango 0–30). El reparto contractual es fijo y no se configura por temporada. El despliegue modular está limitado a World Chain Sepolia.
 
-| Variable | Default | Estado |
+| Variable | Valor requerido o inicial | Estado |
 |---|---:|---|
-| `LAND_PRICE_WLD` | 1 en testnet | Precio aprobado; Mainnet exige valor explícito |
-| `COMBAT_AVATAR_PRICE_WLD` | 2.5 en testnet | Precio inicial de referencia; configurable antes del inicio de la temporada |
-| `SHIELD_PRICE_WLD` | 0.05 | Precio inicial por temporada; configurable antes del inicio |
-| `ATTACK_BOOST_PRICE_WLD` | 0.05 | Precio inicial por temporada; configurable antes del inicio |
-| `CONSUMABLE_PRIZE_BPS` | 7250 | Reparto fijo aprobado |
-| `CONSUMABLE_DEVELOPMENT_BPS` | 1250 | Reparto fijo aprobado |
-| `CONSUMABLE_CREATOR_BPS` | 1000 | Reparto fijo aprobado |
-| `CONSUMABLE_LIQUIDITY_BPS` | 500 | Reparto fijo aprobado |
-| `LIQUIDITY_TREASURY_ADDRESS` | vacío | No apuntar a un router/EOA sin gestor probado |
-| `DEVELOPMENT_TREASURY_ADDRESS` | requerido | Dirección verificada |
-| `CREATOR_TREASURY_ADDRESS` | requerido | Dirección verificada |
+| `LAND_PRICE_WLD` | requerido | Precio elegido por el administrador |
+| `COMBAT_AVATAR_PRICE_WLD` | requerido | Precio elegido por el administrador |
+| `SHIELD_PRICE_WLD` | requerido | Precio elegido por el administrador |
+| `ATTACK_BOOST_PRICE_WLD` | requerido | Precio elegido por el administrador |
+| `SEASON_DURATION_DAYS` | requerido | Duración elegida por el administrador |
+| `PRESALE_DURATION_DAYS` | 3 días iniciales | Configurable por el administrador entre 0 y 30 |
+| `CONSUMABLE_PRIZE_BPS` | 7500 | 75% al pozo de premios |
+| `CONSUMABLE_DEVELOPMENT_BPS` | 1000 | 10% a desarrollo directo |
+| `CONSUMABLE_CREATOR_BPS` | 1000 | 10% al creador |
+| `CONSUMABLE_LIQUIDITY_BPS` | 500 | 5% a liquidez, incluido en el 15% de desarrollo y operación |
+| `LIQUIDITY_TREASURY_ADDRESS` | opcional | Si no se configura, el WLD se acumula en el contrato de venta |
+| `DEVELOPMENT_TREASURY_ADDRESS` | requerido para operación real | Dirección verificada |
+| `CREATOR_TREASURY_ADDRESS` | requerido para operación real | Dirección verificada |
 
-Los precios de parcelas, avatares, escudos y potenciadores se configuran por temporada en `SeasonManager` antes del inicio y quedan congelados al comenzar. El reparto de parcelas, avatares y consumibles es fijo: 75/10/5/10. `CombatConsumables` y los scripts rechazan cualquier reparto alternativo. Mainnet exige que el despliegue proporcione explícitamente los precios económicos aprobados.
+Los precios de parcelas, avatares, escudos y potenciadores se configuran por temporada en `SeasonManager` antes de la preventa y quedan congelados al comenzar esta. El reparto interno de parcelas, avatares y consumibles es fijo: 75% premios, 10% desarrollo directo, 5% liquidez dentro del 15% de desarrollo y operación y 10% creador. La presentación pública muestra 75% / 25%.
 
 ## 4. Despliegue de una temporada nueva
 
