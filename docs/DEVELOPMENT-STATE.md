@@ -65,7 +65,7 @@ Limitación conocida: todavía se requiere una sola instancia del indexador por 
 - Los avatares se habilitan automáticamente al comenzar fase 2 según reloj on-chain.
 - El robo afecta únicamente la producción pendiente no reclamada que sigue en la parcela; nunca el CLY ya reclamado/acreditado en la wallet.
 - El ataque no bloquea ni quema el CLY asignado a los avatares.
-- Defensa y ataque se asignan manualmente por ronda de seis horas; el CLY asignado no se quema.
+- La fuerza de ataque se calcula con el saldo CLY actual de la wallet dividido entre los avatares; no se bloquea, reserva ni quema CLY al atacar. La defensa se calcula por nivel y especialización, sin reservas de CLY.
 - Escudo: 0,05 WLD, 3 horas, máximo dos usos diarios por parcela.
 - Potenciador: 0,05 WLD, +25 puntos porcentuales fijos por ataque, máximo 125%.
 - Ranking: indexador externo de hasta 100 ganadores; puntuación histórica on-chain como fuente de verdad; snapshot/Merkle al cierre; claim exige parcela de la temporada y quema CLY equivalente a la puntuación exacta antes de pagar.
