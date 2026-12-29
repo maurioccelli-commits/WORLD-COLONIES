@@ -100,6 +100,6 @@ El 5% WLD puede acumularse o enviarse a una tesorería configurada. No hay todav
 
 - PR #26 sigue en draft.
 - World Chain Sepolia tiene un despliegue técnico anterior con MockWLD y ventas detenidas; esta rama no lo modifica.
-- No hay despliegue Mainnet ni pool Uniswap financiado.
+- No hay despliegue Mainnet ni pool de liquidez financiado.
 - En el head `a1f24d40ac705101e2b86a36a94a47f9ad6e7a68`, los tres workflows de CI finalizaron correctamente. Esto no sustituye la prueba end-to-end dentro de World App.
 - Falta prueba end-to-end real de World App/MiniKit (incluido el máximo de parcelas por UserOperation), indexador alojado, automatización del cierre Merkle, gestor de liquidez y confirmación de precios. No se ha contratado auditoría externa.
