@@ -198,9 +198,9 @@ Reparto contractual aprobado de ventas de parcelas y avatares:
 | Destino | Porcentaje |
 |---|---:|
 | Pozo de premios | 75% |
-| Desarrollo y operación | 25% (incluye el destino del creador) |
-| Creador | 10% |
-| Liquidez | 5% |
+| Desarrollo directo | 10% |
+| Creador | 10% |\n| Presentación pública | 75% premios / 25% desarrollo y operación |
+| Liquidez (incluida en el 15% de desarrollo y operación) | 5% |
 
 El 5% WLD de parcelas, avatares y consumibles se acumula o envía a la tesorería de liquidez. El CLY para emparejar liquidez proviene de la tesorería del proyecto. El gestor AMM aún no está implementado: fee tier, rango, capital y política de gestión siguen pendientes. No hay precio objetivo de CLY aprobado.
 
