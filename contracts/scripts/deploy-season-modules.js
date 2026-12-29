@@ -8,6 +8,10 @@ const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
   "function presaleStartTimeOf(uint256) view returns(uint64)",
+  "function landPriceOf(uint256) view returns(uint256)",
+  "function avatarPriceOf(uint256) view returns(uint256)",
+  "function shieldPriceOf(uint256) view returns(uint256)",
+  "function attackBoostPriceOf(uint256) view returns(uint256)",
   "function seasonLandNFT(uint256) view returns(address)",
   "function seasonAvatarNFT(uint256) view returns(address)",
   "function eventEngineForSeason(uint256) view returns(address)",
@@ -127,8 +131,13 @@ async function main() {
   }
 
   const landPrice = ethers.parseUnits(process.env.LAND_PRICE_WLD, 18);
+  const avatarPrice = ethers.parseUnits(avatarPriceWld, 18);
+  const shieldPrice = ethers.parseUnits(process.env.SHIELD_PRICE_WLD, 18);
+  const attackBoostPrice = ethers.parseUnits(attackBoostPriceWld, 18);
   const productionRate = ethers.parseUnits("1", 18);
-  if (landPrice <= 0n || productionRate <= 0n) throw new Error("LAND_PRICE_WLD y TOKENS_PER_LAND_PER_HOUR deben ser mayores que cero.");
+  if ([landPrice, avatarPrice, shieldPrice, attackBoostPrice, productionRate].some(value => value <= 0n)) throw new Error("Los cuatro precios y la producción base deben ser mayores que cero.");
+  const configuredPrices = await Promise.all([manager.landPriceOf(seasonId), manager.avatarPriceOf(seasonId), manager.shieldPriceOf(seasonId), manager.attackBoostPriceOf(seasonId)]);
+  if (configuredPrices.some((value, index) => value !== [landPrice, avatarPrice, shieldPrice, attackBoostPrice][index])) throw new Error("Los precios de SeasonManager no coinciden con los parámetros aprobados. No se despliegan módulos.");
 
   const journalSigner = new ethers.Wallet(process.env.DEPLOYER_PRIVATE_KEY, ethers.provider);
   if (journalSigner.address.toLowerCase() !== operator.address.toLowerCase()) {
@@ -161,14 +170,14 @@ async function main() {
 
   const landSale = await deploy("SeasonalLandSale", [
     adminOwnerAddress, wldAddress, await land.getAddress(), managerAddress, vaultAddress,
-    developmentTreasury, creatorTreasury, landPrice
+    developmentTreasury, creatorTreasury
   ]);
   const currentLandSale = await land.sale();
   if (currentLandSale === ethers.ZeroAddress) await (await land.setSale(await landSale.getAddress())).wait();
   else if (currentLandSale.toLowerCase() !== (await landSale.getAddress()).toLowerCase()) throw new Error("SeasonalLandNFT apunta a otra venta.");
   const avatarSale = await deploy("CombatAvatarSale", [
     adminOwnerAddress, wldAddress, await avatarNFT.getAddress(), managerAddress, vaultAddress,
-    developmentTreasury, creatorTreasury, ethers.parseEther(avatarPriceWld)
+    developmentTreasury, creatorTreasury
   ]);
   const currentAvatarSale = await avatarNFT.sale();
   if (currentAvatarSale === ethers.ZeroAddress) await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
