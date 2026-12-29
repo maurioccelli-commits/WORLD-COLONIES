@@ -84,8 +84,7 @@ function saveState(state) {
   fs.mkdirSync(STATE_DIR, { recursive: true });
   const file = path.join(STATE_DIR, "season-" + state.seasonId + ".json");
   if (fs.existsSync(file)) throw new Error("Ya existe un registro local para esta temporada: " + file);
-  fs.writeFileSync(file, JSON.stringify(state, null, 2) + "
-", { flag: "wx", mode: 0o600 });
+  fs.writeFileSync(file, JSON.stringify(state, null, 2) + "\n", { flag: "wx", mode: 0o600 });
   return file;
 }
 
@@ -130,9 +129,7 @@ async function main() {
     productionStartsAtSeasonStart: true,
     presalePurchasesGenerateProduction: false
   };
-  console.log("
-WORLD COLONIES · RESUMEN DE TEMPORADA
-" + JSON.stringify(plan, null, 2));
+  console.log("\nWORLD COLONIES · RESUMEN DE TEMPORADA\n" + JSON.stringify(plan, null, 2));
 
   if (process.env.CONFIRM_SEASON_ORCHESTRATION !== "YES") {
     console.log("
@@ -218,14 +215,12 @@ Vista previa únicamente. No se ha enviado ninguna transacción. Para ejecutar, 
     state.stage = "module-preparation-incomplete";
     state.error = error.message;
     state.lastUpdatedAt = new Date().toISOString();
-    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "
-", { mode: 0o600 });
+    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
     throw error;
   }
   state.stage = "modules-deployed-and-configured";
   state.completedAt = new Date().toISOString();
-  fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "
-", { mode: 0o600 });
+  fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
   console.log("
 Preparación terminada. Las ventas siguen cerradas y no se abrirán automáticamente.");
 }
