@@ -16,7 +16,9 @@ const REQUIRED = [
 const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasonCount() view returns(uint256)",
-  "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"
+  "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
+  "function productionEngineForSeason(uint256) view returns(address)",
+  "function prizeVaultForSeason(uint256) view returns(address)"
 ];
 
 function requireConfiguration(env) {
@@ -107,8 +109,23 @@ async function main() {
   const beforeCount = await manager.seasonCount();
   if (beforeCount > 0n) {
     const previous = await manager.seasons(beforeCount);
-    if (BigInt(previous.endTime) > BigInt(Math.floor(Date.now() / 1000) + 86400)) {
-      throw new Error("La temporada anterior todavía no terminó o su cierre no permite preparar la siguiente.");
+    const latest = await ethers.provider.getBlock("latest");
+    if (!latest || BigInt(previous.endTime) > BigInt(latest.timestamp)) {
+      throw new Error("La temporada anterior todavía no terminó. No se puede preparar otra temporada.");
+    }
+    const [productionAddress, vaultAddress] = await Promise.all([
+      manager.productionEngineForSeason(beforeCount), manager.prizeVaultForSeason(beforeCount)
+    ]);
+    if (productionAddress === ethers.ZeroAddress || vaultAddress === ethers.ZeroAddress) {
+      throw new Error("La temporada anterior todavía no tiene módulos de cierre registrados.");
+    }
+    const production = new ethers.Contract(productionAddress, ["function productionFinalized() view returns(bool)"], ethers.provider);
+    const vault = new ethers.Contract(vaultAddress, ["function seasonFinalized(uint256) view returns(bool)"], ethers.provider);
+    const [productionFinalized, prizesFinalized] = await Promise.all([
+      production.productionFinalized(), vault.seasonFinalized(beforeCount)
+    ]);
+    if (!productionFinalized || !prizesFinalized) {
+      throw new Error("La temporada anterior todavía no terminó su liquidación y distribución de premios.");
     }
   }
 
