@@ -63,7 +63,7 @@ function initGlobe(){
     while(twist>Math.PI)twist-=Math.PI*2;
     while(twist<-Math.PI)twist+=Math.PI*2;
     if(Math.abs(twist)>.0001){
-     const half=twist/2,roll=[Math.cos(half),0,0,Math.sin(half)];
+     const half=-twist/2,roll=[Math.cos(half),0,0,Math.sin(half)];
      ensureGlobeRotation();
      globeState.rotation=qNormalize(qMultiply(roll,globeState.rotation));
      globeState.pinchLastAngle=angle;
