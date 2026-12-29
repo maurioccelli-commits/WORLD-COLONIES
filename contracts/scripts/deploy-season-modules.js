@@ -378,7 +378,8 @@ async function main() {
   }, null, 2));
   if (ownerIsSafe) console.log("Los contratos nuevos están desplegados; importá el JSON en Safe Transaction Builder y ejecutalo con dos de los tres firmantes. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
   else console.log("Los contratos de la temporada quedaron desplegados y configurados. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
-  deploymentJournal.recordStep("module-deployment", { status: "deployed-and-wired", contracts: deploymentJournal.snapshot().deployments });
+  const journalContracts = Object.fromEntries(Object.entries(deploymentJournal.snapshot().deployments).map(([name, item]) => [name, { address: item.address, status: item.status, transactionHash: item.transactionHash }]));
+  deploymentJournal.recordStep("module-deployment", { status: "deployed-and-wired", contracts: journalContracts });
   console.log("Journal persistente:", deploymentJournal.file);
 }
 
