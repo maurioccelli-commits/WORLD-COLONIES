@@ -20,13 +20,13 @@ h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 10px}p{color:var(--
     <h2>Parámetros aprobados por administración</h2>
     <div class="fields">
       <div class="field"><label for="durationDays">Duración de temporada (días)</label><input id="durationDays" type="number" min="1" max="365" step="1" required placeholder="Ej. 15"></div>
-      <div class="field"><label for="presaleDays">Duración de preventa de parcelas (días)</label><input id="presaleDays" type="number" min="0" max="30" step="1" value="3" required><span class="hint">Por defecto 3 días. Ventana prevista para vender parcelas y financiar la liquidez; requiere soporte contractual antes de activarse.</span></div>
+      <div class="field"><label for="presaleDays">Duración de preventa de parcelas (días)</label><input id="presaleDays" type="number" min="0" max="30" step="1" value="3" required><span class="hint">Por defecto 3 días. Las parcelas se pueden comprar durante esta ventana, pero no producen ni generan puntos hasta el inicio de la temporada.</span></div>
       <div class="field"><label for="landPrice">Precio de parcela (WLD)</label><input id="landPrice" inputmode="decimal" type="number" min="0.000000000000000001" step="any" required placeholder="Ej. 1"></div>
       <div class="field"><label for="avatarPrice">Precio de avatar (WLD)</label><input id="avatarPrice" inputmode="decimal" type="number" min="0.000000000000000001" step="any" required placeholder="Ej. 2.5"></div>
       <div class="field"><label for="shieldPrice">Precio de escudo (WLD)</label><input id="shieldPrice" inputmode="decimal" type="number" min="0.000000000000000001" step="any" required placeholder="Definí el precio"></div>
       <div class="field"><label for="boostPrice">Precio de potenciador de ataque (WLD)</label><input id="boostPrice" inputmode="decimal" type="number" min="0.000000000000000001" step="any" required placeholder="Definí el precio"></div>
     </div>
-    <label class="approval"><input id="approve" type="checkbox" required><span>Apruebo estos valores para esta temporada. Entiendo que se guardarán como configuración y que las ventas no se abrirán automáticamente.</span></label>
+    <label class="approval"><input id="approve" type="checkbox" required><span>Apruebo estos valores para esta temporada. Entiendo que se guardarán como configuración y que la apertura de ventas requiere una aprobación administrativa separada.</span></label>
     <button id="export" type="submit">Aprobar y exportar configuración</button>
     <div id="summary" class="summary" role="status"></div>
     <div class="warning">Esta pantalla prepara la configuración. No conecta una billetera, no envía transacciones y no modifica contratos.</div>
@@ -65,7 +65,7 @@ h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 10px}p{color:var(--
     const a=document.createElement("a");a.href=url;a.download="world-colonies-season-config.json";a.click();
     URL.revokeObjectURL(url);
     summary.style.display="block";
-    summary.textContent="Configuración aprobada y exportada. Preventa configurada: "+presale+" días. Las ventas permanecen cerradas hasta la aprobación administrativa separada. Podés revisar el archivo antes de utilizarlo.";
+    summary.textContent="Configuración aprobada y exportada. Preventa independiente: "+presale+" días. Las ventas permanecen cerradas hasta la aprobación administrativa separada. Podés revisar el archivo antes de utilizarlo.";
   });
 })();
 </script>
