@@ -3,35 +3,75 @@
   "title": "WORLD COLONIES season administrator configuration",
   "type": "object",
   "additionalProperties": false,
-  "required": ["season", "approval"],
+  "required": [
+    "season",
+    "approval"
+  ],
   "properties": {
-    "$schema": { "type": "string" },
+    "$schema": {
+      "type": "string"
+    },
     "season": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["durationDays", "landPriceWld", "avatarPriceWld", "consumables"],
+      "required": [
+        "durationDays",
+        "presaleDays",
+        "landPriceWld",
+        "avatarPriceWld",
+        "consumables"
+      ],
       "properties": {
-        "durationDays": { "type": "integer", "minimum": 1, "maximum": 365 },
-        "landPriceWld": { "$ref": "#/$defs/positiveWld" },
-        "avatarPriceWld": { "$ref": "#/$defs/positiveWld" },
+        "durationDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 365
+        },
+        "landPriceWld": {
+          "$ref": "#/$defs/positiveWld"
+        },
+        "avatarPriceWld": {
+          "$ref": "#/$defs/positiveWld"
+        },
         "consumables": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["shieldPriceWld", "attackBoostPriceWld"],
+          "required": [
+            "shieldPriceWld",
+            "attackBoostPriceWld"
+          ],
           "properties": {
-            "shieldPriceWld": { "$ref": "#/$defs/positiveWld" },
-            "attackBoostPriceWld": { "$ref": "#/$defs/positiveWld" }
+            "shieldPriceWld": {
+              "$ref": "#/$defs/positiveWld"
+            },
+            "attackBoostPriceWld": {
+              "$ref": "#/$defs/positiveWld"
+            }
           }
+        },
+        "presaleDays": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30,
+          "default": 3,
+          "description": "Días de preventa de parcelas antes del inicio de la temporada."
         }
       }
     },
     "approval": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["administratorApproved", "openSalesApproved"],
+      "required": [
+        "administratorApproved",
+        "openSalesApproved"
+      ],
       "properties": {
-        "administratorApproved": { "const": true },
-        "openSalesApproved": { "type": "boolean" }
+        "administratorApproved": {
+          "const": true
+        },
+        "openSalesApproved": {
+          "type": "boolean"
+        }
       }
     }
   },
