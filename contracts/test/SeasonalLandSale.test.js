@@ -44,8 +44,7 @@ describe("Seasonal land sale", function () {
       await manager.getAddress(),
       await vault.getAddress(),
       development.address,
-      creator.address,
-      price
+      creator.address
     );
 
     await vault.setSaleAuthorization(await sale.getAddress(), true);
