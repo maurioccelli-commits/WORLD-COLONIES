@@ -66,7 +66,7 @@ jobs:
           const values = {
             SEASON_ID: data.seasonId,
             SEASON_MANAGER_ADDRESS: data.seasonManager,
-            PRIZE_VAULT_ADDRESS: data.prizeVault,
+            MERKLE_PRIZE_VAULT_ADDRESS: data.prizeVault,
             PLAYER_REGISTRY_ADDRESS: data.playerRegistry,
             ADMIN_ASSET_CONTROLLER_ADDRESS: data.adminAssetController,
             LAND_NFT_ADDRESS: data.landNFT,
