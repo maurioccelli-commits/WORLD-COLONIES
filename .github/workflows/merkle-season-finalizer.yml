@@ -61,6 +61,7 @@ jobs:
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
           SEASON_ID: ${{ vars.SEASON_ID }}
           DEPLOYMENT_BLOCK: ${{ vars.DEPLOYMENT_BLOCK }}
+          CONFIRM_MERKLE_SEASON_FINALIZATION: ${{ secrets.CONFIRM_MERKLE_SEASON_FINALIZATION }}
           MERKLE_RANKING_OUTPUT_PATH: ./artifacts/merkle-ranking.json
           FINALIZER_NETWORK: ${{ vars.MERKLE_FINALIZER_NETWORK }}
         run: npm run finalize:season -- --network "$FINALIZER_NETWORK"
