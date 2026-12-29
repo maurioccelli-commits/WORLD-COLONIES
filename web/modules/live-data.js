@@ -11,7 +11,6 @@ async function initPublicLive(requestedSeason=Number(cfg.seasonId||0)){
  liveToken=new ethers.Contract(info.token,TOKEN_ABI,readProvider);
  liveTokenDecimals=Number(await liveToken.decimals());liveTokenSymbol=await liveToken.symbol();
  const modules=cfg.seasonContracts?.[String(selected)]||{};
- liveRanking=modules.rankingEngine&&ethers.isAddress(modules.rankingEngine)&&modules.rankingEngine.toLowerCase()!==zero.toLowerCase()?new ethers.Contract(modules.rankingEngine,RANK_ABI,readProvider):null;
  liveCombat=modules.combatEngine&&ethers.isAddress(modules.combatEngine)&&modules.combatEngine.toLowerCase()!==zero.toLowerCase()?new ethers.Contract(modules.combatEngine,COMBAT_ABI,readProvider):null;
  lastAttackBlock=0;attackFeedItems=[];renderAttackFeed();
  await refreshPublicLiveViews();
@@ -36,7 +35,7 @@ async function refreshPublicLiveViews(){
 
 async function refreshLiveViews(){
  if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return {complete:false,skipped:true};
- if(liveRanking||liveCombat)return refreshPublicLiveViews();
+ if(liveCombat)return refreshPublicLiveViews();
  if(wallet&&manager){
   const outcome=await refreshCoordinator.runMany({
    "ranking personal":()=>refreshRanking(),
