@@ -10,7 +10,7 @@ Este documento define el alcance del orquestador; no autoriza ni ejecuta transac
 
 Antes de crear una temporada, el administrador debe introducir y aprobar:
 
-- Duración en días.
+- Duración de la temporada de juego en días.\n- Duración de la preventa de parcelas en días (0–30; valor inicial 3). La preventa es anterior al inicio del juego y las compras de parcelas durante esa ventana financian el pool de liquidez de la temporada.
 - Precio de cada parcela en WLD.
 - Precio de cada avatar en WLD.
 - Precio del escudo en WLD.
@@ -64,3 +64,4 @@ El script existente está limitado a World Chain Sepolia (chainId 4801). No debe
 ## Estado
 
 Diseño y plantilla de configuración. No hay automatización de transacciones habilitada por este documento; no se ha desplegado ni configurado ningún contrato.
+\n\n## Estado de la preventa\n\nLa duración configurable (3 días por defecto) ya se incorpora al archivo de configuración, a la pantalla de administración y al resumen del orquestador. **Todavía no está habilitada en los contratos actuales**: `SeasonManager.isLandSalesWindowOpen` exige que la temporada haya comenzado, por lo que no permite comprar parcelas antes de `startTime`. Para que la preventa sea real y sus fondos se destinen al pool, hace falta una adaptación y pruebas específicas del contrato de calendario/ventas. Hasta entonces, el parámetro se registra como configuración y no debe presentarse como una preventa activa.\n
