@@ -267,9 +267,9 @@ async function runHealthProbe(key){
   const c=manager||adminHealthContract(addr("seasonManager"),["function owner() view returns(address)"]);
   const owner=await timeout(c.owner());
   const code=await timeout((readProvider||provider).getCode(owner));
-  if(code!=="0x")throw Error("Las primeras temporadas requieren una billetera EOA administradora; no se utiliza Safe.");
+  if(code!=="0x")throw Error("Billetera EOA administradora requerida.");
    if(owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("La billetera propietaria no coincide con el administrador configurado.");
-   return {ok:true,detail:"Billetera EOA administradora verificada. Las primeras temporadas se operan sin Safe."};
+   return {ok:true,detail:"Billetera EOA administradora verificada. Operación inicial mediante billetera EOA."};
 
  }
  if(key==="players"){
