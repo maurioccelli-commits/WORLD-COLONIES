@@ -109,7 +109,8 @@ async function main() {
     console.log(JSON.stringify({
       chainId: 4801, adminOwner: adminOwnerAddress, seasonManager: managerAddress,
       seasonId: confirmedSeasonId.toString(), tokenName, tokenSymbol,
-      presaleStartTime: (startTime - presaleDays * 86400n).toString(), presaleDays: presaleDays.toString(),\n      startTime: startTime.toString(), durationDays: durationDays.toString(),
+      presaleStartTime: (startTime - presaleDays * 86400n).toString(), presaleDays: presaleDays.toString(),
+      startTime: startTime.toString(), durationDays: durationDays.toString(),
       pricesWld: { land: process.env.LAND_PRICE_WLD || "1", avatar: process.env.COMBAT_AVATAR_PRICE_WLD || "2.5", shield: process.env.SHIELD_PRICE_WLD || "0.05", attackBoost: process.env.ATTACK_BOOST_PRICE_WLD || "0.05" },
       transactionHash: receipt.hash, priceConfigurationTransactionHash: priceReceipt.hash,
       broadcast: true, adminMode: "single-owner"
