@@ -98,7 +98,7 @@ async function connectWallet(){
   playerRegistry=configured("playerRegistry")?new ethers.Contract(addr("playerRegistry"),PLAYER_REGISTRY_ABI,provider):null;
   adminAssetController=configured("adminAssetController")?new ethers.Contract(addr("adminAssetController"),ADMIN_ASSET_CONTROLLER_ABI,provider):null;
   avatarSale=configured("combatAvatarSale")?new ethers.Contract(addr("combatAvatarSale"),AVATAR_SALE_ABI,provider):null;
-  vault=configured("prizeVault")?new ethers.Contract(addr("prizeVault"),VAULT_ABI,provider):null;
+  vault=configured("merklePrizeVault")?new ethers.Contract(addr("merklePrizeVault"),VAULT_ABI,provider):null;
   await loadSeasonOptions();
   await loadSeasonToken();
   await loadSeasonModules();
