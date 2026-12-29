@@ -103,7 +103,7 @@ async function main() {
     throw new Error("Las primeras temporadas de prueba requieren una única billetera administradora EOA; la cuenta operadora debe ser esa misma billetera.");
   }
   if ((await ethers.provider.getCode(process.env.ADMIN_OWNER_ADDRESS)) !== "0x") {
-    throw new Error("La administración Safe todavía no está habilitada. Para estas primeras pruebas debe usarse una billetera individual EOA.");
+    throw new Error("La administración de estas primeras pruebas requiere una billetera individual EOA.");
   }
 
   const manager = new ethers.Contract(process.env.SEASON_MANAGER_ADDRESS, MANAGER_ABI, ethers.provider);
