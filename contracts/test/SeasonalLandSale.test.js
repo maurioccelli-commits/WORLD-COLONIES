@@ -310,7 +310,7 @@ describe("Seasonal land sale", function () {
     const wld = await MockWLD.deploy();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
-    const Vault = await ethers.getContractFactory("PrizeVault");
+    const Vault = await ethers.getContractFactory("MerklePrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);
