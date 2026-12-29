@@ -35,7 +35,6 @@ interface ISeasonPrizeClosure {
 /// @notice Creates sequential, non-overlapping seasons with configurable whole-day durations.
 /// @dev Each season is divided into three equal, timestamp-based gameplay phases.
 contract SeasonManager is Ownable {
-    uint64 public constant DEFAULT_SEASON_DURATION_DAYS = 15;
     uint64 public constant SECONDS_PER_DAY = 1 days;
 
     enum SeasonState { None, Scheduled, Active, Ended, Presale }
@@ -58,10 +57,6 @@ contract SeasonManager is Ownable {
         uint256 attackBoostPrice;
     }
 
-    uint256 public constant DEFAULT_LAND_PRICE = 1 ether;
-    uint256 public constant DEFAULT_AVATAR_PRICE = 2.5 ether;
-    uint256 public constant DEFAULT_SHIELD_PRICE = 0.05 ether;
-    uint256 public constant DEFAULT_ATTACK_BOOST_PRICE = 0.05 ether;
 
     uint256 public seasonCount;
     mapping(uint256 => SeasonPrices) private _seasonPrices;
@@ -114,20 +109,6 @@ contract SeasonManager is Ownable {
         if (initialOwner == address(0)) revert ZeroAddress();
     }
 
-    /// @notice Creates a season with the default 15-day duration.
-    function createSeason(string calldata tokenName, string calldata tokenSymbol, uint64 startTime)
-        external onlyOwner returns (uint256 seasonId, address tokenAddress)
-    {
-        return _createSeason(tokenName, tokenSymbol, startTime, DEFAULT_SEASON_DURATION_DAYS, 0);
-    }
-
-    /// @notice Creates a season with any positive whole-day duration; its three phases are equal.
-    function createSeason(string calldata tokenName, string calldata tokenSymbol, uint64 startTime, uint64 durationDays)
-        external onlyOwner returns (uint256 seasonId, address tokenAddress)
-    {
-        return _createSeason(tokenName, tokenSymbol, startTime, durationDays, 0);
-    }
-
     /// @notice Creates a season with an independent parcel presale immediately before its start.
     /// @dev The season clock and all gameplay phases begin only at startTime.
     function createSeason(
@@ -161,12 +142,10 @@ contract SeasonManager is Ownable {
         seasons[seasonId] = Season({token: tokenAddress, startTime: startTime, endTime: endTime});
         presaleStartTimeOf[seasonId] = presaleStart;
         emit SeasonPresaleConfigured(seasonId, presaleStart, startTime, presaleDays);
-        _seasonPrices[seasonId] = SeasonPrices(DEFAULT_LAND_PRICE, DEFAULT_AVATAR_PRICE, DEFAULT_SHIELD_PRICE, DEFAULT_ATTACK_BOOST_PRICE);
-        emit SeasonPricesConfigured(seasonId, DEFAULT_LAND_PRICE, DEFAULT_AVATAR_PRICE, DEFAULT_SHIELD_PRICE, DEFAULT_ATTACK_BOOST_PRICE);
         emit SeasonCreated(seasonId, tokenAddress, startTime, endTime);
     }
 
-    /// @notice Sets all WLD prices for a season. Prices are frozen when the presale starts.
+    /// @notice Sets all WLD prices selected by the administrator. No prices are defaulted; they freeze when presale starts.
     function setSeasonPrices(uint256 seasonId, uint256 landPrice, uint256 avatarPrice, uint256 shieldPrice, uint256 attackBoostPrice) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
@@ -309,6 +288,8 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.endTime) revert SaleWindowClosed();
+        SeasonPrices storage prices = _seasonPrices[seasonId];
+        if (prices.landPrice == 0 || prices.avatarPrice == 0 || prices.shieldPrice == 0 || prices.attackBoostPrice == 0) revert InvalidSeasonPrices();
         _requirePreviousSeasonFinalized(seasonId);
         uint256 previousOpen = activeLandSalesSeason;
         if (previousOpen != 0 && previousOpen != seasonId && block.timestamp < seasons[previousOpen].endTime) {
