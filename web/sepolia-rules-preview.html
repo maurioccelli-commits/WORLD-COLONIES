@@ -213,6 +213,7 @@ body{padding-bottom:104px}
       <div class="action"><button id="claimAllBtn" disabled onclick="claimAllProduction()">Reclamar todo disponible</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button><span id="refreshStatus" class="small muted" role="status" aria-live="polite">Esperando billetera</span></div>
       <div class="action" style="margin-top:8px;align-items:center"><label class="small muted" for="claimBatchQuantity">Cantidad por lote (1–100)</label><input id="claimBatchQuantity" class="field" style="max-width:88px;padding:8px" type="number" min="1" max="100" step="1" value="50" inputmode="numeric"><button class="secondary" id="claimBatchBtn" disabled onclick="claimProductionBatch()">Reclamar lote</button></div>
       <p id="claimAllStatus" class="small muted" role="status" aria-live="polite">Cada parcela tiene su propio cooldown de 3 horas. Podés reclamar individualmente, toda la producción disponible o por lotes.</p>
+      <div id="productionClaimNotice" class="notice" style="margin-top:8px">Solo se roba la producción que todavía no fue reclamada. Lo acreditado en tu billetera queda protegido.</div>
       <div class="notice" style="margin-top:8px">
         <b>Compra agrupada automática</b>
         <div class="small muted">Elegí la cantidad. El contrato asigna las parcelas disponibles y realiza la compra completa en una sola operación atómica de hasta 100 parcelas.</div>
