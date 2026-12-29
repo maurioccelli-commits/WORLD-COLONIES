@@ -10,7 +10,7 @@ describe("CombatConsumables", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const startTime = Math.floor((now + 2 * 86400 - 3 * 3600) / 86400) * 86400 + 15 * 3600 + 3 * 3600 + 100;
-    await manager["createSeason(string,string,uint64,uint64)"]("Season 1", "S1", startTime, 15);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 1", "S1", startTime, 15, 0);
 
     const Land = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await Land.deploy(owner.address);
