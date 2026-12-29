@@ -7,7 +7,7 @@ Este runbook separa el despliegue de prueba ya existente de cualquier despliegue
 - PR #26, rama `optimization/atomic-sales-merkle-ranking`, permanece en draft.
 - World Chain Sepolia (chain ID 4801) tiene un despliegue de prueba técnico anterior con MockWLD y ventas detenidas.
 - Esta candidata no modifica Sepolia y no ha enviado transacciones.
-- No hay despliegue Mainnet ni pool Uniswap financiado.
+- No hay despliegue Mainnet ni pool de liquidez financiado.
 - No fusionar el PR hasta que la CI del último commit sea verde, MiniKit esté validado y los parámetros económicos estén confirmados.
 
 ## 2. Preflight obligatorio
@@ -77,7 +77,7 @@ Cada venta de parcela, avatar o consumible reparte:
 - 10% creador.
 - 5% liquidez, incluido dentro del 15% de desarrollo y operación.
 
-El 5% WLD incluido en la partida de desarrollo y operación se acumula o se envía a la tesorería configurada. La contraparte CLY saldrá de la tesorería del proyecto. Aún falta implementar y probar el gestor que transfiera y empareje ambos activos; no configurar una dirección de router o posición Uniswap como tesorería.
+El 5% WLD incluido en la partida de desarrollo y operación se acumula o se envía a la tesorería configurada. La contraparte CLY saldrá de la tesorería del proyecto. Aún falta implementar y probar el gestor que transfiera y empareje ambos activos; no configurar una dirección de router o posición de liquidez como tesorería.
 
 ## 6. Verificación posterior
 
