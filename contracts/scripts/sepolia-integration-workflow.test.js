@@ -57,10 +57,9 @@ test("initial Sepolia deployment creates and binds the season event engine", () 
   assert.match(deploy, /seasonEventEngine: await eventEngine\.getAddress\(\)/);
 });
 
-test("keeper refuses a mismatched production engine and requires the configured prize vault", () => {
+test("keeper resolves the registered closure modules and uses the Merkle vault", () => {
   assert.match(merkleFinalizer, /token\.productionEngine\(\)/);
-  assert.match(merkleFinalizer, /PRODUCTION_ENGINE_ADDRESS no coincide/);
-  assert.match(merkleFinalizer, /MERKLE_PRIZE_VAULT_ADDRESS debe ser un contrato desplegado/);
+  assert.match(merkleFinalizer, /manager\.productionEngineForSeason\(seasonId\)/);
   assert.match(merkleFinalizer, /manager\.prizeVaultForSeason\(seasonId\)/);
   assert.match(merkleFinalizer, /vault\.ROOT_REVIEW_PERIOD\(\)/);
   assert.match(merkleFinalizer, /vault\.publishMerkleRoot\(/);
