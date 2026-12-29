@@ -1,0 +1,12 @@
+{
+  "name": "world-colonies-demo-telemetry",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Centralized diagnostic event receiver for the public WORLD COLONIES demo",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
