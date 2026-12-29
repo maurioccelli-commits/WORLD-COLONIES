@@ -117,8 +117,8 @@ function drawGlobe(){
  ctx.strokeStyle="#aab7c015";ctx.lineWidth=1;
  for(let k=0;k<3;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*(1.2+k*.16),r*(.25+k*.055),-.22,0,Math.PI*2);ctx.stroke()}
  const glow=ctx.createRadialGradient(cx-r*.32,cy-r*.38,r*.025,cx,cy,r*1.12);
- // Base planetaria menos roja y más translúcida para que las parcelas destaquen.
- glow.addColorStop(0,"#d9c4dfff");glow.addColorStop(.18,"#98718fff");glow.addColorStop(.48,"#604b70ff");glow.addColorStop(.78,"#342b50ff");glow.addColorStop(1,"#160f2bff");
+ // Superficie roja opaca y uniforme: los polos libres usan exactamente este mismo fondo.
+ glow.addColorStop(0,"#b94b55");glow.addColorStop(.18,"#963640");glow.addColorStop(.48,"#702832");glow.addColorStop(.78,"#4b1d2b");glow.addColorStop(1,"#281522");
  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=glow;ctx.fill();
  ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
  // Textura planetaria: mares oscuros, relieve mineral, cráteres y vetas bajo la cuadrícula.
@@ -149,66 +149,6 @@ function drawGlobe(){
   const xx=p.x*cyaw-p.z*syaw,zz=p.x*syaw+p.z*cyaw,yy=p.y*cp-zz*sp,depth=p.y*sp+zz*cp;
   return {x:cx+xx*r,y:cy-yy*r,depth};
  }));
- // Casquetes polares como malla de la propia esfera. Cada celda se
- // proyecta con yaw/pitch y solo se pinta si mira hacia la cámara; así el
- // hielo gira con el planeta y nunca queda como una figura fija de pantalla.
- const drawPolarIce=(pole)=>{
-  const latEdge=pole>0?globeState.gridLatMax:globeState.gridLatMin;
-  const latPole=pole*Math.PI/2;
-  const rings=10,segments=across;
-  const projectIce=(lat,lon)=>{
-   const c=Math.cos(lat),wx=c*Math.cos(lon),wz=c*Math.sin(lon),wy=Math.sin(lat);
-   const xx=wx*cyaw-wz*syaw,zz=wx*syaw+wz*cyaw;
-   const yy=wy*cp-zz*sp,depth=wy*sp+zz*cp;
-   return {x:cx+xx*r,y:cy-yy*r,depth};
-  };
-  // Variación cromática y vetas glaciares para evitar un relleno plano.
-  const noise=(n)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
-  for(let ring=0;ring<rings;ring++){
-   const a=latEdge+(latPole-latEdge)*ring/rings;
-   const b=latEdge+(latPole-latEdge)*(ring+1)/rings;
-   for(let col=0;col<segments;col++){
-    const lon0=2*Math.PI*col/segments,lon1=2*Math.PI*(col+1)/segments;
-    const p1=projectIce(a,lon0),p2=projectIce(a,lon1);
-    const p3=projectIce(b,lon1),p4=projectIce(b,lon0);
-    const depth=(p1.depth+p2.depth+p3.depth+p4.depth)/4;
-    if(depth<=0)continue;
-    ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);
-    ctx.lineTo(p3.x,p3.y);ctx.lineTo(p4.x,p4.y);ctx.closePath();
-    const variation=noise(ring*segments+col+pole*900);
-    ctx.fillStyle=variation>.78?"#e9fbff":variation>.42?"#c9effa":"#a8ddeb";
-    ctx.fill();
-    ctx.strokeStyle="#78b8d0";ctx.globalAlpha=.12+variation*.10;ctx.lineWidth=.65;ctx.stroke();ctx.globalAlpha=1;
-   }
-  }
-  // Estrías y grietas sinuosas proyectadas sobre la superficie esférica.
-  ctx.save();ctx.lineCap="round";
-  for(let k=0;k<115;k++){
-   const lat0=latEdge+(latPole-latEdge)*(.08+noise(k+pole*301)*.84);
-   const lon0=noise(k+1701)*Math.PI*2;
-   const length=.025+noise(k+2701)*.12;
-   ctx.beginPath();let visible=false;
-   for(let j=0;j<=5;j++){
-    const t=j/5,lat=lat0+(latPole-lat0)*t*.20;
-    const lon=lon0+length*t+(noise(k*9+j+3801)-.5)*.018;
-    const p=projectIce(lat,lon);
-    if(p.depth<=0){visible=false;continue;}
-    if(!visible){ctx.moveTo(p.x,p.y);visible=true;}else ctx.lineTo(p.x,p.y);
-   }
-   ctx.strokeStyle=k%4===0?"#ffffff":"#5daac8";
-   ctx.globalAlpha=.12+noise(k+4901)*.20;ctx.lineWidth=.45+noise(k+5901)*.9;ctx.stroke();
-  }
-  ctx.restore();
-  // Brillo sutil en el límite entre hielo y parcelas.
-  const boundary=gridVertices[pole>0?down:0];
-  ctx.beginPath();
-  for(let i=0;i<boundary.length;i++){
-   const p=boundary[i];if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
-  }
-  ctx.strokeStyle="#f4fcffb8";ctx.lineWidth=Math.max(1,1.4*globeState.zoom/2);ctx.stroke();
- };
- drawPolarIce(1);
- drawPolarIce(-1);
  // Dibujar siempre las 18.000 parcelas. La optimización no debe omitir
  // parcelas visibles: se conserva el renderizado directo sin arrays temporales.
  const scale=Math.min(2.8,Math.sqrt(globeState.zoom));
@@ -235,9 +175,6 @@ function drawGlobe(){
    ctx.globalAlpha=1;ctx.strokeStyle="#17232b";ctx.lineWidth=Math.max(1.2,1.5*scale);ctx.stroke();ctx.restore();
   }
  }
- // El hielo se pinta encima de la cuadrícula y oculta cualquier celda bajo los casquetes.
- drawPolarIce(1);
- drawPolarIce(-1);
  ctx.restore();ctx.globalAlpha=1;
  ctx.strokeStyle="#f6b5dcaa";ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
  const atmosphere=ctx.createRadialGradient(cx,cy,r*.92,cx,cy,r*1.16);
