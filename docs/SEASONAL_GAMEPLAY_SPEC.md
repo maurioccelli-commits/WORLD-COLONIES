@@ -14,12 +14,12 @@
 
 ## 2. Temporada y fases
 
-- Duración configurable al crear la temporada; 15 días por defecto.
+- Duración elegida manualmente por el administrador al crear cada temporada; no se aplica una duración predeterminada.
 - Tres fases de igual duración:
   1. Producción.
   2. Producción y ataques.
   3. Guerra total.
-- Con 15 días, cada fase dura 5 días.
+- Cada fase ocupa exactamente un tercio de la duración configurada.
 - Ataques habilitados solo en fases 2 y 3.
 - Las ventas de parcelas pueden permanecer abiertas durante toda la temporada.
 - La venta de avatares se habilita automáticamente al comenzar la fase 2 según el reloj on-chain de SeasonManager, sin keeper ni transacción de apertura; el administrador puede pausar o deshabilitar el módulo.
