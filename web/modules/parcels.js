@@ -183,7 +183,7 @@ async function renderLands(signal){
   if(!isCurrent())return;
   for(const item of data){
    const defenseText=item.defensePercent===null?"—":fmt(item.defensePercent,18,2)+"%";
-   const claimStatus=!cooldownSupported?"Reclamo individual disponible al activar la nueva versión":item.ready?"Producción disponible para reclamar":"Próximo reclamo en "+timeString(Math.max(0,Number(item.next-now)));
+   const claimStatus=!cooldownSupported?"El contrato conectado todavía no admite reclamos individuales":item.ready?"Producción disponible para reclamar":"Próximo reclamo en "+timeString(Math.max(0,Number(item.next-now)));
    const claimButton='<button class="secondary parcelClaimBtn" data-land-id="'+item.id+'" data-claim-ready="'+(item.ready?"true":"false")+'" onclick="claimSingleProduction('+item.id+')" '+(!item.ready||productionClaimInFlight?"disabled":"")+'>Reclamar</button>';
    cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><small>Producción sin reclamar</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>Defensa automática</small><div class="amount">'+defenseText+'</div><small>'+item.hours.toString()+' horas completas acumuladas</small><small>'+claimStatus+'</small>'+claimButton+'</article>');
   }
