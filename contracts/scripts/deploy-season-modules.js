@@ -28,6 +28,7 @@ const MANAGER_ABI = [
 const VAULT_ABI = [
   "function owner() view returns(address)",
   "function wld() view returns(address)",
+  "function ROOT_REVIEW_PERIOD() view returns(uint64)",
   "function setSaleAuthorization(address sale,bool authorized)"
 ];
 const TOKEN_ABI = [
@@ -140,15 +141,16 @@ async function main() {
   const batchOutput = ownerIsSafe ? assertOutputAvailable("configure-season-" + seasonId + ".json") : null;
   const manager = new ethers.Contract(managerAddress, MANAGER_ABI, ownerIsSafe ? ethers.provider : operator);
   const vault = new ethers.Contract(vaultAddress, VAULT_ABI, ownerIsSafe ? ethers.provider : operator);
-  const [managerOwner, vaultOwner, registryOwner, vaultWld, season, registeredLandNFT, registeredAvatarNFT, existingEventEngine] = await Promise.all([
+  const [managerOwner, vaultOwner, registryOwner, vaultWld, vaultReviewPeriod, season, registeredLandNFT, registeredAvatarNFT, existingEventEngine] = await Promise.all([
     manager.owner(), vault.owner(), new ethers.Contract(registryAddress, REGISTRY_ABI, ethers.provider).owner(),
-    vault.wld(), manager.seasons(seasonId), manager.seasonLandNFT(seasonId), manager.seasonAvatarNFT(seasonId),
+    vault.wld(), vault.ROOT_REVIEW_PERIOD(), manager.seasons(seasonId), manager.seasonLandNFT(seasonId), manager.seasonAvatarNFT(seasonId),
     manager.eventEngineForSeason(seasonId)
   ]);
   for (const [label, owner] of [["SeasonManager", managerOwner], ["PrizeVault", vaultOwner], ["PlayerRegistry", registryOwner]]) {
     if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a ADMIN_OWNER_ADDRESS.");
   }
-  if (vaultWld.toLowerCase() !== wldAddress.toLowerCase()) throw new Error("WLD_TOKEN_ADDRESS no coincide con PrizeVault.wld().");
+  if (vaultWld.toLowerCase() !== wldAddress.toLowerCase()) throw new Error("WLD_TOKEN_ADDRESS no coincide con MerklePrizeVault.wld().");
+  if (BigInt(vaultReviewPeriod) !== 86400n) throw new Error("PRIZE_VAULT_ADDRESS debe ser MerklePrizeVault con revisión pública de 24 horas; el PrizeVault legado de 30 puestos no es compatible con el ranking de 100 posiciones.");
   if (season.token === ethers.ZeroAddress) throw new Error("SEASON_ID no existe en SeasonManager.");
   if (registeredLandNFT !== ethers.ZeroAddress || registeredAvatarNFT !== ethers.ZeroAddress || existingEventEngine !== ethers.ZeroAddress) {
     throw new Error("La temporada ya tiene colecciones NFT o motor de eventos registrados. No se reutilizan ni reemplazan contratos.");
