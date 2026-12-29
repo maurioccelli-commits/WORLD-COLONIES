@@ -59,7 +59,7 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.presaleSecondsRemaining(1)).to.equal(0n);
   });
 
-  it("creates a unique token and fixes a 15-day immutable season window", async function () {
+  it("creates a unique token and fixes the explicitly configured season window", async function () {
     const { manager, token, start } = await deployFixture();
     const season = await manager.seasons(1);
     expect(season.token).to.equal(await token.getAddress());
@@ -311,6 +311,25 @@ describe("SeasonManager and SeasonToken", function () {
     await manager["createSeason(string,string,uint64,uint64,uint64)"]("No zero", "NZ", now + 1000, 15, 0);
     await expect(manager.setSeasonPrices(1, 0, 1, 1, 1))
       .to.be.revertedWithCustomError(manager, "InvalidSeasonPrices");
+  });
+
+
+  it("does not open parcel sales until every administrator-selected price is configured", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("No defaults", "ND", now + 1000, 12, 3);
+
+    expect(await manager.landPriceOf(1)).to.equal(0n);
+    expect(await manager.avatarPriceOf(1)).to.equal(0n);
+    expect(await manager.shieldPriceOf(1)).to.equal(0n);
+    expect(await manager.attackBoostPriceOf(1)).to.equal(0n);
+    await expect(manager.openLandSales(1)).to.be.revertedWithCustomError(manager, "InvalidSeasonPrices");
+
+    await manager.setSeasonPrices(1, ethers.parseEther("1.2"), ethers.parseEther("2.2"), ethers.parseEther("0.12"), ethers.parseEther("0.22"));
+    await manager.openLandSales(1);
+    expect(await manager.activeLandSalesSeason()).to.equal(1n);
   });
 
 });
