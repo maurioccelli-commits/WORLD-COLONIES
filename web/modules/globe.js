@@ -10,8 +10,11 @@ function initGlobeRenderer(){
  uniform float u_width;
  uniform float u_height;
  uniform int u_basePass;
+ in float a_status;
  out vec2 v_uv;
  out float v_depth;
+ out float v_status;
+ flat out float v_id;
  vec3 rotateQ(vec3 v){vec3 q=u_quat.xyz;return v+2.0*cross(q,cross(q,v)+u_quat.w*v);}
  void main(){
   if(u_basePass==1){
@@ -22,7 +25,7 @@ function initGlobeRenderer(){
    else if(gl_VertexID==3)p=vec2(-1.0,-1.0);
    else if(gl_VertexID==4)p=vec2(1.0,1.0);
    else p=vec2(-1.0,1.0);
-   v_uv=p*.5+.5;v_depth=1.0;gl_Position=vec4(p,0.0,1.0);return;
+   v_uv=p*.5+.5;v_depth=1.0;v_status=0.0;v_id=0.0;gl_Position=vec4(p,0.0,1.0);return;
   }
   int id=gl_InstanceID;
   int row=id/120;int col=id-row*120;
@@ -40,7 +43,7 @@ function initGlobeRenderer(){
   vec3 r=rotateQ(p);
   float sx=u_radius*2.0/u_width;float sy=u_radius*2.0/u_height;
   gl_Position=vec4(r.x*sx,r.y*sy,0.0,1.0);
-  v_uv=uv;v_depth=r.z;
+  v_uv=uv;v_depth=r.z;v_status=a_status;v_id=float(id+1);
  }`;
  const fragment=`#version 300 es
  precision highp float;
@@ -51,6 +54,8 @@ function initGlobeRenderer(){
  uniform float u_selected;
  in vec2 v_uv;
  in float v_depth;
+ in float v_status;
+ flat in float v_id;
  in float v_status;
  out vec4 outColor;
  void main(){
@@ -69,7 +74,7 @@ function initGlobeRenderer(){
   float aa=max(fwidth(edge),.001);
   float line=1.0-smoothstep(aa*.65,aa*1.65,edge);
   c=mix(c,vec3(.008,.012,.018),line*.96);
-  if(abs(v_status-u_selected)<.1 && u_selected>=0.0){c=mix(c,vec3(1.0),.78);}
+  if(abs(v_id-u_selected)<.1 && u_selected>=0.0){c=mix(c,vec3(1.0),.78);}
   outColor=vec4(c,alpha);
  }`;
  const compile=(type,source)=>{const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh)||"Shader compile error");return sh};
