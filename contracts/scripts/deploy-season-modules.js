@@ -175,7 +175,7 @@ async function main() {
   if (landPrice <= 0n || productionRate <= 0n) throw new Error("LAND_PRICE_WLD y TOKENS_PER_LAND_PER_HOUR deben ser mayores que cero.");
 
   deploymentJournal = await openDeploymentJournal({
-    ethers, provider: ethers.provider, signer: operator, chainId: network.chainId,
+    ethers, provider: ethers.provider, signer: new ethers.Wallet(process.env.DEPLOYER_PRIVATE_KEY, ethers.provider), chainId: network.chainId,
     seasonId, manager: managerAddress, adminOwner: adminOwnerAddress
   });
 
