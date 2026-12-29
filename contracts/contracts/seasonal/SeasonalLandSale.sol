@@ -36,7 +36,7 @@ interface ISeasonalLandNFT {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-/// @notice Primary land sale. Splits every WLD payment atomically: 72.5/12.5/10/5.
+/// @notice Primary land sale. Splits every WLD payment atomically: 75/10/10/5 (75% prize, 10% development, 5% liquidity, 10% creator).
 contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
