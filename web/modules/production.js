@@ -18,17 +18,15 @@ async function productionClaimAvailability(signal){
  for(let offset=0;offset<ownedIds.length;offset+=50){
   const batch=ownedIds.slice(offset,offset+50);
   const rows=await Promise.all(batch.map(async id=>{
-   const [last,minted,pending]=await Promise.all([
+   const [last,minted]=await Promise.all([
     currentProduction.lastParcelClaimAt(id),
-    currentLand.mintedAt(id),
-    currentProduction.pendingProduction(id)
+    currentLand.mintedAt(id)
    ]);
    const previous=BigInt(last),next=previous===0n?BigInt(minted)+cooldown:previous+cooldown;
-   return {id,next,amount:BigInt(pending.amount??pending[1]??0n)};
+   return {id,next};
   }));
   if(signal?.aborted)return {allowed:false,readyIds:[],reason:""};
   for(const row of rows){
-   if(row.amount===0n)continue;
    if(now>=row.next)readyIds.push(row.id);
    else{
     waitingCount++;
@@ -36,7 +34,7 @@ async function productionClaimAvailability(signal){
    }
   }
  }
- if(readyIds.length)return {allowed:true,readyIds,waitingCount,reason:readyIds.length+" parcela(s) disponible(s) para reclamar. Podés reclamar todo o elegir un lote de hasta 100."};
+ if(readyIds.length)return {allowed:true,readyIds,waitingCount,reason:readyIds.length+" parcela(s) cumplieron su cooldown. El contrato acredita las que tengan producción pendiente; podés reclamar todo o elegir un lote de hasta 100."};
  if(waitingCount&&earliestNextClaim!==null)return {allowed:false,readyIds,waitingCount,reason:"Próxima parcela disponible en "+timeString(Number(earliestNextClaim-now))+"."};
  return {allowed:false,readyIds,waitingCount:0,reason:"Todavía no hay producción acumulada para reclamar."};
 }
@@ -58,7 +56,7 @@ async function refreshProductionClaimButton(signal){
   if(allButton)allButton.disabled=disabled;
   if(batchButton)batchButton.disabled=disabled;
   const readySet=new Set(status.readyIds.map(Number));
-  singleButtons.forEach(button=>button.disabled=disabled||!readySet.has(Number(button.dataset.landId)));
+  singleButtons.forEach(button=>button.disabled=disabled||!readySet.has(Number(button.dataset.landId))||button.dataset.claimReady!=="true");
   setText("claimAllStatus",status.reason);
  }catch(error){
   if(allButton)allButton.disabled=true;
