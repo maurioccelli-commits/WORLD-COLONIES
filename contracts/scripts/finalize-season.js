@@ -27,6 +27,7 @@ const RANKING_ABI = [
   "function seasonEnd() view returns(uint64)",
   "function finalized() view returns(bool)",
   "function finalizationStarted() view returns(bool)",
+  "function finalize()",
   "function winnerCount() view returns(uint256)",
   "function continueFinalization(uint256 maxEntries)"
 ];
