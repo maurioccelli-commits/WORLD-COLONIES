@@ -4,6 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { ethers } = require("hardhat");
 const { createSafeBatch, createSafeTransaction } = require("./safe-transaction-builder");
+const { openDeploymentJournal } = require("./season-deployment-journal");
+let deploymentJournal;
 
 const SAFE_ABI = [
   "function getOwners() view returns(address[])",
@@ -95,10 +97,8 @@ function writeBatch(batch, output) {
   console.log("Archivo Safe Transaction Builder creado:", output);
 }
 async function deploy(name, args) {
-  const factory = await ethers.getContractFactory(name);
-  const contract = await factory.deploy(...args);
-  await contract.waitForDeployment();
-  return contract;
+  if (!deploymentJournal) throw new Error("El journal de despliegue no está inicializado.");
+  return deploymentJournal.deploy(name, args);
 }
 
 async function main() {
@@ -174,6 +174,11 @@ async function main() {
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
   if (landPrice <= 0n || productionRate <= 0n) throw new Error("LAND_PRICE_WLD y TOKENS_PER_LAND_PER_HOUR deben ser mayores que cero.");
 
+  deploymentJournal = await openDeploymentJournal({
+    ethers, provider: ethers.provider, signer: operator, chainId: network.chainId,
+    seasonId, manager: managerAddress, adminOwner: adminOwnerAddress
+  });
+
   console.log("Preflight correcto. Se desplegarán colecciones NFT, ventas y módulos exclusivos de la temporada.", {
     chainId: 4801, seasonId: seasonId.toString(), adminOwner: adminOwnerAddress,
     adminMode: ownerIsSafe ? "Safe" : "single-owner", operator: operator.address
@@ -181,22 +186,33 @@ async function main() {
 
   // Every season receives fresh NFT contracts. Local IDs restart at 1 inside each collection.
   const land = await deploy("SeasonalLandNFT", [operator.address]);
-  await (await land.configureSeasonIdentity(seasonId)).wait();
-  await (await land.setPlayerRegistry(registryAddress)).wait();
+  if (!(await land.seasonIdentityConfigured())) await (await land.configureSeasonIdentity(seasonId)).wait();
+  if (BigInt(await land.seasonId()) !== seasonId) throw new Error("SeasonalLandNFT recuperado pertenece a otra temporada.");
+  const currentLandRegistry = await land.playerRegistry();
+  if (currentLandRegistry === ethers.ZeroAddress) await (await land.setPlayerRegistry(registryAddress)).wait();
+  else if (currentLandRegistry.toLowerCase() !== registryAddress.toLowerCase()) throw new Error("SeasonalLandNFT tiene otro PlayerRegistry.");
+
   const avatarNFT = await deploy("CombatAvatarNFT", [operator.address]);
-  await (await avatarNFT.configureSeasonIdentity(seasonId)).wait();
-  await (await avatarNFT.setPlayerRegistry(registryAddress)).wait();
+  if (!(await avatarNFT.seasonIdentityConfigured())) await (await avatarNFT.configureSeasonIdentity(seasonId)).wait();
+  if (BigInt(await avatarNFT.seasonId()) !== seasonId) throw new Error("CombatAvatarNFT recuperado pertenece a otra temporada.");
+  const currentAvatarRegistry = await avatarNFT.playerRegistry();
+  if (currentAvatarRegistry === ethers.ZeroAddress) await (await avatarNFT.setPlayerRegistry(registryAddress)).wait();
+  else if (currentAvatarRegistry.toLowerCase() !== registryAddress.toLowerCase()) throw new Error("CombatAvatarNFT tiene otro PlayerRegistry.");
 
   const landSale = await deploy("SeasonalLandSale", [
     adminOwnerAddress, wldAddress, await land.getAddress(), managerAddress, vaultAddress,
     developmentTreasury, creatorTreasury, landPrice
   ]);
-  await (await land.setSale(await landSale.getAddress())).wait();
+  const currentLandSale = await land.sale();
+  if (currentLandSale === ethers.ZeroAddress) await (await land.setSale(await landSale.getAddress())).wait();
+  else if (currentLandSale.toLowerCase() !== (await landSale.getAddress()).toLowerCase()) throw new Error("SeasonalLandNFT apunta a otra venta.");
   const avatarSale = await deploy("CombatAvatarSale", [
     adminOwnerAddress, wldAddress, await avatarNFT.getAddress(), managerAddress, vaultAddress,
     developmentTreasury, creatorTreasury, ethers.parseEther(avatarPriceWld)
   ]);
-  await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
+  const currentAvatarSale = await avatarNFT.sale();
+  if (currentAvatarSale === ethers.ZeroAddress) await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
+  else if (currentAvatarSale.toLowerCase() !== (await avatarSale.getAddress()).toLowerCase()) throw new Error("CombatAvatarNFT apunta a otra venta.");
 
   const ranking = await deploy("RankingEngine", [managerAddress, seasonId, 100]);
   const production = await deploy("ProductionEngine", [await land.getAddress(), managerAddress, seasonId, productionRate]);
@@ -221,8 +237,14 @@ async function main() {
   ]);
 
   // NFT owners become the season administrator after the operator completes one-time wiring.
-  await (await land.transferOwnership(adminOwnerAddress)).wait();
-  await (await avatarNFT.transferOwnership(adminOwnerAddress)).wait();
+  for (const [label, nft] of [["parcelas", land], ["avatares", avatarNFT]]) {
+    const currentOwner = await nft.owner();
+    if (currentOwner.toLowerCase() === operator.address.toLowerCase() && currentOwner.toLowerCase() !== adminOwnerAddress.toLowerCase()) {
+      await (await nft.transferOwnership(adminOwnerAddress)).wait();
+    } else if (currentOwner.toLowerCase() !== adminOwnerAddress.toLowerCase()) {
+      throw new Error("La colección de " + label + " tiene un propietario inesperado; se detiene la recuperación.");
+    }
+  }
 
   const [landSeason, avatarSeason, landRegistry, avatarRegistry, configuredLandSale, configuredAvatarSale,
     controllerLand, controllerAvatar, controllerRegistry, progressionOwner, progressionSeason, progressionLand,
@@ -356,9 +378,14 @@ async function main() {
   }, null, 2));
   if (ownerIsSafe) console.log("Los contratos nuevos están desplegados; importá el JSON en Safe Transaction Builder y ejecutalo con dos de los tres firmantes. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
   else console.log("Los contratos de la temporada quedaron desplegados y configurados. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
+  deploymentJournal.recordStep("module-deployment", { status: "deployed-and-wired", contracts: deploymentJournal.snapshot().deployments });
+  console.log("Journal persistente:", deploymentJournal.file);
 }
 
-main().catch(error => {
+main().then(() => {
+  if (deploymentJournal) deploymentJournal.close();
+}).catch(error => {
+  if (deploymentJournal) deploymentJournal.close();
   console.error("No se pudo desplegar/preparar la temporada:", error.shortMessage || error.message || error);
   process.exitCode = 1;
 });
