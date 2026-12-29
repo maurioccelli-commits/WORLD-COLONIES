@@ -117,6 +117,8 @@ async function main() {
     durationDays: Number(process.env.SEASON_DURATION_DAYS),
     presaleDays: Number(process.env.PRESALE_DURATION_DAYS),
     presalePurpose: "parcel sales to build the season token pool liquidity",
+    presaleContractSupport: "pending",
+    presaleEnabled: false,
     pricesWld: {
       land: process.env.LAND_PRICE_WLD,
       avatar: process.env.COMBAT_AVATAR_PRICE_WLD,
