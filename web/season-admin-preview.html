@@ -20,7 +20,8 @@ h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 10px}p{color:var(--
     <h2>Parámetros aprobados por administración</h2>
     <div class="fields">
       <div class="field"><label for="durationDays">Duración de temporada (días)</label><input id="durationDays" type="number" min="1" max="365" step="1" required placeholder="Ej. 15"></div>
-      <div class="field"><label for="presaleDays">Duración de preventa de parcelas (días)</label><input id="presaleDays" type="number" min="0" max="30" step="1" value="3" required><span class="hint">Por defecto 3 días. Las compras de parcelas durante esta etapa aportan fondos al pool de la temporada.</span></div>\n      <div class="field"><label for="landPrice">Precio de parcela (WLD)</label><input id="landPrice" inputmode="decimal" type="number" min="0.000000000000000001" step="any" required placeholder="Ej. 1"></div>
+      <div class="field"><label for="presaleDays">Duración de preventa de parcelas (días)</label><input id="presaleDays" type="number" min="0" max="30" step="1" value="3" required><span class="hint">Por defecto 3 días. Las compras de parcelas durante esta etapa aportan fondos al pool de la temporada.</span></div>
+      <div class="field"><label for="landPrice">Precio de parcela (WLD)</label><input id="landPrice" inputmode="decimal" type="number" min="0.000000000000000001" step="any" required placeholder="Ej. 1"></div>
       <div class="field"><label for="avatarPrice">Precio de avatar (WLD)</label><input id="avatarPrice" inputmode="decimal" type="number" min="0.000000000000000001" step="any" required placeholder="Ej. 2.5"></div>
       <div class="field"><label for="shieldPrice">Precio de escudo (WLD)</label><input id="shieldPrice" inputmode="decimal" type="number" min="0.000000000000000001" step="any" required placeholder="Definí el precio"></div>
       <div class="field"><label for="boostPrice">Precio de potenciador de ataque (WLD)</label><input id="boostPrice" inputmode="decimal" type="number" min="0.000000000000000001" step="any" required placeholder="Definí el precio"></div>
@@ -41,7 +42,8 @@ h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 10px}p{color:var(--
   form.addEventListener("submit",event=>{
     event.preventDefault();
     if(!form.reportValidity()||!document.getElementById("approve").checked)return;
-    const duration=Number(document.getElementById("durationDays").value);\n    const presale=Number(document.getElementById("presaleDays").value);
+    const duration=Number(document.getElementById("durationDays").value);
+    const presale=Number(document.getElementById("presaleDays").value);
     const prices=values.slice(1).map(id=>document.getElementById(id).value.trim());
     if(!Number.isInteger(duration)||duration<1||duration>365||!Number.isInteger(presale)||presale<0||presale>30||prices.some(v=>!decimal.test(v)||!/[1-9]/.test(v))){
       summary.style.display="block";summary.textContent="Revisá los importes y la duración. Todos los precios deben ser mayores que cero.";return;
@@ -49,14 +51,16 @@ h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 10px}p{color:var(--
     const config={
       "$schema":"./season-config.schema.json",
       season:{
-        durationDays:duration,\n        presaleDays:presale,
+        durationDays:duration,
+        presaleDays:presale,
         landPriceWld:prices[0],
         avatarPriceWld:prices[1],
         consumables:{shieldPriceWld:prices[2],attackBoostPriceWld:prices[3]}
       },
       approval:{administratorApproved:true,openSalesApproved:false}
     };
-    const blob=new Blob([JSON.stringify(config,null,2)+"\n"],{type:"application/json"});
+    const blob=new Blob([JSON.stringify(config,null,2)+"
+"],{type:"application/json"});
     const url=URL.createObjectURL(blob);
     const a=document.createElement("a");a.href=url;a.download="world-colonies-season-config.json";a.click();
     URL.revokeObjectURL(url);
