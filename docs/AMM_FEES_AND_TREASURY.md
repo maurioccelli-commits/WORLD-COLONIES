@@ -58,4 +58,4 @@ Los parámetros concretos (fee tier/ruta, slippage máximo, impacto máximo y re
 
 ## 6. Distinción respecto del 5% de ventas
 
-Esta tesorería solo recibe las comisiones de swap generadas por la posición LP del protocolo. No reemplaza ni modifica el 5% de ventas destinado a la reserva de liquidez, incluido dentro del 15% de desarrollo y operación. Tampoco altera el reparto de premios ni el porcentaje del creador aplicado directamente a las ventas.
+Esta tesorería solo recibe las comisiones de swap generadas por la posición LP del protocolo. No reemplaza ni modifica el 5% de ventas destinado a la reserva de liquidez, incluido dentro del 15% total de desarrollo y operación. Tampoco altera el reparto de premios ni el porcentaje del creador aplicado directamente a las ventas.
