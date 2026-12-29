@@ -103,9 +103,9 @@ El 5% WLD se acumula o se envía a la tesorería configurada. La contraparte CLY
 - `rankingApiUrl` debe estar configurado y el API probado antes de abrir temporada.
 - `finalize-merkle-season.js` recorre todas las temporadas configuradas y obtiene los módulos desde SeasonManager; `SEASON_ID` es opcional para limitar la ejecución a una sola temporada. El workflow `.github/workflows/merkle-season-finalizer.yml` está desactivado por defecto y no inicia runner hasta que `ENABLE_MERKLE_FINALIZER=YES`.
 - La wallet del worker debe ser separada y tener saldo suficiente para el gas, que en World Chain se paga en WLD. El administrador concede `setAuthorizedFinalizer(seasonId, wallet, true)` por temporada; ese permiso solo publica la raíz y puede revocarse con `false`. El administrador también puede cancelar una raíz no finalizada con `cancelMerkleRoot(seasonId)`.
-- Configurar en GitHub Actions el secreto `MERKLE_FINALIZER_PRIVATE_KEY`, el RPC secreto de la red, y las variables `MERKLE_FINALIZER_NETWORK`, `SEASON_MANAGER_ADDRESS` y `DEPLOYMENT_BLOCK`; `SEASON_ID` es opcional. El script descubre ProductionEngine y MerklePrizeVault desde SeasonManager.
+- Configurar en GitHub Actions el secreto `MERKLE_FINALIZER_PRIVATE_KEY`, el RPC secreto de la red, y las variables `MERKLE_FINALIZER_NETWORK`, `SEASON_MANAGER_ADDRESS` y `DEPLOYMENT_BLOCK`; `SEASON_ID` es obligatorio y debe identificar explícitamente una sola temporada. El script descubre ProductionEngine y MerklePrizeVault desde SeasonManager.
 - El root requiere revisión operativa de 24 horas. La revisión no es un challenge on-chain.
-- Claims verifican la puntuación y la posición de la hoja Merkle y pagan WLD una sola vez. No se quema CLY ni se exige conservar tokens; el plazo de 30 días corre desde el cierre de temporada.
+- Los claims verifican la prueba Merkle y la puntuación on-chain. Para cobrar, el ganador debe quemar en la misma transacción CLY igual a su puntuación final; el pago WLD y la quema son atómicos. La ventana de reclamación dura 30 días desde la finalización.
 
 ## 9. Condiciones de no-go
 
