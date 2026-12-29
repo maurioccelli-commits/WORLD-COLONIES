@@ -310,6 +310,8 @@ contract SeasonManager is Ownable {
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.endTime) revert SaleWindowClosed();
         if (seasonAvatarNFT[seasonId] == address(0)) revert InvalidModule();
+        SeasonPrices storage prices = _seasonPrices[seasonId];
+        if (prices.landPrice == 0 || prices.avatarPrice == 0 || prices.shieldPrice == 0 || prices.attackBoostPrice == 0) revert InvalidSeasonPrices();
         uint256 phaseTwoStart = uint256(season.startTime) + (season.endTime - season.startTime) / 3;
         if (block.timestamp < phaseTwoStart) revert SaleWindowNotStarted();
         if (avatarSalesOpened[seasonId]) revert InvalidModuleState();
