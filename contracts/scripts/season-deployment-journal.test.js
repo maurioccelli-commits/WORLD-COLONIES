@@ -55,3 +55,75 @@ test("journal can be reopened after a clean close", async () => {
   second.close();
   f.cleanup();
 });
+
+
+function deploymentMocks(options = {}) {
+  const deployed = new Set();
+  const broadcasts = [];
+  const ethers = {
+    keccak256: value => value === "0x1234" ? "0xinitcode" : "0xtransaction",
+    getCreateAddress: ({ from, nonce }) => "0x00000000000000000000000000000000000000" + String(nonce).padStart(2, "0"),
+    getContractFactory: async () => ({
+      getDeployTransaction: async () => ({ data: "0x1234" }),
+      attach: address => ({ address, connect() { return this; } })
+    })
+  };
+  const address = ethers.getCreateAddress({ from: "0x0000000000000000000000000000000000000002", nonce: 7 });
+  const provider = {
+    getCode: async target => deployed.has(target.toLowerCase()) ? "0x6000" : "0x",
+    getTransactionCount: async () => 7,
+    broadcastTransaction: async raw => {
+      broadcasts.push(raw);
+      if (options.broadcastError) throw new Error(options.broadcastError);
+      deployed.add(address.toLowerCase());
+      return { hash: "0xtransaction", wait: async () => ({ status: 1, blockNumber: 22 }) };
+    },
+    waitForTransaction: async () => {
+      deployed.add(address.toLowerCase());
+      return { status: 1, blockNumber: 22 };
+    }
+  };
+  const signer = {
+    address: "0x0000000000000000000000000000000000000002",
+    getNonce: async () => 7,
+    populateTransaction: async tx => ({ ...tx, chainId: 4801, gasLimit: 500000 }),
+    signTransaction: async () => "0xsigned"
+  };
+  return { ethers, provider, signer, address, broadcasts, deployed };
+}
+
+test("deployment journal saves the signed transaction before broadcast and reuses deployed code", async () => {
+  const f = fixture();
+  const mocks = deploymentMocks();
+  const args = { ...f.state, ...mocks, chainId: 4801, filePath: f.filePath };
+  const journal = await openDeploymentJournal(args);
+  const contract = await journal.deploy("SeasonalLandNFT", ["constructor"]);
+  assert.equal(contract.address, mocks.address);
+  assert.deepEqual(mocks.broadcasts, ["0xsigned"]);
+  const saved = JSON.parse(fs.readFileSync(f.filePath, "utf8"));
+  assert.equal(saved.deployments.SeasonalLandNFT.status, "deployed");
+  assert.equal(saved.deployments.SeasonalLandNFT.rawTransaction, "0xsigned");
+  journal.close();
+  const resumed = await openDeploymentJournal(args);
+  const reused = await resumed.deploy("SeasonalLandNFT", ["constructor"]);
+  assert.equal(reused.address, mocks.address);
+  assert.equal(mocks.broadcasts.length, 1);
+  resumed.close();
+  f.cleanup();
+});
+
+test("deployment journal retries the exact signed transaction after a broadcast interruption", async () => {
+  const f = fixture();
+  const firstMocks = deploymentMocks({ broadcastError: "temporary RPC interruption" });
+  const args = { ...f.state, ...firstMocks, chainId: 4801, filePath: f.filePath };
+  const first = await openDeploymentJournal(args);
+  await assert.rejects(() => first.deploy("SeasonalLandNFT", ["constructor"]), /temporary RPC interruption/);
+  first.close();
+  const secondMocks = deploymentMocks({ broadcastError: "already known" });
+  const resumed = await openDeploymentJournal({ ...args, ...secondMocks });
+  const contract = await resumed.deploy("SeasonalLandNFT", ["constructor"]);
+  assert.equal(contract.address, secondMocks.address);
+  assert.deepEqual(secondMocks.broadcasts, ["0xsigned"]);
+  resumed.close();
+  f.cleanup();
+});
