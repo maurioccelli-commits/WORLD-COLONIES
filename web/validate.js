@@ -89,7 +89,11 @@ if (!adminSource.includes("submitAtomicBatch(transactions,{provider})") ||
     !avatarSource.includes('submitContractCall(currentWld,"approve"')) {
   throw new Error("Player registration, rewards, upgrades, approvals, and administrative operations must be routed through MiniKit (or Safe export).");
 }
-if (!productionSource.includes('submitContractCall(currentProduction,"claimProduction"') ||
+if (!productionSource.includes('submitContractCall(currentProduction,method,args,provider)') ||
+    !productionSource.includes('submitProductionClaim("claimProduction",[]') ||
+    !productionSource.includes('submitProductionClaim("claimLandProduction",[id]') ||
+    !productionSource.includes('submitProductionClaim("claimProductionBatch",[selected]') ||
+    !productionSource.includes('currentProduction.lastParcelClaimAt(id)') ||
     !combatSource.includes('const method=useBoost?"attackWithBoost":"attack"') ||
     !combatSource.includes('submitContractCall(currentCombat,method,[id],provider)') ||
     !combatSource.includes('submitContractCall(combatConsumables,"activateShield"') ||
