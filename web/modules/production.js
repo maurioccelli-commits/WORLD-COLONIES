@@ -1,4 +1,9 @@
-let productionClaimInFlight=false;
+let productionClaimInFlight=false,productionReadyParcelIds=new Set();
+
+function updateSpecificParcelClaimButton(){
+ const button=$("claimSingleBtn"),input=$("claimSingleLandId");
+ if(button)button.disabled=productionClaimInFlight||!input||!productionReadyParcelIds.has(Number(input.value));
+}
 
 async function productionClaimAvailability(signal){
  const currentProduction=production,currentManager=manager,currentLand=land,requestedWallet=wallet;
@@ -45,6 +50,7 @@ async function refreshProductionClaimButton(signal){
  if(!production||!wallet||ownedIds.length===0){
   if(allButton)allButton.disabled=true;
   if(batchButton)batchButton.disabled=true;
+  productionReadyParcelIds=new Set();
   if(singleButton)singleButton.disabled=true;
   singleButtons.forEach(button=>button.disabled=true);
   setText("claimAllStatus","Conectá tu billetera y adquirí una parcela.");
@@ -57,12 +63,14 @@ async function refreshProductionClaimButton(signal){
   if(allButton)allButton.disabled=disabled;
   if(batchButton)batchButton.disabled=disabled;
   const readySet=new Set(status.readyIds.map(Number));
+  productionReadyParcelIds=readySet;
   if(singleButton)singleButton.disabled=disabled||!singleInput||!readySet.has(Number(singleInput.value));
   singleButtons.forEach(button=>button.disabled=disabled||!readySet.has(Number(button.dataset.landId))||button.dataset.claimReady!=="true");
   setText("claimAllStatus",status.reason);
  }catch(error){
   if(allButton)allButton.disabled=true;
   if(batchButton)batchButton.disabled=true;
+  productionReadyParcelIds=new Set();
   if(singleButton)singleButton.disabled=true;
   singleButtons.forEach(button=>button.disabled=true);
   setText("claimAllStatus",error.shortMessage||error.message||String(error));
