@@ -110,7 +110,7 @@ async function main() {
 
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || operator.address;
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
-  const vaultAddress = process.env.PRIZE_VAULT_ADDRESS;
+  const vaultAddress = process.env.MERKLE_PRIZE_VAULT_ADDRESS;
   const registryAddress = process.env.PLAYER_REGISTRY_ADDRESS;
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
   const developmentTreasury = process.env.DEVELOPMENT_TREASURY_ADDRESS;
@@ -122,13 +122,13 @@ async function main() {
   const avatarPriceWld = process.env.COMBAT_AVATAR_PRICE_WLD || "2.5";
   for (const [name, address] of [
     ["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress],
-    ["PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress],
+    ["MERKLE_PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress],
     ["WLD_TOKEN_ADDRESS", wldAddress], ["DEVELOPMENT_TREASURY_ADDRESS", developmentTreasury],
     ["CREATOR_TREASURY_ADDRESS", creatorTreasury]
   ]) {
     if (!address || !ethers.isAddress(address) || address === ethers.ZeroAddress) throw new Error(name + " debe ser una dirección EVM válida y no nula.");
   }
-  for (const [name, address] of [["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress], ["WLD_TOKEN_ADDRESS", wldAddress]]) {
+  for (const [name, address] of [["SEASON_MANAGER_ADDRESS", managerAddress], ["MERKLE_PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress], ["WLD_TOKEN_ADDRESS", wldAddress]]) {
     await requireCode(ethers.provider, address, name);
   }
   const ownerIsSafe = (await ethers.provider.getCode(adminOwnerAddress)) !== "0x";
@@ -146,11 +146,11 @@ async function main() {
     vault.wld(), vault.ROOT_REVIEW_PERIOD(), manager.seasons(seasonId), manager.seasonLandNFT(seasonId), manager.seasonAvatarNFT(seasonId),
     manager.eventEngineForSeason(seasonId)
   ]);
-  for (const [label, owner] of [["SeasonManager", managerOwner], ["PrizeVault", vaultOwner], ["PlayerRegistry", registryOwner]]) {
+  for (const [label, owner] of [["SeasonManager", managerOwner], ["MerklePrizeVault", vaultOwner], ["PlayerRegistry", registryOwner]]) {
     if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a ADMIN_OWNER_ADDRESS.");
   }
-  if (vaultWld.toLowerCase() !== wldAddress.toLowerCase()) throw new Error("WLD_TOKEN_ADDRESS no coincide con MerklePrizeVault.wld().");
-  if (BigInt(vaultReviewPeriod) !== 86400n) throw new Error("PRIZE_VAULT_ADDRESS debe ser MerklePrizeVault con revisión pública de 24 horas; el PrizeVault legado de 30 puestos no es compatible con el ranking de 100 posiciones.");
+  if (vaultWld.toLowerCase() !== wldAddress.toLowerCase()) throw new Error("WLD_TOKEN_ADDRESS no coincide con MerkleMerklePrizeVault.wld().");
+  if (BigInt(vaultReviewPeriod) !== 86400n) throw new Error("MERKLE_PRIZE_VAULT_ADDRESS debe ser MerkleMerklePrizeVault con revisión pública de 24 horas; el MerklePrizeVault legado de 30 puestos no es compatible con el ranking de 100 posiciones.");
   if (season.token === ethers.ZeroAddress) throw new Error("SEASON_ID no existe en SeasonManager.");
   if (registeredLandNFT !== ethers.ZeroAddress || registeredAvatarNFT !== ethers.ZeroAddress || existingEventEngine !== ethers.ZeroAddress) {
     throw new Error("La temporada ya tiene colecciones NFT o motor de eventos registrados. No se reutilizan ni reemplazan contratos.");
