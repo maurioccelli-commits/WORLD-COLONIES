@@ -170,7 +170,7 @@ contract SeasonManager is Ownable {
     function setSeasonPrices(uint256 seasonId, uint256 landPrice, uint256 avatarPrice, uint256 shieldPrice, uint256 attackBoostPrice) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (block.timestamp >= presaleStartTimeOf[seasonId]) revert ConfigurationLocked();
         if (landPrice == 0 || avatarPrice == 0 || shieldPrice == 0 || attackBoostPrice == 0) revert InvalidSeasonPrices();
         _seasonPrices[seasonId] = SeasonPrices(landPrice, avatarPrice, shieldPrice, attackBoostPrice);
         emit SeasonPricesConfigured(seasonId, landPrice, avatarPrice, shieldPrice, attackBoostPrice);
@@ -221,7 +221,7 @@ contract SeasonManager is Ownable {
     function setSeasonModule(uint256 seasonId, address module, bool canMint, bool canMoveEligible) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (block.timestamp >= presaleStartTimeOf[seasonId]) revert ConfigurationLocked();
         if (module == address(0) || module.code.length == 0) revert InvalidModule();
         SeasonToken(season.token).setModule(module, canMint, canMoveEligible);
         emit SeasonModuleConfigured(seasonId, module, canMint, canMoveEligible);
@@ -231,7 +231,7 @@ contract SeasonManager is Ownable {
     function setSeasonEventEngine(uint256 seasonId, address eventEngine) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (block.timestamp >= presaleStartTimeOf[seasonId]) revert ConfigurationLocked();
         if (eventEngine == address(0) || eventEngine.code.length == 0) revert InvalidEventEngine();
         ISeasonEventEngineConfig eventConfig = ISeasonEventEngineConfig(eventEngine);
         if (eventConfig.seasonManager() != address(this) || eventConfig.owner() != owner()) revert InvalidEventEngine();
@@ -243,7 +243,7 @@ contract SeasonManager is Ownable {
     function setSeasonRankingEngine(uint256 seasonId, address rankingEngine) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (block.timestamp >= presaleStartTimeOf[seasonId]) revert ConfigurationLocked();
         if (rankingEngine == address(0)) revert ZeroAddress();
         if (rankingEngine.code.length == 0) revert InvalidRankingEngine();
         ISeasonRankingEngineConfig rankingConfig = ISeasonRankingEngineConfig(rankingEngine);
@@ -262,7 +262,7 @@ contract SeasonManager is Ownable {
     function setSeasonLandNFT(uint256 seasonId, address landNFT) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (block.timestamp >= presaleStartTimeOf[seasonId]) revert ConfigurationLocked();
         if (landNFT == address(0) || landNFT.code.length == 0 || seasonLandNFT[seasonId] != address(0)) {
             revert InvalidClosureModules();
         }
@@ -274,7 +274,7 @@ contract SeasonManager is Ownable {
     function setSeasonAvatarNFT(uint256 seasonId, address avatarNFT) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime || avatarNFT == address(0) || avatarNFT.code.length == 0 || seasonAvatarNFT[seasonId] != address(0)) revert InvalidClosureModules();
+        if (block.timestamp >= presaleStartTimeOf[seasonId] || avatarNFT == address(0) || avatarNFT.code.length == 0 || seasonAvatarNFT[seasonId] != address(0)) revert InvalidClosureModules();
         ISeasonCollectionIdentity identity = ISeasonCollectionIdentity(avatarNFT);
         if (!identity.seasonIdentityConfigured() || identity.seasonId() != seasonId) revert InvalidClosureModules();
         seasonAvatarNFT[seasonId] = avatarNFT;
@@ -284,7 +284,7 @@ contract SeasonManager is Ownable {
     function setSeasonClosureModules(uint256 seasonId, address productionEngine, address prizeVault) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (block.timestamp >= presaleStartTimeOf[seasonId]) revert ConfigurationLocked();
         if (productionEngine == address(0) || productionEngine.code.length == 0 || prizeVault == address(0) || prizeVault.code.length == 0) {
             revert InvalidClosureModules();
         }
@@ -430,7 +430,7 @@ contract SeasonManager is Ownable {
 
     function isSeasonActive(uint256 seasonId) external view returns (bool) {
         Season storage season = seasons[seasonId];
-        return season.token != address(0) && block.timestamp >= season.startTime && block.timestamp < season.endTime;
+        return season.token != address(0) && block.timestamp >= presaleStartTimeOf[seasonId] && block.timestamp < season.endTime;
     }
 
     function seasonState(uint256 seasonId) external view returns (SeasonState) {
