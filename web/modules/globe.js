@@ -91,7 +91,7 @@ function initGlobeRenderer(){
   globeState.glStatusWallet=null;globeState.glStatusOwned=null;globeState.glStatusOccupied=null;
   gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   return true;
- }catch(error){console.error("WebGL2 globe initialization failed; using Canvas 2D",error);globeState.gl=null;globeState.ctx=globeState.canvas.getContext("2d");return false}
+ }catch(error){console.error("WebGL2 globe initialization failed; using Canvas 2D",error);globeState.gl=null;return false}
 }
 function refreshGlobeGpuStatuses(){
  const owned=ownedIds,occupied=globeOccupiedIds;
@@ -131,8 +131,8 @@ function qFromTo(a,b){const d=Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[
 function trackballVector(clientX,clientY){const c=globeState.canvas,rect=c.getBoundingClientRect(),radius=Math.max(40,Math.min(rect.width,rect.height)*.445*globeState.zoom),x=(clientX-rect.left-rect.width/2)/radius,y=-(clientY-rect.top-rect.height/2)/radius,d=x*x+y*y;if(d<=1)return [x,y,Math.sqrt(1-d)];const n=Math.sqrt(d);return [x/n,y/n,0]}
 function ensureGlobeRotation(){if(!globeState.rotation){const cy=Math.cos(globeState.yaw/2),sy=Math.sin(globeState.yaw/2),cp=Math.cos(globeState.pitch/2),sp=Math.sin(globeState.pitch/2);globeState.rotation=qNormalize(qMultiply([cy,0,-sy,0],[cp,sp,0,0]));}}
 function initGlobe(){
- const canvas=$("worldGlobe");if(!canvas)return;
- globeState.canvas=canvas;globeState.gl=canvas.getContext("webgl2",{alpha:false,antialias:true,powerPreference:"high-performance"});if(!globeState.gl)globeState.ctx=canvas.getContext("2d");else initGlobeRenderer();ensureGlobeRotation();
+ let canvas=$("worldGlobe");if(!canvas)return;
+ globeState.canvas=canvas;globeState.gl=canvas.getContext("webgl2",{alpha:false,antialias:true,powerPreference:"high-performance"});if(!globeState.gl)globeState.ctx=canvas.getContext("2d");else if(!initGlobeRenderer()){const fallback=canvas.cloneNode(false);canvas.replaceWith(fallback);canvas=fallback;globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");}ensureGlobeRotation();
  if(!globeState.points.length){
   const across=120,down=150;
   // Se dejan libres las cinco filas polares de cada extremo.
