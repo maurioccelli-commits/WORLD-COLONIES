@@ -18,7 +18,7 @@ Antes de crear una temporada, el administrador debe introducir y aprobar:
 
 No se aplican valores por defecto silenciosamente. Si falta un precio o la duración, el proceso se detiene. Los parámetros aprobados quedan asociados al ID de temporada y no se reutilizan automáticamente en la siguiente.
 
-La configuración inicial está en `contracts/season-config.example.json`; su estructura se valida con `contracts/season-config.schema.json`.
+La pantalla `web/season-admin-preview.html` permite ingresar y aprobar esos valores y exportar un JSON. El orquestador puede leerlo mediante `SEASON_CONFIG_PATH`. La estructura se define en `contracts/season-config.schema.json`; `contracts/season-config.example.json` es solo una plantilla.
 
 ## Etapas automatizadas
 
