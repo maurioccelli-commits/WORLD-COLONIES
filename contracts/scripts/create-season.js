@@ -14,7 +14,7 @@ const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasonCount() view returns(uint256)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
-  "function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)",
+  "function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays,uint64 presaleDays) returns(uint256 seasonId,address tokenAddress)",
   "function setSeasonPrices(uint256 seasonId,uint256 landPrice,uint256 avatarPrice,uint256 shieldPrice,uint256 attackBoostPrice)"
 ];
 
@@ -75,7 +75,9 @@ async function main() {
   if (!latest) throw new Error("No se pudo leer el último bloque.");
   const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
   if (delay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS debe ser al menos 3600 segundos.");
-  let startTime = BigInt(latest.timestamp) + delay;
+  const presaleDays = BigInt(process.env.PRESALE_DURATION_DAYS ?? "3");
+  if (presaleDays < 0n || presaleDays > 30n) throw new Error("PRESALE_DURATION_DAYS debe ser un entero entre 0 y 30.");
+  let startTime = BigInt(latest.timestamp) + delay + presaleDays * 86400n;
   if (count > 0n) {
     const previous = await manager.seasons(count);
     if (BigInt(previous.endTime) > startTime) startTime = BigInt(previous.endTime);
@@ -97,7 +99,7 @@ async function main() {
   if (!tokenName.trim() || !tokenSymbol.trim()) throw new Error("El nombre y símbolo de la temporada no pueden estar vacíos.");
 
   if (!ownerIsSafe) {
-    const tx = await manager.connect(operator).createSeason(tokenName, tokenSymbol, startTime, durationDays);
+    const tx = await manager.connect(operator).createSeason(tokenName, tokenSymbol, startTime, durationDays, presaleDays);
     const receipt = await tx.wait();
     const confirmedSeasonId = await manager.seasonCount();
     const priceTx = await manager.connect(operator).setSeasonPrices(confirmedSeasonId, prices.land, prices.avatar, prices.shield, prices.boost);
@@ -105,7 +107,7 @@ async function main() {
     console.log(JSON.stringify({
       chainId: 4801, adminOwner: adminOwnerAddress, seasonManager: managerAddress,
       seasonId: confirmedSeasonId.toString(), tokenName, tokenSymbol,
-      startTime: startTime.toString(), durationDays: durationDays.toString(),
+      presaleStartTime: (startTime - presaleDays * 86400n).toString(), presaleDays: presaleDays.toString(),\n      startTime: startTime.toString(), durationDays: durationDays.toString(),
       pricesWld: { land: process.env.LAND_PRICE_WLD || "1", avatar: process.env.COMBAT_AVATAR_PRICE_WLD || "2.5", shield: process.env.SHIELD_PRICE_WLD || "0.05", attackBoost: process.env.ATTACK_BOOST_PRICE_WLD || "0.05" },
       transactionHash: receipt.hash, priceConfigurationTransactionHash: priceReceipt.hash,
       broadcast: true, adminMode: "single-owner"
@@ -120,7 +122,7 @@ async function main() {
       name: "WORLD COLONIES · Crear temporada " + seasonId,
       description: "Única operación: SeasonManager.createSeason. Revisar nombre, símbolo y timestamp antes de solicitar las dos firmas.",
       transactions: [
-        createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "createSeason", [tokenName, tokenSymbol, startTime.toString(), durationDays.toString()]),
+        createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "createSeason", [tokenName, tokenSymbol, startTime.toString(), durationDays.toString(), presaleDays.toString()]),
         createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "setSeasonPrices", [seasonId.toString(), prices.land.toString(), prices.avatar.toString(), prices.shield.toString(), prices.boost.toString()])
       ]
     });
