@@ -19,7 +19,7 @@ h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 10px}p{color:var(--
   <form id="seasonForm" class="panel">
     <h2>Parámetros aprobados por administración</h2>
     <div class="fields">
-      <div class="field"><label for="durationDays">Duración de temporada (días)</label><input id="durationDays" type="number" min="1" max="365" step="1" required placeholder="Ej. 15"></div>
+      <div class="field"><label for="durationDays">Duración de temporada (días)</label><input id="durationDays" type="number" min="1" step="1" required placeholder="Ej. 15"></div>
       <div class="field"><label for="presaleDays">Duración de preventa de parcelas (días)</label><input id="presaleDays" type="number" min="0" max="30" step="1" value="3" required><span class="hint">Por defecto 3 días. Las parcelas se pueden comprar durante esta ventana, pero no producen ni generan puntos hasta el inicio de la temporada.</span></div>
       <div class="field"><label for="landPrice">Precio de parcela (WLD)</label><input id="landPrice" inputmode="decimal" type="number" min="0.000000000000000001" step="any" required placeholder="Ej. 1"></div>
       <div class="field"><label for="avatarPrice">Precio de avatar (WLD)</label><input id="avatarPrice" inputmode="decimal" type="number" min="0.000000000000000001" step="any" required placeholder="Ej. 2.5"></div>
@@ -45,7 +45,7 @@ h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 10px}p{color:var(--
     const duration=Number(document.getElementById("durationDays").value);
     const presale=Number(document.getElementById("presaleDays").value);
     const prices=values.slice(1).map(id=>document.getElementById(id).value.trim());
-    if(!Number.isInteger(duration)||duration<1||duration>365||!Number.isInteger(presale)||presale<0||presale>30||prices.some(v=>!decimal.test(v)||!/[1-9]/.test(v))){
+    if(!Number.isInteger(duration)||duration<1||!Number.isSafeInteger(duration)||!Number.isInteger(presale)||presale<0||presale>30||prices.some(v=>!decimal.test(v)||!/[1-9]/.test(v))){
       summary.style.display="block";summary.textContent="Revisá los importes y la duración. Todos los precios deben ser mayores que cero.";return;
     }
     const config={
