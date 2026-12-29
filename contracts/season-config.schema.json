@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WORLD COLONIES season administrator configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["season", "approval"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "season": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["durationDays", "landPriceWld", "avatarPriceWld", "consumables"],
+      "properties": {
+        "durationDays": { "type": "integer", "minimum": 1, "maximum": 365 },
+        "landPriceWld": { "$ref": "#/$defs/positiveWld" },
+        "avatarPriceWld": { "$ref": "#/$defs/positiveWld" },
+        "consumables": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shieldPriceWld", "attackBoostPriceWld"],
+          "properties": {
+            "shieldPriceWld": { "$ref": "#/$defs/positiveWld" },
+            "attackBoostPriceWld": { "$ref": "#/$defs/positiveWld" }
+          }
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["administratorApproved", "openSalesApproved"],
+      "properties": {
+        "administratorApproved": { "const": true },
+        "openSalesApproved": { "type": "boolean" }
+      }
+    }
+  },
+  "$defs": {
+    "positiveWld": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,18})?$",
+      "not": { "const": "0" }
+    }
+  }
+}
