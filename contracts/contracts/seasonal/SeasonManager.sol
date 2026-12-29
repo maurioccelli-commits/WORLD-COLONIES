@@ -38,7 +38,7 @@ contract SeasonManager is Ownable {
     uint64 public constant DEFAULT_SEASON_DURATION_DAYS = 15;
     uint64 public constant SECONDS_PER_DAY = 1 days;
 
-    enum SeasonState { None, Scheduled, Active, Ended }
+    enum SeasonState { None, Scheduled, Active, Ended, Presale }
     enum SeasonPhase { NotStarted, Production, ProductionAndAttacks, TotalWar, Ended }
 
     enum Module { LandSales, AvatarSales, Production, Combat, Upgrades, Ranking, PrizeProcessing, PrizeClaims, AdminGrants, Consumables }
@@ -66,6 +66,7 @@ contract SeasonManager is Ownable {
     uint256 public seasonCount;
     mapping(uint256 => SeasonPrices) private _seasonPrices;
     mapping(uint256 => Season) public seasons;
+    mapping(uint256 => uint64) public presaleStartTimeOf;
     mapping(uint256 => address) public eventEngineForSeason;
 
     mapping(uint256 => mapping(Module => ModuleState)) public moduleStates;
@@ -98,6 +99,7 @@ contract SeasonManager is Ownable {
     error AnotherSaleWindowActive();
 
     event SeasonCreated(uint256 indexed seasonId, address indexed token, uint64 startTime, uint64 endTime);
+    event SeasonPresaleConfigured(uint256 indexed seasonId, uint64 presaleStartTime, uint64 seasonStartTime, uint64 presaleDays);
     event SeasonPricesConfigured(uint256 indexed seasonId, uint256 landPrice, uint256 avatarPrice, uint256 shieldPrice, uint256 attackBoostPrice);
     event SeasonRankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
     event SeasonAvatarNFTConfigured(uint256 indexed seasonId, address indexed avatarNFT);
@@ -116,23 +118,38 @@ contract SeasonManager is Ownable {
     function createSeason(string calldata tokenName, string calldata tokenSymbol, uint64 startTime)
         external onlyOwner returns (uint256 seasonId, address tokenAddress)
     {
-        return _createSeason(tokenName, tokenSymbol, startTime, DEFAULT_SEASON_DURATION_DAYS);
+        return _createSeason(tokenName, tokenSymbol, startTime, DEFAULT_SEASON_DURATION_DAYS, 0);
     }
 
     /// @notice Creates a season with any positive whole-day duration; its three phases are equal.
     function createSeason(string calldata tokenName, string calldata tokenSymbol, uint64 startTime, uint64 durationDays)
         external onlyOwner returns (uint256 seasonId, address tokenAddress)
     {
-        return _createSeason(tokenName, tokenSymbol, startTime, durationDays);
+        return _createSeason(tokenName, tokenSymbol, startTime, durationDays, 0);
     }
 
-    function _createSeason(string calldata tokenName, string calldata tokenSymbol, uint64 startTime, uint64 durationDays)
+    /// @notice Creates a season with an independent parcel presale immediately before its start.
+    /// @dev The season clock and all gameplay phases begin only at startTime.
+    function createSeason(
+        string calldata tokenName,
+        string calldata tokenSymbol,
+        uint64 startTime,
+        uint64 durationDays,
+        uint64 presaleDays
+    ) external onlyOwner returns (uint256 seasonId, address tokenAddress) {
+        return _createSeason(tokenName, tokenSymbol, startTime, durationDays, presaleDays);
+    }
+
+    function _createSeason(string calldata tokenName, string calldata tokenSymbol, uint64 startTime, uint64 durationDays, uint64 presaleDays)
         internal returns (uint256 seasonId, address tokenAddress)
     {
-        if (durationDays == 0) revert InvalidSeasonDuration();
-        if (durationDays > type(uint64).max / SECONDS_PER_DAY) revert SeasonDurationOverflow();
-        if (startTime <= block.timestamp) revert InvalidStartTime();
-        if (seasonCount != 0 && startTime < seasons[seasonCount].endTime) revert SeasonOverlap();
+        if (durationDays == 0 || presaleDays > 30) revert InvalidSeasonDuration();
+        if (durationDays > type(uint64).max / SECONDS_PER_DAY || presaleDays > type(uint64).max / SECONDS_PER_DAY) revert SeasonDurationOverflow();
+        uint64 presaleSeconds = presaleDays * SECONDS_PER_DAY;
+        if (startTime <= block.timestamp || startTime < presaleSeconds) revert InvalidStartTime();
+        uint64 presaleStart = startTime - presaleSeconds;
+        if (presaleStart <= block.timestamp) revert InvalidStartTime();
+        if (seasonCount != 0 && presaleStart < seasons[seasonCount].endTime) revert SeasonOverlap();
 
         uint64 durationSeconds = durationDays * SECONDS_PER_DAY;
         if (startTime > type(uint64).max - durationSeconds) revert SeasonDurationOverflow();
@@ -142,6 +159,8 @@ contract SeasonManager is Ownable {
         SeasonToken token = new SeasonToken(address(this), seasonId, tokenName, tokenSymbol);
         tokenAddress = address(token);
         seasons[seasonId] = Season({token: tokenAddress, startTime: startTime, endTime: endTime});
+        presaleStartTimeOf[seasonId] = presaleStart;
+        emit SeasonPresaleConfigured(seasonId, presaleStart, startTime, presaleDays);
         _seasonPrices[seasonId] = SeasonPrices(DEFAULT_LAND_PRICE, DEFAULT_AVATAR_PRICE, DEFAULT_SHIELD_PRICE, DEFAULT_ATTACK_BOOST_PRICE);
         emit SeasonPricesConfigured(seasonId, DEFAULT_LAND_PRICE, DEFAULT_AVATAR_PRICE, DEFAULT_SHIELD_PRICE, DEFAULT_ATTACK_BOOST_PRICE);
         emit SeasonCreated(seasonId, tokenAddress, startTime, endTime);
@@ -284,8 +303,8 @@ contract SeasonManager is Ownable {
         emit SeasonClosureModulesConfigured(seasonId, productionEngine, prizeVault);
     }
 
-    /// @notice Explicitly opens parcel sales for the full season.
-    /// @dev Opening may be scheduled before startTime; purchases remain time-gated until endTime.
+    /// @notice Explicitly opens parcel sales from the presale start through the season end.
+    /// @dev Timestamp gates switch automatically from presale to gameplay at startTime.
     function openLandSales(uint256 seasonId) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
@@ -338,7 +357,7 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         return activeLandSalesSeason == seasonId && !emergencyPaused &&
             getModuleState(seasonId, Module.LandSales) == ModuleState.Active &&
-            block.timestamp >= season.startTime && block.timestamp < season.endTime;
+            block.timestamp >= presaleStartTimeOf[seasonId] && block.timestamp < season.endTime;
     }
 
     /// @notice Resolves the active avatar sale from the season clock; no keeper or admin transaction is needed.
@@ -392,6 +411,23 @@ contract SeasonManager is Ownable {
         return low > seasonCount ? 0 : low;
     }
 
+    function isPresaleActive(uint256 seasonId) external view returns (bool) {
+        Season storage season = seasons[seasonId];
+        return season.token != address(0) && block.timestamp >= presaleStartTimeOf[seasonId] &&
+            block.timestamp < season.startTime;
+    }
+
+    function presaleDaysOf(uint256 seasonId) external view returns (uint64) {
+        if (seasons[seasonId].token == address(0)) revert UnknownSeason();
+        return (seasons[seasonId].startTime - presaleStartTimeOf[seasonId]) / SECONDS_PER_DAY;
+    }
+
+    function presaleSecondsRemaining(uint256 seasonId) external view returns (uint256) {
+        if (seasons[seasonId].token == address(0)) revert UnknownSeason();
+        uint64 start = seasons[seasonId].startTime;
+        return block.timestamp >= start ? 0 : uint256(start) - block.timestamp;
+    }
+
     function isSeasonActive(uint256 seasonId) external view returns (bool) {
         Season storage season = seasons[seasonId];
         return season.token != address(0) && block.timestamp >= season.startTime && block.timestamp < season.endTime;
@@ -400,7 +436,8 @@ contract SeasonManager is Ownable {
     function seasonState(uint256 seasonId) external view returns (SeasonState) {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) return SeasonState.None;
-        if (block.timestamp < season.startTime) return SeasonState.Scheduled;
+        if (block.timestamp < presaleStartTimeOf[seasonId]) return SeasonState.Scheduled;
+        if (block.timestamp < season.startTime) return SeasonState.Presale;
         if (block.timestamp < season.endTime) return SeasonState.Active;
         return SeasonState.Ended;
     }
