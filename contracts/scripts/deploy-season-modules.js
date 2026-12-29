@@ -13,6 +13,7 @@ const SAFE_ABI = [
 const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
+  "function presaleStartTimeOf(uint256) view returns(uint64)",
   "function seasonLandNFT(uint256) view returns(address)",
   "function seasonAvatarNFT(uint256) view returns(address)",
   "function eventEngineForSeason(uint256) view returns(address)",
@@ -153,10 +154,11 @@ async function main() {
     throw new Error("La temporada ya tiene colecciones NFT o motor de eventos registrados. No se reutilizan ni reemplazan contratos.");
   }
   const latest = await ethers.provider.getBlock("latest");
+  const presaleStartTime = await manager.presaleStartTimeOf(seasonId);
   const minimumRemaining = BigInt(process.env.MIN_SEASON_SETUP_REMAINING_SECONDS || "3600");
   if (minimumRemaining < 900n) throw new Error("MIN_SEASON_SETUP_REMAINING_SECONDS no puede ser inferior a 15 minutos.");
-  if (!latest || BigInt(season.startTime) <= BigInt(latest.timestamp) + minimumRemaining) {
-    throw new Error("La temporada ya comenzó o no queda margen suficiente para desplegar y configurar. Se requiere al menos " + minimumRemaining + " segundos.");
+  if (!latest || BigInt(presaleStartTime) <= BigInt(latest.timestamp) + minimumRemaining) {
+    throw new Error("La preventa ya comenzó o no queda margen suficiente para desplegar y configurar. Se requiere al menos " + minimumRemaining + " segundos antes de su apertura.");
   }
   const token = new ethers.Contract(season.token, TOKEN_ABI, ethers.provider);
   const [tokenSeasonId, tokenManager, currentRanking, currentProduction, productionFinalized] = await Promise.all([
@@ -334,7 +336,7 @@ async function main() {
 
   console.log(JSON.stringify({
     chainId: 4801, seasonId: seasonId.toString(), seasonToken: season.token,
-    seasonStart: Number(season.startTime), seasonEnd: Number(season.endTime),
+    presaleStart: Number(presaleStartTime), seasonStart: Number(season.startTime), seasonEnd: Number(season.endTime),
     adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner",
     deployedBy: operator.address,
     collections: {
