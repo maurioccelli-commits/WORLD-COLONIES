@@ -313,7 +313,7 @@ async function main() {
     avatarSaleStatus: "AUTOMATIC: opens at phase two when the AvatarSales module is configured and not paused",
     provisionalParameters: {
       landPriceWld,
-      tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
+      tokensPerLandPerHour: "1",
       maxWinners
     }
   };
