@@ -1,6 +1,6 @@
 # Reglas para jugadores — WORLD COLONIES
 
-Estas son las reglas vigentes de la candidata de contratos. Los parámetros económicos que figuran como provisionales deben confirmarse antes de habilitar Mainnet.
+Estas son las reglas vigentes de la candidata de contratos. Los precios económicos son elegidos explícitamente por el administrador para cada temporada antes de la preventa.
 
 ## 1. Temporadas
 
@@ -9,13 +9,13 @@ Estas son las reglas vigentes de la candidata de contratos. Los parámetros econ
 - Hay tres fases de igual duración: **Producción**, **Producción y ataques**, y **Guerra total**.
 - Los ataques están habilitados en las fases 2 y 3.
 - Las rondas de combate son fijas y comienzan a las **22:00, 04:00, 10:00 y 16:00**, hora de Argentina (UTC−3).
-- Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares se abre automáticamente al comenzar la fase 2 y el administrador puede pausar o reanudar el módulo.
+- Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares requiere una apertura explícita del administrador desde el comienzo de la fase 2; después puede pausarse o reanudarse.
 - Las temporadas no se superponen. La siguiente se habilita después del cierre, liquidación y finalización de premios de la anterior.
 
 ## 2. Parcelas y avatares
 
 - Hay 18.000 parcelas: IDs 1–16.500 destinados a venta e IDs 16.501–18.000 reservados para premios especiales.
-- Cada parcela cuesta 1 WLD. Las parcelas y los avatares son NFT soulbound: no se pueden transferir.
+- El precio de cada parcela lo elige el administrador para la temporada. Las parcelas y los avatares son NFT soulbound: no se pueden transferir.
 - La compra agrupada de parcelas se realiza en una sola transacción atómica. El contrato elige internamente IDs disponibles de forma determinista; no promete aleatoriedad ni parcelas contiguas.
 - La compra agrupada permite adquirir de 1 a 100 parcelas en una sola operación atómica; el contrato asigna los IDs disponibles y cobra el total en esa misma operación.
 - Cada avatar comprado habilita un intento de ataque por ronda de seis horas. Comprar otro avatar agrega otro intento por ronda; no significa que el mismo avatar se recompre cada seis horas.
