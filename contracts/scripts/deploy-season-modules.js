@@ -115,9 +115,9 @@ async function main() {
   const creatorTreasury = process.env.CREATOR_TREASURY_ADDRESS;
   const seasonId = BigInt(process.env.SEASON_ID || "0");
   const consumableRevenueSplit = parseConsumableRevenueSplit();
+  const attackBoostPriceWld = process.env.ATTACK_BOOST_PRICE_WLD;
   if (!process.env.SHIELD_PRICE_WLD || !attackBoostPriceWld) throw new Error("SHIELD_PRICE_WLD y ATTACK_BOOST_PRICE_WLD deben definirse explícitamente: precio y utilidad ya aprobados; deben pasarse como parámetros de despliegue.");
   const avatarPriceWld = process.env.COMBAT_AVATAR_PRICE_WLD || "2.5";
-  const attackBoostPriceWld = process.env.ATTACK_BOOST_PRICE_WLD;
   for (const [name, address] of [
     ["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress],
     ["PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress],
