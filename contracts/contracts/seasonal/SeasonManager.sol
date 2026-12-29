@@ -166,7 +166,7 @@ contract SeasonManager is Ownable {
         emit SeasonCreated(seasonId, tokenAddress, startTime, endTime);
     }
 
-    /// @notice Sets all WLD prices for a season. Prices are frozen when the season starts.
+    /// @notice Sets all WLD prices for a season. Prices are frozen when the presale starts.
     function setSeasonPrices(uint256 seasonId, uint256 landPrice, uint256 avatarPrice, uint256 shieldPrice, uint256 attackBoostPrice) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
@@ -430,7 +430,7 @@ contract SeasonManager is Ownable {
 
     function isSeasonActive(uint256 seasonId) external view returns (bool) {
         Season storage season = seasons[seasonId];
-        return season.token != address(0) && block.timestamp >= presaleStartTimeOf[seasonId] && block.timestamp < season.endTime;
+        return season.token != address(0) && block.timestamp >= season.startTime && block.timestamp < season.endTime;
     }
 
     function seasonState(uint256 seasonId) external view returns (SeasonState) {
