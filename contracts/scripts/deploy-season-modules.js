@@ -149,8 +149,8 @@ async function main() {
   for (const [label, owner] of [["SeasonManager", managerOwner], ["MerklePrizeVault", vaultOwner], ["PlayerRegistry", registryOwner]]) {
     if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a ADMIN_OWNER_ADDRESS.");
   }
-  if (vaultWld.toLowerCase() !== wldAddress.toLowerCase()) throw new Error("WLD_TOKEN_ADDRESS no coincide con MerkleMerklePrizeVault.wld().");
-  if (BigInt(vaultReviewPeriod) !== 86400n) throw new Error("MERKLE_PRIZE_VAULT_ADDRESS debe ser MerkleMerklePrizeVault con revisión pública de 24 horas; el MerklePrizeVault legado de 30 puestos no es compatible con el ranking de 100 posiciones.");
+  if (vaultWld.toLowerCase() !== wldAddress.toLowerCase()) throw new Error("WLD_TOKEN_ADDRESS no coincide con MerklePrizeVault.wld().");
+  if (BigInt(vaultReviewPeriod) !== 86400n) throw new Error("MERKLE_PRIZE_VAULT_ADDRESS debe ser MerklePrizeVault con revisión pública de 24 horas; el MerklePrizeVault legado de 30 puestos no es compatible con el ranking de 100 posiciones.");
   if (season.token === ethers.ZeroAddress) throw new Error("SEASON_ID no existe en SeasonManager.");
   if (registeredLandNFT !== ethers.ZeroAddress || registeredAvatarNFT !== ethers.ZeroAddress || existingEventEngine !== ethers.ZeroAddress) {
     throw new Error("La temporada ya tiene colecciones NFT o motor de eventos registrados. No se reutilizan ni reemplazan contratos.");
