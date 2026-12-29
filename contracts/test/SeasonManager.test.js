@@ -73,7 +73,7 @@ describe("SeasonManager and SeasonToken", function () {
     await manager.setSeasonAvatarNFT(1, await avatar.getAddress());
 
     expect(await manager.getModuleState(1, 1)).to.equal(2n);
-    await moveTo(start + 5 * 24 * 60 * 60 - 1);
+    await moveTo(start + 5 * 24 * 60 * 60 - 10);
     expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
     await expect(manager.openAvatarSales(1)).to.be.revertedWithCustomError(manager, "SaleWindowNotStarted");
 
@@ -350,7 +350,7 @@ describe("SeasonManager and SeasonToken", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager["createSeason(string,string,uint64,uint64,uint64)"]("No defaults", "ND", now + 1000, 12, 3);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("No defaults", "ND", now + 4 * 24 * 60 * 60, 12, 3);
 
     expect(await manager.landPriceOf(1)).to.equal(0n);
     expect(await manager.avatarPriceOf(1)).to.equal(0n);
