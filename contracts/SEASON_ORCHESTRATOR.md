@@ -23,11 +23,11 @@ La pantalla `web/season-admin-preview.html` permite ingresar y aprobar esos valo
 
 ## Etapas automatizadas
 
-1. **Preflight, solo lectura:** verificar red permitida, contratos compartidos, propietarios, Safe si corresponde, saldo de gas, parámetros y margen antes del inicio.
-2. **Aprobación administrativa:** mostrar un resumen de los cinco valores económicos/calendario y requerir aprobación explícita.
+1. **Preflight, solo lectura:** verificar red permitida, contratos compartidos, propiedad EOA, saldo de gas, los seis parámetros de temporada y margen antes del inicio.
+2. **Aprobación administrativa:** mostrar un resumen de los cuatro precios, duración de temporada y duración de preventa y requerir aprobación explícita.
 3. **Crear temporada:** crear el registro en SeasonManager y el token estacional; confirmar en cadena el ID, token, inicio y cierre antes de seguir.
 4. **Desplegar módulos:** desplegar los contratos exclusivos de esa temporada y registrar cada dirección y hash de transacción.
-5. **Vincular y configurar:** ejecutar o preparar las autorizaciones, enlaces NFT, ventas, progresión, producción, combate, consumibles, eventos, ranking y cierre.
+5. **Vincular y configurar:** ejecutar las autorizaciones y enlaces NFT, ventas, progresión, producción, combate, consumibles, eventos, ranking y cierre con la billetera EOA.
 6. **Verificación posterior:** volver a leer el estado desde la blockchain y comparar todas las direcciones, propietarios, parámetros y autorizaciones con el plan aprobado.
 7. **Preparación de ventas:** dejar las ventas cerradas hasta que el administrador dé una aprobación separada y explícita para abrirlas.
 8. **Informe:** guardar ID, fechas, valores aprobados, direcciones, hashes, verificaciones y cualquier paso pendiente.
@@ -38,13 +38,13 @@ La pantalla `web/season-admin-preview.html` permite ingresar y aprobar esos valo
 - La Safe queda fuera del flujo inicial. No se intenta detectar, preparar ni ejecutar lotes Safe durante estas pruebas.
 - La compatibilidad con Safe se incorporará en una etapa posterior, sin cambiar las decisiones administrativas ni los controles de seguridad.
 
-Un lote pendiente no se considera ejecutado. La recuperación automática actualmente cubre únicamente una temporada creada cuyo despliegue de módulos todavía no comenzó. Si el despliegue de módulos falla después de iniciar, el estado queda bloqueado como `module-preparation-incomplete`: el script no vuelve a desplegar ni intenta adivinar qué contratos quedaron creados. La recuperación de ese caso requiere reconciliar manualmente las direcciones y el estado on-chain; todavía no existe un journal por contrato que permita reanudarlo automáticamente.
+Una operación pendiente no se considera ejecutada. La recuperación automática actualmente cubre únicamente una temporada creada cuyo despliegue de módulos todavía no comenzó. Si el despliegue de módulos falla después de iniciar, el estado queda bloqueado como `module-preparation-incomplete`: el script no vuelve a desplegar ni intenta adivinar qué contratos quedaron creados. La recuperación de ese caso requiere reconciliar manualmente las direcciones y el estado on-chain; todavía no existe un journal por contrato que permita reanudarlo automáticamente.
 
 ## Seguridad y recuperación
 
 - Idempotencia por temporada: no desplegar dos veces si los módulos ya están registrados.
-- No almacenar claves privadas en archivos de configuración, repositorio, logs ni lotes Safe.
-- Separar el operador que despliega del propietario administrativo.
+- No almacenar claves privadas en archivos de configuración, repositorio ni logs.
+- La billetera operadora debe coincidir con el propietario administrativo EOA.
 - No abrir ventas ni iniciar una temporada como efecto secundario de desplegar contratos.
 - Parar ante direcciones inconsistentes, configuración parcial, saldo insuficiente, red incorrecta o margen temporal insuficiente.
 - Registrar hashes y verificar recibos y estado on-chain después de cada operación.
