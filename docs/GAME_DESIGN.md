@@ -37,7 +37,7 @@ Los jugadores compran parcelas soulbound, desarrollan su producción, obtienen C
 - Gana quien acumula más puntos; si persiste igualdad, se comparan los valores A, B, C y D en ese orden.
 - El desempate asigna posiciones consecutivas. Cada jugador recibe el premio de su posición; no se suman premios cuando el desempate resuelve el orden.
 - El ranking final se publica mediante snapshot Merkle.
-- Los ganadores cobran WLD según su puntuación y posición. No queman CLY ni necesitan conservar tokens para cobrar.
+- Los ganadores cobran WLD según su puntuación y posición. Para cobrar deben quemar en la misma transacción CLY por un importe exactamente igual a su puntuación final; la quema y el pago WLD son atómicos.
 
 ## Premios
 - 100 posiciones: 15%, 10%, 7%, 5%, 4%, 3,5%, 3%, 2,5%, 2%, 1,5%; puestos 11–30: 1% cada uno; 31–50: 0,5% cada uno; 51–100: 0,33% cada uno.
