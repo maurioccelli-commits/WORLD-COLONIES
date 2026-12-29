@@ -27,7 +27,7 @@ interface ISeasonCollectionIdentity {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-interface ISeasonPrizeClosure {
+interface ISeasonMerklePrizeClosure {
     function seasonManager() external view returns (address);
     function seasonFinalized(uint256 seasonId) external view returns (bool);
 }
@@ -268,7 +268,7 @@ contract SeasonManager is Ownable {
             revert InvalidClosureModules();
         }
         ISeasonProductionClosure production = ISeasonProductionClosure(productionEngine);
-        ISeasonPrizeClosure vault = ISeasonPrizeClosure(prizeVault);
+        ISeasonMerklePrizeClosure vault = ISeasonMerklePrizeClosure(prizeVault);
         address landAddress = production.landNFT();
         if (production.seasonId() != seasonId || production.seasonManager() != address(this) || vault.seasonManager() != address(this) || landAddress == address(0) || landAddress.code.length == 0) {
             revert InvalidClosureModules();
@@ -351,7 +351,7 @@ contract SeasonManager is Ownable {
             if (previousProduction == address(0) || previousVault == address(0) ||
                 previousProduction.code.length == 0 || previousVault.code.length == 0) return 0;
             if (!ISeasonProductionClosure(previousProduction).productionFinalized() ||
-                !ISeasonPrizeClosure(previousVault).seasonFinalized(seasonId - 1)) return 0;
+                !ISeasonMerklePrizeClosure(previousVault).seasonFinalized(seasonId - 1)) return 0;
         }
         Season storage season = seasons[seasonId];
         uint256 phaseTwoStart = uint256(season.startTime) + (season.endTime - season.startTime) / 3;
@@ -376,7 +376,7 @@ contract SeasonManager is Ownable {
         address productionAddress = productionEngineForSeason[previousSeason];
         address vaultAddress = prizeVaultForSeason[previousSeason];
         if (productionAddress == address(0) || vaultAddress == address(0)) revert PreviousSeasonNotFinalized();
-        if (!ISeasonProductionClosure(productionAddress).productionFinalized() || !ISeasonPrizeClosure(vaultAddress).seasonFinalized(previousSeason)) {
+        if (!ISeasonProductionClosure(productionAddress).productionFinalized() || !ISeasonMerklePrizeClosure(vaultAddress).seasonFinalized(previousSeason)) {
             revert PreviousSeasonNotFinalized();
         }
     }
