@@ -187,17 +187,6 @@ body{padding-bottom:104px}
       <div class="row"><h3>🪐 Mis parcelas</h3><span class="pill" id="ownedCount">0 parcelas</span></div>
       <div id="landList" class="lands"><div class="empty">Conectá tu billetera para consultar tus parcelas.</div></div>
       <div class="action"><button id="claimAllBtn" disabled onclick="claimAllProduction()">Reclamar producción disponible</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button><span id="refreshStatus" class="small muted" role="status" aria-live="polite">Esperando billetera</span></div>
-      <p class="small muted">Durante la temporada se reclaman horas completas; al cierre se liquida proporcionalmente la fracción final.</p>
-    </section>
-    <section class="panel">
-      <h3>🛰️ Adquirir territorio</h3>
-      <div class="metrics">
-        <div class="metric"><small>Precio por parcela</small><strong id="landPrice">—</strong></div>
-        <div class="metric"><small>Inventario vendido</small><strong id="landSupply">—</strong></div>
-        <div class="metric"><small>Producción / hora</small><strong id="productionRate">—</strong></div>
-        <div class="metric"><small>Pozo de premios</small><strong id="prizePool">—</strong></div>
-      </div>
-      <div class="action"><button id="buyBtn" disabled onclick="switchTab(&quot;combat&quot;)">Elegir parcela en el mapa</button></div>
       <div class="notice" style="margin-top:8px">
         <b>Compra agrupada automática</b>
         <div class="small muted">Elegí la cantidad. El contrato asigna las parcelas disponibles y realiza la compra completa en una sola operación atómica de hasta 100 parcelas.</div>
@@ -214,7 +203,19 @@ body{padding-bottom:104px}
         <div id="approvalStatus" style="margin-top:4px">Consultando autorización…</div>
         <div class="small" style="margin-top:5px">Aprobar no compra una parcela ni transfiere WLD. La autorización queda vigente hasta usarla o revocarla; está limitada al precio de una parcela.</div>
         <button id="revokeApprovalBtn" class="danger" style="margin-top:9px" onclick="revokeLandApproval()">Revocar autorización</button>
+      </div
+      <p class="small muted">Durante la temporada se reclaman horas completas; al cierre se liquida proporcionalmente la fracción final.</p>
+    </section>
+    <section class="panel">
+      <h3>🛰️ Adquirir territorio</h3>
+      <div class="metrics">
+        <div class="metric"><small>Precio por parcela</small><strong id="landPrice">—</strong></div>
+        <div class="metric"><small>Inventario vendido</small><strong id="landSupply">—</strong></div>
+        <div class="metric"><small>Producción / hora</small><strong id="productionRate">—</strong></div>
+        <div class="metric"><small>Pozo de premios</small><strong id="prizePool">—</strong></div>
       </div>
+      <div class="action"><button id="buyBtn" disabled onclick="switchTab(&quot;combat&quot;)">Elegir parcela en el mapa</button></div>
+>
       <p class="small muted">Cada NFT es soulbound: queda vinculado permanentemente a la wallet compradora y no puede transferirse ni venderse.</p>
     </section>
   </div>
