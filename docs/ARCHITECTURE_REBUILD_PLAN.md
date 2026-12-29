@@ -1,6 +1,6 @@
 # Arquitectura vigente de WORLD COLONIES
 
-Este documento describe la arquitectura actual. No conservar ni reintroducir implementaciones históricas de reservas CLY, premios por 30 puestos, reparto económico anterior o temporadas con valores predeterminados.
+Este documento describe la arquitectura actual. No conservar ni reintroducir implementaciones históricas de reservas CLY, repartos económicos anteriores o temporadas con valores predeterminados.
 
 ## Componentes persistentes
 
