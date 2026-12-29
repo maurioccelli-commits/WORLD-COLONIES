@@ -118,7 +118,7 @@ async function main() {
   const seasonId = BigInt(process.env.SEASON_ID || "0");
   const consumableRevenueSplit = parseConsumableRevenueSplit();
   const attackBoostPriceWld = process.env.ATTACK_BOOST_PRICE_WLD;
-  if (!process.env.SHIELD_PRICE_WLD || !attackBoostPriceWld) throw new Error("SHIELD_PRICE_WLD y ATTACK_BOOST_PRICE_WLD deben definirse explícitamente: precio y utilidad ya aprobados; deben pasarse como parámetros de despliegue.");
+  if (!process.env.SHIELD_PRICE_WLD || !attackBoostPriceWld) throw new Error("SHIELD_PRICE_WLD y ATTACK_BOOST_PRICE_WLD deben ser elegidos explícitamente por el administrador para esta temporada.");
   const avatarPriceWld = process.env.COMBAT_AVATAR_PRICE_WLD;
   if (!process.env.LAND_PRICE_WLD || !avatarPriceWld) throw new Error("LAND_PRICE_WLD y COMBAT_AVATAR_PRICE_WLD deben ser elegidos explícitamente por el administrador.");
   for (const [name, address] of [
@@ -375,14 +375,14 @@ async function main() {
       landNFT: landAddress, avatarNFT: avatarAddress,
       landCollection: "PLOT S" + seasonId, avatarCollection: "AVATAR S" + seasonId
     },
-    sales: { landSale: landSaleAddress, avatarSale: avatarSaleAddress, landPriceWld: process.env.LAND_PRICE_WLD || "1", avatarPriceWld },
+    sales: { landSale: landSaleAddress, avatarSale: avatarSaleAddress, landPriceWld: process.env.LAND_PRICE_WLD, avatarPriceWld },
     adminAssetController: controllerAddress,
     contracts: {
       rankingEngine: rankingAddress, productionEngine: productionAddress,
       landProgression: progressionAddress, seasonEventEngine: eventAddress, combatEngine: combatAddress,
       combatConsumables: consumablesAddress
     },
-    productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
+    productionTokensPerLandPerHour: "1",
     safeBatchTransactions: ownerIsSafe ? transactions.length : 0,
     broadcastAdministrativeTransactions: !ownerIsSafe
   }, null, 2));
