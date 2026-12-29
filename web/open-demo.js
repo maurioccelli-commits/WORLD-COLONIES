@@ -22,7 +22,7 @@
   try { eventQueue = JSON.parse(localStorage.getItem(QUEUE_KEY)) || []; } catch { eventQueue = []; }
   const snapshot = () => ({
     wld: state.wld, cly: state.cly, score: state.score, avatars: state.avatars,
-    landCount: state.lands.length, landIds: state.lands.map(x => x.id),
+    landCount: state.lands.length, landSample: state.lands.slice(0, 40).map(x => ({id:x.id, level:x.level, spec:x.spec})),
     productionPerHour: productionRate(), pendingProduction: pending(), lastClaim: state.lastClaim
   });
   const inspectState = () => {
@@ -32,7 +32,8 @@
       if (!Number.isFinite(s[key])) issues.push('non_finite_' + key);
     }
     if (s.wld < 0 || s.cly < 0 || s.score < 0 || s.avatars < 0) issues.push('negative_balance_or_count');
-    if (new Set(s.landIds).size !== s.landIds.length) issues.push('duplicate_land_ids');
+    const ids = state.lands.map(x => x.id);
+    if (new Set(ids).size !== ids.length) issues.push('duplicate_land_ids');
     if (s.landCount > 16500) issues.push('land_supply_exceeded');
     if (state.lands.some(x => !Number.isInteger(x.level) || x.level < 1 || x.level > 10)) issues.push('invalid_land_level');
     if (state.lands.some(x => !Number.isInteger(x.id) || x.id < 1 || x.id > 16500)) issues.push('invalid_land_id');
