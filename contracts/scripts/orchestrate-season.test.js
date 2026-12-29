@@ -40,7 +40,7 @@ test("orchestration runs creation before module deployment and refuses blind ret
   assert.match(source, /No se repetirá automáticamente ninguna etapa/);
   assert.match(source, /season-created-price-configuration-incomplete/);
   assert.match(source, /module-preparation-incomplete/);
-  assert.match(source, /seasonId !== beforeCount + 1n/);
+  assert.match(source, /seasonId !== beforeCount \+ 1n/);
 });
 
 test("package exposes the orchestration command", () => {
