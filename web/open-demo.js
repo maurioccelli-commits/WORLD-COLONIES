@@ -152,6 +152,7 @@
     else box.innerHTML = '<h3>Parcela disponible #'+id+'</h3><p>Precio: 1 WLD ficticio</p><p>Se acuñaría como NFT soulbound en el juego real; aquí solo se registra en tu estado local.</p><button class="btn" id="buyOne">Comprar esta parcela</button>';
     $('buyOne')?.addEventListener('click', () => buyLands(1,id));
   }
+  window.selectDemoPlot = selectPlot;
   function renderAvatars() {
     $('avatarCount').textContent = state.avatars;
     $('avatarList').innerHTML = Array.from({length:state.avatars},(_,i)=>'<div class="item"><div><b>Avatar de combate #'+(i+1)+'</b><small>Listo para la próxima ronda</small></div><span class="tag">Activo</span></div>').join('');
