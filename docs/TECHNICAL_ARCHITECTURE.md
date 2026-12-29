@@ -74,9 +74,9 @@ El contrato verifica prueba Merkle, puntuación histórica on-chain, parcela com
 
 ## 4. Reparto de ventas y mercado
 
-Parcelas, avatares y consumibles distribuyen 72,5% al pozo de premios, 12,5% a desarrollo/operación, 10% al creador y 5% a liquidez. Los cuatro destinos son fijos y el contrato de consumibles rechaza cualquier reparto alternativo.
+Parcelas, avatares y consumibles distribuyen 75% al pozo de premios, 10% a desarrollo directo, 5% a liquidez dentro del 15% de desarrollo y operación y 10% al creador. Los cuatro destinos son fijos y el contrato de consumibles rechaza cualquier reparto alternativo.
 
-El 5% WLD puede acumularse o enviarse a una tesorería configurada. No hay todavía un gestor que cree el pool Uniswap y aporte automáticamente CLY como contraparte. La elección de fee tier, rango, capital y fuente de CLY sigue pendiente.
+El 5% WLD puede acumularse o enviarse a una tesorería configurada. No hay todavía un gestor que cree el pool de liquidez del token de temporada y aporte automáticamente CLY como contraparte. La elección de fee tier, rango, capital y fuente de CLY sigue pendiente.
 
 ## 5. Cliente Mini App
 
