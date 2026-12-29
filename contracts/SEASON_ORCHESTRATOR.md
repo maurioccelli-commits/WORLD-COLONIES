@@ -38,7 +38,7 @@ La pantalla `web/season-admin-preview.html` permite ingresar y aprobar esos valo
 - La Safe queda fuera del flujo inicial. No se intenta detectar, preparar ni ejecutar lotes Safe durante estas pruebas.
 - La compatibilidad con Safe se incorporará en una etapa posterior, sin cambiar las decisiones administrativas ni los controles de seguridad.
 
-Un lote pendiente no se considera ejecutado. Un despliegue parcial no se reinicia a ciegas: se recupera desde el registro de etapa y las direcciones confirmadas en cadena.
+Un lote pendiente no se considera ejecutado. La recuperación automática actualmente cubre únicamente una temporada creada cuyo despliegue de módulos todavía no comenzó. Si el despliegue de módulos falla después de iniciar, el estado queda bloqueado como `module-preparation-incomplete`: el script no vuelve a desplegar ni intenta adivinar qué contratos quedaron creados. La recuperación de ese caso requiere reconciliar manualmente las direcciones y el estado on-chain; todavía no existe un journal por contrato que permita reanudarlo automáticamente.
 
 ## Seguridad y recuperación
 
@@ -58,7 +58,7 @@ El keeper de cierre es un proceso separado: detecta el cierre, ejecuta liquidaci
 
 La documentación anterior hablaba de diez contratos de temporada, pero el script actual `deploy-season-modules.js` contiene once llamadas de despliegue: `SeasonalLandNFT`, `CombatAvatarNFT`, `SeasonalLandSale`, `CombatAvatarSale`, `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine`, `CombatEngine`, `CombatConsumables` y `AdminAssetController`. Sumado al `SeasonToken` creado por `SeasonManager.createSeason`, el recuento actual del script es **12 contratos nuevos**, no 11.
 
-Además, el script actual contiene una referencia a `attackBoostPriceWld` antes de su declaración. Debe corregirse y cubrirse con pruebas antes de integrar el flujo automatizado.
+El script de despliegue valida la configuración de precios antes de iniciar y ya declara `attackBoostPriceWld` antes de usarla. La recuperación segura de despliegues parciales sigue siendo el pendiente principal: hace falta un journal persistente por contrato, con direcciones, hashes de transacción y pasos de wiring confirmados, más pruebas de interrupción y reanudación.
 
 El script existente está limitado a World Chain Sepolia (chainId 4801). No debe habilitarse Mainnet hasta completar adaptación explícita, pruebas en fork, pruebas de integración y revisión de todas las reglas y direcciones.
 
@@ -75,4 +75,4 @@ El script existente está limitado a World Chain Sepolia (chainId 4801). No debe
 
 ## Estado
 
-El código de calendario, ventas, producción y orquestación fue adaptado en la rama de preview. No se desplegó ningún contrato, no se abrió ninguna venta y no se envió ninguna transacción. Las pruebas deben ejecutarse y aprobarse antes de considerar funcional esta versión en una red.
+El código de calendario, ventas, producción y orquestación fue adaptado en la rama de preview. En el commit de referencia `2695c9f3`, Contracts CI y ranking-stress finalizaron correctamente; los forks de World Chain Mainnet y Sepolia y la verificación Sepolia de solo lectura también pasaron. Esos resultados no prueban todavía la recuperación automática de un despliegue de módulos interrumpido. No se desplegó ningún contrato real, no se abrió ninguna venta y no se envió ninguna transacción real.
