@@ -140,7 +140,7 @@ async function main() {
       presaleDays: presaleDays.toString(),
       startTime: startTime.toString(), startTimeUtc: new Date(Number(startTime) * 1000).toISOString(),
       durationDays: durationDays.toString(),
-      pricesWld: { land: process.env.LAND_PRICE_WLD || "1", avatar: process.env.COMBAT_AVATAR_PRICE_WLD || "2.5", shield: process.env.SHIELD_PRICE_WLD || "0.05", attackBoost: process.env.ATTACK_BOOST_PRICE_WLD || "0.05" },
+      pricesWld: { land: process.env.LAND_PRICE_WLD, avatar: process.env.COMBAT_AVATAR_PRICE_WLD, shield: process.env.SHIELD_PRICE_WLD, attackBoost: process.env.ATTACK_BOOST_PRICE_WLD },
       transactionCount: 2, broadcast: false
     }, null, 2));
     console.log("IMPORTANTE: este script NO crea la temporada. Importá el JSON en la Safe, revisá la llamada y ejecutá con el umbral configurado. Después confirmá en cadena el seasonId y el token antes de desplegar módulos.");
