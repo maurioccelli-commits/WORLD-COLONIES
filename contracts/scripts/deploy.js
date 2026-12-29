@@ -7,7 +7,7 @@ const CONSUMABLE_REVENUE_SPLIT_BPS = [7500, 1000, 1000, 500];
 
 function requiredEconomicValue(name) {
   const value = process.env[name];
-  if (!value || !/^\\d+(?:\\.\\d+)?$/.test(value)) {
+  if (!value || !/^\d+(?:\.\d+)?$/.test(value)) {
     throw new Error(name + " must be selected explicitly by the administrator for this season.");
   }
   return value;
@@ -85,7 +85,8 @@ async function main() {
   const price = ethers.parseUnits(landPriceWld, 18);
   const productionRate = ethers.parseUnits("1", 18);
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
-  if (!process.env.SEASON_DURATION_DAYS || !/^\\d+$/.test(process.env.SEASON_DURATION_DAYS)) throw new Error("SEASON_DURATION_DAYS must be selected explicitly by the administrator.");
+  if (!process.env.SEASON_DURATION_DAYS || !/^\d+$/.test(process.env.SEASON_DURATION_DAYS)) throw new Error("SEASON_DURATION_DAYS must be selected explicitly by the administrator.");
+  if (!process.env.SEASON_DURATION_DAYS || !/^\d+$/.test(process.env.SEASON_DURATION_DAYS)) throw new Error("SEASON_DURATION_DAYS must be selected explicitly by the administrator.");
   const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS);
   if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
   const presaleDays = BigInt(process.env.PRESALE_DURATION_DAYS ?? "3");
@@ -120,7 +121,7 @@ async function main() {
 
     wld,
     landPriceWld,
-    productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
+    productionTokensPerLandPerHour: "1",
     seasonStart: seasonStart.toString(),
     maxWinners,
   });
