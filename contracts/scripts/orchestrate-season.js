@@ -11,7 +11,7 @@ const REQUIRED = [
   "SEASON_MANAGER_ADDRESS", "PRIZE_VAULT_ADDRESS", "PLAYER_REGISTRY_ADDRESS",
   "WLD_TOKEN_ADDRESS", "DEVELOPMENT_TREASURY_ADDRESS", "CREATOR_TREASURY_ADDRESS",
   "LAND_PRICE_WLD", "COMBAT_AVATAR_PRICE_WLD", "SHIELD_PRICE_WLD",
-  "ATTACK_BOOST_PRICE_WLD", "SEASON_DURATION_DAYS"
+  "ATTACK_BOOST_PRICE_WLD", "SEASON_DURATION_DAYS", "PRESALE_DURATION_DAYS"
 ];
 const MANAGER_ABI = [
   "function owner() view returns(address)",
@@ -34,6 +34,7 @@ function loadAdministratorConfig(env) {
   }
   const season = config.season || {};
   env.SEASON_DURATION_DAYS = String(season.durationDays ?? "");
+  env.PRESALE_DURATION_DAYS = String(season.presaleDays ?? "");
   env.LAND_PRICE_WLD = String(season.landPriceWld ?? "");
   env.COMBAT_AVATAR_PRICE_WLD = String(season.avatarPriceWld ?? "");
   env.SHIELD_PRICE_WLD = String(season.consumables?.shieldPriceWld ?? "");
@@ -51,7 +52,7 @@ function requireConfiguration(env) {
   if (!/^\d+$/.test(env.SEASON_DURATION_DAYS) || Number(env.SEASON_DURATION_DAYS) < 1 || Number(env.SEASON_DURATION_DAYS) > 365) {
     throw new Error("SEASON_DURATION_DAYS debe ser un entero entre 1 y 365.");
   }
-  const split = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
+  if (!/^\\d+$/.test(env.PRESALE_DURATION_DAYS) || Number(env.PRESALE_DURATION_DAYS) < 0 || Number(env.PRESALE_DURATION_DAYS) > 30) {\n    throw new Error("PRESALE_DURATION_DAYS debe ser un entero entre 0 y 30.");\n  }\n  const split = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
   const expected = ["7250", "1250", "1000", "500"];
   for (let i = 0; i < split.length; i++) {
     if (env[split[i]] !== expected[i]) throw new Error("La distribución aprobada de ingresos de consumibles debe ser 72,5/12,5/10/5.");
@@ -109,7 +110,7 @@ async function main() {
     adminMode: "single-owner",
     adminOwner: process.env.ADMIN_OWNER_ADDRESS,
     operator: operator.address,
-    durationDays: Number(process.env.SEASON_DURATION_DAYS),
+    durationDays: Number(process.env.SEASON_DURATION_DAYS),\n    presaleDays: Number(process.env.PRESALE_DURATION_DAYS),\n    presalePurpose: "parcel sales to build the season token pool liquidity",
     pricesWld: {
       land: process.env.LAND_PRICE_WLD,
       avatar: process.env.COMBAT_AVATAR_PRICE_WLD,
