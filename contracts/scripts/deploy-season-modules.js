@@ -32,16 +32,6 @@ const TOKEN_ABI = [
   "function combatControllers(address) view returns(bool)"
 ];
 const REGISTRY_ABI = ["function owner() view returns(address)"];
-const NFT_CONFIG_ABI = [
-  "function setAdminController(address controller)",
-  "function owner() view returns(address)",
-  "function sale() view returns(address)",
-  "function playerRegistry() view returns(address)",
-  "function seasonId() view returns(uint256)",
-  "function seasonIdentityConfigured() view returns(bool)",
-  "function transferOwnership(address newOwner)"
-];
-const PROGRESSION_CONFIG_ABI = ["function setAdminController(address controller)","function setProductionEngine(address)"];
 
 function parseConsumableRevenueSplit() {
   const names = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
