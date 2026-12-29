@@ -35,6 +35,8 @@ test("execution requires explicit approval and leaves sales closed", () => {
 test("orchestration runs creation before module deployment and refuses blind retries", () => {
   assert.ok(source.indexOf('runHardhat("create-season.js"') < source.indexOf('runHardhat("deploy-season-modules.js"'));
   assert.match(source, /No se repetirá automáticamente ninguna etapa/);
+  assert.match(source, /season-created-price-configuration-incomplete/);
+  assert.match(source, /module-preparation-incomplete/);
   assert.match(source, /seasonId !== beforeCount + 1n/);
 });
 
