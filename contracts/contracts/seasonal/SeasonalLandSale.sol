@@ -58,7 +58,6 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     mapping(uint256 => uint256) public presaleGrossRaised;
     mapping(uint256 => uint256) public presaleLiquidityAccrued;
     bool public liquidityTreasuryConfigured;
-    uint256 public immutable initialLandPrice;
 
     bool public saleStarted;
     uint256 public nextAvailableLandId = 1;
@@ -108,8 +107,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         address seasonManager_,
         address prizeVault_,
         address developmentTreasury_,
-        address creatorTreasury_,
-        uint256 landPrice_
+        address creatorTreasury_
     ) Ownable(initialOwner) {
         if (
             initialOwner == address(0) ||
@@ -120,7 +118,6 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
             developmentTreasury_ == address(0) ||
             creatorTreasury_ == address(0)
         ) revert ZeroAddress();
-        if (landPrice_ == 0) revert InvalidPrice();
 
         wld = IERC20(wld_);
         landNFT = ISeasonalLandNFT(landNFT_);
@@ -130,10 +127,9 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
         liquidityTreasury = address(this);
-        initialLandPrice = landPrice_;
     }
 
-    /// @notice Starts the sale once. Price and destinations are immutable.
+    /// @notice Starts the sale once. The season price was selected in SeasonManager and frozen before presale.
     function startSale() external onlySeasonAdmin {
         if (saleStarted) revert SaleAlreadyStarted();
         saleStarted = true;
