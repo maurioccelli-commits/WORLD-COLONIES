@@ -166,7 +166,7 @@ body{padding-bottom:104px}
 #page-rules .prizeTable td:first-child{font-weight:800;color:#9edbd9}
 #page-rules .prizeTable th,#page-rules .prizeTable td,#page-rules .parcelTypesTable th,#page-rules .parcelTypesTable td{padding:7px 10px}
 #homeHero{margin:12px 0 15px}
-body:not(.colony-view) #homeHero{display:none}
+body:not(.colony-view) #homeHero,body:not(.colony-view) #homeStats{display:none!important}
 
 @media(max-width:520px){.rulesCards{grid-template-columns:1fr}.rulesCard{min-height:78px;padding:13px}.ruleDetail{padding:12px}}
 /* Sepolia demo is player-facing and read-only: no admin console. */
@@ -237,7 +237,7 @@ body:not(.colony-view) #homeHero{display:none}
 <section class="hero" id="homeHero">
     <div class="heroText"><div class="eyebrow" id="seasonLabel">Candidata de reglas · revisión</div><h2>Conquistá territorio.<br>Defendé tu colonia.</h2><p>Interfaz original de Sepolia, conectada al código de reglas actualizado para revisar pantallas, cálculos y restricciones antes de un nuevo despliegue.</p><span class="pill" id="networkPill">Vista previa visual · contratos aún no activos</span></div>
   </section>
-<section class="grid">
+<section class="grid" id="homeStats">
   <div class="stat"><small>Temporada · inicio / cierre</small><strong id="seasonClock">—</strong><em id="seasonStatus">Conectá tu wallet</em></div>
   <div class="stat"><small>WLD disponible</small><strong id="wldBalance">—</strong><em>Compra de parcelas</em></div>
   <div class="stat"><small>Token de temporada</small><strong id="tokenBalance">—</strong><em id="tokenSymbol">—</em></div>
