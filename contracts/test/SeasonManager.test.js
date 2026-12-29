@@ -72,13 +72,13 @@ describe("SeasonManager and SeasonToken", function () {
   it("does not allow overlapping seasons or retroactive start times", async function () {
     const { manager } = await deployFixture();
     const season = await manager.seasons(1);
-    await expect(manager.createSeason("Overlap", "OVL", Number(season.endTime) - 1))
+    await expect(manager["createSeason(string,string,uint64,uint64,uint64)"]("Overlap", "OVL", Number(season.endTime) - 1, 15, 0))
       .to.be.revertedWithCustomError(manager, "SeasonOverlap");
     const latest = (await ethers.provider.getBlock("latest")).timestamp;
-    await expect(manager.createSeason("Now", "NOW", latest))
+    await expect(manager["createSeason(string,string,uint64,uint64,uint64)"]("Now", "NOW", latest, 15, 0))
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
     const past = latest - 1;
-    await expect(manager.createSeason("Past", "PST", past))
+    await expect(manager["createSeason(string,string,uint64,uint64,uint64)"]("Past", "PST", past, 15, 0))
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
   });
 
@@ -280,8 +280,8 @@ describe("SeasonManager and SeasonToken", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager["createSeason(string,string,uint64,uint64)"]("Prices 1", "P1", now + 1000, 20);
-    await manager["createSeason(string,string,uint64,uint64)"]("Prices 2", "P2", now + 1000 + 20 * 86400, 10);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Prices 1", "P1", now + 1000, 20, 0);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Prices 2", "P2", now + 1000 + 20 * 86400, 10, 0);
 
     expect(await manager.landPriceOf(1)).to.equal(0n);
     expect(await manager.avatarPriceOf(1)).to.equal(0n);
