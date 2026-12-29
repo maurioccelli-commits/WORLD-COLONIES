@@ -1,0 +1,41 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const source = fs.readFileSync(path.join(__dirname, "orchestrate-season.js"), "utf8");
+const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "../package.json"), "utf8"));
+
+test("orchestrator is restricted to World Chain Sepolia and individual-wallet trial administration", () => {
+  assert.match(source, /chainId) !== 4801/);
+  assert.match(source, /single-owner/);
+  assert.match(source, /ADMIN_OWNER_ADDRESS/);
+  assert.match(source, /getCode(process.env.ADMIN_OWNER_ADDRESS)/);
+  assert.match(source, /La administración Safe todavía no está habilitada/);
+});
+
+test("all season prices and duration must be supplied explicitly", () => {
+  for (const key of ["LAND_PRICE_WLD", "COMBAT_AVATAR_PRICE_WLD", "SHIELD_PRICE_WLD", "ATTACK_BOOST_PRICE_WLD", "SEASON_DURATION_DAYS"]) {
+    assert.ok(source.includes('"' + key + '"'), "missing validation for " + key);
+  }
+  assert.match(source, /Faltan decisiones o direcciones obligatorias/);
+  assert.match(source, /approvalRequired: true/);
+});
+
+test("execution requires explicit approval and leaves sales closed", () => {
+  assert.match(source, /CONFIRM_SEASON_ORCHESTRATION !== "YES"/);
+  assert.match(source, /salesOpen: false/);
+  assert.match(source, /Las ventas siguen cerradas/);
+});
+
+test("orchestration runs creation before module deployment and refuses blind retries", () => {
+  assert.ok(source.indexOf('runHardhat("create-season.js"') < source.indexOf('runHardhat("deploy-season-modules.js"'));
+  assert.match(source, /No se repetirá automáticamente ninguna etapa/);
+  assert.match(source, /seasonId !== beforeCount + 1n/);
+});
+
+test("package exposes the orchestration command", () => {
+  assert.equal(pkg.scripts["orchestrate:season"], "hardhat run scripts/orchestrate-season.js --network worldchainSepolia");
+});
