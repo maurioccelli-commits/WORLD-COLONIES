@@ -62,7 +62,7 @@ function initGlobeRenderer(){
    vec2 p=(gl_FragCoord.xy-vec2(u_width,u_height)*.5)/u_radius;
    float d=length(p);
    if(d>1.0)discard;
-   vec3 c=mix(vec3(.16,.08,.13),vec3(.72,.24,.29),smoothstep(1.0,.08,d));
+   vec3 c=mix(vec3(.16,.08,.13),vec3(.72,.24,.29),(1.0-smoothstep(.08,1.0,d)));
    c+=vec3(.10,.025,.045)*max(0.0,1.0-d);
    outColor=vec4(c,1.0);return;
   }
@@ -95,7 +95,7 @@ function initGlobeRenderer(){
 }
 function refreshGlobeGpuStatuses(){
  const owned=ownedIds,occupied=globeOccupiedIds;
- if(globeState.glStatusWallet===wallet&&globeState.glStatusOwned===owned&&globeState.glStatusOccupied===occupied)return;
+ if(globeState.glStatusWallet===wallet&&globeState.glStatusOwned===owned&&globeState.glStatusOccupied===occupied&&globeState.glStatusOccupiedSize===occupied.size)return;
  const data=new Float32Array(18000);
  for(let id=1;id<=18000;id++){
   const previewOwned=!wallet&&(id===118||id===119||id===168||id===169);
@@ -105,7 +105,7 @@ function refreshGlobeGpuStatuses(){
   data[id-1]=isOwned?2:isOccupied?1:0;
  }
  const gl=globeState.gl;gl.bindBuffer(gl.ARRAY_BUFFER,globeState.glStatusBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,data);
- globeState.glStatusWallet=wallet;globeState.glStatusOwned=owned;globeState.glStatusOccupied=occupied;
+ globeState.glStatusWallet=wallet;globeState.glStatusOwned=owned;globeState.glStatusOccupied=occupied;globeState.glStatusOccupiedSize=occupied.size;
 }
 function drawGlobeWebGL(){
  const gl=globeState.gl;if(!gl||!globeState.glProgram)return;
