@@ -321,6 +321,8 @@ async function main() {
     transactions.push(createSafeTransaction(consumablesAddress, consumablesInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
   }
 
+  deploymentJournal.recordStep("admin-wiring", { status: ownerIsSafe ? "safe-batch-pending" : "started" });
+
   if (ownerIsSafe) {
     const batch = createSafeBatch({
       chainId: 4801, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
@@ -354,6 +356,7 @@ async function main() {
     }
     if (!(await token.combatControllers(combatAddress))) throw new Error("CombatEngine no quedó autorizado como controlador de combate de la temporada.");
     console.log("Configuración de temporada ejecutada directamente por la billetera propietaria.");
+    deploymentJournal.recordStep("admin-wiring", { status: "completed" });
   }
 
   console.log(JSON.stringify({
@@ -379,7 +382,7 @@ async function main() {
   if (ownerIsSafe) console.log("Los contratos nuevos están desplegados; importá el JSON en Safe Transaction Builder y ejecutalo con dos de los tres firmantes. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
   else console.log("Los contratos de la temporada quedaron desplegados y configurados. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
   const journalContracts = Object.fromEntries(Object.entries(deploymentJournal.snapshot().deployments).map(([name, item]) => [name, { address: item.address, status: item.status, transactionHash: item.transactionHash }]));
-  deploymentJournal.recordStep("module-deployment", { status: "deployed-and-wired", contracts: journalContracts });
+  deploymentJournal.recordStep("module-deployment", { status: ownerIsSafe ? "contracts-deployed-safe-batch-created" : "deployed-and-wired", contracts: journalContracts });
   console.log("Journal persistente:", deploymentJournal.file);
 }
 
