@@ -1,5 +1,125 @@
 const GLOBE_TOTAL=18000;
 const globeState={points:[],yaw:-0.48,pitch:0.18,rotation:null,zoom:1.12,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,lastTrackball:null,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,pinchLastAngle:0,interacting:false,canvas:null,ctx:null,width:0,height:0,raf:0};
+function initGlobeRenderer(){
+ const gl=globeState.gl;
+ if(!gl)return false;
+ const vertex=`#version 300 es
+ precision highp float;
+ uniform vec4 u_quat;
+ uniform float u_radius;
+ uniform float u_width;
+ uniform float u_height;
+ uniform int u_basePass;
+ out vec2 v_uv;
+ out float v_depth;
+ vec3 rotateQ(vec3 v){vec3 q=u_quat.xyz;return v+2.0*cross(q,cross(q,v)+u_quat.w*v);}
+ void main(){
+  if(u_basePass==1){
+   vec2 p;
+   if(gl_VertexID==0)p=vec2(-1.0,-1.0);
+   else if(gl_VertexID==1)p=vec2(1.0,-1.0);
+   else if(gl_VertexID==2)p=vec2(1.0,1.0);
+   else if(gl_VertexID==3)p=vec2(-1.0,-1.0);
+   else if(gl_VertexID==4)p=vec2(1.0,1.0);
+   else p=vec2(-1.0,1.0);
+   v_uv=p*.5+.5;v_depth=1.0;gl_Position=vec4(p,0.0,1.0);return;
+  }
+  int id=gl_InstanceID;
+  int row=id/120;int col=id-row*120;
+  vec2 uv;
+  if(gl_VertexID==0)uv=vec2(0.0,0.0);
+  else if(gl_VertexID==1)uv=vec2(1.0,0.0);
+  else if(gl_VertexID==2)uv=vec2(1.0,1.0);
+  else if(gl_VertexID==3)uv=vec2(0.0,0.0);
+  else if(gl_VertexID==4)uv=vec2(1.0,1.0);
+  else uv=vec2(0.0,1.0);
+  float latMin=-1.46607657;float latMax=1.46607657;
+  float lat=mix(latMin,latMax,(float(row)+uv.y)/150.0);
+  float lon=6.28318530718*(float(col)+uv.x)/120.0;
+  vec3 p=vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));
+  vec3 r=rotateQ(p);
+  float sx=u_radius*2.0/u_width;float sy=u_radius*2.0/u_height;
+  gl_Position=vec4(r.x*sx,r.y*sy,0.0,1.0);
+  v_uv=uv;v_depth=r.z;
+ }`;
+ const fragment=`#version 300 es
+ precision highp float;
+ uniform int u_basePass;
+ uniform float u_width;
+ uniform float u_height;
+ uniform float u_radius;
+ uniform float u_selected;
+ in vec2 v_uv;
+ in float v_depth;
+ in float v_status;
+ out vec4 outColor;
+ void main(){
+  if(u_basePass==1){
+   vec2 p=(gl_FragCoord.xy-vec2(u_width,u_height)*.5)/u_radius;
+   float d=length(p);
+   if(d>1.0)discard;
+   vec3 c=mix(vec3(.16,.08,.13),vec3(.72,.24,.29),smoothstep(1.0,.08,d));
+   c+=vec3(.10,.025,.045)*max(0.0,1.0-d);
+   outColor=vec4(c,1.0);return;
+  }
+  if(v_depth<=0.0)discard;
+  vec3 c=v_status>1.5?vec3(1.0,.14,.14):(v_status>.5?vec3(1.0,.68,.0):vec3(.78,.86,.94));
+  float alpha=v_status>.5?.96:.13;
+  float edge=min(min(v_uv.x,1.0-v_uv.x),min(v_uv.y,1.0-v_uv.y));
+  float aa=max(fwidth(edge),.001);
+  float line=1.0-smoothstep(aa*.65,aa*1.65,edge);
+  c=mix(c,vec3(.008,.012,.018),line*.96);
+  if(abs(v_status-u_selected)<.1 && u_selected>=0.0){c=mix(c,vec3(1.0),.78);}
+  outColor=vec4(c,alpha);
+ }`;
+ const compile=(type,source)=>{const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh)||"Shader compile error");return sh};
+ try{
+  const vs=compile(gl.VERTEX_SHADER,vertex),fs=compile(gl.FRAGMENT_SHADER,fragment),program=gl.createProgram();
+  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program)||"Shader link error");
+  const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+  const statusBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,statusBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(18000),gl.DYNAMIC_DRAW);
+  const loc=gl.getAttribLocation(program,"a_status");
+  gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,1,gl.FLOAT,false,0,0);gl.vertexAttribDivisor(loc,1);
+  globeState.glProgram=program;globeState.glVao=vao;globeState.glStatusBuffer=statusBuffer;
+  globeState.glUniforms={quat:gl.getUniformLocation(program,"u_quat"),radius:gl.getUniformLocation(program,"u_radius"),width:gl.getUniformLocation(program,"u_width"),height:gl.getUniformLocation(program,"u_height"),base:gl.getUniformLocation(program,"u_basePass"),selected:gl.getUniformLocation(program,"u_selected")};
+  globeState.glStatusWallet=null;globeState.glStatusOwned=null;globeState.glStatusOccupied=null;
+  gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  return true;
+ }catch(error){console.error("WebGL2 globe initialization failed; using Canvas 2D",error);globeState.gl=null;globeState.ctx=globeState.canvas.getContext("2d");return false}
+}
+function refreshGlobeGpuStatuses(){
+ const owned=ownedIds,occupied=globeOccupiedIds;
+ if(globeState.glStatusWallet===wallet&&globeState.glStatusOwned===owned&&globeState.glStatusOccupied===occupied)return;
+ const data=new Float32Array(18000);
+ for(let id=1;id<=18000;id++){
+  const previewOwned=!wallet&&(id===118||id===119||id===168||id===169);
+  const previewOccupied=!wallet&&((id>=118&&id<=125)||(id>=168&&id<=175)||(id>=318&&id<=323));
+  const isOccupied=wallet?occupied.has(id):previewOccupied;
+  const isOwned=wallet?isOccupied&&owned.includes(id):previewOwned;
+  data[id-1]=isOwned?2:isOccupied?1:0;
+ }
+ const gl=globeState.gl;gl.bindBuffer(gl.ARRAY_BUFFER,globeState.glStatusBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,data);
+ globeState.glStatusWallet=wallet;globeState.glStatusOwned=owned;globeState.glStatusOccupied=occupied;
+}
+function drawGlobeWebGL(){
+ const gl=globeState.gl;if(!gl||!globeState.glProgram)return;
+ const {width,height}=globeState;if(!width||!height)return;
+ ensureGlobeRotation();refreshGlobeGpuStatuses();
+ const q=globeState.rotation,u=globeState.glUniforms;
+ const radius=Math.min(width,height)*.445*globeState.zoom;
+ gl.viewport(0,0,globeState.canvas.width,globeState.canvas.height);
+ gl.clearColor(.025,.035,.055,1);gl.clear(gl.COLOR_BUFFER_BIT);
+ gl.useProgram(globeState.glProgram);gl.bindVertexArray(globeState.glVao);
+ gl.uniform4f(u.quat,q[1],q[2],q[3],q[0]);gl.uniform1f(u.radius,radius);gl.uniform1f(u.width,width);gl.uniform1f(u.height,height);
+ gl.uniform1f(u.selected,-1);gl.uniform1i(u.base,1);gl.drawArrays(gl.TRIANGLES,0,6);
+ gl.uniform1i(u.base,0);gl.uniform1f(u.selected,globeState.selected?((globeState.selected-1)%18000): -1);
+ gl.drawArraysInstanced(gl.TRIANGLES,0,6,18000);
+ $("globeZoomLabel").textContent="Zoom "+globeState.zoom.toFixed(1)+"×";
+ $("globeSelectionLabel").textContent=globeState.selected?"Parcela #"+globeState.selected:"Ninguna parcela seleccionada";
+}
+
 function qNormalize(q){const n=Math.hypot(...q)||1;return q.map(v=>v/n)}
 function qMultiply(a,b){return [a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]]}
 function qRotate(q,v){const p=[0,v[0],v[1],v[2]],c=[q[0],-q[1],-q[2],-q[3]],r=qMultiply(qMultiply(q,p),c);return [r[1],r[2],r[3]]}
@@ -8,7 +128,7 @@ function trackballVector(clientX,clientY){const c=globeState.canvas,rect=c.getBo
 function ensureGlobeRotation(){if(!globeState.rotation){const cy=Math.cos(globeState.yaw/2),sy=Math.sin(globeState.yaw/2),cp=Math.cos(globeState.pitch/2),sp=Math.sin(globeState.pitch/2);globeState.rotation=qNormalize(qMultiply([cy,0,-sy,0],[cp,sp,0,0]));}}
 function initGlobe(){
  const canvas=$("worldGlobe");if(!canvas)return;
- globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");ensureGlobeRotation();
+ globeState.canvas=canvas;globeState.gl=canvas.getContext("webgl2",{alpha:false,antialias:true,powerPreference:"high-performance"});if(!globeState.gl)globeState.ctx=canvas.getContext("2d");else initGlobeRenderer();ensureGlobeRotation();
  if(!globeState.points.length){
   const across=120,down=150;
   // Se dejan libres las cinco filas polares de cada extremo.
@@ -111,7 +231,7 @@ function resizeGlobe(){
  if(!rect.width||!rect.height)return;
  globeState.width=rect.width;globeState.height=rect.height;
  c.width=Math.round(rect.width*dpr);c.height=Math.round(rect.height*dpr);
- globeState.ctx.setTransform(dpr,0,0,dpr,0,0);drawGlobe();
+ if(globeState.ctx)globeState.ctx.setTransform(dpr,0,0,dpr,0,0);drawGlobe();
 }
 function projectGlobe(p){
  ensureGlobeRotation();
@@ -122,6 +242,7 @@ function projectGlobe(p){
 }
 function scheduleGlobeDraw(){if(globeState.raf)return;globeState.raf=requestAnimationFrame(()=>{globeState.raf=0;drawGlobe()})}
 function drawGlobe(){
+ if(globeState.gl){drawGlobeWebGL();return;}
  const {ctx,width,height,points}=globeState;if(!ctx||!width||!height)return;
  ctx.clearRect(0,0,width,height);
  // Espacio profundo con nebulosa violeta y magenta, como la referencia visual de Colony.
