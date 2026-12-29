@@ -196,8 +196,6 @@ async function main() {
   const consumables = await deploy("CombatConsumables", [
     adminOwnerAddress, wldAddress, await land.getAddress(), managerAddress, vaultAddress,
     developmentTreasury, creatorTreasury, seasonId,
-    ethers.parseEther(process.env.SHIELD_PRICE_WLD),
-    ethers.parseEther(attackBoostPriceWld),
     ...consumableRevenueSplit
   ]);
   const controller = await deploy("AdminAssetController", [
