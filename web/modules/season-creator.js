@@ -16,7 +16,7 @@
   let start=now+delay;const previousEnd=BigInt(previousEndTimestamp||0);
   if(previousEnd>start)start=previousEnd;
   if(start<=now)throw new Error("El inicio debe quedar en el futuro.");
-  const presaleDays=BigInt(presaleDaysValue);if(presaleDays<0n||presaleDays>30n)throw new Error("La preventa debe durar entre 0 y 30 días.");\n  const duration=days*DAY,end=start+duration,presaleStartTime=start-presaleDays*DAY;
+  const duration=days*DAY,end=start+duration,presaleStartTime=start-presaleDays*DAY;
   if(start>MAX_UINT64||end>MAX_UINT64)throw new Error("Las fechas exceden el calendario uint64 del contrato.");
   const phase=duration/3n;
   if(presaleStartTime<=now)throw new Error("El inicio de la preventa debe quedar en el futuro.");\n  return Object.freeze({durationDays:days,presaleDays,presaleStartTime,startTime:start,endTime:end,phaseOneEnd:start+phase,phaseTwoEnd:start+phase*2n,phaseDurationSeconds:phase,totalDurationSeconds:duration});
