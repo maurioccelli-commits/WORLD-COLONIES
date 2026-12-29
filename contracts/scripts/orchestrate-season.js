@@ -25,6 +25,21 @@ const MANAGER_ABI = [
   "function attackBoostPriceOf(uint256) view returns(uint256)"
 ];
 
+function loadAdministratorConfig(env) {
+  if (!env.SEASON_CONFIG_PATH) return;
+  const configPath = path.resolve(env.SEASON_CONFIG_PATH);
+  const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+  if (!config || config.approval?.administratorApproved !== true || config.approval?.openSalesApproved !== false) {
+    throw new Error("La configuración debe estar aprobada por administración y mantener las ventas cerradas.");
+  }
+  const season = config.season || {};
+  env.SEASON_DURATION_DAYS = String(season.durationDays ?? "");
+  env.LAND_PRICE_WLD = String(season.landPriceWld ?? "");
+  env.COMBAT_AVATAR_PRICE_WLD = String(season.avatarPriceWld ?? "");
+  env.SHIELD_PRICE_WLD = String(season.consumables?.shieldPriceWld ?? "");
+  env.ATTACK_BOOST_PRICE_WLD = String(season.consumables?.attackBoostPriceWld ?? "");
+}
+
 function requireConfiguration(env) {
   const missing = REQUIRED.filter(key => !String(env[key] || "").trim());
   if (missing.length) throw new Error("Faltan decisiones o direcciones obligatorias: " + missing.join(", "));
@@ -70,6 +85,7 @@ function saveState(state) {
 }
 
 async function main() {
+  loadAdministratorConfig(process.env);
   requireConfiguration(process.env);
   const network = await ethers.provider.getNetwork();
   if (Number(network.chainId) !== 4801) throw new Error("Este proceso solo admite World Chain Sepolia. Mainnet está bloqueada.");
