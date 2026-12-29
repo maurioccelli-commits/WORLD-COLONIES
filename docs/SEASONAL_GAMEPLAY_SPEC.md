@@ -22,7 +22,7 @@
 - Con 15 días, cada fase dura 5 días.
 - Ataques habilitados solo en fases 2 y 3.
 - Las ventas de parcelas pueden permanecer abiertas durante toda la temporada.
-- La venta de avatares requiere acción explícita del owner desde el comienzo de la fase 2; no se abre automáticamente.
+- La venta de avatares se habilita automáticamente al comenzar la fase 2 según el reloj on-chain de SeasonManager, sin keeper ni transacción de apertura; el administrador puede pausar o deshabilitar el módulo.
 - Al llegar a `endTime`, se bloquean ataques y reclamos normales. ProductionEngine liquida hasta el segundo exacto de cierre, incluida la fracción final.
 - La temporada siguiente no debe abrirse antes de que la liquidación, el snapshot, la raíz y el estado de premios de la anterior estén finalizados.
 
