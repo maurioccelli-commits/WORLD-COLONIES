@@ -25,7 +25,7 @@ function mainnetEconomicValue(name, fallback, chainId) {
 
 function parseConsumableRevenueSplit(chainId) {
   const names = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
-  const defaults = [7250, 1250, 1000, 500];
+  const defaults = [7500, 1000, 1000, 500];
   const values = names.map((name, index) => {
     const raw = process.env[name];
     if (chainId === 480 && raw === undefined) throw new Error(name + " must be explicitly configured before World Chain Mainnet deployment.");
@@ -33,9 +33,9 @@ function parseConsumableRevenueSplit(chainId) {
     if (!Number.isInteger(value) || value < 0) throw new Error(name + " must be a non-negative integer basis-point value.");
     return value;
   });
-  const approved = [7250, 1250, 1000, 500];
+  const approved = [7500, 1000, 1000, 500];
   if (values.some((value, index) => value !== approved[index])) {
-    throw new Error("Consumables revenue split must exactly match the approved 72.5/12.5/10/5 distribution.");
+    throw new Error("Consumables revenue split must exactly match the approved 75/10/10/5 distribution (75/15/10 total, with liquidity included in operations).");
   }
   return values;
 }
