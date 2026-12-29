@@ -136,5 +136,7 @@ test("season module deployment uses journaled signed deployments and guards NFT 
   assert.match(deploySource, /new ethers\.Wallet\(process\.env\.DEPLOYER_PRIVATE_KEY/);
   assert.match(deploySource, /seasonIdentityConfigured\(\)/);
   assert.match(deploySource, /currentLandSale/);
+  assert.match(deploySource, /recordStep\("admin-wiring", \{ status: ownerIsSafe \? "safe-batch-pending" : "started" \}\)/);
+  assert.match(deploySource, /recordStep\("admin-wiring", \{ status: "completed" \}\)/);
   assert.doesNotMatch(deploySource, /factory\.deploy\(\.\.\.args\)/);
 });
