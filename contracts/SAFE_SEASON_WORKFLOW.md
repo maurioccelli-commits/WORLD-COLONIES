@@ -31,8 +31,8 @@ Con propietario Safe, se crea `contracts/safe-batches/create-season-N.json`; imp
 Configurar:
 
 - `DEPLOYER_PRIVATE_KEY`: cuenta operadora que paga el gas de los once despliegues. Nunca compartirla.
-- `ADMIN_OWNER_ADDRESS`, `SEASON_MANAGER_ADDRESS`, `PRIZE_VAULT_ADDRESS` y `PLAYER_REGISTRY_ADDRESS`.
-- `WLD_TOKEN_ADDRESS`, `DEVELOPMENT_TREASURY_ADDRESS` y `CREATOR_TREASURY_ADDRESS`. WLD debe coincidir con `PrizeVault.wld()`.
+- `ADMIN_OWNER_ADDRESS`, `SEASON_MANAGER_ADDRESS`, `MERKLE_PRIZE_VAULT_ADDRESS` y `PLAYER_REGISTRY_ADDRESS`.
+- `WLD_TOKEN_ADDRESS`, `DEVELOPMENT_TREASURY_ADDRESS` y `CREATOR_TREASURY_ADDRESS`. WLD debe coincidir con `MerklePrizeVault.wld()`.
 - `SEASON_ID`: ID confirmado en el paso anterior.
 - Opcionales: `LAND_PRICE_WLD` (10), `TOKENS_PER_LAND_PER_HOUR` (10) y `MIN_SEASON_SETUP_REMAINING_SECONDS` (3600, nunca menos de 900).
 
@@ -51,15 +51,15 @@ El script está limitado a World Chain Sepolia (4801), exige al menos una hora d
 El lote contiene estas catorce llamadas:
 
 1. `SeasonManager.setSeasonAvatarNFT(seasonId, avatarNFT)`.
-2. `PrizeVault.setSaleAuthorization(landSale, true)`.
-3. `PrizeVault.setSaleAuthorization(avatarSale, true)`.
+2. `MerklePrizeVault.setSaleAuthorization(landSale, true)`.
+3. `MerklePrizeVault.setSaleAuthorization(avatarSale, true)`.
 4. `landNFT.setAdminController(controller)`.
 5. `avatarNFT.setAdminController(controller)`.
 6. `LandProgression.setAdminController(controller)`.
 7. `SeasonManager.setSeasonRankingEngine(seasonId, rankingEngine)`.
 8. `SeasonManager.setSeasonEventEngine(seasonId, eventEngine)`.
-9. `PrizeVault.setRankingEngine(seasonId, rankingEngine)`.
-10. `PrizeVault.setPrizeSchedule(seasonId, approved30PositionSchedule)`.
+9. `SeasonToken.setRankingEngine(rankingEngine)`.
+10. `El indexador externo aplica la tabla fija de 100 posiciones; MerklePrizeVault solo almacena la raíz y las asignaciones verificadas.`.
 11. `SeasonManager.setSeasonModule(seasonId, productionEngine, true, false)`.
 12. `SeasonManager.setSeasonModule(seasonId, landProgression, false, true)`.
 13. `SeasonManager.setSeasonModule(seasonId, combatEngine, false, true)`.
@@ -84,10 +84,10 @@ Al llegar al `endTime` configurado, las reclamaciones y los ataques quedan bloqu
 En Sepolia, después de revisar temporada, direcciones y saldo de gas, se puede ejecutar:
 
 ```bash
-CONFIRM_SEASON_FINALIZATION=YES SEASON_MANAGER_ADDRESS=0x... PRODUCTION_ENGINE_ADDRESS=0x... PRIZE_VAULT_ADDRESS=0x... SEASON_ID=1 npm run finalize:season
+CONFIRM_SEASON_FINALIZATION=YES SEASON_MANAGER_ADDRESS=0x... PRODUCTION_ENGINE_ADDRESS=0x... MERKLE_PRIZE_VAULT_ADDRESS=0x... SEASON_ID=1 npm run finalize:season
 ```
 
-`PRIZE_VAULT_ADDRESS` es obligatorio: el ejecutor verifica que corresponda al mismo SeasonManager y RankingEngine y que tenga la tabla aprobada de 30 puestos; procesa también la asignación de premios después de finalizar el ranking. El script envía transacciones reales a Sepolia; no se ejecuta durante la preparación ni se debe usar en Mainnet. Para producción debe existir un keeper/cron monitorizado que lo dispare al cierre. La blockchain no inicia transacciones por sí sola; cualquier cuenta también puede continuar los lotes permissionless.
+`MERKLE_PRIZE_VAULT_ADDRESS` es obligatorio: el ejecutor verifica que corresponda al mismo SeasonManager y RankingEngine y que aplique el flujo Merkle de hasta 100 ganadores; procesa también la asignación de premios después de finalizar el ranking. El script envía transacciones reales a Sepolia; no se ejecuta durante la preparación ni se debe usar en Mainnet. Para producción debe existir un keeper/cron monitorizado que lo dispare al cierre. La blockchain no inicia transacciones por sí sola; cualquier cuenta también puede continuar los lotes permissionless.
 
 
 ### Verificación del motor de eventos
