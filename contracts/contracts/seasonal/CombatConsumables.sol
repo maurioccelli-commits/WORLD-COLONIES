@@ -21,7 +21,7 @@ interface IConsumableLand {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-interface IConsumablePrizeVault {
+interface IConsumableMerklePrizeVault {
     function isSeasonReady(uint256 seasonId) external view returns (bool);
     function recordDeposit(uint256 seasonId, uint256 amount) external;
 }
@@ -51,7 +51,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
     IERC20 public immutable wld;
     IConsumableLand public immutable landNFT;
     IConsumableSeasonManager public immutable seasonManager;
-    IConsumablePrizeVault public immutable prizeVault;
+    IConsumableMerklePrizeVault public immutable prizeVault;
     uint256 public immutable seasonId;
     address public immutable developmentTreasury;
     address public immutable creatorTreasury;
@@ -118,7 +118,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         wld = IERC20(wld_);
         landNFT = IConsumableLand(landNFT_);
         seasonManager = IConsumableSeasonManager(seasonManager_);
-        prizeVault = IConsumablePrizeVault(prizeVault_);
+        prizeVault = IConsumableMerklePrizeVault(prizeVault_);
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
         seasonId = seasonId_;
