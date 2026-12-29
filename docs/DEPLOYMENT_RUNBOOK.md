@@ -15,9 +15,9 @@ Este runbook separa el despliegue de prueba ya existente de cualquier despliegue
 1. Confirmar que la rama y el commit que se van a desplegar son los aprobados.
 2. Revisar PR, estado de CI, pruebas Solidity y diferencias de contratos.
 3. Confirmar chain ID, RPC, WLD oficial, direcciones de tesorerías y saldo de gas.
-4. Confirmar el owner/administrador de temporada y si la operación se hará mediante Safe.
+4. Confirmar que la billetera EOA operadora es la propietaria de SeasonManager, MerklePrizeVault y PlayerRegistry.
 5. Confirmar duración de temporada y que la temporada anterior esté liquidada y finalizada.
-6. Aplicar el precio de parcela ya confirmado de 1 WLD y verificar los precios aprobados de avatar, escudo y potenciador.
+6. Ingresar los cuatro precios WLD elegidos por el administrador: parcela, avatar, escudo y potenciador. No usar valores predeterminados.
 7. Confirmar direcciones de `DevelopmentTreasury`, `CreatorTreasury`, `MerklePrizeVault` y gestor de liquidez.
 8. No continuar si una dirección de tesorería no está verificada o si el destino de liquidez no puede recibir y administrar los fondos.
 
