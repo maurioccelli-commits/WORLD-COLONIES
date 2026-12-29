@@ -3,10 +3,11 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
+const { randomUUID } = require("node:crypto");
 
 function atomicWrite(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temp = file + ".tmp-" + process.pid;
+  const temp = file + ".tmp-" + process.pid + "-" + randomUUID();
   const fd = fs.openSync(temp, "wx", 0o600);
   try {
     fs.writeFileSync(fd, JSON.stringify(value, null, 2) + "\n", "utf8");
