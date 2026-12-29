@@ -34,7 +34,7 @@ La pantalla `web/season-admin-preview.html` permite ingresar y aprobar esos valo
 
 ## Administración en las primeras temporadas de prueba
 
-- Las primeras pruebas utilizan exclusivamente una billetera administradora individual (EOA). La cuenta operadora debe ser la misma que es propietaria de SeasonManager, PrizeVault y PlayerRegistry.
+- Las primeras pruebas utilizan exclusivamente una billetera administradora individual (EOA). La cuenta operadora debe ser la misma que es propietaria de SeasonManager, MerklePrizeVault y PlayerRegistry.
 - La Safe queda fuera del flujo inicial. No se intenta detectar, preparar ni ejecutar lotes Safe durante estas pruebas.
 - La compatibilidad con Safe se incorporará en una etapa posterior, sin cambiar las decisiones administrativas ni los controles de seguridad.
 
