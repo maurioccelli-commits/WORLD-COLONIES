@@ -4,7 +4,8 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 
 ## Estado de la candidata
 
-- Rama de trabajo: `optimization/atomic-sales-merkle-ranking`.
+- Rama candidata: `optimization/atomic-sales-merkle-ranking`.
+- Rama de preview de reglas y UI: `demo/sepolia-rules-preview`.
 - PR #26: [candidata en revisión](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/26), todavía en draft.
 - Esta rama no se ha fusionado ni desplegado. No modifica el despliegue de World Chain Sepolia existente y no ha enviado transacciones.
 - World Chain Sepolia tiene un despliegue de prueba técnico con MockWLD y ventas detenidas. No hay despliegue de juego en Mainnet ni ventas con WLD real.
