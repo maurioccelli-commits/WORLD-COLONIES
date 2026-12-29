@@ -80,7 +80,9 @@ async function main() {
   let startTime = BigInt(latest.timestamp) + delay + presaleDays * 86400n;
   if (count > 0n) {
     const previous = await manager.seasons(count);
-    if (BigInt(previous.endTime) > startTime) startTime = BigInt(previous.endTime);
+    if (BigInt(previous.endTime) + presaleDays * 86400n > startTime) {
+      startTime = BigInt(previous.endTime) + presaleDays * 86400n;
+    }
   }
   if (startTime > 0xffffffffffffffffn) throw new Error("La fecha de inicio excede el límite uint64.");
 
