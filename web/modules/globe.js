@@ -56,7 +56,6 @@ function initGlobeRenderer(){
  in float v_depth;
  in float v_status;
  flat in float v_id;
- in float v_status;
  out vec4 outColor;
  void main(){
   if(u_basePass==1){
