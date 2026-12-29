@@ -187,7 +187,7 @@ async function main() {
     state.stage = "module-preparation-incomplete";
     state.error = error.message;
     state.lastUpdatedAt = new Date().toISOString();
-    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\\n", { mode: 0o600 });
+    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
     throw error;
   }
   state.stage = "modules-deployed-and-configured";
