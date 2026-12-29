@@ -11,10 +11,7 @@ describe("ProductionEngine", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const start = now + 100 + presaleDays * 24 * 60 * 60;
-    if (presaleDays > 0) {
-      await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 1", "S1", start, durationDays || 15, presaleDays);
-    } else if (durationDays === undefined) await manager.createSeason("Season 1", "S1", start);
-    else await manager["createSeason(string,string,uint64,uint64)"]("Season 1", "S1", start, durationDays);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 1", "S1", start, durationDays ?? 15, presaleDays);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
 
@@ -74,7 +71,7 @@ describe("ProductionEngine", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Rate Guard", "RG", now + 100);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Rate Guard", "RG", now + 100, 15, 0);
     const Engine = await ethers.getContractFactory("ProductionEngine");
     await expect(Engine.deploy(outsider.address, await manager.getAddress(), 1, 10))
       .to.be.revertedWithCustomError(Engine, "InvalidSeason");
