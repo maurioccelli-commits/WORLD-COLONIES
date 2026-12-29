@@ -50,7 +50,7 @@ async function openDeploymentJournal({ ethers, provider, signer, chainId, season
   const file = path.resolve(filePath || path.join(__dirname, "..", ".season-journal",
     "chain-" + chainId + "-season-" + seasonId + "-" + manager.toLowerCase() + ".json"));
   const releaseLock = acquireLock(file);
-  const identity = { chainId: String(chainId), seasonId: String(seasonId), manager: manager.toLowerCase(), adminOwner: adminOwner.toLowerCase() };
+  const identity = { chainId: String(chainId), seasonId: String(seasonId), manager: manager.toLowerCase(), adminOwner: adminOwner.toLowerCase(), deployer: signer.address.toLowerCase() };
   let state;
   try {
     state = JSON.parse(fs.readFileSync(file, "utf8"));
