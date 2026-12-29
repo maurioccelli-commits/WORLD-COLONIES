@@ -45,11 +45,12 @@ interface IProductionProgression {
     function productionMultiplierBpsOf(uint256 landId) external view returns (uint256);
 }
 
-/// @notice Accrues unclaimed production per parcel. Claims are global per wallet;
+/// @notice Accrues unclaimed production per parcel. Each parcel has its own claim cooldown;
 ///         combat can take only the pending balance and never settles it to the owner.
 contract ProductionEngine is ReentrancyGuard {
     uint256 public constant SECONDS_PER_HOUR = 1 hours;
     uint256 public constant CLAIM_INTERVAL = 3 hours;
+    uint256 public constant MAX_CLAIM_BATCH = 100;
     uint256 public constant MAX_LAND_IDS_PER_FINALIZATION = 100;
     uint256 public constant PRODUCTION_DENOMINATOR = SECONDS_PER_HOUR * 10_000 * 10_000;
     uint256 public constant MAX_PRODUCTION_MULTIPLIER_BPS = 100_000;
@@ -69,7 +70,7 @@ contract ProductionEngine is ReentrancyGuard {
     mapping(uint256 => uint64) public lastAccruedAt;
     mapping(uint256 => uint256) public productionRemainderNumerator;
     mapping(uint256 => uint256) public pendingProductionOf;
-    mapping(address => uint64) public lastGlobalClaimAt;
+    mapping(uint256 => uint64) public lastParcelClaimAt;
 
     uint256 public finalizationCursor = 1;
     uint256 public finalizationMaxIndex;
@@ -83,7 +84,8 @@ contract ProductionEngine is ReentrancyGuard {
     error ProgressionNotConfigured();
     error OnlyLandProgression();
     error InvalidProgression();
-    error ClaimCooldown();
+    error ParcelClaimCooldown(uint256 landId, uint256 nextClaimAt);
+    error InvalidClaimBatch();
     error NoOwnedLands();
     error NothingToClaim();
     error ClaimsPausedDuringTotalWar();
@@ -168,9 +170,36 @@ contract ProductionEngine is ReentrancyGuard {
         emit LandCheckpointed(landId, checkpointAt, accrued);
     }
 
-    /// @notice Claims all pending production from every parcel owned by the caller in one atomic transaction.
-    /// @dev The wallet-wide cooldown starts only after a successful claim. Total war disables claims.
+    /// @notice Claims every owned parcel whose individual 3-hour cooldown has elapsed.
+    /// @dev Parcels still cooling down are skipped; the successful parcels are claimed atomically.
     function claimProduction() external nonReentrant {
+        _validateClaimWindow();
+        uint256 count = landNFT.landCountOf(msg.sender);
+        if (count == 0) revert NoOwnedLands();
+        uint256[] memory landIds = new uint256[](count);
+        for (uint256 i; i < count; ++i) {
+            landIds[i] = uint256(landNFT.landIdOfOwnerAt(msg.sender, i));
+        }
+        _claimParcelProduction(landIds, true);
+    }
+
+    /// @notice Claims one owned parcel without affecting the cooldown of any other parcel.
+    function claimLandProduction(uint256 landId) external nonReentrant {
+        _validateClaimWindow();
+        uint256[] memory landIds = new uint256[](1);
+        landIds[0] = landId;
+        _claimParcelProduction(landIds, false);
+    }
+
+    /// @notice Claims a caller-selected batch of 1–100 parcels in one transaction.
+    /// @dev Every parcel in the batch must be owned and have completed its own cooldown.
+    function claimProductionBatch(uint256[] calldata landIds) external nonReentrant {
+        _validateClaimWindow();
+        if (landIds.length == 0 || landIds.length > MAX_CLAIM_BATCH) revert InvalidClaimBatch();
+        _claimParcelProduction(landIds, false);
+    }
+
+    function _validateClaimWindow() internal view {
         if (!progressionConfigured) revert ProgressionNotConfigured();
         if (!seasonManager.isModuleOperational(seasonId, 2)) revert ModulePaused();
         uint8 phase = seasonManager.currentSeasonPhase(seasonId);
@@ -178,33 +207,46 @@ contract ProductionEngine is ReentrancyGuard {
         if (phase == 3) revert ClaimsPausedDuringTotalWar();
         if (phase == 4) revert ClaimsClosedAfterSeason();
         if (productionFinalized) revert ProductionAlreadyFinalized();
+    }
 
-        uint256 count = landNFT.landCountOf(msg.sender);
-        if (count == 0) revert NoOwnedLands();
-        uint64 previousClaim = lastGlobalClaimAt[msg.sender];
-        uint256 nextClaimAt = previousClaim == 0
-            ? uint256(landNFT.mintedAt(landNFT.landIdOfOwnerAt(msg.sender, 0))) + CLAIM_INTERVAL
-            : uint256(previousClaim) + CLAIM_INTERVAL;
-        if (block.timestamp < nextClaimAt) revert ClaimCooldown();
-        uint256[] memory claimedLandIds = new uint256[](count);
+    function _claimParcelProduction(uint256[] memory landIds, bool skipCoolingDown)
+        internal
+    {
+        uint64 claimedAt = uint64(block.timestamp);
+        uint256[] memory claimedLandIds = new uint256[](landIds.length);
+        uint256 claimedCount;
         uint256 totalTokens;
 
-        for (uint256 i; i < count; ++i) {
-            uint256 landId = uint256(landNFT.landIdOfOwnerAt(msg.sender, i));
+        for (uint256 i; i < landIds.length; ++i) {
+            uint256 landId = landIds[i];
             if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
-            _accrueLand(landId, _currentCutoff());
-            claimedLandIds[i] = landId;
-            uint256 pending = pendingProductionOf[landId];
-            if (pending != 0) {
-                totalTokens += pending;
-                pendingProductionOf[landId] = 0;
+
+            uint64 previousClaim = lastParcelClaimAt[landId];
+            uint256 nextClaimAt = previousClaim == 0
+                ? uint256(landNFT.mintedAt(landId)) + CLAIM_INTERVAL
+                : uint256(previousClaim) + CLAIM_INTERVAL;
+            if (block.timestamp < nextClaimAt) {
+                if (skipCoolingDown) continue;
+                revert ParcelClaimCooldown(landId, nextClaimAt);
             }
+
+            _accrueLand(landId, _currentCutoff());
+            uint256 pending = pendingProductionOf[landId];
+            if (pending == 0) continue;
+
+            pendingProductionOf[landId] = 0;
+            lastParcelClaimAt[landId] = claimedAt;
+            totalTokens += pending;
+            claimedLandIds[claimedCount] = landId;
+            ++claimedCount;
         }
 
         if (totalTokens == 0) revert NothingToClaim();
-        lastGlobalClaimAt[msg.sender] = uint64(block.timestamp);
+        assembly ("memory-safe") {
+            mstore(claimedLandIds, claimedCount)
+        }
         seasonToken.mintEligibleForProduction(msg.sender, totalTokens);
-        emit ProductionClaimed(msg.sender, seasonId, claimedLandIds, totalTokens, uint64(block.timestamp));
+        emit ProductionClaimed(msg.sender, seasonId, claimedLandIds, totalTokens, claimedAt);
     }
 
     /// @notice Accrues a target parcel and returns its currently unclaimed production without paying it.
