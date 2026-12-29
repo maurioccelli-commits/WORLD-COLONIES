@@ -5,7 +5,7 @@ function qMultiply(a,b){return [a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1
 function qRotate(q,v){const p=[0,v[0],v[1],v[2]],c=[q[0],-q[1],-q[2],-q[3]],r=qMultiply(qMultiply(q,p),c);return [r[1],r[2],r[3]]}
 function qFromTo(a,b){const d=Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2]));if(d<-.999999){let axis=Math.abs(a[0])<.8?[0,-a[2],a[1]]:[-a[2],0,a[0]];const n=Math.hypot(...axis)||1;return [0,axis[0]/n,axis[1]/n,axis[2]/n]}return qNormalize([1+d,a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]])}
 function trackballVector(clientX,clientY){const c=globeState.canvas,rect=c.getBoundingClientRect(),radius=Math.max(40,Math.min(rect.width,rect.height)*.445*globeState.zoom),x=(clientX-rect.left-rect.width/2)/radius,y=-(clientY-rect.top-rect.height/2)/radius,d=x*x+y*y;if(d<=1)return [x,y,Math.sqrt(1-d)];const n=Math.sqrt(d);return [x/n,y/n,0]}
-function ensureGlobeRotation(){if(!globeState.rotation){const cy=Math.cos(globeState.yaw/2),sy=Math.sin(globeState.yaw/2),cp=Math.cos(globeState.pitch/2),sp=Math.sin(globeState.pitch/2);globeState.rotation=qNormalize(qMultiply([cy,0,sy,0],[cp,sp,0,0]));}}
+function ensureGlobeRotation(){if(!globeState.rotation){const cy=Math.cos(globeState.yaw/2),sy=Math.sin(globeState.yaw/2),cp=Math.cos(globeState.pitch/2),sp=Math.sin(globeState.pitch/2);globeState.rotation=qNormalize(qMultiply([cy,0,-sy,0],[cp,sp,0,0]));}}
 function initGlobe(){
  const canvas=$("worldGlobe");if(!canvas)return;
  globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");ensureGlobeRotation();
