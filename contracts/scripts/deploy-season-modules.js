@@ -174,8 +174,12 @@ async function main() {
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
   if (landPrice <= 0n || productionRate <= 0n) throw new Error("LAND_PRICE_WLD y TOKENS_PER_LAND_PER_HOUR deben ser mayores que cero.");
 
+  const journalSigner = new ethers.Wallet(process.env.DEPLOYER_PRIVATE_KEY, ethers.provider);
+  if (journalSigner.address.toLowerCase() !== operator.address.toLowerCase()) {
+    throw new Error("La clave del journal no coincide con la cuenta operadora configurada en Hardhat.");
+  }
   deploymentJournal = await openDeploymentJournal({
-    ethers, provider: ethers.provider, signer: new ethers.Wallet(process.env.DEPLOYER_PRIVATE_KEY, ethers.provider), chainId: network.chainId,
+    ethers, provider: ethers.provider, signer: journalSigner, chainId: network.chainId,
     seasonId, manager: managerAddress, adminOwner: adminOwnerAddress
   });
 
