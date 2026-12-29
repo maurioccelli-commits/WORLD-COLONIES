@@ -177,8 +177,10 @@ body{padding-bottom:104px}
     <section class="panel" id="section-parcels">
       <div class="row"><h3>🪐 Mis parcelas</h3><span class="pill" id="ownedCount">0 parcelas</span></div>
       <div id="landList" class="lands"><div class="empty">Conectá tu billetera para consultar tus parcelas.</div></div>
-      <div class="action"><button id="claimAllBtn" disabled onclick="claimAllProduction()">Reclamar producción disponible</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button><span id="refreshStatus" class="small muted" role="status" aria-live="polite">Esperando billetera</span></div>
-      <p class="small muted">Durante la temporada se reclaman horas completas; al cierre se liquida proporcionalmente la fracción final.</p>
+      <div class="action"><button id="claimAllBtn" disabled onclick="claimAllProduction()">Reclamar todo disponible</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button><span id="refreshStatus" class="small muted" role="status" aria-live="polite">Esperando billetera</span></div>
+      <div class="action" style="margin-top:8px;align-items:center"><label class="small muted" for="claimBatchQuantity">Cantidad por lote (1–100)</label><input id="claimBatchQuantity" class="field" style="max-width:88px;padding:8px" type="number" min="1" max="100" step="1" value="50" inputmode="numeric"><button class="secondary" id="claimBatchBtn" disabled onclick="claimProductionBatch()">Reclamar lote</button></div>
+      <p id="claimAllStatus" class="small muted" role="status" aria-live="polite">Cada parcela tiene su propio cooldown de 3 horas. Podés reclamar individualmente, toda la producción disponible o por lotes.</p>
+      <p class="small muted">El reclamo individual no modifica el reloj de otras parcelas. Los lotes permiten procesar hasta 100 parcelas por transacción; al cierre se liquida cualquier saldo restante.</p>
     </section>
     <section class="panel">
       <h3>🛰️ Adquirir territorio</h3>
