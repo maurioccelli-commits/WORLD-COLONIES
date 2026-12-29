@@ -71,6 +71,7 @@ describe("SeasonManager and SeasonToken", function () {
     const avatar = await Avatar.deploy(owner.address);
     await avatar.configureSeasonIdentity(1);
     await manager.setSeasonAvatarNFT(1, await avatar.getAddress());
+    await manager.setSeasonPrices(1, 1, 1, 1, 1);
 
     expect(await manager.getModuleState(1, 1)).to.equal(2n);
     await moveTo(start + 5 * 24 * 60 * 60 - 10);
