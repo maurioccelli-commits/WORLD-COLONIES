@@ -143,7 +143,7 @@ Contrato independiente `CombatConsumables` por temporada, vinculado al `CombatEn
 
 ### Escudo
 
-- Precio de despliegue predeterminado: 0,05 WLD.
+- Precio de despliegue: lo elige manualmente el administrador para cada temporada; no hay precio predeterminado.
 - Cada unidad activa un escudo de 3 horas para una parcela propia.
 - Máximo dos activaciones por parcela y día calendario de Argentina.
 - Un escudo activo impide ataques contra esa parcela durante su ventana.
@@ -153,9 +153,9 @@ Contrato independiente `CombatConsumables` por temporada, vinculado al `CombatEn
 - Suma 25 puntos porcentuales fijos a la fuerza base del avatar; no es un 25% multiplicativo.
 - Fuerza máxima con potenciador: 125%.
 - Se consume al ejecutar el ataque, incluso si el defensor resiste y no hay botín.
-- Precio inicial aprobado: 0,05 WLD por escudo y 0,05 WLD por potenciador; cada precio puede configurarse por temporada antes del inicio.
+- El precio de escudo y potenciador lo elige manualmente el administrador para cada temporada antes del inicio.
 
-Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores) se configuran en `SeasonManager` antes del inicio y quedan congelados al comenzar. El reparto de ventas es fijo e idéntico para parcelas, avatares y consumibles: 72,5/12,5/10/5; los contratos y scripts rechazan cualquier variante.
+Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores) se configuran en `SeasonManager` antes del inicio y quedan congelados al comenzar. El reparto interno fijo e idéntico para parcelas, avatares y consumibles es 75% premios, 10% desarrollo directo, 5% liquidez dentro del 15% de desarrollo y operación y 10% creador. La presentación pública muestra 75% / 25%.
 
 ## 7. Elegibilidad, ranking y premios
 
@@ -197,8 +197,8 @@ Reparto contractual aprobado de ventas de parcelas y avatares:
 
 | Destino | Porcentaje |
 |---|---:|
-| Pozo de premios | 72,5% |
-| Desarrollo y operación | 12,5% |
+| Pozo de premios | 75% |
+| Desarrollo y operación | 25% (incluye el destino del creador) |
 | Creador | 10% |
 | Liquidez | 5% |
 
@@ -215,6 +215,6 @@ El 5% WLD de parcelas, avatares y consumibles se acumula o envía a la tesorerí
 ## 10. Estado de despliegue
 
 - Existe un despliegue de prueba en World Chain Sepolia con MockWLD y ventas detenidas. Esta candidata no lo modifica.
-- No hay despliegue Mainnet ni pool Uniswap financiado.
+- No hay despliegue Mainnet ni pool de liquidez del token de temporada financiado.
 - PR #26 permanece en draft. No se ha fusionado ni desplegado.
 - Falta validación end-to-end de World App/MiniKit, CI verde sobre el último commit y auditoría externa.
