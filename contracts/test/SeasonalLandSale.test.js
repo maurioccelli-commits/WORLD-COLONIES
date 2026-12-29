@@ -322,8 +322,7 @@ describe("Seasonal land sale", function () {
       await manager.getAddress(),
       await vault.getAddress(),
       development.address,
-      creator.address,
-      ethers.parseUnits("10", 18)
+      creator.address
     );
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await land.setSale(await sale.getAddress());
