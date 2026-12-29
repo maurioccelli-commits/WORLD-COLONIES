@@ -5,7 +5,7 @@ Estas son las reglas vigentes de la candidata de contratos. Los parámetros econ
 ## 1. Temporadas
 
 - Cada temporada tiene un token ERC-20 propio.
-- La duración se configura al crearla; el valor predeterminado es 15 días.
+- La duración de cada temporada la elige y configura manualmente el administrador al crearla; no existe una duración automática predeterminada.
 - Hay tres fases de igual duración: **Producción**, **Producción y ataques**, y **Guerra total**.
 - Los ataques están habilitados en las fases 2 y 3.
 - Las rondas de combate son fijas y comienzan a las **22:00, 04:00, 10:00 y 16:00**, hora de Argentina (UTC−3).
