@@ -29,11 +29,10 @@ interface ICombatAvatarNFT {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-/// @notice Primary soulbound-avatar sale. Opens automatically in phase two and follows the pausable SeasonManager module.
+/// @notice Primary soulbound-avatar sale. The administrator explicitly opens it from phase two.
 contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
-    uint256 public immutable initialAvatarPrice;
     uint256 public constant PRIZE_BPS = 7_500;
     uint256 public constant DEVELOPMENT_BPS = 1_000;
     uint256 public constant LIQUIDITY_BPS = 500;
@@ -84,10 +83,8 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         address seasonManager_,
         address prizeVault_,
         address developmentTreasury_,
-        address creatorTreasury_,
-        uint256 avatarPrice_
+        address creatorTreasury_
     ) Ownable(initialOwner) {
-        if (avatarPrice_ == 0) revert InvalidPrice();
         if (
             initialOwner == address(0) ||
             wld_ == address(0) ||
@@ -105,7 +102,6 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         prizeVault = prizeVault_;
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
-        initialAvatarPrice = avatarPrice_;
         liquidityTreasury = address(this);
     }
 
