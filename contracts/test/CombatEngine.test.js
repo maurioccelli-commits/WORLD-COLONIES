@@ -25,7 +25,7 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const seasonStart = now + 100;
-    await manager["createSeason(string,string,uint64,uint64)"]("Season 1", "S1", seasonStart, 6);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 1", "S1", seasonStart, 6, 0);
     const season = await manager.seasons(1);
     await manager.setSeasonAvatarNFT(1, await avatars.getAddress());
     const token = await ethers.getContractAt("SeasonToken", season.token);
