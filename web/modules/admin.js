@@ -115,7 +115,7 @@ async function previewSeasonCreation(){
    "Cierre: "+formatSeasonTimestamp(schedule.endTime)+".",
    "Precios elegidos: parcela "+($("seasonLandPrice")?.value||"pendiente")+" WLD · avatar "+($("seasonAvatarPrice")?.value||"pendiente")+" WLD · escudo "+($("seasonShieldPrice")?.value||"pendiente")+" WLD · potenciador "+($("seasonAttackBoostPrice")?.value||"pendiente")+" WLD.",
    "El inicio incluye 24 h de preparación más la preventa. Las ventas requieren apertura administrativa separada."
-  ].join("\\n"));
+  ].join("\n"));
   if(button){button.disabled=!adminExecutionReady;button.textContent="Crear temporada";}
   return seasonCreationPreview;
  }catch(error){
