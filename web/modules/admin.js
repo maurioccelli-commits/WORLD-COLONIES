@@ -317,8 +317,8 @@ async function runHealthProbe(key){
  if(key==="avatars"){
   if(!configured("combatAvatarNFT")||!configured("combatAvatarSale"))return {configured:false,detail:"Faltan CombatAvatarNFT o CombatAvatarSale en la configuración."};
   const n=avatarNFT||adminHealthContract(addr("combatAvatarNFT"),AVATAR_NFT_ABI),s=avatarSale||adminHealthContract(addr("combatAvatarSale"),AVATAR_SALE_ABI);
-  const [total,paused,autoOpen]=await timeout(Promise.all([n.totalMinted(),s.paused(),manager.activeAvatarSalesSeason()]));
-  return {ok:true,degraded:paused,detail:"NFT responde: "+total+" avatares emitidos. Apertura automática en fase 2: configurada; temporada elegible: "+(Number(autoOpen)===Number(seasonId)?"sí":"todavía no")+". Venta "+(paused?"pausada":"sin pausa administrativa")+"."};
+  const [total,paused,activeSale]=await timeout(Promise.all([n.totalMinted(),s.paused(),manager.activeAvatarSalesSeason()]));
+  return {ok:true,degraded:paused,detail:"NFT responde: "+total+" avatares emitidos. Apertura administrativa desde fase 2: "+(Number(activeSale)===Number(seasonId)?"realizada":"pendiente")+". Venta "+(paused?"pausada":"sin pausa administrativa")+"."};
  }
 
  if(key==="refresh"){
@@ -644,7 +644,7 @@ const ADMIN_OPERATIONS_ABI=[
  "function getModuleState(uint256,uint8) view returns(uint8)","function isModuleOperational(uint256,uint8) view returns(bool)",
  "function emergencyPaused() view returns(bool)","function activeLandSalesSeason() view returns(uint256)",
  "function activeAvatarSalesSeason() view returns(uint256)","function seasons(uint256) view returns(address,uint64,uint64)",
- "function openLandSales(uint256)","function setModuleState(uint256,uint8,uint8,bytes32)",
+ "function openLandSales(uint256)","function openAvatarSales(uint256)","function setModuleState(uint256,uint8,uint8,bytes32)",
  "function setEmergencyPause(bool,bytes32)"
 ];
 let adminOperationsSnapshot=null;
@@ -709,9 +709,9 @@ async function refreshAdminOperations(){
     else{operational=operational&&landLocal.started&&!landLocal.paused;detail+=" Contrato local: "+(!landLocal.started?"sin iniciar":landLocal.paused?"pausado":"iniciado y activo")+".";}
    }else if(x.sale==="avatar"){
     const phaseTwoStart=start+Math.floor((end-start)/3);canOpen=now<end&&state!==3;
-    detail+=" Venta de avatares automática desde fase 2 ("+formatSeasonTimestamp(phaseTwoStart)+"). "+(now<phaseTwoStart?"Apertura programada":now<end?"ventana de venta abierta":"temporada cerrada")+".";
+    detail+=" Venta de avatares: apertura administrativa requerida desde fase 2 ("+formatSeasonTimestamp(phaseTwoStart)+"). "+(now<phaseTwoStart?"aún no permitida":now<end&&state===0?"ventana abierta":now<end?"pendiente de aprobación o pausada":"temporada cerrada")+".";
     if(!avatarLocal.configured){operational=false;detail+=" Contrato de venta local sin comprobar.";}
-    else{const windowExpected=now>=start+Math.floor((end-start)/3)&&now<end&&state===0;operational=operational&&(!windowExpected||avatarLocal.started)&&!avatarLocal.paused;detail+=" Contrato local: "+(avatarLocal.paused?"pausado":avatarLocal.started?"ventana automática abierta":"configurado; apertura según fase 2")+".";}
+    else{const windowExpected=now>=phaseTwoStart&&now<end&&state===0;operational=operational&&(!windowExpected||avatarLocal.started)&&!avatarLocal.paused;detail+=" Contrato local: "+(avatarLocal.paused?"pausado":avatarLocal.started?"iniciado":"esperando apertura administrativa")+".";}
    }
    return {state,operational,detail,canOpen};
   })};
@@ -752,9 +752,9 @@ async function setAdminModuleState(id,state){
 async function openAdminSale(kind){
  try{
   if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá una billetera autorizada.");
-  if(kind!=="land")throw Error("La venta de avatares se abre automáticamente en la fase 2; solo se pausa o reanuda desde el módulo.");
-  const fn="openLandSales";
-  if(!window.confirm("¿Confirmás la apertura administrativa de la venta de parcelas para la temporada "+seasonId+"?"))return;
+  if(kind!=="land"&&kind!=="avatar")throw Error("Tipo de venta desconocido.");
+  const fn=kind==="land"?"openLandSales":"openAvatarSales";
+  if(!window.confirm("¿Confirmás la apertura administrativa de la venta de "+(kind==="land"?"parcelas":"avatares")+" para la temporada "+seasonId+"?"))return;
   const saleAddress=kind==="land"?addr("landSale"):addr("combatAvatarSale");
   if(!ethers.isAddress(saleAddress)||saleAddress.toLowerCase()===zero.toLowerCase())throw Error("Contrato de venta no configurado.");
   const saleRead=new ethers.Contract(saleAddress,ADMIN_SALE_CONTROL_ABI,readProvider||provider);
@@ -766,7 +766,7 @@ async function openAdminSale(kind){
    "Preparación local de la venta y apertura explícita on-chain de "+kind+" para temporada "+seasonId+".");
   {
    const managerRead=adminOperationsContract();
-   const [activeSeason,saleState]=await Promise.all([managerRead.activeLandSalesSeason(),readAdminSaleStatus("landSale")]);
+   const [activeSeason,saleState]=await Promise.all([kind==="land"?managerRead.activeLandSalesSeason():managerRead.activeAvatarSalesSeason(),readAdminSaleStatus(kind==="land"?"landSale":"combatAvatarSale")]);
    if(Number(activeSeason)!==Number(seasonId)||!saleState.configured||saleState.paused)throw Error("La transacción se confirmó, pero la apertura de venta no quedó en el estado esperado.");
    log("Apertura de venta "+kind+" confirmada y verificada on-chain.");
   }
