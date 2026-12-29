@@ -62,11 +62,17 @@ Además, el script actual contiene una referencia a `attackBoostPriceWld` antes 
 
 El script existente está limitado a World Chain Sepolia (chainId 4801). No debe habilitarse Mainnet hasta completar adaptación explícita, pruebas en fork, pruebas de integración y revisión de todas las reglas y direcciones.
 
+## Calendario de preventa y producción
+
+- `presaleDays` se almacena en SeasonManager al crear la temporada. El contrato calcula `presaleStartTime = seasonStartTime - presaleDays × 1 día`.
+- El orquestador programa el inicio de preventa después del margen de preparación y despliega/configura todos los módulos antes de ese instante.
+- La apertura de ventas sigue requiriendo aprobación administrativa separada. Una vez abierta, la ventana de parcelas funciona desde `presaleStartTime` hasta el cierre de la temporada.
+- El estado cambia automáticamente por timestamp: programada → preventa → temporada activa → finalizada. No hace falta una transacción, keeper ni intervención manual para pasar de preventa a temporada.
+- Las fases de juego, ataques, claims y duración de temporada comienzan únicamente en `seasonStartTime`; los días de preventa no descuentan días de juego.
+- Las parcelas acuñadas durante la preventa no producen ni acumulan CLY. ProductionEngine limita el inicio de acumulación a `max(mintedAt, seasonStartTime)`; el primer cooldown de 3 horas también empieza en `seasonStartTime`.
+- Las ventas durante preventa registran por separado el total recaudado y la porción de liquidez asignada por el split vigente. No se modifica la distribución económica aprobada.
+- La configuración y los módulos quedan bloqueados cuando comienza la preventa, para evitar cambios económicos o técnicos con ventas en curso.
+
 ## Estado
 
-Diseño y plantilla de configuración. No hay automatización de transacciones habilitada por este documento; no se ha desplegado ni configurado ningún contrato.
-
-
-## Estado de la preventa
-
-La duración configurable (3 días por defecto) ya se incorpora al archivo de configuración, a la pantalla de administración y al resumen del orquestador. **Todavía no está habilitada en los contratos actuales**: `SeasonManager.isLandSalesWindowOpen` exige que la temporada haya comenzado, por lo que no permite comprar parcelas antes de `startTime`. Para que la preventa sea real y sus fondos se destinen al pool, hace falta una adaptación y pruebas específicas del contrato de calendario/ventas. Hasta entonces, el parámetro se registra como configuración y no debe presentarse como una preventa activa.
+El código de calendario, ventas, producción y orquestación fue adaptado en la rama de preview. No se desplegó ningún contrato, no se abrió ninguna venta y no se envió ninguna transacción. Las pruebas deben ejecutarse y aprobarse antes de considerar funcional esta versión en una red.
