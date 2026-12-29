@@ -132,8 +132,7 @@ async function main() {
   console.log("\nWORLD COLONIES · RESUMEN DE TEMPORADA\n" + JSON.stringify(plan, null, 2));
 
   if (process.env.CONFIRM_SEASON_ORCHESTRATION !== "YES") {
-    console.log("
-Vista previa únicamente. No se ha enviado ninguna transacción. Para ejecutar, el administrador debe aprobar expresamente la configuración y volver a iniciar el proceso.");
+    console.log("\nVista previa únicamente. No se ha enviado ninguna transacción. Para ejecutar, el administrador debe aprobar expresamente la configuración y volver a iniciar el proceso.\n");
     return;
   }
 
@@ -221,8 +220,7 @@ Vista previa únicamente. No se ha enviado ninguna transacción. Para ejecutar, 
   state.stage = "modules-deployed-and-configured";
   state.completedAt = new Date().toISOString();
   fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
-  console.log("
-Preparación terminada. Las ventas siguen cerradas y no se abrirán automáticamente.");
+  console.log("\nPreparación terminada. Las ventas siguen cerradas y no se abrirán automáticamente.\n");
 }
 
 main().catch(error => {
