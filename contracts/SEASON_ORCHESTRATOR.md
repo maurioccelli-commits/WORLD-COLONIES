@@ -76,3 +76,10 @@ El script existente está limitado a World Chain Sepolia (chainId 4801). No debe
 ## Estado
 
 El código de calendario, ventas, producción y orquestación fue adaptado en la rama de preview. En el commit de referencia `2695c9f3`, Contracts CI y ranking-stress finalizaron correctamente; los forks de World Chain Mainnet y Sepolia y la verificación Sepolia de solo lectura también pasaron. Esos resultados no prueban todavía la recuperación automática de un despliegue de módulos interrumpido. No se desplegó ningún contrato real, no se abrió ninguna venta y no se envió ninguna transacción real.
+
+
+### Journal de despliegue de módulos
+
+El script `deploy-season-modules.js` utiliza ahora un journal local por chainId, seasonId, SeasonManager y administrador. Registra cada contrato antes de emitir su transacción: nonce, dirección CREATE prevista, hash del init code y transacción firmada recuperable. Al reanudar, verifica la identidad del journal y los argumentos, reutiliza código ya desplegado o retransmite exactamente la misma transacción firmada. Un lock local evita ejecuciones concurrentes; los archivos del journal quedan fuera de Git.
+
+La recuperación cubre interrupciones durante la fase de despliegue de contratos y la configuración inicial de las colecciones NFT/ventas, siempre que todavía no haya comenzado el wiring de módulos en SeasonManager. Si el wiring administrativo ya empezó y se interrumpió, el preflight sigue deteniendo la ejecución ante registros parciales; la reanudación idempotente de cada setter y la reconciliación completa de esa etapa todavía están pendientes. El journal no debe copiarse a otra máquina para reanudar una transacción pendiente: requiere el mismo entorno local y revisión si el lock indica otro host.
