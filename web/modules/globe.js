@@ -168,41 +168,45 @@ function drawGlobe(){
  }
  const across=globeState.gridAcross,down=globeState.gridDown;
  ensureGlobeRotation();
- const step=globeState.interacting?3:1;
+ const step=1;
  const gridVertices=[];
- for(let row=0;row<=down;row+=step){
+ for(let row=0;row<=down;row++){
   const line=[];
-  for(let col=0;col<=across;col+=step){
+  for(let col=0;col<=across;col++){
    const p=globeState.gridVertices[row][col],rotated=qRotate(globeState.rotation,[p.x,p.y,p.z]);
    line.push({x:cx+rotated[0]*r,y:cy-rotated[1]*r,depth:rotated[2]});
   }
   gridVertices.push(line);
  }
- // Dibujar siempre las 18.000 parcelas. La optimización no debe omitir
- // parcelas visibles: se conserva el renderizado directo sin arrays temporales.
+ // Mantener cada parcela individual y acelerar el canvas agrupando trazos
+ // por estado, sin reducir la resolución ni omitir celdas durante el gesto.
  const scale=Math.min(2.8,Math.sqrt(globeState.zoom));
- for(let row=0;row<down;row+=step)for(let col=0;col<across;col+=step){
+ const paths={own:new Path2D(),occupied:new Path2D(),free:new Path2D(),lines:new Path2D()};
+ let selectedPath=null;
+ for(let row=0;row<down;row++)for(let col=0;col<across;col++){
   const p=points[row*across+col];
-  const a=gridVertices[row/step][col/step],b=gridVertices[row/step][col/step+1],c=gridVertices[row/step+1][col/step+1],d=gridVertices[row/step+1][col/step];
+  const a=gridVertices[row][col],b=gridVertices[row][col+1],c=gridVertices[row+1][col+1],d=gridVertices[row+1][col];
   const depth=(a.depth+b.depth+c.depth+d.depth)/4;
   if(depth<=0)continue;
   const isSelected=p.id===globeState.selected;
-  // On-chain status when connected; illustrative samples only in disconnected preview.
   const previewOwned=!wallet&&(p.id===118||p.id===119||p.id===168||p.id===169);
   const previewOccupied=!wallet&&((p.id>=118&&p.id<=125)||(p.id>=168&&p.id<=175)||(p.id>=318&&p.id<=323));
   const occupied=wallet?globeOccupiedIds.has(p.id):previewOccupied;
   const own=wallet?occupied&&ownedIds.includes(p.id):previewOwned;
-  const color=own?"#ff2424":occupied?"#ffb000":"#dcecff";
-  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
-  ctx.globalAlpha=own ? .96 : occupied ? .90 : .12;ctx.fillStyle=color;ctx.fill();
-  ctx.globalAlpha=1;ctx.strokeStyle="#000000";
-  ctx.lineWidth=Math.max(.8,1.05*scale);ctx.stroke();
-  if(isSelected){
-   ctx.save();ctx.globalAlpha=1;ctx.shadowColor="#ffffff";ctx.shadowBlur=13;
-   ctx.strokeStyle="#ffffff";ctx.lineWidth=Math.max(3.2,3.8*scale);ctx.stroke();
-   ctx.shadowBlur=0;ctx.globalAlpha=.48;ctx.fillStyle="#ffffff";ctx.fill();
-   ctx.globalAlpha=1;ctx.strokeStyle="#17232b";ctx.lineWidth=Math.max(1.2,1.5*scale);ctx.stroke();ctx.restore();
-  }
+  const path=own?paths.own:occupied?paths.occupied:paths.free;
+  path.moveTo(a.x,a.y);path.lineTo(b.x,b.y);path.lineTo(c.x,c.y);path.lineTo(d.x,d.y);path.closePath();
+  paths.lines.moveTo(a.x,a.y);paths.lines.lineTo(b.x,b.y);paths.lines.lineTo(c.x,c.y);paths.lines.lineTo(d.x,d.y);paths.lines.closePath();
+  if(isSelected){selectedPath=new Path2D();selectedPath.moveTo(a.x,a.y);selectedPath.lineTo(b.x,b.y);selectedPath.lineTo(c.x,c.y);selectedPath.lineTo(d.x,d.y);selectedPath.closePath();}
+ }
+ ctx.fillStyle="#ff2424";ctx.globalAlpha=.96;ctx.fill(paths.own);
+ ctx.fillStyle="#ffb000";ctx.globalAlpha=.90;ctx.fill(paths.occupied);
+ ctx.fillStyle="#dcecff";ctx.globalAlpha=.12;ctx.fill(paths.free);
+ ctx.globalAlpha=1;ctx.strokeStyle="#000000";ctx.lineWidth=Math.max(.8,1.05*scale);ctx.stroke(paths.lines);
+ if(selectedPath){
+  ctx.save();ctx.globalAlpha=1;ctx.shadowColor="#ffffff";ctx.shadowBlur=13;
+  ctx.strokeStyle="#ffffff";ctx.lineWidth=Math.max(3.2,3.8*scale);ctx.stroke(selectedPath);
+  ctx.shadowBlur=0;ctx.globalAlpha=.48;ctx.fillStyle="#ffffff";ctx.fill(selectedPath);
+  ctx.globalAlpha=1;ctx.strokeStyle="#17232b";ctx.lineWidth=Math.max(1.2,1.5*scale);ctx.stroke(selectedPath);ctx.restore();
  }
  ctx.restore();ctx.globalAlpha=1;
  ctx.strokeStyle="#f6b5dcaa";ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
