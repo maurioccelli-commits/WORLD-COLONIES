@@ -1,5 +1,5 @@
 const GLOBE_TOTAL=18000;
-const globeState={points:[],yaw:-0.48,pitch:0.18,rotation:null,zoom:1.12,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,lastTrackball:null,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,pinchLastAngle:0,interacting:false,canvas:null,ctx:null,width:0,height:0,raf:0};
+const globeState={points:[],yaw:-0.48,pitch:0.18,rotation:null,zoom:1.12,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,lastTrackball:null,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,pinchLastAngle:0,interacting:false,canvas:null,ctx:null,width:0,height:0,raf:0,glError:null};
 function initGlobeRenderer(){
  const gl=globeState.gl;
  if(!gl)return false;
@@ -91,7 +91,7 @@ function initGlobeRenderer(){
   globeState.glStatusWallet=null;globeState.glStatusOwned=null;globeState.glStatusOccupied=null;
   gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   return true;
- }catch(error){console.error("WebGL2 globe initialization failed; using Canvas 2D",error);globeState.gl=null;return false}
+ }catch(error){console.error("WebGL2 globe initialization failed; using Canvas 2D",error);globeState.glError=error?.message||String(error);globeState.gl=null;return false}
 }
 function refreshGlobeGpuStatuses(){
  const owned=ownedIds,occupied=globeOccupiedIds;
@@ -132,7 +132,12 @@ function trackballVector(clientX,clientY){const c=globeState.canvas,rect=c.getBo
 function ensureGlobeRotation(){if(!globeState.rotation){const cy=Math.cos(globeState.yaw/2),sy=Math.sin(globeState.yaw/2),cp=Math.cos(globeState.pitch/2),sp=Math.sin(globeState.pitch/2);globeState.rotation=qNormalize(qMultiply([cy,0,-sy,0],[cp,sp,0,0]));}}
 function initGlobe(){
  let canvas=$("worldGlobe");if(!canvas)return;
- globeState.canvas=canvas;globeState.gl=canvas.getContext("webgl2",{alpha:false,antialias:true,powerPreference:"high-performance"});if(!globeState.gl)globeState.ctx=canvas.getContext("2d");else if(!initGlobeRenderer()){const fallback=canvas.cloneNode(false);canvas.replaceWith(fallback);canvas=fallback;globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");}ensureGlobeRotation();
+ globeState.canvas=canvas;
+ try{globeState.gl=canvas.getContext("webgl2",{alpha:false,antialias:true,powerPreference:"high-performance"});}
+ catch(error){globeState.gl=null;globeState.glError="getContext: "+(error?.message||String(error));}
+ if(!globeState.gl){globeState.glError=globeState.glError||"WebGL2 no disponible";globeState.ctx=canvas.getContext("2d");}
+ else if(!initGlobeRenderer()){const fallback=canvas.cloneNode(false);canvas.replaceWith(fallback);canvas=fallback;globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");}
+ ensureGlobeRotation();
  if(!globeState.points.length){
   const across=120,down=150;
   // Se dejan libres las cinco filas polares de cada extremo.
@@ -496,7 +501,7 @@ initGlobe();
  marker.setAttribute("aria-label","Versión de la vista previa y motor gráfico activo");
  marker.style.cssText="position:fixed;z-index:1190;right:10px;bottom:calc(112px + env(safe-area-inset-bottom));padding:5px 8px;border:1px solid #456477;border-radius:8px;background:#071522eF;color:#c6dce8;font:9px/1.25 ui-monospace,SFMono-Regular,monospace;letter-spacing:.02em;pointer-events:none;box-shadow:0 3px 12px #0007;max-width:calc(100vw - 20px);white-space:nowrap";
  document.body.appendChild(marker);
- const update=()=>{marker.textContent="PREVIEW 2026.12.29-A · "+(globeState.gl?"WEBGL2":"CANVAS 2D")};
+ const update=()=>{marker.textContent=globeState.gl?"PREVIEW 2026.12.29-B · WEBGL2":"PREVIEW 2026.12.29-B · CANVAS 2D · "+(globeState.glError||"causa desconocida").slice(0,72)};
  update();
  setTimeout(update,250);
 })();
