@@ -73,7 +73,13 @@ function initGlobeRenderer(){
   float aa=max(fwidth(edge),.001);
   float line=1.0-smoothstep(aa*.65,aa*1.65,edge);
   c=mix(c,vec3(.008,.012,.018),line*.96);
-  if(abs(v_id-u_selected)<.1 && u_selected>=0.0){c=mix(c,vec3(1.0),.78);}
+  float selected=step(abs(v_id-u_selected),.1)*step(0.0,u_selected);
+  if(selected>.5){
+   float border=1.0-smoothstep(aa*.8,aa*2.8,edge);
+   c=mix(c,vec3(.15,.95,1.0),.92);
+   c=mix(c,vec3(1.0),border*.9);
+   alpha=1.0;
+  }
   outColor=vec4(c,alpha);
  }`;
  const compile=(type,source)=>{const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh)||"Shader compile error");return sh};
@@ -118,7 +124,7 @@ function drawGlobeWebGL(){
  gl.useProgram(globeState.glProgram);gl.bindVertexArray(globeState.glVao);
  gl.uniform4f(u.quat,q[1],q[2],q[3],q[0]);gl.uniform1f(u.radius,radius);gl.uniform1f(u.width,width);gl.uniform1f(u.height,height);
  gl.uniform1f(u.selected,-1);gl.uniform1i(u.base,1);gl.drawArrays(gl.TRIANGLES,0,6);
- gl.uniform1i(u.base,0);gl.uniform1f(u.selected,globeState.selected?((globeState.selected-1)%18000): -1);
+ gl.uniform1i(u.base,0);gl.uniform1f(u.selected,globeState.selected?globeState.selected: -1);
  gl.drawArraysInstanced(gl.TRIANGLES,0,6,18000);
  $("globeZoomLabel").textContent="Zoom "+globeState.zoom.toFixed(1)+"×";
  $("globeSelectionLabel").textContent=globeState.selected?"Parcela #"+globeState.selected:"Ninguna parcela seleccionada";
@@ -501,7 +507,7 @@ initGlobe();
  marker.setAttribute("aria-label","Versión de la vista previa y motor gráfico activo");
  marker.style.cssText="position:fixed;z-index:1190;right:10px;bottom:calc(112px + env(safe-area-inset-bottom));padding:5px 8px;border:1px solid #456477;border-radius:8px;background:#071522eF;color:#c6dce8;font:9px/1.25 ui-monospace,SFMono-Regular,monospace;letter-spacing:.02em;pointer-events:none;box-shadow:0 3px 12px #0007;max-width:calc(100vw - 20px);white-space:nowrap";
  document.body.appendChild(marker);
- const update=()=>{marker.textContent=globeState.gl?"PREVIEW 2026.12.29-C · WEBGL2":"PREVIEW 2026.12.29-C · CANVAS 2D · "+(globeState.glError||"causa desconocida").slice(0,72)};
+ const update=()=>{marker.textContent=globeState.gl?"PREVIEW 2026.12.29-D · WEBGL2":"PREVIEW 2026.12.29-D · CANVAS 2D · "+(globeState.glError||"causa desconocida").slice(0,72)};
  update();
  setTimeout(update,250);
 })();
