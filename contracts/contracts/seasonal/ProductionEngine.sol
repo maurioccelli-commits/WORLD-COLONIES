@@ -222,8 +222,10 @@ contract ProductionEngine is ReentrancyGuard {
             if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
 
             uint64 previousClaim = lastParcelClaimAt[landId];
+            uint64 productionStart = landNFT.mintedAt(landId);
+            if (productionStart < seasonStartTime) productionStart = seasonStartTime;
             uint256 nextClaimAt = previousClaim == 0
-                ? uint256(landNFT.mintedAt(landId)) + CLAIM_INTERVAL
+                ? uint256(productionStart) + CLAIM_INTERVAL
                 : uint256(previousClaim) + CLAIM_INTERVAL;
             if (block.timestamp < nextClaimAt) {
                 if (skipCoolingDown) continue;
