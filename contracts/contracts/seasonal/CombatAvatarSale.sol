@@ -17,7 +17,7 @@ interface IAvatarSaleSeasonRouter {
     function avatarPriceOf(uint256 seasonId) external view returns (uint256);
 }
 
-interface IAvatarPrizeVaultRecorder {
+interface IAvatarMerklePrizeVaultRecorder {
     function isSeasonReady(uint256 seasonId) external view returns (bool);
     function recordDeposit(uint256 seasonId, uint256 amount) external;
 }
@@ -159,7 +159,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         if (prizeSeasonId == 0) revert InvalidPrizeSeason();
         if (seasonManager.seasonAvatarNFT(prizeSeasonId) != address(avatarNFT) || !avatarNFT.seasonIdentityConfigured() || avatarNFT.seasonId() != prizeSeasonId) revert InvalidPrizeSeason();
         if (!seasonManager.isModuleOperational(prizeSeasonId, 1) || !seasonManager.isAvatarSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
-        if (!IAvatarPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
+        if (!IAvatarMerklePrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
 
         uint256 unitPrice = seasonManager.avatarPriceOf(prizeSeasonId);
         if (unitPrice == 0) revert InvalidPrice();
@@ -172,7 +172,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
 
         wld.safeTransferFrom(msg.sender, address(this), amount);
         wld.safeTransfer(prizeVault, prizeAmount);
-        IAvatarPrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
+        IAvatarMerklePrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
         wld.safeTransfer(developmentTreasury, developmentAmount);
         if (liquidityTreasury == address(this)) liquidityReserveAccrued += liquidityAmount;
         else wld.safeTransfer(liquidityTreasury, liquidityAmount);
