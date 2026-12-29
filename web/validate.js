@@ -87,7 +87,7 @@ if (!adminSource.includes("submitAtomicBatch(transactions,{provider})") ||
     !walletSource.includes('submitContractCall(playerRegistry,"register"') ||
     !parcelSource.includes('submitContractCall(currentProgression,"upgradeLand"') ||
     !avatarSource.includes('submitContractCall(currentWld,"approve"')) {
-  throw new Error("Player registration, rewards, upgrades, approvals, and administrative operations must be routed through MiniKit (or Safe export).");
+  throw new Error("Player registration, rewards, upgrades, approvals, and administrative operations must be routed through the MiniKit transaction adapter.");
 }
 if (!productionSource.includes('submitContractCall(currentProduction,method,args,provider)') ||
     !productionSource.includes('submitProductionClaim("claimProduction",[]') ||
