@@ -1,5 +1,5 @@
 const GLOBE_TOTAL=18000;
-const globeState={points:[],yaw:-0.48,pitch:0.18,zoom:1,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,canvas:null,ctx:null,width:0,height:0,raf:0};
+const globeState={points:[],yaw:-0.48,pitch:0.18,zoom:1.12,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,canvas:null,ctx:null,width:0,height:0,raf:0};
 function initGlobe(){
  const canvas=$("worldGlobe");if(!canvas)return;
  globeState.canvas=canvas;globeState.ctx=canvas.getContext("2d");
@@ -80,7 +80,7 @@ function initGlobe(){
   canvas.addEventListener("wheel",e=>{e.preventDefault();setGlobeZoom(globeState.zoom*(e.deltaY<0?1.22:1/1.22))},{passive:false});
   $("globeZoomIn").addEventListener("click",()=>setGlobeZoom(globeState.zoom*1.35));
   $("globeZoomOut").addEventListener("click",()=>setGlobeZoom(globeState.zoom/1.35));
-  $("globeReset").addEventListener("click",()=>{globeState.yaw=-.48;globeState.pitch=.18;globeState.zoom=1;drawGlobe()});
+  $("globeReset").addEventListener("click",()=>{globeState.yaw=-.48;globeState.pitch=.18;globeState.zoom=1.12;drawGlobe()});
   $("closeTargetPanel").addEventListener("click",()=>{$("targetPanel").classList.add("is-hidden")});
   window.addEventListener("resize",resizeGlobe);
  }
