@@ -61,10 +61,10 @@ function deploymentMocks(options = {}) {
   const deployed = new Set();
   const broadcasts = [];
   const ethers = {
-    keccak256: value => value === "0x1234" ? "0xinitcode" : "0xtransaction",
+    keccak256: value => value === "0x1234" ? "0xinitcode" : value === "0x5678" ? "0xother-initcode" : "0xtransaction",
     getCreateAddress: ({ from, nonce }) => "0x00000000000000000000000000000000000000" + String(nonce).padStart(2, "0"),
     getContractFactory: async () => ({
-      getDeployTransaction: async () => ({ data: "0x1234" }),
+      getDeployTransaction: async (...args) => ({ data: args[0] === "different" ? "0x5678" : "0x1234" }),
       attach: address => ({ address, connect() { return this; } })
     })
   };
@@ -150,5 +150,34 @@ test("journal refuses a different deployer wallet", async () => {
     () => openDeploymentJournal({ ...args, signer: { address: "0x0000000000000000000000000000000000000003" } }),
     /identidad del journal no coincide/
   );
+  f.cleanup();
+});
+
+test("journal refuses changed constructor arguments", async () => {
+  const f = fixture();
+  const mocks = deploymentMocks({ broadcastError: "temporary RPC interruption" });
+  const args = { ...f.state, ...mocks, chainId: 4801, filePath: f.filePath };
+  const first = await openDeploymentJournal(args);
+  await assert.rejects(() => first.deploy("SeasonalLandNFT", ["constructor"]), /temporary RPC interruption/);
+  first.close();
+  const resumed = await openDeploymentJournal(args);
+  await assert.rejects(() => resumed.deploy("SeasonalLandNFT", ["different"]), /argumentos\/código no coinciden/);
+  assert.equal(mocks.broadcasts.length, 1);
+  resumed.close();
+  f.cleanup();
+});
+
+test("journal stops if the deployment nonce was consumed without code at the predicted address", async () => {
+  const f = fixture();
+  const mocks = deploymentMocks({ broadcastError: "temporary RPC interruption" });
+  const args = { ...f.state, ...mocks, chainId: 4801, filePath: f.filePath };
+  const first = await openDeploymentJournal(args);
+  await assert.rejects(() => first.deploy("SeasonalLandNFT", ["constructor"]), /temporary RPC interruption/);
+  first.close();
+  mocks.provider.getTransactionCount = async () => 8;
+  const resumed = await openDeploymentJournal(args);
+  await assert.rejects(() => resumed.deploy("SeasonalLandNFT", ["constructor"]), /nonce ya fue consumido/);
+  assert.equal(mocks.broadcasts.length, 1);
+  resumed.close();
   f.cleanup();
 });
