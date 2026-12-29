@@ -169,44 +169,62 @@ function drawGlobe(){
  const across=globeState.gridAcross,down=globeState.gridDown;
  ensureGlobeRotation();
  const step=1;
- const gridVertices=[];
+ // Transformar todos los vértices una sola vez por fotograma.
+ const q=globeState.rotation;
+ const w=q[0],xq=q[1],yq=q[2],zq=q[3];
+ const m00=1-2*(yq*yq+zq*zq),m01=2*(xq*yq-w*zq),m02=2*(xq*zq+w*yq);
+ const m10=2*(xq*yq+w*zq),m11=1-2*(xq*xq+zq*zq),m12=2*(yq*zq-w*xq);
+ const m20=2*(xq*zq-w*yq),m21=2*(yq*zq+w*xq),m22=1-2*(xq*xq+yq*yq);
+ const vertices=globeState.gridVertices,projected=[];
  for(let row=0;row<=down;row++){
   const line=[];
   for(let col=0;col<=across;col++){
-   const p=globeState.gridVertices[row][col],rotated=qRotate(globeState.rotation,[p.x,p.y,p.z]);
-   line.push({x:cx+rotated[0]*r,y:cy-rotated[1]*r,depth:rotated[2]});
+   const p=vertices[row][col],rx=m00*p.x+m01*p.y+m02*p.z,ry=m10*p.x+m11*p.y+m12*p.z,rz=m20*p.x+m21*p.y+m22*p.z;
+   line.push({x:cx+rx*r,y:cy-ry*r,depth:rz});
   }
-  gridVertices.push(line);
+  projected.push(line);
  }
- // Mantener cada parcela individual y acelerar el canvas agrupando trazos
- // por estado, sin reducir la resolución ni omitir celdas durante el gesto.
- const scale=Math.min(2.8,Math.sqrt(globeState.zoom));
- const paths={own:new Path2D(),occupied:new Path2D(),free:new Path2D(),lines:new Path2D()};
+ // Un path de relleno por estado y una sola pasada por cada línea de grilla.
+ const ownPath=new Path2D(),occupiedPath=new Path2D(),freePath=new Path2D(),gridPath=new Path2D();
  let selectedPath=null;
- for(let row=0;row<down;row++)for(let col=0;col<across;col++){
-  const p=points[row*across+col];
-  const a=gridVertices[row][col],b=gridVertices[row][col+1],c=gridVertices[row+1][col+1],d=gridVertices[row+1][col];
-  const depth=(a.depth+b.depth+c.depth+d.depth)/4;
-  if(depth<=0)continue;
-  const isSelected=p.id===globeState.selected;
-  const previewOwned=!wallet&&(p.id===118||p.id===119||p.id===168||p.id===169);
-  const previewOccupied=!wallet&&((p.id>=118&&p.id<=125)||(p.id>=168&&p.id<=175)||(p.id>=318&&p.id<=323));
-  const occupied=wallet?globeOccupiedIds.has(p.id):previewOccupied;
-  const own=wallet?occupied&&ownedIds.includes(p.id):previewOwned;
-  const path=own?paths.own:occupied?paths.occupied:paths.free;
-  path.moveTo(a.x,a.y);path.lineTo(b.x,b.y);path.lineTo(c.x,c.y);path.lineTo(d.x,d.y);path.closePath();
-  paths.lines.moveTo(a.x,a.y);paths.lines.lineTo(b.x,b.y);paths.lines.lineTo(c.x,c.y);paths.lines.lineTo(d.x,d.y);paths.lines.closePath();
-  if(isSelected){selectedPath=new Path2D();selectedPath.moveTo(a.x,a.y);selectedPath.lineTo(b.x,b.y);selectedPath.lineTo(c.x,c.y);selectedPath.lineTo(d.x,d.y);selectedPath.closePath();}
+ for(let row=0;row<down;row++){
+  for(let col=0;col<across;col++){
+   const p=points[row*across+col],a=projected[row][col],b=projected[row][col+1],c=projected[row+1][col+1],d=projected[row+1][col];
+   const depth=(a.depth+b.depth+c.depth+d.depth)/4;
+   if(depth<=0)continue;
+   const previewOwned=!wallet&&(p.id===118||p.id===119||p.id===168||p.id===169);
+   const previewOccupied=!wallet&&((p.id>=118&&p.id<=125)||(p.id>=168&&p.id<=175)||(p.id>=318&&p.id<=323));
+   const occupied=wallet?globeOccupiedIds.has(p.id):previewOccupied;
+   const own=wallet?occupied&&ownedIds.includes(p.id):previewOwned;
+   const path=own?ownPath:occupied?occupiedPath:freePath;
+   path.moveTo(a.x,a.y);path.lineTo(b.x,b.y);path.lineTo(c.x,c.y);path.lineTo(d.x,d.y);path.closePath();
+   if(p.id===globeState.selected){
+    selectedPath=new Path2D();selectedPath.moveTo(a.x,a.y);selectedPath.lineTo(b.x,b.y);selectedPath.lineTo(c.x,c.y);selectedPath.lineTo(d.x,d.y);selectedPath.closePath();
+   }
+  }
  }
- ctx.fillStyle="#ff2424";ctx.globalAlpha=.96;ctx.fill(paths.own);
- ctx.fillStyle="#ffb000";ctx.globalAlpha=.90;ctx.fill(paths.occupied);
- ctx.fillStyle="#dcecff";ctx.globalAlpha=.12;ctx.fill(paths.free);
- ctx.globalAlpha=1;ctx.strokeStyle="#000000";ctx.lineWidth=Math.max(.8,1.05*scale);ctx.stroke(paths.lines);
+ // Cada segmento horizontal/vertical se traza una sola vez, no cuatro veces por celda.
+ for(let row=0;row<=down;row++){
+  for(let col=0;col<across;col++){
+   const a=projected[row][col],b=projected[row][col+1];
+   if(a.depth>0||b.depth>0){gridPath.moveTo(a.x,a.y);gridPath.lineTo(b.x,b.y);}
+  }
+ }
+ for(let col=0;col<=across;col++){
+  for(let row=0;row<down;row++){
+   const a=projected[row][col],b=projected[row+1][col];
+   if(a.depth>0||b.depth>0){gridPath.moveTo(a.x,a.y);gridPath.lineTo(b.x,b.y);}
+  }
+ }
+ ctx.fillStyle="#ff2424";ctx.globalAlpha=.96;ctx.fill(ownPath);
+ ctx.fillStyle="#ffb000";ctx.globalAlpha=.90;ctx.fill(occupiedPath);
+ ctx.fillStyle="#dcecff";ctx.globalAlpha=.12;ctx.fill(freePath);
+ ctx.globalAlpha=1;ctx.strokeStyle="#000000";ctx.lineWidth=Math.max(.8,1.05*Math.min(2.8,Math.sqrt(globeState.zoom)));ctx.stroke(gridPath);
  if(selectedPath){
   ctx.save();ctx.globalAlpha=1;ctx.shadowColor="#ffffff";ctx.shadowBlur=13;
-  ctx.strokeStyle="#ffffff";ctx.lineWidth=Math.max(3.2,3.8*scale);ctx.stroke(selectedPath);
+  ctx.strokeStyle="#ffffff";ctx.lineWidth=Math.max(3.2,3.8*Math.min(2.8,Math.sqrt(globeState.zoom)));ctx.stroke(selectedPath);
   ctx.shadowBlur=0;ctx.globalAlpha=.48;ctx.fillStyle="#ffffff";ctx.fill(selectedPath);
-  ctx.globalAlpha=1;ctx.strokeStyle="#17232b";ctx.lineWidth=Math.max(1.2,1.5*scale);ctx.stroke(selectedPath);ctx.restore();
+  ctx.globalAlpha=1;ctx.strokeStyle="#17232b";ctx.lineWidth=Math.max(1.2,1.5*Math.min(2.8,Math.sqrt(globeState.zoom)));ctx.stroke(selectedPath);ctx.restore();
  }
  ctx.restore();ctx.globalAlpha=1;
  ctx.strokeStyle="#f6b5dcaa";ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
