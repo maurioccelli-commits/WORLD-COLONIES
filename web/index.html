@@ -339,7 +339,7 @@ body{padding-bottom:104px}
     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
       <div><label class="small" for="seasonDurationPreset">Duración total</label>
         <select id="seasonDurationPreset" class="field" onchange="updateSeasonDurationMode()">
-          <option value="5">5 días</option><option value="10">10 días</option><option value="15" selected>15 días (predeterminada)</option><option value="30">30 días</option><option value="365">365 días</option><option value="custom">Personalizada</option>
+          <option value="" selected>Elegir duración…</option><option value="5">5 días</option><option value="10">10 días</option><option value="15">15 días</option><option value="30">30 días</option><option value="custom">Personalizada</option>
         </select>
       </div>
       <div id="seasonCustomDurationWrap" hidden><label class="small" for="seasonCustomDuration">Días enteros</label>
@@ -347,35 +347,30 @@ body{padding-bottom:104px}
       </div>
     </div>
     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
-      <div><label class="small" for="seasonLandPrice">Precio parcela (WLD)</label><input id="seasonLandPrice" class="field" type="number" min="0.000000000000000001" step="any" value="1"></div>
-      <div><label class="small" for="seasonAvatarPrice">Precio avatar (WLD)</label><input id="seasonAvatarPrice" class="field" type="number" min="0.000000000000000001" step="any" value="2.5"></div>
-      <div><label class="small" for="seasonShieldPrice">Precio escudo (WLD)</label><input id="seasonShieldPrice" class="field" type="number" min="0.000000000000000001" step="any" value="0.05"></div>
-      <div><label class="small" for="seasonAttackBoostPrice">Precio potenciador (WLD)</label><input id="seasonAttackBoostPrice" class="field" type="number" min="0.000000000000000001" step="any" value="0.05"></div>
+      <div><label class="small" for="seasonLandPrice">Precio parcela (WLD)</label><input id="seasonLandPrice" class="field" type="number" min="0.000000000000000001" step="any" value=""></div>
+      <div><label class="small" for="seasonAvatarPrice">Precio avatar (WLD)</label><input id="seasonAvatarPrice" class="field" type="number" min="0.000000000000000001" step="any" value=""></div>
+      <div><label class="small" for="seasonShieldPrice">Precio escudo (WLD)</label><input id="seasonShieldPrice" class="field" type="number" min="0.000000000000000001" step="any" value=""></div>
+      <div><label class="small" for="seasonAttackBoostPrice">Precio potenciador (WLD)</label><input id="seasonAttackBoostPrice" class="field" type="number" min="0.000000000000000001" step="any" value=""></div>
     </div>
-    <p class="small muted">Los cuatro precios se guardan en la temporada al crearla. Deben configurarse antes del inicio y quedan congelados cuando comienza.</p>
+    <p class="small muted">Los cuatro precios deben ser elegidos por el administrador. Se guardan al crear la temporada y quedan congelados al comenzar la preventa.</p>
     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
       <div><label class="small" for="seasonTokenName">Nombre del token</label><input id="seasonTokenName" class="field" value="WORLD COLONIES Season"></div>
       <div><label class="small" for="seasonTokenSymbol">Símbolo</label><input id="seasonTokenSymbol" class="field" value="WC-S"></div>
     </div>
-    <div class="notice" id="seasonCreatorPreview" style="margin-top:10px;white-space:pre-line" role="status" aria-live="polite">Consultando calendario de la próxima temporada…</div>
+    <div style="margin-top:8px"><label class="small" for="seasonPresaleDays">Duración de preventa (días, 0–30)</label><input id="seasonPresaleDays" class="field" type="number" min="0" max="30" step="1" value="3"></div>\n     <div class="notice" id="seasonCreatorPreview" style="margin-top:10px;white-space:pre-line" role="status" aria-live="polite">Consultando calendario de la próxima temporada…</div>
     <div class="healthActions" style="margin-top:9px">
       <button class="secondary" type="button" onclick="previewSeasonCreation()">Actualizar vista previa</button>
       <button type="button" id="prepareSeasonCreationBtn" onclick="prepareSeasonCreation()" disabled>Preparar creación</button>
     </div>
-    <p class="small muted" style="margin-top:8px">La creación no abre ventas ni despliega los módulos del juego. En modo Safe se prepara un JSON para dos firmas; con propietario individual, la billetera solicitará confirmación antes de enviar la transacción. Solo World Chain Mainnet (chain ID 480). La ejecución directa requiere World App; si la administración pertenece a una Safe 2-de-3, se prepara un lote para firmar.</p>
+    <p class="small muted" style="margin-top:8px">La creación no abre ventas ni despliega módulos. Requiere la billetera EOA propietaria y confirmación explícita. La preventa se programa antes del inicio y las ventas permanecen cerradas hasta su apertura administrativa.</p>
   </section>
 <section class="panel" style="margin-top:12px">
     <h3>⚙️ Controles administrativos por módulo</h3>
-    <p class="small muted">Pausá o reanudá cada módulo sin detener los demás. La pausa global es para emergencias. Las parcelas se abren por separado; los avatares requieren una acción del owner desde el inicio de la segunda fase (día 6 en una temporada de 15 días).</p>
+    <p class="small muted">Pausá o reanudá cada módulo sin detener los demás. La pausa global es para emergencias. Las parcelas se abren por separado; los avatares requieren una acción del administrador desde el inicio de la segunda fase.</p>
     <div class="healthActions"><button id="adminEmergencyPauseBtn" class="secondary" onclick="toggleAdminEmergencyPause()" disabled>Consultar pausa global…</button><button class="secondary" onclick="refreshAdminOperations()">Actualizar estados</button></div>
     <div id="adminOperationsGrid" class="healthGrid" aria-live="polite"></div>
     <div class="healthMeta" id="adminOperationsStatus" style="margin-top:10px" role="status" aria-live="polite">Sin consulta de estados.</div>
-    <section id="safeAdminBatchPanel" class="panel" style="margin-top:12px" hidden>
-      <h4>Firma administrativa Safe 2-de-3</h4>
-      <p class="small muted">El lote no ejecuta cambios. Descargalo, importalo en Safe Transaction Builder y completá las dos firmas requeridas antes de ejecutarlo.</p>
-      <textarea id="safeAdminBatchJson" class="field" rows="10" readonly aria-label="Lote JSON para Safe Transaction Builder"></textarea>
-      <div class="healthActions"><button type="button" onclick="downloadAdminSafeBatch()">Descargar lote JSON</button></div>
-    </section>
+  </section>
   </section>
   <section class="panel" style="margin-top:12px">
     <h3>🏅 Salvaguarda de entrega manual de premios</h3>
@@ -413,7 +408,7 @@ body{padding-bottom:104px}
   </section>
   <section class="panel" style="margin-top:12px">
     <h3>🧭 Vincular progresión de una temporada</h3>
-    <p class="small muted">Necesario al crear temporadas futuras. El contrato verifica que la progresión corresponda a la temporada elegida y pertenezca a la Safe.</p>
+    <p class="small muted">Necesario al crear temporadas futuras. El contrato verifica que la progresión corresponda a la temporada elegida y pertenezca a la billetera EOA administradora.</p>
     <input id="adminProgressionAddress" class="field" placeholder="Dirección del LandProgression de esta temporada">
     <button class="secondary" style="margin-top:8px" onclick="configureSeasonProgression()">Vincular progresión</button>
   </section>
@@ -462,8 +457,8 @@ body{padding-bottom:104px}
         <tr><td>Compra de tierras</td><td>WLD real</td></tr>
         <tr><td>Producción</td><td>Token propio de cada temporada</td></tr>
         <tr><td>Avatares de combate</td><td>NFT soulbound · cada avatar habilita un ataque por ronda de 6 horas</td></tr>
-        <tr><td>Pozo de premios</td><td>72,5% de las ventas de parcelas y avatares</td></tr>
-        <tr><td>Otros destinos</td><td>27,5% de las ventas de parcelas y avatares</td></tr>
+        <tr><td>Pozo de premios</td><td>75% de las ventas de parcelas y avatares</td></tr>
+        <tr><td>Otros destinos</td><td>25% de las ventas de parcelas y avatares</td></tr>
         <tr><td>Consumibles</td><td>Precios, efectos y reparto sujetos a aprobación antes de habilitar su venta</td></tr>
       </table>
     </section>
