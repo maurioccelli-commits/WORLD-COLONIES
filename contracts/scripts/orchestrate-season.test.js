@@ -78,3 +78,11 @@ test("presale duration is configurable and defaults to three days in the example
   assert.match(source, /presaleDays: Number\(process\.env\.PRESALE_DURATION_DAYS\)/);
   assert.match(source, /PRESALE_DURATION_DAYS debe ser un entero entre 0 y 30/);
 });
+
+
+test("resume state is written as valid JSON and partial module deployment is not retried blindly", () => {
+  assert.ok(source.includes('JSON.stringify(state, null, 2) + "\\n"'));
+  assert.match(source, /state\.stage = "module-preparation-incomplete"/);
+  assert.match(source, /La temporada no está en una etapa reanudable segura/);
+  assert.match(source, /requiere recuperación manual con las direcciones existentes/);
+});
