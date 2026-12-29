@@ -31,10 +31,11 @@ La configuración inicial está en `contracts/season-config.example.json`; su es
 7. **Preparación de ventas:** dejar las ventas cerradas hasta que el administrador dé una aprobación separada y explícita para abrirlas.
 8. **Informe:** guardar ID, fechas, valores aprobados, direcciones, hashes, verificaciones y cualquier paso pendiente.
 
-## Administración EOA y Safe
+## Administración en las primeras temporadas de prueba
 
-- **EOA:** el operador puede ejecutar las transacciones autorizadas, en etapas separadas y con preflight antes de cada etapa.
-- **Safe:** el orquestador genera lotes revisables. Se detiene y espera las firmas requeridas; después verifica en cadena que el lote fue ejecutado antes de continuar. Nunca intenta firmar ni eludir el umbral de la Safe.
+- Las primeras pruebas utilizan exclusivamente una billetera administradora individual (EOA). La cuenta operadora debe ser la misma que es propietaria de SeasonManager, PrizeVault y PlayerRegistry.
+- La Safe queda fuera del flujo inicial. No se intenta detectar, preparar ni ejecutar lotes Safe durante estas pruebas.
+- La compatibilidad con Safe se incorporará en una etapa posterior, sin cambiar las decisiones administrativas ni los controles de seguridad.
 
 Un lote pendiente no se considera ejecutado. Un despliegue parcial no se reinicia a ciegas: se recupera desde el registro de etapa y las direcciones confirmadas en cadena.
 
