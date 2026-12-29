@@ -84,9 +84,9 @@ test("future season setup deploys fresh per-season NFT collections, sales and co
 
 test("scheduled keeper is main-only and disabled without explicit confirmation", () => {
   assert.ok(keeperWorkflow.includes("if: github.ref == 'refs/heads/main'"));
-  assert.ok(keeperWorkflow.includes("CONFIRM_SEASON_FINALIZATION: ${{ secrets.CONFIRM_SEASON_FINALIZATION }}"));
+  assert.ok(keeperWorkflow.includes("CONFIRM_MERKLE_SEASON_FINALIZATION: ${{ secrets.CONFIRM_MERKLE_SEASON_FINALIZATION }}"));
   assert.ok(keeperWorkflow.includes('cron: "*/5 * * * *"'));
-  assert.ok(merkleFinalizer.includes('process.env.CONFIRM_SEASON_FINALIZATION !== "YES"'));
+  assert.ok(merkleFinalizer.includes('process.env.CONFIRM_MERKLE_SEASON_FINALIZATION !== "YES"'));
   assert.ok(merkleFinalizer.includes("chainId) !== 4801"));
 });
 
