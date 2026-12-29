@@ -57,7 +57,8 @@ async function refreshProductionClaimButton(signal){
   const disabled=!status.allowed||productionClaimInFlight;
   if(allButton)allButton.disabled=disabled;
   if(batchButton)batchButton.disabled=disabled;
-  singleButtons.forEach(button=>button.disabled=disabled);
+  const readySet=new Set(status.readyIds.map(Number));
+  singleButtons.forEach(button=>button.disabled=disabled||!readySet.has(Number(button.dataset.landId)));
   setText("claimAllStatus",status.reason);
  }catch(error){
   if(allButton)allButton.disabled=true;
