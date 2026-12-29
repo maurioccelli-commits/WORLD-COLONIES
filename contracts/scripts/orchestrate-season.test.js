@@ -47,6 +47,20 @@ test("package exposes the orchestration command", () => {
   assert.equal(pkg.scripts["orchestrate:season"], "hardhat run scripts/orchestrate-season.js --network worldchainSepolia");
 });
 
+test("presale is scheduled before gameplay and does not generate production", () => {
+  const manager = fs.readFileSync(path.join(__dirname, "../contracts/seasonal/SeasonManager.sol"), "utf8");
+  const production = fs.readFileSync(path.join(__dirname, "../contracts/../contracts/seasonal/ProductionEngine.sol"), "utf8");
+  const creator = fs.readFileSync(path.join(__dirname, "create-season.js"), "utf8");
+  assert.match(manager, /presaleStartTimeOf/);
+  assert.match(manager, /block\.timestamp >= presaleStartTimeOf\[seasonId\]/);
+  assert.match(manager, /SeasonState\.Presale/);
+  assert.match(creator, /durationDays, presaleDays/);
+  assert.match(creator, /presaleDays \* 86400n/);
+  assert.match(production, /if \(productionStart < seasonStartTime\) productionStart = seasonStartTime/);
+  assert.match(production, /uint256\(productionStart\) \+ CLAIM_INTERVAL/);
+  assert.match(source, /presalePurchasesGenerateProduction: false/);
+});
+
 test("presale duration is configurable and defaults to three days in the example", () => {
   const example = JSON.parse(fs.readFileSync(path.join(__dirname, "../season-config.example.json"), "utf8"));
   assert.equal(example.season.presaleDays, 3);
