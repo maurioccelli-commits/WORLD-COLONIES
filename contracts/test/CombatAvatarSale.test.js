@@ -15,13 +15,11 @@ describe("Combat avatar soulbound sale", function () {
     const season = await manager.seasons(1);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
-    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 30);
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 100);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
 
-    const Vault = await ethers.getContractFactory("PrizeVault");
+    const Vault = await ethers.getContractFactory("MerklePrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
-    await vault.setRankingEngine(1, await ranking.getAddress());
-    await vault.setPrizeSchedule(1, [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)]);
 
     const AvatarNFT = await ethers.getContractFactory("CombatAvatarNFT");
     const avatarNFT = await AvatarNFT.deploy(owner.address);
