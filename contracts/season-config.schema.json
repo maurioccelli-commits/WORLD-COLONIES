@@ -24,8 +24,7 @@
       "properties": {
         "durationDays": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 365
+          "minimum": 1
         },
         "landPriceWld": {
           "$ref": "#/$defs/positiveWld"
