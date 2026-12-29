@@ -99,14 +99,11 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         address developmentTreasury_,
         address creatorTreasury_,
         uint256 seasonId_,
-        uint256 shieldPrice_,
-        uint256 attackBoostPrice_,
         uint256 prizeBps_,
         uint256 developmentBps_,
         uint256 creatorBps_,
         uint256 liquidityBps_
     ) Ownable(initialOwner) {
-        if (shieldPrice_ == 0 || attackBoostPrice_ == 0) revert InvalidPrice();
         if (prizeBps_ != 7500 || developmentBps_ != 1000 || creatorBps_ != 1000 || liquidityBps_ != 500) revert InvalidRevenueSplit();
         if (seasonId_ == 0) revert InvalidSeason();
         if (initialOwner == address(0) || wld_ == address(0) || landNFT_ == address(0) ||
