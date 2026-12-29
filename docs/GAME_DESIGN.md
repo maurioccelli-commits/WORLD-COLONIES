@@ -26,8 +26,8 @@ Los jugadores compran parcelas soulbound, desarrollan su producción, obtienen C
 - La fuerza se calcula con el saldo CLY de wallet dividido entre avatares; el CLY no se reserva ni se quema por atacar.
 - Defensa automática por nivel y especialización; no consume CLY.
 - Botín determinista: `R = P × 0,50 × ((A − D) / A)` cuando A>D; en otro caso cero.
-- Escudo: 0,05 WLD, dura 3 horas, máximo dos usos diarios por parcela.
-- Potenciador: 0,05 WLD y +25 puntos porcentuales fijos por ataque, con máximo 125%.
+- Escudo: precio elegido por el administrador para cada temporada; dura 3 horas, máximo dos usos diarios por parcela.
+- Potenciador: precio elegido por el administrador para cada temporada y +25 puntos porcentuales fijos por ataque, con máximo 125%.
 
 ## Puntuación y ranking
 - La puntuación se genera solo mediante producción efectivamente cobrada y robos válidos no nulos.
@@ -46,7 +46,7 @@ Los jugadores compran parcelas soulbound, desarrollan su producción, obtienen C
 - La hoja Merkle liga temporada, bloque snapshot, wallet, puntuación exacta, puesto e importe del premio.
 
 ## Economía
-Las ventas de parcelas, avatares y consumibles distribuyen 72,5% a premios, 12,5% a desarrollo y operación, 10% al creador y 5% a tesorería de liquidez. El pozo de premios es el incentivo central; no existe obligación de sostener el precio del token de temporada al finalizar.
+Las ventas de parcelas, avatares y consumibles distribuyen 75% a premios, 10% a desarrollo directo, 5% a tesorería de liquidez dentro del 15% de desarrollo y operación, y 10% al creador. El pozo de premios es el incentivo central; no existe obligación de sostener el precio del token de temporada al finalizar.
 
 ## Identidad
 World ID es opcional y solo verifica humanidad. No otorga ventajas competitivas ni modifica puntuación, elegibilidad o premios.
