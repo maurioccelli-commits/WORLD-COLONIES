@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("Combat avatar soulbound sale", function () {
-  async function deployFixture() {
+  async function deployFixture(options = {}) {
     const [owner, buyer, development, creator, outsider] = await ethers.getSigners();
 
     const MockWLD = await ethers.getContractFactory("MockWLD");
@@ -44,7 +44,7 @@ describe("Combat avatar soulbound sale", function () {
     await avatarNFT.setSale(await sale.getAddress());
     await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 5 * 24 * 60 * 60]);
     await ethers.provider.send("evm_mine", []);
-    await manager.openAvatarSales(1);
+    if (options.openAvatarSales !== false) await manager.openAvatarSales(1);
 
     const price = ethers.parseUnits("2.5", 18);
     await wld.mint(buyer.address, ethers.parseUnits("1000", 18));
