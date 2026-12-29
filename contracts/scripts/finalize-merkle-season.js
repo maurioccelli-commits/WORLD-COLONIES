@@ -84,8 +84,8 @@ async function processSeason({ manager, managerOwner, provider, operator, season
   }
   const isOwner = operator.address.toLowerCase() === vaultOwner.toLowerCase();
   const canPublishRoot = isOwner || await vault.authorizedFinalizers(seasonId, operator.address);
-  if (!rootPublished && !canPublishRoot) {
-    console.log(`Season ${seasonId}: finalizer wallet is not authorized for root publication; skipped.`);
+  if (!canPublishRoot) {
+    console.log(`Season ${seasonId}: finalizer wallet is not authorized for root publication/finality; skipped.`);
     return;
   }
 
