@@ -117,7 +117,8 @@ function drawGlobe(){
  ctx.strokeStyle="#aab7c015";ctx.lineWidth=1;
  for(let k=0;k<3;k++){ctx.beginPath();ctx.ellipse(cx,cy,r*(1.2+k*.16),r*(.25+k*.055),-.22,0,Math.PI*2);ctx.stroke()}
  const glow=ctx.createRadialGradient(cx-r*.32,cy-r*.38,r*.025,cx,cy,r*1.12);
- glow.addColorStop(0,"#f2c4e9");glow.addColorStop(.18,"#c66b9e");glow.addColorStop(.48,"#85406f");glow.addColorStop(.78,"#49284f");glow.addColorStop(1,"#160f2b");
+ // Base planetaria menos roja y más translúcida para que las parcelas destaquen.
+ glow.addColorStop(0,"#d9c4df88");glow.addColorStop(.18,"#98718f88");glow.addColorStop(.48,"#604b7088");glow.addColorStop(.78,"#342b5088");glow.addColorStop(1,"#160f2b99");
  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=glow;ctx.fill();
  ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
  // Textura planetaria: mares oscuros, relieve mineral, cráteres y vetas bajo la cuadrícula.
@@ -126,8 +127,8 @@ function drawGlobe(){
   const a=terrainSeed(n+4)*Math.PI*2,rad=Math.sqrt(terrainSeed(n+91))*.94*r;
   const tx=cx+Math.cos(a)*rad,ty=cy+Math.sin(a)*rad*.82,sz=2+terrainSeed(n+207)*Math.max(3,r*.055);
   ctx.beginPath();ctx.ellipse(tx,ty,sz*1.45,sz*.72,a,0,Math.PI*2);
-  ctx.fillStyle=n%4===0?"#f2a4cb18":n%4===1?"#160d241c":"#e7c3df12";ctx.fill();
-  ctx.strokeStyle="#f7c4df12";ctx.lineWidth=.7;ctx.stroke();
+  ctx.fillStyle=n%4===0?"#d8b9df12":n%4===1?"#160d2410":"#d6c7e20b";ctx.fill();
+  ctx.strokeStyle="#e7d7ef0c";ctx.lineWidth=.7;ctx.stroke();
  }
  for(let n=0;n<26;n++){
   const a=terrainSeed(n+601)*Math.PI*2,rad=Math.sqrt(terrainSeed(n+809))*.9*r;
@@ -148,6 +149,33 @@ function drawGlobe(){
   const xx=p.x*cyaw-p.z*syaw,zz=p.x*syaw+p.z*cyaw,yy=p.y*cp-zz*sp,depth=p.y*sp+zz*cp;
   return {x:cx+xx*r,y:cy-yy*r,depth};
  }));
+ // Casquetes polares de hielo: ocupan las zonas libres por encima y debajo
+ // de la grilla de parcelas, siguiendo la orientación real del planeta.
+ const drawPolarIce=(row,poleY)=>{
+  const poleDepth=poleY*sp;
+  if(poleDepth<=-.08)return;
+  const boundary=gridVertices[row];
+  ctx.save();
+  ctx.beginPath();
+  for(let i=0;i<boundary.length;i++){
+   const p=boundary[i];
+   if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
+  }
+  ctx.closePath();
+  const ice=ctx.createLinearGradient(cx,cy-r*.95,cx,cy+r*.95);
+  ice.addColorStop(0,"#f5fdffed");ice.addColorStop(.45,"#bceafaD9");ice.addColorStop(1,"#80c9eaa8");
+  ctx.fillStyle=ice;ctx.fill();
+  ctx.strokeStyle="#f4fcffcc";ctx.lineWidth=Math.max(1.2,2*globeState.zoom/2);ctx.stroke();
+  // Vetado suave para dar aspecto de hielo, sin tapar el borde de las parcelas.
+  ctx.globalAlpha=.24;ctx.strokeStyle="#ffffff";ctx.lineWidth=1;
+  for(let k=0;k<5;k++){
+   const p=boundary[Math.floor((boundary.length-1)*k/4)];
+   ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo(cx+(p.x-cx)*.45,cy+(p.y-cy)*.45,cx+(p.x-cx)*.12,cy+(p.y-cy)*.12);ctx.stroke();
+  }
+  ctx.restore();
+ };
+ drawPolarIce(0,1);
+ drawPolarIce(down,-1);
  // Dibujar siempre las 18.000 parcelas. La optimización no debe omitir
  // parcelas visibles: se conserva el renderizado directo sin arrays temporales.
  const scale=Math.min(2.8,Math.sqrt(globeState.zoom));
