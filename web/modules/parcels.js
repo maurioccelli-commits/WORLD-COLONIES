@@ -151,29 +151,42 @@ async function refreshAll(){
 }
 
 async function renderLands(signal){
- const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentLand=land,currentProduction=production,currentProgression=progression;
+ const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentLand=land,currentProduction=production,currentProgression=progression,currentManager=manager;
  const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  const host=$("landList");
  if(!ownedIds.length){if(isCurrent())host.innerHTML='<div class="empty">Todavía no tenés parcelas. Comprá la próxima parcela cuando la venta esté activa.</div>';return}
+ let now=0n,interval=0n,phase=0,cooldownSupported=false;
+ if(currentProduction){
+  try{
+   const values=await Promise.all([currentProduction.CLAIM_INTERVAL(),currentManager.currentSeasonPhase(seasonId),(readProvider||provider).getBlock("latest")]);
+   interval=BigInt(values[0]);phase=Number(values[1]);now=BigInt(values[2].timestamp);cooldownSupported=typeof currentProduction.lastParcelClaimAt==="function";
+  }catch{}
+ }
  const cards=[],displayIds=ownedIds.slice(0,60);
  for(let offset=0;offset<displayIds.length;offset+=20){
   const batch=displayIds.slice(offset,offset+20);
   const data=await Promise.all(batch.map(async id=>{
-   const [minted,pending,defense]=await Promise.all([
+   const [minted,pending,defense,lastClaim]=await Promise.all([
     currentLand.mintedAt(id),
     currentProduction?currentProduction.pendingProduction(id):[0n,0n],
-    currentProgression?currentProgression.defensePercentageOf(id):null
+    currentProgression?currentProgression.defensePercentageOf(id):null,
+    cooldownSupported?currentProduction.lastParcelClaimAt(id):0n
    ]);
-   return {id,minted,amount:pending[1]??pending.amount??0n,hours:pending[0]??pending.completeHours??0n,defensePercent:defense};
+   const previous=BigInt(lastClaim),next=previous===0n?BigInt(minted)+interval:previous+interval;
+   const amount=BigInt(pending[1]??pending.amount??0n);
+   const ready=cooldownSupported&&(phase===1||phase===2)&&now>=next&&amount>0n;
+   return {id,minted,amount,hours:pending[0]??pending.completeHours??0n,defensePercent:defense,next,ready};
   }));
   if(!isCurrent())return;
   for(const item of data){
    const defenseText=item.defensePercent===null?"—":fmt(item.defensePercent,18,2)+"%";
-   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><small>Producción sin reclamar</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>Defensa automática</small><div class="amount">'+defenseText+'</div><small>'+item.hours.toString()+' horas completas para reclamar</small></article>');
+   const claimStatus=!cooldownSupported?"Reclamo individual disponible al activar la nueva versión":item.ready?"Producción disponible para reclamar":"Próximo reclamo en "+timeString(Math.max(0,Number(item.next-now)));
+   const claimButton='<button class="secondary parcelClaimBtn" data-land-id="'+item.id+'" onclick="claimSingleProduction('+item.id+')" '+(!item.ready||productionClaimInFlight?"disabled":"")+'>Reclamar</button>';
+   cards.push('<article class="land"><div class="planet '+(item.id%3===0?"ice":item.id%3===1?"":"desert")+'"></div><b>Parcela #'+item.id+'</b><small>Adquirida · '+new Date(Number(item.minted)*1000).toLocaleDateString("es-AR")+'</small><small>Producción sin reclamar</small><div class="amount">'+fmt(item.amount,tokenDecimals)+' '+tokenSymbol+'</div><small>Defensa automática</small><div class="amount">'+defenseText+'</div><small>'+item.hours.toString()+' horas completas acumuladas</small><small>'+claimStatus+'</small>'+claimButton+'</article>');
   }
  }
  if(!isCurrent())return;
- host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo global incluye todas tus parcelas en una única transacción.</div>':"");
+ host.innerHTML=cards.join()+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. Podés reclamar toda la producción habilitada o elegir lotes de hasta 100 parcelas.</div>':"");
  if(typeof refreshProductionClaimButton==="function")await refreshProductionClaimButton(signal);
 }
 
