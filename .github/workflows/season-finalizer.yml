@@ -27,7 +27,7 @@ jobs:
       - name: Check explicit keeper enablement
         id: gate
         env:
-          CONFIRM_SEASON_FINALIZATION: ${{ secrets.CONFIRM_SEASON_FINALIZATION }}
+          CONFIRM_MERKLE_SEASON_FINALIZATION: ${{ secrets.CONFIRM_MERKLE_SEASON_FINALIZATION }}
         run: |
           if [ "$CONFIRM_SEASON_FINALIZATION" != "YES" ]; then
             echo "enabled=false" >> "$GITHUB_OUTPUT"
