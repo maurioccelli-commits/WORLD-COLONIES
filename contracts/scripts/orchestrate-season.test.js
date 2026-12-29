@@ -22,6 +22,9 @@ test("all season prices and duration must be supplied explicitly", () => {
   }
   assert.match(source, /Faltan decisiones o direcciones obligatorias/);
   assert.match(source, /approvalRequired: true/);
+  assert.match(source, /SEASON_CONFIG_PATH/);
+  assert.match(source, /administratorApproved !== true/);
+  assert.match(source, /openSalesApproved !== false/);
 });
 
 test("execution requires explicit approval and leaves sales closed", () => {
