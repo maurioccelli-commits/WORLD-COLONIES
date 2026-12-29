@@ -43,6 +43,15 @@ test("orchestration runs creation before module deployment and refuses blind ret
   assert.match(source, /seasonId !== beforeCount \+ 1n/);
 });
 
+test("partial season recovery requires an explicit ID, matching config and pre-presale state", () => {
+  assert.match(source, /RESUME_SEASON_ID/);
+  assert.match(source, /season-created-needs-module-preparation/);
+  assert.match(source, /La configuración actual no coincide exactamente/);
+  assert.match(source, /La preventa ya comenzó/);
+  assert.match(source, /Se detectó configuración parcial de módulos/);
+  assert.match(source, /No se creará otra temporada/);
+});
+
 test("package exposes the orchestration command", () => {
   assert.equal(pkg.scripts["orchestrate:season"], "hardhat run scripts/orchestrate-season.js --network worldchainSepolia");
 });
