@@ -117,8 +117,8 @@ async function main() {
     durationDays: Number(process.env.SEASON_DURATION_DAYS),
     presaleDays: Number(process.env.PRESALE_DURATION_DAYS),
     presalePurpose: "parcel sales to build the season token pool liquidity",
-    presaleContractSupport: "pending",
-    presaleEnabled: false,
+    presaleContractSupport: "timestamp-driven",
+    presaleEnabled: Number(process.env.PRESALE_DURATION_DAYS) > 0,
     pricesWld: {
       land: process.env.LAND_PRICE_WLD,
       avatar: process.env.COMBAT_AVATAR_PRICE_WLD,
@@ -126,7 +126,9 @@ async function main() {
       attackBoost: process.env.ATTACK_BOOST_PRICE_WLD
     },
     approvalRequired: true,
-    salesOpen: false
+    salesOpen: false,
+    productionStartsAtSeasonStart: true,
+    presalePurchasesGenerateProduction: false
   };
   console.log("
 WORLD COLONIES · RESUMEN DE TEMPORADA
@@ -199,6 +201,7 @@ Vista previa únicamente. No se ha enviado ninguna transacción. Para ejecutar, 
     ...plan,
     seasonId: seasonId.toString(),
     seasonToken: season.token,
+    presaleStartTime: Number(await manager.presaleStartTimeOf(seasonId)),
     startTime: Number(season.startTime),
     endTime: Number(season.endTime),
     createdAt: new Date().toISOString(),
