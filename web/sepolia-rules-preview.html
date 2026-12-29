@@ -462,35 +462,53 @@ body{padding-bottom:104px}
 <section id="page-rules" class="page">
   <div class="layout">
     <section class="panel">
-      <h3>📜 Reglas esenciales</h3>
+      <h3>📜 Temporadas, parcelas y producción</h3>
       <table class="table">
-        <tr><td>Temporada</td><td>Duración elegida al crearla; 15 días por defecto</td></tr>
-        <tr><td>Parcelas</td><td>16.500 a la venta · 1.500 reservadas para premios · NFT soulbound</td></tr>
-        <tr><td>Compra de tierras</td><td>1 WLD por parcela</td></tr>
-        <tr><td>Producción</td><td>Token propio de cada temporada</td></tr>
-        <tr><td>Avatares de combate</td><td>NFT soulbound · 1 ataque por avatar en cada ronda de 6 horas</td></tr>
-        <tr><td>Combate</td><td>Un mismo jugador no puede atacar la misma parcela más de una vez por ronda</td></tr>
-        <tr><td>Escudo</td><td>0,05 WLD · protección de 3 horas · máximo 2 usos diarios por parcela</td></tr>
-        <tr><td>Potenciador</td><td>0,05 WLD · +25 puntos porcentuales por ataque · máximo 125%</td></tr>
-        <tr><td>Pozo de premios</td><td>72,5% de los ingresos de ventas</td></tr>
-        <tr><td>Desarrollo y operación</td><td>27,5% restante de los ingresos</td></tr>
+        <tr><td>Temporada</td><td>Duración configurable; 15 días por defecto, dividida en 3 fases iguales.</td></tr>
+        <tr><td>Fases</td><td>1. Producción · 2. Producción y ataques · 3. Guerra total.</td></tr>
+        <tr><td>Parcelas</td><td>18.000 en total: 16.500 destinadas a venta y 1.500 reservadas para premios especiales. NFT soulbound.</td></tr>
+        <tr><td>Compra de tierras</td><td>1 WLD por parcela como precio inicial. Compra agrupada de 1 a 100: el contrato elige IDs disponibles y ejecuta todo atómicamente.</td></tr>
+        <tr><td>Avatares</td><td>2,50 WLD como precio inicial. NFT soulbound. La venta se habilita automáticamente al comenzar la fase 2; cada avatar da un ataque por ronda.</td></tr>
+        <tr><td>Producción</td><td>Token CLY propio de cada temporada. Reclamo global cada 3 horas; no se puede reclamar durante Guerra total.</td></tr>
+        <tr><td>Pozo de premios</td><td>72,5% de los ingresos de ventas.</td></tr>
+        <tr><td>Desarrollo y operación</td><td>27,5% restante de los ingresos.</td></tr>
       </table>
+      <h3 style="margin-top:16px">📈 Producción por nivel</h3>
+      <table class="table">
+        <tr><th>Nivel</th><th>CLY / parcela / hora</th><th>Nivel</th><th>CLY / parcela / hora</th></tr>
+        <tr><td>1</td><td>1</td><td>6</td><td>32</td></tr>
+        <tr><td>2</td><td>2</td><td>7</td><td>64</td></tr>
+        <tr><td>3</td><td>4</td><td>8</td><td>128</td></tr>
+        <tr><td>4</td><td>8</td><td>9</td><td>256</td></tr>
+        <tr><td>5</td><td>16</td><td>10</td><td>512</td></tr>
+      </table>
+      <p class="small muted">Especialización minera: +2,5 puntos porcentuales por nivel (hasta +25%). Especialización defensiva: +1 punto de defensa por nivel (hasta +10%). Se elige al pasar de nivel 1 a 2 y queda fija durante la temporada. Las parcelas especializadas pagan 25% adicional en cada mejora.</p>
     </section>
     <section class="panel">
-      <h3>🏆 Puntuación y premios</h3>
-      <div class="notice good"><b>La puntuación histórica permanece aunque gastes o transfieras CLY.</b></div>
+      <h3>⚔️ Ataque y defensa</h3>
       <ul class="small">
-        <li>La producción efectivamente reclamada y los robos válidos con botín positivo generan puntos de ranking. Comprar o recibir CLY no genera puntos.</li>
-        <li>Comprar, vender, transferir o gastar CLY no modifica los puntos históricos. Las transferencias siguen habilitadas después del cierre y durante la revisión Merkle. Para cobrar, debés reunir CLY suficiente para quemar exactamente tu puntuación final y poseer al menos una parcela comprada en esa temporada.</li>
-        <li>La quema de CLY y el pago del premio WLD se realizan en la misma transacción; si una parte falla, todo se revierte.</li>
-        <li>Hasta 100 ganadores: puestos 1.º–10.º: 15%, 10%, 7%, 5%, 4%, 3,5%, 3%, 2,5%, 2% y 1,5%; puestos 11.º–30.º: 1% cada uno; 31.º–50.º: 0,5% cada uno; 51.º–100.º: 0,33% cada uno.</li>
-        <li>Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo; los residuos indivisibles se asignan a los puestos superiores.</li>
-        <li>La raíz Merkle tiene 24 horas de revisión pública. Los premios se reclaman dentro de los 30 días desde el cierre; luego, los importes no reclamados pasan a administración.</li>
+        <li>Rondas globales de seis horas: 22:00, 04:00, 10:00 y 16:00, hora de Argentina. Cada avatar permite un ataque por ronda; un atacante no puede repetir objetivo en la misma ronda.</li>
+        <li>Se puede atacar sin poseer parcelas. Los ataques solo están habilitados en las fases 2 y 3.</li>
+        <li>La fuerza se calcula con el saldo CLY actual de la wallet dividido entre todos sus avatares. Umbrales por avatar: 12,5 CLY = 10%; 25 = 20%; 50 = 30%; 100 = 40%; 200 = 50%; 400 = 60%; 800 = 70%; 1.600 = 80%; 3.200 = 90%; 6.400 = 100%.</li>
+        <li>Asignar CLY a un ataque no bloquea, reserva ni quema tokens. La defensa es automática según nivel y especialización; no existe reserva defensiva de CLY. El empate favorece al defensor.</li>
+        <li>Solo se puede robar producción pendiente y no reclamada. El CLY ya reclamado y acreditado en la wallet no puede ser robado.</li>
+      </ul>
+      <div class="notice">Botín: si A es mayor que D, R = P × 0,50 × ((A − D) / A). Si A ≤ D, el robo es cero. P es la producción pendiente real; el límite del 50% aplica a cada ataque individual.</div>
+      <h3 style="margin-top:16px">🛡️ Consumibles</h3>
+      <ul class="small">
+        <li>Escudo: precio inicial 0,05 WLD; protege una parcela durante 3 horas; máximo 2 activaciones por parcela y día calendario argentino.</li>
+        <li>Potenciador: precio inicial 0,05 WLD; suma 25 puntos porcentuales fijos al ataque, hasta un máximo de 125%; se consume al atacar.</li>
+      </ul>
+      <h3 style="margin-top:16px">🏆 Puntuación y premios</h3>
+      <ul class="small">
+        <li>Solo la producción efectivamente reclamada y los robos válidos con botín positivo generan puntuación. Comprar o recibir CLY no genera puntos; gastar, vender o transferir CLY no borra los puntos históricos.</li>
+        <li>Para cobrar un premio WLD se requiere una parcela comprada en esa temporada y quemar, en la misma transacción, CLY equivalente exactamente a la puntuación final.</li>
+        <li>Hasta 100 ganadores. Puestos 1.º–10.º: 15%, 10%, 7%, 5%, 4%, 3,5%, 3%, 2,5%, 2% y 1,5%; puestos 11.º–30.º: 1% cada uno; 31.º–50.º: 0,5% cada uno; 51.º–100.º: 0,33% cada uno.</li>
+        <li>Con menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo. La raíz Merkle tiene 24 horas de revisión pública; el plazo de reclamo es de 30 días desde el cierre.</li>
       </ul>
     </section>
   </div>
 </section>
-
 <p class="foot">WORLD COLONIES · Copia de revisión · Solo lectura · Los contratos Sepolia existentes no implementan necesariamente esta candidata. No se envían transacciones.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
