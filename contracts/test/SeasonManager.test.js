@@ -59,6 +59,37 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.presaleSecondsRemaining(1)).to.equal(0n);
   });
 
+  it("requires explicit administrator approval to open avatar sales from phase two", async function () {
+    const [owner, outsider] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const start = now + 100;
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Avatar Sale", "AVS1", start, 15, 0);
+
+    const Avatar = await ethers.getContractFactory("CombatAvatarNFT");
+    const avatar = await Avatar.deploy(owner.address);
+    await avatar.configureSeasonIdentity(1);
+    await manager.setSeasonAvatarNFT(1, await avatar.getAddress());
+
+    expect(await manager.getModuleState(1, 1)).to.equal(2n);
+    await moveTo(start + 5 * 24 * 60 * 60 - 1);
+    expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
+    await expect(manager.openAvatarSales(1)).to.be.revertedWithCustomError(manager, "SaleWindowNotStarted");
+
+    await moveTo(start + 5 * 24 * 60 * 60);
+    expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
+    await expect(manager.connect(outsider).openAvatarSales(1)).to.be.reverted;
+    await expect(manager.openAvatarSales(1)).to.emit(manager, "AvatarSalesOpened").withArgs(1, owner.address);
+    expect(await manager.avatarSalesOpened(1)).to.equal(true);
+    expect(await manager.activeAvatarSalesSeason()).to.equal(1n);
+
+    await manager.setModuleState(1, 1, 1, ethers.id("pause avatar sales"));
+    expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
+    await manager.setModuleState(1, 1, 0, ethers.id("resume avatar sales"));
+    expect(await manager.activeAvatarSalesSeason()).to.equal(1n);
+  });
+
   it("creates a unique token and fixes the explicitly configured season window", async function () {
     const { manager, token, start } = await deployFixture();
     const season = await manager.seasons(1);
