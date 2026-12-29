@@ -306,7 +306,7 @@ async function main() {
     landProgression: await progression.getAddress(),
     combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : localWorldChainSepoliaFork ? "SIMULATED ON LOCAL WORLD CHAIN SEPOLIA FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
-    avatarSaleStatus: "AUTOMATIC: opens at phase two when the AvatarSales module is configured and not paused",
+    avatarSaleStatus: "ADMIN_APPROVAL_REQUIRED: opens only after explicit administrator approval from phase two",
     provisionalParameters: {
       landPriceWld,
       tokensPerLandPerHour: "1",
