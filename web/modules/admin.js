@@ -669,10 +669,14 @@ function renderAdminOperations(){
    if(r.state===0){
     btn.textContent="Pausar venta";
     btn.addEventListener("click",()=>setAdminModuleState(item.id,1));
-   }else{
-    btn.textContent=r.state===1?"Reanudar venta":item.sale==="land"?"Abrir venta de parcelas":"Activar módulo de venta automática";
+   }else if(item.sale==="land"){
+    btn.textContent=r.state===1?"Reanudar venta de parcelas":"Abrir venta de parcelas";
     btn.disabled=btn.disabled||!r.canOpen;
-    btn.addEventListener("click",()=>item.sale==="land"?openAdminSale(item.sale):setAdminModuleState(item.id,0));
+    btn.addEventListener("click",()=>openAdminSale("land"));
+   }else{
+    btn.textContent=r.state===1?"Reanudar venta de avatares":"Abrir venta de avatares";
+    btn.disabled=btn.disabled||!r.canOpen;
+    btn.addEventListener("click",()=>r.state===1?setAdminModuleState(item.id,0):openAdminSale("avatar"));
    }
   }else{
    btn.textContent=r.state===0?"Pausar módulo":r.state===2?"Activar módulo":r.state===3?"Completado":"Reanudar módulo";
@@ -708,7 +712,7 @@ async function refreshAdminOperations(){
     if(!landLocal.configured){operational=false;detail+=" Contrato de venta local sin comprobar.";}
     else{operational=operational&&landLocal.started&&!landLocal.paused;detail+=" Contrato local: "+(!landLocal.started?"sin iniciar":landLocal.paused?"pausado":"iniciado y activo")+".";}
    }else if(x.sale==="avatar"){
-    const phaseTwoStart=start+Math.floor((end-start)/3);canOpen=now<end&&state!==3;
+    const phaseTwoStart=start+Math.floor((end-start)/3);canOpen=now>=phaseTwoStart&&now<end&&state!==3;
     detail+=" Venta de avatares: apertura administrativa requerida desde fase 2 ("+formatSeasonTimestamp(phaseTwoStart)+"). "+(now<phaseTwoStart?"aún no permitida":now<end&&state===0?"ventana abierta":now<end?"pendiente de aprobación o pausada":"temporada cerrada")+".";
     if(!avatarLocal.configured){operational=false;detail+=" Contrato de venta local sin comprobar.";}
     else{const windowExpected=now>=phaseTwoStart&&now<end&&state===0;operational=operational&&(!windowExpected||avatarLocal.started)&&!avatarLocal.paused;detail+=" Contrato local: "+(avatarLocal.paused?"pausado":avatarLocal.started?"iniciado":"esperando apertura administrativa")+".";}
