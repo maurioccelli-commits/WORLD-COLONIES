@@ -30,7 +30,7 @@ El panel de actividad on-chain está en administración, no en la pantalla princ
 - Reclamar la producción de todas las parcelas en una sola transacción global, con intervalo de 3 horas. La interfaz muestra la próxima hora disponible y bloquea el botón durante Guerra total.
 - Comprar avatares soulbound.
 - Atacar en fases 2 y 3, con un intento por avatar y ronda fija de seis horas. El CLY de wallet se divide entre los avatares; no se bloquea ni se quema al atacar.
-- Comprar y activar escudos y potenciadores desde `CombatConsumables`. Escudo: 0,05 WLD; potenciador: 0,15 WLD por defecto, provisional. La interfaz lee los precios reales del contrato.
+- Comprar y activar escudos y potenciadores desde `CombatConsumables`. Los precios de escudos y potenciadores son elegidos por el administrador para cada temporada; no hay importes predeterminados.
 - Usar el potenciador para sumar 25 puntos porcentuales a un ataque.
 - Mejorar parcelas hasta nivel 10; la especialización se elige al pasar de nivel 1 a 2.
 - Ver el ranking LIVE desde el API externo del indexador cuando `rankingApiUrl` esté configurado. El ranking final se fija con la raíz Merkle; `RankingEngine` no es la fuente autoritativa del ranking final.
@@ -55,7 +55,7 @@ Las operaciones de un solo contrato (reclamos, ataques, mejoras, activación de 
 
 ## Administración
 
-- En esta etapa, el owner es una cuenta individual. No hay Safe 2-de-3 configurada.
+- En esta etapa, el owner es una cuenta individual. El flujo de esta rama usa exclusivamente la billetera EOA propietaria.
 - El panel de administración ejecuta comprobaciones reales de RPC, temporada, parcelas, avatares, producción, combate, consumibles, ranking y premios.
 - El módulo de consumibles usa el ID 9 de SeasonManager y verifica vínculos entre SeasonManager, CombatEngine, CombatConsumables, temporada y NFT de parcelas.
 - Las concesiones de parcelas y avatares se hacen mediante `AdminAssetController`, con verificación de PlayerRegistry y niveles 1–10.
