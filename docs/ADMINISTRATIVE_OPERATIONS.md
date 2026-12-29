@@ -42,12 +42,12 @@ Antes del inicio de una temporada, verificar:
 
 Reparto aprobado de ventas de parcelas y avatares:
 
-- 72,5% pozo de premios.
-- 12,5% desarrollo y operación.
+- 75% pozo de premios.
+- 10% desarrollo directo.
 - 10% creador.
 - 5% liquidez.
 
-El 5% de WLD de parcelas, avatares y consumibles puede acumularse o enviarse a una tesorería de liquidez configurada. Todos usan el reparto fijo 72,5/12,5/10/5. La contraparte CLY proviene de la tesorería del proyecto. El gestor AMM aún no está implementado; no apuntar la tesorería directamente a un router sin un gestor probado.
+El 5% de WLD de parcelas, avatares y consumibles puede acumularse o enviarse a una tesorería de liquidez configurada. Todos usan el reparto fijo 75/10/5/10: 75% premios, 10% desarrollo directo, 5% liquidez dentro del 15% de desarrollo y operación y 10% creador. La contraparte CLY proviene de la tesorería del proyecto. El gestor AMM aún no está implementado; no apuntar la tesorería directamente a un router sin un gestor probado.
 
 ## 5. Cierre y premios
 
