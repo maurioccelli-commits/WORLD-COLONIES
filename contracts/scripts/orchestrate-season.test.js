@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, "orchestrate-season.js"), "u
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "../package.json"), "utf8"));
 
 test("orchestrator is restricted to World Chain Sepolia and individual-wallet trial administration", () => {
-  assert.match(source, /chainId) !== 4801/);
+  assert.match(source, /chainId\) !== 4801/);
   assert.match(source, /single-owner/);
   assert.match(source, /ADMIN_OWNER_ADDRESS/);
   assert.match(source, /getCode(process.env.ADMIN_OWNER_ADDRESS)/);
