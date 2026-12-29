@@ -30,6 +30,34 @@ describe("SeasonManager and SeasonToken", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
+  it("runs a separate parcel presale clock and starts the season automatically at its end", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const day = 24 * 60 * 60;
+    const seasonStart = now + 4 * day;
+    await manager["createSeason(string,string,uint64,uint64,uint64)"](
+      "Presale Season", "PS1", seasonStart, 15, 3
+    );
+    expect(await manager.presaleStartTimeOf(1)).to.equal(BigInt(now + day));
+    expect(await manager.presaleDaysOf(1)).to.equal(3n);
+    await manager.openLandSales(1);
+
+    await moveTo(now + day);
+    expect(await manager.isPresaleActive(1)).to.equal(true);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+    expect(await manager.seasonState(1)).to.equal(4n);
+    expect(await manager.currentSeasonPhase(1)).to.equal(0n);
+
+    await moveTo(seasonStart);
+    expect(await manager.isPresaleActive(1)).to.equal(false);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+    expect(await manager.seasonState(1)).to.equal(2n);
+    expect(await manager.currentSeasonPhase(1)).to.equal(1n);
+    expect(await manager.presaleSecondsRemaining(1)).to.equal(0n);
+  });
+
   it("creates a unique token and fixes a 15-day immutable season window", async function () {
     const { manager, token, start } = await deployFixture();
     const season = await manager.seasons(1);
