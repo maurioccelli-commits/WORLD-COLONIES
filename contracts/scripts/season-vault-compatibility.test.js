@@ -16,13 +16,15 @@ test("100-position season deployment requires MerklePrizeVault and its 24-hour r
   assert.match(deploy, /function ROOT_REVIEW_PERIOD\(\) view returns\(uint64\)/);
   assert.match(deploy, /vault\.ROOT_REVIEW_PERIOD\(\)/);
   assert.match(deploy, /BigInt\(vaultReviewPeriod\) !== 86400n/);
-  assert.match(deploy, /PrizeVault legado de 30 puestos no es compatible/);
+  assert.match(deploy, /MERKLE_PRIZE_VAULT_ADDRESS/);
+  assert.doesNotMatch(deploy, /PRIZE_VAULT_ADDRESS/);
+  assert.doesNotMatch(deploy, /30 puestos/);
 });
 
-test("default season finalizer uses Merkle claims; legacy finalizer remains explicit", () => {
+test("default season finalizer uses the only supported Merkle claim path", () => {
   assert.equal(packageJson.scripts["finalize:season"], "hardhat run scripts/finalize-merkle-season.js --network worldchainSepolia");
-  assert.equal(packageJson.scripts["finalize:merkle-season"], packageJson.scripts["finalize:season"]);
-  assert.equal(packageJson.scripts["finalize:legacy-season"], "hardhat run scripts/finalize-season.js --network worldchainSepolia");
+  assert.equal(packageJson.scripts["finalize:merkle-season"], undefined);
+  assert.equal(packageJson.scripts["finalize:legacy-season"], undefined);
   assert.match(merkleFinalizer, /chainId\) !== 4801/);
   assert.match(merkleFinalizer, /ROOT_REVIEW_PERIOD\(\)/);
   assert.match(merkleFinalizer, /CONFIRM_MERKLE_SEASON_FINALIZATION !== "YES"/);
