@@ -167,7 +167,7 @@ async function main() {
   if (Number(network.chainId) !== 4801) throw new Error("El cierre Merkle automatizado está limitado a World Chain Sepolia (4801). Mainnet requiere una habilitación y revisión separadas.");
   if (process.env.CONFIRM_MERKLE_SEASON_FINALIZATION !== "YES") throw new Error("Para enviar transacciones de cierre, configurá CONFIRM_MERKLE_SEASON_FINALIZATION=YES después de revisar la temporada y las direcciones.");
   if (!process.env.SEASON_MANAGER_ADDRESS) throw new Error("Missing required environment variable: SEASON_MANAGER_ADDRESS");
-  if (!process.env.SEASON_ID || !/^\\d+$/.test(process.env.SEASON_ID) || Number(process.env.SEASON_ID) < 1) {
+  if (!process.env.SEASON_ID || !/^\d+$/.test(process.env.SEASON_ID) || Number(process.env.SEASON_ID) < 1) {
     throw new Error("SEASON_ID debe indicar explícitamente la temporada que se va a cerrar; no se procesan todas las temporadas implícitamente.");
   }
   const [operator] = await ethers.getSigners();
