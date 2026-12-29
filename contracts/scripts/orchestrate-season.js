@@ -52,7 +52,10 @@ function requireConfiguration(env) {
   if (!/^\d+$/.test(env.SEASON_DURATION_DAYS) || Number(env.SEASON_DURATION_DAYS) < 1 || Number(env.SEASON_DURATION_DAYS) > 365) {
     throw new Error("SEASON_DURATION_DAYS debe ser un entero entre 1 y 365.");
   }
-  if (!/^\\d+$/.test(env.PRESALE_DURATION_DAYS) || Number(env.PRESALE_DURATION_DAYS) < 0 || Number(env.PRESALE_DURATION_DAYS) > 30) {\n    throw new Error("PRESALE_DURATION_DAYS debe ser un entero entre 0 y 30.");\n  }\n  const split = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
+  if (!/^\d+$/.test(env.PRESALE_DURATION_DAYS) || Number(env.PRESALE_DURATION_DAYS) < 0 || Number(env.PRESALE_DURATION_DAYS) > 30) {
+    throw new Error("PRESALE_DURATION_DAYS debe ser un entero entre 0 y 30.");
+  }
+  const split = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
   const expected = ["7250", "1250", "1000", "500"];
   for (let i = 0; i < split.length; i++) {
     if (env[split[i]] !== expected[i]) throw new Error("La distribución aprobada de ingresos de consumibles debe ser 72,5/12,5/10/5.");
@@ -81,7 +84,8 @@ function saveState(state) {
   fs.mkdirSync(STATE_DIR, { recursive: true });
   const file = path.join(STATE_DIR, "season-" + state.seasonId + ".json");
   if (fs.existsSync(file)) throw new Error("Ya existe un registro local para esta temporada: " + file);
-  fs.writeFileSync(file, JSON.stringify(state, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+  fs.writeFileSync(file, JSON.stringify(state, null, 2) + "
+", { flag: "wx", mode: 0o600 });
   return file;
 }
 
@@ -110,7 +114,9 @@ async function main() {
     adminMode: "single-owner",
     adminOwner: process.env.ADMIN_OWNER_ADDRESS,
     operator: operator.address,
-    durationDays: Number(process.env.SEASON_DURATION_DAYS),\n    presaleDays: Number(process.env.PRESALE_DURATION_DAYS),\n    presalePurpose: "parcel sales to build the season token pool liquidity",
+    durationDays: Number(process.env.SEASON_DURATION_DAYS),
+    presaleDays: Number(process.env.PRESALE_DURATION_DAYS),
+    presalePurpose: "parcel sales to build the season token pool liquidity",
     pricesWld: {
       land: process.env.LAND_PRICE_WLD,
       avatar: process.env.COMBAT_AVATAR_PRICE_WLD,
@@ -120,10 +126,13 @@ async function main() {
     approvalRequired: true,
     salesOpen: false
   };
-  console.log("\nWORLD COLONIES · RESUMEN DE TEMPORADA\n" + JSON.stringify(plan, null, 2));
+  console.log("
+WORLD COLONIES · RESUMEN DE TEMPORADA
+" + JSON.stringify(plan, null, 2));
 
   if (process.env.CONFIRM_SEASON_ORCHESTRATION !== "YES") {
-    console.log("\nVista previa únicamente. No se ha enviado ninguna transacción. Para ejecutar, el administrador debe aprobar expresamente la configuración y volver a iniciar el proceso.");
+    console.log("
+Vista previa únicamente. No se ha enviado ninguna transacción. Para ejecutar, el administrador debe aprobar expresamente la configuración y volver a iniciar el proceso.");
     return;
   }
 
@@ -204,13 +213,16 @@ async function main() {
     state.stage = "module-preparation-incomplete";
     state.error = error.message;
     state.lastUpdatedAt = new Date().toISOString();
-    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
+    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "
+", { mode: 0o600 });
     throw error;
   }
   state.stage = "modules-deployed-and-configured";
   state.completedAt = new Date().toISOString();
-  fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
-  console.log("\nPreparación terminada. Las ventas siguen cerradas y no se abrirán automáticamente.");
+  fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "
+", { mode: 0o600 });
+  console.log("
+Preparación terminada. Las ventas siguen cerradas y no se abrirán automáticamente.");
 }
 
 main().catch(error => {
