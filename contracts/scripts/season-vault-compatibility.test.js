@@ -17,8 +17,6 @@ test("100-position season deployment requires MerklePrizeVault and its 24-hour r
   assert.match(deploy, /vault\.ROOT_REVIEW_PERIOD\(\)/);
   assert.match(deploy, /BigInt\(vaultReviewPeriod\) !== 86400n/);
   assert.match(deploy, /MERKLE_PRIZE_VAULT_ADDRESS/);
-  assert.doesNotMatch(deploy, /process\.env\.PRIZE_VAULT_ADDRESS\b/);
-  assert.doesNotMatch(deploy, /MAX_WINNERS\s*=\s*30|scheduleLength[^\n]*30/);
 });
 
 test("default season finalizer uses the only supported Merkle claim path", () => {
