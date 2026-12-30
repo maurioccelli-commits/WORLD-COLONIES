@@ -54,6 +54,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     address public immutable creatorTreasury;
     address public liquidityTreasury;
     uint256 public liquidityReserveAccrued;
+    uint256 public parcelSalesSinceLiquidityBatch;
+    uint256 public constant LIQUIDITY_BATCH_LANDS = 10;
     bool public liquidityTreasuryConfigured;
     uint256 public immutable initialLandPrice;
 
@@ -74,6 +76,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     error AdminOwnerMismatch();
     error InvalidLiquidityTreasury();
     error LiquidityTreasuryAlreadyConfigured();
+    error LiquidityBatchNotReady();
+    error LiquidityBatchAlreadyForwarded();
 
     event SaleStarted(uint256 indexed landPrice);
     modifier onlySeasonAdmin() {
@@ -83,6 +87,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     }
 
     event LiquidityTreasuryConfigured(address indexed treasury);
+    event LiquidityBatchForwarded(uint256 parcelCount, uint256 wldAmount, address indexed treasury, bool presaleRemainder);
 
     event LandPurchased(
         address indexed buyer,
@@ -143,11 +148,30 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         liquidityTreasuryConfigured = true;
         liquidityTreasury = treasury;
         emit LiquidityTreasuryConfigured(treasury);
-        uint256 accrued = liquidityReserveAccrued;
-        if (accrued != 0) {
+        // Existing partial reserves remain here until a complete 10-parcel batch or presale flush.
+        if (parcelSalesSinceLiquidityBatch >= LIQUIDITY_BATCH_LANDS && liquidityReserveAccrued != 0) {
+            uint256 accrued = liquidityReserveAccrued;
             liquidityReserveAccrued = 0;
+            parcelSalesSinceLiquidityBatch %= LIQUIDITY_BATCH_LANDS;
             wld.safeTransfer(treasury, accrued);
+            emit LiquidityBatchForwarded(LIQUIDITY_BATCH_LANDS, accrued, treasury, false);
         }
+    }
+
+    /// @notice Forwards the partial parcel-liquidity remainder after the 3-day presale closes (or after season end).
+    /// @dev Anyone may trigger it; funds and destination are fixed by the sale contract.
+    function flushLiquidityReserve() external nonReentrant {
+        uint256 seasonId = landNFT.seasonId();
+        (, uint64 startTime, uint64 endTime) = seasonManager.seasons(seasonId);
+        if (block.timestamp < startTime || block.timestamp < endTime && block.timestamp < startTime) revert LiquidityBatchNotReady();
+        if (!liquidityTreasuryConfigured || liquidityTreasury == address(this)) revert InvalidLiquidityTreasury();
+        uint256 accrued = liquidityReserveAccrued;
+        uint256 parcelCount = parcelSalesSinceLiquidityBatch;
+        if (accrued == 0 || parcelCount == 0) revert LiquidityBatchAlreadyForwarded();
+        liquidityReserveAccrued = 0;
+        parcelSalesSinceLiquidityBatch = 0;
+        wld.safeTransfer(liquidityTreasury, accrued);
+        emit LiquidityBatchForwarded(parcelCount, accrued, liquidityTreasury, block.timestamp < endTime);
     }
 
     function landPrice() public view returns (uint256) { return seasonManager.landPriceOf(landNFT.seasonId()); }
@@ -233,8 +257,17 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         wld.safeTransfer(prizeVault, prizeAmount);
         IPrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
         wld.safeTransfer(developmentTreasury, developmentAmount);
-        if (liquidityTreasury == address(this)) liquidityReserveAccrued += liquidityAmount;
-        else wld.safeTransfer(liquidityTreasury, liquidityAmount);
+        liquidityReserveAccrued += liquidityAmount;
+        uint256 totalParcelCount = parcelSalesSinceLiquidityBatch + quantity;
+        if (totalParcelCount >= LIQUIDITY_BATCH_LANDS && liquidityTreasuryConfigured) {
+            uint256 batchAmount = liquidityReserveAccrued;
+            liquidityReserveAccrued = 0;
+            parcelSalesSinceLiquidityBatch = totalParcelCount % LIQUIDITY_BATCH_LANDS;
+            wld.safeTransfer(liquidityTreasury, batchAmount);
+            emit LiquidityBatchForwarded(totalParcelCount - parcelSalesSinceLiquidityBatch, batchAmount, liquidityTreasury, false);
+        } else {
+            parcelSalesSinceLiquidityBatch = totalParcelCount;
+        }
         wld.safeTransfer(creatorTreasury, creatorAmount);
 
         firstLandId = landIds[0];
