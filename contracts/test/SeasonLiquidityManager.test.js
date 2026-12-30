@@ -144,10 +144,14 @@ describe("SeasonLiquidityManager", function () {
     await expect(seed(liquidity)).to.be.revertedWithCustomError(liquidity, "PoolAlreadySeeded");
   });
 
-  it("allows the owner to withdraw only residual WLD or CLY after seeding", async function () {
-    const { owner, treasury, wld, cly, clock, liquidity } = await fixture();
+  it("locks residual liquidity during the season and allows recovery only after it ends", async function () {
+    const { treasury, wld, cly, clock, liquidity } = await fixture();
     await clock.setActive(true);
     await seed(liquidity);
+    await expect(liquidity.withdrawResidual(await wld.getAddress(), treasury.address, 100))
+      .to.be.revertedWithCustomError(liquidity, "SeasonNotEnded");
+
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(await clock.endTime())]);
     await liquidity.withdrawResidual(await wld.getAddress(), treasury.address, 100);
     expect(await wld.balanceOf(treasury.address)).to.equal(100n);
     await expect(liquidity.withdrawResidual(ethers.ZeroAddress, treasury.address, 1))
