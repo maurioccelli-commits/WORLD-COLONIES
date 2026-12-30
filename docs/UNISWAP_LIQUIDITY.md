@@ -73,7 +73,7 @@ Son dos operaciones distintas:
 
 Una posición unilateral con solo SeasonToken es técnicamente posible si el rango se fija completamente fuera del precio actual. Pero mientras el precio no entre en ese rango, esa posición no ofrece liquidez activa ni cobra comisiones. No es un sustituto de la primera posición activa.
 
-El fee tier aprobado es **0,30% (`3000`)**, con **tick spacing 60**. El precio inicial de referencia queda fijado en **0,00005 WLD por CLY**. `SeasonLiquidityManager.seedPool()` valida el `sqrtPriceX96` exacto correspondiente, teniendo en cuenta el orden de direcciones de WLD/CLY; ambos tokens usan 18 decimales. El rango de ticks, el capital inicial y la política de gestión todavía requieren aprobación y cálculo operativo. No crear ni inicializar el pool hasta verificar ambos saldos.
+El fee tier aprobado es **0,30% (`3000`)**, con **tick spacing 60**. El precio inicial de referencia queda fijado en **0,00005 WLD por CLY**. `SeasonLiquidityManager.seedPool()` valida la codificación Q64.96 correspondiente (redondeada hacia abajo al entero representable), teniendo en cuenta el orden de direcciones de WLD/CLY; ambos tokens usan 18 decimales. El rango de ticks, el capital inicial y la política de gestión todavía requieren aprobación y cálculo operativo. No crear ni inicializar el pool hasta verificar ambos saldos.
 
 Uniswap v3 queda como alternativa técnica, no como la ruta inicial prevista.
 
