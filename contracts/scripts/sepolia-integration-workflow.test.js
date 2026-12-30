@@ -82,6 +82,14 @@ test("future season setup deploys fresh per-season NFT collections, sales and co
   assert.ok(moduleSetup.includes("existingEventEngine"));
 });
 
+test("scheduled keepers require an explicit provider transaction gas cap", () => {
+  assert.ok(keeperWorkflow.includes("WORLDCHAIN_SEPOLIA_MAX_TX_GAS"));
+  assert.ok(keeperWorkflow.includes('test -n "$MAX_TX_GAS"'));
+  assert.ok(merkleWorkerWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
+  assert.ok(merkleWorkerWorkflow.includes("WORLDCHAIN_SEPOLIA_MAX_TX_GAS"));
+  assert.ok(merkleWorkerWorkflow.includes("MAX_TX_GAS:"));
+});
+
 test("scheduled keeper is main-only and disabled without explicit confirmation", () => {
   assert.ok(keeperWorkflow.includes("if: github.ref == 'refs/heads/main'"));
   assert.ok(keeperWorkflow.includes("CONFIRM_SEASON_FINALIZATION: ${{ secrets.CONFIRM_SEASON_FINALIZATION }}"));
