@@ -163,7 +163,7 @@ contract LandProgression is Ownable {
     }
 
     /// @notice Upgrades one parcel. The player chooses specialization only on level 1 -> 2.
-    /// @dev Each parcel has its own six-hour cooldown, including the initial wait from minting to L1→L2. Thus L1→L10 takes at least 54 hours. Costs double from 10 to 2,560 CLY; specialized parcels pay a 25% surcharge.
+    /// @dev The first L1→L2 upgrade is available at the official season start. Each of the eight subsequent upgrades has a six-hour per-parcel cooldown, so L1→L10 takes a minimum of 48 hours from season start. Presale time never counts. Costs double from 10 to 2,560 CLY; specialized parcels pay a 25% surcharge.
     function upgradeLand(uint256 landId, Specialization specialization) external {
         if (!seasonManager.isModuleOperational(seasonId, 4)) revert ModulePaused();
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
@@ -175,8 +175,14 @@ contract LandProgression is Ownable {
         if (uint8(specialization) > uint8(Specialization.Defensive)) revert InvalidSpecialization();
 
         uint256 previousUpgradeAt = lastUpgradeAt[landId];
-        if (previousUpgradeAt == 0) previousUpgradeAt = IProgressionLand(address(landNFT)).mintedAt(landId);
-        uint256 availableAt = previousUpgradeAt + UPGRADE_COOLDOWN;
+        uint256 availableAt;
+        if (previousUpgradeAt == 0 && currentLevel == 1) {
+            // The first upgrade is available at the official season start, never during presale.
+            (, uint64 seasonStartTime,) = seasonManager.seasons(seasonId);
+            availableAt = seasonStartTime;
+        } else {
+            availableAt = previousUpgradeAt + UPGRADE_COOLDOWN;
+        }
         if (block.timestamp < availableAt) revert UpgradeCooldown(availableAt);
 
         _checkpointBeforeChange(landId);
@@ -214,11 +220,15 @@ contract LandProgression is Ownable {
     }
 
     /// @notice Earliest timestamp at which this parcel may be upgraded again.
+    /// @dev For a fresh level-1 parcel, this is the official season start; presale time is excluded.
     function nextUpgradeAt(uint256 landId) external view returns (uint256) {
         levelOf(landId);
         if (_levelOf[landId] >= MAX_LEVEL) return 0;
         uint256 referenceTime = lastUpgradeAt[landId];
-        if (referenceTime == 0) referenceTime = IProgressionLand(address(landNFT)).mintedAt(landId);
+        if (referenceTime == 0) {
+            (, uint64 seasonStartTime,) = seasonManager.seasons(seasonId);
+            return seasonStartTime;
+        }
         return referenceTime + UPGRADE_COOLDOWN;
     }
 
