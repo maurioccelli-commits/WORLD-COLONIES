@@ -282,6 +282,20 @@ describe("ProductionEngine", function () {
     expect(await token.balanceOf(playerA.address)).to.be.greaterThan(60n);
   });
 
+  it("rejects unbounded direct claim-all calls above 100 owned parcels and requires bounded batches", async function () {
+    const { playerA, minter, engine, start } = await fixture();
+    const ids = Array.from({ length: 99 }, (_, index) => index + 4);
+    const recipients = Array.from({ length: 99 }, () => playerA.address);
+    await minter.mintMany(recipients, ids);
+    await moveTo(start + 3 * 3600);
+
+    await expect(engine.connect(playerA).claimAllEligible())
+      .to.be.revertedWithCustomError(engine, "UseClaimBatch");
+    await expect(engine.connect(playerA).claimProduction())
+      .to.be.revertedWithCustomError(engine, "UseClaimBatch");
+    await engine.connect(playerA).claimBatch(ids.slice(0, 100));
+  });
+
   it("benchmarks a maximum 100-parcel production claim batch", async function () {
     const { playerB, minter, manager, engine, token, start } = await fixture();
     const ids = Array.from({ length: 100 }, (_, index) => index + 4);
