@@ -584,9 +584,12 @@ async function main() {
       WORLDCHAIN_V4_MAINNET.positionManager,
       WORLDCHAIN_V4_MAINNET.permit2
     ]);
-    const tenTokens = ethers.parseEther("10");
-    await (await forkWld.mint(await forkLiquidity.getAddress(), tenTokens)).wait();
-    await (await forkCly.mint(await forkLiquidity.getAddress(), tenTokens)).wait();
+    // The broad tick range and the approved 20,000 CLY/WLD price require
+    // more than 10 mock tokens for 1e18 liquidity. Keep this isolated fork
+    // integration generously funded; these are not production capital values.
+    const initialMockFunding = ethers.parseEther("200");
+    await (await forkWld.mint(await forkLiquidity.getAddress(), initialMockFunding)).wait();
+    await (await forkCly.mint(await forkLiquidity.getAddress(), initialMockFunding)).wait();
 
     const forkDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
     const forkWldAddress = (await forkWld.getAddress()).toLowerCase();
@@ -596,7 +599,7 @@ async function main() {
       : 560227709747861399187319382n;
     await (await forkLiquidity.seedPool(
       3000, 60, -887220, 887220, forkExpectedSqrtPriceX96, ethers.parseEther("1"),
-      tenTokens, tenTokens, forkDeadline
+      initialMockFunding, initialMockFunding, forkDeadline
     )).wait();
 
     const forkPositionManager = new ethers.Contract(
@@ -615,10 +618,11 @@ async function main() {
       throw new Error("Real Uniswap v4 position liquidity did not match the requested fork test amount.");
     }
 
-    await (await forkWld.mint(await forkLiquidity.getAddress(), tenTokens)).wait();
-    await (await forkCly.mint(await forkLiquidity.getAddress(), tenTokens)).wait();
+    const topUpMockFunding = ethers.parseEther("20");
+    await (await forkWld.mint(await forkLiquidity.getAddress(), topUpMockFunding)).wait();
+    await (await forkCly.mint(await forkLiquidity.getAddress(), topUpMockFunding)).wait();
     await (await forkLiquidity.increaseLiquidity(
-      ethers.parseEther("0.1"), ethers.parseEther("1"), ethers.parseEther("1"), forkDeadline
+      ethers.parseEther("0.1"), topUpMockFunding, topUpMockFunding, forkDeadline
     )).wait();
     await (await forkLiquidity.decreaseLiquidity(
       ethers.parseEther("0.05"), 0, 0, deployer.address, forkDeadline
@@ -637,7 +641,7 @@ async function main() {
       positionTokenId: forkPositionId.toString(),
       liquidityAfterTopUpAndPartialWithdrawal: finalForkLiquidity.toString(),
       tokenPair: "temporary MockWLD/MockWLD",
-      note: "Actual v4 contracts exercised on a local World Chain Mainnet fork only; test-only 1:1 price, 0.3% fee and ±120 tick range. These are not production parameters."
+      note: "Actual v4 contracts exercised on a local World Chain Mainnet fork only; temporary mock tokens, approved 0.00005 WLD/CLY reference price, 0.3% fee and full usable tick range. Mock funding is test-only and is not a production liquidity amount."
     };
     console.log("Uniswap v4 fork integration: seed, top-up, partial withdrawal and fee collection succeeded using temporary mock tokens.");
   }
