@@ -23,7 +23,7 @@ interface IRankingSeasonLandNFT {
 /// @dev Points are earned from claimed production and valid non-zero thefts. Parcel ownership is a separate game requirement.
 contract RankingEngine {
     uint256 public constant MAX_WINNERS = 100;
-    uint256 public constant MAX_FINALIZE_BATCH = 100;
+    uint256 public constant MAX_FINALIZE_BATCH = 250;
 
     struct Entry {
         address account;
