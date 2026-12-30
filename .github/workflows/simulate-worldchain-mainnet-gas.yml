@@ -1,6 +1,12 @@
 name: Simulate WORLD COLONIES Mainnet gas (local fork only)
 
 on:
+  push:
+    branches:
+      - optimization/atomic-sales-merkle-ranking
+    paths:
+      - ".github/workflows/simulate-worldchain-mainnet-gas.yml"
+      - "contracts/**"
   workflow_dispatch:
     inputs:
       confirmation:
@@ -46,7 +52,8 @@ jobs:
       DEPLOYMENT_REPORT_PATH: ${{ runner.temp }}/world-colonies-mainnet-fork-gas-report.json
 
     steps:
-      - name: Require simulation-only confirmation
+      - name: Require simulation-only confirmation for manual runs
+        if: github.event_name == 'workflow_dispatch'
         working-directory: .
         env:
           CONFIRMATION: ${{ inputs.confirmation }}
