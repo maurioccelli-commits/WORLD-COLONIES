@@ -131,17 +131,24 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     expect(await token.balanceOf(owner.address)).to.equal(transferAmount);
   });
 
-  it("adds 25 percentage points for a one-use attack boost and consumes exactly one item", async function () {
+  it("consumes one separate 25-point boost for each avatar attack", async function () {
     const { attacker, production, token, combat, consumables, start } = await fixture();
     await moveTo(start + 3 * 3600);
     await production.connect(attacker).claimProduction();
     await mintEligibleFromProduction(production, token, attacker.address, ethers.parseUnits("150", 18));
-    await consumables.mintAttackBoost(attacker.address, 1);
+    await consumables.mintAttackBoost(attacker.address, 2);
 
     await combat.connect(attacker).attackWithBoost(2);
-    const result = await combat.attacks(1);
-    expect(result.attackForce).to.equal(ethers.parseUnits("65", 18));
+    const first = await combat.attacks(1);
+    expect(first.attackForce).to.equal(ethers.parseUnits("65", 18));
+    expect(await consumables.attackBoostBalanceOf(attacker.address)).to.equal(1n);
+
+    // The player owns two avatars, so the second boosted attack consumes a second item.
+    await combat.connect(attacker).attackWithBoost(5);
+    const second = await combat.attacks(2);
+    expect(second.attackForce).to.be.greaterThan(ethers.parseUnits("65", 18));
     expect(await consumables.attackBoostBalanceOf(attacker.address)).to.equal(0n);
+    expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(2n);
   });
 
   it("blocks attacks during an active three-hour parcel shield without consuming an attempt", async function () {
