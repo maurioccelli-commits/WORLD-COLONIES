@@ -10,6 +10,7 @@ interface ISeasonLiquidityClock {
     function owner() external view returns (address);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
     function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function isLandSalesWindowOpen(uint256 seasonId) external view returns (bool);
 }
 
 interface ISeasonLiquidityPermit2 {
@@ -145,7 +146,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         uint256 deadline
     ) external onlyOwner nonReentrant returns (uint256 tokenId) {
         if (poolSeeded) revert PoolAlreadySeeded();
-        if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
+        if (!seasonManager.isLandSalesWindowOpen(seasonId)) revert SeasonNotActive();
         if (
             fee >= MAX_UNISWAP_FEE || tickSpacing <= 0 || tickSpacing > 32767 ||
             lowerTick >= upperTick || lowerTick < -MAX_TICK || upperTick > MAX_TICK ||
