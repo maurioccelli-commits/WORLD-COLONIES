@@ -62,6 +62,8 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
 
     bool public saleStarted;
     uint256 public nextAvailableLandId = 1;
+    /// @notice Exact number of unsold IDs in the 1–16,500 public sale inventory.
+    uint256 public saleParcelsRemaining = MAX_SALE_LAND_ID;
     mapping(uint256 => uint256) private _soldLandBitmap;
 
     error ZeroAddress();
@@ -244,6 +246,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
             // Mark during validation: duplicate IDs in this same batch are rejected in O(1).
             // Any later revert rolls the bitmap update back atomically.
             _soldLandBitmap[wordIndex] |= bit;
+            saleParcelsRemaining -= 1;
         }
 
         uint256 prizeSeasonId = seasonManager.activeLandSalesSeason();
