@@ -66,3 +66,9 @@ test("World App parcel purchases remain fail-closed until a real MiniKit batch a
  assert.ok(source.includes("La compra agrupada no está habilitada"));
  assert.ok(source.includes('setDisabled("buyBtn",!saleAvailable||window.WC_WORLD_APP_BATCH_READY!==true)'));
 });
+
+test("selected free parcels keep their detail panel visible even when purchase is unavailable",()=>{
+ assert.ok(source.includes("const showDetails=!!id;"));
+ assert.ok(source.includes('$("targetHeader").style.display=showDetails?"":"none";'));
+ assert.ok(source.includes('btn.style.display=canBuy?"":"none";'));
+});
