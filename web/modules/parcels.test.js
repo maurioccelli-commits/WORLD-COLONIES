@@ -35,8 +35,8 @@ test("every parcel purchase lot uses contract-assigned IDs and atomic exact WLD 
  assert.ok(source.includes('encodeFunctionData("buyAvailableLands",[quantity])'));
  assert.ok(source.includes("autoAssign:true,quantity"));
  assert.ok(source.includes('journal.update(row.id,{ids,status:"confirmed"'));
- assert.ok(source.includes('parsed.name==="LandPurchased"'));
- assert.ok(source.includes('parsed.name==="LandsPurchased"'));
+ assert.ok(source.includes('parsed?.name==="LandPurchased"'));
+ assert.ok(source.includes('parsed?.name==="LandsPurchased"'));
  assert.ok(source.includes("summaryValid=quantity===1?!summary"));
  assert.ok(source.includes("window.WC_WORLD_APP_BATCH_READY!==true"));
  assert.ok(source.includes('encodeFunctionData("buyLand",[id])'));
