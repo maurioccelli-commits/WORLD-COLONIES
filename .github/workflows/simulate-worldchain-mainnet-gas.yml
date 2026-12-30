@@ -25,7 +25,6 @@ jobs:
         working-directory: contracts
     env:
       WORLDCHAIN_MAINNET_FORK_URL: https://worldchain-mainnet.g.alchemy.com/public
-      HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
       ADMIN_OWNER_ADDRESS: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
       DEVELOPMENT_TREASURY_ADDRESS: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
       CREATOR_TREASURY_ADDRESS: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
@@ -94,6 +93,8 @@ jobs:
           NODE
 
       - name: Simulate full contract deployment and configuration on local Mainnet fork
+        env:
+          HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
         run: npm run simulate:worldchain-mainnet-fork
 
       - name: Validate gas report
