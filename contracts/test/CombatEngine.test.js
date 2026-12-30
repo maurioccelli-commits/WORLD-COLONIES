@@ -146,7 +146,7 @@ describe("CombatEngine · reglas globales y producción no reclamada", function 
     // The player owns two avatars, so the second boosted attack consumes a second item.
     await combat.connect(attacker).attackWithBoost(5);
     const second = await combat.attacks(2);
-    expect(second.attackForce).to.be.greaterThan(ethers.parseUnits("65", 18));
+    expect(second.attackForce).to.equal(ethers.parseUnits("65", 18));
     expect(await consumables.attackBoostBalanceOf(attacker.address)).to.equal(0n);
     expect(await combat.attacksUsedInWindow(attacker.address)).to.equal(2n);
   });
