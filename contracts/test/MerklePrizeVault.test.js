@@ -74,6 +74,17 @@ describe("MerklePrizeVault", function () {
     expect(await vault.authorizedFinalizers(1, outsider.address)).to.equal(false);
   });
 
+  it("enforces the current 100-position winner limit in the vault itself", async function () {
+    const { player, token, production, vault, start, season } = await fixture();
+    await moveTo(start);
+    await mintAndFinalizeProduction(production, token, player.address);
+    await moveTo(Number(season.endTime));
+    const snapshotBlock = await ethers.provider.getBlockNumber();
+    await expect(vault.publishMerkleRoot(1, ethers.id("over-limit-root"), snapshotBlock, 101, 1000))
+      .to.be.revertedWithCustomError(vault, "InvalidWinnerCount");
+    expect(await vault.rootPublished(1)).to.equal(false);
+  });
+
   it("publishes a reviewed root and atomically burns CLY equal to the accrued score", async function () {
     const { player, outsider, wld, manager, token, production, vault, start, season } = await fixture();
     await moveTo(start);
