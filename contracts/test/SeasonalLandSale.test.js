@@ -73,17 +73,49 @@ describe("Seasonal land sale", function () {
     expect(await land.ownerOf(1)).to.equal(buyer.address);
   });
 
-  it("forwards the accumulated five-percent liquidity reserve to its configured manager", async function () {
+  it("forwards parcel liquidity only after ten sales, not for each individual purchase", async function () {
     const { buyer, wld, vault, sale, price } = await deployFixture();
+    await sale.setLiquidityTreasury(await vault.getAddress());
     await sale.startSale();
+    const liquidity = price * 500n / 10000n;
+    const prize = price * 7250n / 10000n;
+
     await sale.connect(buyer).buyLand(1);
+    expect(await sale.liquidityReserveAccrued()).to.equal(liquidity);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize);
+    expect(await sale.parcelSalesSinceLiquidityBatch()).to.equal(1n);
+
+    for (let landId = 2; landId <= 10; landId++) await sale.connect(buyer).buyLand(landId);
+    expect(await sale.liquidityReserveAccrued()).to.equal(0n);
+    expect(await sale.parcelSalesSinceLiquidityBatch()).to.equal(0n);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize * 10n + liquidity * 10n);
+    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0n);
+  });
+
+  it("flushes the partial parcel-liquidity remainder once the three-day presale closes", async function () {
+    const { buyer, wld, vault, manager, sale, price } = await deployFixture({
+      startDelay: 5 * 24 * 60 * 60,
+      startAtSeasonStart: false
+    });
+    const season = await manager.seasons(1);
+    await sale.setLiquidityTreasury(await vault.getAddress());
+    await sale.startSale();
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) - 3 * 24 * 60 * 60]);
+    await ethers.provider.send("evm_mine", []);
+    await sale.connect(buyer).buyLand(1);
+
     const liquidity = price * 500n / 10000n;
     const prize = price * 7250n / 10000n;
     expect(await sale.liquidityReserveAccrued()).to.equal(liquidity);
-    await sale.setLiquidityTreasury(await vault.getAddress());
+    await expect(sale.flushLiquidityReserve()).to.be.revertedWithCustomError(sale, "LiquidityBatchNotReady");
+
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
+    await ethers.provider.send("evm_mine", []);
+    await sale.flushLiquidityReserve();
     expect(await sale.liquidityReserveAccrued()).to.equal(0n);
+    expect(await sale.parcelSalesSinceLiquidityBatch()).to.equal(0n);
+    expect(await sale.presaleRemainderFlushed()).to.equal(true);
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize + liquidity);
-    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0n);
   });
 
   it("keeps parcel sales open after day seven and closes them at the exact season end", async function () {
