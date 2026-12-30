@@ -45,8 +45,7 @@ interface IProductionProgression {
     function productionMultiplierBpsOf(uint256 landId) external view returns (uint256);
 }
 
-/// @notice Accrues unclaimed production per parcel. Claims are global per wallet;
-///         combat can take only the pending balance and never settles it to the owner.
+/// @notice Accrues production per parcel. Each parcel has an independent three-hour claim cooldown.
 contract ProductionEngine is ReentrancyGuard {
     uint256 public constant SECONDS_PER_HOUR = 1 hours;
     uint256 public constant CLAIM_INTERVAL = 3 hours;
@@ -69,7 +68,7 @@ contract ProductionEngine is ReentrancyGuard {
     mapping(uint256 => uint64) public lastAccruedAt;
     mapping(uint256 => uint256) public productionRemainderNumerator;
     mapping(uint256 => uint256) public pendingProductionOf;
-    mapping(address => uint64) public lastGlobalClaimAt;
+    mapping(uint256 => uint64) public lastClaimAt;
 
     uint256 public finalizationCursor = 1;
     uint256 public finalizationMaxIndex;
@@ -168,9 +167,72 @@ contract ProductionEngine is ReentrancyGuard {
         emit LandCheckpointed(landId, checkpointAt, accrued);
     }
 
-    /// @notice Claims all pending production from every parcel owned by the caller in one atomic transaction.
-    /// @dev The wallet-wide cooldown starts only after a successful claim. Total war disables claims.
-    function claimProduction() external nonReentrant {
+    /// @notice Claims one parcel after its independent three-hour cooldown.
+    function claimLand(uint256 landId) external nonReentrant {
+        _requireClaimsOpen();
+        if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
+        _requireLandCooldown(landId);
+        uint256 amount = _claimLand(landId);
+        if (amount == 0) revert NothingToClaim();
+        seasonToken.mintEligibleForProduction(msg.sender, amount);
+        uint256[] memory ids = new uint256[](1);
+        ids[0] = landId;
+        emit ProductionClaimed(msg.sender, seasonId, ids, amount, uint64(block.timestamp));
+    }
+
+    /// @notice Claims all owned parcels whose individual cooldown has elapsed; parcels still cooling down are skipped.
+    function claimAllEligible() public nonReentrant {
+        _requireClaimsOpen();
+        uint256 count = landNFT.landCountOf(msg.sender);
+        if (count == 0) revert NoOwnedLands();
+        uint256[] memory ids = new uint256[](count);
+        uint256 claimedCount;
+        uint256 totalTokens;
+        uint64 cutoff = _currentCutoff();
+        for (uint256 i; i < count; ++i) {
+            uint256 landId = uint256(landNFT.landIdOfOwnerAt(msg.sender, i));
+            if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
+            if (!_landCooldownElapsed(landId)) continue;
+            uint256 amount = _claimLandAt(landId, cutoff);
+            if (amount == 0) continue;
+            ids[claimedCount++] = landId;
+            totalTokens += amount;
+        }
+        if (totalTokens == 0) revert NothingToClaim();
+        seasonToken.mintEligibleForProduction(msg.sender, totalTokens);
+        uint256[] memory claimedIds = new uint256[](claimedCount);
+        for (uint256 i; i < claimedCount; ++i) claimedIds[i] = ids[i];
+        emit ProductionClaimed(msg.sender, seasonId, claimedIds, totalTokens, uint64(block.timestamp));
+    }
+
+    /// @notice Claims a user-selected batch of 1-100 parcels. Every parcel must belong to the caller and be eligible.
+    function claimBatch(uint256[] calldata landIds) external nonReentrant {
+        _requireClaimsOpen();
+        uint256 length = landIds.length;
+        if (length == 0 || length > MAX_LAND_IDS_PER_FINALIZATION) revert InvalidFinalizationBatch();
+        uint256 totalTokens;
+        uint64 cutoff = _currentCutoff();
+        for (uint256 i; i < length; ++i) {
+            uint256 landId = landIds[i];
+            if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
+            for (uint256 j; j < i; ++j) {
+                if (landIds[j] == landId) revert InvalidFinalizationBatch();
+            }
+            _requireLandCooldown(landId);
+            uint256 amount = _claimLandAt(landId, cutoff);
+            if (amount == 0) revert NothingToClaim();
+            totalTokens += amount;
+        }
+        seasonToken.mintEligibleForProduction(msg.sender, totalTokens);
+        emit ProductionClaimed(msg.sender, seasonId, landIds, totalTokens, uint64(block.timestamp));
+    }
+
+    /// @notice Backwards-compatible alias: claims all currently eligible parcels, skipping parcels still cooling down.
+    function claimProduction() external {
+        claimAllEligible();
+    }
+
+    function _requireClaimsOpen() internal view {
         if (!progressionConfigured) revert ProgressionNotConfigured();
         if (!seasonManager.isModuleOperational(seasonId, 2)) revert ModulePaused();
         uint8 phase = seasonManager.currentSeasonPhase(seasonId);
@@ -178,33 +240,30 @@ contract ProductionEngine is ReentrancyGuard {
         if (phase == 3) revert ClaimsPausedDuringTotalWar();
         if (phase == 4) revert ClaimsClosedAfterSeason();
         if (productionFinalized) revert ProductionAlreadyFinalized();
+    }
 
-        uint256 count = landNFT.landCountOf(msg.sender);
-        if (count == 0) revert NoOwnedLands();
-        uint64 previousClaim = lastGlobalClaimAt[msg.sender];
+    function _landCooldownElapsed(uint256 landId) internal view returns (bool) {
+        uint64 previousClaim = lastClaimAt[landId];
         uint256 nextClaimAt = previousClaim == 0
-            ? uint256(landNFT.mintedAt(landNFT.landIdOfOwnerAt(msg.sender, 0))) + CLAIM_INTERVAL
+            ? uint256(landNFT.mintedAt(landId)) + CLAIM_INTERVAL
             : uint256(previousClaim) + CLAIM_INTERVAL;
-        if (block.timestamp < nextClaimAt) revert ClaimCooldown();
-        uint256[] memory claimedLandIds = new uint256[](count);
-        uint256 totalTokens;
+        return block.timestamp >= nextClaimAt;
+    }
 
-        for (uint256 i; i < count; ++i) {
-            uint256 landId = uint256(landNFT.landIdOfOwnerAt(msg.sender, i));
-            if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
-            _accrueLand(landId, _currentCutoff());
-            claimedLandIds[i] = landId;
-            uint256 pending = pendingProductionOf[landId];
-            if (pending != 0) {
-                totalTokens += pending;
-                pendingProductionOf[landId] = 0;
-            }
-        }
+    function _requireLandCooldown(uint256 landId) internal view {
+        if (!_landCooldownElapsed(landId)) revert ClaimCooldown();
+    }
 
-        if (totalTokens == 0) revert NothingToClaim();
-        lastGlobalClaimAt[msg.sender] = uint64(block.timestamp);
-        seasonToken.mintEligibleForProduction(msg.sender, totalTokens);
-        emit ProductionClaimed(msg.sender, seasonId, claimedLandIds, totalTokens, uint64(block.timestamp));
+    function _claimLand(uint256 landId) internal returns (uint256 amount) {
+        return _claimLandAt(landId, _currentCutoff());
+    }
+
+    function _claimLandAt(uint256 landId, uint64 cutoff) internal returns (uint256 amount) {
+        _accrueLand(landId, cutoff);
+        amount = pendingProductionOf[landId];
+        if (amount == 0) return 0;
+        pendingProductionOf[landId] = 0;
+        lastClaimAt[landId] = uint64(block.timestamp);
     }
 
     /// @notice Accrues a target parcel and returns its currently unclaimed production without paying it.
