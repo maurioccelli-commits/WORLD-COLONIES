@@ -145,6 +145,7 @@ async function processSeason({ manager, managerOwner, provider, operator, season
     const publishGas = await selectMaxSafeBatch({
       provider,
       maxBatch: 1,
+      maxTxGas: process.env.MAX_TX_GAS ? BigInt(process.env.MAX_TX_GAS) : undefined,
       estimate: () => vault.publishMerkleRoot.estimateGas(
         seasonId, snapshot.root, snapshot.snapshotBlock, snapshot.winnerCount, BigInt(snapshot.totalAllocated)
       )
@@ -178,6 +179,7 @@ async function processSeason({ manager, managerOwner, provider, operator, season
   const finalizeGas = await selectMaxSafeBatch({
     provider,
     maxBatch: 1,
+    maxTxGas: process.env.MAX_TX_GAS ? BigInt(process.env.MAX_TX_GAS) : undefined,
     estimate: () => vault.finalizeSeason.estimateGas(seasonId)
   });
   const finalize = await vault.finalizeSeason(seasonId, { gasLimit: finalizeGas.gasLimit });
