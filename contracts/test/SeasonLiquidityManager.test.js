@@ -11,6 +11,7 @@ describe("SeasonLiquidityManager", function () {
     const Clock = await ethers.getContractFactory("MockSeasonLiquidityClock");
     const clock = await Clock.deploy(owner.address, await cly.getAddress());
     const currentTime = (await ethers.provider.getBlock("latest")).timestamp;
+    await clock.setStartTime(currentTime + 1800);
     await clock.setEndTime(currentTime + 3600);
 
     const PoolManager = await ethers.getContractFactory("MockSeasonV4PoolManager");
@@ -39,24 +40,45 @@ describe("SeasonLiquidityManager", function () {
     return { owner, outsider, treasury, wld, cly, clock, poolManager, permit2, positionManager, liquidity, amount };
   }
 
+  async function expectedPrice(liquidity) {
+    const wldAddress = (await liquidity.wld()).toLowerCase();
+    const clyAddress = (await liquidity.cly()).toLowerCase();
+    return wldAddress < clyAddress
+      ? 11204554194957227983746387645491n
+      : 560227709747861399187319382n;
+  }
+
   async function seed(liquidity) {
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     return liquidity.seedPool(
-      3000, 60, -120, 120, 2n ** 96n, 100000,
+      3000, 60, -887220, 887220, await expectedPrice(liquidity), 100000,
       1000, 1000, now + 3600
     );
   }
 
-  it("keeps unseeded reserves locked until the season ends, then permits recovery", async function () {
+  it("allows the owner to cancel after presale and recover unseeded WLD before season end", async function () {
     const { treasury, wld, clock, liquidity } = await fixture();
     const amount = ethers.parseEther("100");
     await expect(liquidity.recoverUnseededFunds(await wld.getAddress(), treasury.address, amount))
       .to.be.revertedWithCustomError(liquidity, "SeasonNotEnded");
+    await expect(liquidity.cancelUnseededPool())
+      .to.be.revertedWithCustomError(liquidity, "SeedCancellationNotAvailable");
 
-    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(await clock.endTime())]);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(await clock.startTime())]);
+    await liquidity.cancelUnseededPool();
     await liquidity.recoverUnseededFunds(await wld.getAddress(), treasury.address, amount);
     expect(await wld.balanceOf(treasury.address)).to.equal(amount);
     expect(await liquidity.poolSeeded()).to.equal(false);
+    expect(await liquidity.seedCancelled()).to.equal(true);
+    await expect(seed(liquidity)).to.be.revertedWithCustomError(liquidity, "SeedAlreadyCancelled");
+  });
+
+  it("allows recovery at season end even if cancellation was not called", async function () {
+    const { treasury, wld, clock, liquidity } = await fixture();
+    const amount = ethers.parseEther("100");
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(await clock.endTime())]);
+    await liquidity.recoverUnseededFunds(await wld.getAddress(), treasury.address, amount);
+    expect(await wld.balanceOf(treasury.address)).to.equal(amount);
   });
 
   it("seeds the initial pool during the open presale before the season becomes active", async function () {
@@ -141,13 +163,16 @@ describe("SeasonLiquidityManager", function () {
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await expect(liquidity.connect(outsider).seedPool(3000, 60, -120, 120, 2n ** 96n, 100000, 1000, 1000, now + 3600))
       .to.be.revertedWithCustomError(liquidity, "OwnableUnauthorizedAccount");
-    await expect(liquidity.seedPool(3000, 60, -100, 120, 2n ** 96n, 100000, 1000, 1000, now + 3600))
+    await expect(liquidity.seedPool(3000, 60, -100, 120, await expectedPrice(liquidity), 100000, 1000, 1000, now + 3600))
+      .to.be.revertedWithCustomError(liquidity, "InvalidPoolConfiguration");
+    await expect(liquidity.seedPool(3000, 60, -120, 120, 2n ** 96n, 100000, 1000, 1000, now + 3600))
       .to.be.revertedWithCustomError(liquidity, "InvalidPoolConfiguration");
     await expect(liquidity.seedPool(10000, 200, -120, 120, 2n ** 96n, 100000, 1000, 1000, now + 3600))
       .to.be.revertedWithCustomError(liquidity, "InvalidPoolConfiguration");
     await expect(liquidity.seedPool(3000, 10, -120, 120, 2n ** 96n, 100000, 1000, 1000, now + 3600))
       .to.be.revertedWithCustomError(liquidity, "InvalidPoolConfiguration");
     await seed(liquidity);
+    await expect(liquidity.cancelUnseededPool()).to.be.revertedWithCustomError(liquidity, "PoolAlreadySeeded");
     await expect(seed(liquidity)).to.be.revertedWithCustomError(liquidity, "PoolAlreadySeeded");
   });
 
