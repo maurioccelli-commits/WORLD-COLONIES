@@ -9,9 +9,7 @@ const ZERO = ethers.ZeroAddress;
 const WAD = 10n ** 18n;
 const MAX_SALE_LANDS = 16_500;
 const MAX_BATCH = 100;
-const BPS = 10_000n;
 const GAS_ORACLE = "0x420000000000000000000000000000000000000F";
-const L1_BLOCK = "0x4200000000000000000000000000000000000015";
 
 function integerEnv(name, fallback, min, max) {
   const raw = process.env[name];
@@ -28,22 +26,12 @@ function percentile(values, fraction) {
   return sorted[Math.max(0, Math.ceil(sorted.length * fraction) - 1)];
 }
 
-function parseReceiptEvent(contract, receipt, eventName) {
-  for (const log of receipt.logs) {
-    try {
-      const parsed = contract.interface.parseLog(log);
-      if (parsed && parsed.name === eventName) return parsed;
-    } catch {}
-  }
-  return null;
-}
-
 async function deploy(name, args, measure) {
   const factory = await ethers.getContractFactory(name);
   const contract = await factory.deploy(...(args || []));
   const tx = contract.deploymentTransaction();
   if (!tx) throw new Error("Missing deployment transaction for " + name);
-  await measure("infrastructure.deployments", async async () => tx);
+  await measure("infrastructure.deployments", async () => tx);
   await contract.waitForDeployment();
   return contract;
 }
@@ -62,7 +50,7 @@ async function main() {
   if (totalPlots > MAX_SALE_LANDS) {
     throw new Error("PLAYERS * PLOTS_PER_PLAYER cannot exceed the 16,500 sale parcels.");
   }
-  if (claimFrequency > Math.floor((seasonDays * 24) / 3)) {
+  if (claimFrequency > Math.floor((seasonDays * 24 * 2 / 3) / 3) - 1) {
     throw new Error("CLAIM_FREQUENCY exceeds the three-hour cooldown capacity of this season.");
   }
   if (attackFrequency > Math.floor((seasonDays * 24 * 2 / 3) / 6)) {
@@ -306,15 +294,17 @@ async function main() {
   const phaseTwoStart = start + Math.floor(durationSeconds / 3);
   const claimTimes = [];
   for (let i = 1; i <= claimFrequency; i++) {
-    claimTimes.push(start + Math.floor(durationSeconds * i / (claimFrequency + 1)));
+    claimTimes.push(start + Math.floor((durationSeconds * 2 / 3) * i / (claimFrequency + 1)));
   }
 
   async function moveTo(timestamp) {
     const latest = Number((await ethers.provider.getBlock("latest")).timestamp);
+    if (timestamp < latest) return false;
     if (timestamp > latest) {
       await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
       await ethers.provider.send("evm_mine", []);
     }
+    return true;
   }
 
   for (let wave = 0; wave < claimTimes.length; wave++) {
@@ -374,7 +364,7 @@ async function main() {
   for (let i = 0; i < defenseFrequency; i++) {
     const activationTime = phaseTwoStart + 2 * 60 * 60 + i * 12 * 60 * 60;
     if (activationTime >= end) break;
-    await moveTo(activationTime);
+    if (!(await moveTo(activationTime))) continue;
     for (const player of players) {
       const landId = player.landIds[player.landIds.length - 1];
       const active = await consumables.isShieldActive(landId);
@@ -398,7 +388,7 @@ async function main() {
   for (let i = 0; i < selectedAttackRounds; i++) {
     const attackTime = firstAttackRound + (attackRoundOffset + i) * 6 * 60 * 60;
     if (attackTime >= end) break;
-    await moveTo(attackTime);
+    if (!(await moveTo(attackTime))) continue;
     for (let index = 0; index < players.length; index++) {
       const player = players[index];
       if (players.length < 2) continue;
