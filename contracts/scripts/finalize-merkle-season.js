@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { ethers } = require("hardhat");
 const { buildSeasonSnapshot } = require("./ranking-indexer");
-const { selectMaxSafeBatch } = require("./auto-gas-batch");
+const { selectMaxSafeBatch, waitForAdaptiveDispatch } = require("./auto-gas-batch");
 
 const MANAGER_ABI = [
   "function owner() view returns(address)",
@@ -19,6 +19,7 @@ const PRODUCTION_ABI = [
   "function seasonId() view returns(uint256)",
   "function seasonManager() view returns(address)",
   "function productionFinalized() view returns(bool)",
+  "function MAX_LAND_IDS_PER_FINALIZATION() view returns(uint256)",
   "function finalizeSeason(uint256 maxLandIds)"
 ];
 const VAULT_ABI = [
@@ -98,12 +99,15 @@ async function processSeason({ manager, managerOwner, provider, operator, season
     let batches = 0;
     let lastReceipt = null;
     while (!(await production.productionFinalized())) {
+      const dispatch = await waitForAdaptiveDispatch(provider);
       const selected = await selectMaxSafeBatch({
         provider,
-        maxBatch: 100,
+        maxBatch: Number(await production.MAX_LAND_IDS_PER_FINALIZATION()),
+        maxTxGas: process.env.MAX_TX_GAS ? BigInt(process.env.MAX_TX_GAS) : undefined,
         estimate: (size) => production.finalizeSeason.estimateGas(size)
       });
-      console.log(`Season ${seasonId}: selected maximum safe production batch ${selected.batchSize}; estimated gas ${selected.estimatedGas}; buffered limit ${selected.gasLimit}.`);
+      console.log("Season " + seasonId + ": adaptive dispatch profile", dispatch);
+      console.log(`Season ${seasonId}: selected maximum safe production batch ${selected.batchSize}; estimated gas ${selected.estimatedGas}; transaction gas cap ${selected.maxTxGas}; block gas limit ${selected.blockGasLimit}.`);
       const tx = await production.finalizeSeason(selected.batchSize, { gasLimit: selected.gasLimit });
       const receipt = await tx.wait();
       if (!receipt || receipt.status !== 1) throw new Error(`Season ${seasonId}: production finalization transaction failed.`);
