@@ -43,7 +43,7 @@ async function deploy(name, args, measure) {
   const contract = await factory.deploy(...(args || []));
   const tx = contract.deploymentTransaction();
   if (!tx) throw new Error("Missing deployment transaction for " + name);
-  await measure("infrastructure.deployments", async () => tx);
+  await measure("infrastructure.deployments", async async () => tx);
   await contract.waitForDeployment();
   return contract;
 }
@@ -53,7 +53,7 @@ async function main() {
   const plotsPerPlayer = integerEnv("PLOTS_PER_PLAYER", 1, 1, MAX_BATCH);
   const avatarsPerPlayer = integerEnv("AVATARS_PER_PLAYER", 1, 1, MAX_BATCH);
   const claimFrequency = integerEnv("CLAIM_FREQUENCY", 4, 0, 24);
-  const upgradeCount = integerEnv("UPGRADE_COUNT", 1, 0, 9);
+  const upgradeCount = integerEnv("UPGRADE_COUNT", 0, 0, 9);
   const attackFrequency = integerEnv("ATTACK_FREQUENCY", 1, 0, 8);
   const defenseFrequency = integerEnv("DEFENSE_FREQUENCY", 1, 0, 4);
   const prizeClaimsRequested = integerEnv("PRIZE_CLAIMS", 10, 0, 100);
@@ -187,7 +187,7 @@ async function main() {
   const manager = await deploy("SeasonManager", [deployer.address], measure);
   const now = Number((await ethers.provider.getBlock("latest")).timestamp);
   const startTime = now + 3 * 24 * 60 * 60;
-  await measure("infrastructure.configuration", () =>
+  await measure("infrastructure.configuration", async () =>
     manager["createSeason(string,string,uint64,uint64)"](
       "WORLD COLONIES scalable benchmark", "WC-BENCH", startTime, seasonDays
     )
@@ -201,29 +201,29 @@ async function main() {
   ], measure);
   const registry = await deploy("PlayerRegistry", [deployer.address], measure);
   const land = await deploy("SeasonalLandNFT", [deployer.address], measure);
-  await measure("infrastructure.configuration", () => land.configureSeasonIdentity(seasonId));
-  await measure("infrastructure.configuration", () => land.setPlayerRegistry(await registry.getAddress()));
+  await measure("infrastructure.configuration", async () => land.configureSeasonIdentity(seasonId));
+  await measure("infrastructure.configuration", async () => land.setPlayerRegistry(await registry.getAddress()));
 
   const landSale = await deploy("SeasonalLandSale", [
     deployer.address, await mockWld.getAddress(), await land.getAddress(),
     await manager.getAddress(), await vault.getAddress(),
     developmentTreasury.address, creatorTreasury.address, WAD
   ], measure);
-  await measure("infrastructure.configuration", () => vault.setSaleAuthorization(await landSale.getAddress(), true));
-  await measure("infrastructure.configuration", () => land.setSale(await landSale.getAddress()));
-  await measure("infrastructure.configuration", () => manager.setSeasonLandNFT(seasonId, await land.getAddress()));
+  await measure("infrastructure.configuration", async () => vault.setSaleAuthorization(await landSale.getAddress(), true));
+  await measure("infrastructure.configuration", async () => land.setSale(await landSale.getAddress()));
+  await measure("infrastructure.configuration", async () => manager.setSeasonLandNFT(seasonId, await land.getAddress()));
 
   const avatarNFT = await deploy("CombatAvatarNFT", [deployer.address], measure);
-  await measure("infrastructure.configuration", () => avatarNFT.configureSeasonIdentity(seasonId));
-  await measure("infrastructure.configuration", () => avatarNFT.setPlayerRegistry(await registry.getAddress()));
-  await measure("infrastructure.configuration", () => manager.setSeasonAvatarNFT(seasonId, await avatarNFT.getAddress()));
+  await measure("infrastructure.configuration", async () => avatarNFT.configureSeasonIdentity(seasonId));
+  await measure("infrastructure.configuration", async () => avatarNFT.setPlayerRegistry(await registry.getAddress()));
+  await measure("infrastructure.configuration", async () => manager.setSeasonAvatarNFT(seasonId, await avatarNFT.getAddress()));
   const avatarSale = await deploy("CombatAvatarSale", [
     deployer.address, await mockWld.getAddress(), await avatarNFT.getAddress(),
     await manager.getAddress(), await vault.getAddress(),
     developmentTreasury.address, creatorTreasury.address, ethers.parseEther("2.5")
   ], measure);
-  await measure("infrastructure.configuration", () => vault.setSaleAuthorization(await avatarSale.getAddress(), true));
-  await measure("infrastructure.configuration", () => avatarNFT.setSale(await avatarSale.getAddress()));
+  await measure("infrastructure.configuration", async () => vault.setSaleAuthorization(await avatarSale.getAddress(), true));
+  await measure("infrastructure.configuration", async () => avatarNFT.setSale(await avatarSale.getAddress()));
 
   const consumables = await deploy("CombatConsumables", [
     deployer.address, await mockWld.getAddress(), await land.getAddress(),
@@ -235,43 +235,43 @@ async function main() {
   const production = await deploy("ProductionEngine", [
     await land.getAddress(), await manager.getAddress(), seasonId, WAD
   ], measure);
-  await measure("infrastructure.configuration", () =>
+  await measure("infrastructure.configuration", async () =>
     manager.setSeasonModule(seasonId, await production.getAddress(), true, false)
   );
-  await measure("infrastructure.configuration", () =>
+  await measure("infrastructure.configuration", async () =>
     manager.setSeasonClosureModules(seasonId, await production.getAddress(), await vault.getAddress())
   );
   const eventEngine = await deploy("SeasonEventEngine", [
     deployer.address, await manager.getAddress()
   ], measure);
-  await measure("infrastructure.configuration", () =>
+  await measure("infrastructure.configuration", async () =>
     manager.setSeasonEventEngine(seasonId, await eventEngine.getAddress())
   );
   const progression = await deploy("LandProgression", [
     await land.getAddress(), await manager.getAddress(), season.token,
     seasonId, deployer.address, ZERO
   ], measure);
-  await measure("infrastructure.configuration", () => production.setLandProgression(await progression.getAddress()));
-  await measure("infrastructure.configuration", () => progression.setProductionEngine(await production.getAddress()));
-  await measure("infrastructure.configuration", () =>
+  await measure("infrastructure.configuration", async () => production.setLandProgression(await progression.getAddress()));
+  await measure("infrastructure.configuration", async () => progression.setProductionEngine(await production.getAddress()));
+  await measure("infrastructure.configuration", async () =>
     manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)
   );
   const combat = await deploy("CombatEngine", [
     await land.getAddress(), await avatarNFT.getAddress(), await manager.getAddress(),
     await production.getAddress(), season.token, await progression.getAddress(), seasonId
   ], measure);
-  await measure("infrastructure.configuration", () =>
+  await measure("infrastructure.configuration", async () =>
     manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)
   );
-  await measure("infrastructure.configuration", () => vault.setSaleAuthorization(await consumables.getAddress(), true));
-  await measure("infrastructure.configuration", () => consumables.setCombatEngine(await combat.getAddress()));
-  await measure("infrastructure.configuration", () => combat.setConsumables(await consumables.getAddress()));
+  await measure("infrastructure.configuration", async () => vault.setSaleAuthorization(await consumables.getAddress(), true));
+  await measure("infrastructure.configuration", async () => consumables.setCombatEngine(await combat.getAddress()));
+  await measure("infrastructure.configuration", async () => combat.setConsumables(await consumables.getAddress()));
 
-  await measure("infrastructure.configuration", () =>
+  await measure("infrastructure.configuration", async () =>
     manager.setSeasonPrices(seasonId, WAD, ethers.parseEther("2.5"), ethers.parseEther("0.05"), ethers.parseEther("0.05"))
   );
-  await measure("infrastructure.configuration", () => manager.openLandSales(seasonId));
-  await measure("infrastructure.configuration", () => landSale.startSale());
+  await measure("infrastructure.configuration", async () => manager.openLandSales(seasonId));
+  await measure("infrastructure.configuration", async () => landSale.startSale());
 
   const players = [];
   const totalWldPerPlayer = BigInt(plotsPerPlayer) * WAD +
@@ -283,16 +283,16 @@ async function main() {
     const wallet = new ethers.Wallet(privateKey, ethers.provider);
     players.push({ wallet, landIds: [], claimed: 0, upgrades: 0, attacks: 0, shields: 0, avatars: 0 });
     await ethers.provider.send("hardhat_setBalance", [wallet.address, ethers.toBeHex(ethers.parseEther("5"))]);
-    await measure("benchmark.funding", () => mockWld.mint(wallet.address, fundingPerPlayer));
+    await measure("benchmark.funding", async () => mockWld.mint(wallet.address, fundingPerPlayer));
   }
 
   for (const player of players) {
-    await measure("players.registration", () => registry.connect(player.wallet).register());
-    await measure("players.landApproval", () =>
+    await measure("players.registration", async () => registry.connect(player.wallet).register());
+    await measure("players.landApproval", async () =>
       mockWld.connect(player.wallet).approve(await landSale.getAddress(), ethers.MaxUint256)
     );
     const before = Number(await land.totalMinted());
-    await measure("players.landPurchases", () =>
+    await measure("players.landPurchases", async () =>
       landSale.connect(player.wallet).buyAvailableLands(plotsPerPlayer)
     );
     const after = Number(await land.totalMinted());
@@ -320,7 +320,7 @@ async function main() {
   for (let wave = 0; wave < claimTimes.length; wave++) {
     await moveTo(claimTimes[wave]);
     for (const player of players) {
-      await measure("players.productionClaims", () =>
+      await measure("players.productionClaims", async () =>
         production.connect(player.wallet).claimAllEligible()
       );
       player.claimed++;
@@ -332,7 +332,7 @@ async function main() {
         const balance = await token.balanceOf(player.wallet.address);
         const latest = Number((await ethers.provider.getBlock("latest")).timestamp);
         if (latest >= availableAt && balance >= cost) {
-          await measure("players.landUpgrades", () =>
+          await measure("players.landUpgrades", async () =>
             progression.connect(player.wallet).upgradeLand(landId, 0)
           );
           player.upgrades++;
@@ -343,10 +343,10 @@ async function main() {
 
   await moveTo(phaseTwoStart + 1);
   for (const player of players) {
-    await measure("players.avatarApprovals", () =>
+    await measure("players.avatarApprovals", async () =>
       mockWld.connect(player.wallet).approve(await avatarSale.getAddress(), ethers.MaxUint256)
     );
-    await measure("players.avatarPurchases", () =>
+    await measure("players.avatarPurchases", async () =>
       avatarSale.connect(player.wallet).buyAvatars(avatarsPerPlayer)
     );
     player.avatars = avatarsPerPlayer;
@@ -355,16 +355,16 @@ async function main() {
   if (defenseFrequency > 0 || attackFrequency > 0) {
     await moveTo(phaseTwoStart + 2 * 60 * 60);
     for (const player of players) {
-      await measure("players.consumableApprovals", () =>
+      await measure("players.consumableApprovals", async () =>
         mockWld.connect(player.wallet).approve(await consumables.getAddress(), ethers.MaxUint256)
       );
       if (defenseFrequency > 0) {
-        await measure("players.shieldPurchases", () =>
+        await measure("players.shieldPurchases", async () =>
           consumables.connect(player.wallet).buyShields(defenseFrequency)
         );
       }
       if (attackFrequency > 0) {
-        await measure("players.attackBoostPurchases", () =>
+        await measure("players.attackBoostPurchases", async () =>
           consumables.connect(player.wallet).buyAttackBoosts(attackFrequency)
         );
       }
@@ -380,7 +380,7 @@ async function main() {
       const active = await consumables.isShieldActive(landId);
       if (!active) {
         try {
-          await measure("players.shieldActivations", () =>
+          await measure("players.shieldActivations", async () =>
             consumables.connect(player.wallet).activateShield(landId)
           );
           player.shields++;
@@ -391,8 +391,12 @@ async function main() {
     }
   }
 
-  for (let i = 0; i < attackFrequency; i++) {
-    const attackTime = phaseTwoStart + 3 * 60 * 60 + i * 6 * 60 * 60;
+  const firstAttackRound = phaseTwoStart + 3 * 60 * 60;
+  const attackRoundsAvailable = Math.max(0, Math.floor((end - 1 - firstAttackRound) / (6 * 60 * 60)) + 1);
+  const selectedAttackRounds = Math.min(attackFrequency, attackRoundsAvailable);
+  const attackRoundOffset = attackRoundsAvailable - selectedAttackRounds;
+  for (let i = 0; i < selectedAttackRounds; i++) {
+    const attackTime = firstAttackRound + (attackRoundOffset + i) * 6 * 60 * 60;
     if (attackTime >= end) break;
     await moveTo(attackTime);
     for (let index = 0; index < players.length; index++) {
@@ -405,7 +409,7 @@ async function main() {
       const avatars = await avatarNFT.avatarCountOf(player.wallet.address);
       if (avatars === 0n || balance / avatars < ethers.parseEther("12.5")) continue;
       const hasBoost = (await consumables.attackBoostBalanceOf(player.wallet.address)) > 0n;
-      await measure("players.combatAttacks", () =>
+      await measure("players.combatAttacks", async () =>
         hasBoost
           ? combat.connect(player.wallet).attackWithBoost(targetLandId)
           : combat.connect(player.wallet).attack(targetLandId)
@@ -417,7 +421,7 @@ async function main() {
   await moveTo(end + 1);
   let finalizationBatches = 0;
   while (!(await production.productionFinalized())) {
-    await measure("keepers.productionFinalization", () => production.finalizeSeason(100));
+    await measure("keepers.productionFinalization", async () => production.finalizeSeason(100));
     finalizationBatches++;
   }
 
@@ -427,7 +431,7 @@ async function main() {
     seasonId,
     fromBlock: deploymentBlock
   });
-  await measure("keepers.merkleRootPublication", () =>
+  await measure("keepers.merkleRootPublication", async () =>
     vault.publishMerkleRoot(
       seasonId, snapshot.root, snapshot.snapshotBlock,
       snapshot.winnerCount, BigInt(snapshot.totalAllocated)
@@ -435,7 +439,7 @@ async function main() {
   );
   const publishedAt = Number(await vault.publishedAt(seasonId));
   await moveTo(publishedAt + 24 * 60 * 60 + 1);
-  await measure("keepers.prizeFinalization", () => vault.finalizeSeason(seasonId));
+  await measure("keepers.prizeFinalization", async () => vault.finalizeSeason(seasonId));
 
   let prizeClaims = 0;
   let prizeClaimsSkippedInsufficientCly = 0;
@@ -447,7 +451,7 @@ async function main() {
       prizeClaimsSkippedInsufficientCly++;
       continue;
     }
-    await measure("players.prizeClaims", () =>
+    await measure("players.prizeClaims", async () =>
       vault.connect(player.wallet).claimPrize(
         seasonId, BigInt(entry.score), entry.rank, BigInt(entry.amount), entry.proof
       )
