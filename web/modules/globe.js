@@ -286,7 +286,7 @@ async function selectGlobeLand(id){
   const occupied=!wallet&&((id>=118&&id<=125)||(id>=168&&id<=175)||(id>=318&&id<=323));
   setText("targetAccumulated","—");setText("targetDefense","—");
   $("targetHeader").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
-  notice("targetNotice",wallet?"La vista del mundo está disponible. Los datos reales de esta parcela aparecerán cuando estén configurados los contratos de la temporada.":"Vista previa visual. Conectá tu billetera para consultar los datos reales.");
+  if(wallet){$("targetNotice").style.display="none";}else{notice("targetNotice","Vista previa visual. Conectá tu billetera para consultar los datos reales.");}
   updateTargetBuyButton();
   const previewAttack=$("targetAttackBtn");previewAttack.style.display=occupied&&!own?"":"none";previewAttack.disabled=true;
   return;
