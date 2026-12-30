@@ -211,7 +211,15 @@ Reparto contractual aprobado de ventas de parcelas y avatares:
 | Creador | 10% |
 | Liquidez | 5% |
 
-El 5% WLD de parcelas, avatares y consumibles se acumula o envía a la tesorería de liquidez. El CLY para emparejar liquidez proviene de la tesorería del proyecto. El gestor AMM aún no está implementado: fee tier, rango, capital y política de gestión siguen pendientes. No hay precio objetivo de CLY aprobado.
+El 5% WLD de parcelas, avatares y consumibles se envía al mismo gestor de liquidez por temporada. El contrato `SeasonLiquidityManager` no acuña tokens: recibe WLD de las ventas y CLY mediante transferencia desde la tesorería del proyecto. Como `SeasonToken` solo permite acuñación al motor de producción, el pool no puede sembrarse hasta que la tesorería disponga efectivamente de CLY de esa temporada.
+
+El gestor crea un único pool WLD/CLY sin Hook y acuña la primera posición v4 en una sola transacción atómica. La posición NFT se entrega al owner/Safe de la temporada. El pool solo existe y queda disponible para swaps después de que la inicialización y la creación de la posición hayan terminado correctamente. El gestor permite retirar únicamente los saldos residuales que no entraron en la posición.
+
+La llamada de siembra requiere parámetros administrativos explícitos: precio inicial (`sqrtPriceX96`), fee tier, tick spacing, rango de ticks, liquidez y límites máximos de ambos tokens. **Ninguno de esos valores está fijado por defecto ni se debe inferir del contrato.** No se usa un precio objetivo automático ni un Hook.
+
+La preparación de módulos admite desplegar el gestor cuando se proporcionan direcciones v4 que tengan código en esa red, y conecta las tres fuentes de WLD (parcelas, avatares y consumibles) a la misma tesorería. La documentación oficial de Uniswap publica contratos v4 para World Chain mainnet (chainId 480), pero no lista un despliegue oficial para World Chain Sepolia (4801); las direcciones de Ethereum Sepolia (11155111) no se deben reutilizar en World Chain Sepolia. Por tanto, la prueba de integración en 4801 necesita contratos v4 desplegados allí expresamente o se limita a mocks locales. Referencia de direcciones: https://developers.uniswap.org/docs/protocols/v4/deployments.
+
+La fuente de CLY, el precio inicial, fee tier, rango, capital objetivo y política de gestión de la posición siguen requiriendo configuración/decisión administrativa antes de una siembra real.
 
 ## 9. Administración y automatización
 
