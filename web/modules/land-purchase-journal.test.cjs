@@ -44,8 +44,15 @@ test("map purchases keep their selected ID and legacy journal rows remain valid"
 
 test("automatic batches reject zero, oversized or inconsistent quantities",()=>{
  const journal=makeJournal();
- for(const quantity of [0,26,1.5]){
+ for(const quantity of [0,101,1.5]){
   assert.throws(()=>journal.create({wallet,seasonId:1,saleAddress,ids:[],autoAssign:true,quantity,price:"300"}));
  }
  assert.throws(()=>journal.create({wallet,seasonId:1,saleAddress,ids:[1],autoAssign:true,quantity:2,price:"300"}));
+});
+
+test("automatic purchase journal accepts a full 100-parcel lot",()=>{
+ const journal=makeJournal();
+ const row=journal.create({wallet,seasonId:3,saleAddress,ids:[],autoAssign:true,quantity:100,price:"30000"});
+ assert.equal(row.quantity,100);
+ assert.deepEqual(Array.from(row.ids),[]);
 });
