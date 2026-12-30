@@ -80,9 +80,10 @@ Las parcelas mineras y defensivas pagan 25% adicional sobre cada mejora. El reca
 
 ### Cooldown individual de mejoras
 
-- Cada parcela tiene un cooldown propio de **6 horas**. La primera mejora (L1→L2) se habilita 6 horas después de la acuñación de esa parcela; cada mejora posterior se habilita 6 horas después de la mejora anterior.
-- El cooldown se aplica a cada subida de nivel, desde L1→L2 hasta L9→L10. No es un cooldown global de la wallet: mejorar una parcela no bloquea las mejoras de las demás parcelas.
-- Hay nueve esperas de seis horas desde la acuñación hasta el nivel 10. Por lo tanto, el tiempo mínimo para llevar una parcela de L1 a L10 es de **54 horas desde su acuñación**, suponiendo que el jugador ejecuta cada mejora inmediatamente después de vencer el cooldown correspondiente.
+- Cada parcela tiene su propio calendario de progresión. La primera mejora (L1→L2) puede ejecutarse **inmediatamente al inicio oficial de la temporada**, si el jugador dispone de CLY suficiente.
+- Las ocho mejoras restantes (L2→L3 hasta L9→L10) requieren un cooldown individual de **6 horas** entre mejoras consecutivas. El nivel 10 se alcanza como mínimo a las **48 horas desde el inicio oficial de la temporada**.
+- La preventa es exclusivamente comercial: aunque las parcelas se acuñen durante esos días, no se puede producir ni mejorar y ningún tiempo de preventa cuenta para los cooldowns.
+- El cooldown es individual por parcela, no global por wallet: mejorar una parcela no bloquea las mejoras de las demás.
 - El cooldown no puede evitarse ni acelerarse pagando más CLY.
 - Este temporizador es independiente del cooldown de producción: cada parcela conserva su propio intervalo de **3 horas entre claims**.
 
