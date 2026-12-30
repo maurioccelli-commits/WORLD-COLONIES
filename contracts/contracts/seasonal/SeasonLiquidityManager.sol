@@ -44,7 +44,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     uint24 public constant UNISWAP_FEE = 3000;
     int24 public constant UNISWAP_TICK_SPACING = 60;
     int24 public constant MAX_TICK = 887272;
-    // Exact Q64.96 square-root prices for 0.00005 WLD per CLY (both tokens: 18 decimals).
+    // Q64.96 encodings (rounded down to the nearest integer) of 0.00005 WLD per CLY; both tokens use 18 decimals.
     uint160 public constant EXPECTED_SQRT_PRICE_WLD_TOKEN0 = 11204554194957227983746387645491;
     uint160 public constant EXPECTED_SQRT_PRICE_CLY_TOKEN0 = 560227709747861399187319382;
 
