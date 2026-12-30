@@ -167,8 +167,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
         int24 initializedTick = poolManager.initialize(key, sqrtPriceX96);
         if (initializedTick <= lowerTick || initializedTick >= upperTick) revert InvalidPoolConfiguration();
-        _approveForPositionManager(asset0);
-        _approveForPositionManager(asset1);
+        _approveForPositionManager(asset0, amount0Max);
+        _approveForPositionManager(asset1, amount1Max);
 
         bytes memory actions = abi.encodePacked(ACTION_MINT_POSITION, ACTION_SETTLE_PAIR);
         bytes[] memory params = new bytes[](2);
@@ -186,6 +186,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
         tokenId = positionManager.nextTokenId();
         positionManager.modifyLiquidities(abi.encode(actions, params), deadline);
+        _revokePositionManagerApproval(asset0);
+        _revokePositionManagerApproval(asset1);
         if (
             positionManager.nextTokenId() != tokenId + 1 ||
             positionManager.ownerOf(tokenId) != owner()
@@ -220,8 +222,13 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         emit ResidualWithdrawn(token, recipient, amount);
     }
 
-    function _approveForPositionManager(IERC20 token) internal {
-        token.forceApprove(address(permit2), type(uint256).max);
-        permit2.approve(address(token), address(positionManager), type(uint160).max, type(uint48).max);
+    function _approveForPositionManager(IERC20 token, uint128 maxAmount) internal {
+        token.forceApprove(address(permit2), maxAmount);
+        permit2.approve(address(token), address(positionManager), uint160(maxAmount), type(uint48).max);
+    }
+
+    function _revokePositionManagerApproval(IERC20 token) internal {
+        permit2.approve(address(token), address(positionManager), 0, type(uint48).max);
+        token.forceApprove(address(permit2), 0);
     }
 }
