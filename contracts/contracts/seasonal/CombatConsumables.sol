@@ -10,6 +10,7 @@ import "@openzeppelin/contracts/utils/math/Math.sol";
 interface IConsumableSeasonManager {
     function owner() external view returns (address);
     function isSeasonActive(uint256 seasonId) external view returns (bool);
+    function currentSeasonPhase(uint256 seasonId) external view returns (uint8);
     function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
     function shieldPriceOf(uint256 seasonId) external view returns (uint256);
     function attackBoostPriceOf(uint256 seasonId) external view returns (uint256);
@@ -79,6 +80,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
     error ShieldAlreadyActive();
     error DailyShieldLimitReached();
     error NotLandOwner();
+    error ShieldPhaseNotStarted();
     error NoAttackBoostInventory();
     error InvalidLiquidityTreasury();
     error LiquidityTreasuryAlreadyConfigured();
@@ -187,6 +189,8 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
 
     function activateShield(uint256 landId) external {
         _requireSaleOpen();
+        // SeasonPhase: 0=NotStarted, 1=Production, 2=ProductionAndAttacks, 3=TotalWar.
+        if (seasonManager.currentSeasonPhase(seasonId) < 2) revert ShieldPhaseNotStarted();
         if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
         if (shieldBalanceOf[msg.sender] == 0) revert NoShieldInventory();
         if (shieldActiveUntil[landId] > block.timestamp) revert ShieldAlreadyActive();
