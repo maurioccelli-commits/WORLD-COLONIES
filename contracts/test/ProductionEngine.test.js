@@ -91,6 +91,50 @@ describe("ProductionEngine", function () {
     expect(await progression.defensePercentageOf(2)).to.equal(ethers.parseUnits("110", 18));
   });
 
+  it("enforces a six-hour per-parcel upgrade cooldown and a 54-hour minimum from level 1 to level 10", async function () {
+    const { playerA, progression, land, start } = await fixture();
+    const mintedAt = BigInt(await land.mintedAt(1));
+    const firstUpgradeAt = mintedAt + 6n * 3600n;
+
+    // The initial L1 -> L2 upgrade is also gated by six hours from parcel minting.
+    await moveTo(Number(firstUpgradeAt - 1n));
+    await expect(progression.connect(playerA).upgradeLand(1, 1))
+      .to.be.revertedWithCustomError(progression, "UpgradeCooldown")
+      .withArgs(firstUpgradeAt);
+
+    await moveTo(Number(firstUpgradeAt));
+    await progression.connect(playerA).upgradeLand(1, 1);
+    expect(await progression.levelOf(1)).to.equal(2n);
+    expect(await progression.lastUpgradeAt(1)).to.equal(firstUpgradeAt);
+    expect(await progression.nextUpgradeAt(1)).to.equal(firstUpgradeAt + 6n * 3600n);
+
+    // A different parcel has an independent timer and can be upgraded immediately at its own eligibility time.
+    await progression.connect(playerA).upgradeLand(2, 1);
+    expect(await progression.levelOf(2)).to.equal(2n);
+
+    // Parcel 1 cannot be upgraded one second early.
+    const secondUpgradeAt = firstUpgradeAt + 6n * 3600n;
+    await moveTo(Number(secondUpgradeAt - 1n));
+    await expect(progression.connect(playerA).upgradeLand(1, 1))
+      .to.be.revertedWithCustomError(progression, "UpgradeCooldown")
+      .withArgs(secondUpgradeAt);
+
+    // Complete L2 -> L10 exactly at each cooldown boundary: nine upgrades in 54 hours total.
+    for (let level = 2; level <= 9; level++) {
+      const eligibleAt = mintedAt + BigInt(level) * 6n * 3600n;
+      await moveTo(Number(eligibleAt));
+      await progression.connect(playerA).upgradeLand(1, 1);
+      expect(await progression.levelOf(1)).to.equal(BigInt(level + 1));
+    }
+
+    const finalUpgradeAt = mintedAt + 54n * 3600n;
+    expect(await progression.levelOf(1)).to.equal(10n);
+    expect(await progression.lastUpgradeAt(1)).to.equal(finalUpgradeAt);
+    expect(await progression.nextUpgradeAt(1)).to.equal(0n);
+    await expect(progression.connect(playerA).upgradeLand(1, 1))
+      .to.be.revertedWithCustomError(progression, "MaxLevelReached");
+  });
+
   it("checkpoints the old production rate before a parcel upgrade", async function () {
     const { playerA, progression, engine, token, start } = await fixture(undefined, undefined, ethers.parseEther("50"));
     await moveTo(start + 3 * 3600);
