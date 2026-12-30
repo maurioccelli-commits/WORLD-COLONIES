@@ -14,7 +14,7 @@ Los jugadores compran parcelas soulbound, desarrollan su producción, obtienen C
 - 18.000 parcelas: 16.500 destinadas a venta y 1.500 reservadas para premios especiales.
 - Parcelas y avatares NFT soulbound.
 - Niveles 1–10; producción base de 1 a 512 CLY/h, duplicando cada nivel.
-- Cada parcela tiene un cooldown individual de 6 horas entre mejoras consecutivas. Hay nueve mejoras desde nivel 1 hasta nivel 10, por lo que el tiempo mínimo para alcanzar nivel 10 es de 54 horas si se mejora inmediatamente al vencer cada cooldown. No se puede acelerar pagando más CLY.
+- Cada parcela tiene un cooldown individual de 6 horas: la primera mejora se habilita 6 horas después de acuñarse y cada mejora posterior, 6 horas después de la anterior. Hay nueve mejoras desde nivel 1 hasta nivel 10, por lo que el tiempo mínimo desde la acuñación es de 54 horas si se mejora inmediatamente al vencer cada cooldown. No se puede acelerar pagando más CLY.
 - Especialización minera hasta +25% de producción y defensiva hasta +10% de defensa en nivel 10.
 - El jugador reclama la producción pendiente de todas sus parcelas en una transacción global cada 3 horas.
 - La producción se acumula continuamente por segundo; las consultas y ataques no redondean a horas completas.
