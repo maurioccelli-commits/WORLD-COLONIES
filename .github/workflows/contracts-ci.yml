@@ -72,7 +72,7 @@ jobs:
       - name: Test persistent parcel purchase journal
         run: node --test ../web/modules/land-purchase-journal.test.cjs
       - name: Validate deployment scripts
-        run: node --check scripts/deploy.js && node --check scripts/deploy-devnet.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/verify-sepolia.js && node --check scripts/deploy-ethereum-sepolia.js && node --check scripts/verify-ethereum-sepolia.js && node --check scripts/ranking-indexer.js && node --check scripts/ranking-indexer-server.js && node --check scripts/finalize-merkle-season.js && node --check scripts/ethereum-sepolia-config.test.js && node --check scripts/sepolia-integration-workflow.test.js
+        run: node --check scripts/benchmark-season.js && node --check scripts/deploy.js && node --check scripts/deploy-devnet.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/verify-sepolia.js && node --check scripts/deploy-ethereum-sepolia.js && node --check scripts/verify-ethereum-sepolia.js && node --check scripts/ranking-indexer.js && node --check scripts/ranking-indexer-server.js && node --check scripts/finalize-merkle-season.js && node --check scripts/ethereum-sepolia-config.test.js && node --check scripts/sepolia-integration-workflow.test.js
       - name: Test Safe Transaction Builder batches
         run: npm run test:safe-batch
       - name: Validate Sepolia integration and finalizer wiring
@@ -218,3 +218,22 @@ jobs:
           RANKING_BENCHMARK_PARTICIPANTS: 18050
           RANKING_BENCHMARK_BATCH_SIZE: 10
         run: npm run benchmark:ranking
+      - name: Run scalable season benchmark smoke test
+        env:
+          PLAYERS: "3"
+          PLOTS_PER_PLAYER: "1"
+          AVATARS_PER_PLAYER: "1"
+          CLAIM_FREQUENCY: "3"
+          UPGRADE_COUNT: "0"
+          ATTACK_FREQUENCY: "1"
+          DEFENSE_FREQUENCY: "0"
+          PRIZE_CLAIMS: "3"
+          SEASON_DAYS: "3"
+          SEASON_BENCHMARK_REPORT_PATH: "season-benchmark-smoke.json"
+        run: npm run benchmark:season
+      - name: Upload scalable season benchmark smoke report
+        uses: actions/upload-artifact@v4
+        with:
+          name: scalable-season-benchmark-smoke
+          path: contracts/season-benchmark-smoke.json
+          if-no-files-found: error
