@@ -33,8 +33,8 @@ Estas son las reglas vigentes de la candidata de contratos. Los parámetros econ
 
 ## 4. Reclamar producción
 
-- El jugador reclama la producción pendiente de todas sus parcelas en una sola transacción.
-- Hay un intervalo de 3 horas entre reclamos. El primer reclamo se habilita 3 horas después de acuñar la primera parcela del jugador.
+- Cada parcela tiene un cooldown de claim independiente de 3 horas. El primer reclamo se habilita 3 horas después de acuñar esa parcela; los siguientes, 3 horas después de su último claim exitoso.
+- Se puede reclamar una parcela, todas las parcelas que ya sean elegibles (saltando las que sigan en cooldown) o un lote elegido de 1–100 parcelas elegibles en una sola transacción. El cooldown de una parcela no bloquea las demás.
 - Se permiten reclamos normales en las fases 1 y 2. Durante Guerra total se pausan.
 - Al cerrar la temporada, el contrato liquida toda la producción pendiente hasta el segundo exacto de cierre, incluida la fracción final.
 - **Solo se puede robar el CLY que sigue acumulado en la parcela y no fue reclamado.** El CLY reclamado y enviado a la billetera queda fuera del alcance de los ataques.
