@@ -11,7 +11,7 @@ describe("Seasonal land sale", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Season 1", "S1", now + 1000);
+    await manager.createSeason("Season 1", "S1", now + (options.startDelay ?? 1000));
     // Preserve this fixture's historical 10 WLD scenario explicitly; production defaults are 1 WLD.
     const price = options.landPrice ?? ethers.parseUnits("10", 18);
     await manager.setSeasonPrices(1, price, ethers.parseUnits("2.5", 18), ethers.parseUnits("0.05", 18), ethers.parseUnits("0.05", 18));
@@ -48,13 +48,30 @@ describe("Seasonal land sale", function () {
     await land.setSale(await sale.getAddress());
     await manager.setSeasonLandNFT(1, await land.getAddress());
     await manager.openLandSales(1);
-    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
-    await ethers.provider.send("evm_mine", []);
+    if (options.startAtSeasonStart !== false) {
+      await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
+      await ethers.provider.send("evm_mine", []);
+    }
     await wld.mint(buyer.address, ethers.parseUnits("100", 18));
     await wld.connect(buyer).approve(await sale.getAddress(), ethers.MaxUint256);
 
     return { owner, buyer, development, creator, outsider, wld, manager, ranking, vault, land, sale, price };
   }
+
+  it("sells parcels during the three-day presale before the season starts", async function () {
+    const { buyer, manager, land, sale } = await deployFixture({
+      startDelay: 5 * 24 * 60 * 60,
+      startAtSeasonStart: false
+    });
+    const season = await manager.seasons(1);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) - 3 * 24 * 60 * 60]);
+    await ethers.provider.send("evm_mine", []);
+
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+    await sale.startSale();
+    await sale.connect(buyer).buyLand(1);
+    expect(await land.ownerOf(1)).to.equal(buyer.address);
+  });
 
   it("forwards the accumulated five-percent liquidity reserve to its configured manager", async function () {
     const { buyer, wld, vault, sale, price } = await deployFixture();
