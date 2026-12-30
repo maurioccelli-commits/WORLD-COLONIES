@@ -282,6 +282,24 @@ describe("ProductionEngine", function () {
     expect(await token.balanceOf(playerA.address)).to.be.greaterThan(60n);
   });
 
+  it("benchmarks a maximum 100-parcel production claim batch", async function () {
+    const { playerB, minter, manager, engine, token, start } = await fixture();
+    const ids = Array.from({ length: 100 }, (_, index) => index + 4);
+    const recipients = Array.from({ length: 100 }, () => playerB.address);
+    await minter.mintMany(recipients, ids);
+    await moveTo(start + 3 * 3600);
+
+    const tx = await engine.connect(playerB).claimBatch(ids);
+    const receipt = await tx.wait();
+    expect(await token.balanceOf(playerB.address)).to.be.greaterThan(0n);
+    for (const id of ids) expect(await engine.lastClaimAt(id)).to.be.greaterThan(0n);
+    expect(receipt.gasUsed).to.be.greaterThan(0n);
+    console.log("[GAS] maximum production claim batch", {
+      parcels: ids.length,
+      gasUsed: receipt.gasUsed.toString()
+    });
+  });
+
   it("settles all complete production through season end, even when claimed later", async function () {
     const { playerA, manager, engine, token } = await fixture();
     const season = await manager.seasons(1);
