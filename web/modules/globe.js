@@ -283,11 +283,10 @@ async function selectGlobeLand(id){
   const occupied=!wallet&&((id>=118&&id<=125)||(id>=168&&id<=175)||(id>=318&&id<=323));
   setText("targetLandState",own?"Tuya":occupied?"Ocupada":"Disponible");
   setText("targetStatus",own?"Tuya":occupied?"Ocupada":"Disponible");
+  setText("targetAccumulated","—");setText("targetDefense","—");
+  $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
+  notice("targetNotice",wallet?"La vista del mundo está disponible. Los datos reales de esta parcela aparecerán cuando estén configurados los contratos de la temporada.":"Vista previa visual. Conectá tu billetera para consultar los datos reales.");
   updateTargetBuyButton();
-  if(occupied||own){
-   $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
-   setText("targetAccumulated","—");notice("targetNotice","Vista previa visual. Conectá tu billetera para consultar los datos reales.");
-  }
   return;
  }
  try{
