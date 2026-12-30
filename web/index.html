@@ -185,9 +185,9 @@ body{padding-bottom:104px}
       <div id="saleNotice" class="notice warn" style="margin-top:12px">La venta requiere contratos desplegados y activados.</div>
         <div class="notice" style="margin-top:8px">
           <b>Compra agrupada automática</b>
-          <div class="small muted">Elegí la cantidad. El contrato asigna las parcelas disponibles y realiza la compra completa en una sola operación atómica de hasta 100 parcelas.</div>
+          <div class="small muted">Elegí la cantidad. Ingresá la cantidad total. El sistema calcula y ejecuta automáticamente los lotes seguros según el gas disponible; las parcelas se asignan desde el contrato.</div>
           <label class="small" for="parcelBatchQuantity" style="display:block;margin-top:8px">Cantidad de parcelas</label>
-          <input id="parcelBatchQuantity" class="field" type="number" min="1" max="100" step="1" value="1" inputmode="numeric">
+          <input id="parcelBatchQuantity" class="field" type="number" min="1" max="16500" step="1" value="1" inputmode="numeric">
           <button id="buyParcelBatchBtn" onclick="buyAvailableParcelQuantity()" disabled style="width:100%;margin-top:8px">Comprar cantidad elegida</button>
           <div id="parcelBatchStatus" class="small muted" role="status" aria-live="polite" style="margin-top:6px"></div>
           <p class="small">La compra individual se realiza desde el mapa al seleccionar una parcela libre.</p>
