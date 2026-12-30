@@ -67,6 +67,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     error InvalidPoolConfiguration();
     error SeasonNotActive();
     error PoolAlreadySeeded();
+    error PoolNotSeeded();
     error InsufficientLiquidityFunds();
     error PositionMintFailed();
     error InvalidResidualToken();
@@ -138,7 +139,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         if (poolSeeded) revert PoolAlreadySeeded();
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (
-            fee >= MAX_UNISWAP_FEE || tickSpacing <= 0 || tickSpacing > MAX_TICK ||
+            fee >= MAX_UNISWAP_FEE || tickSpacing <= 0 || tickSpacing > 32767 ||
             lowerTick >= upperTick || lowerTick < -MAX_TICK || upperTick > MAX_TICK ||
             lowerTick % tickSpacing != 0 || upperTick % tickSpacing != 0 ||
             sqrtPriceX96 == 0 || liquidity == 0 || amount0Max == 0 || amount1Max == 0 ||
@@ -164,7 +165,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         uint256 before0 = asset0.balanceOf(address(this));
         uint256 before1 = asset1.balanceOf(address(this));
 
-        poolManager.initialize(key, sqrtPriceX96);
+        int24 initializedTick = poolManager.initialize(key, sqrtPriceX96);
+        if (initializedTick <= lowerTick || initializedTick >= upperTick) revert InvalidPoolConfiguration();
         _approveForPositionManager(asset0);
         _approveForPositionManager(asset1);
 
@@ -177,7 +179,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
             liquidity,
             amount0Max,
             amount1Max,
-            address(this),
+            owner(),
             bytes("")
         );
         params[1] = abi.encode(token0, token1);
@@ -186,7 +188,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         positionManager.modifyLiquidities(abi.encode(actions, params), deadline);
         if (
             positionManager.nextTokenId() != tokenId + 1 ||
-            positionManager.ownerOf(tokenId) != address(this)
+            positionManager.ownerOf(tokenId) != owner()
         ) revert PositionMintFailed();
 
         uint256 amount0Spent = before0 - asset0.balanceOf(address(this));
@@ -204,15 +206,15 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         initialSqrtPriceX96 = sqrtPriceX96;
 
         emit LiquidityPositionSeeded(
-            seasonId, tokenId, address(this), token0, token1, fee, tickSpacing,
+            seasonId, tokenId, owner(), token0, token1, fee, tickSpacing,
             lowerTick, upperTick, sqrtPriceX96, amount0Spent, amount1Spent
         );
     }
 
     /// @notice Transfers only unspent WLD/CLY remaining in this manager after the initial position is seeded.
-    /// @dev The LP position itself is held separately as the Uniswap v4 position NFT.
+    /// @dev The LP position NFT is minted directly to the season owner (or Safe).
     function withdrawResidual(address token, address recipient, uint256 amount) external onlyOwner nonReentrant {
-        if (!poolSeeded) revert PoolAlreadySeeded();
+        if (!poolSeeded) revert PoolNotSeeded();
         if (recipient == address(0) || (token != address(wld) && token != address(cly))) revert InvalidResidualToken();
         IERC20(token).safeTransfer(recipient, amount);
         emit ResidualWithdrawn(token, recipient, amount);
