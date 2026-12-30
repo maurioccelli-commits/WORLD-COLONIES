@@ -43,6 +43,8 @@ const walletSource = fs.readFileSync(path.join(__dirname, "modules", "wallet.js"
 const worldTransactionsSource = fs.readFileSync(path.join(__dirname, "modules", "world-transactions.js"), "utf8");
 const purchaseJournalSource = fs.readFileSync(path.join(__dirname, "modules", "land-purchase-journal.js"), "utf8");
 const parcelSource = fs.readFileSync(path.join(__dirname, "modules", "parcels.js"), "utf8");
+const coreSource = fs.readFileSync(path.join(__dirname, "modules", "core.js"), "utf8");
+const globeSource = fs.readFileSync(path.join(__dirname, "modules", "globe.js"), "utf8");
 const avatarSource = fs.readFileSync(path.join(__dirname, "modules", "avatars.js"), "utf8");
 const adminSource = fs.readFileSync(path.join(__dirname, "modules", "admin.js"), "utf8");
 const rewardsSource = fs.readFileSync(path.join(__dirname, "modules", "rewards.js"), "utf8");
@@ -51,6 +53,14 @@ const tokensSource = fs.readFileSync(path.join(__dirname, "modules", "tokens.js"
 const productionSource = fs.readFileSync(path.join(__dirname, "modules", "production.js"), "utf8");
 const combatSource = fs.readFileSync(path.join(__dirname, "modules", "combat.js"), "utf8");
 const configSource = fs.readFileSync(path.join(__dirname, "config.js"), "utf8");
+if (!coreSource.includes("function nextUpgradeAt(uint256) view returns(uint256)") ||
+    !coreSource.includes("function lastUpgradeAt(uint256) view returns(uint64)") ||
+    !globeSource.includes("progression.nextUpgradeAt(id)") ||
+    !globeSource.includes("cooldownRemaining===null") ||
+    !parcelSource.includes("currentProgression.nextUpgradeAt(id)") ||
+    !parcelSource.includes("La mejora se habilitará al terminar las seis horas")) {
+  throw new Error("Parcel upgrades must expose, display, and enforce the independent on-chain six-hour cooldown.");
+}
 if (!worldAppAdapter.includes("@worldcoin/minikit-js@2.0.3/+esm") ||
     !worldAppAdapter.includes("MiniKit.isInWorldApp()") ||
     !worldAppAdapter.includes("getWorldAppProvider()")) {
