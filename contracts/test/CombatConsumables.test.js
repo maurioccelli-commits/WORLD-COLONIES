@@ -75,16 +75,22 @@ describe("CombatConsumables", function () {
     await consumables.connect(buyer).buyShields(3);
 
     await moveTo(startTime + 20);
+    await expect(consumables.connect(buyer).activateShield(1))
+      .to.be.revertedWithCustomError(consumables, "ShieldPhaseNotStarted");
+    expect(await consumables.shieldBalanceOf(buyer.address)).to.equal(3n);
+
+    const phaseTwoStart = startTime + 5 * 24 * 60 * 60;
+    await moveTo(phaseTwoStart + 20);
     await expect(consumables.connect(buyer).activateShield(1)).to.emit(consumables, "ShieldActivated");
     expect(await consumables.isShieldActive(1)).to.equal(true);
     await expect(consumables.connect(buyer).activateShield(1))
       .to.be.revertedWithCustomError(consumables, "ShieldAlreadyActive");
 
-    await moveTo(startTime + 3 * 3600 + 30);
+    await moveTo(phaseTwoStart + 3 * 3600 + 30);
     await expect(consumables.connect(buyer).activateShield(1)).to.emit(consumables, "ShieldActivated");
     expect(await consumables.shieldBalanceOf(buyer.address)).to.equal(1n);
 
-    await moveTo(startTime + 6 * 3600 + 40);
+    await moveTo(phaseTwoStart + 6 * 3600 + 40);
     await expect(consumables.connect(buyer).activateShield(1))
       .to.be.revertedWithCustomError(consumables, "DailyShieldLimitReached");
     expect(await consumables.shieldBalanceOf(buyer.address)).to.equal(1n);
