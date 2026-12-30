@@ -21,9 +21,6 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 .world-view .wrap>.top,.world-view .wrap>.hero,.world-view .wrap>.grid,.world-view .wrap>.tabs{display:none!important}
 .world-view #page-combat.page.active{display:block;position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;margin:0;padding:0;background:#cbd1d5}
 .world-view #page-combat>.panel{position:absolute;inset:0;margin:0!important;padding:0;border:0;border-radius:0;background:transparent;overflow:hidden}
-.world-view #page-combat>.panel>.row{position:absolute;z-index:5;left:16px;top:13px;right:16px;pointer-events:none}
-.world-view #page-combat>.panel>.row>*{pointer-events:auto}
-.world-view #page-combat>.panel>.row>div{display:none}
 .world-view #page-combat .globeLayout{display:block;position:absolute;inset:0;margin:0!important}
 .world-view #page-combat .globeLayout>div:first-child{position:absolute;inset:0}
 .world-view #page-combat .globeStage{position:absolute;inset:0;width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none}
@@ -31,7 +28,6 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 .world-view #page-combat .globeHud{left:16px;top:16px;padding-left:116px}
 .world-view #page-combat .globeHint{left:18px;bottom:20px}
 .world-view #page-combat .globeControls{right:18px;bottom:18px}
-.world-view #page-combat .globeLayout>div:first-child>.row{position:absolute;left:18px;bottom:55px;z-index:4}
 .world-view #page-combat .targetPanel{position:absolute;z-index:6;left:50%;top:58%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(290px,calc(100vw - 36px));max-height:min(24dvh,210px);overflow:auto;padding:10px!important;gap:7px;background:#091725ed;border:1px solid #3a6477;border-radius:15px;box-shadow:0 10px 32px #0009;backdrop-filter:blur(12px)}
 
 .world-view #page-combat>.layout{display:none}
@@ -289,7 +285,7 @@ body{padding-bottom:104px}
 <section id="page-combat" class="page">
   <section class="panel">
     <button class="worldExit" onclick="switchTab('lands')">← Volver a Mis parcelas</button><div class="globeWallet" id="globeWallet">BILLETERA DESCONECTADA</div>
-    <div class="row"><div><div class="eyebrow">Mapa estratégico global</div><h3 style="margin:3px 0 5px">🌐 El mundo de las 18.000 parcelas</h3><p class="small muted" style="margin:0">Explorá el planeta, acercá la vista y elegí el territorio que querés conquistar.</p></div><span class="pill" id="globeCount">18.000 territorios</span></div>
+    
     <div class="globeLayout" style="margin-top:13px">
       <div>
         <div class="globeStage">
