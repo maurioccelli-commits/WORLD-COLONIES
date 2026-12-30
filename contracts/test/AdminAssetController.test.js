@@ -44,7 +44,7 @@ describe("Registered player administration and atomic asset grants", function ()
   }
 
   async function fundPlayerForParcelUpgrades(context, landId, specialization) {
-    const { owner, player, manager, production, progression, controller } = context;
+    const { owner, player, manager, production, progression, controller, land } = context;
     await controller.connect(owner).grantLand(1, player.address, landId, 1, specialization);
     const season = await manager.seasons(1);
 
@@ -53,6 +53,10 @@ describe("Registered player administration and atomic asset grants", function ()
     await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 3 * 3600]);
     await ethers.provider.send("evm_mine", []);
     await production.connect(player).claimProduction();
+    const mintedAt = Number(await land.mintedAt(landId));
+    const latest = (await ethers.provider.getBlock("latest")).timestamp;
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Math.max(mintedAt + 6 * 3600, latest + 1)]);
+    await ethers.provider.send("evm_mine", []);
 
     return await ethers.getContractAt("SeasonToken", season.token);
   }
@@ -225,8 +229,8 @@ describe("Registered player administration and atomic asset grants", function ()
     const SeasonToken = await ethers.getContractAt("SeasonToken", season.token);
     await manager.setSeasonModule(1, await progression.getAddress(), false, true);
     await controller.connect(owner).grantLand(1, player.address, 16505, 1, 1);
-    const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
+    const mintedAt = Number(await land.mintedAt(16505));
+    await ethers.provider.send("evm_setNextBlockTimestamp", [mintedAt + 6 * 3600]);
     await ethers.provider.send("evm_mine", []);
     // The progression module burns free balance; mint test balance through an authorized module is deliberately not part of the grant controller.
     await expect(progression.connect(player).upgradeLand(16505, 2))
@@ -327,6 +331,10 @@ describe("Registered player administration and atomic asset grants", function ()
       expect(await token.balanceOf(player.address)).to.be.lessThan(ethers.parseEther(specialization === 1 ? "9226" : "9001"));
 
       for (let index = 0; index < expectedCosts.length; index++) {
+        if (index > 0) {
+          const lastUpgradeAt = Number(await progression.lastUpgradeAt(landId));
+          await ethers.provider.send("evm_setNextBlockTimestamp", [lastUpgradeAt + 6 * 3600]);
+        }
         const previousLevel = index + 1;
         const nextLevel = previousLevel + 1;
         const expectedCost = ethers.parseEther(expectedCosts[index]);
@@ -348,6 +356,10 @@ describe("Registered player administration and atomic asset grants", function ()
     const expectedCosts = ["10", "20", "40", "80", "160", "320", "640", "1280", "2560"];
 
     for (let index = 0; index < expectedCosts.length; index++) {
+      if (index > 0) {
+        const lastUpgradeAt = Number(await progression.lastUpgradeAt(landId));
+        await ethers.provider.send("evm_setNextBlockTimestamp", [lastUpgradeAt + 6 * 3600]);
+      }
       const previousLevel = index + 1;
       const expectedCost = ethers.parseEther(expectedCosts[index]);
       await expect(progression.connect(player).upgradeLand(landId, 0))
