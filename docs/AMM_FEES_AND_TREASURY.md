@@ -46,7 +46,7 @@ La conversión debe ejecutarse con protecciones contractuales y parámetros expl
 
 Si no se puede vender con condiciones seguras, el CLY permanece en la tesorería de comisiones, identificado como saldo pendiente de liquidación. Se podrá reintentar posteriormente; no se fuerza una venta ni se toma WLD del capital principal.
 
-Los parámetros concretos (fee tier/ruta, slippage máximo, impacto máximo y referencia de precio) deben definirse antes de implementar el gestor y no se presuponen aquí.
+El fee tier aprobado para el pool Uniswap v4 WLD/CLY es **0,30% (`3000`)**, con **tick spacing 60**. La ruta, el slippage máximo, el impacto máximo y la referencia de precio deben definirse antes de cada operación; no se presuponen automáticamente.
 
 ## 5. Seguridad e idempotencia
 
