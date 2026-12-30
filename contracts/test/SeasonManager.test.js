@@ -8,7 +8,7 @@ describe("SeasonManager and SeasonToken", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const start = now + 100;
-    const tx = await manager.createSeason("World Colonies Season 1", "WCS1", start);
+    const tx = await manager["createSeason(string,string,uint64,uint64,uint64)"]("World Colonies Season 1", "WCS1", start, 15, 0);
     const receipt = await tx.wait();
     const event = receipt.logs.map(log => {
       try { return manager.interface.parseLog(log); } catch { return null; }
@@ -30,7 +30,68 @@ describe("SeasonManager and SeasonToken", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
-  it("creates a unique token and fixes a 15-day immutable season window", async function () {
+  it("runs a separate parcel presale clock and starts the season automatically at its end", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const day = 24 * 60 * 60;
+    const seasonStart = now + 4 * day;
+    await manager["createSeason(string,string,uint64,uint64,uint64)"](
+      "Presale Season", "PS1", seasonStart, 15, 3
+    );
+    expect(await manager.presaleStartTimeOf(1)).to.equal(BigInt(now + day));
+    expect(await manager.presaleDaysOf(1)).to.equal(3n);
+    await manager.setSeasonPrices(1, ethers.parseEther("1"), ethers.parseEther("2"), ethers.parseEther("0.1"), ethers.parseEther("0.2"));
+    await manager.openLandSales(1);
+
+    await moveTo(now + day);
+    expect(await manager.isPresaleActive(1)).to.equal(true);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+    expect(await manager.seasonState(1)).to.equal(4n);
+    expect(await manager.currentSeasonPhase(1)).to.equal(0n);
+
+    await moveTo(seasonStart);
+    expect(await manager.isPresaleActive(1)).to.equal(false);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+    expect(await manager.seasonState(1)).to.equal(2n);
+    expect(await manager.currentSeasonPhase(1)).to.equal(1n);
+    expect(await manager.presaleSecondsRemaining(1)).to.equal(0n);
+  });
+
+  it("requires explicit administrator approval to open avatar sales from phase two", async function () {
+    const [owner, outsider] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const start = now + 100;
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Avatar Sale", "AVS1", start, 15, 0);
+
+    const Avatar = await ethers.getContractFactory("CombatAvatarNFT");
+    const avatar = await Avatar.deploy(owner.address);
+    await avatar.configureSeasonIdentity(1);
+    await manager.setSeasonAvatarNFT(1, await avatar.getAddress());
+    await manager.setSeasonPrices(1, 1, 1, 1, 1);
+
+    expect(await manager.getModuleState(1, 1)).to.equal(2n);
+    await moveTo(start + 5 * 24 * 60 * 60 - 10);
+    expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
+    await expect(manager.openAvatarSales(1)).to.be.revertedWithCustomError(manager, "SaleWindowNotStarted");
+
+    await moveTo(start + 5 * 24 * 60 * 60);
+    expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
+    await expect(manager.connect(outsider).openAvatarSales(1)).to.be.reverted;
+    await expect(manager.openAvatarSales(1)).to.emit(manager, "AvatarSalesOpened").withArgs(1, owner.address);
+    expect(await manager.avatarSalesOpened(1)).to.equal(true);
+    expect(await manager.activeAvatarSalesSeason()).to.equal(1n);
+
+    await manager.setModuleState(1, 1, 1, ethers.id("pause avatar sales"));
+    expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
+    await manager.setModuleState(1, 1, 0, ethers.id("resume avatar sales"));
+    expect(await manager.activeAvatarSalesSeason()).to.equal(1n);
+  });
+
+  it("creates a unique token and fixes the explicitly configured season window", async function () {
     const { manager, token, start } = await deployFixture();
     const season = await manager.seasons(1);
     expect(season.token).to.equal(await token.getAddress());
@@ -43,13 +104,13 @@ describe("SeasonManager and SeasonToken", function () {
   it("does not allow overlapping seasons or retroactive start times", async function () {
     const { manager } = await deployFixture();
     const season = await manager.seasons(1);
-    await expect(manager.createSeason("Overlap", "OVL", Number(season.endTime) - 1))
+    await expect(manager["createSeason(string,string,uint64,uint64,uint64)"]("Overlap", "OVL", Number(season.endTime) - 1, 15, 0))
       .to.be.revertedWithCustomError(manager, "SeasonOverlap");
     const latest = (await ethers.provider.getBlock("latest")).timestamp;
-    await expect(manager.createSeason("Now", "NOW", latest))
+    await expect(manager["createSeason(string,string,uint64,uint64,uint64)"]("Now", "NOW", latest, 15, 0))
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
     const past = latest - 1;
-    await expect(manager.createSeason("Past", "PST", past))
+    await expect(manager["createSeason(string,string,uint64,uint64,uint64)"]("Past", "PST", past, 15, 0))
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
   });
 
@@ -58,9 +119,9 @@ describe("SeasonManager and SeasonToken", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Season 1", "S1", now + 100);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 1", "S1", now + 100, 15, 0);
     const first = await manager.seasons(1);
-    await manager.createSeason("Season 2", "S2", first.endTime);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 2", "S2", first.endTime, 15, 0);
 
     expect(await manager.nextSeasonForSale()).to.equal(1);
     await moveTo(Number(first.endTime));
@@ -76,12 +137,12 @@ describe("SeasonManager and SeasonToken", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Ranking Binding", "RB", now + 100);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Ranking Binding", "RB", now + 100, 15, 0);
     await expect(manager.setSeasonRankingEngine(1, eoa.address))
       .to.be.revertedWithCustomError(manager, "InvalidRankingEngine");
 
     const otherManager = await Manager.deploy(owner.address);
-    await otherManager.createSeason("Other Ranking", "OR", now + 100);
+    await otherManager["createSeason(string,string,uint64,uint64,uint64)"]("Other Ranking", "OR", now + 100, 15, 0);
     const Ranking = await ethers.getContractFactory("RankingEngine");
     const foreignRanking = await Ranking.deploy(await otherManager.getAddress(), 1, 30);
     await expect(manager.setSeasonRankingEngine(1, await foreignRanking.getAddress()))
@@ -93,7 +154,7 @@ describe("SeasonManager and SeasonToken", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Module Safety", "SAFE", now + 100);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Module Safety", "SAFE", now + 100, 15, 0);
     await expect(manager.setSeasonModule(1, eoa.address, true, false))
       .to.be.revertedWithCustomError(manager, "InvalidModule");
     await expect(manager.setSeasonModule(1, eoa.address, false, true))
@@ -203,17 +264,17 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(token, "SeasonNotActive");
   });
 
-  it("creates distinct season tokens and accepts configurable whole-day durations without a 90-day cap", async function () {
+  it("creates distinct season tokens and accepts administrator-selected whole-day durations within uint64 calendar bounds", async function () {
     const [owner] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    const create = manager["createSeason(string,string,uint64,uint64)"];
+    const create = manager["createSeason(string,string,uint64,uint64,uint64)"];
     const day = 24 * 60 * 60;
     let startTime = now + 100;
 
     for (const [index, days] of [5, 10, 30, 365].entries()) {
-      await create("Season " + days, "S" + days, startTime, days);
+      await create("Season " + days, "S" + days, startTime, days, 0);
       const season = await manager.seasons(index + 1);
       expect(season.endTime - season.startTime).to.equal(BigInt(days * day));
       if (index > 0) expect(season.token).not.to.equal((await manager.seasons(index)).token);
@@ -225,21 +286,21 @@ describe("SeasonManager and SeasonToken", function () {
       startTime = Number(season.endTime);
     }
 
-    await expect(create("Zero", "ZERO", startTime, 0))
+    await expect(create("Zero", "ZERO", startTime, 0, 0))
       .to.be.revertedWithCustomError(manager, "InvalidSeasonDuration");
     expect(await manager.seasonCount()).to.equal(4);
   });
 
-  it("keeps the 15-day default while deriving three equal phases", async function () {
+  it("uses the administrator-selected duration to derive three equal phases", async function () {
     const [owner] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const startTime = now + 100;
-    await manager.createSeason("Default", "DEF", startTime);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Configured", "CFG", startTime, 18, 0);
     const season = await manager.seasons(1);
-    const phase = 5 * 24 * 60 * 60;
-    expect(season.endTime - season.startTime).to.equal(15n * 24n * 60n * 60n);
+    const phase = 6 * 24 * 60 * 60;
+    expect(season.endTime - season.startTime).to.equal(18n * 24n * 60n * 60n);
     expect(await manager.phaseAt(1, startTime + phase - 1)).to.equal(1);
     expect(await manager.phaseAt(1, startTime + phase)).to.equal(2);
     expect(await manager.phaseAt(1, startTime + phase * 2)).to.equal(3);
@@ -251,13 +312,13 @@ describe("SeasonManager and SeasonToken", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager["createSeason(string,string,uint64,uint64)"]("Prices 1", "P1", now + 1000, 20);
-    await manager["createSeason(string,string,uint64,uint64)"]("Prices 2", "P2", now + 1000 + 20 * 86400, 10);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Prices 1", "P1", now + 1000, 20, 0);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Prices 2", "P2", now + 1000 + 20 * 86400, 10, 0);
 
-    expect(await manager.landPriceOf(1)).to.equal(ethers.parseEther("1"));
-    expect(await manager.avatarPriceOf(1)).to.equal(ethers.parseEther("2.5"));
-    expect(await manager.shieldPriceOf(1)).to.equal(ethers.parseEther("0.05"));
-    expect(await manager.attackBoostPriceOf(1)).to.equal(ethers.parseEther("0.05"));
+    expect(await manager.landPriceOf(1)).to.equal(0n);
+    expect(await manager.avatarPriceOf(1)).to.equal(0n);
+    expect(await manager.shieldPriceOf(1)).to.equal(0n);
+    expect(await manager.attackBoostPriceOf(1)).to.equal(0n);
 
     await manager.setSeasonPrices(1, ethers.parseEther("1.25"), ethers.parseEther("3"), ethers.parseEther("0.1"), ethers.parseEther("0.2"));
     await manager.setSeasonPrices(2, ethers.parseEther("2"), ethers.parseEther("4"), ethers.parseEther("0.15"), ethers.parseEther("0.25"));
@@ -279,9 +340,28 @@ describe("SeasonManager and SeasonToken", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("No zero", "NZ", now + 1000);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("No zero", "NZ", now + 1000, 15, 0);
     await expect(manager.setSeasonPrices(1, 0, 1, 1, 1))
       .to.be.revertedWithCustomError(manager, "InvalidSeasonPrices");
+  });
+
+
+  it("does not open parcel sales until every administrator-selected price is configured", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("No defaults", "ND", now + 4 * 24 * 60 * 60, 12, 3);
+
+    expect(await manager.landPriceOf(1)).to.equal(0n);
+    expect(await manager.avatarPriceOf(1)).to.equal(0n);
+    expect(await manager.shieldPriceOf(1)).to.equal(0n);
+    expect(await manager.attackBoostPriceOf(1)).to.equal(0n);
+    await expect(manager.openLandSales(1)).to.be.revertedWithCustomError(manager, "InvalidSeasonPrices");
+
+    await manager.setSeasonPrices(1, ethers.parseEther("1.2"), ethers.parseEther("2.2"), ethers.parseEther("0.12"), ethers.parseEther("0.22"));
+    await manager.openLandSales(1);
+    expect(await manager.activeLandSalesSeason()).to.equal(1n);
   });
 
 });

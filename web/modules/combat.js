@@ -143,7 +143,7 @@ async function refreshCombatConsumables(signal){
  if(signal?.aborted||sessionEpoch!==walletSessionEpoch||requestedWallet!==wallet)return;
  setText("shieldInventory",String(shields));
  setText("boostInventory",String(boosts));
- setText("shieldPriceLabel",fmt(shieldPrice,18,2)+" WLD · pendiente aprobación");
+ setText("shieldPriceLabel",fmt(shieldPrice,18,2)+" WLD");
  setText("boostPriceLabel",fmt(boostPrice,18,2)+" WLD · pendiente aprobación");
  setDisabled("buyShieldsBtn",!wld||!wallet||window.WC_WORLD_APP_BATCH_READY!==true);
  setDisabled("buyBoostsBtn",!wld||!wallet||window.WC_WORLD_APP_BATCH_READY!==true);

@@ -7,7 +7,8 @@ describe("SeasonManager modular operations", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Modular season", "MOD", now + 1000);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Modular season", "MOD", now + 1000, 15, 0);
+    await manager.setSeasonPrices(1, 1, 1, 1, 1);
     const season = await manager.seasons(1);
     const Avatar = await ethers.getContractFactory("CombatAvatarNFT");
     const avatar = await Avatar.deploy(owner.address);
@@ -19,21 +20,28 @@ describe("SeasonManager modular operations", function () {
     await ethers.provider.send("evm_setNextBlockTimestamp", [timestamp]);
     await ethers.provider.send("evm_mine", []);
   }
-  it("keeps land sales disabled while avatar sales are configured to auto-open in phase two", async function () {
+  it("keeps land and avatar sales disabled until their explicit opening rules are met", async function () {
     const { manager, season } = await fixture();
     expect(await manager.getModuleState(1, 0)).to.equal(2n);
-    expect(await manager.getModuleState(1, 1)).to.equal(0n);
+    expect(await manager.getModuleState(1, 1)).to.equal(2n);
     await manager.openLandSales(1);
     expect(await manager.activeLandSalesSeason()).to.equal(1n);
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
     await moveTo(Number(season.startTime));
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
     expect(await manager.isAvatarSalesWindowOpen(1)).to.equal(false);
+    await moveTo(Number(season.startTime) + 5 * 24 * 60 * 60);
+    expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
+    await manager.openAvatarSales(1);
+    expect(await manager.activeAvatarSalesSeason()).to.equal(1n);
+    expect(await manager.isAvatarSalesWindowOpen(1)).to.equal(true);
   });
-  it("opens avatar sales automatically at phase two and lets the administrator pause and resume the module", async function () {
+  it("opens avatar sales only after explicit administrator approval in phase two and allows pause/resume", async function () {
     const { manager, season } = await fixture();
     expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
     await moveTo(Number(season.startTime) + 5 * 24 * 60 * 60);
+    expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
+    await manager.openAvatarSales(1);
     expect(await manager.activeAvatarSalesSeason()).to.equal(1n);
     expect(await manager.isAvatarSalesWindowOpen(1)).to.equal(true);
     await manager.setModuleState(1, 1, 1, ethers.id("avatar sale pause"));
@@ -67,10 +75,14 @@ describe("SeasonManager modular operations", function () {
     await expect(manager.connect(outsider).setModuleState(1, 1, 1, ethers.ZeroHash))
       .to.be.revertedWithCustomError(manager, "OwnableUnauthorizedAccount");
   });
-  it("keeps parcel sale activation explicit while allowing avatar module resume", async function () {
-    const { manager } = await fixture();
+  it("requires explicit avatar opening before module activation and allows pause/resume afterward", async function () {
+    const { manager, season } = await fixture();
     await expect(manager.setModuleState(1, 0, 0, ethers.ZeroHash))
       .to.be.revertedWithCustomError(manager, "UseExplicitSaleOpening");
+    await expect(manager.setModuleState(1, 1, 0, ethers.ZeroHash))
+      .to.be.revertedWithCustomError(manager, "UseExplicitSaleOpening");
+    await moveTo(Number(season.startTime) + 5 * 24 * 60 * 60);
+    await manager.openAvatarSales(1);
     await manager.setModuleState(1, 1, 1, ethers.id("pause avatar sale"));
     await manager.setModuleState(1, 1, 0, ethers.id("resume avatar sale"));
   });

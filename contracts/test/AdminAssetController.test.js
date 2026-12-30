@@ -7,7 +7,7 @@ describe("Registered player administration and atomic asset grants", function ()
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Season 1", "S1", now + 1000);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 1", "S1", now + 1000, 15, 0);
     const season = await manager.seasons(1);
 
     const Registry = await ethers.getContractFactory("PlayerRegistry");
@@ -192,7 +192,7 @@ describe("Registered player administration and atomic asset grants", function ()
   it("blocks grants at season end and rejects using one season controller for another season", async function () {
     const { owner, player, manager, land, controller } = await fixture();
     const first = await manager.seasons(1);
-    await manager.createSeason("Season 2", "S2", Number(first.endTime));
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 2", "S2", Number(first.endTime), 15, 0);
     const second = await manager.seasons(2);
 
     await expect(controller.connect(owner).grantLand(2, player.address, 16501, 1, 0))
@@ -239,7 +239,7 @@ describe("Registered player administration and atomic asset grants", function ()
   it("rejects a future progression that is not linked to this grant controller", async function () {
     const { owner, manager, land, controller } = await fixture();
     const season = await manager.seasons(1);
-    await manager.createSeason("Season 2", "S2", Number(season.endTime) + 1000);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 2", "S2", Number(season.endTime) + 1000, 15, 0);
     const nextSeason = await manager.seasons(2);
     const Land = await ethers.getContractFactory("SeasonalLandNFT");
     const land2 = await Land.deploy(owner.address);
@@ -255,7 +255,7 @@ describe("Registered player administration and atomic asset grants", function ()
   it("deploys a separate NFT pair and admin controller for each new season", async function () {
     const { owner, player, manager, registry, controller } = await fixture();
     const first = await manager.seasons(1);
-    await manager.createSeason("Season 2", "S2", Number(first.endTime));
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 2", "S2", Number(first.endTime), 15, 0);
     const second = await manager.seasons(2);
     const Land = await ethers.getContractFactory("SeasonalLandNFT");
     const land2 = await Land.deploy(owner.address);
@@ -298,7 +298,7 @@ describe("Registered player administration and atomic asset grants", function ()
   it("does not permit a season-one controller to bind a season-two progression", async function () {
     const { owner, manager, land, controller } = await fixture();
     const first = await manager.seasons(1);
-    await manager.createSeason("Season 2", "S2", Number(first.endTime));
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 2", "S2", Number(first.endTime), 15, 0);
     const second = await manager.seasons(2);
     const Land = await ethers.getContractFactory("SeasonalLandNFT");
     const land2 = await Land.deploy(owner.address);

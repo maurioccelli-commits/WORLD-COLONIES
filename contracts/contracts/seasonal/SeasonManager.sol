@@ -27,7 +27,7 @@ interface ISeasonCollectionIdentity {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-interface ISeasonPrizeClosure {
+interface ISeasonMerklePrizeClosure {
     function seasonManager() external view returns (address);
     function seasonFinalized(uint256 seasonId) external view returns (bool);
 }
@@ -35,10 +35,9 @@ interface ISeasonPrizeClosure {
 /// @notice Creates sequential, non-overlapping seasons with configurable whole-day durations.
 /// @dev Each season is divided into three equal, timestamp-based gameplay phases.
 contract SeasonManager is Ownable {
-    uint64 public constant DEFAULT_SEASON_DURATION_DAYS = 15;
     uint64 public constant SECONDS_PER_DAY = 1 days;
 
-    enum SeasonState { None, Scheduled, Active, Ended }
+    enum SeasonState { None, Scheduled, Active, Ended, Presale }
     enum SeasonPhase { NotStarted, Production, ProductionAndAttacks, TotalWar, Ended }
 
     enum Module { LandSales, AvatarSales, Production, Combat, Upgrades, Ranking, PrizeProcessing, PrizeClaims, AdminGrants, Consumables }
@@ -58,20 +57,18 @@ contract SeasonManager is Ownable {
         uint256 attackBoostPrice;
     }
 
-    uint256 public constant DEFAULT_LAND_PRICE = 1 ether;
-    uint256 public constant DEFAULT_AVATAR_PRICE = 2.5 ether;
-    uint256 public constant DEFAULT_SHIELD_PRICE = 0.05 ether;
-    uint256 public constant DEFAULT_ATTACK_BOOST_PRICE = 0.05 ether;
 
     uint256 public seasonCount;
     mapping(uint256 => SeasonPrices) private _seasonPrices;
     mapping(uint256 => Season) public seasons;
+    mapping(uint256 => uint64) public presaleStartTimeOf;
     mapping(uint256 => address) public eventEngineForSeason;
 
     mapping(uint256 => mapping(Module => ModuleState)) public moduleStates;
     mapping(uint256 => mapping(Module => bool)) public moduleStateConfigured;
     bool public emergencyPaused;
     uint256 public activeLandSalesSeason;
+    mapping(uint256 => bool) public avatarSalesOpened;
     mapping(uint256 => address) public productionEngineForSeason;
     mapping(uint256 => address) public seasonLandNFT;
     mapping(uint256 => address) public seasonAvatarNFT;
@@ -93,11 +90,13 @@ contract SeasonManager is Ownable {
     error InvalidModuleState();
     error UseExplicitSaleOpening();
     error SaleWindowClosed();
+    error SaleWindowNotStarted();
     error PreviousSeasonNotFinalized();
     error InvalidClosureModules();
     error AnotherSaleWindowActive();
 
     event SeasonCreated(uint256 indexed seasonId, address indexed token, uint64 startTime, uint64 endTime);
+    event SeasonPresaleConfigured(uint256 indexed seasonId, uint64 presaleStartTime, uint64 seasonStartTime, uint64 presaleDays);
     event SeasonPricesConfigured(uint256 indexed seasonId, uint256 landPrice, uint256 avatarPrice, uint256 shieldPrice, uint256 attackBoostPrice);
     event SeasonRankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
     event SeasonAvatarNFTConfigured(uint256 indexed seasonId, address indexed avatarNFT);
@@ -106,33 +105,35 @@ contract SeasonManager is Ownable {
     event ModuleStateChanged(address indexed administrator, uint256 indexed seasonId, Module indexed module, ModuleState previousState, ModuleState newState, uint64 timestamp, bytes32 reasonHash);
     event EmergencyPauseChanged(address indexed administrator, bool paused, uint64 timestamp, bytes32 reasonHash);
     event LandSalesOpened(uint256 indexed seasonId, address indexed administrator);
+    event AvatarSalesOpened(uint256 indexed seasonId, address indexed administrator);
     event SeasonClosureModulesConfigured(uint256 indexed seasonId, address productionEngine, address prizeVault);
 
     constructor(address initialOwner) Ownable(initialOwner) {
         if (initialOwner == address(0)) revert ZeroAddress();
     }
 
-    /// @notice Creates a season with the default 15-day duration.
-    function createSeason(string calldata tokenName, string calldata tokenSymbol, uint64 startTime)
-        external onlyOwner returns (uint256 seasonId, address tokenAddress)
-    {
-        return _createSeason(tokenName, tokenSymbol, startTime, DEFAULT_SEASON_DURATION_DAYS);
+    /// @notice Creates a season with an independent parcel presale immediately before its start.
+    /// @dev The season clock and all gameplay phases begin only at startTime.
+    function createSeason(
+        string calldata tokenName,
+        string calldata tokenSymbol,
+        uint64 startTime,
+        uint64 durationDays,
+        uint64 presaleDays
+    ) external onlyOwner returns (uint256 seasonId, address tokenAddress) {
+        return _createSeason(tokenName, tokenSymbol, startTime, durationDays, presaleDays);
     }
 
-    /// @notice Creates a season with any positive whole-day duration; its three phases are equal.
-    function createSeason(string calldata tokenName, string calldata tokenSymbol, uint64 startTime, uint64 durationDays)
-        external onlyOwner returns (uint256 seasonId, address tokenAddress)
-    {
-        return _createSeason(tokenName, tokenSymbol, startTime, durationDays);
-    }
-
-    function _createSeason(string calldata tokenName, string calldata tokenSymbol, uint64 startTime, uint64 durationDays)
+    function _createSeason(string calldata tokenName, string calldata tokenSymbol, uint64 startTime, uint64 durationDays, uint64 presaleDays)
         internal returns (uint256 seasonId, address tokenAddress)
     {
-        if (durationDays == 0) revert InvalidSeasonDuration();
-        if (durationDays > type(uint64).max / SECONDS_PER_DAY) revert SeasonDurationOverflow();
-        if (startTime <= block.timestamp) revert InvalidStartTime();
-        if (seasonCount != 0 && startTime < seasons[seasonCount].endTime) revert SeasonOverlap();
+        if (durationDays == 0 || presaleDays > 30) revert InvalidSeasonDuration();
+        if (durationDays > type(uint64).max / SECONDS_PER_DAY || presaleDays > type(uint64).max / SECONDS_PER_DAY) revert SeasonDurationOverflow();
+        uint64 presaleSeconds = presaleDays * SECONDS_PER_DAY;
+        if (startTime <= block.timestamp || startTime < presaleSeconds) revert InvalidStartTime();
+        uint64 presaleStart = startTime - presaleSeconds;
+        if (presaleStart <= block.timestamp) revert InvalidStartTime();
+        if (seasonCount != 0 && presaleStart < seasons[seasonCount].endTime) revert SeasonOverlap();
 
         uint64 durationSeconds = durationDays * SECONDS_PER_DAY;
         if (startTime > type(uint64).max - durationSeconds) revert SeasonDurationOverflow();
@@ -142,16 +143,16 @@ contract SeasonManager is Ownable {
         SeasonToken token = new SeasonToken(address(this), seasonId, tokenName, tokenSymbol);
         tokenAddress = address(token);
         seasons[seasonId] = Season({token: tokenAddress, startTime: startTime, endTime: endTime});
-        _seasonPrices[seasonId] = SeasonPrices(DEFAULT_LAND_PRICE, DEFAULT_AVATAR_PRICE, DEFAULT_SHIELD_PRICE, DEFAULT_ATTACK_BOOST_PRICE);
-        emit SeasonPricesConfigured(seasonId, DEFAULT_LAND_PRICE, DEFAULT_AVATAR_PRICE, DEFAULT_SHIELD_PRICE, DEFAULT_ATTACK_BOOST_PRICE);
+        presaleStartTimeOf[seasonId] = presaleStart;
+        emit SeasonPresaleConfigured(seasonId, presaleStart, startTime, presaleDays);
         emit SeasonCreated(seasonId, tokenAddress, startTime, endTime);
     }
 
-    /// @notice Sets all WLD prices for a season. Prices are frozen when the season starts.
+    /// @notice Sets all WLD prices selected by the administrator. No prices are defaulted; they freeze when presale starts.
     function setSeasonPrices(uint256 seasonId, uint256 landPrice, uint256 avatarPrice, uint256 shieldPrice, uint256 attackBoostPrice) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (block.timestamp >= presaleStartTimeOf[seasonId]) revert ConfigurationLocked();
         if (landPrice == 0 || avatarPrice == 0 || shieldPrice == 0 || attackBoostPrice == 0) revert InvalidSeasonPrices();
         _seasonPrices[seasonId] = SeasonPrices(landPrice, avatarPrice, shieldPrice, attackBoostPrice);
         emit SeasonPricesConfigured(seasonId, landPrice, avatarPrice, shieldPrice, attackBoostPrice);
@@ -202,7 +203,7 @@ contract SeasonManager is Ownable {
     function setSeasonModule(uint256 seasonId, address module, bool canMint, bool canMoveEligible) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (block.timestamp >= presaleStartTimeOf[seasonId]) revert ConfigurationLocked();
         if (module == address(0) || module.code.length == 0) revert InvalidModule();
         SeasonToken(season.token).setModule(module, canMint, canMoveEligible);
         emit SeasonModuleConfigured(seasonId, module, canMint, canMoveEligible);
@@ -212,7 +213,7 @@ contract SeasonManager is Ownable {
     function setSeasonEventEngine(uint256 seasonId, address eventEngine) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (block.timestamp >= presaleStartTimeOf[seasonId]) revert ConfigurationLocked();
         if (eventEngine == address(0) || eventEngine.code.length == 0) revert InvalidEventEngine();
         ISeasonEventEngineConfig eventConfig = ISeasonEventEngineConfig(eventEngine);
         if (eventConfig.seasonManager() != address(this) || eventConfig.owner() != owner()) revert InvalidEventEngine();
@@ -224,7 +225,7 @@ contract SeasonManager is Ownable {
     function setSeasonRankingEngine(uint256 seasonId, address rankingEngine) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (block.timestamp >= presaleStartTimeOf[seasonId]) revert ConfigurationLocked();
         if (rankingEngine == address(0)) revert ZeroAddress();
         if (rankingEngine.code.length == 0) revert InvalidRankingEngine();
         ISeasonRankingEngineConfig rankingConfig = ISeasonRankingEngineConfig(rankingEngine);
@@ -243,7 +244,7 @@ contract SeasonManager is Ownable {
     function setSeasonLandNFT(uint256 seasonId, address landNFT) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (block.timestamp >= presaleStartTimeOf[seasonId]) revert ConfigurationLocked();
         if (landNFT == address(0) || landNFT.code.length == 0 || seasonLandNFT[seasonId] != address(0)) {
             revert InvalidClosureModules();
         }
@@ -255,7 +256,7 @@ contract SeasonManager is Ownable {
     function setSeasonAvatarNFT(uint256 seasonId, address avatarNFT) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime || avatarNFT == address(0) || avatarNFT.code.length == 0 || seasonAvatarNFT[seasonId] != address(0)) revert InvalidClosureModules();
+        if (block.timestamp >= presaleStartTimeOf[seasonId] || avatarNFT == address(0) || avatarNFT.code.length == 0 || seasonAvatarNFT[seasonId] != address(0)) revert InvalidClosureModules();
         ISeasonCollectionIdentity identity = ISeasonCollectionIdentity(avatarNFT);
         if (!identity.seasonIdentityConfigured() || identity.seasonId() != seasonId) revert InvalidClosureModules();
         seasonAvatarNFT[seasonId] = avatarNFT;
@@ -265,12 +266,12 @@ contract SeasonManager is Ownable {
     function setSeasonClosureModules(uint256 seasonId, address productionEngine, address prizeVault) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (block.timestamp >= presaleStartTimeOf[seasonId]) revert ConfigurationLocked();
         if (productionEngine == address(0) || productionEngine.code.length == 0 || prizeVault == address(0) || prizeVault.code.length == 0) {
             revert InvalidClosureModules();
         }
         ISeasonProductionClosure production = ISeasonProductionClosure(productionEngine);
-        ISeasonPrizeClosure vault = ISeasonPrizeClosure(prizeVault);
+        ISeasonMerklePrizeClosure vault = ISeasonMerklePrizeClosure(prizeVault);
         address landAddress = production.landNFT();
         if (production.seasonId() != seasonId || production.seasonManager() != address(this) || vault.seasonManager() != address(this) || landAddress == address(0) || landAddress.code.length == 0) {
             revert InvalidClosureModules();
@@ -284,12 +285,14 @@ contract SeasonManager is Ownable {
         emit SeasonClosureModulesConfigured(seasonId, productionEngine, prizeVault);
     }
 
-    /// @notice Explicitly opens parcel sales for the full season.
-    /// @dev Opening may be scheduled before startTime; purchases remain time-gated until endTime.
+    /// @notice Explicitly opens parcel sales from the presale start through the season end.
+    /// @dev Timestamp gates switch automatically from presale to gameplay at startTime.
     function openLandSales(uint256 seasonId) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.endTime) revert SaleWindowClosed();
+        SeasonPrices storage prices = _seasonPrices[seasonId];
+        if (prices.landPrice == 0 || prices.avatarPrice == 0 || prices.shieldPrice == 0 || prices.attackBoostPrice == 0) revert InvalidSeasonPrices();
         _requirePreviousSeasonFinalized(seasonId);
         uint256 previousOpen = activeLandSalesSeason;
         if (previousOpen != 0 && previousOpen != seasonId && block.timestamp < seasons[previousOpen].endTime) {
@@ -300,11 +303,29 @@ contract SeasonManager is Ownable {
         emit LandSalesOpened(seasonId, msg.sender);
     }
 
+    /// @notice Explicitly opens avatar sales once phase two has begun.
+    /// @dev No timestamp-only transition can open avatar sales without administrator approval.
+    function openAvatarSales(uint256 seasonId) external onlyOwner {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        if (block.timestamp >= season.endTime) revert SaleWindowClosed();
+        if (seasonAvatarNFT[seasonId] == address(0)) revert InvalidModule();
+        SeasonPrices storage prices = _seasonPrices[seasonId];
+        if (prices.landPrice == 0 || prices.avatarPrice == 0 || prices.shieldPrice == 0 || prices.attackBoostPrice == 0) revert InvalidSeasonPrices();
+        uint256 phaseTwoStart = uint256(season.startTime) + (season.endTime - season.startTime) / 3;
+        if (block.timestamp < phaseTwoStart) revert SaleWindowNotStarted();
+        if (avatarSalesOpened[seasonId]) revert InvalidModuleState();
+        _requirePreviousSeasonFinalized(seasonId);
+        avatarSalesOpened[seasonId] = true;
+        _setModuleState(seasonId, Module.AvatarSales, ModuleState.Active, bytes32(0));
+        emit AvatarSalesOpened(seasonId, msg.sender);
+    }
+
     /// @notice Pauses, disables, completes or resumes one module without changing other modules.
     function setModuleState(uint256 seasonId, Module module, ModuleState newState, bytes32 reasonHash) external onlyOwner {
         if (seasons[seasonId].token == address(0)) revert UnknownSeason();
         if (module == Module.LandSales && newState == ModuleState.Active) revert UseExplicitSaleOpening();
-        if (module == Module.AvatarSales && newState == ModuleState.Active && seasonAvatarNFT[seasonId] == address(0)) revert InvalidModule();
+        if (module == Module.AvatarSales && newState == ModuleState.Active && (seasonAvatarNFT[seasonId] == address(0) || !avatarSalesOpened[seasonId])) revert UseExplicitSaleOpening();
         _setModuleState(seasonId, module, newState, reasonHash);
     }
 
@@ -325,7 +346,7 @@ contract SeasonManager is Ownable {
     function getModuleState(uint256 seasonId, Module module) public view returns (ModuleState) {
         if (moduleStateConfigured[seasonId][module]) return moduleStates[seasonId][module];
         if (module == Module.LandSales) return ModuleState.Disabled;
-        if (module == Module.AvatarSales) return seasonAvatarNFT[seasonId] == address(0) ? ModuleState.Disabled : ModuleState.Active;
+        if (module == Module.AvatarSales) return ModuleState.Disabled;
         return ModuleState.Active;
     }
 
@@ -338,10 +359,10 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         return activeLandSalesSeason == seasonId && !emergencyPaused &&
             getModuleState(seasonId, Module.LandSales) == ModuleState.Active &&
-            block.timestamp >= season.startTime && block.timestamp < season.endTime;
+            block.timestamp >= presaleStartTimeOf[seasonId] && block.timestamp < season.endTime;
     }
 
-    /// @notice Resolves the active avatar sale from the season clock; no keeper or admin transaction is needed.
+    /// @notice Resolves the active avatar sale only after its explicit administrative opening.
     function activeAvatarSalesSeason() public view returns (uint256) {
         uint256 seasonId = nextSeasonForSale();
         if (seasonId == 0 || emergencyPaused || seasonAvatarNFT[seasonId] == address(0)) return 0;
@@ -351,12 +372,12 @@ contract SeasonManager is Ownable {
             if (previousProduction == address(0) || previousVault == address(0) ||
                 previousProduction.code.length == 0 || previousVault.code.length == 0) return 0;
             if (!ISeasonProductionClosure(previousProduction).productionFinalized() ||
-                !ISeasonPrizeClosure(previousVault).seasonFinalized(seasonId - 1)) return 0;
+                !ISeasonMerklePrizeClosure(previousVault).seasonFinalized(seasonId - 1)) return 0;
         }
         Season storage season = seasons[seasonId];
         uint256 phaseTwoStart = uint256(season.startTime) + (season.endTime - season.startTime) / 3;
         if (block.timestamp < phaseTwoStart || block.timestamp >= season.endTime) return 0;
-        if (getModuleState(seasonId, Module.AvatarSales) != ModuleState.Active) return 0;
+        if (!avatarSalesOpened[seasonId] || getModuleState(seasonId, Module.AvatarSales) != ModuleState.Active) return 0;
         return seasonId;
     }
 
@@ -376,7 +397,7 @@ contract SeasonManager is Ownable {
         address productionAddress = productionEngineForSeason[previousSeason];
         address vaultAddress = prizeVaultForSeason[previousSeason];
         if (productionAddress == address(0) || vaultAddress == address(0)) revert PreviousSeasonNotFinalized();
-        if (!ISeasonProductionClosure(productionAddress).productionFinalized() || !ISeasonPrizeClosure(vaultAddress).seasonFinalized(previousSeason)) {
+        if (!ISeasonProductionClosure(productionAddress).productionFinalized() || !ISeasonMerklePrizeClosure(vaultAddress).seasonFinalized(previousSeason)) {
             revert PreviousSeasonNotFinalized();
         }
     }
@@ -392,6 +413,23 @@ contract SeasonManager is Ownable {
         return low > seasonCount ? 0 : low;
     }
 
+    function isPresaleActive(uint256 seasonId) external view returns (bool) {
+        Season storage season = seasons[seasonId];
+        return season.token != address(0) && block.timestamp >= presaleStartTimeOf[seasonId] &&
+            block.timestamp < season.startTime;
+    }
+
+    function presaleDaysOf(uint256 seasonId) external view returns (uint64) {
+        if (seasons[seasonId].token == address(0)) revert UnknownSeason();
+        return (seasons[seasonId].startTime - presaleStartTimeOf[seasonId]) / SECONDS_PER_DAY;
+    }
+
+    function presaleSecondsRemaining(uint256 seasonId) external view returns (uint256) {
+        if (seasons[seasonId].token == address(0)) revert UnknownSeason();
+        uint64 start = seasons[seasonId].startTime;
+        return block.timestamp >= start ? 0 : uint256(start) - block.timestamp;
+    }
+
     function isSeasonActive(uint256 seasonId) external view returns (bool) {
         Season storage season = seasons[seasonId];
         return season.token != address(0) && block.timestamp >= season.startTime && block.timestamp < season.endTime;
@@ -400,7 +438,8 @@ contract SeasonManager is Ownable {
     function seasonState(uint256 seasonId) external view returns (SeasonState) {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) return SeasonState.None;
-        if (block.timestamp < season.startTime) return SeasonState.Scheduled;
+        if (block.timestamp < presaleStartTimeOf[seasonId]) return SeasonState.Scheduled;
+        if (block.timestamp < season.startTime) return SeasonState.Presale;
         if (block.timestamp < season.endTime) return SeasonState.Active;
         return SeasonState.Ended;
     }

@@ -13,17 +13,16 @@
     "verify:sepolia": "hardhat run scripts/verify-sepolia.js --network worldchainSepolia",
     "prepare:season-modules": "hardhat run scripts/deploy-season-modules.js --network worldchainSepolia",
     "test:safe-batch": "node --test scripts/safe-transaction-builder.test.js",
-    "test:integration-workflow": "node --test scripts/sepolia-integration-workflow.test.js scripts/ethereum-sepolia-config.test.js",
-    "finalize:season": "hardhat run scripts/finalize-season.js --network worldchainSepolia",
-    "deploy:ethereum-sepolia": "hardhat run scripts/deploy-ethereum-sepolia.js --network ethereumSepolia",
-    "verify:ethereum-sepolia": "hardhat run scripts/verify-ethereum-sepolia.js --network ethereumSepolia",
-    "simulate:ethereum-sepolia-fork": "hardhat run scripts/deploy.js --network hardhat",
+    "test:integration-workflow": "node --test scripts/safe-transaction-builder.test.js scripts/sepolia-integration-workflow.test.js scripts/orchestrate-season.test.js scripts/season-deployment-journal.test.js scripts/season-vault-compatibility.test.js",
+    "finalize:season": "hardhat run scripts/finalize-merkle-season.js --network worldchainSepolia",
     "simulate:worldchain-mainnet-fork": "hardhat run scripts/deploy.js --network hardhat",
     "simulate:worldchain-sepolia-fork": "hardhat run scripts/deploy.js --network hardhat",
     "test:recovery-guard": "node --test test/sepolia-mockwld-recovery.test.cjs",
     "test:indexer": "node --test scripts/ranking-indexer.test.cjs scripts/ranking-indexer-store.test.cjs scripts/ranking-indexer-postgres.integration.test.cjs",
-    "finalize:merkle-season": "hardhat run scripts/finalize-merkle-season.js",
-    "start:indexer": "node scripts/ranking-indexer-server.js"
+    "start:indexer": "node scripts/ranking-indexer-server.js",
+    "orchestrate:season": "hardhat run scripts/orchestrate-season.js --network worldchainSepolia",
+    "test:season-orchestrator": "node --test scripts/orchestrate-season.test.js",
+    "test:season-journal": "node --test scripts/season-deployment-journal.test.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",

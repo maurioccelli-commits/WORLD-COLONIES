@@ -19,7 +19,7 @@ interface IRankingFinality {
     function finalized() external view returns (bool);
 }
 
-interface ISeasonPrizeVaultRegistry {
+interface ISeasonMerklePrizeVaultRegistry {
     function prizeVaultForSeason(uint256 seasonId) external view returns (address);
 }
 
@@ -49,7 +49,7 @@ contract SeasonToken is ERC20 {
 
     error ZeroAddress();
     error OnlySeasonManager();
-    error OnlyPrizeVault();
+    error OnlyMerklePrizeVault();
     error OnlyMinter();
     error InvalidModule();
     error OnlyCombatController();
@@ -207,8 +207,8 @@ contract SeasonToken is ERC20 {
     /// @notice Burns the exact season-token contribution required by a finalized prize claim.
     /// @dev Checks the actual ERC-20 wallet balance; ranking score is never modified.
     function burnForPrize(address account, uint256 amount) external {
-        address prizeVault = ISeasonPrizeVaultRegistry(seasonManager).prizeVaultForSeason(seasonId);
-        if (msg.sender != prizeVault || prizeVault == address(0)) revert OnlyPrizeVault();
+        address prizeVault = ISeasonMerklePrizeVaultRegistry(seasonManager).prizeVaultForSeason(seasonId);
+        if (msg.sender != prizeVault || prizeVault == address(0)) revert OnlyMerklePrizeVault();
         if (account == address(0)) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
         if (amount > balanceOf(account)) revert InsufficientFreeBalance();

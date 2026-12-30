@@ -63,11 +63,11 @@ Si `A ≤ D`, el botín es cero.
 - Suma 25 puntos porcentuales fijos a la fuerza base; no multiplica por 1,25.
 - Fuerza máxima: 125%.
 - Se consume al ejecutar el ataque, aunque no haya botín.
-- Precio inicial: 0,05 WLD por unidad; configurable para cada temporada antes de su inicio.
+- Precio por unidad elegido manualmente por el administrador para cada temporada antes del inicio de la preventa.
 
 ## 7. Escudo
 
-- Precio predeterminado: 0,05 WLD.
+- Precio elegido manualmente por el administrador para cada temporada antes de la preventa; no hay precio predeterminado.
 - Cada activación protege una parcela propia durante 3 horas.
 - Máximo dos activaciones por parcela y día calendario de Argentina.
 - Un escudo activo bloquea ataques durante su ventana.

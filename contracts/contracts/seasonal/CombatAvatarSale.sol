@@ -17,7 +17,7 @@ interface IAvatarSaleSeasonRouter {
     function avatarPriceOf(uint256 seasonId) external view returns (uint256);
 }
 
-interface IAvatarPrizeVaultRecorder {
+interface IAvatarMerklePrizeVaultRecorder {
     function isSeasonReady(uint256 seasonId) external view returns (bool);
     function recordDeposit(uint256 seasonId, uint256 amount) external;
 }
@@ -29,13 +29,12 @@ interface ICombatAvatarNFT {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-/// @notice Primary soulbound-avatar sale. Opens automatically in phase two and follows the pausable SeasonManager module.
+/// @notice Primary soulbound-avatar sale. The administrator explicitly opens it from phase two.
 contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
-    uint256 public immutable initialAvatarPrice;
-    uint256 public constant PRIZE_BPS = 7_250;
-    uint256 public constant DEVELOPMENT_BPS = 1_250;
+    uint256 public constant PRIZE_BPS = 7_500;
+    uint256 public constant DEVELOPMENT_BPS = 1_000;
     uint256 public constant LIQUIDITY_BPS = 500;
     uint256 public constant BPS_DENOMINATOR = 10_000;
 
@@ -84,10 +83,8 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         address seasonManager_,
         address prizeVault_,
         address developmentTreasury_,
-        address creatorTreasury_,
-        uint256 avatarPrice_
+        address creatorTreasury_
     ) Ownable(initialOwner) {
-        if (avatarPrice_ == 0) revert InvalidPrice();
         if (
             initialOwner == address(0) ||
             wld_ == address(0) ||
@@ -105,7 +102,6 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         prizeVault = prizeVault_;
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
-        initialAvatarPrice = avatarPrice_;
         liquidityTreasury = address(this);
     }
 
@@ -132,7 +128,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         _unpause();
     }
 
-    /// @notice Backward-compatible status view; true only while the automatic phase-two window is open.
+    /// @notice Reports whether the administrator-opened phase-two avatar sale is currently available.
     function saleStarted() external view returns (bool) {
         uint256 activeSeason = seasonManager.activeAvatarSalesSeason();
         return activeSeason != 0 &&
@@ -159,7 +155,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         if (prizeSeasonId == 0) revert InvalidPrizeSeason();
         if (seasonManager.seasonAvatarNFT(prizeSeasonId) != address(avatarNFT) || !avatarNFT.seasonIdentityConfigured() || avatarNFT.seasonId() != prizeSeasonId) revert InvalidPrizeSeason();
         if (!seasonManager.isModuleOperational(prizeSeasonId, 1) || !seasonManager.isAvatarSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
-        if (!IAvatarPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
+        if (!IAvatarMerklePrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
 
         uint256 unitPrice = seasonManager.avatarPriceOf(prizeSeasonId);
         if (unitPrice == 0) revert InvalidPrice();
@@ -172,7 +168,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
 
         wld.safeTransferFrom(msg.sender, address(this), amount);
         wld.safeTransfer(prizeVault, prizeAmount);
-        IAvatarPrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
+        IAvatarMerklePrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
         wld.safeTransfer(developmentTreasury, developmentAmount);
         if (liquidityTreasury == address(this)) liquidityReserveAccrued += liquidityAmount;
         else wld.safeTransfer(liquidityTreasury, liquidityAmount);

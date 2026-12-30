@@ -130,7 +130,7 @@ Migrated write actions:
 - ProductionEngine: `claimProduction` in batches of up to 50 parcel IDs.
 - CombatEngine: `assignAttack`, `setDefenseReserve`, `attack`.
 - LandProgression: `upgradeLand`.
-- PrizeVault: `finalizeSeason`, `claimPrize`, `claimPrizeFor`.
+- MerklePrizeVault: `publishMerkleRoot`, `finalizeSeason`, `claimPrize`, `sweepExpiredPrizes`.
 - AdminAssetController: `grantLand`, `grantAvatars`.
 - SeasonManager and sale contracts: season creation, module/global pause controls, opening land/avatar sales, and sale start/resume operations.
 - EOA administration sends a set of related calls in one MiniKit request. The Safe 2-of-3 path remains an export for Safe Transaction Builder and is not represented as a MiniKit single-signer operation.
@@ -150,7 +150,7 @@ After the contracts are deployed and their Mainnet addresses are independently v
 | ProductionEngine | `claimProduction` |
 | CombatEngine | `assignAttack`, `setDefenseReserve`, `attack` |
 | LandProgression | `upgradeLand` |
-| PrizeVault | `finalizeSeason`, `claimPrize`, `claimPrizeFor` |
+| MerklePrizeVault | `publishMerkleRoot`, `finalizeSeason`, `claimPrize`, `sweepExpiredPrizes` |
 | AdminAssetController | `grantLand`, `grantAvatars` |
 | SeasonManager | `createSeason`, `setModuleState`, `setEmergencyPause`, `openLandSales`, `openAvatarSales` |
 

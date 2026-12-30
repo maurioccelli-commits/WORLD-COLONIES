@@ -80,7 +80,7 @@ jobs:
       - name: Run contract tests
         run: npm test
 
-      - name: Validate web client, Safe batches and Sepolia workflow wiring
+      - name: Validate web client and Sepolia workflow wiring
         run: |
           npm run test:web
           npm run test:safe-batch

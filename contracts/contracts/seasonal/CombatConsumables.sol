@@ -21,7 +21,7 @@ interface IConsumableLand {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-interface IConsumablePrizeVault {
+interface IConsumableMerklePrizeVault {
     function isSeasonReady(uint256 seasonId) external view returns (bool);
     function recordDeposit(uint256 seasonId, uint256 amount) external;
 }
@@ -36,8 +36,6 @@ interface IConsumableCombatIdentity {
 contract CombatConsumables is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    uint256 public immutable initialShieldPrice;
-    uint256 public immutable initialAttackBoostPrice;
     uint256 public constant SHIELD_DURATION = 3 hours;
     uint256 public constant MAX_SHIELD_USES_PER_LOCAL_DAY = 2;
     uint256 public constant ARGENTINA_UTC_OFFSET = 3 hours;
@@ -51,7 +49,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
     IERC20 public immutable wld;
     IConsumableLand public immutable landNFT;
     IConsumableSeasonManager public immutable seasonManager;
-    IConsumablePrizeVault public immutable prizeVault;
+    IConsumableMerklePrizeVault public immutable prizeVault;
     uint256 public immutable seasonId;
     address public immutable developmentTreasury;
     address public immutable creatorTreasury;
@@ -99,15 +97,12 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         address developmentTreasury_,
         address creatorTreasury_,
         uint256 seasonId_,
-        uint256 shieldPrice_,
-        uint256 attackBoostPrice_,
         uint256 prizeBps_,
         uint256 developmentBps_,
         uint256 creatorBps_,
         uint256 liquidityBps_
     ) Ownable(initialOwner) {
-        if (shieldPrice_ == 0 || attackBoostPrice_ == 0) revert InvalidPrice();
-        if (prizeBps_ != 7250 || developmentBps_ != 1250 || creatorBps_ != 1000 || liquidityBps_ != 500) revert InvalidRevenueSplit();
+        if (prizeBps_ != 7500 || developmentBps_ != 1000 || creatorBps_ != 1000 || liquidityBps_ != 500) revert InvalidRevenueSplit();
         if (seasonId_ == 0) revert InvalidSeason();
         if (initialOwner == address(0) || wld_ == address(0) || landNFT_ == address(0) ||
             seasonManager_ == address(0) || prizeVault_ == address(0) ||
@@ -118,12 +113,10 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         wld = IERC20(wld_);
         landNFT = IConsumableLand(landNFT_);
         seasonManager = IConsumableSeasonManager(seasonManager_);
-        prizeVault = IConsumablePrizeVault(prizeVault_);
+        prizeVault = IConsumableMerklePrizeVault(prizeVault_);
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
         seasonId = seasonId_;
-        initialShieldPrice = shieldPrice_;
-        initialAttackBoostPrice = attackBoostPrice_;
         PRIZE_BPS = prizeBps_;
         DEVELOPMENT_BPS = developmentBps_;
         CREATOR_BPS = creatorBps_;

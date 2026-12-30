@@ -24,7 +24,7 @@
 ## Fixes applied during this review
 
 - Privileged SeasonToken modules must be deployed contracts; externally owned accounts are rejected. The ranking engine must identify the same season, manager and season token.
-- Administrative actions in AdminAssetController, PrizeVault, both sales and LandProgression now fail closed unless their Ownable owner matches SeasonManager.owner(). During a migration, transfer the dependent Ownable contracts first and SeasonManager last; SeasonEventEngine follows manager ownership dynamically.
+- Administrative actions in AdminAssetController, MerklePrizeVault, both sales and LandProgression now fail closed unless their Ownable owner matches SeasonManager.owner(). During a migration, transfer the dependent Ownable contracts first and SeasonManager last; SeasonEventEngine follows manager ownership dynamically.
 - Future-season progression linkage is locked at the exact season start.
 - Production arithmetic is bounded against the maximum supported 10x multiplier and season duration; event-engine weighted seconds above that bound are rejected. A worst-case benchmark showed that asking one transaction to finalize 100 unique parcels with 32 X2 windows and a large ranking tie can run out of gas. The contract still accepts batches up to 100, but the keeper now defaults to 25 IDs per transaction (configurable from 1 to 100); the regression test finalizes all 100 parcels in four bounded batches.
 - Prize and sale percentage calculations use full-precision `Math.mulDiv`.
@@ -57,6 +57,6 @@ These require external access or real network actions and are deliberately not r
 
 ## Explicit design behavior
 
-- If a season closes with zero eligible participants, no prize is assigned; the pool remains accounted in PrizeVault. This matches `docs/PRIZE_POOL_AND_RANKING.md`. Any rollover or refund policy would require a separate product decision.
+- If a season closes with zero eligible participants, no prize is assigned; the pool remains accounted in MerklePrizeVault. This matches `docs/PRIZE_POOL_AND_RANKING.md`. Any rollover or refund policy would require a separate product decision.
 - The scheduled keeper is disabled until its confirmation secret and required Sepolia variables are configured. Its workflow only acts from `main`.
 - No deployment, on-chain transaction, merge or production activation was performed during this review.

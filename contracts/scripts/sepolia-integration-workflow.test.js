@@ -10,15 +10,14 @@ const workflow = fs.readFileSync(path.join(root, ".github/workflows/sepolia-inte
 const deploy = fs.readFileSync(path.join(__dirname, "deploy.js"), "utf8");
 const moduleSetup = fs.readFileSync(path.join(__dirname, "deploy-season-modules.js"), "utf8");
 const verifier = fs.readFileSync(path.join(__dirname, "verify-sepolia.js"), "utf8");
-const finalizer = fs.readFileSync(path.join(__dirname, "finalize-season.js"), "utf8");
-const keeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/season-finalizer.yml"), "utf8");
+const keeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/season-merkleFinalizer.yml"), "utf8");
 const merkleFinalizer = fs.readFileSync(path.join(__dirname, "finalize-merkle-season.js"), "utf8");
-const merkleWorkerWorkflow = fs.readFileSync(path.join(root, ".github/workflows/merkle-season-finalizer.yml"), "utf8");
+const merkleWorkerWorkflow = fs.readFileSync(path.join(root, ".github/workflows/merkle-season-merkleFinalizer.yml"), "utf8");
 const merkleVault = fs.readFileSync(path.join(__dirname, "../contracts/seasonal/MerklePrizeVault.sol"), "utf8");
 
 test("Sepolia workflow passes every required verifier address from the deployment report", () => {
   const required = [
-    "SEASON_ID", "SEASON_MANAGER_ADDRESS", "PRIZE_VAULT_ADDRESS",
+    "SEASON_ID", "SEASON_MANAGER_ADDRESS", "MERKLE_PRIZE_VAULT_ADDRESS",
     "PLAYER_REGISTRY_ADDRESS", "ADMIN_ASSET_CONTROLLER_ADDRESS",
     "LAND_NFT_ADDRESS", "LAND_SALE_ADDRESS", "AVATAR_NFT_ADDRESS",
     "AVATAR_SALE_ADDRESS", "PRODUCTION_ENGINE_ADDRESS",
@@ -58,12 +57,11 @@ test("initial Sepolia deployment creates and binds the season event engine", () 
   assert.match(deploy, /seasonEventEngine: await eventEngine\.getAddress\(\)/);
 });
 
-test("keeper refuses a mismatched production engine and requires the configured prize vault", () => {
-  assert.match(finalizer, /token\.productionEngine\(\)/);
-  assert.match(finalizer, /PRODUCTION_ENGINE_ADDRESS no coincide/);
-  assert.match(finalizer, /PRIZE_VAULT_ADDRESS debe ser un contrato desplegado/);
-  assert.match(finalizer, /prizeVault\.rankingEngineOf\(seasonId\)/);
-  assert.match(finalizer, /BigInt\(scheduleLength\) !== 30n/);
+test("keeper resolves the registered closure modules and uses the Merkle vault", () => {
+  assert.match(merkleFinalizer, /manager\.productionEngineForSeason\(seasonId\)/);
+  assert.match(merkleFinalizer, /manager\.prizeVaultForSeason\(seasonId\)/);
+  assert.match(merkleFinalizer, /vault\.ROOT_REVIEW_PERIOD\(\)/);
+  assert.match(merkleFinalizer, /vault\.publishMerkleRoot\(/);
 });
 
 test("future season setup deploys fresh per-season NFT collections, sales and controller and prevents duplicates", () => {
@@ -84,10 +82,10 @@ test("future season setup deploys fresh per-season NFT collections, sales and co
 
 test("scheduled keeper is main-only and disabled without explicit confirmation", () => {
   assert.ok(keeperWorkflow.includes("if: github.ref == 'refs/heads/main'"));
-  assert.ok(keeperWorkflow.includes("CONFIRM_SEASON_FINALIZATION: ${{ secrets.CONFIRM_SEASON_FINALIZATION }}"));
+  assert.ok(keeperWorkflow.includes("CONFIRM_MERKLE_SEASON_FINALIZATION: ${{ secrets.CONFIRM_MERKLE_SEASON_FINALIZATION }}"));
   assert.ok(keeperWorkflow.includes('cron: "*/5 * * * *"'));
-  assert.ok(finalizer.includes('process.env.CONFIRM_SEASON_FINALIZATION !== "YES"'));
-  assert.ok(finalizer.includes("chainId) !== 4801"));
+  assert.ok(merkleFinalizer.includes('process.env.CONFIRM_MERKLE_SEASON_FINALIZATION !== "YES"'));
+  assert.ok(merkleFinalizer.includes("chainId) !== 4801"));
 });
 
 test("Merkle worker scans configured seasons and has only revocable per-season root publication authority", () => {
@@ -97,11 +95,11 @@ test("Merkle worker scans configured seasons and has only revocable per-season r
   assert.match(merkleFinalizer, /authorizedFinalizers\(seasonId,\s*operator\.address\)/);
   assert.match(merkleFinalizer, /publishMerkleRoot\(/);
   assert.match(merkleFinalizer, /ROOT_REVIEW_PERIOD/);
-  assert.match(merkleVault, /setAuthorizedFinalizer\(uint256 seasonId, address finalizer, bool authorized\)/);
+  assert.match(merkleVault, /setAuthorizedFinalizer\(uint256 seasonId, address merkleFinalizer, bool authorized\)/);
   assert.match(merkleVault, /cancelMerkleRoot\(uint256 seasonId\)/);
   assert.match(merkleVault, /authorizedFinalizers\[seasonId\]\[msg\.sender\]/);
   assert.match(merkleWorkerWorkflow, /vars\.ENABLE_MERKLE_FINALIZER == 'YES'/);
   assert.match(merkleWorkerWorkflow, /MERKLE_FINALIZER_PRIVATE_KEY/);
   assert.match(merkleWorkerWorkflow, /MERKLE_FINALIZER_NETWORK/);
-  assert.doesNotMatch(merkleWorkerWorkflow, /PRODUCTION_ENGINE_ADDRESS|PRIZE_VAULT_ADDRESS/);
+  assert.doesNotMatch(merkleWorkerWorkflow, /PRODUCTION_ENGINE_ADDRESS|MERKLE_PRIZE_VAULT_ADDRESS/);
 });

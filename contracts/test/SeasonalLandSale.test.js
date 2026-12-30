@@ -11,20 +11,24 @@ describe("Seasonal land sale", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Season 1", "S1", now + 1000);
-    // Preserve this fixture's historical 10 WLD scenario explicitly; production defaults are 1 WLD.
+    const presaleDays = options.presaleDays ?? 0;
+    const seasonStart = now + 1000 + presaleDays * 24 * 60 * 60;
+    if (presaleDays > 0) {
+      await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 1", "S1", seasonStart, 15, presaleDays);
+    } else {
+      await manager["createSeason(string,string,uint64,uint64,uint64)"]("Season 1", "S1", seasonStart, 15, 0);
+    }
+    // Explicit test price; production code does not supply defaults.
     const price = options.landPrice ?? ethers.parseUnits("10", 18);
     await manager.setSeasonPrices(1, price, ethers.parseUnits("2.5", 18), ethers.parseUnits("0.05", 18), ethers.parseUnits("0.05", 18));
     const season = await manager.seasons(1);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
-    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 30);
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 100);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
 
-    const Vault = await ethers.getContractFactory("PrizeVault");
+    const Vault = await ethers.getContractFactory("MerklePrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
-    await vault.setRankingEngine(1, await ranking.getAddress());
-    await vault.setPrizeSchedule(1, [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)]);
 
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);
@@ -40,15 +44,16 @@ describe("Seasonal land sale", function () {
       await manager.getAddress(),
       await vault.getAddress(),
       development.address,
-      creator.address,
-      price
+      creator.address
     );
 
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await land.setSale(await sale.getAddress());
     await manager.setSeasonLandNFT(1, await land.getAddress());
     await manager.openLandSales(1);
-    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [
+      Number(presaleDays > 0 ? await manager.presaleStartTimeOf(1) : season.startTime)
+    ]);
     await ethers.provider.send("evm_mine", []);
     await wld.mint(buyer.address, ethers.parseUnits("100", 18));
     await wld.connect(buyer).approve(await sale.getAddress(), ethers.MaxUint256);
@@ -56,12 +61,29 @@ describe("Seasonal land sale", function () {
     return { owner, buyer, development, creator, outsider, wld, manager, ranking, vault, land, sale, price };
   }
 
+  it("records presale revenue and its liquidity allocation without extending production time", async function () {
+    const { buyer, wld, manager, sale, price } = await deployFixture({ presaleDays: 2 });
+    await sale.startSale();
+    await sale.connect(buyer).buyLand(20);
+    expect(await manager.isPresaleActive(1)).to.equal(true);
+    expect(await sale.presaleGrossRaised(1)).to.equal(price);
+    expect(await sale.presaleLiquidityAccrued(1)).to.equal(price * 500n / 10000n);
+
+    const season = await manager.seasons(1);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
+    await ethers.provider.send("evm_mine", []);
+    expect(await manager.isPresaleActive(1)).to.equal(false);
+    await sale.connect(buyer).buyLand(21);
+    expect(await sale.presaleGrossRaised(1)).to.equal(price);
+    expect(await sale.presaleLiquidityAccrued(1)).to.equal(price * 500n / 10000n);
+  });
+
   it("forwards the accumulated five-percent liquidity reserve to its configured manager", async function () {
     const { buyer, wld, vault, sale, price } = await deployFixture();
     await sale.startSale();
     await sale.connect(buyer).buyLand(1);
     const liquidity = price * 500n / 10000n;
-    const prize = price * 7250n / 10000n;
+    const prize = price * 7500n / 10000n;
     expect(await sale.liquidityReserveAccrued()).to.equal(liquidity);
     await sale.setLiquidityTreasury(await vault.getAddress());
     expect(await sale.liquidityReserveAccrued()).to.equal(0n);
@@ -95,14 +117,14 @@ describe("Seasonal land sale", function () {
     expect(await sale.paused()).to.equal(true);
   });
 
-  it("splits every purchase 72.5/12.5/10/5, records the season pool and mints the selected parcel", async function () {
+  it("splits every purchase 75/10/10/5, records the season pool and mints the selected parcel", async function () {
     const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
 
     await expect(sale.connect(buyer).buyLand(1)).to.be.revertedWithCustomError(sale, "SaleNotStarted");
     await sale.connect(owner).startSale();
 
-    const prizeAmount = price * 7250n / 10000n;
-    const developmentAmount = price * 1250n / 10000n;
+    const prizeAmount = price * 7500n / 10000n;
+    const developmentAmount = price * 1000n / 10000n;
     const liquidityAmount = price * 500n / 10000n;
     const creatorAmount = price - prizeAmount - developmentAmount - liquidityAmount;
 
@@ -162,11 +184,11 @@ describe("Seasonal land sale", function () {
     expect(await land.totalMinted()).to.equal(101n);
     expect(await land.ownerOf(7)).to.equal(buyer.address);
     for (let i = 1; i <= 100; i++) expect(await land.ownerOf(i)).to.equal(buyer.address);
-    const prize=total*7250n/10000n,dev=total*1250n/10000n,liquidity=total*500n/10000n,creatorShare=total-prize-dev-liquidity;
-    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize+price*7250n/10000n);
-    expect(await vault.prizePool(1)).to.equal(prize+price*7250n/10000n);
-    expect(await wld.balanceOf(development.address)).to.equal(dev+price*1250n/10000n);
-    expect(await wld.balanceOf(creator.address)).to.equal(creatorShare+price-price*7250n/10000n-price*1250n/10000n-price*500n/10000n);
+    const prize=total*7500n/10000n,dev=total*1000n/10000n,liquidity=total*500n/10000n,creatorShare=total-prize-dev-liquidity;
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize+price*7500n/10000n);
+    expect(await vault.prizePool(1)).to.equal(prize+price*7500n/10000n);
+    expect(await wld.balanceOf(development.address)).to.equal(dev+price*1000n/10000n);
+    expect(await wld.balanceOf(creator.address)).to.equal(creatorShare+price-price*7500n/10000n-price*1000n/10000n-price*500n/10000n);
     const events=receipt.logs.flatMap(log=>{try{const parsed=sale.interface.parseLog(log);return parsed?[parsed]:[]}catch{return[]}});
     expect(events.filter(event=>event.name==="LandPurchased")).to.have.length(100);
     expect(events.filter(event=>event.name==="LandsPurchased")).to.have.length(1);
@@ -187,7 +209,7 @@ describe("Seasonal land sale", function () {
       expect(receipt.status).to.equal(1);
       expect(await wld.balanceOf(buyer.address)).to.equal(balanceBefore - total);
       expectedMinted += BigInt(quantity);
-      expectedPrizePool += total * 7250n / 10000n;
+      expectedPrizePool += total * 7500n / 10000n;
       expect(await land.totalMinted()).to.equal(expectedMinted);
       expect(await vault.prizePool(1)).to.equal(expectedPrizePool);
 
@@ -258,13 +280,13 @@ describe("Seasonal land sale", function () {
     expect(saleEvents.filter(event => event.name === "LandPurchased")).to.have.length(3);
     expect(saleEvents.filter(event => event.name === "LandsPurchased")).to.have.length(1);
 
-    const prize = total * 7250n / 10000n;
-    const dev = total * 1250n / 10000n;
+    const prize = total * 7500n / 10000n;
+    const dev = total * 1000n / 10000n;
     const liquidity = total * 500n / 10000n;
-    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize + (price * 7250n / 10000n));
-    expect(await vault.prizePool(1)).to.equal(prize + (price * 7250n / 10000n));
-    expect(await wld.balanceOf(development.address)).to.equal(dev + (price * 1250n / 10000n));
-    expect(await wld.balanceOf(creator.address)).to.equal((total - prize - dev - liquidity) + (price - (price * 7250n / 10000n) - (price * 1250n / 10000n) - (price * 500n / 10000n)));
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize + (price * 7500n / 10000n));
+    expect(await vault.prizePool(1)).to.equal(prize + (price * 7500n / 10000n));
+    expect(await wld.balanceOf(development.address)).to.equal(dev + (price * 1000n / 10000n));
+    expect(await wld.balanceOf(creator.address)).to.equal((total - prize - dev - liquidity) + (price - (price * 7500n / 10000n) - (price * 1000n / 10000n) - (price * 500n / 10000n)));
     expect(await sale.liquidityReserveAccrued()).to.equal(liquidity + (price * 500n / 10000n));
     expect(await wld.balanceOf(await sale.getAddress())).to.equal(liquidity + (price * 500n / 10000n));
   });
@@ -287,7 +309,7 @@ describe("Seasonal land sale", function () {
     const wld = await MockWLD.deploy();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
-    const Vault = await ethers.getContractFactory("PrizeVault");
+    const Vault = await ethers.getContractFactory("MerklePrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);
@@ -300,8 +322,7 @@ describe("Seasonal land sale", function () {
       await manager.getAddress(),
       await vault.getAddress(),
       development.address,
-      creator.address,
-      ethers.parseUnits("10", 18)
+      creator.address
     );
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await land.setSale(await sale.getAddress());

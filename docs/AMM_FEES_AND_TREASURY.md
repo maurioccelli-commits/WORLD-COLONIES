@@ -8,7 +8,7 @@ Las comisiones generadas por la posición de liquidez propiedad del protocolo se
 
 Deben mantenerse separadas de:
 - El pozo de premios de la temporada.
-- Los ingresos de ventas distribuidos según el reparto contractual (72,5% premios, 12,5% desarrollo y operación, 10% creador y 5% reserva de liquidez).
+- Los ingresos de ventas distribuidos según el reparto contractual (75% premios, 10% desarrollo directo, 5% reserva de liquidez dentro del 15% de desarrollo y operación, 10% creador).
 - El capital principal aportado a la posición de liquidez.
 - Cualquier otra tesorería o saldo operativo.
 
@@ -58,4 +58,4 @@ Los parámetros concretos (fee tier/ruta, slippage máximo, impacto máximo y re
 
 ## 6. Distinción respecto del 5% de ventas
 
-Esta tesorería solo recibe las comisiones de swap generadas por la posición LP del protocolo. No reemplaza ni modifica el 5% de ventas destinado a la reserva de liquidez. Tampoco altera el reparto de premios ni el porcentaje del creador aplicado directamente a las ventas.
+Esta tesorería solo recibe las comisiones de swap generadas por la posición LP del protocolo. No reemplaza ni modifica el 5% de ventas destinado a la reserva de liquidez, incluido dentro del 15% total de desarrollo y operación. Tampoco altera el reparto de premios ni el porcentaje del creador aplicado directamente a las ventas.

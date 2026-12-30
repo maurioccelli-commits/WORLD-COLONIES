@@ -7,6 +7,30 @@ on:
         description: "Type DEPLOY_SEPOLIA_TESTS to deploy the isolated test environment"
         required: true
         type: string
+      land_price_wld:
+        description: "Test-only parcel price in WLD"
+        required: true
+        type: string
+      avatar_price_wld:
+        description: "Test-only avatar price in WLD"
+        required: true
+        type: string
+      shield_price_wld:
+        description: "Test-only shield price in WLD"
+        required: true
+        type: string
+      attack_boost_price_wld:
+        description: "Test-only attack boost price in WLD"
+        required: true
+        type: string
+      season_duration_days:
+        description: "Explicit test season duration in days"
+        required: true
+        type: string
+      presale_duration_days:
+        description: "Explicit test presale duration in days (0–30)"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -29,6 +53,12 @@ jobs:
       ADMIN_OWNER_ADDRESS: ${{ vars.ADMIN_OWNER_ADDRESS }}
       # Deliberately unset WLD_TOKEN_ADDRESS: this test deploys MockWLD only.
       WLD_TOKEN_ADDRESS: ""
+      LAND_PRICE_WLD: ${{ inputs.land_price_wld }}
+      COMBAT_AVATAR_PRICE_WLD: ${{ inputs.avatar_price_wld }}
+      SHIELD_PRICE_WLD: ${{ inputs.shield_price_wld }}
+      ATTACK_BOOST_PRICE_WLD: ${{ inputs.attack_boost_price_wld }}
+      SEASON_DURATION_DAYS: ${{ inputs.season_duration_days }}
+      PRESALE_DURATION_DAYS: ${{ inputs.presale_duration_days }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -42,6 +72,9 @@ jobs:
         run: |
           test -n "$DEPLOYER_PRIVATE_KEY" || { echo "Missing DEPLOYER_PRIVATE_KEY GitHub Actions secret"; exit 1; }
           test -n "$WORLDCHAIN_SEPOLIA_RPC_URL" || { echo "Missing WORLDCHAIN_SEPOLIA_RPC_URL GitHub Actions secret"; exit 1; }
+          for key in LAND_PRICE_WLD COMBAT_AVATAR_PRICE_WLD SHIELD_PRICE_WLD ATTACK_BOOST_PRICE_WLD SEASON_DURATION_DAYS PRESALE_DURATION_DAYS; do
+            test -n "${!key}" || { echo "Missing explicit administrator input: $key"; exit 1; }
+          done
       - name: Install dependencies
         run: npm ci --include=optional --no-audit --no-fund
       - name: Compile contracts
@@ -66,7 +99,7 @@ jobs:
           const values = {
             SEASON_ID: data.seasonId,
             SEASON_MANAGER_ADDRESS: data.seasonManager,
-            PRIZE_VAULT_ADDRESS: data.prizeVault,
+            MERKLE_PRIZE_VAULT_ADDRESS: data.prizeVault,
             PLAYER_REGISTRY_ADDRESS: data.playerRegistry,
             ADMIN_ASSET_CONTROLLER_ADDRESS: data.adminAssetController,
             LAND_NFT_ADDRESS: data.landNFT,

@@ -4,7 +4,8 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 
 ## Estado de la candidata
 
-- Rama de trabajo: `optimization/atomic-sales-merkle-ranking`.
+- Rama candidata: `optimization/atomic-sales-merkle-ranking`.
+- Rama de preview de reglas y UI: `demo/sepolia-rules-preview`.
 - PR #26: [candidata en revisión](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/26), todavía en draft.
 - Esta rama no se ha fusionado ni desplegado. No modifica el despliegue de World Chain Sepolia existente y no ha enviado transacciones.
 - World Chain Sepolia tiene un despliegue de prueba técnico con MockWLD y ventas detenidas. No hay despliegue de juego en Mainnet ni ventas con WLD real.
@@ -15,10 +16,10 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 
 ### Temporadas y parcelas
 
-- Cada temporada dura una cantidad configurable de días (15 por defecto) y se divide en tres fases iguales: Producción; Producción y ataques; Guerra total.
+- Cada temporada dura la cantidad de días elegida manualmente por el administrador y se divide en tres fases iguales: Producción; Producción y ataques; Guerra total.
 - Hay 18.000 parcelas: 1–16.500 para venta y 16.501–18.000 reservadas para premios especiales.
 - Parcelas y avatares son NFT soulbound: no se pueden transferir.
-- Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares se abre automáticamente al comenzar la fase 2; el administrador puede pausar o reanudar el módulo.
+- Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares requiere una apertura explícita del administrador desde el inicio de la fase 2; luego puede pausarse o reanudarse.
 - La compra agrupada de parcelas se ejecuta de forma atómica; el contrato selecciona internamente IDs disponibles de forma determinista. No se promete aleatoriedad ni parcelas contiguas. El contrato admite hasta 100 por lote; la interfaz procesa lotes de hasta 25 para respetar los límites de World App.
 
 ### Producción y mejoras
@@ -37,8 +38,8 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 - El CLY disponible en la billetera se divide equitativamente entre los avatares del atacante. No se bloquea ni se quema por atacar.
 - La defensa se calcula automáticamente por nivel y especialización; no requiere reservar ni consumir CLY. El empate favorece al defensor.
 - Umbrales por avatar: 10% = 12,5 CLY; 20% = 25; 30% = 50; 40% = 100; 50% = 200; 60% = 400; 70% = 800; 80% = 1.600; 90% = 3.200; 100% = 6.400.
-- Potenciador: suma 25 puntos porcentuales fijos al ataque base, con máximo de 125%. Precio aprobado: 0,05 WLD por unidad.
-- Escudo: 0,05 WLD; cada activación protege una parcela durante 3 horas, con un máximo de dos activaciones por parcela y día calendario de Argentina.
+- Potenciador: suma 25 puntos porcentuales fijos al ataque base, con máximo de 125%. Precio elegido manualmente por el administrador para cada temporada.
+- Escudo: precio elegido manualmente por el administrador para cada temporada; cada activación protege una parcela durante 3 horas, con un máximo de dos activaciones por parcela y día calendario de Argentina.
 
 El robo individual se calcula sobre el saldo pendiente real en el instante del ataque:
 
@@ -59,12 +60,12 @@ Si A ≤ D, el robo es cero. El límite del 50% aplica a cada ataque individual;
 
 Reparto contractual aprobado para ventas de parcelas, avatares y consumibles:
 
-- 72,5% pozo de premios.
-- 12,5% desarrollo y operación.
+- 75% pozo de premios.
+- 10% desarrollo directo.
 - 10% creador.
-- 5% reserva de liquidez.
+- 5% liquidez, incluida dentro del 15% de desarrollo y operación.
 
-El 5% de WLD de parcelas, avatares y consumibles se destina a la reserva de liquidez; la contraparte CLY saldrá de la tesorería del proyecto. La creación del pool Uniswap y el aporte automático WLD+CLY todavía no están implementados. Las comisiones de swap de nuestra posición LP se contabilizan en una tesorería separada, se cobran como máximo una vez al día y, al finalizar y liquidarse la temporada, se transfieren al creador: WLD directamente y CLY convertido a WLD contra el pool con protecciones de precio. Ver [Comisiones del AMM y tesorería del creador](docs/AMM_FEES_AND_TREASURY.md).
+El reparto interno total es 75% premios, 15% desarrollo y operación (10% desarrollo directo y 5% reservado para liquidez) y 10% creador. La presentación pública muestra 75% al pozo y 25% a desarrollo y operación, sin desglosar el creador. La aportación de liquidez al pool requiere una operación administrativa separada; la recaudación no significa que el pool ya esté creado. Las comisiones de swap de nuestra posición LP se contabilizan en una tesorería separada, se cobran como máximo una vez al día y, al finalizar y liquidarse la temporada, se transfieren al creador: WLD directamente y CLY convertido a WLD contra el pool con protecciones de precio. Ver [Comisiones del AMM y tesorería del creador](docs/AMM_FEES_AND_TREASURY.md).
 
 ## Devnet y vistas previas
 
@@ -85,7 +86,6 @@ La vista Render de desarrollo es una vista previa técnica y no equivale a una M
 - [Pozo de premios y ranking](docs/PRIZE_POOL_AND_RANKING.md)
 - [Ranking externo y reclamos Merkle](docs/external-ranking-merkle-claims.md)
 - [Economía, despliegue y automatización](docs/season-launch-and-automation.md)
-- [Liquidez Uniswap](docs/UNISWAP_LIQUIDITY.md)
 - [Comisiones del AMM y tesorería del creador](docs/AMM_FEES_AND_TREASURY.md)
 - [Estado del proyecto](docs/PROJECT_STATUS.md)
 - [Runbook de despliegue](docs/DEPLOYMENT_RUNBOOK.md)

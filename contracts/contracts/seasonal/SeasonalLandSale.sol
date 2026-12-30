@@ -13,6 +13,7 @@ interface ISaleSeasonRouter {
     function activeLandSalesSeason() external view returns (uint256);
     function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
     function isLandSalesWindowOpen(uint256 seasonId) external view returns (bool);
+    function isPresaleActive(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
     function seasonLandNFT(uint256 seasonId) external view returns (address);
     function landPriceOf(uint256 seasonId) external view returns (uint256);
@@ -21,7 +22,7 @@ interface ISaleSeasonRouter {
 interface ISeasonTokenRankingView { function rankingEngine() external view returns (address); }
 interface ISeasonRankingRefresh { function refreshAccount(address account) external; }
 
-interface IPrizeVaultRecorder {
+interface IMerklePrizeVaultRecorder {
     function isSeasonReady(uint256 seasonId) external view returns (bool);
     function recordDeposit(uint256 seasonId, uint256 amount) external;
 }
@@ -35,12 +36,12 @@ interface ISeasonalLandNFT {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-/// @notice Primary land sale. Splits every WLD payment atomically: 72.5/12.5/10/5.
+/// @notice Primary land sale. Splits every WLD payment atomically: 75/10/10/5 (75% prize, 10% development, 5% liquidity, 10% creator).
 contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
-    uint256 public constant PRIZE_BPS = 7_250;
-    uint256 public constant DEVELOPMENT_BPS = 1_250;
+    uint256 public constant PRIZE_BPS = 7_500;
+    uint256 public constant DEVELOPMENT_BPS = 1_000;
     uint256 public constant LIQUIDITY_BPS = 500;
     uint256 public constant BPS_DENOMINATOR = 10_000;
     uint256 public constant MAX_SALE_LAND_ID = 16_500;
@@ -54,8 +55,9 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     address public immutable creatorTreasury;
     address public liquidityTreasury;
     uint256 public liquidityReserveAccrued;
+    mapping(uint256 => uint256) public presaleGrossRaised;
+    mapping(uint256 => uint256) public presaleLiquidityAccrued;
     bool public liquidityTreasuryConfigured;
-    uint256 public immutable initialLandPrice;
 
     bool public saleStarted;
     uint256 public nextAvailableLandId = 1;
@@ -83,6 +85,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     }
 
     event LiquidityTreasuryConfigured(address indexed treasury);
+    event PresaleFundsRecorded(uint256 indexed seasonId, uint256 grossRaised, uint256 liquidityAllocated);
 
     event LandPurchased(
         address indexed buyer,
@@ -104,8 +107,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         address seasonManager_,
         address prizeVault_,
         address developmentTreasury_,
-        address creatorTreasury_,
-        uint256 landPrice_
+        address creatorTreasury_
     ) Ownable(initialOwner) {
         if (
             initialOwner == address(0) ||
@@ -116,7 +118,6 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
             developmentTreasury_ == address(0) ||
             creatorTreasury_ == address(0)
         ) revert ZeroAddress();
-        if (landPrice_ == 0) revert InvalidPrice();
 
         wld = IERC20(wld_);
         landNFT = ISeasonalLandNFT(landNFT_);
@@ -126,10 +127,9 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
         liquidityTreasury = address(this);
-        initialLandPrice = landPrice_;
     }
 
-    /// @notice Starts the sale once. Price and destinations are immutable.
+    /// @notice Starts the sale once. The season price was selected in SeasonManager and frozen before presale.
     function startSale() external onlySeasonAdmin {
         if (saleStarted) revert SaleAlreadyStarted();
         saleStarted = true;
@@ -219,7 +219,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         uint256 prizeSeasonId = seasonManager.activeLandSalesSeason();
         if (prizeSeasonId == 0 || seasonManager.seasonLandNFT(prizeSeasonId) != address(landNFT) || !landNFT.seasonIdentityConfigured() || landNFT.seasonId() != prizeSeasonId) revert InvalidPrizeSeason();
         if (!seasonManager.isModuleOperational(prizeSeasonId, 0) || !seasonManager.isLandSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
-        if (!IPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
+        if (!IMerklePrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
 
         uint256 unitPrice = seasonManager.landPriceOf(prizeSeasonId);
         if (unitPrice == 0) revert InvalidPrice();
@@ -227,14 +227,22 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         uint256 prizeAmount = Math.mulDiv(amount, PRIZE_BPS, BPS_DENOMINATOR);
         uint256 developmentAmount = Math.mulDiv(amount, DEVELOPMENT_BPS, BPS_DENOMINATOR);
         uint256 liquidityAmount = Math.mulDiv(amount, LIQUIDITY_BPS, BPS_DENOMINATOR);
+        bool isPresalePurchase = seasonManager.isPresaleActive(prizeSeasonId);
         uint256 creatorAmount = amount - prizeAmount - developmentAmount - liquidityAmount;
 
         wld.safeTransferFrom(msg.sender, address(this), amount);
         wld.safeTransfer(prizeVault, prizeAmount);
-        IPrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
+        IMerklePrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
         wld.safeTransfer(developmentTreasury, developmentAmount);
         if (liquidityTreasury == address(this)) liquidityReserveAccrued += liquidityAmount;
         else wld.safeTransfer(liquidityTreasury, liquidityAmount);
+        if (isPresalePurchase) {
+            presaleGrossRaised[prizeSeasonId] += amount;
+            presaleLiquidityAccrued[prizeSeasonId] += liquidityAmount;
+            emit PresaleFundsRecorded(
+                prizeSeasonId, presaleGrossRaised[prizeSeasonId], presaleLiquidityAccrued[prizeSeasonId]
+            );
+        }
         wld.safeTransfer(creatorTreasury, creatorAmount);
 
         firstLandId = landIds[0];

@@ -7,7 +7,7 @@ Este runbook separa el despliegue de prueba ya existente de cualquier despliegue
 - PR #26, rama `optimization/atomic-sales-merkle-ranking`, permanece en draft.
 - World Chain Sepolia (chain ID 4801) tiene un despliegue de prueba técnico anterior con MockWLD y ventas detenidas.
 - Esta candidata no modifica Sepolia y no ha enviado transacciones.
-- No hay despliegue Mainnet ni pool Uniswap financiado.
+- No hay despliegue Mainnet ni pool de liquidez financiado.
 - No fusionar el PR hasta que la CI del último commit sea verde, MiniKit esté validado y los parámetros económicos estén confirmados.
 
 ## 2. Preflight obligatorio
@@ -15,31 +15,33 @@ Este runbook separa el despliegue de prueba ya existente de cualquier despliegue
 1. Confirmar que la rama y el commit que se van a desplegar son los aprobados.
 2. Revisar PR, estado de CI, pruebas Solidity y diferencias de contratos.
 3. Confirmar chain ID, RPC, WLD oficial, direcciones de tesorerías y saldo de gas.
-4. Confirmar el owner/administrador de temporada y si la operación se hará mediante Safe.
+4. Confirmar que la billetera EOA operadora es la propietaria de SeasonManager, MerklePrizeVault y PlayerRegistry.
 5. Confirmar duración de temporada y que la temporada anterior esté liquidada y finalizada.
-6. Aplicar el precio de parcela ya confirmado de 1 WLD y verificar los precios aprobados de avatar, escudo y potenciador.
+6. Ingresar los cuatro precios WLD elegidos por el administrador: parcela, avatar, escudo y potenciador. No usar valores predeterminados.
 7. Confirmar direcciones de `DevelopmentTreasury`, `CreatorTreasury`, `MerklePrizeVault` y gestor de liquidez.
 8. No continuar si una dirección de tesorería no está verificada o si el destino de liquidez no puede recibir y administrar los fondos.
 
 ## 3. Parámetros de despliegue
 
-Los scripts aceptan parámetros de entorno. `deploy.js` exige configurar explícitamente en World Chain Mainnet los precios aprobados y el reparto fijo de consumibles; los defaults solo se permiten en redes de prueba. Los precios se guardan por temporada y pueden ajustarse antes del inicio; quedan congelados al comenzar. `deploy-season-modules.js` está limitado a World Chain Sepolia:
+Los scripts aceptan parámetros de entorno. Los cuatro precios y la duración de cada temporada deben ser elegidos explícitamente por el administrador; no se aplican valores económicos ni de duración por defecto. La preventa tiene un valor inicial configurable de 3 días (rango 0–30). El reparto contractual es fijo y no se configura por temporada. El despliegue modular está limitado a World Chain Sepolia.
 
-| Variable | Default | Estado |
+| Variable | Valor requerido o inicial | Estado |
 |---|---:|---|
-| `LAND_PRICE_WLD` | 1 en testnet | Precio aprobado; Mainnet exige valor explícito |
-| `COMBAT_AVATAR_PRICE_WLD` | 2.5 en testnet | Precio inicial de referencia; configurable antes del inicio de la temporada |
-| `SHIELD_PRICE_WLD` | 0.05 | Precio inicial por temporada; configurable antes del inicio |
-| `ATTACK_BOOST_PRICE_WLD` | 0.05 | Precio inicial por temporada; configurable antes del inicio |
-| `CONSUMABLE_PRIZE_BPS` | 7250 | Reparto fijo aprobado |
-| `CONSUMABLE_DEVELOPMENT_BPS` | 1250 | Reparto fijo aprobado |
-| `CONSUMABLE_CREATOR_BPS` | 1000 | Reparto fijo aprobado |
-| `CONSUMABLE_LIQUIDITY_BPS` | 500 | Reparto fijo aprobado |
-| `LIQUIDITY_TREASURY_ADDRESS` | vacío | No apuntar a un router/EOA sin gestor probado |
-| `DEVELOPMENT_TREASURY_ADDRESS` | requerido | Dirección verificada |
-| `CREATOR_TREASURY_ADDRESS` | requerido | Dirección verificada |
+| `LAND_PRICE_WLD` | requerido | Precio elegido por el administrador |
+| `COMBAT_AVATAR_PRICE_WLD` | requerido | Precio elegido por el administrador |
+| `SHIELD_PRICE_WLD` | requerido | Precio elegido por el administrador |
+| `ATTACK_BOOST_PRICE_WLD` | requerido | Precio elegido por el administrador |
+| `SEASON_DURATION_DAYS` | requerido | Duración elegida por el administrador |
+| `PRESALE_DURATION_DAYS` | 3 días iniciales | Configurable por el administrador entre 0 y 30 |
+| `CONSUMABLE_PRIZE_BPS` | 7500 | 75% al pozo de premios |
+| `CONSUMABLE_DEVELOPMENT_BPS` | 1000 | 10% a desarrollo directo |
+| `CONSUMABLE_CREATOR_BPS` | 1000 | 10% al creador |
+| `CONSUMABLE_LIQUIDITY_BPS` | 500 | 5% a liquidez, incluido en el 15% de desarrollo y operación |
+| `LIQUIDITY_TREASURY_ADDRESS` | opcional | Si no se configura, el WLD se acumula en el contrato de venta |
+| `DEVELOPMENT_TREASURY_ADDRESS` | requerido para operación real | Dirección verificada |
+| `CREATOR_TREASURY_ADDRESS` | requerido para operación real | Dirección verificada |
 
-Los precios de parcelas, avatares, escudos y potenciadores se configuran por temporada en `SeasonManager` antes del inicio y quedan congelados al comenzar. El reparto de parcelas, avatares y consumibles es fijo: 72,5/12,5/10/5. `CombatConsumables` y los scripts rechazan cualquier reparto alternativo. Mainnet exige que el despliegue proporcione explícitamente los precios económicos aprobados.
+Los precios de parcelas, avatares, escudos y potenciadores se configuran por temporada en `SeasonManager` antes de la preventa y quedan congelados al comenzar esta. El reparto interno de parcelas, avatares y consumibles es fijo: 75% premios, 10% desarrollo directo, 5% liquidez dentro del 15% de desarrollo y operación y 10% creador. La presentación pública muestra 75% / 25%.
 
 ## 4. Despliegue de una temporada nueva
 
@@ -72,12 +74,12 @@ El módulo `Consumables` corresponde al ID 9 de `SeasonManager`. Antes de inicia
 
 Cada venta de parcela, avatar o consumible reparte:
 
-- 72,5% pozo de premios.
-- 12,5% desarrollo y operación.
+- 75% pozo de premios.
+- 10% desarrollo directo.
 - 10% creador.
-- 5% liquidez.
+- 5% liquidez, incluido dentro del 15% de desarrollo y operación.
 
-El 5% WLD se acumula o se envía a la tesorería configurada. La contraparte CLY saldrá de la tesorería del proyecto. Aún falta implementar y probar el gestor que transfiera y empareje ambos activos; no configurar una dirección de router o posición Uniswap como tesorería.
+El 5% WLD incluido en la partida de desarrollo y operación se acumula o se envía a la tesorería configurada. La contraparte CLY saldrá de la tesorería del proyecto. Aún falta implementar y probar el gestor que transfiera y empareje ambos activos; no configurar una dirección de router o posición de liquidez como tesorería.
 
 ## 6. Verificación posterior
 
@@ -103,9 +105,9 @@ El 5% WLD se acumula o se envía a la tesorería configurada. La contraparte CLY
 - `rankingApiUrl` debe estar configurado y el API probado antes de abrir temporada.
 - `finalize-merkle-season.js` recorre todas las temporadas configuradas y obtiene los módulos desde SeasonManager; `SEASON_ID` es opcional para limitar la ejecución a una sola temporada. El workflow `.github/workflows/merkle-season-finalizer.yml` está desactivado por defecto y no inicia runner hasta que `ENABLE_MERKLE_FINALIZER=YES`.
 - La wallet del worker debe ser separada y tener saldo suficiente para el gas, que en World Chain se paga en WLD. El administrador concede `setAuthorizedFinalizer(seasonId, wallet, true)` por temporada; ese permiso solo publica la raíz y puede revocarse con `false`. El administrador también puede cancelar una raíz no finalizada con `cancelMerkleRoot(seasonId)`.
-- Configurar en GitHub Actions el secreto `MERKLE_FINALIZER_PRIVATE_KEY`, el RPC secreto de la red, y las variables `MERKLE_FINALIZER_NETWORK`, `SEASON_MANAGER_ADDRESS` y `DEPLOYMENT_BLOCK`; `SEASON_ID` es opcional. El script descubre ProductionEngine y MerklePrizeVault desde SeasonManager.
+- Configurar en GitHub Actions el secreto `MERKLE_FINALIZER_PRIVATE_KEY`, el RPC secreto de la red, y las variables `MERKLE_FINALIZER_NETWORK`, `SEASON_MANAGER_ADDRESS` y `DEPLOYMENT_BLOCK`; `SEASON_ID` es obligatorio y debe identificar explícitamente una sola temporada. El script descubre ProductionEngine y MerklePrizeVault desde SeasonManager.
 - El root requiere revisión operativa de 24 horas. La revisión no es un challenge on-chain.
-- Claims verifican la puntuación y la posición de la hoja Merkle y pagan WLD una sola vez. No se quema CLY ni se exige conservar tokens; el plazo de 30 días corre desde el cierre de temporada.
+- Los claims verifican la prueba Merkle y la puntuación on-chain. Para cobrar, el ganador debe quemar en la misma transacción CLY igual a su puntuación final; el pago WLD y la quema son atómicos. La ventana de reclamación dura 30 días desde la finalización.
 
 ## 9. Condiciones de no-go
 

@@ -14,15 +14,15 @@
 
 ## 2. Temporada y fases
 
-- Duración configurable al crear la temporada; 15 días por defecto.
+- Duración elegida manualmente por el administrador al crear cada temporada; no se aplica una duración predeterminada.
 - Tres fases de igual duración:
   1. Producción.
   2. Producción y ataques.
   3. Guerra total.
-- Con 15 días, cada fase dura 5 días.
+- Cada fase ocupa exactamente un tercio de la duración configurada.
 - Ataques habilitados solo en fases 2 y 3.
 - Las ventas de parcelas pueden permanecer abiertas durante toda la temporada.
-- La venta de avatares requiere acción explícita del owner desde el comienzo de la fase 2; no se abre automáticamente.
+- La venta de avatares permanece cerrada hasta una transacción explícita del administrador desde el comienzo de la fase 2; luego puede pausarse o reanudarse.
 - Al llegar a `endTime`, se bloquean ataques y reclamos normales. ProductionEngine liquida hasta el segundo exacto de cierre, incluida la fracción final.
 - La temporada siguiente no debe abrirse antes de que la liquidación, el snapshot, la raíz y el estado de premios de la anterior estén finalizados.
 
@@ -35,9 +35,7 @@
 - La compra agrupada de parcelas acepta de 1 a 100 unidades en una sola operación atómica desde World App; no divide una solicitud en transacciones parciales.
 - El contrato selecciona los IDs disponibles internamente, en orden determinista, y ejecuta selección, reserva, cobro, reparto y mint en una transacción atómica. El navegador no envía listas de IDs y no se promete aleatoriedad ni contigüidad.
 - Los avatares se compran por unidad o en cantidad; cada avatar adicional amplía la capacidad de ataques por ronda. La ronda de seis horas no implica recompra automática del avatar.
-- Precio inicial de parcela: 1 WLD.
-- Precio inicial de avatar: 2,50 WLD.
-- Ambos precios pueden configurarse por temporada antes del inicio y quedan congelados al comenzar.
+- Los precios de parcela y avatar son elegidos por el administrador para cada temporada y quedan congelados al comenzar la preventa.
 
 ## 4. Producción y progresión
 
@@ -143,7 +141,7 @@ Contrato independiente `CombatConsumables` por temporada, vinculado al `CombatEn
 
 ### Escudo
 
-- Precio de despliegue predeterminado: 0,05 WLD.
+- Precio de despliegue: lo elige manualmente el administrador para cada temporada; no hay precio predeterminado.
 - Cada unidad activa un escudo de 3 horas para una parcela propia.
 - Máximo dos activaciones por parcela y día calendario de Argentina.
 - Un escudo activo impide ataques contra esa parcela durante su ventana.
@@ -153,9 +151,9 @@ Contrato independiente `CombatConsumables` por temporada, vinculado al `CombatEn
 - Suma 25 puntos porcentuales fijos a la fuerza base del avatar; no es un 25% multiplicativo.
 - Fuerza máxima con potenciador: 125%.
 - Se consume al ejecutar el ataque, incluso si el defensor resiste y no hay botín.
-- Precio inicial aprobado: 0,05 WLD por escudo y 0,05 WLD por potenciador; cada precio puede configurarse por temporada antes del inicio.
+- El precio de escudo y potenciador lo elige manualmente el administrador para cada temporada antes del inicio.
 
-Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores) se configuran en `SeasonManager` antes del inicio y quedan congelados al comenzar. El reparto de ventas es fijo e idéntico para parcelas, avatares y consumibles: 72,5/12,5/10/5; los contratos y scripts rechazan cualquier variante.
+Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores) se configuran en `SeasonManager` antes del inicio y quedan congelados al comenzar. El reparto interno fijo e idéntico para parcelas, avatares y consumibles es 75% premios, 10% desarrollo directo, 5% liquidez dentro del 15% de desarrollo y operación y 10% creador. La presentación pública muestra 75% / 25%.
 
 ## 7. Elegibilidad, ranking y premios
 
@@ -197,10 +195,11 @@ Reparto contractual aprobado de ventas de parcelas y avatares:
 
 | Destino | Porcentaje |
 |---|---:|
-| Pozo de premios | 72,5% |
-| Desarrollo y operación | 12,5% |
+| Pozo de premios | 75% |
+| Desarrollo directo | 10% |
+| Liquidez (incluida en el 15% de desarrollo y operación) | 5% |
 | Creador | 10% |
-| Liquidez | 5% |
+| Presentación pública | 75% premios / 25% desarrollo y operación |
 
 El 5% WLD de parcelas, avatares y consumibles se acumula o envía a la tesorería de liquidez. El CLY para emparejar liquidez proviene de la tesorería del proyecto. El gestor AMM aún no está implementado: fee tier, rango, capital y política de gestión siguen pendientes. No hay precio objetivo de CLY aprobado.
 
@@ -215,6 +214,6 @@ El 5% WLD de parcelas, avatares y consumibles se acumula o envía a la tesorerí
 ## 10. Estado de despliegue
 
 - Existe un despliegue de prueba en World Chain Sepolia con MockWLD y ventas detenidas. Esta candidata no lo modifica.
-- No hay despliegue Mainnet ni pool Uniswap financiado.
+- No hay despliegue Mainnet ni pool de liquidez del token de temporada financiado.
 - PR #26 permanece en draft. No se ha fusionado ni desplegado.
 - Falta validación end-to-end de World App/MiniKit, CI verde sobre el último commit y auditoría externa.

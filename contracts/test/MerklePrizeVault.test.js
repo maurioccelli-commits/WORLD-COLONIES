@@ -10,7 +10,7 @@ describe("MerklePrizeVault", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const start = now + 100;
-    await manager.createSeason("Merkle Season", "MS", start);
+    await manager["createSeason(string,string,uint64,uint64,uint64)"]("Merkle Season", "MS", start, 15, 0);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
 
@@ -74,6 +74,17 @@ describe("MerklePrizeVault", function () {
     expect(await vault.authorizedFinalizers(1, outsider.address)).to.equal(false);
   });
 
+  it("enforces the current 100-position winner limit in the vault itself", async function () {
+    const { player, token, production, vault, start, season } = await fixture();
+    await moveTo(start);
+    await mintAndFinalizeProduction(production, token, player.address);
+    await moveTo(Number(season.endTime));
+    const snapshotBlock = await ethers.provider.getBlockNumber();
+    await expect(vault.publishMerkleRoot(1, ethers.id("over-limit-root"), snapshotBlock, 101, 1000))
+      .to.be.revertedWithCustomError(vault, "InvalidWinnerCount");
+    expect(await vault.rootPublished(1)).to.equal(false);
+  });
+
   it("publishes a reviewed root and atomically burns CLY equal to the accrued score", async function () {
     const { player, outsider, wld, manager, token, production, vault, start, season } = await fixture();
     await moveTo(start);
@@ -97,7 +108,7 @@ describe("MerklePrizeVault", function () {
     await vault.finalizeSeason(1);
     expect(await vault.seasonFinalized(1)).to.equal(true);
     await expect(token.connect(player).burnForPrize(player.address, 100))
-      .to.be.revertedWithCustomError(token, "OnlyPrizeVault");
+      .to.be.revertedWithCustomError(token, "OnlyMerklePrizeVault");
 
     expect(await token.balanceOf(player.address)).to.equal(125n);
     expect(await token.rankingScoreOf(player.address)).to.equal(100n);

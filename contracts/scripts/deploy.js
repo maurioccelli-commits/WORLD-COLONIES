@@ -2,42 +2,15 @@ const { ethers } = require("hardhat");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const APPROVED_PRIZE_SCHEDULE_BPS = [1500, 1000, 700, 500, 400, 350, 300, 250, 200, 150, ...Array(20).fill(100), ...Array(20).fill(50), ...Array(50).fill(33)];
+const MAX_WINNERS = 100;
+const CONSUMABLE_REVENUE_SPLIT_BPS = [7500, 1000, 1000, 500];
 
-function parsePrizeSchedule() {
-  const raw = process.env.PRIZE_SCHEDULE_BPS;
-  const values = raw ? raw.split(",").map(value => Number(value.trim())) : APPROVED_PRIZE_SCHEDULE_BPS;
-  if (values.length !== 100 || values.some(v => !Number.isInteger(v) || v <= 0)) {
-    throw new Error("PRIZE_SCHEDULE_BPS must contain exactly 100 positive integer basis-point shares.");
+function requiredEconomicValue(name) {
+  const value = process.env[name];
+  if (!value || !/^\d+(?:\.\d+)?$/.test(value)) {
+    throw new Error(name + " must be selected explicitly by the administrator for this season.");
   }
-  if (values.reduce((sum, value) => sum + value, 0) !== 10000 || values.some((value, index) => value !== APPROVED_PRIZE_SCHEDULE_BPS[index])) {
-    throw new Error("PRIZE_SCHEDULE_BPS must exactly match the approved 100-position schedule and total 10000 basis points.");
-  }
-  return values;
-}
-function mainnetEconomicValue(name, fallback, chainId) {
-  const configured = process.env[name];
-  if (chainId === 480 && !configured) {
-    throw new Error(name + " must be explicitly configured before World Chain Mainnet deployment.");
-  }
-  return configured || fallback;
-}
-
-function parseConsumableRevenueSplit(chainId) {
-  const names = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
-  const defaults = [7250, 1250, 1000, 500];
-  const values = names.map((name, index) => {
-    const raw = process.env[name];
-    if (chainId === 480 && raw === undefined) throw new Error(name + " must be explicitly configured before World Chain Mainnet deployment.");
-    const value = raw === undefined ? defaults[index] : Number(raw);
-    if (!Number.isInteger(value) || value < 0) throw new Error(name + " must be a non-negative integer basis-point value.");
-    return value;
-  });
-  const approved = [7250, 1250, 1000, 500];
-  if (values.some((value, index) => value !== approved[index])) {
-    throw new Error("Consumables revenue split must exactly match the approved 72.5/12.5/10/5 distribution.");
-  }
-  return values;
+  return value;
 }
 
 async function deployContract(name, args = []) {
@@ -51,11 +24,11 @@ async function main() {
   const [deployer] = await ethers.getSigners();
   const network = await ethers.provider.getNetwork();
   const chainId = Number(network.chainId);
-  const landPriceWld = mainnetEconomicValue("LAND_PRICE_WLD", "1", chainId);
-  const avatarPriceWld = mainnetEconomicValue("COMBAT_AVATAR_PRICE_WLD", "2.5", chainId);
-  const attackBoostPriceWld = mainnetEconomicValue("ATTACK_BOOST_PRICE_WLD", "0.05", chainId);
-  const shieldPriceWld = mainnetEconomicValue("SHIELD_PRICE_WLD", "0.05", chainId);
-  const consumableRevenueSplit = parseConsumableRevenueSplit(chainId);
+  const landPriceWld = requiredEconomicValue("LAND_PRICE_WLD");
+  const avatarPriceWld = requiredEconomicValue("COMBAT_AVATAR_PRICE_WLD");
+  const attackBoostPriceWld = requiredEconomicValue("ATTACK_BOOST_PRICE_WLD");
+  const shieldPriceWld = requiredEconomicValue("SHIELD_PRICE_WLD");
+  const consumableRevenueSplit = CONSUMABLE_REVENUE_SPLIT_BPS;
 
   const localWorldChainMainnetFork = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true" && network.name === "hardhat" && chainId === 480;
   const localWorldChainSepoliaFork = process.env.HARDHAT_FORK_WORLDCHAIN_SEPOLIA === "true" && network.name === "hardhat" && chainId === 4801;
@@ -66,15 +39,8 @@ async function main() {
       "Do not deploy or accept real WLD."
     );
   }
-  const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
-  if (!localWorldChainFork && (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId)) {
-    throw new Error(`Unsupported chain ID ${chainId}. Expected Sepolia chain ID ${expectedSepoliaChainId}.`);
-  }
-
-  // Ethereum Sepolia preparation requires an explicit administrator address;
-  // never silently make the transaction deployer the owner on this path.
-  if (process.env.REQUIRE_ADMIN_OWNER_ADDRESS === "true" && !process.env.ADMIN_OWNER_ADDRESS) {
-    throw new Error("ADMIN_OWNER_ADDRESS is required for the Ethereum Sepolia deployment.");
+  if (!localWorldChainFork && chainId !== 4801) {
+    throw new Error(`Unsupported chain ID ${chainId}. This deployment path is restricted to World Chain Sepolia (4801).`);
   }
   // Current administration uses one wallet. A future Safe can be supplied
   // as the same owner address without changing Ownable-based contracts.
@@ -103,11 +69,7 @@ async function main() {
     }
   }
 
-  const schedule = parsePrizeSchedule();
-  const maxWinners = Number(process.env.MAX_WINNERS || 100);
-  if (!Number.isInteger(maxWinners) || maxWinners !== 100 || schedule.length !== 100) {
-    throw new Error("MAX_WINNERS must be 100 and the prize schedule must contain exactly 100 positions.");
-  }
+  const maxWinners = MAX_WINNERS;
 
   const requireTreasuryAddresses = process.env.REQUIRE_TREASURY_ADDRESSES === "true";
   if (requireTreasuryAddresses && (!process.env.DEVELOPMENT_TREASURY_ADDRESS || !process.env.CREATOR_TREASURY_ADDRESS)) {
@@ -121,10 +83,13 @@ async function main() {
   }
 
   const price = ethers.parseUnits(landPriceWld, 18);
-  const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
+  const productionRate = ethers.parseUnits("1", 18);
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
-  const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
+  if (!process.env.SEASON_DURATION_DAYS || !/^\d+$/.test(process.env.SEASON_DURATION_DAYS)) throw new Error("SEASON_DURATION_DAYS must be selected explicitly by the administrator.");
+  const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS);
   if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
+  const presaleDays = BigInt(process.env.PRESALE_DURATION_DAYS ?? "3");
+  if (presaleDays < 0n || presaleDays > 30n) throw new Error("PRESALE_DURATION_DAYS must be between 0 and 30 days.");
   if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
 
   const simulationStartBlock = await ethers.provider.getBlockNumber();
@@ -142,27 +107,26 @@ async function main() {
   }
 
   const latest = await ethers.provider.getBlock("latest");
-  const seasonStart = BigInt(latest.timestamp) + seasonDelay;
+  const seasonStart = BigInt(latest.timestamp) + seasonDelay + presaleDays * 86400n;
 
   console.log("Deploying WORLD COLONIES seasonal core to", localWorldChainMainnetFork
     ? "LOCAL World Chain Mainnet fork (no public transactions)"
     : localWorldChainSepoliaFork
       ? "LOCAL World Chain Sepolia fork (no public transactions)"
-      : (chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia"), {
+      : "World Chain Sepolia", {
     chainId,
     deployer: deployer.address,
     adminOwner: adminOwnerAddress,
 
     wld,
     landPriceWld,
-    productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
+    productionTokensPerLandPerHour: "1",
     seasonStart: seasonStart.toString(),
     maxWinners,
-    prizeScheduleBps: schedule
   });
 
   const manager = await deployContract("SeasonManager", [deployer.address]);
-  const seasonTx = await manager["createSeason(string,string,uint64,uint64)"]("WORLD COLONIES Season 1", "WC-S1", seasonStart, seasonDurationDays);
+  const seasonTx = await manager["createSeason(string,string,uint64,uint64,uint64)"]("WORLD COLONIES Season 1", "WC-S1", seasonStart, seasonDurationDays, presaleDays);
   await seasonTx.wait();
   // createSeason deploys the season-specific ERC-20 internally; keep its cost separate
   // from the reusable game contracts and their configuration transactions.
@@ -192,8 +156,7 @@ async function main() {
     await manager.getAddress(),
     await vault.getAddress(),
     developmentTreasury,
-    creatorTreasury,
-    price
+    creatorTreasury
   ]);
   await (await vault.setSaleAuthorization(await sale.getAddress(), true)).wait();
   await (await land.setSale(await sale.getAddress())).wait();
@@ -209,8 +172,7 @@ async function main() {
     await manager.getAddress(),
     await vault.getAddress(),
     developmentTreasury,
-    creatorTreasury,
-    ethers.parseEther(avatarPriceWld)
+    creatorTreasury
   ]);
   await (await vault.setSaleAuthorization(await avatarSale.getAddress(), true)).wait();
   await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
@@ -218,8 +180,6 @@ async function main() {
   const consumables = await deployContract("CombatConsumables", [
     deployer.address, wld, await land.getAddress(), await manager.getAddress(), await vault.getAddress(),
     developmentTreasury, creatorTreasury, seasonId,
-    ethers.parseEther(shieldPriceWld),
-    ethers.parseEther(attackBoostPriceWld),
     ...consumableRevenueSplit
   ]);
 
@@ -344,13 +304,12 @@ async function main() {
     combatEngine: await combat.getAddress(),
     combatConsumables: await consumables.getAddress(),
     landProgression: await progression.getAddress(),
-    combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : localWorldChainSepoliaFork ? "SIMULATED ON LOCAL WORLD CHAIN SEPOLIA FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : chainId === 11155111 ? "DEPLOYED TO ETHEREUM SEPOLIA" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
+    combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : localWorldChainSepoliaFork ? "SIMULATED ON LOCAL WORLD CHAIN SEPOLIA FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
-    avatarSaleStatus: "AUTOMATIC: opens at phase two when the AvatarSales module is configured and not paused",
+    avatarSaleStatus: "ADMIN_APPROVAL_REQUIRED: opens only after explicit administrator approval from phase two",
     provisionalParameters: {
       landPriceWld,
-      tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
-      prizeScheduleBps: schedule,
+      tokensPerLandPerHour: "1",
       maxWinners
     }
   };
@@ -513,7 +472,7 @@ async function main() {
     transactionFees,
     note: localWorldChainFork
       ? `Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain ${localWorldChainMainnetFork ? "Mainnet" : "Sepolia"}. L1 data fees and operator fees were queried from the chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live eth_feeHistory from the matching public network. No signed transaction was broadcast to the public chain.`
-      : "Ethereum Sepolia local-fork simulation report; this report does not estimate World Chain fees."
+      : "World Chain local-fork simulation report."
   };
   if (liveWorldChainProvider) await liveWorldChainProvider.destroy();
 
