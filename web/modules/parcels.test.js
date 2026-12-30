@@ -5,41 +5,41 @@ const fs=require("node:fs");
 const vm=require("node:vm");
 const source=fs.readFileSync(require.resolve("./parcels.js"),"utf8");
 const context={};
-vm.runInNewContext(source+"\\nthis.landPurchaseAmounts=landPurchaseAmounts;",context);
+vm.runInNewContext(source+"\nthis.landPurchaseAmounts=landPurchaseAmounts;",context);
 const landAmounts=context.landPurchaseAmounts;
 
 test("parcel cards show defense from each parcel's actual progression state",()=>{
- assert.match(source,/currentProgression\\?currentProgression\\.defensePercentageOf\\(id\\):null/);
- assert.match(source,/Defensa automática/);
+ assert.ok(source.includes("currentProgression?currentProgression.defensePercentageOf(id):null"));
+ assert.ok(source.includes("Defensa automática"));
  assert.doesNotMatch(source,/combatReservesOf|attackReserve|defenseReserve|defenseTokensForFullProtectionOf/);
 });
 test("parcel cards display only the unclaimed production and claimable complete hours",()=>{
- assert.match(source,/currentProduction\\.pendingProduction\\(id\\)/);
- assert.match(source,/Producción sin reclamar/);
- assert.match(source,/horas completas para reclamar/);
- assert.match(source,/refreshProductionClaimButton/);
+ assert.ok(source.includes("currentProduction.pendingProduction(id)"));
+ assert.ok(source.includes("Producción sin reclamar"));
+ assert.ok(source.includes("horas completas para reclamar"));
+ assert.ok(source.includes("refreshProductionClaimButton"));
 });
 test("grouped parcel quantity accepts the full sale inventory and divides work into operations of at most 100",()=>{
- assert.match(source,/requested<1\\|\\|requested>16500/);
- assert.match(source,/const quantity=Math\\.min\\(idsCount,100\\)/);
- assert.match(source,/buyAvailableLands\\.estimateGas\\(quantity/);
- assert.match(source,/const blockBudget=BigInt\\(block\\.gasLimit\\)\\*60n\\/100n/);
- assert.match(source,/const safe=gas\\*125n\\/100n<=gasBudget/);
- assert.match(source,/prepared\\.push\\(quantity\\)/);
- assert.match(source,/for\\(const quantity of prepared\\)await execute\\(quantity\\)/);
+ assert.ok(source.includes("requested<1||requested>16500"));
+ assert.ok(source.includes("const quantity=Math.min(idsCount,100)"));
+ assert.ok(source.includes("buyAvailableLands.estimateGas(quantity"));
+ assert.ok(source.includes("const blockBudget=BigInt(block.gasLimit)*60n/100n"));
+ assert.ok(source.includes("const safe=gas*125n/100n<=gasBudget"));
+ assert.ok(source.includes("prepared.push(quantity)"));
+ assert.ok(source.includes("for(const quantity of prepared)await execute(quantity)"));
 });
 test("every parcel purchase lot uses contract-assigned IDs and atomic exact WLD approval plus purchase",()=>{
- assert.match(source,/encodeFunctionData\\("approve",\\[addr\\("landSale"\\),total\\]\\)/);
- assert.match(source,/encodeFunctionData\\("buyAvailableLands",\\[quantity\\]\\)/);
- assert.match(source,/autoAssign:true,quantity/);
- assert.match(source,/journal\\.update\\(row\\.id,\\{ids,status:"confirmed"/);
- assert.match(source,/parsed\\.name==="LandPurchased"/);
- assert.match(source,/parsed\\.name==="LandsPurchased"/);
- assert.match(source,/summaryValid=quantity===1\\?!summary/);
- assert.match(source,/window\\.WC_WORLD_APP_BATCH_READY!==true/);
- assert.match(source,/encodeFunctionData\\("buyLand",\\[id\\]\\)/);
- assert.doesNotMatch(source,/encodeFunctionData\\("buyLands"/);
- assert.doesNotMatch(source,/selectedLandBatch/);
+ assert.ok(source.includes('encodeFunctionData("approve",[addr("landSale"),total])'));
+ assert.ok(source.includes('encodeFunctionData("buyAvailableLands",[quantity])'));
+ assert.ok(source.includes("autoAssign:true,quantity"));
+ assert.ok(source.includes('journal.update(row.id,{ids,status:"confirmed"'));
+ assert.ok(source.includes('parsed.name==="LandPurchased"'));
+ assert.ok(source.includes('parsed.name==="LandsPurchased"'));
+ assert.ok(source.includes("summaryValid=quantity===1?!summary"));
+ assert.ok(source.includes("window.WC_WORLD_APP_BATCH_READY!==true"));
+ assert.ok(source.includes('encodeFunctionData("buyLand",[id])'));
+ assert.ok(!source.includes('encodeFunctionData("buyLands"'));
+ assert.ok(!source.includes("selectedLandBatch"));
 });
 test("parcel purchase reconciliation validates the exact 72.5/12.5/5/10 split",()=>{
  const amounts=landAmounts(10000n);
@@ -48,13 +48,13 @@ test("parcel purchase reconciliation validates the exact 72.5/12.5/5/10 split",(
  assert.equal(amounts.liquidity,500n);
  assert.equal(amounts.creator,1000n);
  assert.equal(amounts.prize+amounts.development+amounts.liquidity+amounts.creator,10000n);
- assert.match(source,/liquidityAmount\\)===liquidity/);
- assert.doesNotMatch(source,/price\\*7500n|price\\*1500n/);
+ assert.ok(source.includes("liquidityAmount)===liquidity"));
+ assert.doesNotMatch(source,/price\*7500n|price\*1500n/);
 });
 test("World App parcel purchases remain fail-closed until a real MiniKit batch and receipt test enables them",()=>{
  const bootstrap=fs.readFileSync(require.resolve("./world-app.js"),"utf8");
- assert.match(bootstrap,/WC_WORLD_APP_BATCH_READY=false/);
- assert.match(source,/window\\.WC_WORLD_APP_BATCH_READY!==true/);
- assert.match(source,/La compra agrupada no está habilitada/);
- assert.match(source,/setDisabled\\("buyBtn",!saleAvailable\\|\\|window\\.WC_WORLD_APP_BATCH_READY!==true\\)/);
+ assert.ok(bootstrap.includes("WC_WORLD_APP_BATCH_READY=false"));
+ assert.ok(source.includes("window.WC_WORLD_APP_BATCH_READY!==true"));
+ assert.ok(source.includes("La compra agrupada no está habilitada"));
+ assert.ok(source.includes('setDisabled("buyBtn",!saleAvailable||window.WC_WORLD_APP_BATCH_READY!==true)'));
 });
