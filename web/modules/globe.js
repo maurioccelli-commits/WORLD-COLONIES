@@ -1,5 +1,5 @@
 const GLOBE_TOTAL=18000;
-const globeState={points:[],yaw:-0.48,pitch:0.18,rotation:null,zoom:1.12,selected:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,lastTrackball:null,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,pinchLastAngle:0,interacting:false,canvas:null,ctx:null,width:0,height:0,raf:0,glError:null};
+const globeState={points:[],yaw:-0.48,pitch:0.18,rotation:null,zoom:1.12,selected:0,selectionRequest:0,totalMinted:0,maxLands:GLOBE_TOTAL,drag:false,lastX:0,lastY:0,lastTrackball:null,pointers:new Map(),pinchStartDistance:0,pinchStartZoom:1,pinchLastAngle:0,interacting:false,canvas:null,ctx:null,width:0,height:0,raf:0,glError:null};
 function initGlobe(){
  let canvas=$("worldGlobe");if(!canvas)return;
  globeState.canvas=canvas;
@@ -100,7 +100,7 @@ function initGlobe(){
   $("globeZoomOut").addEventListener("click",()=>setGlobeZoom(globeState.zoom/1.35));
   $("globeReset").addEventListener("click",()=>{globeState.yaw=-.48;globeState.pitch=.18;globeState.rotation=null;ensureGlobeRotation();globeState.zoom=1.12;drawGlobe()});
   const closeTargetPanel=$("closeTargetPanel");
-  if(closeTargetPanel)closeTargetPanel.addEventListener("click",()=>{$("targetPanel")?.classList.add("hidden")});
+  if(closeTargetPanel)closeTargetPanel.addEventListener("click",()=>{globeState.selectionRequest++;$("targetPanel")?.classList.add("hidden")});
   window.addEventListener("resize",resizeGlobe);
  }
  drawGlobe();
@@ -270,6 +270,8 @@ function setGlobeZoom(z,deferDraw=false){
  globeState.zoom=next;if(!deferDraw)drawGlobe();
 }
 async function selectGlobeLand(id){
+ const request=++globeState.selectionRequest;
+ const isCurrent=()=>request===globeState.selectionRequest&&globeState.selected===id;
  $("targetPanel").classList.remove("hidden");
  globeState.selected=id;drawGlobe();$("targetUpgradePanel").style.display="none";
  $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
@@ -291,7 +293,8 @@ async function selectGlobeLand(id){
   return;
  }
  try{
-   const owner=await land.ownerOf(id).catch(()=>null);
+  const owner=await land.ownerOf(id).catch(()=>null);
+  if(!isCurrent())return;
   if(!owner){
    setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","0 "+tokenSymbol);
    setText("targetLandState","Disponible");setText("targetStatus","Disponible");
@@ -305,6 +308,7 @@ async function selectGlobeLand(id){
    manager.seasonState(seasonId),
    manager.currentSeasonPhase(seasonId)
   ]);
+  if(!isCurrent())return;
   const accumulated=pending[1]??pending.amount??0n;
   setText("targetLandState",mine?"Tuya":"Ocupada");
   setText("targetStatus",mine?"Tuya":"Ocupada");updateTargetBuyButton();
@@ -313,20 +317,26 @@ async function selectGlobeLand(id){
   setText("targetDefense",fmt(defenseAvailable,tokenDecimals)+"%");
   notice("targetNotice",mine?"Esta parcela pertenece a tu colonia.":combat?"Territorio ocupado. Solo está expuesta la producción que todavía no fue reclamada.":"El combate todavía no está configurado.",mine?"warn":combat?"good":"warn");
   if(mine&&progression){
-   const level=Number(await progression.levelOf(id));const specialization=Number(await progression.specializationOf(id));
+   const [levelRaw,specializationRaw]=await Promise.all([progression.levelOf(id),progression.specializationOf(id)]);
+   if(!isCurrent())return;
+   const level=Number(levelRaw),specialization=Number(specializationRaw);
    const cost=ethers.parseUnits(String(10*Math.pow(2,level-1)),tokenDecimals);
    let cooldownRemaining=null;
    try{
     const [nextUpgradeAt,latestBlock]=await Promise.all([progression.nextUpgradeAt(id),provider.getBlock("latest")]);
+    if(!isCurrent())return;
     cooldownRemaining=Math.max(0,Number(nextUpgradeAt)-Number(latestBlock.timestamp));
    }catch{
+    if(!isCurrent())return;
     cooldownRemaining=null;
    }
    $("targetUpgradePanel").style.display=Number(seasonState)===2&&level<10?"":"none";
    $("landSpecialization").value=String(specialization);$("landSpecialization").disabled=level>1;
    const cooldownText=cooldownRemaining===null?" · No se pudo verificar el cooldown on-chain":cooldownRemaining>0?" · Disponible en "+timeString(cooldownRemaining):" · Mejora disponible";
    setText("targetUpgradeCost","Nivel "+level+" → "+(level+1)+" · costo "+fmtExact(cost,tokenDecimals)+" CLY"+cooldownText);
-   setDisabled("upgradeLandBtn",level>=10||cooldownRemaining===null||cooldownRemaining>0||await token.freeBalanceOf(wallet)<cost);
+   const freeBalance=await token.freeBalanceOf(wallet);
+   if(!isCurrent())return;
+   setDisabled("upgradeLandBtn",level>=10||cooldownRemaining===null||cooldownRemaining>0||freeBalance<cost);
   }else $("targetUpgradePanel").style.display="none";
 
   const [usedRaw,playerWindow,currentWindow,avatarCount,balance,lastTargetWindow,boosts,shields,shieldUntil]=await Promise.all([
@@ -340,6 +350,7 @@ async function selectGlobeLand(id){
    combatConsumables?combatConsumables.shieldBalanceOf(wallet):0n,
    combatConsumables?combatConsumables.shieldActiveUntil(id):0n
   ]);
+  if(!isCurrent())return;
   const used=BigInt(playerWindow)===BigInt(currentWindow)?BigInt(usedRaw):0n;
   const perAvatar=avatarCount>0n?balance/avatarCount:0n;
   const attackPercent=attackPercentForTokens(perAvatar);
@@ -356,6 +367,7 @@ async function selectGlobeLand(id){
    notice("targetNotice",reason,"warn");
   }
  }catch(e){
+  if(!isCurrent())return;
   setText("targetLandState","No disponible");setText("targetStatus","Error");updateTargetBuyButton();$("targetAttackBtn").style.display="none";
   notice("targetNotice","No se pudieron consultar los datos de esta parcela.");
  }
