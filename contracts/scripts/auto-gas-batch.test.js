@@ -42,6 +42,25 @@ test("backs down when larger estimates fail or exceed the gas budget", async () 
   assert.equal(result.batchSize, 20);
 });
 
+test("checks candidates from the contractual maximum downward and picks the exact maximum", async () => {
+  const calls = [];
+  const result = await selectMaxSafeBatch({
+    provider: providerWithLimit(1_000_000n),
+    maxBatch: 100,
+    safetyBps: 10_000n,
+    blockGasBudgetBps: 8_500n,
+    estimate: async (size) => {
+      calls.push(size);
+      // Deliberately non-monotonic estimates: 100 and 99 are too large,
+      // 98 fits, and the selector must stop at the first feasible size.
+      if (size >= 99) return 900_000n;
+      return 100_000n + BigInt(size) * 1_000n;
+    }
+  });
+  assert.equal(result.batchSize, 98);
+  assert.deepEqual(calls, [100, 99, 98]);
+});
+
 test("fails closed when even a one-item batch cannot be estimated", async () => {
   await assert.rejects(
     selectMaxSafeBatch({
