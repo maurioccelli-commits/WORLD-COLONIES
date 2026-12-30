@@ -563,6 +563,80 @@ async function main() {
       ? `Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain ${localWorldChainMainnetFork ? "Mainnet" : "Sepolia"}. L1 data fees and operator fees were queried from the chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live eth_feeHistory from the matching public network. No signed transaction was broadcast to the public chain.`
       : "Ethereum Sepolia local-fork simulation report; this report does not estimate World Chain fees."
   };
+  // Exercise the actual Uniswap v4 contracts on a local World Chain Mainnet fork.
+  // This uses temporary mock ERC-20s and test-only parameters; it never touches live WLD/CLY or public chain state.
+  if (localWorldChainMainnetFork) {
+    const forkWld = await deployContract("MockWLD");
+    const forkCly = await deployContract("MockWLD");
+    const forkClock = await deployContract("MockSeasonLiquidityClock", [
+      deployer.address,
+      await forkCly.getAddress()
+    ]);
+    await (await forkClock.setActive(true)).wait();
+
+    const forkLiquidity = await deployContract("SeasonLiquidityManager", [
+      deployer.address,
+      await forkWld.getAddress(),
+      await forkCly.getAddress(),
+      await forkClock.getAddress(),
+      1,
+      WORLDCHAIN_V4_MAINNET.poolManager,
+      WORLDCHAIN_V4_MAINNET.positionManager,
+      WORLDCHAIN_V4_MAINNET.permit2
+    ]);
+    const tenTokens = ethers.parseEther("10");
+    await (await forkWld.mint(await forkLiquidity.getAddress(), tenTokens)).wait();
+    await (await forkCly.mint(await forkLiquidity.getAddress(), tenTokens)).wait();
+
+    const forkDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
+    await (await forkLiquidity.seedPool(
+      3000, 60, -120, 120, 2n ** 96n, ethers.parseEther("1"),
+      tenTokens, tenTokens, forkDeadline
+    )).wait();
+
+    const forkPositionManager = new ethers.Contract(
+      WORLDCHAIN_V4_MAINNET.positionManager,
+      [
+        "function ownerOf(uint256) view returns (address)",
+        "function getPositionLiquidity(uint256) view returns (uint128)"
+      ],
+      ethers.provider
+    );
+    const forkPositionId = await forkLiquidity.positionTokenId();
+    if ((await forkPositionManager.ownerOf(forkPositionId)).toLowerCase() !== (await forkLiquidity.getAddress()).toLowerCase()) {
+      throw new Error("Real Uniswap v4 PositionManager did not mint the fork test NFT to SeasonLiquidityManager.");
+    }
+    if ((await forkPositionManager.getPositionLiquidity(forkPositionId)) !== ethers.parseEther("1")) {
+      throw new Error("Real Uniswap v4 position liquidity did not match the requested fork test amount.");
+    }
+
+    await (await forkWld.mint(await forkLiquidity.getAddress(), tenTokens)).wait();
+    await (await forkCly.mint(await forkLiquidity.getAddress(), tenTokens)).wait();
+    await (await forkLiquidity.increaseLiquidity(
+      ethers.parseEther("0.1"), ethers.parseEther("1"), ethers.parseEther("1"), forkDeadline
+    )).wait();
+    await (await forkLiquidity.decreaseLiquidity(
+      ethers.parseEther("0.05"), 0, 0, deployer.address, forkDeadline
+    )).wait();
+    await (await forkLiquidity.collectFees(deployer.address, forkDeadline)).wait();
+
+    const finalForkLiquidity = await forkPositionManager.getPositionLiquidity(forkPositionId);
+    if (finalForkLiquidity !== ethers.parseEther("1.05")) {
+      throw new Error("Real Uniswap v4 top-up/withdrawal integration returned an unexpected liquidity balance.");
+    }
+    addresses.uniswapV4ForkIntegration = {
+      status: "success",
+      poolManager: WORLDCHAIN_V4_MAINNET.poolManager,
+      positionManager: WORLDCHAIN_V4_MAINNET.positionManager,
+      permit2: WORLDCHAIN_V4_MAINNET.permit2,
+      positionTokenId: forkPositionId.toString(),
+      liquidityAfterTopUpAndPartialWithdrawal: finalForkLiquidity.toString(),
+      tokenPair: "temporary MockWLD/MockWLD",
+      note: "Actual v4 contracts exercised on a local World Chain Mainnet fork only; test-only 1:1 price, 0.3% fee and ±120 tick range. These are not production parameters."
+    };
+    console.log("Uniswap v4 fork integration: seed, top-up, partial withdrawal and fee collection succeeded using temporary mock tokens.");
+  }
+
   if (liveWorldChainProvider) await liveWorldChainProvider.destroy();
 
   if (process.env.DEPLOYMENT_REPORT_PATH) {
