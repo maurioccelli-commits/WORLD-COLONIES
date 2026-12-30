@@ -589,8 +589,13 @@ async function main() {
     await (await forkCly.mint(await forkLiquidity.getAddress(), tenTokens)).wait();
 
     const forkDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
+    const forkWldAddress = (await forkWld.getAddress()).toLowerCase();
+    const forkClyAddress = (await forkCly.getAddress()).toLowerCase();
+    const forkExpectedSqrtPriceX96 = forkWldAddress < forkClyAddress
+      ? 11204554194957227983746387645491n
+      : 560227709747861399187319382n;
     await (await forkLiquidity.seedPool(
-      3000, 60, -120, 120, 2n ** 96n, ethers.parseEther("1"),
+      3000, 60, -887220, 887220, forkExpectedSqrtPriceX96, ethers.parseEther("1"),
       tenTokens, tenTokens, forkDeadline
     )).wait();
 
