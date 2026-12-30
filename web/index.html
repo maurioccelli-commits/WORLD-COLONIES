@@ -504,14 +504,34 @@ body.home-page .wallet #walletState{display:inline!important}
       </tbody></table>
     </div>
     <div id="rule-levels" class="ruleDetail panel hidden">
-      <h3>📈 Producción por nivel</h3>
-      <table class="rulesTable"><thead><tr><th>Concepto</th><th>Regla</th></tr></thead><tbody>
-        <tr><td>Token</td><td>Cada temporada utiliza su propio token CLY.</td></tr>
-        <tr><td>Producción</td><td>La producción se acumula por parcela según su nivel y las reglas vigentes de la temporada.</td></tr>
-        <tr><td>Mejoras</td><td>Las mejoras respetan el cooldown individual de cada parcela; no se acelera pagando un importe adicional.</td></tr>
-        <tr><td>Reclamos</td><td>Cada parcela tiene un cooldown independiente de 3 horas, contado desde su acuñación o su último reclamo exitoso.</td></tr>
-        <tr><td>Modalidades</td><td>Podés reclamar una parcela, todas las que ya estén habilitadas o un lote elegido de 1 a 100. Las parcelas que sigan en cooldown se omiten.</td></tr>
+      <h3>📈 Tipo de parcela, producción y costos de mejora</h3>
+      <div class="small muted" style="margin-bottom:10px">La producción indicada es por parcela y por hora, con una tasa base de 1 CLY/h en nivel 1. La producción se duplica en cada nivel.</div>
+      <table class="rulesTable"><thead><tr><th>Nivel</th><th>Común</th><th>Minera</th><th>Defensiva</th></tr></thead><tbody>
+        <tr><td>1</td><td>1 CLY/h</td><td>1 CLY/h</td><td>1 CLY/h</td></tr>
+        <tr><td>2</td><td>2 CLY/h</td><td>2,1 CLY/h</td><td>2 CLY/h</td></tr>
+        <tr><td>3</td><td>4 CLY/h</td><td>4,3 CLY/h</td><td>4 CLY/h</td></tr>
+        <tr><td>4</td><td>8 CLY/h</td><td>8,8 CLY/h</td><td>8 CLY/h</td></tr>
+        <tr><td>5</td><td>16 CLY/h</td><td>18 CLY/h</td><td>16 CLY/h</td></tr>
+        <tr><td>6</td><td>32 CLY/h</td><td>35,8 CLY/h</td><td>32 CLY/h</td></tr>
+        <tr><td>7</td><td>64 CLY/h</td><td>75,2 CLY/h</td><td>64 CLY/h</td></tr>
+        <tr><td>8</td><td>128 CLY/h</td><td>153,6 CLY/h</td><td>128 CLY/h</td></tr>
+        <tr><td>9</td><td>256 CLY/h</td><td>276,48 CLY/h</td><td>256 CLY/h</td></tr>
+        <tr><td>10</td><td>512 CLY/h</td><td>640 CLY/h</td><td>512 CLY/h</td></tr>
       </tbody></table>
+      <h4 style="margin:18px 0 8px">Costos de mejora (CLY)</h4>
+      <table class="rulesTable"><thead><tr><th>Subida</th><th>Común</th><th>Minera</th><th>Defensiva</th></tr></thead><tbody>
+        <tr><td>1 → 2</td><td>10</td><td>12,5</td><td>12,5</td></tr>
+        <tr><td>2 → 3</td><td>20</td><td>25</td><td>25</td></tr>
+        <tr><td>3 → 4</td><td>40</td><td>50</td><td>50</td></tr>
+        <tr><td>4 → 5</td><td>80</td><td>100</td><td>100</td></tr>
+        <tr><td>5 → 6</td><td>160</td><td>200</td><td>200</td></tr>
+        <tr><td>6 → 7</td><td>320</td><td>400</td><td>400</td></tr>
+        <tr><td>7 → 8</td><td>640</td><td>800</td><td>800</td></tr>
+        <tr><td>8 → 9</td><td>1.280</td><td>1.600</td><td>1.600</td></tr>
+        <tr><td>9 → 10</td><td>2.560</td><td>3.200</td><td>3.200</td></tr>
+        <tr><td><b>Total 1 → 10</b></td><td><b>5.110</b></td><td><b>6.387,5</b></td><td><b>6.387,5</b></td></tr>
+      </tbody></table>
+      <p class="rulesNote">La especialización se elige al pasar del nivel 1 al 2 y no puede cambiarse durante la temporada. Minera aumenta la producción un 2,5% por nivel (hasta +25%); Defensiva suma 1 punto porcentual de defensa por nivel (hasta +10%, con tope defensivo del 110%). Las mejoras se pagan quemando CLY y cada parcela tiene un cooldown individual de 6 horas entre mejoras. El recargo del 25% se aplica a cada mejora especializada; no se capitaliza.</p>
     </div>
     <div id="rule-combat" class="ruleDetail panel hidden">
       <h3>⚔️ Ataque y defensa</h3>
