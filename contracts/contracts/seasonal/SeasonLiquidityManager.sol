@@ -338,6 +338,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     function withdrawResidual(address token, address recipient, uint256 amount) external onlyOwner nonReentrant {
         if (!poolSeeded) revert PoolNotSeeded();
         if (recipient == address(0) || (token != address(wld) && token != address(cly))) revert InvalidResidualToken();
+        (, , uint64 endTime) = seasonManager.seasons(seasonId);
+        if (block.timestamp < endTime) revert SeasonNotEnded();
         IERC20(token).safeTransfer(recipient, amount);
         emit ResidualWithdrawn(token, recipient, amount);
     }
