@@ -92,7 +92,9 @@ describe("ProductionEngine", function () {
   });
 
   it("enforces a six-hour per-parcel upgrade cooldown and a 54-hour minimum from level 1 to level 10", async function () {
-    const { playerA, progression, land } = await fixture();
+    const { playerA, progression, land, engine, start } = await fixture(undefined, undefined, ethers.parseEther("2000"));
+    await moveTo(start + 3 * 3600);
+    await engine.connect(playerA).claimProduction();
     const mintedAt = BigInt(await land.mintedAt(1));
     const mintedAtParcel2 = BigInt(await land.mintedAt(2));
     const firstUpgradeAt = mintedAt + 6n * 3600n;
