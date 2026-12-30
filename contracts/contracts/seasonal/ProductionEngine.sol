@@ -50,6 +50,7 @@ contract ProductionEngine is ReentrancyGuard {
     uint256 public constant SECONDS_PER_HOUR = 1 hours;
     uint256 public constant CLAIM_INTERVAL = 3 hours;
     uint256 public constant MAX_LAND_IDS_PER_FINALIZATION = 100;
+    uint256 public constant MAX_LAND_IDS_PER_CLAIM = 100;
     uint256 public constant PRODUCTION_DENOMINATOR = SECONDS_PER_HOUR * 10_000 * 10_000;
     uint256 public constant MAX_PRODUCTION_MULTIPLIER_BPS = 100_000;
     uint256 public constant MAX_SPECIALIZATION_BPS = 12_500;
@@ -95,6 +96,7 @@ contract ProductionEngine is ReentrancyGuard {
     error SeasonNotEnded();
     error ProductionAlreadyFinalized();
     error InvalidFinalizationBatch();
+    error UseClaimBatch();
     error ModulePaused();
 
     event LandProgressionConfigured(address indexed progression);
@@ -185,6 +187,9 @@ contract ProductionEngine is ReentrancyGuard {
         _requireClaimsOpen();
         uint256 count = landNFT.landCountOf(msg.sender);
         if (count == 0) revert NoOwnedLands();
+        // Prevent direct callers from attempting an unbounded wallet-wide loop.
+        // The MiniKit client implements "claim all" by submitting bounded batches.
+        if (count > MAX_LAND_IDS_PER_CLAIM) revert UseClaimBatch();
         uint256[] memory ids = new uint256[](count);
         uint256 claimedCount;
         uint256 totalTokens;
@@ -209,7 +214,7 @@ contract ProductionEngine is ReentrancyGuard {
     function claimBatch(uint256[] calldata landIds) external nonReentrant {
         _requireClaimsOpen();
         uint256 length = landIds.length;
-        if (length == 0 || length > MAX_LAND_IDS_PER_FINALIZATION) revert InvalidFinalizationBatch();
+        if (length == 0 || length > MAX_LAND_IDS_PER_CLAIM) revert InvalidFinalizationBatch();
         uint256 totalTokens;
         uint64 cutoff = _currentCutoff();
         for (uint256 i; i < length; ++i) {
