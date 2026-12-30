@@ -29,8 +29,6 @@ async function selectMaxSafeBatch({
   if (txCap <= 0n || txCap > BigInt(block.gasLimit)) {
     throw new RangeError("maxTxGas must be positive and no greater than the current block gas limit");
   }
-  const gasBudget = txCap * 10_000n / safety;
-
   let smallestError;
   for (let candidate = maxBatch; candidate >= 1; candidate--) {
     try {
