@@ -91,54 +91,31 @@ describe("ProductionEngine", function () {
     expect(await progression.defensePercentageOf(2)).to.equal(ethers.parseUnits("110", 18));
   });
 
-  it("enforces a six-hour per-parcel upgrade cooldown and a 54-hour minimum from level 1 to level 10", async function () {
-    const { playerA, progression, land, engine, start } = await fixture(undefined, undefined, ethers.parseEther("2000"));
-    await moveTo(start + 3 * 3600);
+  it("starts upgrades at the official season start and uses eight six-hour intervals to reach level 10", async function () {
+    const { playerA, progression, engine, start } = await fixture(undefined, undefined, ethers.parseEther("2000"));
+    expect(await progression.nextUpgradeAt(1)).to.equal(BigInt(start));
+
+    // Parcels minted during presale do not start or consume the upgrade cooldown.
+    await ethers.provider.send("evm_setNextBlockTimestamp", [start + 3 * 3600]);
     await engine.connect(playerA).claimProduction();
-    const mintedAt = BigInt(await land.mintedAt(1));
-    const mintedAtParcel2 = BigInt(await land.mintedAt(2));
-    const firstUpgradeAt = mintedAt + 6n * 3600n;
-    const transactAt = async (timestamp, action) => {
-      await ethers.provider.send("evm_setNextBlockTimestamp", [Number(timestamp)]);
-      await action();
-    };
 
-    // The initial L1 -> L2 upgrade is also gated by six hours from parcel minting.
-    await transactAt(firstUpgradeAt - 1n, () =>
-      expect(progression.connect(playerA).upgradeLand(1, 1))
-        .to.be.revertedWithCustomError(progression, "UpgradeCooldown")
-        .withArgs(firstUpgradeAt)
-    );
-
-    await transactAt(firstUpgradeAt, () => progression.connect(playerA).upgradeLand(1, 1));
+    // The first upgrade is available from season start; this player executes it after funding CLY.
+    const firstUpgradeAt = BigInt(start + 3 * 3600 + 1);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(firstUpgradeAt)]);
+    await progression.connect(playerA).upgradeLand(1, 1);
     expect(await progression.levelOf(1)).to.equal(2n);
     expect(await progression.lastUpgradeAt(1)).to.equal(firstUpgradeAt);
     expect(await progression.nextUpgradeAt(1)).to.equal(firstUpgradeAt + 6n * 3600n);
 
-    // A different parcel can be upgraded on its own schedule while parcel 1 is cooling down.
-    expect(await progression.lastUpgradeAt(2)).to.equal(0n);
-    const parcel2UpgradeAt = mintedAtParcel2 + 6n * 3600n;
-    expect(await progression.nextUpgradeAt(2)).to.equal(parcel2UpgradeAt);
-    await transactAt(parcel2UpgradeAt, () => progression.connect(playerA).upgradeLand(2, 1));
-    expect(await progression.levelOf(2)).to.equal(2n);
-    expect(await progression.lastUpgradeAt(2)).to.equal(parcel2UpgradeAt);
-
-    // Parcel 1 cannot be upgraded one second early.
-    const secondUpgradeAt = firstUpgradeAt + 6n * 3600n;
-    await transactAt(secondUpgradeAt - 1n, () =>
-      expect(progression.connect(playerA).upgradeLand(1, 1))
-        .to.be.revertedWithCustomError(progression, "UpgradeCooldown")
-        .withArgs(secondUpgradeAt)
-    );
-
-    // Complete L2 -> L10 exactly at each cooldown boundary: nine upgrades in 54 hours total.
+    // The remaining eight upgrades each wait exactly six hours.
     for (let level = 2; level <= 9; level++) {
-      const eligibleAt = mintedAt + BigInt(level) * 6n * 3600n;
-      await transactAt(eligibleAt, () => progression.connect(playerA).upgradeLand(1, 1));
+      const eligibleAt = firstUpgradeAt + BigInt(level - 1) * 6n * 3600n;
+      await ethers.provider.send("evm_setNextBlockTimestamp", [Number(eligibleAt)]);
+      await progression.connect(playerA).upgradeLand(1, 1);
       expect(await progression.levelOf(1)).to.equal(BigInt(level + 1));
     }
 
-    const finalUpgradeAt = mintedAt + 54n * 3600n;
+    const finalUpgradeAt = firstUpgradeAt + 48n * 3600n;
     expect(await progression.levelOf(1)).to.equal(10n);
     expect(await progression.lastUpgradeAt(1)).to.equal(finalUpgradeAt);
     expect(await progression.nextUpgradeAt(1)).to.equal(0n);
