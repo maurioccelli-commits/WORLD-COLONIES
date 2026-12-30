@@ -550,6 +550,7 @@ async function main() {
       "Benchmark-only MockWLD funding and deterministic player wallets are scaffolding, not production user transactions.",
       "The 5% WLD liquidity reserve is accumulated by the sale contracts, but production CLY/WLD Uniswap v4 seeding and liquidity-management operations are not included in this gameplay workload.",
       "Off-chain indexer computation is timed only indirectly by the full script duration; only root publication and prize finalization are on-chain gas.",
+      "Creating and wiring the following season is not included in this first-season workload; the report covers one full season from initial deployment through prize claims.",
       "Prize claims are attempted only when the wallet still holds CLY equal to its exact ranking score. Spent upgrade CLY is not replenished by this benchmark."
     ],
     elapsedMs: Date.now() - startedAt,
