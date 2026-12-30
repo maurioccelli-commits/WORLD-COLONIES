@@ -59,7 +59,7 @@ jobs:
         run: npm ls @openzeppelin/contracts solc tmp --all
       - name: Verify reviewed dependency overrides
         run: |
-          npm ls glob diff minimatch serialize-javascript cookie solc tmp --all
+          npm ls glob diff minimatch serialize-javascript cookie solc tmp ws --all
           npm audit --audit-level=high
       - name: Compile contracts
         run: npm run compile
