@@ -29,8 +29,13 @@ contract SeasonToken is ERC20 {
     uint256 public immutable seasonId;
     address public immutable seasonManager;
     address public rankingEngine;
-    // Exactly one module may ever mint season tokens: the configured production engine.
+    // Exactly one module may mint eligible production tokens: the configured production engine.
     address public productionEngine;
+    // Separate, capped pre-season allocation used only to seed the market's CLY treasury.
+    address public liquidityTreasury;
+    uint256 public liquidityMintCap;
+    uint256 public liquidityMinted;
+    bool public liquidityTreasuryConfigured;
 
     mapping(address => bool) public minters;
     mapping(address => bool) public combatControllers;
@@ -60,11 +65,17 @@ contract SeasonToken is ERC20 {
     error InsufficientFreeBalance();
     error ProductionAlreadyFinalized();
     error ProductionEngineAlreadyConfigured();
+    error LiquidityTreasuryAlreadyConfigured();
+    error InvalidLiquidityTreasury();
+    error LiquidityMintCapExceeded();
+    error LiquidityMintClosed();
     event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
     event EligibleMint(address indexed account, uint256 amount);
     event EligibleMoved(address indexed from, address indexed to, uint256 amount);
     event EligibilityConsumed(address indexed account, uint256 amount, uint256 remaining);
     event RankingEngineConfigured(address indexed rankingEngine);
+    event LiquidityTreasuryConfigured(address indexed treasury, uint256 mintCap);
+    event LiquidityTreasuryMinted(address indexed treasury, uint256 amount, uint256 cumulativeMinted);
     event CombatCostBurned(address indexed account, uint256 amount, uint256 eligibleConsumed);
     event PrizeTokenBurned(address indexed account, uint256 amount);
     event ScoreAccrued(address indexed account, uint256 amount, uint256 totalScore);
@@ -106,6 +117,30 @@ contract SeasonToken is ERC20 {
         if (rankingEngine_ == address(0)) revert ZeroAddress();
         rankingEngine = rankingEngine_;
         emit RankingEngineConfigured(rankingEngine_);
+    }
+
+    /// @notice Configures the sole destination and hard cap for the administrative pre-season liquidity mint.
+    /// @dev Only SeasonManager can call this; the destination is fixed and the allocation never creates ranking eligibility.
+    function configureLiquidityTreasury(address treasury, uint256 mintCap) external onlySeasonManager {
+        (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
+        if (block.timestamp >= startTime) revert LiquidityMintClosed();
+        if (liquidityTreasuryConfigured) revert LiquidityTreasuryAlreadyConfigured();
+        if (treasury == address(0) || mintCap == 0) revert InvalidLiquidityTreasury();
+        liquidityTreasury = treasury;
+        liquidityMintCap = mintCap;
+        liquidityTreasuryConfigured = true;
+        emit LiquidityTreasuryConfigured(treasury, mintCap);
+    }
+
+    /// @notice Mints a capped amount directly to the configured liquidity treasury before season start.
+    /// @dev This is the only administrative mint path; it cannot mint to players or create ranking eligibility.
+    function mintLiquidityTreasury(uint256 amount) external onlySeasonManager {
+        (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
+        if (!liquidityTreasuryConfigured || block.timestamp >= startTime) revert LiquidityMintClosed();
+        if (amount == 0 || amount > liquidityMintCap - liquidityMinted) revert LiquidityMintCapExceeded();
+        liquidityMinted += amount;
+        _mint(liquidityTreasury, amount);
+        emit LiquidityTreasuryMinted(liquidityTreasury, amount, liquidityMinted);
     }
 
     /// @notice Mints tokens during the active season.
