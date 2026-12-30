@@ -141,6 +141,7 @@ contract MockSeasonLiquidityClock {
     uint64 public startTime;
     uint64 public endTime;
     bool public active;
+    bool public presaleOpen;
 
     constructor(address owner_, address seasonToken_) {
         owner = owner_;
@@ -152,6 +153,8 @@ contract MockSeasonLiquidityClock {
     }
 
     function isSeasonActive(uint256) external view returns (bool) { return active; }
+    function isLandSalesWindowOpen(uint256) external view returns (bool) { return presaleOpen || active; }
+    function setPresaleOpen(bool value) external { presaleOpen = value; }
     function setActive(bool value) external { active = value; }
     function setEndTime(uint64 value) external { endTime = value; }
 }
