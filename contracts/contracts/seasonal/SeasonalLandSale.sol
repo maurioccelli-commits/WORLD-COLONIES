@@ -166,10 +166,11 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         uint256 seasonId = landNFT.seasonId();
         (, uint64 startTime, uint64 endTime) = seasonManager.seasons(seasonId);
         if (block.timestamp < startTime) revert LiquidityBatchNotReady();
-        bool presaleRemainder = !presaleRemainderFlushed;
-        if (!presaleRemainder && block.timestamp < endTime) revert LiquidityBatchNotReady();
+        bool firstFlush = !presaleRemainderFlushed;
+        if (!firstFlush && block.timestamp < endTime) revert LiquidityBatchNotReady();
         if (!liquidityTreasuryConfigured || liquidityTreasury == address(this)) revert InvalidLiquidityTreasury();
-        if (presaleRemainder) presaleRemainderFlushed = true;
+        bool presaleRemainder = firstFlush && block.timestamp < endTime;
+        if (firstFlush) presaleRemainderFlushed = true;
         uint256 accrued = liquidityReserveAccrued;
         uint256 parcelCount = parcelSalesSinceLiquidityBatch;
         if (accrued == 0 || parcelCount == 0) return;
