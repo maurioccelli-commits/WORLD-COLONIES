@@ -59,11 +59,14 @@ describe("SeasonLiquidityManager", function () {
     expect(await liquidity.poolSeeded()).to.equal(false);
   });
 
-  it("does not mint or seed before the season is active", async function () {
-    const { liquidity, poolManager } = await fixture();
-    await expect(seed(liquidity)).to.be.revertedWithCustomError(liquidity, "SeasonNotActive");
-    expect(await poolManager.initialized()).to.equal(false);
-    expect(await liquidity.poolSeeded()).to.equal(false);
+  it("seeds the initial pool during the open presale before the season becomes active", async function () {
+    const { liquidity, poolManager, clock, positionManager } = await fixture();
+    await clock.setPresaleOpen(true);
+    await seed(liquidity);
+    expect(await poolManager.initialized()).to.equal(true);
+    expect(await liquidity.poolSeeded()).to.equal(true);
+    expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
+    expect(await clock.isSeasonActive(1)).to.equal(false);
   });
 
   it("initializes one hookless WLD/CLY pool and keeps its LP NFT in manager custody", async function () {
