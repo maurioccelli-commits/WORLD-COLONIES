@@ -220,7 +220,7 @@ async function main() {
   let liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
   let liquidityManager = null;
   if (deployLiquidityManager && liquidityTreasuryAddress) {
-    throw new Error("No combines DEPLOY_SEASON_LIQUIDITY_MANAGER with LIQUIDITY_TREASURY_ADDRESS; choose one destination.");
+    throw new Error("Do not combine DEPLOY_SEASON_LIQUIDITY_MANAGER with LIQUIDITY_TREASURY_ADDRESS; choose one destination.");
   }
   if (deployLiquidityManager) {
     const poolManagerAddress = process.env.UNISWAP_V4_POOL_MANAGER_ADDRESS;
