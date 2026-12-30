@@ -269,7 +269,9 @@ function setGlobeZoom(z,deferDraw=false){
  globeState.zoom=next;if(!deferDraw)drawGlobe();
 }
 async function selectGlobeLand(id){
+ $("targetPanel").classList.remove("is-hidden");
  globeState.selected=id;drawGlobe();$("targetUpgradePanel").style.display="none";
+ $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
  setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","—");setText("targetLandState","—");setText("targetStatus","Consultando");
  notice("targetNotice","Consultando datos de la parcela…");
  $("targetAttackBtn").disabled=true;$("targetAttackBtn").style.display="none";
@@ -291,7 +293,9 @@ async function selectGlobeLand(id){
  try{
    const owner=await land.ownerOf(id).catch(()=>null);
   if(!owner){
-   setText("targetLandState","Disponible");setText("targetStatus","Disponible");setText("targetAccumulated","0 "+tokenSymbol);
+   setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","0 "+tokenSymbol);
+   setText("targetLandState","Disponible");setText("targetStatus","Disponible");
+   notice("targetNotice","Parcela disponible. La compra se realiza desde Mis parcelas.");
    updateTargetBuyButton();return;
   }
   const mine=owner.toLowerCase()===wallet.toLowerCase();
@@ -512,3 +516,18 @@ function trackballVector(clientX,clientY){const c=globeState.canvas,rect=c.getBo
 function ensureGlobeRotation(){if(!globeState.rotation){const cy=Math.cos(globeState.yaw/2),sy=Math.sin(globeState.yaw/2),cp=Math.cos(globeState.pitch/2),sp=Math.sin(globeState.pitch/2);globeState.rotation=qNormalize(qMultiply([cy,0,-sy,0],[cp,sp,0,0]));}}
 
 initGlobe();
+
+// Visible build marker: identifies the preview and the renderer actually active.
+(function addPreviewBuildMarker(){
+ const marker=document.createElement("div");
+ marker.id="previewBuildMarker";
+ marker.textContent="WEBGL2";
+ marker.setAttribute("aria-label","Versión de la vista previa y motor gráfico activo");
+ marker.style.cssText="position:absolute;z-index:20;top:46px;right:14px;display:inline-flex;align-items:center;padding:5px 8px;border:1px solid #456477;border-radius:99px;background:#071522ef;color:#c6dce8;font:9px/1.25 ui-monospace,SFMono-Regular,monospace;letter-spacing:.02em;pointer-events:none;white-space:nowrap;box-shadow:0 2px 8px #0005";
+ const globeStage=document.querySelector("#page-combat .globeStage");
+ if(!globeStage)return;
+ globeStage.appendChild(marker);
+ const update=()=>{marker.textContent=globeState.gl?"WEBGL2":"CANVAS 2D"};
+ update();
+ setTimeout(update,250);
+})();
