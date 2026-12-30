@@ -124,6 +124,31 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "InvalidModule");
   });
 
+  it("allows only a capped pre-season administrative mint to the fixed liquidity treasury", async function () {
+    const { owner, playerA, outsider, manager, token, start } = await deployFixture();
+    const cap = ethers.parseUnits("1000000", 18);
+    await expect(manager.connect(outsider).configureLiquidityTreasury(1, playerA.address, cap))
+      .to.be.revertedWithCustomError(manager, "OwnableUnauthorizedAccount");
+
+    await manager.configureLiquidityTreasury(1, playerA.address, cap);
+    await manager.mintLiquidityTreasury(1, ethers.parseUnits("400000", 18));
+    expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseUnits("400000", 18));
+    expect(await token.liquidityTreasury()).to.equal(playerA.address);
+    expect(await token.liquidityMinted()).to.equal(ethers.parseUnits("400000", 18));
+    expect(await token.totalSupply()).to.equal(ethers.parseUnits("400000", 18));
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(0n);
+    expect(await token.rankingScoreOf(playerA.address)).to.equal(0n);
+    await expect(manager.mintLiquidityTreasury(1, ethers.parseUnits("600001", 18)))
+      .to.be.revertedWithCustomError(token, "LiquidityMintCapExceeded");
+
+    await moveTo(start);
+    await expect(manager.mintLiquidityTreasury(1, 1))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
+    await expect(manager.configureLiquidityTreasury(1, outsider.address, cap))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
+    expect(await token.balanceOf(outsider.address)).to.equal(0n);
+  });
+
   it("mints eligible tokens only through an authorized production module", async function () {
     const { producer, playerA, outsider, manager, token, start } = await deployFixture();
     await moveTo(start);
