@@ -37,6 +37,7 @@ interface ISeasonPrizeClosure {
 contract SeasonManager is Ownable {
     uint64 public constant DEFAULT_SEASON_DURATION_DAYS = 15;
     uint64 public constant SECONDS_PER_DAY = 1 days;
+    uint64 public constant LAND_PRESALE_DURATION = 3 days;
 
     enum SeasonState { None, Scheduled, Active, Ended }
     enum SeasonPhase { NotStarted, Production, ProductionAndAttacks, TotalWar, Ended }
@@ -338,7 +339,7 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         return activeLandSalesSeason == seasonId && !emergencyPaused &&
             getModuleState(seasonId, Module.LandSales) == ModuleState.Active &&
-            block.timestamp >= season.startTime && block.timestamp < season.endTime;
+            block.timestamp >= uint256(season.startTime) - LAND_PRESALE_DURATION && block.timestamp < season.endTime;
     }
 
     /// @notice Resolves the active avatar sale from the season clock; no keeper or admin transaction is needed.
