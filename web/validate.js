@@ -99,6 +99,11 @@ if (!adminSource.includes("submitAtomicBatch(transactions,{provider})") ||
     !avatarSource.includes('submitContractCall(currentWld,"approve"')) {
   throw new Error("Player registration, rewards, upgrades, approvals, and administrative operations must be routed through MiniKit (or Safe export).");
 }
+if (!coreSource.includes('"function lastClaimAt(uint256) view returns(uint64)"') ||
+    !coreSource.includes('"function claimBatch(uint256[])"') ||
+    coreSource.includes("lastGlobalClaimAt")) {
+  throw new Error("The frontend ProductionEngine ABI must match the independent per-parcel cooldown and bounded batch claim contract.");
+}
 if (!productionSource.includes('submitContractCall(currentProduction,"claimBatch"') ||
      !productionSource.includes('currentProduction.lastClaimAt(id)') ||
      !productionSource.includes('currentLand.mintedAt(id)') ||
