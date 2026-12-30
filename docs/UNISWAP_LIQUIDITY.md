@@ -73,7 +73,7 @@ Son dos operaciones distintas:
 
 Una posición unilateral con solo SeasonToken es técnicamente posible si el rango se fija completamente fuera del precio actual. Pero mientras el precio no entre en ese rango, esa posición no ofrece liquidez activa ni cobra comisiones. No es un sustituto de la primera posición activa.
 
-La elección del fee tier, precio inicial, rango, capital inicial y política de gestión todavía no está aprobada. No crear ni inicializar el pool hasta fijar esos parámetros y verificar ambos saldos.
+El fee tier aprobado es **0,30% (`3000`)**, con **tick spacing 60**. El precio inicial, el rango de ticks, el capital inicial y la política de gestión todavía requieren aprobación y cálculo operativo. No crear ni inicializar el pool hasta fijar esos parámetros y verificar ambos saldos.
 
 Uniswap v3 queda como alternativa técnica, no como la ruta inicial prevista.
 
@@ -93,7 +93,7 @@ Los listados oficiales consultados publican direcciones para World Chain Mainnet
 
 1. Desplegar y verificar SeasonToken en World Chain Mainnet solo después de la revisión interna de seguridad y autorización explícita.
 2. Confirmar la dirección oficial de WLD en World Chain y verificar ambos tokens por chain ID.
-3. Definir fee tier, rango de precio, precio inicial, capital y política de gestión.
+3. Definir rango de precio, precio inicial, capital y política de gestión; el fee tier 0,30% (`3000`) y tick spacing 60 ya están aprobados.
 4. Implementar el procesamiento agrupado del 5% de ventas: cada 10 parcelas y un lote residual al cierre de la preventa de tres días; CLY emparejados mediante transferencia desde la tesorería.
 5. Habilitar la preparación y creación inicial del pool durante la preventa, antes del inicio oficial de producción, con ambos activos disponibles.
 6. Implementar y probar el mint administrativo inicial restringido a la tesorería de liquidez, con límite explícito por temporada y sin elegibilidad.
