@@ -23,7 +23,8 @@
     "test:recovery-guard": "node --test test/sepolia-mockwld-recovery.test.cjs",
     "test:indexer": "node --test scripts/ranking-indexer.test.cjs scripts/ranking-indexer-store.test.cjs scripts/ranking-indexer-postgres.integration.test.cjs",
     "finalize:merkle-season": "hardhat run scripts/finalize-merkle-season.js",
-    "start:indexer": "node scripts/ranking-indexer-server.js"
+    "start:indexer": "node scripts/ranking-indexer-server.js",
+    "benchmark:season": "hardhat run scripts/benchmark-season.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
