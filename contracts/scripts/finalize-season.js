@@ -194,7 +194,16 @@ async function main() {
       console.log("Procesamiento de premios pausado. El cursor queda preservado para la próxima ejecución.");
       return;
     }
-    const tx = await prizeVault.finalizeSeason(seasonId);
+    const selected = await selectMaxSafeBatch({
+      provider: ethers.provider,
+      maxBatch: 1,
+      estimate: () => prizeVault.finalizeSeason.estimateGas(seasonId)
+    });
+    console.log("Gas seguro para asignación final de premios", {
+      estimatedGas: selected.estimatedGas.toString(),
+      gasLimit: selected.gasLimit.toString()
+    });
+    const tx = await prizeVault.finalizeSeason(seasonId, { gasLimit: selected.gasLimit });
     const receipt = await tx.wait();
     console.log("Lote de asignación de premios confirmado", { transactionHash: receipt.hash });
     prizeVaultFinalized = await prizeVault.seasonFinalized(seasonId);
