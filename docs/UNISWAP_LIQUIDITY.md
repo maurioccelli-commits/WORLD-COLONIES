@@ -46,16 +46,36 @@ También hay despliegues oficiales de v4 en World Chain Mainnet, incluidos PoolM
 
 Fuente: https://github.com/Uniswap/docs/blob/main/content/protocols/v4/deployments.mdx
 
-## Elección inicial
+## Elección inicial: Uniswap v4
 
-Para la primera versión comercial se mantiene Uniswap v3 como opción inicial:
+La integración prevista para el mercado de cada temporada será Uniswap v4 en World Chain Mainnet. SeasonToken es un ERC-20 estándar y no necesita un hook personalizado para tener un pool contra WLD.
 
-- La factoría y el gestor de posiciones están publicados para World Chain.
-- Permite crear un pool ERC-20/WLD y aportar liquidez concentrada.
-- No requiere modificar SeasonToken ni añadir permisos especiales.
-- La aplicación puede enlazar al pool y dejar que Uniswap gestione los swaps.
+Direcciones oficiales publicadas para World Chain (chain ID 480):
 
-Uniswap v4 queda como alternativa futura si se necesita una lógica específica mediante hooks. La elección del fee tier, rango de precio, capital inicial y política de gestión de liquidez todavía no está aprobada; no crear el pool hasta definirlos.
+| Contrato | Dirección |
+|---|---|
+| PoolManager | `0xb1860d529182ac3bc1f51fa2abd56662b7d13f33` |
+| PositionManager | `0xc585e0f504613b5fbf874f21af14c65260fb41fa` |
+| StateView | `0x51d394718bc09297262e368c1a481217fdeb71eb` |
+| Quoter | `0xAD02601f1bE313C952AD198c0Cbc3F87f9eE8E63` |
+| Universal Router | `0x8ac7bee993bb44dab564ea4bc9ea67bf9eb5e743` |
+| Permit2 | `0x000000000022D473030F116dDEE9F6B43aC78BA3` |
+
+Fuente: https://developers.uniswap.org/docs/protocols/v4/deployments
+
+### Inicialización y primera liquidez
+
+Son dos operaciones distintas:
+
+1. **Inicializar el pool:** `PoolManager.initialize()` registra el par, la comisión, el tick spacing, el hook (cero si no se usa hook) y el precio inicial. No exige depositar WLD ni SeasonToken.
+2. **Crear la primera posición LP:** se hace mediante PositionManager. Si el rango contiene el precio actual, requiere ambos activos en la proporción correspondiente. Se recomienda inicializar y aportar la primera liquidez en una misma transacción atómica para evitar que un pool vacío quede expuesto a manipulación de precio antes del primer aporte.
+3. **Aumentar liquidez después:** el gestor puede añadir más WLD de la reserva de ventas y más SeasonToken de la tesorería cuando los saldos estén disponibles.
+
+Una posición unilateral con solo SeasonToken es técnicamente posible si el rango se fija completamente fuera del precio actual. Pero mientras el precio no entre en ese rango, esa posición no ofrece liquidez activa ni cobra comisiones. No es un sustituto de la primera posición activa.
+
+La elección del fee tier, precio inicial, rango, capital inicial y política de gestión todavía no está aprobada. No crear ni inicializar el pool hasta fijar esos parámetros y verificar ambos saldos.
+
+Uniswap v3 queda como alternativa técnica, no como la ruta inicial prevista.
 
 ## Contraparte CLY y precio inicial
 
