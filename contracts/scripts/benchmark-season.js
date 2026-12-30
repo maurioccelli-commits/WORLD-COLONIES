@@ -64,6 +64,8 @@ async function main() {
   const metrics = new Map();
   const startedAt = Date.now();
   let estimatedGasPriceWei = 0n;
+  let nextBaseFeeWei = 0n;
+  let medianPriorityFeeWei = 0n;
   let feeOracle = null;
   let liveProvider = null;
   let isWorldChainFork = false;
@@ -79,8 +81,9 @@ async function main() {
       "https://worldchain-mainnet.g.alchemy.com/public";
     liveProvider = new ethers.JsonRpcProvider(rpc, 480);
     const history = await liveProvider.send("eth_feeHistory", ["0xA", "latest", [50]]);
-    estimatedGasPriceWei = BigInt(history.baseFeePerGas[history.baseFeePerGas.length - 1]) +
-      BigInt(history.reward[history.reward.length - 1][0]);
+    nextBaseFeeWei = BigInt(history.baseFeePerGas[history.baseFeePerGas.length - 1]);
+    medianPriorityFeeWei = BigInt(history.reward[history.reward.length - 1][0]);
+    estimatedGasPriceWei = nextBaseFeeWei + medianPriorityFeeWei;
     feeOracle = new ethers.Contract(GAS_ORACLE, [
       "function getL1Fee(bytes) view returns(uint256)",
       "function getOperatorFee(uint256) view returns(uint256)"
@@ -510,7 +513,13 @@ async function main() {
       worldChainMainnetFork: isWorldChainFork,
       feePricing: isWorldChainFork
         ? "Live World Chain Mainnet eth_feeHistory plus fork GasPriceOracle L1/operator fees"
-        : "Local Hardhat receipt gas price; not a World Chain fee quote"
+        : "Local Hardhat receipt gas price; not a World Chain fee quote",
+      feeSnapshot: isWorldChainFork ? {
+        nextBaseFeeWei: nextBaseFeeWei.toString(),
+        medianPriorityFeeWei: medianPriorityFeeWei.toString(),
+        estimatedExecutionGasPriceWei: estimatedGasPriceWei.toString(),
+        gasPriceOracle: GAS_ORACLE
+      } : null
     },
     parameters: {
       players: playersCount,
@@ -549,7 +558,7 @@ async function main() {
     },
     gas: measured,
     exclusions: [
-      "Benchmark-only MockWLD funding and deterministic player wallets are scaffolding, not production user transactions.",
+      "Benchmark-only MockWLD funding and deterministic player wallets are scaffolding, not production user transactions. WLD transfer/approval gas may differ from the live WLD token implementation.",
       "The 5% WLD liquidity reserve is accumulated by the sale contracts, but production CLY/WLD Uniswap v4 seeding and liquidity-management operations are not included in this gameplay workload.",
       "Off-chain indexer computation is timed only indirectly by the full script duration; only root publication and prize finalization are on-chain gas.",
       "Creating and wiring the following season is not included in this first-season workload; the report covers one full season from initial deployment through prize claims.",
