@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { ethers } = require("hardhat");
 const { buildSeasonSnapshot } = require("./ranking-indexer");
+const { selectMaxSafeBatch } = require("./auto-gas-batch");
 
 const MANAGER_ABI = [
   "function owner() view returns(address)",
@@ -97,7 +98,13 @@ async function processSeason({ manager, managerOwner, provider, operator, season
     let batches = 0;
     let lastReceipt = null;
     while (!(await production.productionFinalized())) {
-      const tx = await production.finalizeSeason(25);
+      const selected = await selectMaxSafeBatch({
+        provider,
+        maxBatch: 100,
+        estimate: (size) => production.finalizeSeason.estimateGas(size)
+      });
+      console.log(`Season ${seasonId}: selected maximum safe production batch ${selected.batchSize}; estimated gas ${selected.estimatedGas}; buffered limit ${selected.gasLimit}.`);
+      const tx = await production.finalizeSeason(selected.batchSize, { gasLimit: selected.gasLimit });
       const receipt = await tx.wait();
       if (!receipt || receipt.status !== 1) throw new Error(`Season ${seasonId}: production finalization transaction failed.`);
       lastReceipt = receipt;
