@@ -115,9 +115,13 @@ describe("ProductionEngine", function () {
     expect(await progression.lastUpgradeAt(1)).to.equal(firstUpgradeAt);
     expect(await progression.nextUpgradeAt(1)).to.equal(firstUpgradeAt + 6n * 3600n);
 
-    // A different parcel keeps its own timer; upgrading parcel 1 does not reset parcel 2.
+    // A different parcel can be upgraded on its own schedule while parcel 1 is cooling down.
     expect(await progression.lastUpgradeAt(2)).to.equal(0n);
-    expect(await progression.nextUpgradeAt(2)).to.equal(mintedAtParcel2 + 6n * 3600n);
+    const parcel2UpgradeAt = mintedAtParcel2 + 6n * 3600n;
+    expect(await progression.nextUpgradeAt(2)).to.equal(parcel2UpgradeAt);
+    await transactAt(parcel2UpgradeAt, () => progression.connect(playerA).upgradeLand(2, 1));
+    expect(await progression.levelOf(2)).to.equal(2n);
+    expect(await progression.lastUpgradeAt(2)).to.equal(parcel2UpgradeAt);
 
     // Parcel 1 cannot be upgraded one second early.
     const secondUpgradeAt = firstUpgradeAt + 6n * 3600n;
