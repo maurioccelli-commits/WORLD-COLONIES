@@ -53,6 +53,30 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
   });
 
+  it("opens parcel sales exactly three days before the season start", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const start = now + 5 * 24 * 60 * 60;
+    await manager.createSeason("Presale", "PRE", start);
+    await manager.openLandSales(1);
+
+    expect(await manager.LAND_PRESALE_DURATION()).to.equal(3n * 24n * 60n * 60n);
+    await moveTo(start - 3 * 24 * 60 * 60 - 1);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
+
+    await moveTo(start - 3 * 24 * 60 * 60);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+
+    await moveTo(start);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
+  });
+
   it("routes sale proceeds to the current season, then the next scheduled season", async function () {
     const [owner] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
