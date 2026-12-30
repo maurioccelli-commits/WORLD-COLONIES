@@ -64,6 +64,11 @@ describe("ProductionEngine", function () {
     }
   }
 
+  it("keeps production finalization batches within the benchmarked 100-parcel ceiling", async function () {
+    const { engine } = await fixture();
+    expect(await engine.MAX_LAND_IDS_PER_FINALIZATION()).to.equal(100n);
+  });
+
   it("rejects non-contract dependencies and production rates that could overflow accrual", async function () {
     const [owner, outsider] = await ethers.getSigners();
     const NFT = await ethers.getContractFactory("SeasonalLandNFT");
