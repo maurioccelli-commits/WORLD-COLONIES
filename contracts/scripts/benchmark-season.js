@@ -155,8 +155,39 @@ async function main() {
         estimatedFeeEth: ethers.formatEther(fee)
       };
     }
+    function groupFor(predicate) {
+      let transactions = 0;
+      let gasUsed = 0n;
+      let executionFeeWei = 0n;
+      let l1FeeWei = 0n;
+      let operatorFeeWei = 0n;
+      for (const [name, row] of metrics) {
+        if (!predicate(name)) continue;
+        transactions += row.count;
+        gasUsed += row.gas.reduce((a, b) => a + b, 0n);
+        executionFeeWei += row.executionFeeWei;
+        l1FeeWei += row.l1FeeWei;
+        operatorFeeWei += row.operatorFeeWei;
+      }
+      const feeWei = executionFeeWei + l1FeeWei + operatorFeeWei;
+      return {
+        transactions,
+        gasUsed: gasUsed.toString(),
+        executionFeeWei: executionFeeWei.toString(),
+        l1FeeWei: l1FeeWei.toString(),
+        operatorFeeWei: operatorFeeWei.toString(),
+        estimatedFeeWei: feeWei.toString(),
+        estimatedFeeEth: ethers.formatEther(feeWei)
+      };
+    }
     return {
       categories: output,
+      groups: {
+        playerOperations: groupFor(name => name.startsWith("players.")),
+        keeperAndAdmin: groupFor(name => name.startsWith("keepers.")),
+        infrastructure: groupFor(name => name.startsWith("infrastructure.")),
+        benchmarkScaffolding: groupFor(name => name.startsWith("benchmark."))
+      },
       totals: {
         transactions: txCount,
         gasUsed: gasTotal.toString(),
@@ -456,6 +487,18 @@ async function main() {
   }
 
   const measured = totals();
+  const operationalGas = BigInt(measured.totals.gasUsed) - BigInt(measured.groups.benchmarkScaffolding.gasUsed);
+  const operationalFeeWei = BigInt(measured.totals.estimatedFeeWei) - BigInt(measured.groups.benchmarkScaffolding.estimatedFeeWei);
+  measured.perPlayer = {
+    gasUsed: (operationalGas / BigInt(playersCount)).toString(),
+    estimatedFeeWei: (operationalFeeWei / BigInt(playersCount)).toString(),
+    estimatedFeeEth: ethers.formatEther(operationalFeeWei / BigInt(playersCount))
+  };
+  measured.perPlot = {
+    gasUsed: (operationalGas / BigInt(totalPlots)).toString(),
+    estimatedFeeWei: (operationalFeeWei / BigInt(totalPlots)).toString(),
+    estimatedFeeEth: ethers.formatEther(operationalFeeWei / BigInt(totalPlots))
+  };
   const report = {
     schema: "world-colonies.scalable-season-benchmark.v1",
     createdAt: new Date().toISOString(),
