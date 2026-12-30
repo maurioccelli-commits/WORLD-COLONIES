@@ -138,8 +138,16 @@ async function processSeason({ manager, managerOwner, provider, operator, season
     const output = outputPathForSeason(seasonId);
     fs.mkdirSync(path.dirname(output), { recursive: true });
     fs.writeFileSync(output, JSON.stringify(snapshot, null, 2) + "\n", { mode: 0o600 });
+    const publishGas = await selectMaxSafeBatch({
+      provider,
+      maxBatch: 1,
+      estimate: () => vault.publishMerkleRoot.estimateGas(
+        seasonId, snapshot.root, snapshot.snapshotBlock, snapshot.winnerCount, BigInt(snapshot.totalAllocated)
+      )
+    });
     const publish = await vault.publishMerkleRoot(
-      seasonId, snapshot.root, snapshot.snapshotBlock, snapshot.winnerCount, BigInt(snapshot.totalAllocated)
+      seasonId, snapshot.root, snapshot.snapshotBlock, snapshot.winnerCount, BigInt(snapshot.totalAllocated),
+      { gasLimit: publishGas.gasLimit }
     );
     const receipt = await publish.wait();
     if (!receipt || receipt.status !== 1) throw new Error(`Season ${seasonId}: Merkle root publication failed.`);
@@ -163,7 +171,12 @@ async function processSeason({ manager, managerOwner, provider, operator, season
     console.log(`Season ${seasonId}: ranking or prize processing is paused; finality skipped.`);
     return;
   }
-  const finalize = await vault.finalizeSeason(seasonId);
+  const finalizeGas = await selectMaxSafeBatch({
+    provider,
+    maxBatch: 1,
+    estimate: () => vault.finalizeSeason.estimateGas(seasonId)
+  });
+  const finalize = await vault.finalizeSeason(seasonId, { gasLimit: finalizeGas.gasLimit });
   const finalReceipt = await finalize.wait();
   if (!finalReceipt || finalReceipt.status !== 1) throw new Error(`Season ${seasonId}: Merkle finalization failed.`);
   console.log(`Season ${seasonId}: finalized; individual Merkle claims are enabled.`);
