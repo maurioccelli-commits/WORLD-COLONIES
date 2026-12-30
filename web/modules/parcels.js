@@ -173,7 +173,7 @@ async function renderLands(signal){
   }
  }
  if(!isCurrent())return;
- host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo global incluye todas tus parcelas en una única transacción.</div>':"");
+ host.innerHTML=cards.join("")+(ownedIds.length>60?'<div class="empty" style="grid-column:1/-1">Mostrando 60 de '+ownedIds.length+' parcelas. El reclamo de producción procesa las parcelas elegibles en lotes de hasta 100.</div>':"");
  if(typeof refreshProductionClaimButton==="function")await refreshProductionClaimButton(signal);
 }
 
