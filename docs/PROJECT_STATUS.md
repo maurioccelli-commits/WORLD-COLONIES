@@ -50,15 +50,12 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 
 ## 5. Economía y liquidez
 
-- El reparto de parcelas, avatares y consumibles es 72,5/12,5/10/5. CombatConsumables recibe cuatro BPS inmutables y exige que sumen 10.000.
-- El 5% de WLD puede acumularse en los contratos o enviarse a una tesorería configurada.
-- Existe `SeasonLiquidityManager` para Uniswap v4. La fuente CLY está definida: tesorería del proyecto. El fee tier aprobado es 0,30% (`3000`) y el tick spacing 60; siguen pendientes precio inicial, rango, capital y política de gestión.
-- Precio de parcela confirmado: 1 WLD; los scripts usan 1 WLD por defecto en testnet y exigen valor explícito en Mainnet.
-- Precio de avatar predeterminado: 2,50 WLD.
-- Precio de escudo: 0,05 WLD.
-- Precio de potenciador: 0,05 WLD.
-- Precio inicial hipotético de CLY: 0,001 WLD; escenario de análisis, no parámetro aprobado.
-
+- El reparto contractual documentado para las ventas de parcelas, avatares y consumibles es 72,5/12,5/10/5; la interfaz pública de reglas muestra 75% premios y 25% desarrollo/operación cuando así lo exige la especificación pública, sin exponer el destino del creador.
+- Para la primera posición Uniswap v4, el WLD procede exclusivamente del 5% acumulado de las ventas de parcelas. Se transfiere por lotes de 10 ventas; al cierre de la preventa de 3 días se procesa también el remanente parcial. No se utiliza capital personal.
+- La contraparte CLY procede de la tesorería del proyecto mediante la ruta administrativa limitada, previa al inicio de temporada, con destino fijo y cap explícito aún pendiente de aprobación. No es una emisión automática del máximo de temporada.
+- Existe SeasonLiquidityManager integrado con Uniswap v4. Precio de referencia aprobado: 0,00005 WLD por CLY; fee 0,30% (3000); tick spacing 60. El contrato valida el precio exacto y permite cancelar un pool aún no sembrado para recuperar fondos no utilizados.
+- La recepción del lote WLD no añade liquidez automáticamente: el owner/Safe debe ejecutar explícitamente la posición o su aumento con ambos activos. No están aprobados todavía el cap de CLY, el capital ni el tamaño efectivo de la posición.
+- Precio de parcela confirmado: 1 WLD. Precio inicial de avatar: 2,50 WLD. Escudo y potenciador: 0,05 WLD cada uno; los valores por temporada se configuran antes del inicio y quedan congelados.
 ## 6. Ranking y operación
 
 - Documentación del ranking externo y Merkle actualizada.
@@ -69,13 +66,12 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 
 ## 7. Validación y pendientes
 
-- CI completada correctamente en los tres workflows para el head de código `31df19a4223e87bc24f9f68b81d8806ccaef1284`: compilación y pruebas de contratos, Devnet, Contracts CI, ranking-stress, simulaciones en forks locales de World Chain Mainnet/Sepolia y verificación Sepolia de solo lectura. El commit posterior solo actualizó este estado.
-- Falta prueba end-to-end real de World App/MiniKit.
-- Falta alojar el indexador y configurar `rankingApiUrl`. El worker Merkle y el workflow están incorporados; la publicación usa un permiso limitado y revocable por temporada. Falta configurar la wallet, autorizarla en cada temporada y activar explícitamente el workflow.
-- Falta implementar el gestor de liquidez AMM; la contraparte CLY saldrá de la tesorería del proyecto.
-- La simulación de despliegue en fork Mainnet estimó 45 transacciones y 0,000046978200394695 ETH en tarifas al snapshot del 28-12-2026; no incluye el gestor/pool AMM ni operaciones futuras. Repetir con parámetros y tarifas del día de despliegue y completar revisión interna final; no se contratará auditoría externa paga.
+- Falta prueba end-to-end real de World App/MiniKit; WC_WORLD_APP_BATCH_READY=false debe permanecer así hasta validar aprobación + compra agrupada en dispositivo real.
+- Falta alojar el indexador y configurar rankingApiUrl. El worker Merkle está incorporado pero desactivado por defecto; falta configurar su wallet, conceder el permiso limitado y revocable por temporada y activar el workflow expresamente.
+- La integración Uniswap v4 está implementada y validada en fork local de World Chain Mainnet. No hay pool productivo sembrado. Antes de hacerlo faltan la aprobación del cap CLY, capital/tamaño de la primera posición y ejecución administrativa explícita. El precio 0,00005 WLD/CLY, fee 0,30% y tick spacing 60 ya están fijados.
+- El CI completo de Contracts CI, Devnet CI y World Colonies contracts está aprobado para HEAD 3aef845c7dc6b0ba0d6c049906f4118cc72230ba. La simulación de fork usa tokens mock y no equivale a desplegar ni mover fondos reales.
+- Repetir el análisis de gas con las tarifas del día de despliegue y completar la revisión interna final de permisos e invariantes; no se contratará auditoría externa paga.
 - No crear infraestructura paga ni desplegar Mainnet sin autorización expresa.
-
 ## 8. Seguridad
 
 PR #26 permanece en draft. No se ha fusionado, no se ha desplegado esta candidata, no se han enviado transacciones desde ella y no se ha modificado el despliegue Sepolia existente.
