@@ -31,6 +31,7 @@ interface ISeasonV4PoolManager {
 interface ISeasonV4PositionManager {
     function nextTokenId() external view returns (uint256);
     function ownerOf(uint256 tokenId) external view returns (address);
+    function getPositionLiquidity(uint256 tokenId) external view returns (uint128);
     function modifyLiquidities(bytes calldata unlockData, uint256 deadline) external payable;
 }
 
@@ -41,8 +42,11 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
     uint24 public constant MAX_UNISWAP_FEE = 1_000_000;
     int24 public constant MAX_TICK = 887272;
+    uint8 private constant ACTION_INCREASE_LIQUIDITY = 0x00;
+    uint8 private constant ACTION_DECREASE_LIQUIDITY = 0x01;
     uint8 private constant ACTION_MINT_POSITION = 0x02;
     uint8 private constant ACTION_SETTLE_PAIR = 0x0d;
+    uint8 private constant ACTION_TAKE_PAIR = 0x11;
 
     IERC20 public immutable wld;
     IERC20 public immutable cly;
@@ -87,6 +91,9 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         uint256 amount1Spent
     );
     event ResidualWithdrawn(address indexed token, address indexed recipient, uint256 amount);
+    event LiquidityPositionIncreased(uint256 indexed positionTokenId, uint256 liquidityAdded, uint256 amount0Spent, uint256 amount1Spent);
+    event LiquidityPositionDecreased(uint256 indexed positionTokenId, address indexed recipient, uint256 liquidityRemoved, uint256 amount0Received, uint256 amount1Received);
+    event LiquidityFeesCollected(uint256 indexed positionTokenId, address indexed recipient, uint256 amount0Received, uint256 amount1Received);
 
     constructor(
         address initialOwner,
@@ -179,7 +186,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
             liquidity,
             amount0Max,
             amount1Max,
-            owner(),
+            address(this),
             bytes("")
         );
         params[1] = abi.encode(token0, token1);
@@ -190,7 +197,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         _revokePositionManagerApproval(asset1);
         if (
             positionManager.nextTokenId() != tokenId + 1 ||
-            positionManager.ownerOf(tokenId) != owner()
+            positionManager.ownerOf(tokenId) != address(this)
         ) revert PositionMintFailed();
 
         uint256 amount0Spent = before0 - asset0.balanceOf(address(this));
@@ -208,13 +215,114 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         initialSqrtPriceX96 = sqrtPriceX96;
 
         emit LiquidityPositionSeeded(
-            seasonId, tokenId, owner(), token0, token1, fee, tickSpacing,
+            seasonId, tokenId, address(this), token0, token1, fee, tickSpacing,
             lowerTick, upperTick, sqrtPriceX96, amount0Spent, amount1Spent
         );
     }
 
+    /// @notice Adds liquidity to the existing position using new WLD and CLY transferred into this manager.
+    /// @dev The position NFT stays in this contract so future top-ups and controlled withdrawals remain possible.
+    function increaseLiquidity(
+        uint256 liquidity,
+        uint128 amount0Max,
+        uint128 amount1Max,
+        uint256 deadline
+    ) external onlyOwner nonReentrant {
+        if (!poolSeeded) revert PoolNotSeeded();
+        if (
+            positionManager.ownerOf(positionTokenId) != address(this) ||
+            liquidity == 0 || amount0Max == 0 || amount1Max == 0 || deadline < block.timestamp
+        ) revert InvalidPoolConfiguration();
+
+        IERC20 asset0 = IERC20(currency0);
+        IERC20 asset1 = IERC20(currency1);
+        if (asset0.balanceOf(address(this)) < amount0Max || asset1.balanceOf(address(this)) < amount1Max) {
+            revert InsufficientLiquidityFunds();
+        }
+        uint256 before0 = asset0.balanceOf(address(this));
+        uint256 before1 = asset1.balanceOf(address(this));
+        _approveForPositionManager(asset0, amount0Max);
+        _approveForPositionManager(asset1, amount1Max);
+
+        bytes memory actions = abi.encodePacked(ACTION_INCREASE_LIQUIDITY, ACTION_SETTLE_PAIR);
+        bytes[] memory params = new bytes[](2);
+        params[0] = abi.encode(positionTokenId, liquidity, amount0Max, amount1Max, bytes(""));
+        params[1] = abi.encode(currency0, currency1);
+        positionManager.modifyLiquidities(abi.encode(actions, params), deadline);
+
+        _revokePositionManagerApproval(asset0);
+        _revokePositionManagerApproval(asset1);
+        uint256 amount0Spent = before0 - asset0.balanceOf(address(this));
+        uint256 amount1Spent = before1 - asset1.balanceOf(address(this));
+        if (amount0Spent == 0 || amount1Spent == 0) revert InsufficientLiquidityFunds();
+        emit LiquidityPositionIncreased(positionTokenId, liquidity, amount0Spent, amount1Spent);
+    }
+
+    /// @notice Removes part or all of the position and sends both underlying tokens to the chosen recipient.
+    function decreaseLiquidity(
+        uint256 liquidity,
+        uint128 amount0Min,
+        uint128 amount1Min,
+        address recipient,
+        uint256 deadline
+    ) external onlyOwner nonReentrant {
+        if (!poolSeeded) revert PoolNotSeeded();
+        uint128 currentLiquidity = positionManager.getPositionLiquidity(positionTokenId);
+        if (
+            positionManager.ownerOf(positionTokenId) != address(this) ||
+            liquidity == 0 || liquidity > currentLiquidity || recipient == address(0) ||
+            deadline < block.timestamp
+        ) revert InvalidPoolConfiguration();
+
+        IERC20 asset0 = IERC20(currency0);
+        IERC20 asset1 = IERC20(currency1);
+        uint256 before0 = asset0.balanceOf(recipient);
+        uint256 before1 = asset1.balanceOf(recipient);
+
+        bytes memory actions = abi.encodePacked(ACTION_DECREASE_LIQUIDITY, ACTION_TAKE_PAIR);
+        bytes[] memory params = new bytes[](2);
+        params[0] = abi.encode(positionTokenId, liquidity, amount0Min, amount1Min, bytes(""));
+        params[1] = abi.encode(currency0, currency1, recipient);
+        positionManager.modifyLiquidities(abi.encode(actions, params), deadline);
+
+        emit LiquidityPositionDecreased(
+            positionTokenId,
+            recipient,
+            liquidity,
+            asset0.balanceOf(recipient) - before0,
+            asset1.balanceOf(recipient) - before1
+        );
+    }
+
+    /// @notice Collects accrued fees without changing the position's liquidity.
+    function collectFees(address recipient, uint256 deadline) external onlyOwner nonReentrant {
+        if (!poolSeeded) revert PoolNotSeeded();
+        if (
+            positionManager.ownerOf(positionTokenId) != address(this) ||
+            recipient == address(0) || deadline < block.timestamp
+        ) revert InvalidPoolConfiguration();
+
+        IERC20 asset0 = IERC20(currency0);
+        IERC20 asset1 = IERC20(currency1);
+        uint256 before0 = asset0.balanceOf(recipient);
+        uint256 before1 = asset1.balanceOf(recipient);
+
+        bytes memory actions = abi.encodePacked(ACTION_DECREASE_LIQUIDITY, ACTION_TAKE_PAIR);
+        bytes[] memory params = new bytes[](2);
+        params[0] = abi.encode(positionTokenId, uint256(0), uint128(0), uint128(0), bytes(""));
+        params[1] = abi.encode(currency0, currency1, recipient);
+        positionManager.modifyLiquidities(abi.encode(actions, params), deadline);
+
+        emit LiquidityFeesCollected(
+            positionTokenId,
+            recipient,
+            asset0.balanceOf(recipient) - before0,
+            asset1.balanceOf(recipient) - before1
+        );
+    }
+
     /// @notice Transfers only unspent WLD/CLY remaining in this manager after the initial position is seeded.
-    /// @dev The LP position NFT is minted directly to the season owner (or Safe).
+    /// @dev The LP position NFT stays in this contract; only the owner can add/remove liquidity or collect fees.
     function withdrawResidual(address token, address recipient, uint256 amount) external onlyOwner nonReentrant {
         if (!poolSeeded) revert PoolNotSeeded();
         if (recipient == address(0) || (token != address(wld) && token != address(cly))) revert InvalidResidualToken();
