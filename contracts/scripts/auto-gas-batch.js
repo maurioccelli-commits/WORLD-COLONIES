@@ -30,26 +30,21 @@ async function selectMaxSafeBatch({
   let best = 0;
   let bestEstimate = 0n;
   let smallestError;
-  let low = 1;
-  let high = maxBatch;
 
-  // Binary search is valid because processing more entries cannot reduce the
-  // upper gas envelope. Re-estimate immediately before every submitted batch.
-  while (low <= high) {
-    const candidate = Math.floor((low + high) / 2);
+  // Probe from the contractual maximum down. This does not assume gas is
+  // perfectly monotonic across batches; the first feasible candidate is the
+  // largest one that was directly estimated.
+  for (let candidate = maxBatch; candidate >= 1; candidate--) {
     try {
       const estimatedGas = BigInt(await estimate(candidate));
       const bufferedGas = (estimatedGas * safety + 9_999n) / 10_000n;
       if (bufferedGas <= gasBudget) {
         best = candidate;
         bestEstimate = estimatedGas;
-        low = candidate + 1;
-      } else {
-        high = candidate - 1;
+        break;
       }
     } catch (error) {
       smallestError = error;
-      high = candidate - 1;
     }
   }
 
