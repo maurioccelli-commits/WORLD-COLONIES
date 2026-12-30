@@ -40,7 +40,7 @@
      !Array.isArray(input.ids)||input.ids.length>100||
      input.ids.some(id=>!Number.isSafeInteger(id)||id<1)||new Set(input.ids).size!==input.ids.length||
      (input.autoAssign===true
-       ? !Number.isSafeInteger(Number(input.quantity))||Number(input.quantity)<1||Number(input.quantity)>25||(input.ids.length!==0&&input.ids.length!==Number(input.quantity))
+       ? !Number.isSafeInteger(Number(input.quantity))||Number(input.quantity)<1||Number(input.quantity)>100||(input.ids.length!==0&&input.ids.length!==Number(input.quantity))
        : input.ids.length<1)||
      typeof input.price!=="string"||!/^[0-9]+$/.test(input.price)||/^0+$/.test(input.price))
    throw new Error("Datos incompletos o inválidos para registrar la compra.");
