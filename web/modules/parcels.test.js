@@ -19,6 +19,12 @@ test("parcel cards display only the unclaimed production and claimable complete 
  assert.ok(source.includes("horas completas para reclamar"));
  assert.ok(source.includes("refreshProductionClaimButton"));
 });
+test("parcel availability uses the contract's public sale inventory, not the global NFT cap",()=>{
+ assert.ok(source.includes("currentSale.saleParcelsRemaining()"));
+ assert.ok(source.includes("Number(saleRemaining)>0"));
+ assert.ok(source.includes("const remaining=Number(saleRemaining)"));
+ assert.doesNotMatch(source,/const remaining=Number\(maxLands\)-Number\(totalMinted\)/);
+});
 test("grouped parcel quantity accepts the full sale inventory and divides work into operations of at most 100",()=>{
  assert.ok(source.includes("requested<1||requested>16500"));
  assert.ok(source.includes("const quantity=Math.min(idsCount,100)"));
