@@ -59,7 +59,7 @@ describe("SeasonLiquidityManager", function () {
 
     expect(await liquidity.poolSeeded()).to.equal(true);
     expect(await liquidity.positionTokenId()).to.equal(1n);
-    expect(await positionManager.ownerOf(1)).to.equal(owner.address);
+    expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
     expect(await poolManager.initialized()).to.equal(true);
     expect(await poolManager.sqrtPriceX96()).to.equal(2n ** 96n);
 
@@ -91,6 +91,31 @@ describe("SeasonLiquidityManager", function () {
     expect(await cly.allowance(await liquidity.getAddress(), await permit2.getAddress())).to.equal(0n);
     expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("100") - 500n);
     expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("100") - 500n);
+  });
+
+  it("keeps custody of the LP NFT and supports future top-ups, withdrawals and fee collection", async function () {
+    const { owner, treasury, wld, cly, clock, positionManager, liquidity } = await fixture();
+    await clock.setActive(true);
+    await seed(liquidity);
+    expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
+    expect(await positionManager.getPositionLiquidity(1)).to.equal(100000n);
+
+    await wld.mint(await liquidity.getAddress(), 1000);
+    await cly.mint(await liquidity.getAddress(), 1000);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await liquidity.increaseLiquidity(50000, 1000, 1000, now + 3600);
+    expect(await positionManager.getPositionLiquidity(1)).to.equal(150000n);
+
+    const beforeWld = await wld.balanceOf(treasury.address);
+    const beforeCly = await cly.balanceOf(treasury.address);
+    await liquidity.decreaseLiquidity(50000, 0, 0, treasury.address, now + 3600);
+    expect(await positionManager.getPositionLiquidity(1)).to.equal(100000n);
+    expect(await wld.balanceOf(treasury.address)).to.be.greaterThan(beforeWld);
+    expect(await cly.balanceOf(treasury.address)).to.be.greaterThan(beforeCly);
+    expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
+
+    await liquidity.collectFees(treasury.address, now + 3600);
+    expect(await positionManager.getPositionLiquidity(1)).to.equal(100000n);
   });
 
   it("rejects non-owner seeding, invalid ranges, and a second pool initialization", async function () {
