@@ -213,6 +213,30 @@ async function main() {
     ethers.parseEther(attackBoostPriceWld),
     ...consumableRevenueSplit
   ]);
+
+  // Optional per-season Uniswap v4 manager. World Chain Sepolia has no official v4 deployment;
+  // this mode therefore requires explicit contracts already deployed on the selected test network.
+  const deployLiquidityManager = process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER === "true";
+  let liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
+  let liquidityManager = null;
+  if (deployLiquidityManager && liquidityTreasuryAddress) {
+    throw new Error("No combines DEPLOY_SEASON_LIQUIDITY_MANAGER with LIQUIDITY_TREASURY_ADDRESS; choose one destination.");
+  }
+  if (deployLiquidityManager) {
+    const poolManagerAddress = process.env.UNISWAP_V4_POOL_MANAGER_ADDRESS;
+    const positionManagerAddress = process.env.UNISWAP_V4_POSITION_MANAGER_ADDRESS;
+    const permit2Address = process.env.PERMIT2_ADDRESS || "0x000000000022D473030F116dDEE9F6B43aC78BA3";
+    for (const [name, address] of [
+      ["UNISWAP_V4_POOL_MANAGER_ADDRESS", poolManagerAddress],
+      ["UNISWAP_V4_POSITION_MANAGER_ADDRESS", positionManagerAddress],
+      ["PERMIT2_ADDRESS", permit2Address]
+    ]) await requireCode(ethers.provider, address, name);
+    liquidityManager = await deploy("SeasonLiquidityManager", [
+      adminOwnerAddress, wldAddress, season.token, managerAddress, seasonId,
+      poolManagerAddress, positionManagerAddress, permit2Address
+    ]);
+    liquidityTreasuryAddress = await liquidityManager.getAddress();
+  }
   const controller = await deploy("AdminAssetController", [
     adminOwnerAddress, registryAddress, await land.getAddress(), await avatarNFT.getAddress(),
     seasonId, await progression.getAddress()
@@ -265,8 +289,7 @@ async function main() {
   const productionInterface = new ethers.Interface(["function setLandProgression(address)"]);
   const consumablesInterface = new ethers.Interface(["function setCombatEngine(address)","function setLiquidityTreasury(address)"]);
   const combatInterface = new ethers.Interface(["function setConsumables(address)"]);
-  const liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
-  if (liquidityTreasuryAddress) {
+  if (liquidityTreasuryAddress && !deployLiquidityManager) {
     if (!ethers.isAddress(liquidityTreasuryAddress) || (await operator.provider.getCode(liquidityTreasuryAddress)) === "0x") {
       throw new Error("LIQUIDITY_TREASURY_ADDRESS debe ser un contrato válido.");
     }
@@ -337,6 +360,7 @@ async function main() {
     seasonStart: Number(season.startTime), seasonEnd: Number(season.endTime),
     adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner",
     deployedBy: operator.address,
+    liquidityManager: liquidityManager ? await liquidityManager.getAddress() : (liquidityTreasuryAddress || null),
     collections: {
       landNFT: landAddress, avatarNFT: avatarAddress,
       landCollection: "PLOT S" + seasonId, avatarCollection: "AVATAR S" + seasonId
