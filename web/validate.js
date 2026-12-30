@@ -104,6 +104,13 @@ if (!coreSource.includes('"function lastClaimAt(uint256) view returns(uint64)"')
     coreSource.includes("lastGlobalClaimAt")) {
   throw new Error("The frontend ProductionEngine ABI must match the independent per-parcel cooldown and bounded batch claim contract.");
 }
+if (!productionSource.includes("claimBatch.estimateGas") ||
+    !productionSource.includes("planSafeClaimBatches") ||
+    !productionSource.includes("gasBudget") ||
+    !productionSource.includes("estimated*125n/100n") ||
+    !productionSource.includes("productionClaimAvailability(signal,false)")) {
+  throw new Error("Production claims must adaptively split batches using an estimated gas budget and keep refresh checks lightweight.");
+}
 if (!productionSource.includes('submitContractCall(currentProduction,"claimBatch"') ||
      !productionSource.includes('currentProduction.lastClaimAt(id)') ||
      !productionSource.includes('currentLand.mintedAt(id)') ||
