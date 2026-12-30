@@ -398,8 +398,10 @@ async function main() {
     }
   }
 
+  const latestBeforeShields = Number((await ethers.provider.getBlock("latest")).timestamp);
+  const firstShieldActivation = Math.max(phaseTwoStart + 2 * 60 * 60, latestBeforeShields + 1);
   for (let i = 0; i < defenseFrequency; i++) {
-    const activationTime = phaseTwoStart + 2 * 60 * 60 + i * 12 * 60 * 60;
+    const activationTime = firstShieldActivation + i * 12 * 60 * 60;
     if (activationTime >= end) break;
     if (!(await moveTo(activationTime))) continue;
     for (const player of players) {
