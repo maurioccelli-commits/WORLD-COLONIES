@@ -560,7 +560,7 @@ async function main() {
     feeBreakdown: serializedFeeBreakdown,
     transactionFees,
     note: localWorldChainFork
-      ? `Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain ${localWorldChainMainnetFork ? "Mainnet" : "Sepolia"}. L1 data fees and operator fees were queried from the chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live eth_feeHistory from the matching public network. No signed transaction was broadcast to the public chain.`
+      ? `Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain ${localWorldChainMainnetFork ? "Mainnet" : "Sepolia"}. L1 data fees and operator fees were queried from the chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live eth_feeHistory from the matching public network. The separate Uniswap v4 mock-token integration smoke test is reported independently and excluded from deployment fee totals. No signed transaction was broadcast to the public chain.`
       : "Ethereum Sepolia local-fork simulation report; this report does not estimate World Chain fees."
   };
   // Exercise the actual Uniswap v4 contracts on a local World Chain Mainnet fork.
