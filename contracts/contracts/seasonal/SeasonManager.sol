@@ -163,6 +163,22 @@ contract SeasonManager is Ownable {
     function shieldPriceOf(uint256 seasonId) external view returns (uint256) { return _seasonPrices[seasonId].shieldPrice; }
     function attackBoostPriceOf(uint256 seasonId) external view returns (uint256) { return _seasonPrices[seasonId].attackBoostPrice; }
 
+    /// @notice Fixes the liquidity treasury and its maximum administrative CLY allocation before presale/season start.
+    function configureLiquidityTreasury(uint256 seasonId, address treasury, uint256 mintCap) external onlyOwner {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        SeasonToken(season.token).configureLiquidityTreasury(treasury, mintCap);
+    }
+
+    /// @notice Mints a chosen portion of the approved liquidity allocation to the fixed treasury before season start.
+    function mintLiquidityTreasury(uint256 seasonId, uint256 amount) external onlyOwner {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        SeasonToken(season.token).mintLiquidityTreasury(amount);
+    }
+
     /// @notice Returns the phase for an arbitrary timestamp, including historical timestamps.
     function phaseAt(uint256 seasonId, uint64 timestamp) public view returns (SeasonPhase) {
         Season storage season = seasons[seasonId];
