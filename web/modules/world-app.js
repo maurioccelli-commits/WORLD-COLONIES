@@ -41,7 +41,25 @@
    }
    const installed=MiniKit.install(appId);
    if(installed&&installed.success===false){
-    throw new Error(describeError(installed));
+    const code=installed.errorCode||installed.code;
+    if(code==="app_out_of_date"||code==="APP_OUT_OF_DATE"){
+     // MiniKit's global install check validates every optional command too.
+     // Keep this Mini App usable only when the two commands required for wallet
+     // access and on-chain actions are actually advertised by World App.
+     const supported=Array.isArray(window.WorldApp?.supported_commands)
+      ? window.WorldApp.supported_commands : [];
+     const required=["wallet-auth","send-transaction"];
+     const missing=required.filter(name=>{
+      const command=supported.find(item=>item?.name===name);
+      return !command||!Array.isArray(command.supported_versions)||command.supported_versions.length===0;
+     });
+     if(missing.length){
+      throw new Error("World App no anuncia los comandos esenciales de MiniKit ("+missing.join(", ")+"). Diagnóstico original: "+describeError(installed));
+     }
+     console.warn("MiniKit reportó app_out_of_date por comandos opcionales. Los comandos esenciales wallet-auth y send-transaction están anunciados; las funciones opcionales permanecerán sujetas a disponibilidad.");
+    }else{
+     throw new Error(describeError(installed));
+    }
    }
    const worldProvider=sdk.getWorldAppProvider();
    if(!worldProvider||typeof worldProvider.request!=="function"){
