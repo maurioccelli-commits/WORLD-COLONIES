@@ -52,7 +52,7 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 
 - El reparto de parcelas, avatares y consumibles es 72,5/12,5/10/5. CombatConsumables recibe cuatro BPS inmutables y exige que sumen 10.000.
 - El 5% de WLD puede acumularse en los contratos o enviarse a una tesorería configurada.
-- No existe todavía un gestor que cree el pool Uniswap y aporte automáticamente la contraparte CLY. La fuente CLY está definida: tesorería del proyecto. Siguen pendientes fee tier, rango, capital y política de gestión.
+- Existe `SeasonLiquidityManager` para Uniswap v4. La fuente CLY está definida: tesorería del proyecto. El fee tier aprobado es 0,30% (`3000`) y el tick spacing 60; siguen pendientes precio inicial, rango, capital y política de gestión.
 - Precio de parcela confirmado: 1 WLD; los scripts usan 1 WLD por defecto en testnet y exigen valor explícito en Mainnet.
 - Precio de avatar predeterminado: 2,50 WLD.
 - Precio de escudo: 0,05 WLD.
