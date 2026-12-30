@@ -108,7 +108,10 @@ if (!productionSource.includes("claimBatch.estimateGas") ||
     !productionSource.includes("planSafeClaimBatches") ||
     !productionSource.includes("gasBudget") ||
     !productionSource.includes("estimated*125n/100n") ||
-    !productionSource.includes("productionClaimAvailability(signal,false)")) {
+    !productionSource.includes("productionClaimAvailability(signal,false)") ||
+    !productionSource.includes("TRANSACTION_REVERTED") ||
+    !productionSource.includes("USER_OP_FAILED") ||
+    !productionSource.includes("await executeClaimBatch(batch.slice(0,middle))")) {
   throw new Error("Production claims must adaptively split batches using an estimated gas budget and keep refresh checks lightweight.");
 }
 if (!productionSource.includes('submitContractCall(currentProduction,"claimBatch"') ||
