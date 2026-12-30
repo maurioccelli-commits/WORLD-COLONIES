@@ -162,7 +162,7 @@ describe("ProductionEngine", function () {
     const upgradeReceipt = await upgradeTx.wait();
     const upgradeBlock = await ethers.provider.getBlock(upgradeReceipt.blockNumber);
     expect(await progression.productionMultiplierBpsOf(1)).to.equal(10_500n);
-    await moveTo(start + 4 * 3600 + 10);
+    await moveTo(Number(upgradeBlock.timestamp) + 3600 + 10);
     const latestBlock = await ethers.provider.getBlock("latest");
     const upgradedPending = (await engine.pendingProduction(1))[1];
     const commonPending = (await engine.pendingProduction(2))[1];
