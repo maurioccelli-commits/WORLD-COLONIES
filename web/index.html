@@ -483,7 +483,7 @@ body{padding-bottom:104px}
       <button type="button" class="rulesCard" data-rule-open="levels"><span class="rulesCardIcon">📈</span><span><b>Producción por nivel</b><small>Rendimiento, especializaciones y mejoras.</small></span><span class="rulesArrow">›</span></button>
       <button type="button" class="rulesCard" data-rule-open="combat"><span class="rulesCardIcon">⚔️</span><span><b>Ataque y defensa</b><small>Rondas, fuerza, defensa y botín.</small></span><span class="rulesArrow">›</span></button>
       <button type="button" class="rulesCard" data-rule-open="items"><span class="rulesCardIcon">🛡️</span><span><b>Consumibles</b><small>Escudos, potenciadores y condiciones de venta.</small></span><span class="rulesArrow">›</span></button>
-      <button type="button" class="rulesCard" data-rule-open="prizes"><span class="rulesCardIcon">🏆</span><span><b>Puntuación y premios</b><small>Cómo sumar puntos y cobrar recompensas.</small></span><span class="rulesArrow">›</span></button>
+      <button type="button" class="rulesCard" data-rule-open="prizes"><span class="rulesCardIcon">🏆</span><span><b>Ranking y premios</b><small>Puestos, porcentajes del pozo y condiciones para cobrar.</small></span><span class="rulesArrow">›</span></button>
     </div>
   </div>
   <div id="rulesDetails" class="hidden">
@@ -530,13 +530,16 @@ body{padding-bottom:104px}
       </tbody></table>
     </div>
     <div id="rule-prizes" class="ruleDetail panel hidden">
-      <h3>🏆 Puntuación y premios</h3>
+      <h3>🏆 Ranking y premios</h3>
       <div class="notice good"><b>Tu puntuación histórica no depende del saldo actual de CLY.</b></div>
       <ul class="small">
         <li>La producción efectivamente reclamada y los robos válidos con botín positivo generan puntos de ranking.</li>
         <li>Comprar, recibir, vender, transferir o gastar CLY no crea ni elimina puntos históricos. Las transferencias siguen habilitadas después del cierre y durante la revisión Merkle; el saldo actual determina la fuerza de ataques futuros.</li>
         <li>Para cobrar un premio WLD, debés poseer al menos una parcela comprada en esa temporada y quemar CLY por un importe exactamente igual a tu puntuación final, en la misma transacción que entrega el premio. No necesitás conservar un saldo elegible del snapshot: podés reunir los CLY después.</li>
-        <li>El ranking contempla hasta 100 ganadores: puestos 1.º–10.º con 15%, 10%, 7%, 5%, 4%, 3,5%, 3%, 2,5%, 2% y 1,5%; puestos 11.º–30.º: 1% cada uno; 31.º–50.º: 0,5% cada uno; 51.º–100.º: 0,33% cada uno.</li>
+        <div style="overflow-x:auto;margin:12px 0"><table class="table"><thead><tr><th>Puesto</th><th>Porcentaje del pozo</th></tr></thead><tbody>
+        <tr><td>1.º</td><td>15%</td></tr><tr><td>2.º</td><td>10%</td></tr><tr><td>3.º</td><td>7%</td></tr><tr><td>4.º</td><td>5%</td></tr><tr><td>5.º</td><td>4%</td></tr><tr><td>6.º</td><td>3,5%</td></tr><tr><td>7.º</td><td>3%</td></tr><tr><td>8.º</td><td>2,5%</td></tr><tr><td>9.º</td><td>2%</td></tr><tr><td>10.º</td><td>1,5%</td></tr>
+        <tr><td>11.º–30.º</td><td>1% por puesto</td></tr><tr><td>31.º–50.º</td><td>0,5% por puesto</td></tr><tr><td>51.º–100.º</td><td>0,33% por puesto</td></tr>
+      </tbody></table></div>
         <li>Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo. Los residuos indivisibles se asignan a los puestos superiores.</li>
         <li>La raíz Merkle permanece 24 horas en revisión pública antes de habilitar reclamos. El plazo para reclamar es de 30 días desde el cierre; luego, los importes no reclamados pasan a administración.</li>
       </ul>
