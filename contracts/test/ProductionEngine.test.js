@@ -218,12 +218,33 @@ describe("ProductionEngine", function () {
     expect(await token.balanceOf(playerB.address)).to.equal(30);
   });
 
-  it("enforces a three-hour wallet-wide cooldown between successful claims", async function () {
-    const { playerA, engine, start } = await fixture();
+  it("enforces an independent three-hour cooldown per parcel", async function () {
+    const { playerA, engine, token, start } = await fixture();
     await moveTo(start + 3 * 3600);
-    await engine.connect(playerA).claimProduction();
-    await expect(engine.connect(playerA).claimProduction())
+    await engine.connect(playerA).claimLand(1);
+    const firstClaimAt = await engine.lastClaimAt(1);
+    expect(await engine.lastClaimAt(2)).to.equal(0n);
+    await expect(engine.connect(playerA).claimLand(1))
       .to.be.revertedWithCustomError(engine, "ClaimCooldown");
+    // Parcel 2 remains independently claimable while parcel 1 is cooling down.
+    await engine.connect(playerA).claimLand(2);
+    expect(await engine.lastClaimAt(2)).to.be.greaterThan(0n);
+    expect(await token.balanceOf(playerA.address)).to.equal(60n);
+    expect(await engine.lastClaimAt(1)).to.equal(firstClaimAt);
+  });
+
+  it("claimAllEligible skips cooling parcels and claimBatch requires every selected parcel to be eligible", async function () {
+    const { playerA, engine, token, start } = await fixture();
+    await moveTo(start + 3 * 3600);
+    await engine.connect(playerA).claimLand(1);
+    await engine.connect(playerA).claimAllEligible();
+    // Parcel 1 is skipped; parcel 2 is claimed by the same wallet action.
+    expect(await engine.lastClaimAt(2)).to.be.greaterThan(0n);
+    await moveTo(start + 6 * 3600 + 10);
+    await expect(engine.connect(playerA).claimBatch([1, 2, 1]))
+      .to.be.revertedWithCustomError(engine, "InvalidFinalizationBatch");
+    await engine.connect(playerA).claimBatch([1, 2]);
+    expect(await token.balanceOf(playerA.address)).to.be.greaterThan(60n);
   });
 
   it("settles all complete production through season end, even when claimed later", async function () {
@@ -303,13 +324,15 @@ describe("ProductionEngine", function () {
 
     await engine.connect(playerA).claimProduction();
     const claimTimestamp = BigInt((await ethers.provider.getBlock("latest")).timestamp);
-    await expect(engine.connect(playerA).claimProduction())
+    await expect(engine.connect(playerA).claimLand(1))
       .to.be.revertedWithCustomError(engine, "ClaimCooldown");
+    await expect(engine.connect(playerA).claimProduction())
+      .to.be.revertedWithCustomError(engine, "NothingToClaim");
 
     expect(await token.balanceOf(playerA.address)).to.equal(60);
     expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
-    expect(await engine.lastAccruedAt(1)).to.equal(claimTimestamp);
-    expect(await engine.lastAccruedAt(2)).to.equal(claimTimestamp);
+    expect(await engine.lastClaimAt(1)).to.equal(claimTimestamp);
+    expect(await engine.lastClaimAt(2)).to.equal(claimTimestamp);
   });
 
   it("settles only the unclaimed final fraction after earlier full-hour claims", async function () {
