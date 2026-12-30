@@ -48,9 +48,9 @@ async function refreshSeasonAndBalances(signal,sessionEpoch,requestedWallet){
 async function refreshLandSummary(signal,sessionEpoch,requestedWallet){
  const current=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  const currentLand=land,currentSale=sale;
- const [landTotal,landMax,landCount,price,saleStarted,isPaused]=await Promise.all([
+ const [landTotal,landMax,landCount,price,saleRemaining,saleStarted,isPaused]=await Promise.all([
   currentLand.totalMinted(),currentLand.MAX_LANDS(),currentLand.landCountOf(requestedWallet),
-  currentSale.landPrice(),currentSale.saleStarted(),currentSale.paused()
+  currentSale.landPrice(),currentSale.saleParcelsRemaining(),currentSale.saleStarted(),currentSale.paused()
  ]);
  if(!current())return;
  setText("landPrice",fmt(price,18)+" WLD");
@@ -58,7 +58,7 @@ async function refreshLandSummary(signal,sessionEpoch,requestedWallet){
  globeState.totalMinted=Number(landTotal);globeState.maxLands=Number(landMax);
  setText("globeCount",Number(landTotal).toLocaleString("es-AR")+" ocupadas · 18.000 parcelas");
  setText("ownedCount",Number(landCount)+" parcelas");
- saleAvailable=!!saleStarted&&!isPaused&&Number(landTotal)<Number(landMax);
+ saleAvailable=!!saleStarted&&!isPaused&&Number(saleRemaining)>0;
  setDisabled("buyBtn",!saleAvailable||window.WC_WORLD_APP_BATCH_READY!==true);
  const marketUrl=cfg.seasonTokenPoolUrls?.[String(seasonId)]||cfg.seasonTokenPoolUrl||"";
  if(marketUrl){$("marketLink").href=marketUrl;$("marketLink").classList.remove("hidden");notice("marketNotice","Pool de la temporada configurado.","good")}
@@ -360,8 +360,8 @@ async function buyAvailableParcelQuantity(){
  const epoch=walletSessionEpoch,requestedWallet=wallet,currentSale=sale,currentWld=wld,isCurrent=()=>epoch===walletSessionEpoch&&requestedWallet===wallet;
  let confirmedCount=0,failed=false,confirmedLots=0,plannedLots=0;
  try{
-  const [price,totalMinted,maxLands,block,wldBalance]=await Promise.all([currentSale.landPrice(),land.totalMinted(),land.MAX_LANDS(),provider.getBlock("latest"),currentWld.balanceOf(requestedWallet)]);
-  const remaining=Number(maxLands)-Number(totalMinted);
+  const [price,saleRemaining,block,wldBalance]=await Promise.all([currentSale.landPrice(),currentSale.saleParcelsRemaining(),provider.getBlock("latest"),currentWld.balanceOf(requestedWallet)]);
+  const remaining=Number(saleRemaining);
   if(requested>remaining)throw Error("Solo quedan "+remaining+" parcelas disponibles para la venta.");
   const requestedCost=price*BigInt(requested);
   if(wldBalance<requestedCost)throw Error("Saldo WLD insuficiente. Necesitás "+fmtExact(requestedCost,18)+" WLD para comprar "+requested+" parcelas.");
