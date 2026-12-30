@@ -360,9 +360,11 @@ async function buyAvailableParcelQuantity(){
  const epoch=walletSessionEpoch,requestedWallet=wallet,currentSale=sale,currentWld=wld,isCurrent=()=>epoch===walletSessionEpoch&&requestedWallet===wallet;
  let confirmedCount=0,failed=false,confirmedLots=0,plannedLots=0;
  try{
-  const [price,totalMinted,maxLands,block]=await Promise.all([currentSale.landPrice(),land.totalMinted(),land.MAX_LANDS(),provider.getBlock("latest")]);
+  const [price,totalMinted,maxLands,block,wldBalance]=await Promise.all([currentSale.landPrice(),land.totalMinted(),land.MAX_LANDS(),provider.getBlock("latest"),currentWld.balanceOf(requestedWallet)]);
   const remaining=Number(maxLands)-Number(totalMinted);
   if(requested>remaining)throw Error("Solo quedan "+remaining+" parcelas disponibles para la venta.");
+  const requestedCost=price*BigInt(requested);
+  if(wldBalance<requestedCost)throw Error("Saldo WLD insuficiente. Necesitás "+fmtExact(requestedCost,18)+" WLD para comprar "+requested+" parcelas.");
   const blockBudget=BigInt(block.gasLimit)*60n/100n,gasBudget=blockBudget<15000000n?blockBudget:15000000n;
   const prepared=[];
   async function plan(idsCount){
