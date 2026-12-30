@@ -183,7 +183,8 @@ async function main() {
       batchSize: selected.batchSize,
       estimatedGas: selected.estimatedGas.toString(),
       gasLimit: selected.gasLimit.toString(),
-      gasBudget: selected.gasBudget.toString()
+      maxTxGas: selected.maxTxGas.toString(),
+      blockGasLimit: selected.blockGasLimit.toString()
     });
     const tx = await ranking.continueFinalization(selected.batchSize, { gasLimit: selected.gasLimit });
     const receipt = await tx.wait();
