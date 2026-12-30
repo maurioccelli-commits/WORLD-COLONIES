@@ -296,7 +296,7 @@ async function selectGlobeLand(id){
   if(!isCurrent())return;
   if(!owner){
    setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","0 "+tokenSymbol);
-   notice("targetNotice","Parcela disponible para comprar.");
+   notice("targetNotice","Parcela disponible. La compra se realiza desde Mis parcelas.");
    updateTargetBuyButton();return;
   }
   const mine=owner.toLowerCase()===wallet.toLowerCase();
