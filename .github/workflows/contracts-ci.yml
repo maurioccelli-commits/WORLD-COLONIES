@@ -162,10 +162,9 @@ jobs:
           name: worldchain-mainnet-season-benchmark
           path: contracts/worldchain-mainnet-season-benchmark.json
           if-no-files-found: error
-      - name: Benchmark 100 players on a local World Chain Mainnet fork
+      # High-volume execution stays on a standalone local EVM; the 10-player fork run above calibrates World Chain fees.
+      - name: Benchmark 100 players on a local EVM (execution gas only)
         env:
-          HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
-          WORLDCHAIN_MAINNET_FORK_URL: "https://worldchain-mainnet.g.alchemy.com/public"
           PLAYERS: "100"
           PLOTS_PER_PLAYER: "1"
           AVATARS_PER_PLAYER: "1"
@@ -183,10 +182,8 @@ jobs:
           name: worldchain-mainnet-season-benchmark-100
           path: contracts/worldchain-mainnet-season-benchmark-100.json
           if-no-files-found: error
-      - name: Benchmark 1000 players on a local World Chain Mainnet fork
+      - name: Benchmark 1000 players on a local EVM (execution gas only)
         env:
-          HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
-          WORLDCHAIN_MAINNET_FORK_URL: "https://worldchain-mainnet.g.alchemy.com/public"
           PLAYERS: "1000"
           PLOTS_PER_PLAYER: "1"
           AVATARS_PER_PLAYER: "1"
