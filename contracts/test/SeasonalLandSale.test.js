@@ -118,6 +118,30 @@ describe("Seasonal land sale", function () {
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize + liquidity);
   });
 
+  it("holds post-presale partial batches until ten sales or final season settlement", async function () {
+    const { buyer, wld, vault, manager, sale, price } = await deployFixture();
+    const season = await manager.seasons(1);
+    await sale.setLiquidityTreasury(await vault.getAddress());
+    await sale.startSale();
+
+    await sale.connect(buyer).buyLand(1);
+    const liquidity = price * 500n / 10000n;
+    await sale.flushLiquidityReserve(); // Flushes the presale remainder at startTime.
+    expect(await sale.presaleRemainderFlushed()).to.equal(true);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(price * 7250n / 10000n + liquidity);
+
+    await sale.connect(buyer).buyLand(2);
+    expect(await sale.liquidityReserveAccrued()).to.equal(liquidity);
+    await expect(sale.flushLiquidityReserve()).to.be.revertedWithCustomError(sale, "LiquidityBatchNotReady");
+
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.endTime)]);
+    await ethers.provider.send("evm_mine", []);
+    await sale.flushLiquidityReserve();
+    expect(await sale.liquidityReserveAccrued()).to.equal(0n);
+    expect(await sale.parcelSalesSinceLiquidityBatch()).to.equal(0n);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(price * 7250n / 10000n * 2n + liquidity * 2n);
+  });
+
   it("keeps parcel sales open after day seven and closes them at the exact season end", async function () {
     const { owner, buyer, manager, sale } = await deployFixture();
     await sale.connect(owner).startSale();
