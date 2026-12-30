@@ -1,6 +1,6 @@
 let productionClaimInFlight=false;
 
-async function productionClaimAvailability(signal){
+async function productionClaimAvailability(signal,scanParcels=true){
  const currentProduction=production,currentManager=manager,currentLand=land,requestedWallet=wallet;
  if(!currentProduction||!currentManager||!currentLand||!requestedWallet||ownedIds.length===0)return {allowed:false,reason:"No hay parcelas o contratos conectados.",eligibleIds:[]};
  const [phase,block]=await Promise.all([
@@ -11,6 +11,7 @@ async function productionClaimAvailability(signal){
  if(Number(phase)===3)return {allowed:false,reason:"Los reclamos están bloqueados durante la guerra total.",eligibleIds:[]};
  if(Number(phase)===4)return {allowed:false,reason:"La temporada terminó; la producción se liquida mediante el cierre.",eligibleIds:[]};
  if(Number(phase)!==1&&Number(phase)!==2)return {allowed:false,reason:"La temporada todavía no comenzó.",eligibleIds:[]};
+ if(!scanParcels)return {allowed:true,reason:"Podés iniciar el reclamo; el sistema comprobará automáticamente las parcelas elegibles y el gas disponible.",eligibleIds:[]};
  const now=BigInt(block.timestamp),interval=BigInt(await currentProduction.CLAIM_INTERVAL());
  const eligibleIds=[];
  let earliestNextClaimAt=null;
@@ -46,7 +47,7 @@ async function refreshProductionClaimButton(signal){
   return;
  }
  try{
-  const status=await productionClaimAvailability(signal);
+  const status=await productionClaimAvailability(signal,false);
   if(signal?.aborted)return;
   button.disabled=!status.allowed||productionClaimInFlight;
   setText("claimAllStatus",status.reason);
@@ -77,15 +78,46 @@ async function claimAllProduction(){
    }
   }
   if(claimableIds.length===0)throw Error("Todavía no hay producción para reclamar en las parcelas elegibles.");
-  const totalBatches=Math.ceil(claimableIds.length/100);
-  log("Preparando el reclamo de "+claimableIds.length+" parcelas elegibles en "+totalBatches+" lote(s) de hasta 100. Cada lote requiere confirmar una transacción.");
+  const rpc=readProvider||provider;
+  const latestBlock=await rpc.getBlock("latest");
+  if(!latestBlock?.gasLimit)throw Error("No se pudo determinar el límite de gas del bloque para preparar los reclamos.");
+  const blockBudget=BigInt(latestBlock.gasLimit)*60n/100n;
+  const gasBudget=blockBudget<15000000n?blockBudget:15000000n;
+  const plannedBatches=[];
+  async function planSafeClaimBatches(ids){
+   if(!ids.length)return;
+   let estimated;
+   try{
+    estimated=BigInt(await currentProduction.claimBatch.estimateGas(ids,{from:requestedWallet}));
+   }catch(error){
+    if(ids.length===1)throw Object.assign(new Error("No se pudo estimar una parcela individual. El reclamo se detuvo sin enviar esta parcela: "+(error.shortMessage||error.message||String(error))),{cause:error});
+    const middle=Math.ceil(ids.length/2);
+    await planSafeClaimBatches(ids.slice(0,middle));
+    await planSafeClaimBatches(ids.slice(middle));
+    return;
+   }
+   const withMargin=estimated*125n/100n;
+   if(withMargin>gasBudget){
+    if(ids.length===1)throw Error("Una parcela supera el presupuesto de gas seguro estimado. No se envió ninguna transacción para ella.");
+    const middle=Math.ceil(ids.length/2);
+    await planSafeClaimBatches(ids.slice(0,middle));
+    await planSafeClaimBatches(ids.slice(middle));
+    return;
+   }
+   plannedBatches.push({ids,estimatedGas:estimated});
+  }
   for(let offset=0;offset<claimableIds.length;offset+=100){
+   await planSafeClaimBatches(claimableIds.slice(offset,offset+100));
+  }
+  if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
+  log("Reclamo preparado automáticamente: "+claimableIds.length+" parcelas en "+plannedBatches.length+" transacción(es), con lotes adaptados al gas estimado.");
+  for(let index=0;index<plannedBatches.length;index++){
    if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-   const batch=claimableIds.slice(offset,offset+100);
+   const batch=plannedBatches[index].ids;
    const before=await currentToken.balanceOf(requestedWallet);
    const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentProduction,"claimBatch",[batch],provider);
    const receipt=result.receipt;
-   if(Number(receipt.status)!==1)throw Object.assign(new Error("El lote "+(confirmedBatches+1)+" de "+totalBatches+" fue revertido."),{receipt});
+   if(Number(receipt.status)!==1)throw Object.assign(new Error("El lote "+(index+1)+" de "+plannedBatches.length+" fue revertido."),{receipt});
    let claimed=null;
    for(const entry of receipt.logs||[]){
     try{
@@ -99,13 +131,13 @@ async function claimAllProduction(){
    confirmedBatches++;
    totalClaimed+=BigInt(claimed.tokensMinted);
    totalParcels+=claimed.landIds.length;
-   if(isCurrent())log("Lote "+confirmedBatches+"/"+totalBatches+" confirmado: "+claimed.landIds.length+" parcelas · "+result.transactionHash);
+   if(isCurrent())log("Lote "+confirmedBatches+"/"+plannedBatches.length+" confirmado: "+claimed.landIds.length+" parcelas · "+result.transactionHash);
   }
   if(isCurrent())notice("productionClaimNotice","Producción reclamada y acreditada: "+fmtExact(totalClaimed,tokenDecimals)+" "+tokenSymbol+" de "+totalParcels+" parcelas. Queda protegida frente a ataques.","good");
  }catch(error){
   if(isCurrent()){
    const message=error.shortMessage||error.message||String(error);
-   if(confirmedBatches>0)notice("productionClaimNotice","Se confirmaron "+confirmedBatches+" lote(s), con "+totalParcels+" parcelas reclamadas. El proceso se detuvo: "+message,"warn");
+   if(confirmedBatches>0)notice("productionClaimNotice","Se confirmaron "+confirmedBatches+" lote(s), con "+totalParcels+" parcelas reclamadas. El proceso se detuvo sin repetir transacciones pendientes: "+message,"warn");
    else notice("productionClaimNotice",message,"warn");
    log("Reclamo de producción: "+message);
   }
