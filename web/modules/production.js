@@ -111,13 +111,27 @@ async function claimAllProduction(){
   }
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   log("Reclamo preparado automáticamente: "+claimableIds.length+" parcelas en "+plannedBatches.length+" transacción(es), con lotes adaptados al gas estimado.");
-  for(let index=0;index<plannedBatches.length;index++){
+  let expectedBatches=plannedBatches.length;
+  async function executeClaimBatch(batch){
    if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
-   const batch=plannedBatches[index].ids;
    const before=await currentToken.balanceOf(requestedWallet);
-   const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentProduction,"claimBatch",[batch],provider);
+   let result;
+   try{
+    result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentProduction,"claimBatch",[batch],provider);
+   }catch(error){
+    const safelyRetryable=error.code==="TRANSACTION_REVERTED"||error.code==="USER_OP_FAILED";
+    if(safelyRetryable&&batch.length>1){
+     const middle=Math.ceil(batch.length/2);
+     expectedBatches++;
+     log("World App rechazó/revirtió un lote por ejecución. Redimensionando automáticamente de "+batch.length+" a "+middle+"+"+(batch.length-middle)+" parcelas y continuando.");
+     await executeClaimBatch(batch.slice(0,middle));
+     await executeClaimBatch(batch.slice(middle));
+     return;
+    }
+    throw error;
+   }
    const receipt=result.receipt;
-   if(Number(receipt.status)!==1)throw Object.assign(new Error("El lote "+(index+1)+" de "+plannedBatches.length+" fue revertido."),{receipt});
+   if(!receipt||Number(receipt.status)!==1)throw Object.assign(new Error("El lote confirmado no devolvió un receipt exitoso; no se reintentará automáticamente para evitar duplicados."),{code:"CLAIM_RECEIPT_UNCERTAIN",transactionHash:result.transactionHash});
    let claimed=null;
    for(const entry of receipt.logs||[]){
     try{
@@ -131,8 +145,9 @@ async function claimAllProduction(){
    confirmedBatches++;
    totalClaimed+=BigInt(claimed.tokensMinted);
    totalParcels+=claimed.landIds.length;
-   if(isCurrent())log("Lote "+confirmedBatches+"/"+plannedBatches.length+" confirmado: "+claimed.landIds.length+" parcelas · "+result.transactionHash);
+   if(isCurrent())log("Lote "+confirmedBatches+"/"+expectedBatches+" confirmado: "+claimed.landIds.length+" parcelas · "+result.transactionHash);
   }
+  for(const planned of plannedBatches)await executeClaimBatch(planned.ids);
   if(isCurrent())notice("productionClaimNotice","Producción reclamada y acreditada: "+fmtExact(totalClaimed,tokenDecimals)+" "+tokenSymbol+" de "+totalParcels+" parcelas. Queda protegida frente a ataques.","good");
  }catch(error){
   if(isCurrent()){
