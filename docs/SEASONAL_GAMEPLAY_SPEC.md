@@ -78,6 +78,14 @@
 
 Las parcelas mineras y defensivas pagan 25% adicional sobre cada mejora. El recargo no se acumula ni se capitaliza.
 
+### Cooldown individual de mejoras
+
+- Cada parcela tiene un cooldown propio de **6 horas entre mejoras consecutivas**.
+- El cooldown se aplica a cada subida de nivel, desde L1→L2 hasta L9→L10. No es un cooldown global de la wallet: mejorar una parcela no bloquea las mejoras de las demás parcelas.
+- Hay nueve intervalos entre el nivel 1 y el nivel 10. Por lo tanto, el tiempo mínimo para llevar una parcela de L1 a L10 es de **54 horas**, suponiendo que el jugador ejecuta cada mejora inmediatamente después de vencer el cooldown correspondiente.
+- El cooldown no puede evitarse ni acelerarse pagando más CLY.
+- Este temporizador es independiente del cooldown de producción: cada parcela conserva su propio intervalo de **3 horas entre claims**.
+
 ### Reclamos
 
 - El jugador reclama la producción de todas sus parcelas en una única transacción.
