@@ -49,6 +49,9 @@ contract MockSeasonV4PositionManager {
     IMockPermit2 public immutable permit2;
     uint256 public nextTokenId = 1;
     mapping(uint256 => address) private _owners;
+    mapping(uint256 => uint128) private _liquidity;
+    mapping(uint256 => address) private _currency0;
+    mapping(uint256 => address) private _currency1;
 
     constructor(address permit2_) { permit2 = IMockPermit2(permit2_); }
 
@@ -58,25 +61,77 @@ contract MockSeasonV4PositionManager {
         return tokenOwner;
     }
 
+    function getPositionLiquidity(uint256 tokenId) external view returns (uint128) {
+        require(_owners[tokenId] != address(0), "NOT_MINTED");
+        return _liquidity[tokenId];
+    }
+
     function modifyLiquidities(bytes calldata unlockData, uint256 deadline) external payable {
         require(block.timestamp <= deadline, "DEADLINE");
         (bytes memory actions, bytes[] memory params) = abi.decode(unlockData, (bytes, bytes[]));
-        require(actions.length == 2 && uint8(actions[0]) == 0x02 && uint8(actions[1]) == 0x0d, "ACTIONS");
-        (
-            MockSeasonV4PoolKey memory key,
-            int24 ignoredLowerTick,
-            int24 ignoredUpperTick,
-            uint256 ignoredLiquidity,
-            uint128 amount0Max,
-            uint128 amount1Max,
-            address recipient,
-            bytes memory ignoredHookData
-        ) = abi.decode(params[0], (MockSeasonV4PoolKey, int24, int24, uint256, uint128, uint128, address, bytes));
-        require(recipient != address(0), "RECIPIENT");
-        permit2.transferFrom(msg.sender, address(this), amount0Max / 2, key.currency0);
-        permit2.transferFrom(msg.sender, address(this), amount1Max / 2, key.currency1);
-        _owners[nextTokenId] = recipient;
-        nextTokenId += 1;
+        require(actions.length == 2, "ACTIONS");
+
+        if (uint8(actions[0]) == 0x02 && uint8(actions[1]) == 0x0d) {
+            (
+                MockSeasonV4PoolKey memory key,
+                int24 ignoredLowerTick,
+                int24 ignoredUpperTick,
+                uint256 liquidity,
+                uint128 amount0Max,
+                uint128 amount1Max,
+                address recipient,
+                bytes memory ignoredHookData
+            ) = abi.decode(params[0], (MockSeasonV4PoolKey, int24, int24, uint256, uint128, uint128, address, bytes));
+            require(recipient != address(0), "RECIPIENT");
+            permit2.transferFrom(msg.sender, address(this), amount0Max / 2, key.currency0);
+            permit2.transferFrom(msg.sender, address(this), amount1Max / 2, key.currency1);
+            _owners[nextTokenId] = recipient;
+            _liquidity[nextTokenId] = uint128(liquidity);
+            _currency0[nextTokenId] = key.currency0;
+            _currency1[nextTokenId] = key.currency1;
+            nextTokenId += 1;
+            return;
+        }
+
+        if (uint8(actions[0]) == 0x00 && uint8(actions[1]) == 0x0d) {
+            (
+                uint256 tokenId,
+                uint256 liquidityAdded,
+                uint128 amount0Max,
+                uint128 amount1Max,
+                bytes memory ignoredHookData
+            ) = abi.decode(params[0], (uint256, uint256, uint128, uint128, bytes));
+            require(_owners[tokenId] == msg.sender, "NOT_POSITION_OWNER");
+            permit2.transferFrom(msg.sender, address(this), amount0Max / 2, _currency0[tokenId]);
+            permit2.transferFrom(msg.sender, address(this), amount1Max / 2, _currency1[tokenId]);
+            _liquidity[tokenId] += uint128(liquidityAdded);
+            return;
+        }
+
+        if (uint8(actions[0]) == 0x01 && uint8(actions[1]) == 0x11) {
+            (
+                uint256 tokenId,
+                uint256 liquidityRemoved,
+                uint128 ignoredAmount0Min,
+                uint128 ignoredAmount1Min,
+                bytes memory ignoredHookData
+            ) = abi.decode(params[0], (uint256, uint256, uint128, uint128, bytes));
+            require(_owners[tokenId] == msg.sender, "NOT_POSITION_OWNER");
+            uint128 current = _liquidity[tokenId];
+            require(liquidityRemoved <= current, "INSUFFICIENT_POSITION");
+            (address token0, address token1, address recipient) = abi.decode(params[1], (address, address, address));
+            require(token0 == _currency0[tokenId] && token1 == _currency1[tokenId], "WRONG_CURRENCIES");
+            uint256 balance0 = IERC20(token0).balanceOf(address(this));
+            uint256 balance1 = IERC20(token1).balanceOf(address(this));
+            uint256 amount0 = current == 0 ? 0 : balance0 * liquidityRemoved / current;
+            uint256 amount1 = current == 0 ? 0 : balance1 * liquidityRemoved / current;
+            _liquidity[tokenId] = current - uint128(liquidityRemoved);
+            if (amount0 != 0) require(IERC20(token0).transfer(recipient, amount0), "TAKE0_FAILED");
+            if (amount1 != 0) require(IERC20(token1).transfer(recipient, amount1), "TAKE1_FAILED");
+            return;
+        }
+
+        revert("UNSUPPORTED_ACTIONS");
     }
 }
 
