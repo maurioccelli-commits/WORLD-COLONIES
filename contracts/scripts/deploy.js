@@ -2,6 +2,12 @@ const { ethers } = require("hardhat");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const WORLDCHAIN_V4_MAINNET = {
+  poolManager: "0xb1860d529182ac3bc1f51fa2abd56662b7d13f33",
+  positionManager: "0xc585e0f504613b5fbf874f21af14c65260fb41fa",
+  permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3"
+};
+
 const APPROVED_PRIZE_SCHEDULE_BPS = [1500, 1000, 700, 500, 400, 350, 300, 250, 200, 150, ...Array(20).fill(100), ...Array(20).fill(50), ...Array(50).fill(33)];
 
 function parsePrizeSchedule() {
@@ -223,7 +229,44 @@ async function main() {
     ...consumableRevenueSplit
   ]);
 
-  const liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
+  let liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
+  let liquidityManager = null;
+  const deploySeasonLiquidityManager =
+    localWorldChainMainnetFork || process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER === "true";
+  if (deploySeasonLiquidityManager && liquidityTreasuryAddress) {
+    throw new Error("Do not combine DEPLOY_SEASON_LIQUIDITY_MANAGER with LIQUIDITY_TREASURY_ADDRESS.");
+  }
+  if (deploySeasonLiquidityManager) {
+    if (![480, 4801].includes(chainId)) {
+      throw new Error("SeasonLiquidityManager is supported only on World Chain mainnet or World Chain Sepolia.");
+    }
+    const poolManagerAddress = process.env.UNISWAP_V4_POOL_MANAGER_ADDRESS ||
+      (chainId === 480 ? WORLDCHAIN_V4_MAINNET.poolManager : "");
+    const positionManagerAddress = process.env.UNISWAP_V4_POSITION_MANAGER_ADDRESS ||
+      (chainId === 480 ? WORLDCHAIN_V4_MAINNET.positionManager : "");
+    const permit2Address = process.env.PERMIT2_ADDRESS ||
+      (chainId === 480 ? WORLDCHAIN_V4_MAINNET.permit2 : "");
+    for (const [name, address] of [
+      ["UNISWAP_V4_POOL_MANAGER_ADDRESS", poolManagerAddress],
+      ["UNISWAP_V4_POSITION_MANAGER_ADDRESS", positionManagerAddress],
+      ["PERMIT2_ADDRESS", permit2Address]
+    ]) {
+      if (!ethers.isAddress(address) || (await ethers.provider.getCode(address)) === "0x") {
+        throw new Error(name + " must be a deployed contract on the selected World Chain network.");
+      }
+    }
+    liquidityManager = await deployContract("SeasonLiquidityManager", [
+      deployer.address,
+      wld,
+      (await manager.seasons(seasonId)).token,
+      await manager.getAddress(),
+      seasonId,
+      poolManagerAddress,
+      positionManagerAddress,
+      permit2Address
+    ]);
+    liquidityTreasuryAddress = await liquidityManager.getAddress();
+  }
   if (liquidityTreasuryAddress) {
     if (!ethers.isAddress(liquidityTreasuryAddress) || (await ethers.provider.getCode(liquidityTreasuryAddress)) === "0x") {
       throw new Error("LIQUIDITY_TREASURY_ADDRESS debe ser un contrato válido.");
@@ -343,6 +386,8 @@ async function main() {
     prizeVault: await vault.getAddress(),
     combatEngine: await combat.getAddress(),
     combatConsumables: await consumables.getAddress(),
+    seasonLiquidityManager: liquidityManager ? await liquidityManager.getAddress() : ethers.ZeroAddress,
+    liquidityTreasury: liquidityTreasuryAddress || ethers.ZeroAddress,
     landProgression: await progression.getAddress(),
     combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : localWorldChainSepoliaFork ? "SIMULATED ON LOCAL WORLD CHAIN SEPOLIA FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : chainId === 11155111 ? "DEPLOYED TO ETHEREUM SEPOLIA" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
