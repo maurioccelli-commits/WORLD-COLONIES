@@ -66,7 +66,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await liquidity.poolSeeded()).to.equal(false);
   });
 
-  it("initializes one hookless WLD/CLY pool and mints its LP NFT to the season owner", async function () {
+  it("initializes one hookless WLD/CLY pool and keeps its LP NFT in manager custody", async function () {
     const { owner, wld, cly, clock, poolManager, positionManager, liquidity } = await fixture();
     await clock.setActive(true);
     await seed(liquidity);
