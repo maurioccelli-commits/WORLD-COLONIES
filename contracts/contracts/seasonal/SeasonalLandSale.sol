@@ -156,7 +156,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
             liquidityReserveAccrued = 0;
             parcelSalesSinceLiquidityBatch %= LIQUIDITY_BATCH_LANDS;
             wld.safeTransfer(treasury, accrued);
-            emit LiquidityBatchForwarded(parcelCount - parcelSalesSinceLiquidityBatch, accrued, treasury, false);
+            emit LiquidityBatchForwarded(parcelCount, accrued, treasury, false);
         }
     }
 
@@ -270,7 +270,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
             liquidityReserveAccrued = 0;
             parcelSalesSinceLiquidityBatch = totalParcelCount % LIQUIDITY_BATCH_LANDS;
             wld.safeTransfer(liquidityTreasury, batchAmount);
-            emit LiquidityBatchForwarded(totalParcelCount - parcelSalesSinceLiquidityBatch, batchAmount, liquidityTreasury, false);
+            emit LiquidityBatchForwarded(totalParcelCount, batchAmount, liquidityTreasury, false);
         } else {
             parcelSalesSinceLiquidityBatch = totalParcelCount;
         }
