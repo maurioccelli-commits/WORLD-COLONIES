@@ -1,6 +1,7 @@
 "use strict";
 
 const { ethers } = require("hardhat");
+const { selectMaxSafeBatch } = require("./auto-gas-batch");
 
 const MANAGER_ABI = [
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
@@ -62,10 +63,6 @@ async function main() {
     }
   }
   if (seasonId <= 0n) throw new Error("SEASON_ID debe ser positivo.");
-  const productionBatchSize = Number(process.env.PRODUCTION_BATCH_SIZE || "100");
-  if (!Number.isInteger(productionBatchSize) || productionBatchSize < 1 || productionBatchSize > 100) {
-    throw new Error("PRODUCTION_BATCH_SIZE debe ser un entero entre 1 y 100.");
-  }
 
   const manager = new ethers.Contract(managerAddress, MANAGER_ABI, ethers.provider);
   const season = await manager.seasons(seasonId);
@@ -138,7 +135,18 @@ async function main() {
       console.log("Producción pausada durante el cierre. El cursor queda preservado para la próxima ejecución.");
       return;
     }
-    const tx = await production.finalizeSeason(productionBatchSize);
+    const selected = await selectMaxSafeBatch({
+      provider: ethers.provider,
+      maxBatch: 100,
+      estimate: (size) => production.finalizeSeason.estimateGas(size)
+    });
+    console.log("Batch máximo seguro de producción", {
+      batchSize: selected.batchSize,
+      estimatedGas: selected.estimatedGas.toString(),
+      gasLimit: selected.gasLimit.toString(),
+      gasBudget: selected.gasBudget.toString()
+    });
+    const tx = await production.finalizeSeason(selected.batchSize, { gasLimit: selected.gasLimit });
     const receipt = await tx.wait();
     console.log("Lote de producción confirmado", {
       transactionHash: receipt.hash,
@@ -152,17 +160,23 @@ async function main() {
     console.log("Producción finalizada. Ranking pausado; se retomará cuando se reactive.");
     return;
   }
-  if (!(await ranking.finalized()) && !(await ranking.finalizationStarted())) {
-    const tx = await ranking.finalize();
-    const receipt = await tx.wait();
-    console.log("Instantánea del ranking iniciada", { transactionHash: receipt.hash });
-  }
   while (!(await ranking.finalized())) {
     if (!(await manager.isModuleOperational(seasonId, 5))) {
       console.log("Ranking pausado. El cursor queda preservado para la próxima ejecución.");
       return;
     }
-    const tx = await ranking.continueFinalization(100);
+    const selected = await selectMaxSafeBatch({
+      provider: ethers.provider,
+      maxBatch: 100,
+      estimate: (size) => ranking.continueFinalization.estimateGas(size)
+    });
+    console.log("Batch máximo seguro de ranking", {
+      batchSize: selected.batchSize,
+      estimatedGas: selected.estimatedGas.toString(),
+      gasLimit: selected.gasLimit.toString(),
+      gasBudget: selected.gasBudget.toString()
+    });
+    const tx = await ranking.continueFinalization(selected.batchSize, { gasLimit: selected.gasLimit });
     const receipt = await tx.wait();
     console.log("Lote de ranking confirmado", {
       transactionHash: receipt.hash,
