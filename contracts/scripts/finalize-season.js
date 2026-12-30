@@ -207,6 +207,7 @@ async function main() {
     const selected = await selectMaxSafeBatch({
       provider: ethers.provider,
       maxBatch: 1,
+      maxTxGas: process.env.MAX_TX_GAS ? BigInt(process.env.MAX_TX_GAS) : undefined,
       estimate: () => prizeVault.finalizeSeason.estimateGas(seasonId)
     });
     console.log("Gas seguro para asignación final de premios", {
