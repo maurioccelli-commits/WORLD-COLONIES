@@ -22,10 +22,12 @@ async function selectMaxSafeBatch({
 
   const block = await provider.getBlock("latest");
   if (!block || block.gasLimit == null) throw new Error("Unable to read current block gas limit");
-  // MAX_TX_GAS may be set to a provider-specific cap. Without one, use the
-  // current protocol block limit as an upper bound and let eth_estimateGas
-  // reject candidates that exceed the RPC's effective per-transaction cap.
-  const txCap = maxTxGas == null ? BigInt(block.gasLimit) : BigInt(maxTxGas);
+  // A block gas limit is not a reliable substitute for an RPC/provider's
+  // individual transaction cap. Require an explicit, reviewed endpoint cap.
+  if (maxTxGas == null) {
+    throw new Error("MAX_TX_GAS is required: configure the verified per-transaction gas cap for this RPC endpoint.");
+  }
+  const txCap = BigInt(maxTxGas);
   if (txCap <= 0n || txCap > BigInt(block.gasLimit)) {
     throw new RangeError("maxTxGas must be positive and no greater than the current block gas limit");
   }
