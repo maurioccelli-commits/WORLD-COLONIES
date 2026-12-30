@@ -274,8 +274,8 @@ body{padding-bottom:104px}
         </div>
         <div class="row" style="margin-top:10px"><div class="globeLegend"><span><i style="background:#58d8c8"></i>Disponible</span><span><i style="background:#f0bd61"></i>Ocupada</span><span><i style="background:#ff817c"></i>Tu colonia</span><span><i style="background:#ffffff"></i>Seleccionada</span></div><span class="small muted" id="globeLegendNote">Cada parcela = 1 territorio · muestra visual sin wallet</span></div>
       </div>
-      <aside class="panel targetPanel" style="padding:13px">
-        <div class="row" id="targetHeader"><h3 style="margin:0">Territorio seleccionado</h3><span class="pill" id="targetStatus">Sin selección</span></div>
+      <aside id="targetPanel" class="panel targetPanel" style="padding:13px">
+        <div class="row" id="targetHeader"><h3 style="margin:0">Territorio seleccionado</h3><span class="pill" id="targetStatus">Sin selección</span><button type="button" class="secondary" id="closeTargetPanel" aria-label="Cerrar detalle de parcela" style="padding:4px 9px;min-width:32px">×</button></div>
         <div id="targetParcelInfo"><div class="eyebrow">Parcela</div><div style="font-size:30px;font-weight:900" id="targetTitle">Elegí una parcela</div></div>
         <div class="targetStats" id="targetStats">
           <div class="targetStat"><small>Defensa disponible</small><strong id="targetDefense">—</strong></div>
