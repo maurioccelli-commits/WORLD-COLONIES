@@ -1,0 +1,117 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("SeasonLiquidityManager", function () {
+  async function fixture() {
+    const [owner, outsider, treasury] = await ethers.getSigners();
+    const Token = await ethers.getContractFactory("MockWLD");
+    const wld = await Token.deploy();
+    const cly = await Token.deploy();
+
+    const Clock = await ethers.getContractFactory("MockSeasonLiquidityClock");
+    const clock = await Clock.deploy(owner.address, await cly.getAddress());
+
+    const PoolManager = await ethers.getContractFactory("MockSeasonV4PoolManager");
+    const poolManager = await PoolManager.deploy();
+    const Permit2 = await ethers.getContractFactory("MockSeasonLiquidityPermit2");
+    const permit2 = await Permit2.deploy();
+    const PositionManager = await ethers.getContractFactory("MockSeasonV4PositionManager");
+    const positionManager = await PositionManager.deploy(await permit2.getAddress());
+
+    const Liquidity = await ethers.getContractFactory("SeasonLiquidityManager");
+    const liquidity = await Liquidity.deploy(
+      owner.address,
+      await wld.getAddress(),
+      await cly.getAddress(),
+      await clock.getAddress(),
+      1,
+      await poolManager.getAddress(),
+      await positionManager.getAddress(),
+      await permit2.getAddress()
+    );
+
+    const amount = ethers.parseEther("100");
+    await wld.mint(await liquidity.getAddress(), amount);
+    await cly.mint(await liquidity.getAddress(), amount);
+
+    return { owner, outsider, treasury, wld, cly, clock, poolManager, permit2, positionManager, liquidity, amount };
+  }
+
+  async function seed(liquidity) {
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    return liquidity.seedPool(
+      3000, 60, -120, 120, 2n ** 96n, 100000,
+      1000, 1000, now + 3600
+    );
+  }
+
+  it("does not mint or seed before the season is active", async function () {
+    const { liquidity, poolManager } = await fixture();
+    await expect(seed(liquidity)).to.be.revertedWithCustomError(liquidity, "SeasonNotActive");
+    expect(await poolManager.initialized()).to.equal(false);
+    expect(await liquidity.poolSeeded()).to.equal(false);
+  });
+
+  it("initializes one hookless WLD/CLY pool and mints its LP NFT to the season owner", async function () {
+    const { owner, wld, cly, clock, poolManager, positionManager, liquidity } = await fixture();
+    await clock.setActive(true);
+    await seed(liquidity);
+
+    expect(await liquidity.poolSeeded()).to.equal(true);
+    expect(await liquidity.positionTokenId()).to.equal(1n);
+    expect(await positionManager.ownerOf(1)).to.equal(owner.address);
+    expect(await poolManager.initialized()).to.equal(true);
+    expect(await poolManager.sqrtPriceX96()).to.equal(2n ** 96n);
+
+    const key = await poolManager.poolKey();
+    expect(key.currency0.toLowerCase()).to.equal(
+      (await wld.getAddress()).toLowerCase() < (await cly.getAddress()).toLowerCase()
+        ? (await wld.getAddress()).toLowerCase()
+        : (await cly.getAddress()).toLowerCase()
+    );
+    expect(key.hooks).to.equal(ethers.ZeroAddress);
+    expect(await liquidity.currency0()).to.equal(key.currency0);
+    expect(await liquidity.currency1()).to.equal(key.currency1);
+    expect(await liquidity.poolFee()).to.equal(3000n);
+    expect(await liquidity.poolTickSpacing()).to.equal(60n);
+  });
+
+  it("routes token approvals through Permit2 and records the unspent balances", async function () {
+    const { wld, cly, clock, permit2, positionManager, liquidity } = await fixture();
+    await clock.setActive(true);
+    await seed(liquidity);
+
+    const token0 = await liquidity.currency0();
+    const token1 = await liquidity.currency1();
+    expect(await permit2.allowance(await liquidity.getAddress(), token0, await positionManager.getAddress()))
+      .to.include(ethers.MaxUint160);
+    expect(await permit2.allowance(await liquidity.getAddress(), token1, await positionManager.getAddress()))
+      .to.include(ethers.MaxUint160);
+    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("100") - 500n);
+    expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("100") - 500n);
+  });
+
+  it("rejects non-owner seeding, invalid ranges, and a second pool initialization", async function () {
+    const { owner, outsider, clock, liquidity } = await fixture();
+    await clock.setActive(true);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await expect(liquidity.connect(outsider).seedPool(3000, 60, -120, 120, 2n ** 96n, 100000, 1000, 1000, now + 3600))
+      .to.be.revertedWithCustomError(liquidity, "OwnableUnauthorizedAccount");
+    await expect(liquidity.seedPool(3000, 60, -100, 120, 2n ** 96n, 100000, 1000, 1000, now + 3600))
+      .to.be.revertedWithCustomError(liquidity, "InvalidPoolConfiguration");
+    await seed(liquidity);
+    await expect(seed(liquidity)).to.be.revertedWithCustomError(liquidity, "PoolAlreadySeeded");
+  });
+
+  it("allows the owner to withdraw only residual WLD or CLY after seeding", async function () {
+    const { owner, treasury, wld, cly, clock, liquidity } = await fixture();
+    await clock.setActive(true);
+    await seed(liquidity);
+    await liquidity.withdrawResidual(await wld.getAddress(), treasury.address, 100);
+    expect(await wld.balanceOf(treasury.address)).to.equal(100n);
+    await expect(liquidity.withdrawResidual(ethers.ZeroAddress, treasury.address, 1))
+      .to.be.revertedWithCustomError(liquidity, "InvalidResidualToken");
+    await expect(liquidity.connect(treasury).withdrawResidual(await cly.getAddress(), treasury.address, 1))
+      .to.be.revertedWithCustomError(liquidity, "OwnableUnauthorizedAccount");
+  });
+});
