@@ -49,7 +49,7 @@ interface IProductionProgression {
 contract ProductionEngine is ReentrancyGuard {
     uint256 public constant SECONDS_PER_HOUR = 1 hours;
     uint256 public constant CLAIM_INTERVAL = 3 hours;
-    uint256 public constant MAX_LAND_IDS_PER_FINALIZATION = 250;
+    uint256 public constant MAX_LAND_IDS_PER_FINALIZATION = 100;
     uint256 public constant MAX_LAND_IDS_PER_CLAIM = 100;
     uint256 public constant PRODUCTION_DENOMINATOR = SECONDS_PER_HOUR * 10_000 * 10_000;
     uint256 public constant MAX_PRODUCTION_MULTIPLIER_BPS = 100_000;
