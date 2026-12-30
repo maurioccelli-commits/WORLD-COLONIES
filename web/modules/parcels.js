@@ -368,7 +368,7 @@ async function buyAvailableParcelQuantity(){
   async function plan(idsCount){
    const quantity=Math.min(idsCount,100);
    let gas;
-   try{gas=BigInt(await currentSale.buyAvailableLands.estimateGas(quantity,{from:requestedWallet,value:0n}));}
+   try{gas=BigInt(await currentWld.approve.estimateGas(addr("landSale"),price*BigInt(quantity),{from:requestedWallet}))+BigInt(await currentSale.buyAvailableLands.estimateGas(quantity,{from:requestedWallet}));}
    catch(error){
     if(quantity===1)throw Error("No se pudo estimar el gas de una parcela. No se envió ninguna compra.");
     const half=Math.ceil(quantity/2);await plan(half);await plan(quantity-half);if(idsCount>quantity)await plan(idsCount-quantity);return;
@@ -407,7 +407,7 @@ async function buyAvailableParcelQuantity(){
     const ids=events.map(event=>Number(event.landId)),unique=new Set(ids);
     const individual=events.length===quantity&&unique.size===quantity&&events.every(event=>Number(event.prizeSeasonId)===Number(seasonId)&&BigInt(event.totalPaid)===price&&BigInt(event.prizeAmount)===prize&&BigInt(event.developmentAmount)===development&&BigInt(event.liquidityAmount)===liquidity&&BigInt(event.creatorAmount)===creator);
     const total=price*BigInt(quantity);
-    const summaryValid=!!summary&&Number(summary.prizeSeasonId)===Number(seasonId)&&Number(summary.quantity)===quantity&&BigInt(summary.totalPaid)===total&&Number(summary.firstLandId)===ids[0]&&Number(summary.lastLandId)===ids[ids.length-1];
+    const summaryValid=quantity===1?!summary:!!summary&&Number(summary.prizeSeasonId)===Number(seasonId)&&Number(summary.quantity)===quantity&&BigInt(summary.totalPaid)===total&&Number(summary.firstLandId)===ids[0]&&Number(summary.lastLandId)===ids[ids.length-1];
     if(!individual||!summaryValid)throw Object.assign(new Error("Los eventos de la compra agrupada no coinciden; se requiere conciliación."),{code:"PURCHASE_EVENTS_MISMATCH",transactionHash:result.transactionHash});
     journal.update(row.id,{ids,status:"confirmed",userOpHash:result.userOpHash,transactionHash:result.transactionHash,confirmedAt:Date.now()});
     confirmedCount+=quantity;confirmedLots++;
