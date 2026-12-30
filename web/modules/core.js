@@ -32,6 +32,7 @@ function notice(id,msg,kind="warn"){const el=$(id);el.textContent=msg;el.classNa
 function addr(name){return cfg.contracts?.[name]||zero}
 function switchTab(tab){
  const page=tab;
+ document.body.classList.toggle("home-page",page==="colony");
  document.body.classList.toggle("world-view",page==="combat");
  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
  document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));
