@@ -1,4 +1,10 @@
 
+function updateGlobeWallet(){
+ const globeWallet=$("globeWallet");
+ if(!globeWallet)return;
+ globeWallet.textContent=wallet?wallet.toUpperCase():"BILLETERA DESCONECTADA";
+}
+
 async function refreshPlayerRegistration(){
  const button=$("registerPlayerBtn"),status=$("playerRegistrationStatus");
  if(!playerRegistry||!wallet){
@@ -146,5 +152,6 @@ function clearWorldAppWalletSession(){
  wallet=null;signer=null;manager=null;land=null;sale=null;avatarNFT=null;avatarSale=null;playerRegistry=null;adminAssetController=null;token=null;production=null;combat=null;combatConsumables=null;ranking=null;wld=null;
  hideAdminPanel();clearInterval(refreshTimer);clearInterval(liveRefreshTimer);
  setText("walletState","Billetera desconectada");setText("refreshStatus","Esperando billetera");
+ updateGlobeWallet();
  if($("connectBtn"))$("connectBtn").textContent="Conectar World App";
 }
