@@ -41,7 +41,8 @@ interface ISeasonV4PositionManager {
 contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    uint24 public constant MAX_UNISWAP_FEE = 1_000_000;
+    uint24 public constant UNISWAP_FEE = 3000;
+    int24 public constant UNISWAP_TICK_SPACING = 60;
     int24 public constant MAX_TICK = 887272;
     uint8 private constant ACTION_INCREASE_LIQUIDITY = 0x00;
     uint8 private constant ACTION_DECREASE_LIQUIDITY = 0x01;
@@ -148,7 +149,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         if (poolSeeded) revert PoolAlreadySeeded();
         if (!seasonManager.isLandSalesWindowOpen(seasonId)) revert SeasonNotActive();
         if (
-            fee >= MAX_UNISWAP_FEE || tickSpacing <= 0 || tickSpacing > 32767 ||
+            fee != UNISWAP_FEE || tickSpacing != UNISWAP_TICK_SPACING ||
             lowerTick >= upperTick || lowerTick < -MAX_TICK || upperTick > MAX_TICK ||
             lowerTick % tickSpacing != 0 || upperTick % tickSpacing != 0 ||
             sqrtPriceX96 == 0 || liquidity == 0 || amount0Max == 0 || amount1Max == 0 ||
