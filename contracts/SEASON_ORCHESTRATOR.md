@@ -29,7 +29,7 @@ La pantalla `web/season-admin-preview.html` permite ingresar y aprobar esos valo
 4. **Desplegar módulos:** desplegar los contratos exclusivos de esa temporada y registrar cada dirección y hash de transacción.
 5. **Vincular y configurar:** ejecutar las autorizaciones y enlaces NFT, ventas, progresión, producción, combate, consumibles, eventos, ranking y cierre con la billetera EOA.
 6. **Verificación posterior:** volver a leer el estado desde la blockchain y comparar todas las direcciones, propietarios, parámetros y autorizaciones con el plan aprobado.
-7. **Preparación de ventas:** dejar las ventas cerradas hasta que el administrador dé una aprobación separada y explícita para abrirlas.
+7. **Preparación de ventas:** dejar cerradas las ventas de parcelas y avatares hasta que el administrador dé una aprobación separada y explícita. La tienda de consumibles queda disponible según el estado operativo de la temporada.
 8. **Informe:** guardar ID, fechas, valores aprobados, direcciones, hashes, verificaciones y cualquier paso pendiente.
 
 ## Administración en las primeras temporadas de prueba
@@ -66,7 +66,7 @@ El script existente está limitado a World Chain Sepolia (chainId 4801). No debe
 
 - `presaleDays` se almacena en SeasonManager al crear la temporada. El contrato calcula `presaleStartTime = seasonStartTime - presaleDays × 1 día`.
 - El orquestador programa el inicio de preventa después del margen de preparación y despliega/configura todos los módulos antes de ese instante.
-- La apertura de ventas sigue requiriendo aprobación administrativa separada. Una vez abierta, la ventana de parcelas funciona desde `presaleStartTime` hasta el cierre de la temporada.
+- La apertura de las ventas de parcelas y avatares requiere aprobación administrativa separada. La venta de parcelas funciona desde `presaleStartTime` hasta el cierre; la de avatares solo puede abrirse desde la fase 2. La tienda de consumibles opera durante la temporada con los precios fijados por el administrador.
 - El estado cambia automáticamente por timestamp: programada → preventa → temporada activa → finalizada. No hace falta una transacción, keeper ni intervención manual para pasar de preventa a temporada.
 - Las fases de juego, ataques, claims y duración de temporada comienzan únicamente en `seasonStartTime`; los días de preventa no descuentan días de juego.
 - Las parcelas acuñadas durante la preventa no producen ni acumulan CLY. ProductionEngine limita el inicio de acumulación a `max(mintedAt, seasonStartTime)`; el primer cooldown de 3 horas también empieza en `seasonStartTime`.
