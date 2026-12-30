@@ -29,6 +29,7 @@ Estas son las reglas vigentes de la candidata de contratos. Los parámetros econ
 - Al mejorar de nivel 1 a 2 se elige una especialización: ninguna, minera o defensiva. No se puede cambiar durante la temporada.
 - Costos comunes para subir L1→L10: 10, 20, 40, 80, 160, 320, 640, 1.280 y 2.560 CLY.
 - Las parcelas mineras y defensivas pagan un recargo de 25% en cada mejora. El recargo no se capitaliza ni se acumula.
+- Cada parcela tiene un cooldown individual de **6 horas entre mejoras consecutivas**. El tiempo mínimo para pasar de nivel 1 a nivel 10 es de **54 horas** (nueve mejoras × seis horas), si se mejora inmediatamente al terminar cada espera. No se puede acelerar pagando más CLY. Este cooldown es independiente del intervalo de 3 horas entre reclamos de producción.
 
 ## 4. Reclamar producción
 
