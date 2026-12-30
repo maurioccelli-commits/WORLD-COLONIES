@@ -26,12 +26,16 @@ const expectedOrder = [
   "modules/globe.js",
   "modules/admin-health.js",
   "modules/season-creator.js",
-  "modules/admin.js"
+  "modules/admin.js",
+  "modules/rules.js"
 ];
 const actualOrder = localScripts.map(file => path.relative(__dirname, file).replace(/\\/g, "/"));
 
 if (html.match(/<script>([\s\S]*?)<\/script>/i)) {
   throw new Error("Application code must stay in external modules, not return to one large inline script.");
+}
+if (!html.includes('id="rulesIndex"') || !html.includes('data-rule-open="season"') || !html.includes('data-rule-open="levels"') || !html.includes('data-rule-open="combat"') || !html.includes('data-rule-open="items"') || !html.includes('data-rule-open="prizes"') || !html.includes('id="rulesBack"') || !html.includes('class="rulesCards"')) {
+  throw new Error("The approved Rules category cards and detail navigation are missing.");
 }
 if (JSON.stringify(actualOrder) !== JSON.stringify(expectedOrder)) {
   throw new Error("Frontend modules are missing or loaded in the wrong order: " + actualOrder.join(", "));

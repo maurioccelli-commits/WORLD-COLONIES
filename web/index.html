@@ -130,14 +130,29 @@ body{padding-bottom:104px}
  .globeWallet{max-width:43vw}
 }
 
-#page-rules .table{table-layout:fixed}
-#page-rules .table td{vertical-align:top;overflow-wrap:anywhere}
-#page-rules .table td:first-child{width:32%;color:var(--cyan);font-weight:750}
-@media(max-width:440px){
- #page-rules .table{font-size:12px}
- #page-rules .table td{padding:9px 6px}
- #page-rules .table td:first-child{width:34%}
-}
+/* Rules index and independent detail pages — restored from the approved preview */
+.rulesIntro{margin:8px 0 16px}
+.rulesIntro h2{margin:4px 0;font-size:24px}
+.rulesCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rulesCard{display:flex;align-items:center;gap:13px;text-align:left;min-height:90px;padding:16px;border:1px solid #29465d;border-radius:16px;background:linear-gradient(145deg,#12283a,#0b1927);color:#edf6fb}
+.rulesCard:active{transform:scale(.99);border-color:#55d8cf}
+.rulesCardIcon{font-size:25px;flex:0 0 34px;text-align:center}
+.rulesCard b,.rulesCard small{display:block}
+.rulesCard b{font-size:14px}
+.rulesCard small{margin-top:5px;color:#9db4c4;font-size:11px;line-height:1.4}
+.rulesArrow{margin-left:auto;color:#55d8cf;font-size:26px}
+.rulesBack{margin:0 0 12px}
+.ruleDetail{padding:16px;overflow-x:auto}
+.ruleDetail h3{margin:0 0 14px}
+#page-rules .ruleDetail table{width:100%;border-collapse:collapse;border-spacing:0;table-layout:fixed;text-align:center}
+#page-rules .ruleDetail th,#page-rules .ruleDetail td{border:1px solid #3a596f;padding:10px 9px;text-align:center!important;vertical-align:middle!important;overflow-wrap:anywhere}
+#page-rules .ruleDetail th{background:#17364d;color:#bde8ed;font-weight:800;line-height:1.35}
+#page-rules .ruleDetail td{color:#e3eff5;background:#0b1b2a}
+#page-rules .ruleDetail tbody tr:nth-child(even) td{background:#12283a}
+#page-rules .ruleDetail tbody tr:hover td{background:#18364a}
+#page-rules .ruleDetail td:first-child{color:#a8e2df;font-weight:800}
+#page-rules .ruleDetail .rulesNote{margin-top:14px;color:#b8cbd7;line-height:1.55}
+@media(max-width:520px){.rulesCards{grid-template-columns:1fr}.rulesCard{min-height:78px;padding:13px}.ruleDetail{padding:12px}.ruleDetail th,.ruleDetail td{padding:9px 7px}}
 </style>
 </head>
 <body>
@@ -462,21 +477,64 @@ body{padding-bottom:104px}
 </section>
 
 <section id="page-rules" class="page">
-  <div class="layout">
-    <section class="panel">
-      <h3>📜 Reglas esenciales</h3>
-      <table class="table">
+  <div id="rulesIndex">
+    <div class="rulesIntro">
+      <div class="eyebrow">WORLD COLONIES · GUÍA</div>
+      <h2>Reglas del juego</h2>
+      <p class="small muted">Elegí una categoría para consultar sus reglas completas.</p>
+    </div>
+    <div class="rulesCards">
+      <button type="button" class="rulesCard" data-rule-open="season"><span class="rulesCardIcon">📜</span><span><b>Temporadas, parcelas y producción</b><small>Duración, fases, compras, NFT e ingresos.</small></span><span class="rulesArrow">›</span></button>
+      <button type="button" class="rulesCard" data-rule-open="levels"><span class="rulesCardIcon">📈</span><span><b>Mejoras y producción</b><small>Rendimiento, reclamos y mejoras por parcela.</small></span><span class="rulesArrow">›</span></button>
+      <button type="button" class="rulesCard" data-rule-open="combat"><span class="rulesCardIcon">⚔️</span><span><b>Ataque y defensa</b><small>Rondas, fuerza, defensa y botín.</small></span><span class="rulesArrow">›</span></button>
+      <button type="button" class="rulesCard" data-rule-open="items"><span class="rulesCardIcon">🛡️</span><span><b>Consumibles</b><small>Escudos, potenciadores y condiciones de venta.</small></span><span class="rulesArrow">›</span></button>
+      <button type="button" class="rulesCard" data-rule-open="prizes"><span class="rulesCardIcon">🏆</span><span><b>Puntuación y premios</b><small>Cómo sumar puntos y cobrar recompensas.</small></span><span class="rulesArrow">›</span></button>
+    </div>
+  </div>
+  <div id="rulesDetails" class="hidden">
+    <button type="button" class="secondary rulesBack" id="rulesBack">← Todas las reglas</button>
+    <div id="rule-season" class="ruleDetail panel hidden">
+      <h3>📜 Temporadas, parcelas y producción</h3>
+      <table class="table"><thead><tr><th>Concepto</th><th>Regla</th></tr></thead><tbody>
         <tr><td>Temporada</td><td><span id="seasonDurationRule">Temporada de XX días</span></td></tr>
-        <tr><td>Parcelas</td><td>16.500 disponibles para venta · 1.500 reservadas para premios · NFT soulbound</td></tr>
-        <tr><td>Compra de tierras</td><td>WLD · precio configurable por administración</td></tr>
-        <tr><td>Producción</td><td>Token propio de cada temporada · reclamo individual, de todas las parcelas elegibles o por lote de 1 a 100</td></tr>
-        <tr><td>Avatares de combate</td><td>NFT soulbound · venta automática al comenzar la fase 2 · un ataque por avatar y ronda de 6 horas</td></tr>
-        <tr><td>Consumibles</td><td>Venta habilitada según fase y reglas del objeto · mismo reparto contractual que las demás ventas</td></tr>
-        <tr><td>Pozo de premios</td><td>72,5% de todas las ventas: parcelas, avatares y consumibles</td></tr>
-        <tr><td>Otros destinos</td><td>27,5% de todas las ventas, distribuidos contractualmente entre desarrollo y operación, creador y liquidez</td></tr>
-      </table>
-    </section>
-    <section class="panel">
+        <tr><td>Fases</td><td>Tres fases de igual duración: producción; producción y ataques; guerra total.</td></tr>
+        <tr><td>Parcelas</td><td>16.500 disponibles para venta y 1.500 reservadas para premios. Las parcelas son NFT soulbound e intransferibles.</td></tr>
+        <tr><td>Compra de tierras</td><td>Se paga en WLD. El precio lo configura la administración para cada temporada.</td></tr>
+        <tr><td>Avatares de combate</td><td>NFT soulbound. La venta se habilita automáticamente al comenzar la fase 2; cada avatar permite un ataque por ronda de 6 horas.</td></tr>
+        <tr><td>Pozo de premios</td><td>72,5% de todas las ventas: parcelas, avatares y consumibles.</td></tr>
+        <tr><td>Otros destinos</td><td>27,5% de las ventas, distribuidos contractualmente entre desarrollo y operación, creador y liquidez.</td></tr>
+      </tbody></table>
+    </div>
+    <div id="rule-levels" class="ruleDetail panel hidden">
+      <h3>📈 Mejoras y producción</h3>
+      <table class="rulesTable"><thead><tr><th>Concepto</th><th>Regla</th></tr></thead><tbody>
+        <tr><td>Token</td><td>Cada temporada utiliza su propio token CLY.</td></tr>
+        <tr><td>Producción</td><td>La producción se acumula por parcela según su nivel y las reglas vigentes de la temporada.</td></tr>
+        <tr><td>Mejoras</td><td>Las mejoras respetan el cooldown individual de cada parcela; no se acelera pagando un importe adicional.</td></tr>
+        <tr><td>Reclamos</td><td>Cada parcela tiene un cooldown independiente de 3 horas, contado desde su acuñación o su último reclamo exitoso.</td></tr>
+        <tr><td>Modalidades</td><td>Podés reclamar una parcela, todas las que ya estén habilitadas o un lote elegido de 1 a 100. Las parcelas que sigan en cooldown se omiten.</td></tr>
+      </tbody></table>
+    </div>
+    <div id="rule-combat" class="ruleDetail panel hidden">
+      <h3>⚔️ Ataque y defensa</h3>
+      <table class="rulesTable"><thead><tr><th>Concepto</th><th>Regla</th></tr></thead><tbody>
+        <tr><td>Rondas</td><td>El combate se organiza en rondas globales de 6 horas. Cada avatar habilita un ataque por ronda.</td></tr>
+        <tr><td>Potenciador</td><td>Suma 25 puntos porcentuales al ataque y se consume al ejecutar un ataque con un solo avatar. No se reutiliza en otros ataques.</td></tr>
+        <tr><td>Escudo</td><td>Protege una sola parcela durante su período de efecto. Solo puede activarse desde la fase 2.</td></tr>
+        <tr><td>Empate</td><td>En caso de empate, gana el defensor.</td></tr>
+        <tr><td>Botín</td><td>Solo puede robarse producción pendiente. Lo que ya fue acreditado en la billetera queda protegido.</td></tr>
+      </tbody></table>
+    </div>
+    <div id="rule-items" class="ruleDetail panel hidden">
+      <h3>🛡️ Consumibles</h3>
+      <table class="rulesTable"><thead><tr><th>Objeto</th><th>Efecto y condiciones</th></tr></thead><tbody>
+        <tr><td>Escudo</td><td>Protege una parcela durante 3 horas. Máximo 2 activaciones por parcela cada 24 horas, con cooldown de 6 horas. Disponible desde la fase 2.</td></tr>
+        <tr><td>Potenciador</td><td>Añade 25 puntos porcentuales a un único ataque y se consume al usarlo con un avatar.</td></tr>
+        <tr><td>Venta</td><td>Los consumibles se venden según la fase y las reglas de cada objeto. Sus precios son configurables por administración.</td></tr>
+        <tr><td>Reparto</td><td>Se aplica el mismo reparto contractual que a las ventas de parcelas y avatares.</td></tr>
+      </tbody></table>
+    </div>
+    <div id="rule-prizes" class="ruleDetail panel hidden">
       <h3>🏆 Puntuación y premios</h3>
       <div class="notice good"><b>Tu puntuación histórica no depende del saldo actual de CLY.</b></div>
       <ul class="small">
@@ -486,11 +544,8 @@ body{padding-bottom:104px}
         <li>El ranking contempla hasta 100 ganadores: puestos 1.º–10.º con 15%, 10%, 7%, 5%, 4%, 3,5%, 3%, 2,5%, 2% y 1,5%; puestos 11.º–30.º: 1% cada uno; 31.º–50.º: 0,5% cada uno; 51.º–100.º: 0,33% cada uno.</li>
         <li>Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo. Los residuos indivisibles se asignan a los puestos superiores.</li>
         <li>La raíz Merkle permanece 24 horas en revisión pública antes de habilitar reclamos. El plazo para reclamar es de 30 días desde el cierre; luego, los importes no reclamados pasan a administración.</li>
-        <li>Cada parcela tiene su propio cooldown de 3 horas entre reclamos, contado desde su acuñación o su último reclamo exitoso. Podés reclamar una parcela, todas las que ya estén habilitadas o un lote elegido de 1 a 100; las que sigan en cooldown se omiten. Solo puede robarse producción pendiente; lo ya acreditado en la billetera queda protegido.</li>
-        <li>La temporada tiene tres fases iguales: producción; producción y ataques; guerra total. Cada ronda de combate dura 6 horas.</li>
-        <li>Las parcelas y los avatares son soulbound: no se pueden transferir.</li>
       </ul>
-    </section>
+    </div>
   </div>
 </section>
 
@@ -517,5 +572,6 @@ body{padding-bottom:104px}
 <script src="./modules/admin-health.js"></script>
 <script src="./modules/season-creator.js"></script>
 <script src="./modules/admin.js"></script>
+<script src="./modules/rules.js"></script>
 </body>
 </html>
