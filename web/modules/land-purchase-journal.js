@@ -8,11 +8,11 @@
   if(!row||typeof row!=="object"||typeof row.id!=="string"||!row.id||
      !ADDRESS.test(row.wallet||"")||!ADDRESS.test(row.saleAddress||"")||
      !Number.isSafeInteger(row.seasonId)||row.seasonId<0||
-     !Array.isArray(row.ids)||row.ids.length>25||
+     !Array.isArray(row.ids)||row.ids.length>100||
      row.ids.some(id=>!Number.isSafeInteger(id)||id<1)||
      new Set(row.ids).size!==row.ids.length||
      (row.autoAssign===true
-       ? !Number.isSafeInteger(row.quantity)||row.quantity<1||row.quantity>25||(row.ids.length!==0&&row.ids.length!==row.quantity)
+       ? !Number.isSafeInteger(row.quantity)||row.quantity<1||row.quantity>100||(row.ids.length!==0&&row.ids.length!==row.quantity)
        : row.ids.length<1)||
      typeof row.price!=="string"||!/^\d+$/.test(row.price)||/^0+$/.test(row.price)||
      !STATUSES.has(row.status)||
@@ -37,7 +37,7 @@
  function create(input){
   if(!input||!ADDRESS.test(input.wallet||"")||!ADDRESS.test(input.saleAddress||"")||
      !Number.isSafeInteger(Number(input.seasonId))||Number(input.seasonId)<0||
-     !Array.isArray(input.ids)||input.ids.length>25||
+     !Array.isArray(input.ids)||input.ids.length>100||
      input.ids.some(id=>!Number.isSafeInteger(id)||id<1)||new Set(input.ids).size!==input.ids.length||
      (input.autoAssign===true
        ? !Number.isSafeInteger(Number(input.quantity))||Number(input.quantity)<1||Number(input.quantity)>25||(input.ids.length!==0&&input.ids.length!==Number(input.quantity))
