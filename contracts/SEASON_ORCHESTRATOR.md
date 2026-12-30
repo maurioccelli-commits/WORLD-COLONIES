@@ -11,7 +11,7 @@ Este documento define el alcance del orquestador; no autoriza ni ejecuta transac
 Antes de crear una temporada, el administrador debe introducir y aprobar:
 
 - Duración de la temporada de juego en días.
-- Duración de la preventa de parcelas en días (0–30; valor inicial 3). La preventa es anterior al inicio del juego y las compras de parcelas durante esa ventana financian el pool de liquidez de la temporada.
+- Duración de la preventa de parcelas en días (0–30; valor inicial 3). La preventa es anterior al inicio del juego y la porción de liquidez asignada por el split de cada compra se acumula para el pool de la temporada.
 - Precio de cada parcela en WLD.
 - Precio de cada avatar en WLD.
 - Precio del escudo en WLD.
