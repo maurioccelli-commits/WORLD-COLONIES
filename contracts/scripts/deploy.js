@@ -343,7 +343,10 @@ async function main() {
   }
 
   // Transfer every Ownable administrative surface to ADMIN_OWNER_ADDRESS only after setup is complete.
-  const ownableContracts = [manager, vault, land, sale, avatarNFT, avatarSale, consumables, progression, adminAssets];
+  const ownableContracts = [
+    manager, vault, land, sale, avatarNFT, avatarSale, consumables, progression, adminAssets,
+    ...(liquidityManager ? [liquidityManager] : [])
+  ];
   for (const contract of ownableContracts) {
     await (await contract.transferOwnership(adminOwnerAddress)).wait();
     if ((await contract.owner()).toLowerCase() !== adminOwnerAddress.toLowerCase()) {
