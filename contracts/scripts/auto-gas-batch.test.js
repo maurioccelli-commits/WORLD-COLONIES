@@ -71,14 +71,15 @@ test("selects smaller batches when estimates exceed the configured tx cap", asyn
   }
 });
 
-test("uses the block limit only as an upper bound when no provider cap is configured", async () => {
-  const result = await selectMaxSafeBatch({
-    provider: providerWithLimit(1_000_000n),
-    maxBatch: 10,
-    safetyBps: 10_000n,
-    estimate: async () => 100_000n
-  });
-  assert.equal(result.maxTxGas, 1_000_000n);
+test("fails closed when the provider transaction gas cap is not configured", async () => {
+  await assert.rejects(
+    selectMaxSafeBatch({
+      provider: providerWithLimit(1_000_000n),
+      maxBatch: 10,
+      estimate: async () => 100_000n
+    }),
+    /MAX_TX_GAS is required/
+  );
 });
 
 test("fails closed when even a one-item batch cannot be estimated", async () => {
