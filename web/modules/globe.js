@@ -99,7 +99,8 @@ function initGlobe(){
   $("globeZoomIn").addEventListener("click",()=>setGlobeZoom(globeState.zoom*1.35));
   $("globeZoomOut").addEventListener("click",()=>setGlobeZoom(globeState.zoom/1.35));
   $("globeReset").addEventListener("click",()=>{globeState.yaw=-.48;globeState.pitch=.18;globeState.rotation=null;ensureGlobeRotation();globeState.zoom=1.12;drawGlobe()});
-  $("closeTargetPanel").addEventListener("click",()=>{$("targetPanel").classList.add("hidden")});
+  const closeTargetPanel=$("closeTargetPanel");
+  if(closeTargetPanel)closeTargetPanel.addEventListener("click",()=>{$("targetPanel")?.classList.add("hidden")});
   window.addEventListener("resize",resizeGlobe);
  }
  drawGlobe();
