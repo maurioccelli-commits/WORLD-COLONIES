@@ -140,6 +140,7 @@ jobs:
           name: worldchain-mainnet-fork-simulation
           path: contracts/worldchain-mainnet-fork-simulation.json
           if-no-files-found: error
+      # Exercises real game contract calls with temporary local wallets and MockWLD; no public transactions are sent.
       - name: Benchmark a populated season on a local World Chain Mainnet fork
         env:
           HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
