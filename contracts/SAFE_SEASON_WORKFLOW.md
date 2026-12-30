@@ -84,7 +84,7 @@ Al llegar al `endTime` configurado, las reclamaciones y los ataques quedan bloqu
 En Sepolia, después de revisar temporada, direcciones y saldo de gas, se puede ejecutar:
 
 ```bash
-CONFIRM_SEASON_FINALIZATION=YES SEASON_MANAGER_ADDRESS=0x... PRODUCTION_ENGINE_ADDRESS=0x... PRIZE_VAULT_ADDRESS=0x... SEASON_ID=1 npm run finalize:season
+MAX_TX_GAS=<limite_decimal_verificado_del_RPC> CONFIRM_SEASON_FINALIZATION=YES SEASON_MANAGER_ADDRESS=0x... PRODUCTION_ENGINE_ADDRESS=0x... PRIZE_VAULT_ADDRESS=0x... SEASON_ID=1 npm run finalize:season
 ```
 
 `PRIZE_VAULT_ADDRESS` es obligatorio: el ejecutor verifica que corresponda al mismo SeasonManager y RankingEngine y que tenga la tabla aprobada de 30 puestos; procesa también la asignación de premios después de finalizar el ranking. El script envía transacciones reales a Sepolia; no se ejecuta durante la preparación ni se debe usar en Mainnet. Para producción debe existir un keeper/cron monitorizado que lo dispare al cierre. La blockchain no inicia transacciones por sí sola; cualquier cuenta también puede continuar los lotes permissionless.
@@ -101,4 +101,4 @@ Los contratos exponen un techo técnico de 250 elementos por llamada para la liq
 
 La congestión se mide aparte, usando el porcentaje de gas utilizado en los cinco bloques recientes. El keeper aplica una pausa orientativa de 0, 1 o 3 segundos antes de enviar la siguiente transacción según la ocupación media. Esto regula el ritmo, no promete que quepan 10, 100 o 250 transacciones en un bloque: el espacio real depende del gas de cada transacción y de la actividad concurrente. Tras cada confirmación se vuelve a estimar desde el estado actualizado.
 
-`MAX_TX_GAS` es obligatorio para ejecutar cierres. No existe una consulta RPC estándar y fiable que revele por adelantado el límite individual de envío impuesto por cada proveedor; por eso debe establecerse a partir de la documentación o de una verificación específica del endpoint. El gas límite del bloque solo sirve como cota superior, nunca como sustituto. Si el proveedor cambia su política, debe actualizarse esta configuración antes de reanudar el keeper.
+`MAX_TX_GAS` es obligatorio para ejecutar cierres y se expresa en unidades de gas (entero decimal). No se debe copiar automáticamente un valor genérico como 16.000.000 o 30.000.000: debe verificarse para el endpoint y la red realmente configurados. No existe una consulta RPC estándar y fiable que revele por adelantado el límite individual de envío impuesto por cada proveedor; por eso debe establecerse a partir de la documentación o de una verificación específica del endpoint. El gas límite del bloque solo sirve como cota superior, nunca como sustituto. Si el proveedor cambia su política, debe actualizarse esta configuración antes de reanudar el keeper.
