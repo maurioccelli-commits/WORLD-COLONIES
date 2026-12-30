@@ -189,9 +189,9 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
 
     function activateShield(uint256 landId) external {
         _requireSaleOpen();
+        if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
         // SeasonPhase: 0=NotStarted, 1=Production, 2=ProductionAndAttacks, 3=TotalWar.
         if (seasonManager.currentSeasonPhase(seasonId) < 2) revert ShieldPhaseNotStarted();
-        if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
         if (shieldBalanceOf[msg.sender] == 0) revert NoShieldInventory();
         if (shieldActiveUntil[landId] > block.timestamp) revert ShieldAlreadyActive();
 
