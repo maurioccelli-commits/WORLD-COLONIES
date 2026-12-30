@@ -43,7 +43,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
     uint24 public constant UNISWAP_FEE = 3000;
     int24 public constant UNISWAP_TICK_SPACING = 60;
-    int24 public constant MAX_TICK = 887272;
+
     uint8 private constant ACTION_INCREASE_LIQUIDITY = 0x00;
     uint8 private constant ACTION_DECREASE_LIQUIDITY = 0x01;
     uint8 private constant ACTION_MINT_POSITION = 0x02;
@@ -59,6 +59,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     uint256 public immutable seasonId;
 
     bool public poolSeeded;
+    bool public seedCancelled;
     uint256 public positionTokenId;
     address public currency0;
     address public currency1;
@@ -75,6 +76,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     error PoolAlreadySeeded();
     error PoolNotSeeded();
     error SeasonNotEnded();
+    error SeedCancellationNotAvailable();
+    error SeedAlreadyCancelled();
     error InsufficientLiquidityFunds();
     error PositionMintFailed();
     error InvalidResidualToken();
@@ -147,6 +150,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         uint256 deadline
     ) external onlyOwner nonReentrant returns (uint256 tokenId) {
         if (poolSeeded) revert PoolAlreadySeeded();
+        if (seedCancelled) revert SeedAlreadyCancelled();
         if (!seasonManager.isLandSalesWindowOpen(seasonId)) revert SeasonNotActive();
         if (
             fee != UNISWAP_FEE || tickSpacing != UNISWAP_TICK_SPACING ||
@@ -158,6 +162,11 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
         address token0 = address(wld) < address(cly) ? address(wld) : address(cly);
         address token1 = address(wld) < address(cly) ? address(cly) : address(wld);
+        uint160 expectedSqrtPrice = token0 == address(wld)
+            ? EXPECTED_SQRT_PRICE_WLD_TOKEN0
+            : EXPECTED_SQRT_PRICE_CLY_TOKEN0;
+        if (sqrtPriceX96 != expectedSqrtPrice) revert InvalidPoolConfiguration();
+
         IERC20 asset0 = IERC20(token0);
         IERC20 asset1 = IERC20(token1);
         if (asset0.balanceOf(address(this)) < amount0Max || asset1.balanceOf(address(this)) < amount1Max) {
@@ -324,13 +333,22 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         );
     }
 
-    /// @notice Recovers WLD/CLY if the season ends without the pool ever being seeded.
-    /// @dev Prevents the reserved liquidity funds from remaining stranded when no CLY inventory became available.
+    /// @notice Permanently cancels an unseeded pool after the three-day presale has ended.
+    /// @dev Cancellation makes the accumulated WLD and unused CLY recoverable without waiting for season end.
+    function cancelUnseededPool() external onlyOwner {
+        if (poolSeeded) revert PoolAlreadySeeded();
+        if (seedCancelled) revert SeedAlreadyCancelled();
+        (, uint64 startTime, ) = seasonManager.seasons(seasonId);
+        if (startTime == 0 || block.timestamp < startTime) revert SeedCancellationNotAvailable();
+        seedCancelled = true;
+    }
+
+    /// @notice Recovers WLD/CLY after explicit post-presale cancellation or season end, if never seeded.
     function recoverUnseededFunds(address token, address recipient, uint256 amount) external onlyOwner nonReentrant {
         if (poolSeeded) revert PoolAlreadySeeded();
         if (recipient == address(0) || (token != address(wld) && token != address(cly))) revert InvalidResidualToken();
         (, , uint64 endTime) = seasonManager.seasons(seasonId);
-        if (block.timestamp < endTime) revert SeasonNotEnded();
+        if (!seedCancelled && block.timestamp < endTime) revert SeasonNotEnded();
         IERC20(token).safeTransfer(recipient, amount);
         emit ResidualWithdrawn(token, recipient, amount);
     }
