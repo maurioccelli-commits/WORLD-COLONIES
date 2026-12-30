@@ -22,7 +22,7 @@
 - Con 15 días, cada fase dura 5 días.
 - Ataques habilitados solo en fases 2 y 3.
 - Las ventas de parcelas pueden permanecer abiertas durante toda la temporada.
-- La venta de avatares requiere acción explícita del owner desde el comienzo de la fase 2; no se abre automáticamente.
+- La venta de avatares se abre automáticamente al comenzar la fase 2 según el reloj on-chain de `SeasonManager`; no requiere una transacción de apertura ni intervención administrativa. El owner conserva la capacidad de pausar, deshabilitar o reanudar el módulo conforme a sus estados permitidos.
 - Al llegar a `endTime`, se bloquean ataques y reclamos normales. ProductionEngine liquida hasta el segundo exacto de cierre, incluida la fracción final.
 - La temporada siguiente no debe abrirse antes de que la liquidación, el snapshot, la raíz y el estado de premios de la anterior estén finalizados.
 
@@ -89,8 +89,8 @@ Las parcelas mineras y defensivas pagan 25% adicional sobre cada mejora. El reca
 
 ### Reclamos
 
-- El jugador reclama la producción de todas sus parcelas en una única transacción.
-- Intervalo global de 3 horas por wallet. El primer reclamo queda habilitado 3 horas después de acuñar la primera parcela del jugador.
+- Cada parcela tiene un cooldown de claim independiente de 3 horas: el primer reclamo queda habilitado 3 horas después de acuñar esa parcela; los siguientes, 3 horas después de su último claim exitoso.
+- El jugador puede reclamar una parcela, todas las parcelas que ya sean elegibles (saltando las que sigan en cooldown) o un lote elegido de 1–100 parcelas elegibles en una sola transacción. El cooldown de una parcela no bloquea las demás.
 - Se reclama producción completa en las fases 1 y 2. En Guerra total los reclamos de jugadores se pausan.
 - La producción reclamada se acredita a la wallet y deja de estar expuesta a ataques.
 - La producción que sigue acumulada sin reclamar en la parcela permanece expuesta a robo.
@@ -202,7 +202,7 @@ Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores)
 
 ## 8. Reparto de ventas y liquidez
 
-Reparto contractual aprobado de ventas de parcelas y avatares:
+Reparto contractual aprobado de ventas de parcelas, avatares y consumibles:
 
 | Destino | Porcentaje |
 |---|---:|
