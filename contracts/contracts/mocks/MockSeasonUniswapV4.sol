@@ -153,4 +153,5 @@ contract MockSeasonLiquidityClock {
 
     function isSeasonActive(uint256) external view returns (bool) { return active; }
     function setActive(bool value) external { active = value; }
+    function setEndTime(uint64 value) external { endTime = value; }
 }
