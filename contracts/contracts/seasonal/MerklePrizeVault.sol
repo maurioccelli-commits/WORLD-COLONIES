@@ -31,6 +31,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
 
     uint64 public constant ROOT_REVIEW_PERIOD = 1 days;
     uint64 public constant PRIZE_CLAIM_WINDOW = 30 days;
+    uint256 public constant MAX_WINNERS = 100;
 
     IERC20 public immutable wld;
     IMerkleSeasonManager public immutable seasonManager;
@@ -54,6 +55,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error ZeroAddress();
     error InvalidSeason();
     error InvalidAmount();
+    error InvalidWinnerCount();
     error OnlyAuthorizedSale();
     error OnlyAuthorizedFinalizer();
     error InsufficientUnaccountedBalance();
@@ -153,6 +155,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         IMerkleSeasonToken seasonToken = IMerkleSeasonToken(tokenAddress);
         if (!seasonToken.productionFinalized()) revert ProductionNotFinalized();
         if (rootPublished[seasonId]) revert RootAlreadyPublished();
+        if (winners > MAX_WINNERS) revert InvalidWinnerCount();
         uint256 finalizedBlock = seasonToken.productionFinalizedBlock();
         if (snapshotBlock_ == 0 || snapshotBlock_ > block.number || snapshotBlock_ < finalizedBlock) revert InvalidSnapshot();
         if (winners == 0) {
