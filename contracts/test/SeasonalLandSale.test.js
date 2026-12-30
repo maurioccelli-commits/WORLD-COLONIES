@@ -383,6 +383,21 @@ describe("Seasonal land sale", function () {
       .to.be.revertedWithCustomError(sale, "InvalidPrizeSeason");
   });
 
+  it("tracks remaining public sale inventory independently from the 18,000 global NFT cap", async function () {
+    const { owner, buyer, land, sale } = await deployFixture();
+    await sale.connect(owner).startSale();
+
+    expect(await land.MAX_LANDS()).to.equal(18_000n);
+    expect(await sale.saleParcelsRemaining()).to.equal(16_500n);
+
+    await sale.connect(buyer).buyLand(16_500);
+    expect(await sale.saleParcelsRemaining()).to.equal(16_499n);
+
+    await sale.connect(buyer).buyAvailableLands(2);
+    expect(await sale.saleParcelsRemaining()).to.equal(16_497n);
+    expect(await land.totalMinted()).to.equal(3n);
+  });
+
   it("allows purchases only from the 1–16,500 sale range", async function () {
     const { owner, buyer, outsider, land, sale } = await deployFixture();
     await sale.connect(owner).startSale();
