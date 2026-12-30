@@ -73,7 +73,7 @@ Son dos operaciones distintas:
 
 Una posición unilateral con solo SeasonToken es técnicamente posible si el rango se fija completamente fuera del precio actual. Pero mientras el precio no entre en ese rango, esa posición no ofrece liquidez activa ni cobra comisiones. No es un sustituto de la primera posición activa.
 
-El fee tier aprobado es **0,30% (`3000`)**, con **tick spacing 60**. El precio inicial de referencia queda fijado en **0,00005 WLD por CLY**. `SeasonLiquidityManager.seedPool()` valida la codificación Q64.96 correspondiente (redondeada hacia abajo al entero representable), teniendo en cuenta el orden de direcciones de WLD/CLY; ambos tokens usan 18 decimales. El rango de ticks, el capital inicial y la política de gestión todavía requieren aprobación y cálculo operativo. No crear ni inicializar el pool hasta verificar ambos saldos.
+El fee tier aprobado es **0,30% (`3000`)**, con **tick spacing 60**. El precio inicial de referencia aprobado es **0,00005 WLD por CLY**. `SeasonLiquidityManager.seedPool()` valida la codificación Q64.96 exacta correspondiente, teniendo en cuenta el orden de direcciones de WLD/CLY; ambos tokens usan 18 decimales. El rango amplio usado y validado en la simulación va de `-887220` a `887220`, en múltiplos de 60. Esto no fija el capital ni el tamaño de la posición. No crear ni inicializar el pool hasta verificar ambos saldos y contar con aprobación explícita del cap CLY y de la posición.
 
 Uniswap v3 queda como alternativa técnica, no como la ruta inicial prevista.
 
@@ -83,7 +83,7 @@ La tesorería de liquidez se abastece antes de la temporada mediante un **mint a
 
 Cada aporte posterior utiliza CLY ya existentes en esa tesorería mediante transferencia. **No se hace mint por cada aporte de WLD ni por las compras de CLY de los usuarios**: las compras son swaps contra las reservas que ya existen en el pool. La producción de parcelas es la única otra fuente de emisión y conserva su propio límite productivo.
 
-El precio de referencia para las simulaciones y la planificación inicial es **0,00005 WLD por CLY**. No es una garantía de precio de mercado ni una orden de reequilibrio automático: al agregar liquidez, el gestor debe validar el precio/rango vigente, los importes y los límites de slippage. El tamaño objetivo de 5.000 WLD + 100 millones de CLY fue un escenario de comparación, no una obligación de aportar capital personal ni una cantidad aprobada de emisión. La financiación real proviene del 5% de ventas y de las compras de CLY en el mercado; el proyecto no presupone aportes personales del creador.
+El precio de referencia para las simulaciones y la planificación inicial es **0,00005 WLD por CLY**. No es una garantía de precio de mercado ni una orden de reequilibrio automático: al agregar liquidez, el gestor debe validar el precio/rango vigente, los importes y los límites de slippage. Los escenarios numéricos históricos de tamaño de posición no constituyen una obligación de aportar capital personal ni una cantidad aprobada de emisión. La primera posición se financiará exclusivamente con el 5% WLD acumulado de las ventas de parcelas y la contraparte CLY de la tesorería del proyecto; no se presupone ningún aporte personal.
 
 ## Limitación de testnet
 
@@ -93,16 +93,16 @@ Los listados oficiales consultados publican direcciones para World Chain Mainnet
 
 1. Desplegar y verificar SeasonToken en World Chain Mainnet solo después de la revisión interna de seguridad y autorización explícita.
 2. Confirmar la dirección oficial de WLD en World Chain y verificar ambos tokens por chain ID.
-3. Definir rango de precio, precio inicial, capital y política de gestión; el fee tier 0,30% (`3000`) y tick spacing 60 ya están aprobados.
-4. Implementar el procesamiento agrupado del 5% de ventas: cada 10 parcelas y un lote residual al cierre de la preventa de tres días; CLY emparejados mediante transferencia desde la tesorería.
+3. El precio inicial 0,00005 WLD/CLY, fee tier 0,30% (`3000`) y tick spacing 60 ya están aprobados. Confirmar la configuración operativa del rango y aprobar cap CLY y tamaño de la primera posición.
+4. Procesar el 5% WLD de ventas de parcelas en lotes de 10; al cierre de la preventa de 3 días procesar también el remanente parcial. La contraparte CLY se transfiere desde la tesorería del proyecto.
 5. Habilitar la preparación y creación inicial del pool durante la preventa, antes del inicio oficial de producción, con ambos activos disponibles.
-6. Implementar y probar el mint administrativo inicial restringido a la tesorería de liquidez, con límite explícito por temporada y sin elegibilidad.
+6. Configurar y verificar el mint administrativo previo al inicio, restringido a la tesorería fija y al cap CLY aprobado para la temporada; no genera elegibilidad ni ranking.
 7. Aportar la contraparte CLY aprobada, sin crear elegibilidad artificial.
 8. Verificar el pool con Factory.getPool y consultar su liquidez.
 9. Publicar la URL del pool en `web/config.js`.
 10. Probar compra/venta real y comprobar que las operaciones de mercado no modifican la puntuación histórica ni los puntos de ranking.
 
-No se ha creado ningún pool ni se ha aportado liquidez. El contrato puede acumular o transferir el 5% WLD a una tesorería configurada, pero la creación y financiación del pool y la aportación de CLY siguen pendientes. El despliegue de Mainnet continúa bloqueado.
+No se ha creado ningún pool productivo ni se ha aportado liquidez real. La integración de `SeasonLiquidityManager`, el procesamiento por lotes y la simulación de fork con Uniswap v4 están implementados y validados en local. La siembra real sigue pendiente de aprobación del cap CLY y tamaño de posición, de disponer de ambos saldos y de una ejecución owner/Safe explícita. El despliegue de Mainnet continúa bloqueado.
 
 ## Comisiones de la posición LP
 
