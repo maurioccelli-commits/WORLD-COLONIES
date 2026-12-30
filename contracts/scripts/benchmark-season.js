@@ -292,6 +292,7 @@ async function main() {
   const end = Number(season.endTime);
   const durationSeconds = end - start;
   const phaseTwoStart = start + Math.floor(durationSeconds / 3);
+  const phaseThreeStart = start + Math.floor(durationSeconds * 2 / 3);
   const claimTimes = [];
   for (let i = 1; i <= claimFrequency; i++) {
     claimTimes.push(start + Math.floor((durationSeconds * 2 / 3) * i / (claimFrequency + 1)));
@@ -310,6 +311,8 @@ async function main() {
   for (let wave = 0; wave < claimTimes.length; wave++) {
     await moveTo(claimTimes[wave]);
     for (const player of players) {
+      const currentTimestamp = Number((await ethers.provider.getBlock("latest")).timestamp);
+      if (currentTimestamp >= phaseThreeStart) break;
       await measure("players.productionClaims", async () =>
         production.connect(player.wallet).claimAllEligible()
       );
@@ -331,6 +334,9 @@ async function main() {
     }
   }
 
+  if (Number((await ethers.provider.getBlock("latest")).timestamp) >= end) {
+    throw new Error("The selected workload exhausted the season before avatar sales could be exercised; reduce PLAYERS or activity frequencies.");
+  }
   await moveTo(phaseTwoStart + 1);
   for (const player of players) {
     await measure("players.avatarApprovals", async () =>
