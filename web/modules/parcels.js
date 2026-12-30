@@ -420,6 +420,9 @@ async function upgradeSelectedLand(){
   const level=Number(await currentProgression.levelOf(id));
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   if(level>=10)throw Error("La parcela ya alcanzó el nivel máximo.");
+  const [nextUpgradeAt,latestBlock]=await Promise.all([currentProgression.nextUpgradeAt(id),provider.getBlock("latest")]);
+  const cooldownRemaining=Number(nextUpgradeAt)-Number(latestBlock.timestamp);
+  if(cooldownRemaining>0)throw Error("Esta parcela todavía tiene un cooldown de "+timeString(cooldownRemaining)+". La mejora se habilitará al terminar las seis horas.");
   const specialization=level===1?Number($("landSpecialization").value):Number(await currentProgression.specializationOf(id));
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   if(![0,1,2].includes(specialization))throw Error("La especialización seleccionada no es válida.");
