@@ -230,7 +230,6 @@ function updateTargetBuyButton(){
  updateLandBatchControls();
  const showDetails=!!id;
  $("targetHeader").style.display=showDetails?"":"none";
- $("targetParcelInfo").style.display=showDetails?"":"none";
  $("targetStats").style.display=showDetails?"":"none";
  $("targetNotice").style.display=showDetails?"":"none";
  if(available)$("targetAttackBtn").style.display="none";
