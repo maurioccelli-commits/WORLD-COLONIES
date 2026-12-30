@@ -84,7 +84,7 @@ test("future season setup deploys fresh per-season NFT collections, sales and co
 
 test("scheduled keepers require an explicit provider transaction gas cap", () => {
   assert.ok(keeperWorkflow.includes("WORLDCHAIN_SEPOLIA_MAX_TX_GAS"));
-  assert.ok(keeperWorkflow.includes('test -n "$MAX_TX_GAS"'));
+  assert.ok(keeperWorkflow.includes('test "$MAX_TX_GAS" -gt 0'));
   assert.ok(merkleWorkerWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
   assert.ok(merkleWorkerWorkflow.includes("WORLDCHAIN_SEPOLIA_MAX_TX_GAS"));
   assert.ok(merkleWorkerWorkflow.includes("MAX_TX_GAS:"));
