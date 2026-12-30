@@ -170,15 +170,16 @@ contract LandProgression is Ownable {
         if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
 
         uint8 currentLevel = _levelOf[landId];
+        if (currentLevel == 0) currentLevel = 1;
+        if (currentLevel >= MAX_LEVEL) revert MaxLevelReached();
+        if (uint8(specialization) > uint8(Specialization.Defensive)) revert InvalidSpecialization();
+
         uint256 previousUpgradeAt = lastUpgradeAt[landId];
         if (previousUpgradeAt == 0) previousUpgradeAt = IProgressionLand(address(landNFT)).mintedAt(landId);
         uint256 availableAt = previousUpgradeAt + UPGRADE_COOLDOWN;
         if (block.timestamp < availableAt) revert UpgradeCooldown(availableAt);
 
         _checkpointBeforeChange(landId);
-        if (currentLevel == 0) currentLevel = 1;
-        if (currentLevel >= MAX_LEVEL) revert MaxLevelReached();
-        if (uint8(specialization) > uint8(Specialization.Defensive)) revert InvalidSpecialization();
 
         if (currentLevel == 1) {
             Specialization existing = specializationOf[landId];
