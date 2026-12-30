@@ -45,6 +45,7 @@ const purchaseJournalSource = fs.readFileSync(path.join(__dirname, "modules", "l
 const parcelSource = fs.readFileSync(path.join(__dirname, "modules", "parcels.js"), "utf8");
 const coreSource = fs.readFileSync(path.join(__dirname, "modules", "core.js"), "utf8");
 const globeSource = fs.readFileSync(path.join(__dirname, "modules", "globe.js"), "utf8");
+const rankingSource = fs.readFileSync(path.join(__dirname, "modules", "ranking.js"), "utf8");
 const avatarSource = fs.readFileSync(path.join(__dirname, "modules", "avatars.js"), "utf8");
 const adminSource = fs.readFileSync(path.join(__dirname, "modules", "admin.js"), "utf8");
 const rewardsSource = fs.readFileSync(path.join(__dirname, "modules", "rewards.js"), "utf8");
@@ -53,6 +54,9 @@ const tokensSource = fs.readFileSync(path.join(__dirname, "modules", "tokens.js"
 const productionSource = fs.readFileSync(path.join(__dirname, "modules", "production.js"), "utf8");
 const combatSource = fs.readFileSync(path.join(__dirname, "modules", "combat.js"), "utf8");
 const configSource = fs.readFileSync(path.join(__dirname, "config.js"), "utf8");
+if (!globeSource.includes('getContext("webgl2"') || !globeSource.includes("drawGlobeWebGL") || !globeSource.includes("drawArraysInstanced") || !rankingSource.includes('<table class="table">') || !html.includes('<table class="table">')) {
+  throw new Error("The preview must retain the WebGL2 parcel globe and the rules/ranking tables.");
+}
 if (!coreSource.includes("function nextUpgradeAt(uint256) view returns(uint256)") ||
     !coreSource.includes("function lastUpgradeAt(uint256) view returns(uint64)") ||
     !globeSource.includes("progression.nextUpgradeAt(id)") ||
@@ -210,7 +214,7 @@ const duplicateIds = elementIds.filter((id, index) => elementIds.indexOf(id) !==
 if (duplicateIds.length) throw new Error("Duplicate HTML element IDs: " + [...new Set(duplicateIds)].join(", "));
 if (!elementIds.includes("refreshStatus")) throw new Error("The independent refresh status indicator is missing.");
 const hudMarkup = html.match(/<nav class="hud"[\s\S]*?<\/nav>/)?.[0] || "";
-const expectedHudTabs = ["colony", "lands", "avatars", "market", "ranking", "rules"];
+const expectedHudTabs = ["colony", "lands", "combat", "avatars", "market", "ranking", "rules"];
 const actualHudTabs = [...hudMarkup.matchAll(/data-tab="([^"]+)"/g)].map(match => match[1]).filter(tab => tab !== "admin");
 if (JSON.stringify(actualHudTabs) !== JSON.stringify(expectedHudTabs)) {
   throw new Error("Bottom HUD navigation is incorrect: " + actualHudTabs.join(", "));
