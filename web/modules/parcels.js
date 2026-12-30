@@ -225,15 +225,15 @@ function updateTargetBuyButton(){
  const available=!!id&&id<=globeState.maxLands&&!globeOccupiedIds.has(id);
  const canBuy=available&&!!wallet&&!!sale&&saleAvailable&&window.WC_WORLD_APP_BATCH_READY===true;
  btn.disabled=!canBuy;
- btn.style.display=canBuy?"":"none";
- btn.title=canBuy?"Comprar la parcela #"+id:"La compra no está disponible para esta parcela.";
+ btn.style.display=available?"":"none";
+ btn.title=canBuy?"Comprar la parcela #"+id:"La parcela está libre; la compra se habilitará cuando la venta esté activa y la billetera conectada.";
  updateLandBatchControls();
  const showDetails=!!id;
  $("targetHeader").style.display=showDetails?"":"none";
  $("targetParcelInfo").style.display=showDetails?"":"none";
  $("targetStats").style.display=showDetails?"":"none";
  $("targetNotice").style.display=showDetails?"":"none";
- $("targetAttackBtn").style.display="none";
+ if(available)$("targetAttackBtn").style.display="none";
 }
 
 async function buySelectedLand(){
