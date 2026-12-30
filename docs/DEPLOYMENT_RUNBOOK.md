@@ -70,15 +70,17 @@ El módulo `Consumables` corresponde al ID 9 de `SeasonManager`. Antes de inicia
 
 ## 5. Reparto y liquidez
 
-Cada venta de parcela, avatar o consumible reparte:
+El reparto contractual de las ventas mantiene los porcentajes fijados en los contratos. Para la primera posición de liquidez, la fuente de WLD queda limitada exclusivamente al 5% acumulado de las ventas de parcelas; no se presupuestan aportes personales ni se presume que las ventas de avatares o consumibles financien esa posición.
 
-- 72,5% pozo de premios.
-- 12,5% desarrollo y operación.
-- 10% creador.
-- 5% liquidez.
+- El 5% de WLD de parcelas se acumula y se transfiere al SeasonLiquidityManager en lotes cada 10 parcelas vendidas. Si una compra agrupada cruza varios umbrales, se realiza una sola transferencia agregada en esa transacción.
+- Al finalizar la preventa de 3 días se procesa también el remanente, aunque no complete un lote de 10. Durante la temporada continúa la acumulación por lotes; el remanente final puede procesarse al cierre.
+- La contraparte CLY procede de la tesorería del proyecto. El mint administrativo para esa tesorería es una ruta separada, previa al inicio y limitada a un destino fijo y a un cap explícito aún pendiente de aprobación; no crea elegibilidad ni ranking.
+- Precio inicial aprobado: 0,00005 WLD por CLY (1 WLD = 20.000 CLY). Fee Uniswap v4: 0,30% (3000); tick spacing: 60.
+- La inicialización del pool y la creación de la primera posición son atómicas. El contrato exige el precio Q64.96 exacto correspondiente al orden de tokens. El rango amplio de ticks usado en la simulación es -887220 a 887220, múltiplos de 60; no constituye una decisión de capital.
+- El SeasonLiquidityManager no añade liquidez automáticamente al recibir WLD. El owner/Safe debe ejecutar explícitamente increaseLiquidity con ambos activos disponibles y parámetros revisados.
+- No se han fijado el cap de CLY, el capital de la primera posición ni el tamaño efectivo de liquidez. Si no hay CLY suficiente tras la preventa, se puede cancelar irreversiblemente el pool no sembrado y recuperar los fondos no utilizados conforme al contrato.
 
-El 5% WLD se acumula o se envía a la tesorería configurada. La contraparte CLY saldrá de la tesorería del proyecto. Aún falta implementar y probar el gestor que transfiera y empareje ambos activos; no configurar una dirección de router o posición Uniswap como tesorería.
-
+La simulación local de fork de World Chain Mainnet ejercitó los contratos reales de Uniswap v4 con tokens mock temporales. No es un despliegue Mainnet ni acredita disponibilidad de fondos productivos.
 ## 6. Verificación posterior
 
 - Leer chain ID y todas las direcciones desplegadas.
