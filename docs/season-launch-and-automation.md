@@ -67,14 +67,13 @@ Cada suboperación muestra «pendiente», «confirmada» o «error», además de
 
 ### 5. Preparar token y liquidez
 
-- Verificar el token de temporada y sus parámetros.
-- Crear o localizar el pool de Uniswap correspondiente al token nuevo y WLD.
-- El 5% de las ventas de parcelas y avatares se dirige a una tesorería de liquidez WLD. Actualmente, los contratos no añaden automáticamente ese WLD al pool ni aportan la cantidad equivalente de CLY desde la tesorería; ese mecanismo sigue pendiente y no debe presentarse como liquidez automática ya implementada.
-- Añadir liquidez inicial solo después de mostrar el importe de WLD, cantidad de CLY, precio inicial, dirección del pool y slippage, y tras confirmar el origen y autorización de ambos activos.
-- Verificar que el pool sea el correcto y que el intercambio funcione.
+- Verificar el WLD oficial y el SeasonToken de la temporada, junto con las direcciones y balances de `SeasonLiquidityManager`.
+- La primera posición se financia exclusivamente con el 5% WLD acumulado de las ventas de parcelas. Ese 5% se transfiere al gestor por lotes de 10 parcelas; al terminar la preventa de 3 días se procesa también el remanente parcial. No se usan fondos personales ni se cuenta con el 5% de otros productos para financiar esa primera posición.
+- La contraparte CLY procede de la tesorería del proyecto mediante mint administrativo previo, con destino fijo y cap explícito aprobado para esa temporada. El mint no crea elegibilidad ni ranking y no es la emisión automática del máximo de temporada.
+- Parámetros aprobados: precio inicial 0,00005 WLD por CLY, fee Uniswap v4 0,30% (`3000`) y tick spacing 60. El rango amplio `-887220` a `887220` fue validado en simulación; el capital y tamaño efectivo de la posición aún requieren aprobación.
+- La inicialización del pool y la creación de la primera posición son atómicas. La recepción de WLD por el gestor no añade liquidez automáticamente: la llamada `increaseLiquidity` requiere ambos activos y una operación explícita owner/Safe.
+- Si la preventa termina sin CLY suficiente, el owner puede cancelar irreversiblemente el pool aún no sembrado y recuperar los fondos no utilizados conforme al contrato.
 - No retirar ni reutilizar liquidez de una temporada anterior.
-- Esta etapa necesita importes aprobados explícitamente por la administración; el panel no inventa financiación ni ejecuta aportes por defecto.
-
 ### 6. Pruebas de integridad
 
 Ejecutar verificaciones de solo lectura y pruebas controladas antes de abrir ventas:
@@ -150,7 +149,7 @@ La solución debe añadir una autoridad operativa limitada y revocable, separada
 
 - El script actual deploy-season-modules.js está bloqueado explícitamente a World Chain Sepolia (chain ID 4801), mientras web/config.js apunta a World Chain Mainnet (chain ID 480). El panel web de creación también rechaza cualquier red distinta de Sepolia. Hay que separar los entornos y no cambiar la red objetivo por accidente.
 - El script usa por defecto 10 WLD por parcela, 1 CLY por parcela/hora y 2,5 WLD por avatar. El precio de parcela de 10 WLD sigue siendo un valor provisional del script, no un precio aprobado para Mainnet. Esos defaults no deben convertirse silenciosamente en parámetros de temporada; el panel debe mostrar y exigir confirmación de los valores aprobados antes de desplegar.
-- El script de despliegue actual no crea ni añade liquidez al pool de Uniswap. El 5% de WLD se reserva/deriva a una tesorería, pero falta implementar y aprobar el aporte emparejado de CLY.
+- La integración de Uniswap v4 está implementada y validada en fork local; no existe todavía una posición productiva. La primera siembra espera aprobación del cap CLY y del tamaño de posición, disponibilidad de fondos y ejecución explícita owner/Safe.
 - El indexador está implementado, pero no está alojado y rankingApiUrl continúa vacío.
 - La rama no contiene todavía el asistente completo de siete etapas ni el worker autónomo de cierre.
 
