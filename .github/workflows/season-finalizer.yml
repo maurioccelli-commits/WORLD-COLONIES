@@ -58,5 +58,5 @@ jobs:
           CONFIRM_SEASON_FINALIZATION: ${{ secrets.CONFIRM_SEASON_FINALIZATION }}
           MAX_TX_GAS: ${{ vars.WORLDCHAIN_SEPOLIA_MAX_TX_GAS }}
         run: |
-          test -n "$MAX_TX_GAS" || { echo "Missing WORLDCHAIN_SEPOLIA_MAX_TX_GAS: verified per-transaction gas cap required."; exit 1; }
+          test "$MAX_TX_GAS" -gt 0 2>/dev/null || { echo "WORLDCHAIN_SEPOLIA_MAX_TX_GAS must be a positive decimal integer."; exit 1; }
           npm run finalize:season
