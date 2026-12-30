@@ -301,12 +301,10 @@ body{padding-bottom:104px}
         <div class="row" style="margin-top:10px"><div class="globeLegend"><span><i style="background:#58d8c8"></i>Disponible</span><span><i style="background:#f0bd61"></i>Ocupada</span><span><i style="background:#ff817c"></i>Tu colonia</span><span><i style="background:#ffffff"></i>Seleccionada</span></div><span class="small muted" id="globeLegendNote">Cada parcela = 1 territorio · muestra visual sin wallet</span></div>
       </div>
       <aside id="targetPanel" class="panel targetPanel hidden" style="padding:13px">
-        <div class="row" id="targetHeader"><h3 style="margin:0">Territorio seleccionado</h3><span class="pill" id="targetStatus">Sin selección</span><button type="button" class="secondary" id="closeTargetPanel" aria-label="Cerrar detalle de parcela" style="padding:4px 9px;min-width:32px">×</button></div>
-        <div id="targetParcelInfo"><div class="eyebrow">Parcela</div><div style="font-size:30px;font-weight:900" id="targetTitle">Elegí una parcela</div></div>
+        <div class="row" id="targetHeader"><h3 style="margin:0">Parcela <span id="targetTitle" style="font-size:inherit;font-weight:900">—</span></h3><button type="button" class="secondary" id="closeTargetPanel" aria-label="Cerrar detalle de parcela" style="padding:4px 9px;min-width:32px">×</button></div><div style="font-size:30px;font-weight:900" id="targetTitle">Elegí una parcela</div></div>
         <div class="targetStats" id="targetStats">
           <div class="targetStat"><small>Defensa disponible</small><strong id="targetDefense">—</strong></div>
           <div class="targetStat"><small>Producción disponible</small><strong id="targetAccumulated">—</strong></div>
-          <div class="targetStat"><small>Estado</small><strong id="targetLandState">—</strong></div>
         </div>
         <div class="notice" id="targetNotice">Seleccioná una parcela para ver sus datos.</div>
          <div id="targetUpgradePanel" class="notice" style="display:none;margin-top:9px">
@@ -317,8 +315,8 @@ body{padding-bottom:104px}
            <button id="upgradeLandBtn" style="margin-top:8px;width:100%" disabled onclick="upgradeSelectedLand()">Mejorar parcela</button>
          </div>
 
-        <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar parcela seleccionada</button>
-        <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar esta parcela</button>
+        <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar</button>
+        <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar</button>
         <button id="targetAttackBoostBtn" class="secondary" disabled onclick="attackSelectedLandWithBoost()" style="display:none;margin-top:6px">⚡ Atacar con potenciador (+25 puntos)</button>
         <button id="targetShieldBtn" class="secondary" disabled onclick="activateSelectedShield()" style="display:none;margin-top:6px">🛡️ Activar escudo · 3 horas</button>
       </aside>
