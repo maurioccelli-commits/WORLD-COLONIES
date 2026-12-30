@@ -42,14 +42,22 @@ jobs:
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
           SEASON_ID: ${{ vars.SEASON_ID }}
           DEPLOYMENT_BLOCK: ${{ vars.DEPLOYMENT_BLOCK }}
+          WORLDCHAIN_MAX_TX_GAS: ${{ vars.WORLDCHAIN_MAX_TX_GAS }}
+          WORLDCHAIN_SEPOLIA_MAX_TX_GAS: ${{ vars.WORLDCHAIN_SEPOLIA_MAX_TX_GAS }}
         run: |
           set -euo pipefail
           test -n "$DEPLOYER_PRIVATE_KEY" || { echo "Missing MERKLE_FINALIZER_PRIVATE_KEY"; exit 1; }
           test -n "$SEASON_MANAGER_ADDRESS" || { echo "Missing SEASON_MANAGER_ADDRESS"; exit 1; }
           test -n "$DEPLOYMENT_BLOCK" || { echo "Missing DEPLOYMENT_BLOCK"; exit 1; }
           case "$FINALIZER_NETWORK" in
-            worldchain) test -n "$WORLDCHAIN_RPC_URL" ;;
-            worldchainSepolia) test -n "$WORLDCHAIN_SEPOLIA_RPC_URL" ;;
+            worldchain)
+              test -n "$WORLDCHAIN_RPC_URL"
+              test -n "$WORLDCHAIN_MAX_TX_GAS" || { echo "Missing WORLDCHAIN_MAX_TX_GAS"; exit 1; }
+              ;;
+            worldchainSepolia)
+              test -n "$WORLDCHAIN_SEPOLIA_RPC_URL"
+              test -n "$WORLDCHAIN_SEPOLIA_MAX_TX_GAS" || { echo "Missing WORLDCHAIN_SEPOLIA_MAX_TX_GAS"; exit 1; }
+              ;;
             *) echo "MERKLE_FINALIZER_NETWORK must be worldchain or worldchainSepolia"; exit 1 ;;
           esac
 
@@ -63,6 +71,7 @@ jobs:
           DEPLOYMENT_BLOCK: ${{ vars.DEPLOYMENT_BLOCK }}
           MERKLE_RANKING_OUTPUT_PATH: ./artifacts/merkle-ranking.json
           FINALIZER_NETWORK: ${{ vars.MERKLE_FINALIZER_NETWORK }}
+          MAX_TX_GAS: ${{ vars.MERKLE_FINALIZER_NETWORK == 'worldchain' && vars.WORLDCHAIN_MAX_TX_GAS || vars.WORLDCHAIN_SEPOLIA_MAX_TX_GAS }}
         run: npm run finalize:merkle-season -- --network "$FINALIZER_NETWORK"
 
     
