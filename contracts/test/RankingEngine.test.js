@@ -217,7 +217,7 @@ describe("RankingEngine", function () {
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
     await markProductionFinalized(production, token);
-    await ranking.finalize();
+    await ranking.continueFinalization(100);
     expect(await ranking.finalized()).to.equal(false);
     expect(await ranking.winnerCount()).to.equal(100);
 
