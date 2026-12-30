@@ -162,6 +162,48 @@ jobs:
           name: worldchain-mainnet-season-benchmark
           path: contracts/worldchain-mainnet-season-benchmark.json
           if-no-files-found: error
+      - name: Benchmark 100 players on a local World Chain Mainnet fork
+        env:
+          HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
+          WORLDCHAIN_MAINNET_FORK_URL: "https://worldchain-mainnet.g.alchemy.com/public"
+          PLAYERS: "100"
+          PLOTS_PER_PLAYER: "1"
+          AVATARS_PER_PLAYER: "1"
+          CLAIM_FREQUENCY: "1"
+          UPGRADE_COUNT: "0"
+          ATTACK_FREQUENCY: "1"
+          DEFENSE_FREQUENCY: "1"
+          PRIZE_CLAIMS: "100"
+          SEASON_DAYS: "3"
+          SEASON_BENCHMARK_REPORT_PATH: "worldchain-mainnet-season-benchmark-100.json"
+        run: npm run benchmark:season
+      - name: Upload 100-player season benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: worldchain-mainnet-season-benchmark-100
+          path: contracts/worldchain-mainnet-season-benchmark-100.json
+          if-no-files-found: error
+      - name: Benchmark 1000 players on a local World Chain Mainnet fork
+        env:
+          HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
+          WORLDCHAIN_MAINNET_FORK_URL: "https://worldchain-mainnet.g.alchemy.com/public"
+          PLAYERS: "1000"
+          PLOTS_PER_PLAYER: "1"
+          AVATARS_PER_PLAYER: "1"
+          CLAIM_FREQUENCY: "1"
+          UPGRADE_COUNT: "0"
+          ATTACK_FREQUENCY: "1"
+          DEFENSE_FREQUENCY: "1"
+          PRIZE_CLAIMS: "100"
+          SEASON_DAYS: "3"
+          SEASON_BENCHMARK_REPORT_PATH: "worldchain-mainnet-season-benchmark-1000.json"
+        run: npm run benchmark:season
+      - name: Upload 1000-player season benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: worldchain-mainnet-season-benchmark-1000
+          path: contracts/worldchain-mainnet-season-benchmark-1000.json
+          if-no-files-found: error
       - name: Simulate full World Chain Sepolia deployment on a local fork
         env:
           HARDHAT_FORK_WORLDCHAIN_SEPOLIA: "true"
