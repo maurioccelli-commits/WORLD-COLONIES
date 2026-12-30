@@ -274,7 +274,7 @@ async function selectGlobeLand(id){
  const isCurrent=()=>request===globeState.selectionRequest&&globeState.selected===id;
  $("targetPanel").classList.remove("hidden");
  globeState.selected=id;drawGlobe();$("targetUpgradePanel").style.display="none";
- $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
+ $("targetHeader").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
  setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","—");
  notice("targetNotice","Consultando datos de la parcela…");
  $("targetAttackBtn").disabled=true;$("targetAttackBtn").style.display="none";
@@ -285,7 +285,7 @@ async function selectGlobeLand(id){
   const own=!wallet&&(id===118||id===119||id===168||id===169);
   const occupied=!wallet&&((id>=118&&id<=125)||(id>=168&&id<=175)||(id>=318&&id<=323));
   setText("targetAccumulated","—");setText("targetDefense","—");
-  $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
+  $("targetHeader").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
   notice("targetNotice",wallet?"La vista del mundo está disponible. Los datos reales de esta parcela aparecerán cuando estén configurados los contratos de la temporada.":"Vista previa visual. Conectá tu billetera para consultar los datos reales.");
   updateTargetBuyButton();
   const previewAttack=$("targetAttackBtn");previewAttack.style.display=occupied&&!own?"":"none";previewAttack.disabled=true;
@@ -309,7 +309,7 @@ async function selectGlobeLand(id){
   if(!isCurrent())return;
   const accumulated=pending[1]??pending.amount??0n;
    updateTargetBuyButton();
-  $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
+  $("targetHeader").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
   setText("targetAccumulated",fmt(accumulated,tokenDecimals)+" "+tokenSymbol);
   setText("targetDefense",fmt(defenseAvailable,tokenDecimals)+"%");
   notice("targetNotice",mine?"Esta parcela pertenece a tu colonia.":combat?"Territorio ocupado. Solo está expuesta la producción que todavía no fue reclamada.":"El combate todavía no está configurado.",mine?"warn":combat?"good":"warn");
