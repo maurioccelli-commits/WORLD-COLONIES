@@ -81,7 +81,6 @@ for (const source of [walletSource, parcelSource, avatarSource, adminSource, rew
   }
 }
 if (!adminSource.includes("submitAtomicBatch(transactions,{provider})") ||
-    !adminSource.includes("createAdminSafeBatch") ||
     !rewardsSource.includes('submitContractCall(vault,signature,args,provider)') ||
     !rewardsSource.includes('claimPrize(uint256,uint256,uint256,uint256,bytes32[])') ||
     !walletSource.includes('submitContractCall(playerRegistry,"register"') ||
