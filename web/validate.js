@@ -108,8 +108,8 @@ if (!parcelSource.includes("buyAvailableLands.estimateGas") ||
     !parcelSource.includes("plannedLots=prepared.length") ||
     !parcelSource.includes("const requested=Number(input?.value||0)") ||
     !parcelSource.includes("await execute(half);await execute(quantity-half)") ||
-    !journalSource.includes("quantity>100") ||
-    !htmlSource.includes('max="16500"')) {
+    !purchaseJournalSource.includes("quantity>100") ||
+    !html.includes('max="16500"')) {
   throw new Error("Parcel purchases must accept a season-scale quantity and adaptively split safe atomic purchase lots.");
 }
 if (!productionSource.includes("claimBatch.estimateGas") ||
