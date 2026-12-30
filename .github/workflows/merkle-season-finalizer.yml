@@ -52,11 +52,11 @@ jobs:
           case "$FINALIZER_NETWORK" in
             worldchain)
               test -n "$WORLDCHAIN_RPC_URL"
-              test -n "$WORLDCHAIN_MAX_TX_GAS" || { echo "Missing WORLDCHAIN_MAX_TX_GAS"; exit 1; }
+              test "$WORLDCHAIN_MAX_TX_GAS" -gt 0 2>/dev/null || { echo "WORLDCHAIN_MAX_TX_GAS must be a positive decimal integer"; exit 1; }
               ;;
             worldchainSepolia)
               test -n "$WORLDCHAIN_SEPOLIA_RPC_URL"
-              test -n "$WORLDCHAIN_SEPOLIA_MAX_TX_GAS" || { echo "Missing WORLDCHAIN_SEPOLIA_MAX_TX_GAS"; exit 1; }
+              test "$WORLDCHAIN_SEPOLIA_MAX_TX_GAS" -gt 0 2>/dev/null || { echo "WORLDCHAIN_SEPOLIA_MAX_TX_GAS must be a positive decimal integer"; exit 1; }
               ;;
             *) echo "MERKLE_FINALIZER_NETWORK must be worldchain or worldchainSepolia"; exit 1 ;;
           esac
