@@ -84,7 +84,7 @@ describe("SeasonLiquidityManager", function () {
     const token0 = await liquidity.currency0();
     const token1 = await liquidity.currency1();
     expect(await permit2.allowance(await liquidity.getAddress(), token0, await positionManager.getAddress()))
-      .to.include(ethers.MaxUint160);
+      .to.include(((1n << 160n) - 1n));
     expect(await permit2.allowance(await liquidity.getAddress(), token1, await positionManager.getAddress()))
       .to.include(ethers.MaxUint160);
     expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("100") - 500n);
