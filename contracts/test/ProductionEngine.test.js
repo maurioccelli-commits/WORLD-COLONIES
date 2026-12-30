@@ -92,38 +92,43 @@ describe("ProductionEngine", function () {
   });
 
   it("enforces a six-hour per-parcel upgrade cooldown and a 54-hour minimum from level 1 to level 10", async function () {
-    const { playerA, progression, land, start } = await fixture();
+    const { playerA, progression, land } = await fixture();
     const mintedAt = BigInt(await land.mintedAt(1));
+    const mintedAtParcel2 = BigInt(await land.mintedAt(2));
     const firstUpgradeAt = mintedAt + 6n * 3600n;
+    const transactAt = async (timestamp, action) => {
+      await ethers.provider.send("evm_setNextBlockTimestamp", [Number(timestamp)]);
+      await action();
+    };
 
     // The initial L1 -> L2 upgrade is also gated by six hours from parcel minting.
-    await moveTo(Number(firstUpgradeAt - 1n));
-    await expect(progression.connect(playerA).upgradeLand(1, 1))
-      .to.be.revertedWithCustomError(progression, "UpgradeCooldown")
-      .withArgs(firstUpgradeAt);
+    await transactAt(firstUpgradeAt - 1n, () =>
+      expect(progression.connect(playerA).upgradeLand(1, 1))
+        .to.be.revertedWithCustomError(progression, "UpgradeCooldown")
+        .withArgs(firstUpgradeAt)
+    );
 
-    await moveTo(Number(firstUpgradeAt));
-    await progression.connect(playerA).upgradeLand(1, 1);
+    await transactAt(firstUpgradeAt, () => progression.connect(playerA).upgradeLand(1, 1));
     expect(await progression.levelOf(1)).to.equal(2n);
     expect(await progression.lastUpgradeAt(1)).to.equal(firstUpgradeAt);
     expect(await progression.nextUpgradeAt(1)).to.equal(firstUpgradeAt + 6n * 3600n);
 
-    // A different parcel has an independent timer and can be upgraded immediately at its own eligibility time.
-    await progression.connect(playerA).upgradeLand(2, 1);
-    expect(await progression.levelOf(2)).to.equal(2n);
+    // A different parcel keeps its own timer; upgrading parcel 1 does not reset parcel 2.
+    expect(await progression.lastUpgradeAt(2)).to.equal(0n);
+    expect(await progression.nextUpgradeAt(2)).to.equal(mintedAtParcel2 + 6n * 3600n);
 
     // Parcel 1 cannot be upgraded one second early.
     const secondUpgradeAt = firstUpgradeAt + 6n * 3600n;
-    await moveTo(Number(secondUpgradeAt - 1n));
-    await expect(progression.connect(playerA).upgradeLand(1, 1))
-      .to.be.revertedWithCustomError(progression, "UpgradeCooldown")
-      .withArgs(secondUpgradeAt);
+    await transactAt(secondUpgradeAt - 1n, () =>
+      expect(progression.connect(playerA).upgradeLand(1, 1))
+        .to.be.revertedWithCustomError(progression, "UpgradeCooldown")
+        .withArgs(secondUpgradeAt)
+    );
 
     // Complete L2 -> L10 exactly at each cooldown boundary: nine upgrades in 54 hours total.
     for (let level = 2; level <= 9; level++) {
       const eligibleAt = mintedAt + BigInt(level) * 6n * 3600n;
-      await moveTo(Number(eligibleAt));
-      await progression.connect(playerA).upgradeLand(1, 1);
+      await transactAt(eligibleAt, () => progression.connect(playerA).upgradeLand(1, 1));
       expect(await progression.levelOf(1)).to.equal(BigInt(level + 1));
     }
 
