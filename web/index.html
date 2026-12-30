@@ -127,6 +127,11 @@ body{padding-bottom:104px}
  .globeWallet{max-width:43vw}
 }
 
+/* Home-only hero, dashboard stats and wallet connection status */
+body:not(.home-page) .wrap>.hero,body:not(.home-page) .wrap>.grid{display:none!important}
+.wallet #walletState{display:none!important}
+body.home-page .wallet #walletState{display:inline!important}
+
 /* Rules index and independent detail pages — restored from the approved preview */
 .rulesIntro{margin:8px 0 16px}
 .rulesIntro h2{margin:4px 0;font-size:24px}
@@ -152,7 +157,7 @@ body{padding-bottom:104px}
 @media(max-width:520px){.rulesCards{grid-template-columns:1fr}.rulesCard{min-height:78px;padding:13px}.ruleDetail{padding:12px}.ruleDetail th,.ruleDetail td{padding:9px 7px}}
 </style>
 </head>
-<body>
+<body class="home-page">
 <main class="wrap">
 <header class="top">
   <div class="brand"><div class="logo"></div><div><div class="eyebrow">World Chain · Seasonal strategy</div><h1>WORLD COLONIES</h1></div></div>
