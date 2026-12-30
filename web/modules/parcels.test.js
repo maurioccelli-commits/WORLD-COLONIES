@@ -22,6 +22,8 @@ test("parcel cards display only the unclaimed production and claimable complete 
 test("grouped parcel quantity accepts the full sale inventory and divides work into operations of at most 100",()=>{
  assert.ok(source.includes("requested<1||requested>16500"));
  assert.ok(source.includes("const quantity=Math.min(idsCount,100)"));
+ assert.ok(source.includes("const requestedCost=price*BigInt(requested)"));
+ assert.ok(source.includes("if(wldBalance<requestedCost)"));
  assert.ok(source.includes("buyAvailableLands.estimateGas(quantity"));
  assert.ok(source.includes("const blockBudget=BigInt(block.gasLimit)*60n/100n"));
  assert.ok(source.includes("const safe=gas*125n/100n<=gasBudget"));
