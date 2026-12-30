@@ -42,6 +42,19 @@ test("backs down when larger estimates fail or exceed the gas budget", async () 
   assert.equal(result.batchSize, 20);
 });
 
+test("selects each permitted batch ceiling from 5 through 100", async () => {
+  for (const expected of [5, 10, 20, 50, 100]) {
+    const gasBudget = 8_500_000n;
+    const gasPerItem = gasBudget * 10_000n / (12_000n * BigInt(expected));
+    const result = await selectMaxSafeBatch({
+      provider: providerWithLimit(10_000_000n),
+      maxBatch: 100,
+      estimate: async (size) => BigInt(size) * gasPerItem
+    });
+    assert.equal(result.batchSize, expected);
+  }
+});
+
 test("checks candidates from the contractual maximum downward and picks the exact maximum", async () => {
   const calls = [];
   const result = await selectMaxSafeBatch({
