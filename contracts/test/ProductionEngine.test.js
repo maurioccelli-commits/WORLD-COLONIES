@@ -297,7 +297,7 @@ describe("ProductionEngine", function () {
       .to.be.revertedWithCustomError(engine, "ClaimsClosedAfterSeason");
   });
 
-  it("does not double-mint when a player repeats a wallet-wide claim", async function () {
+  it("does not double-mint when a player repeats an eligible-parcel claim", async function () {
     const { playerA, engine, token, start } = await fixture();
     await moveTo(start + 3 * 3600);
 
