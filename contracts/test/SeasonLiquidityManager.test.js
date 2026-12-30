@@ -100,7 +100,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await liquidity.positionTokenId()).to.equal(1n);
     expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
     expect(await poolManager.initialized()).to.equal(true);
-    expect(await poolManager.sqrtPriceX96()).to.equal(2n ** 96n);
+    expect(await poolManager.sqrtPriceX96()).to.equal(await expectedPrice(liquidity));
 
     const key = await poolManager.poolKey();
     expect(key.currency0.toLowerCase()).to.equal(
