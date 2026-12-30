@@ -1,7 +1,7 @@
 "use strict";
 
 const { ethers } = require("hardhat");
-const { selectMaxSafeBatch } = require("./auto-gas-batch");
+const { selectMaxSafeBatch, waitForAdaptiveDispatch } = require("./auto-gas-batch");
 
 const MANAGER_ABI = [
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
@@ -20,6 +20,7 @@ const PRODUCTION_ABI = [
   "function finalizationCursor() view returns(uint256)",
   "function finalizationMaxIndex() view returns(uint256)",
   "function finalizationSnapshotTaken() view returns(bool)",
+  "function MAX_LAND_IDS_PER_FINALIZATION() view returns(uint256)",
   "function finalizeSeason(uint256 maxLandIds)"
 ];
 const RANKING_ABI = [
@@ -29,6 +30,7 @@ const RANKING_ABI = [
   "function finalized() view returns(bool)",
   "function finalizationStarted() view returns(bool)",
   "function winnerCount() view returns(uint256)",
+  "function MAX_FINALIZE_BATCH() view returns(uint256)",
   "function continueFinalization(uint256 maxEntries)"
 ];
 const PRIZE_VAULT_ABI = [
@@ -135,16 +137,20 @@ async function main() {
       console.log("Producción pausada durante el cierre. El cursor queda preservado para la próxima ejecución.");
       return;
     }
+    const dispatch = await waitForAdaptiveDispatch(ethers.provider);
     const selected = await selectMaxSafeBatch({
       provider: ethers.provider,
-      maxBatch: 100,
+      maxBatch: Number(await production.MAX_LAND_IDS_PER_FINALIZATION()),
+      maxTxGas: process.env.MAX_TX_GAS ? BigInt(process.env.MAX_TX_GAS) : undefined,
       estimate: (size) => production.finalizeSeason.estimateGas(size)
     });
+    console.log("Ritmo adaptativo de producción", dispatch);
     console.log("Batch máximo seguro de producción", {
       batchSize: selected.batchSize,
       estimatedGas: selected.estimatedGas.toString(),
       gasLimit: selected.gasLimit.toString(),
-      gasBudget: selected.gasBudget.toString()
+      maxTxGas: selected.maxTxGas.toString(),
+      blockGasLimit: selected.blockGasLimit.toString()
     });
     const tx = await production.finalizeSeason(selected.batchSize, { gasLimit: selected.gasLimit });
     const receipt = await tx.wait();
@@ -165,11 +171,14 @@ async function main() {
       console.log("Ranking pausado. El cursor queda preservado para la próxima ejecución.");
       return;
     }
+    const dispatch = await waitForAdaptiveDispatch(ethers.provider);
     const selected = await selectMaxSafeBatch({
       provider: ethers.provider,
-      maxBatch: 100,
+      maxBatch: Number(await ranking.MAX_FINALIZE_BATCH()),
+      maxTxGas: process.env.MAX_TX_GAS ? BigInt(process.env.MAX_TX_GAS) : undefined,
       estimate: (size) => ranking.continueFinalization.estimateGas(size)
     });
+    console.log("Ritmo adaptativo de ranking", dispatch);
     console.log("Batch máximo seguro de ranking", {
       batchSize: selected.batchSize,
       estimatedGas: selected.estimatedGas.toString(),
