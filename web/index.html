@@ -169,7 +169,7 @@ body{padding-bottom:104px}
       <div class="row"><h3>🪐 Mis parcelas</h3><span class="pill" id="ownedCount">0 parcelas</span></div>
       <div id="landList" class="lands"><div class="empty">Conectá tu billetera para consultar tus parcelas.</div></div>
       <div class="action"><button id="claimAllBtn" disabled onclick="claimAllProduction()">Reclamar toda la producción</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button><span id="refreshStatus" class="small muted" role="status" aria-live="polite">Esperando billetera</span></div>
-      <p id="claimAllStatus" class="small muted" role="status" aria-live="polite">Cada parcela tiene su propio cooldown de 3 horas. Las parcelas elegibles se reclaman en lotes de hasta 100; cada lote requiere confirmar una transacción.</p>
+      <p id="claimAllStatus" class="small muted" role="status" aria-live="polite">Cada parcela tiene su propio cooldown de 3 horas. El sistema ajusta automáticamente el tamaño de cada lote según el gas disponible; cada transacción requiere confirmación en World App.</p>
       <div id="productionClaimNotice" class="notice" style="margin-top:8px">Solo se roba la producción que todavía no fue reclamada. Lo acreditado en tu billetera queda protegido.</div>
       <p class="small muted">Cada reclamo incluye toda la producción pendiente acumulada por tiempo transcurrido en todas tus parcelas; al cierre se liquida cualquier saldo restante.</p>
     </section>
