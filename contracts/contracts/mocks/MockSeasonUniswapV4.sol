@@ -79,3 +79,23 @@ contract MockSeasonV4PositionManager {
         nextTokenId += 1;
     }
 }
+
+contract MockSeasonLiquidityClock {
+    address public owner;
+    address public seasonToken;
+    uint64 public startTime;
+    uint64 public endTime;
+    bool public active;
+
+    constructor(address owner_, address seasonToken_) {
+        owner = owner_;
+        seasonToken = seasonToken_;
+    }
+
+    function seasons(uint256) external view returns (address token, uint64 start, uint64 end) {
+        return (seasonToken, startTime, endTime);
+    }
+
+    function isSeasonActive(uint256) external view returns (bool) { return active; }
+    function setActive(bool value) external { active = value; }
+}
