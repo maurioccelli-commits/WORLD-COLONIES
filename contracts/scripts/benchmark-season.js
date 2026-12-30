@@ -451,9 +451,10 @@ async function main() {
   }
 
   await moveTo(end + 1);
+  const finalizationBatchSize = Number(await production.MAX_LAND_IDS_PER_FINALIZATION());
   let finalizationBatches = 0;
   while (!(await production.productionFinalized())) {
-    await measure("keepers.productionFinalization", async () => production.finalizeSeason(100));
+    await measure("keepers.productionFinalization", async () => production.finalizeSeason(finalizationBatchSize));
     finalizationBatches++;
   }
 
@@ -542,6 +543,7 @@ async function main() {
       upgradesExecuted: players.reduce((sum, player) => sum + player.upgrades, 0),
       attacksExecuted: players.reduce((sum, player) => sum + player.attacks, 0),
       shieldsActivated: players.reduce((sum, player) => sum + player.shields, 0),
+      productionFinalizationBatchSize: finalizationBatchSize,
       productionFinalizationBatches: finalizationBatches,
       rankingCandidates: players.length,
       rankingWinners: snapshot.entries.length,
