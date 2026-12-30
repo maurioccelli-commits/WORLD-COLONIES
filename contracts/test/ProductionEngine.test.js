@@ -147,7 +147,7 @@ describe("ProductionEngine", function () {
   });
 
   it("checkpoints the old production rate before a parcel upgrade", async function () {
-    const { playerA, progression, engine, token, start } = await fixture(undefined, undefined, ethers.parseEther("50"));
+    const { playerA, land, progression, engine, token, start } = await fixture(undefined, undefined, ethers.parseEther("50"));
     await moveTo(start + 3 * 3600);
     const claimTx = await engine.connect(playerA).claimProduction();
     const claimReceipt = await claimTx.wait();
@@ -155,6 +155,9 @@ describe("ProductionEngine", function () {
     expect(await token.balanceOf(playerA.address)).to.be.greaterThanOrEqual(ethers.parseEther("300"));
     expect(await token.balanceOf(playerA.address)).to.be.lessThan(ethers.parseEther("300.1"));
 
+    const firstUpgradeAt = Number(await land.mintedAt(1)) + 6 * 3600;
+    await ethers.provider.send("evm_setNextBlockTimestamp", [firstUpgradeAt]);
+    await ethers.provider.send("evm_mine", []);
     const upgradeTx = await progression.connect(playerA).upgradeLand(1, 1); // Mining specialization, level 1 -> 2.
     const upgradeReceipt = await upgradeTx.wait();
     const upgradeBlock = await ethers.provider.getBlock(upgradeReceipt.blockNumber);
