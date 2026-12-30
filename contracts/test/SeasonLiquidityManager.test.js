@@ -10,6 +10,8 @@ describe("SeasonLiquidityManager", function () {
 
     const Clock = await ethers.getContractFactory("MockSeasonLiquidityClock");
     const clock = await Clock.deploy(owner.address, await cly.getAddress());
+    const currentTime = (await ethers.provider.getBlock("latest")).timestamp;
+    await clock.setEndTime(currentTime + 3600);
 
     const PoolManager = await ethers.getContractFactory("MockSeasonV4PoolManager");
     const poolManager = await PoolManager.deploy();
@@ -44,6 +46,18 @@ describe("SeasonLiquidityManager", function () {
       1000, 1000, now + 3600
     );
   }
+
+  it("keeps unseeded reserves locked until the season ends, then permits recovery", async function () {
+    const { treasury, wld, clock, liquidity } = await fixture();
+    const amount = ethers.parseEther("100");
+    await expect(liquidity.recoverUnseededFunds(await wld.getAddress(), treasury.address, amount))
+      .to.be.revertedWithCustomError(liquidity, "SeasonNotEnded");
+
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(await clock.endTime())]);
+    await liquidity.recoverUnseededFunds(await wld.getAddress(), treasury.address, amount);
+    expect(await wld.balanceOf(treasury.address)).to.equal(amount);
+    expect(await liquidity.poolSeeded()).to.equal(false);
+  });
 
   it("does not mint or seed before the season is active", async function () {
     const { liquidity, poolManager } = await fixture();
