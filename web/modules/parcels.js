@@ -228,7 +228,7 @@ function updateTargetBuyButton(){
  btn.style.display=canBuy?"":"none";
  btn.title=canBuy?"Comprar la parcela #"+id:"La compra no está disponible para esta parcela.";
  updateLandBatchControls();
- const showDetails=!!id&&!available;
+ const showDetails=!!id;
  $("targetHeader").style.display=showDetails?"":"none";
  $("targetParcelInfo").style.display=showDetails?"":"none";
  $("targetStats").style.display=showDetails?"":"none";
