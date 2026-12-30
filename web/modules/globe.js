@@ -239,10 +239,18 @@ async function selectGlobeLand(id){
   if(mine&&progression){
    const level=Number(await progression.levelOf(id));const specialization=Number(await progression.specializationOf(id));
    const cost=ethers.parseUnits(String(10*Math.pow(2,level-1)),tokenDecimals);
+   let cooldownRemaining=null;
+   try{
+    const [nextUpgradeAt,latestBlock]=await Promise.all([progression.nextUpgradeAt(id),provider.getBlock("latest")]);
+    cooldownRemaining=Math.max(0,Number(nextUpgradeAt)-Number(latestBlock.timestamp));
+   }catch{
+    cooldownRemaining=null;
+   }
    $("targetUpgradePanel").style.display=Number(seasonState)===2&&level<10?"":"none";
    $("landSpecialization").value=String(specialization);$("landSpecialization").disabled=level>1;
-   setText("targetUpgradeCost","Nivel "+level+" → "+(level+1)+" · costo "+fmtExact(cost,tokenDecimals)+" CLY");
-   setDisabled("upgradeLandBtn",level>=10||await token.freeBalanceOf(wallet)<cost);
+   const cooldownText=cooldownRemaining===null?" · No se pudo verificar el cooldown on-chain":cooldownRemaining>0?" · Disponible en "+timeString(cooldownRemaining):" · Mejora disponible";
+   setText("targetUpgradeCost","Nivel "+level+" → "+(level+1)+" · costo "+fmtExact(cost,tokenDecimals)+" CLY"+cooldownText);
+   setDisabled("upgradeLandBtn",level>=10||cooldownRemaining===null||cooldownRemaining>0||await token.freeBalanceOf(wallet)<cost);
   }else $("targetUpgradePanel").style.display="none";
 
   const [usedRaw,playerWindow,currentWindow,avatarCount,balance,lastTargetWindow,boosts,shields,shieldUntil]=await Promise.all([
