@@ -275,7 +275,7 @@ async function selectGlobeLand(id){
  $("targetPanel").classList.remove("hidden");
  globeState.selected=id;drawGlobe();$("targetUpgradePanel").style.display="none";
  $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
- setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","—");setText("targetLandState","—");setText("targetStatus","Consultando");
+ setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","—");
  notice("targetNotice","Consultando datos de la parcela…");
  $("targetAttackBtn").disabled=true;$("targetAttackBtn").style.display="none";
  $("targetAttackBoostBtn").disabled=true;$("targetAttackBoostBtn").style.display="none";
@@ -284,12 +284,11 @@ async function selectGlobeLand(id){
  if(!land||!provider){
   const own=!wallet&&(id===118||id===119||id===168||id===169);
   const occupied=!wallet&&((id>=118&&id<=125)||(id>=168&&id<=175)||(id>=318&&id<=323));
-  setText("targetLandState",own?"Tuya":occupied?"Ocupada":"Disponible");
-  setText("targetStatus",own?"Tuya":occupied?"Ocupada":"Disponible");
   setText("targetAccumulated","—");setText("targetDefense","—");
   $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
   notice("targetNotice",wallet?"La vista del mundo está disponible. Los datos reales de esta parcela aparecerán cuando estén configurados los contratos de la temporada.":"Vista previa visual. Conectá tu billetera para consultar los datos reales.");
   updateTargetBuyButton();
+  const previewAttack=$("targetAttackBtn");previewAttack.style.display=occupied&&!own?"":"none";previewAttack.disabled=true;
   return;
  }
  try{
@@ -297,8 +296,7 @@ async function selectGlobeLand(id){
   if(!isCurrent())return;
   if(!owner){
    setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","0 "+tokenSymbol);
-   setText("targetLandState","Disponible");setText("targetStatus","Disponible");
-   notice("targetNotice","Parcela disponible. La compra se realiza desde Mis parcelas.");
+   notice("targetNotice","Parcela disponible para comprar.");
    updateTargetBuyButton();return;
   }
   const mine=owner.toLowerCase()===wallet.toLowerCase();
@@ -310,8 +308,7 @@ async function selectGlobeLand(id){
   ]);
   if(!isCurrent())return;
   const accumulated=pending[1]??pending.amount??0n;
-  setText("targetLandState",mine?"Tuya":"Ocupada");
-  setText("targetStatus",mine?"Tuya":"Ocupada");updateTargetBuyButton();
+   updateTargetBuyButton();
   $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
   setText("targetAccumulated",fmt(accumulated,tokenDecimals)+" "+tokenSymbol);
   setText("targetDefense",fmt(defenseAvailable,tokenDecimals)+"%");
@@ -357,7 +354,7 @@ async function selectGlobeLand(id){
   const alreadyTargeted=BigInt(lastTargetWindow)===BigInt(currentWindow)+1n;
   const attackPhase=Number(combatPhase)===2||Number(combatPhase)===3;
   const canAttack=!mine&&!!combat&&attackPhase&&avatarCount>used&&attackPercent>0&&accumulated>0n&&!alreadyTargeted;
-  setDisabled("targetAttackBtn",!canAttack);$("targetAttackBtn").style.display=canAttack?"":"none";
+  setDisabled("targetAttackBtn",!canAttack);$("targetAttackBtn").style.display=mine?"none":"";
   const boostButton=$("targetAttackBoostBtn");
   if(boostButton){boostButton.style.display=canAttack&&boosts>0n?"":"none";boostButton.disabled=!canAttack||boosts===0n;}
   const shieldButton=$("targetShieldBtn");
@@ -368,7 +365,7 @@ async function selectGlobeLand(id){
   }
  }catch(e){
   if(!isCurrent())return;
-  setText("targetLandState","No disponible");setText("targetStatus","Error");updateTargetBuyButton();$("targetAttackBtn").style.display="none";
+  updateTargetBuyButton();$("targetAttackBtn").style.display="none";
   notice("targetNotice","No se pudieron consultar los datos de esta parcela.");
  }
 }
