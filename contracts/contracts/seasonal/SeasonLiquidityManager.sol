@@ -72,6 +72,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     error SeasonNotActive();
     error PoolAlreadySeeded();
     error PoolNotSeeded();
+    error SeasonNotEnded();
     error InsufficientLiquidityFunds();
     error PositionMintFailed();
     error InvalidResidualToken();
@@ -231,7 +232,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         if (!poolSeeded) revert PoolNotSeeded();
         if (
             positionManager.ownerOf(positionTokenId) != address(this) ||
-            liquidity == 0 || amount0Max == 0 || amount1Max == 0 || deadline < block.timestamp
+            liquidity == 0 || (amount0Max == 0 && amount1Max == 0) || deadline < block.timestamp
         ) revert InvalidPoolConfiguration();
 
         IERC20 asset0 = IERC20(currency0);
@@ -254,7 +255,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         _revokePositionManagerApproval(asset1);
         uint256 amount0Spent = before0 - asset0.balanceOf(address(this));
         uint256 amount1Spent = before1 - asset1.balanceOf(address(this));
-        if (amount0Spent == 0 || amount1Spent == 0) revert InsufficientLiquidityFunds();
+        if (amount0Spent == 0 && amount1Spent == 0) revert InsufficientLiquidityFunds();
         emit LiquidityPositionIncreased(positionTokenId, liquidity, amount0Spent, amount1Spent);
     }
 
@@ -319,6 +320,17 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
             asset0.balanceOf(recipient) - before0,
             asset1.balanceOf(recipient) - before1
         );
+    }
+
+    /// @notice Recovers WLD/CLY if the season ends without the pool ever being seeded.
+    /// @dev Prevents the reserved liquidity funds from remaining stranded when no CLY inventory became available.
+    function recoverUnseededFunds(address token, address recipient, uint256 amount) external onlyOwner nonReentrant {
+        if (poolSeeded) revert PoolAlreadySeeded();
+        if (recipient == address(0) || (token != address(wld) && token != address(cly))) revert InvalidResidualToken();
+        (, , uint64 endTime) = seasonManager.seasons(seasonId);
+        if (block.timestamp < endTime) revert SeasonNotEnded();
+        IERC20(token).safeTransfer(recipient, amount);
+        emit ResidualWithdrawn(token, recipient, amount);
     }
 
     /// @notice Transfers only unspent WLD/CLY remaining in this manager after the initial position is seeded.
