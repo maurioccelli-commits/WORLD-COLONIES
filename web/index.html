@@ -177,8 +177,7 @@ body.home-page .wallet #walletState{display:inline!important}
   <button class="tab" data-tab="lands" aria-label="Mis parcelas"><span class="hudIcon" aria-hidden="true">🪐</span><span>Mis parcelas</span></button>
   <button class="tab" data-tab="combat" aria-label="Mundo"><span class="hudIcon" aria-hidden="true">🌐</span><span>Mundo</span></button>
   <button class="tab" data-tab="avatars" aria-label="Mis avatares"><span class="hudIcon" aria-hidden="true">🛡️</span><span>Mis avatares</span></button>
-  <button class="tab" data-tab="market" aria-label="Mercado"><span class="hudIcon" aria-hidden="true">🔄</span><span>Mercado</span></button>
-  <button class="tab" data-tab="ranking" aria-label="Ranking"><span class="hudIcon" aria-hidden="true">🏆</span><span>Ranking</span></button>
+  <button class="tab" data-tab="market" aria-label="Mercado"><span class="hudIcon" aria-hidden="true">🔄</span><span>Mercado</span></button>  <button class="tab" data-tab="ranking" aria-label="Ranking"><span class="hudIcon" aria-hidden="true">🏆</span><span>Ranking</span></button>
   <button class="tab" data-tab="rules" aria-label="Reglas"><span class="hudIcon" aria-hidden="true">📜</span><span>Reglas</span></button>
   <button class="tab hidden" id="adminTab" data-tab="admin">Administración</button>
 </nav>
@@ -357,8 +356,7 @@ body.home-page .wallet #walletState{display:inline!important}
     <div class="row"><h3>📡 Actividad on-chain</h3><span class="small muted" id="blockStatus">Sin conexión</span></div>
     <div id="activity" class="log">Esperando conexión con WORLD COLONIES…</div>
   </section>
-<section class="panel" style="margin-top:12px">
-    <h3>🗓️ Creador de temporadas</h3>
+<section class="panel" style="margin-top:12px">    <h3>🗓️ Creador de temporadas</h3>
     <p class="small muted">Prepará una nueva temporada con un token propio y calendario inmutable. Las tres fases se calculan automáticamente en partes iguales. La vista previa solo consulta la red; no crea ni despliega nada.</p>
     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
       <div><label class="small" for="seasonDurationPreset">Duración total</label>
@@ -466,12 +464,12 @@ body.home-page .wallet #walletState{display:inline!important}
     <section class="panel">
       <h3>ℹ️ Cómo funciona</h3>
       <ul class="small">
-        <li>El token de cada temporada se intercambia contra WLD real en su pool de Uniswap.</li>
-        <li>Comprar o vender se ejecuta en Uniswap y requiere confirmar la operación desde tu billetera.</li>
+        <li>El token de cada temporada se intercambia contra WLD real en su pool.</li>
+        <li>Comprar o vender requiere confirmar la operación desde tu billetera.</li>
         <li>WORLD COLONIES no añade una comisión propia al intercambio; se aplican las comisiones y condiciones del pool.</li>
         <li>Los tokens comprados pueden utilizarse en el juego, pero no generan elegibilidad para el ranking.</li>
       </ul>
-      <div class="notice" style="margin-top:12px">El precio depende de la liquidez disponible y del deslizamiento de la operación. Revisá los importes en Uniswap antes de confirmar.</div>
+      <div class="notice" style="margin-top:12px">El precio depende de la liquidez disponible y del deslizamiento de la operación. Revisá los importes  antes de confirmar.</div>
     </section>
   </div>
 </section>
@@ -537,8 +535,7 @@ body.home-page .wallet #walletState{display:inline!important}
     <div id="rule-prizes" class="ruleDetail panel hidden">
       <h3>🏆 Ranking y premios</h3>
       <div class="notice good"><b>Tu puntuación histórica no depende del saldo actual de CLY.</b></div>
-      <ul class="small">
-        <li>La producción efectivamente reclamada y los robos válidos con botín positivo generan puntos de ranking.</li>
+      <ul class="small">        <li>La producción efectivamente reclamada y los robos válidos con botín positivo generan puntos de ranking.</li>
         <li>Comprar, recibir, vender, transferir o gastar CLY no crea ni elimina puntos históricos. Las transferencias siguen habilitadas después del cierre y durante la revisión Merkle; el saldo actual determina la fuerza de ataques futuros.</li>
         <li>Para cobrar un premio WLD, debés poseer al menos una parcela comprada en esa temporada y quemar CLY por un importe exactamente igual a tu puntuación final, en la misma transacción que entrega el premio. No necesitás conservar un saldo elegible del snapshot: podés reunir los CLY después.</li>
         <div style="overflow-x:auto;margin:12px 0"><table class="table"><thead><tr><th>Puesto</th><th>Porcentaje del pozo</th></tr></thead><tbody>
