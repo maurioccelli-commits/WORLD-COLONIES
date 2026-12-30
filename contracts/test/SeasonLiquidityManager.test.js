@@ -143,6 +143,10 @@ describe("SeasonLiquidityManager", function () {
       .to.be.revertedWithCustomError(liquidity, "OwnableUnauthorizedAccount");
     await expect(liquidity.seedPool(3000, 60, -100, 120, 2n ** 96n, 100000, 1000, 1000, now + 3600))
       .to.be.revertedWithCustomError(liquidity, "InvalidPoolConfiguration");
+    await expect(liquidity.seedPool(10000, 200, -120, 120, 2n ** 96n, 100000, 1000, 1000, now + 3600))
+      .to.be.revertedWithCustomError(liquidity, "InvalidPoolConfiguration");
+    await expect(liquidity.seedPool(3000, 10, -120, 120, 2n ** 96n, 100000, 1000, 1000, now + 3600))
+      .to.be.revertedWithCustomError(liquidity, "InvalidPoolConfiguration");
     await seed(liquidity);
     await expect(seed(liquidity)).to.be.revertedWithCustomError(liquidity, "PoolAlreadySeeded");
   });
