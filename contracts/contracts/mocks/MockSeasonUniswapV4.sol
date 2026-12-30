@@ -64,13 +64,13 @@ contract MockSeasonV4PositionManager {
         require(actions.length == 2 && uint8(actions[0]) == 0x02 && uint8(actions[1]) == 0x0d, "ACTIONS");
         (
             MockSeasonV4PoolKey memory key,
-            int24,
-            int24,
-            uint256,
+            int24 ignoredLowerTick,
+            int24 ignoredUpperTick,
+            uint256 ignoredLiquidity,
             uint128 amount0Max,
             uint128 amount1Max,
             address recipient,
-            bytes memory
+            bytes memory ignoredHookData
         ) = abi.decode(params[0], (MockSeasonV4PoolKey, int24, int24, uint256, uint128, uint128, address, bytes));
         require(recipient != address(0), "RECIPIENT");
         permit2.transferFrom(msg.sender, address(this), amount0Max / 2, key.currency0);
