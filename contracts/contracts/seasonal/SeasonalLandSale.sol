@@ -56,6 +56,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     uint256 public liquidityReserveAccrued;
     uint256 public parcelSalesSinceLiquidityBatch;
     uint256 public constant LIQUIDITY_BATCH_LANDS = 10;
+    bool public presaleRemainderFlushed;
     bool public liquidityTreasuryConfigured;
     uint256 public immutable initialLandPrice;
 
@@ -163,15 +164,18 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     function flushLiquidityReserve() external nonReentrant {
         uint256 seasonId = landNFT.seasonId();
         (, uint64 startTime, uint64 endTime) = seasonManager.seasons(seasonId);
-        if (block.timestamp < startTime || block.timestamp < endTime && block.timestamp < startTime) revert LiquidityBatchNotReady();
+        if (block.timestamp < startTime) revert LiquidityBatchNotReady();
+        bool presaleRemainder = !presaleRemainderFlushed;
+        if (!presaleRemainder && block.timestamp < endTime) revert LiquidityBatchNotReady();
         if (!liquidityTreasuryConfigured || liquidityTreasury == address(this)) revert InvalidLiquidityTreasury();
+        if (presaleRemainder) presaleRemainderFlushed = true;
         uint256 accrued = liquidityReserveAccrued;
         uint256 parcelCount = parcelSalesSinceLiquidityBatch;
-        if (accrued == 0 || parcelCount == 0) revert LiquidityBatchAlreadyForwarded();
+        if (accrued == 0 || parcelCount == 0) return;
         liquidityReserveAccrued = 0;
         parcelSalesSinceLiquidityBatch = 0;
         wld.safeTransfer(liquidityTreasury, accrued);
-        emit LiquidityBatchForwarded(parcelCount, accrued, liquidityTreasury, block.timestamp < endTime);
+        emit LiquidityBatchForwarded(parcelCount, accrued, liquidityTreasury, presaleRemainder);
     }
 
     function landPrice() public view returns (uint256) { return seasonManager.landPriceOf(landNFT.seasonId()); }
