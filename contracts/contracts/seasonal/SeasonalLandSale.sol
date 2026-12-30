@@ -152,10 +152,11 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         // Existing partial reserves remain here until a complete 10-parcel batch or presale flush.
         if (parcelSalesSinceLiquidityBatch >= LIQUIDITY_BATCH_LANDS && liquidityReserveAccrued != 0) {
             uint256 accrued = liquidityReserveAccrued;
+            uint256 parcelCount = parcelSalesSinceLiquidityBatch;
             liquidityReserveAccrued = 0;
             parcelSalesSinceLiquidityBatch %= LIQUIDITY_BATCH_LANDS;
             wld.safeTransfer(treasury, accrued);
-            emit LiquidityBatchForwarded(LIQUIDITY_BATCH_LANDS, accrued, treasury, false);
+            emit LiquidityBatchForwarded(parcelCount - parcelSalesSinceLiquidityBatch, accrued, treasury, false);
         }
     }
 
