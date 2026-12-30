@@ -99,13 +99,16 @@ if (!adminSource.includes("submitAtomicBatch(transactions,{provider})") ||
     !avatarSource.includes('submitContractCall(currentWld,"approve"')) {
   throw new Error("Player registration, rewards, upgrades, approvals, and administrative operations must be routed through MiniKit (or Safe export).");
 }
-if (!productionSource.includes('submitContractCall(currentProduction,"claimProduction"') ||
+if (!productionSource.includes('submitContractCall(currentProduction,"claimBatch"') ||
+     !productionSource.includes('currentProduction.lastClaimAt(id)') ||
+     !productionSource.includes('currentLand.mintedAt(id)') ||
+     productionSource.includes('lastGlobalClaimAt') ||
     !combatSource.includes('const method=useBoost?"attackWithBoost":"attack"') ||
     !combatSource.includes('submitContractCall(currentCombat,method,[id],provider)') ||
     !combatSource.includes('submitContractCall(combatConsumables,"activateShield"') ||
     !combatSource.includes('submitAtomicBatch([') ||
     !rewardsSource.includes('submitContractCall(vault,"finalizeSeason"')) {
-  throw new Error("Production, combat, consumables, and season-finalization writes must use the confirmed MiniKit adapter.");
+  throw new Error("Production claims must use per-parcel cooldowns and bounded claimBatch writes; combat, consumables, and season-finalization must use the confirmed MiniKit adapter.");
 }
 if (/new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(seasonsSource) ||
     /new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(tokensSource)) {
