@@ -99,7 +99,7 @@ function initGlobe(){
   $("globeZoomIn").addEventListener("click",()=>setGlobeZoom(globeState.zoom*1.35));
   $("globeZoomOut").addEventListener("click",()=>setGlobeZoom(globeState.zoom/1.35));
   $("globeReset").addEventListener("click",()=>{globeState.yaw=-.48;globeState.pitch=.18;globeState.rotation=null;ensureGlobeRotation();globeState.zoom=1.12;drawGlobe()});
-  $("closeTargetPanel").addEventListener("click",()=>{$("targetPanel").classList.add("is-hidden")});
+  $("closeTargetPanel").addEventListener("click",()=>{$("targetPanel").classList.add("hidden")});
   window.addEventListener("resize",resizeGlobe);
  }
  drawGlobe();
@@ -269,7 +269,7 @@ function setGlobeZoom(z,deferDraw=false){
  globeState.zoom=next;if(!deferDraw)drawGlobe();
 }
 async function selectGlobeLand(id){
- $("targetPanel").classList.remove("is-hidden");
+ $("targetPanel").classList.remove("hidden");
  globeState.selected=id;drawGlobe();$("targetUpgradePanel").style.display="none";
  $("targetHeader").style.display="";$("targetParcelInfo").style.display="";$("targetStats").style.display="";$("targetNotice").style.display="";
  setText("targetTitle","#"+id);setText("targetDefense","—");setText("targetAccumulated","—");setText("targetLandState","—");setText("targetStatus","Consultando");
