@@ -11,6 +11,7 @@ interface IProgressionSeasonCollection {
 interface IProgressionLand {
     function ownerOf(uint256 tokenId) external view returns (address);
     function landCountOf(address account) external view returns (uint256);
+    function mintedAt(uint256 tokenId) external view returns (uint64);
 }
 
 interface IProgressionSeasonManager {
@@ -38,6 +39,7 @@ interface IProgressionProductionEngine {
 contract LandProgression is Ownable {
     uint256 public constant TOKEN = 1e18;
     uint8 public constant MAX_LEVEL = 10;
+    uint256 public constant UPGRADE_COOLDOWN = 6 hours;
 
     enum Specialization {
         None,
@@ -51,6 +53,8 @@ contract LandProgression is Ownable {
     uint256 public immutable seasonId;
 
     mapping(uint256 => uint8) private _levelOf;
+    /// @notice Timestamp of the most recent successful upgrade for each parcel.
+    mapping(uint256 => uint64) public lastUpgradeAt;
     mapping(uint256 => Specialization) public specializationOf;
     mapping(address => uint256) public defensiveParcelCountOf;
     address public adminController;
@@ -66,6 +70,7 @@ contract LandProgression is Ownable {
     error SeasonNotActive();
     error NotLandOwner();
     error MaxLevelReached();
+    error UpgradeCooldown(uint256 availableAt);
     error InvalidSpecialization();
     error SpecializationLocked();
     error AdminOwnerMismatch();
@@ -152,18 +157,25 @@ contract LandProgression is Ownable {
         }
         _levelOf[landId] = level;
         specializationOf[landId] = specialization;
+        // Administrative level assignments start a fresh six-hour wait before another upgrade.
+        lastUpgradeAt[landId] = level > 1 ? uint64(block.timestamp) : 0;
         emit AdminParcelAssigned(msg.sender, parcelOwner, landId, level, specialization);
     }
 
     /// @notice Upgrades one parcel. The player chooses specialization only on level 1 -> 2.
-    /// @dev Base costs double from 10 CLY for level 1→2 to 2,560 CLY for level 9→10. Mining/defensive parcels pay a 25% surcharge on each upgrade; payment is burned atomically.
+    /// @dev Each parcel has its own six-hour cooldown, including the initial wait from minting to L1→L2. Thus L1→L10 takes at least 54 hours. Costs double from 10 to 2,560 CLY; specialized parcels pay a 25% surcharge.
     function upgradeLand(uint256 landId, Specialization specialization) external {
         if (!seasonManager.isModuleOperational(seasonId, 4)) revert ModulePaused();
         if (!seasonManager.isSeasonActive(seasonId)) revert SeasonNotActive();
         if (landNFT.ownerOf(landId) != msg.sender) revert NotLandOwner();
-        _checkpointBeforeChange(landId);
 
         uint8 currentLevel = _levelOf[landId];
+        uint256 previousUpgradeAt = lastUpgradeAt[landId];
+        if (previousUpgradeAt == 0) previousUpgradeAt = IProgressionLand(address(landNFT)).mintedAt(landId);
+        uint256 availableAt = previousUpgradeAt + UPGRADE_COOLDOWN;
+        if (block.timestamp < availableAt) revert UpgradeCooldown(availableAt);
+
+        _checkpointBeforeChange(landId);
         if (currentLevel == 0) currentLevel = 1;
         if (currentLevel >= MAX_LEVEL) revert MaxLevelReached();
         if (uint8(specialization) > uint8(Specialization.Defensive)) revert InvalidSpecialization();
@@ -188,6 +200,7 @@ contract LandProgression is Ownable {
         seasonToken.burnFree(msg.sender, cost);
         uint8 newLevel = currentLevel + 1;
         _levelOf[landId] = newLevel;
+        lastUpgradeAt[landId] = uint64(block.timestamp);
 
         emit LandUpgraded(msg.sender, landId, currentLevel, newLevel, specializationOf[landId], cost);
     }
@@ -197,6 +210,15 @@ contract LandProgression is Ownable {
         landNFT.ownerOf(landId);
         uint8 level = _levelOf[landId];
         return level == 0 ? 1 : level;
+    }
+
+    /// @notice Earliest timestamp at which this parcel may be upgraded again.
+    function nextUpgradeAt(uint256 landId) external view returns (uint256) {
+        levelOf(landId);
+        if (_levelOf[landId] >= MAX_LEVEL) return 0;
+        uint256 referenceTime = lastUpgradeAt[landId];
+        if (referenceTime == 0) referenceTime = IProgressionLand(address(landNFT)).mintedAt(landId);
+        return referenceTime + UPGRADE_COOLDOWN;
     }
 
     /// @notice Mining parcels gain 2.5 percentage points per level, reaching +25% at level 10.
