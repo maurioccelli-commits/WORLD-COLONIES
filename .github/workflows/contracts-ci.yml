@@ -85,15 +85,16 @@ jobs:
           WORLDCHAIN_MAINNET_FORK_URL: "https://worldchain-mainnet.g.alchemy.com/public"
           REQUIRE_ADMIN_OWNER_ADDRESS: "true"
           REQUIRE_TREASURY_ADDRESSES: "true"
-          ADMIN_OWNER_ADDRESS: "0x308794581982374cf34d91494cb9f7fdd1e2c856"
-          ADMIN_OWNER_TYPE: "smart-account"
-          DEVELOPMENT_TREASURY_ADDRESS: "0x308794581982374cf34d91494cb9f7fdd1e2c856"
-          CREATOR_TREASURY_ADDRESS: "0x308794581982374cf34d91494cb9f7fdd1e2c856"
+          ADMIN_OWNER_ADDRESS: "0x9980305c44450fC469b307640F6861eCE6Ec2cA2"
+          ADMIN_OWNER_TYPE: "safe"
+          DEVELOPMENT_TREASURY_ADDRESS: "0x000000000000000000000000000000000000dEaD"
+          CREATOR_TREASURY_ADDRESS: "0x000000000000000000000000000000000000bEEF"
           SEASON_DURATION_DAYS: "3"
           LAND_PRESALE_DURATION_SECONDS: "259200"
           SEASON_START_DELAY_SECONDS: "345600"
           WLD_TOKEN_ADDRESS: "0x2cFc85d8E48F8EAB294be644d9E25C3030863003"
-          # Local fork simulation values only; not a Mainnet deployment configuration.
+          # Local fork simulation only: Safe is the admin; treasury EOAs are inert test placeholders, not production treasury assignments.
+          # Never copy these treasury placeholders into a Mainnet deployment.
           LAND_PRICE_WLD: "1"
           COMBAT_AVATAR_PRICE_WLD: "2.5"
           SHIELD_PRICE_WLD: "0.05"
@@ -110,7 +111,7 @@ jobs:
           node - <<'NODE'
           const fs = require("node:fs");
           const report = JSON.parse(fs.readFileSync("worldchain-mainnet-fork-simulation.json", "utf8"));
-          const expectedOwner = "0x308794581982374cf34d91494cb9f7fdd1e2c856";
+          const expectedOwner = "0x9980305c44450fC469b307640F6861eCE6Ec2cA2";
           if (report.adminOwner?.toLowerCase() !== expectedOwner.toLowerCase()) throw new Error("Fork report admin owner does not match the designated wallet.");
           if (Number(report.seasonDurationSeconds) !== 3 * 24 * 60 * 60) throw new Error("Fork report season duration is not the configured 3-day trial.");
           if (Number(report.landPresaleDurationSeconds) !== 3 * 24 * 60 * 60) throw new Error("Fork report parcel presale duration does not match the configured 72-hour trial.");
