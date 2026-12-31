@@ -28,8 +28,9 @@ async function refreshMerkleRanking(signal,sessionEpoch,requestedWallet,currentT
   setText("rankingLiveStatus",snapshot.mode==="merkle-final"?"MERKLE · "+snapshot.root.slice(0,10)+"…":"LIVE · bloque #"+snapshot.snapshotBlock);
   setText("prizePool",fmt(pool,18)+" WLD");
   setText("myPrize",hasAllocation?fmt(BigInt(entry.amount),18)+" WLD":"0 WLD");
-  const canFinalize=rootPublished&&!finalized&&currentVault&&BigInt(block.timestamp)>=BigInt(await currentVault.publishedAt(seasonId))+BigInt(await currentVault.ROOT_REVIEW_PERIOD());
-  setDisabled("finalizeBtn",!canFinalize);
+  // Prize finality is an administrator-only action after the three internal audit checks.
+  setDisabled("finalizeBtn",true);
+  const finalizeButton=$("finalizeBtn");if(finalizeButton)finalizeButton.textContent="Revisión administrativa de premios";
   setDisabled("claimPrizeBtn",!finalized||!hasAllocation||claimed);
   notice("prizeNotice",claimed?"Tu premio ya fue reclamado.":hasAllocation&&finalized?"Tu premio está disponible para reclamar.":hasAllocation?"Tu asignación está publicada; espera la finalización tras el período de revisión.":finalized?"No tenés una asignación de premio en esta temporada.":"La clasificación se calcula fuera de la blockchain y se verifica con la raíz Merkle al cerrar la temporada.",hasAllocation?"good":"");
   const rows=rankingRowsHtml(snapshot.entries.map(row=>row.account),snapshot.entries.map(row=>row.score6!==undefined?BigInt(row.score6):BigInt(row.score)/1000000000000n),6);
