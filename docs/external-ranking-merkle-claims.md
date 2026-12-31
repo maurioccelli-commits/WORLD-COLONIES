@@ -72,8 +72,8 @@ El ranking en vivo y el definitivo admiten hasta 100 posiciones. Después de pub
 2. El finalizador liquida la producción restante en lotes acotados. Deben quedar finalizados tanto ProductionEngine como SeasonToken.
 3. El indexador escanea los eventos `ScoreAccrued` desde el bloque de despliegue hasta el bloque snapshot y consulta las métricas y la elegibilidad de cada candidato en ese mismo bloque.
 4. El administrador o un finalizador autorizado para esa temporada publica raíz, bloque snapshot, cantidad de ganadores y total asignado. El vault rechaza más de 100 ganadores y, si hay al menos uno, exige que la asignación declarada sea exactamente igual al pozo completo.
-5. Se abre un período público de revisión de 24 horas. Durante ese período, el administrador puede cancelar una raíz aún no finalizada y publicar una corregida.
-6. Cumplido el plazo, `finalizeSeason` habilita los claims. La función de finalización es pública; el workflow automatizado puede ejecutarla una vez vencida la revisión si está habilitado.
+5. Tras publicar la raíz, la administración ejecuta las tres comprobaciones internas: ranking, billeteras/eligibilidad y cálculos. No existe espera obligatoria.
+6. Cuando las tres comprobaciones están registradas como OK, únicamente la administración puede ejecutar manualmente `finalizeSeason` para habilitar los claims. La función no es pública y el workflow automatizado nunca la ejecuta.
 7. Cada ganador reclama una sola vez con su prueba Merkle. El plazo de claim es de 30 días desde el cierre de temporada.
 
 El contrato comprueba que el bloque snapshot no sea anterior al bloque en que se finalizó la producción. Esto evita publicar una fotografía previa a la liquidación final.
@@ -88,7 +88,7 @@ Después de 30 días desde el cierre, cualquier cuenta puede ejecutar el barrido
 
 ## Límites y controles de verificación
 
-La prueba Merkle garantiza que wallet, snapshot, puntuación, puesto e importe pertenecen a la raíz publicada. **El contrato no recalcula el ranking completo ni demuestra que el indexador haya incluido a todos los candidatos.** Tampoco existe un challenge on-chain que permita disputar automáticamente una raíz incorrecta. Las 24 horas son una ventana de revisión operativa exclusivamente interna.
+La prueba Merkle garantiza que wallet, snapshot, puntuación, puesto e importe pertenecen a la raíz publicada. **El contrato no recalcula el ranking completo ni demuestra que el indexador haya incluido a todos los candidatos.** Tampoco existe un challenge on-chain que permita disputar automáticamente una raíz incorrecta. La revisión es operativa y exclusivamente interna; no tiene plazo mínimo ni espera obligatoria.
 
 Antes de dejar que la raíz se finalice, un operador independiente debe reconstruir el snapshot desde la misma red, SeasonManager, bloque de despliegue y bloque snapshot, y comparar como mínimo:
 - chainId y direcciones de SeasonManager, SeasonToken, LandNFT y MerklePrizeVault;
