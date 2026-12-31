@@ -768,8 +768,53 @@ async function runPrizeAuditCheck(id){
   if(s.root.toLowerCase()!==root.toLowerCase()||BigInt(s.snapshotBlock)!==BigInt(snapshotBlock)||BigInt(s.entries.length)!==BigInt(winners))throw Error("Snapshot, raíz o cantidad de ganadores no coincide con la cadena.");
   if(id===0){
    if(s.entries.some((e,i)=>Number(e.rank)!==i+1))throw Error("Ranking con puestos faltantes o fuera de orden.");
-   const t=new ethers.Contract(s.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
+   const rankingAbi=[
+    "function productionFinalized() view returns(bool)",
+    "function rankingScoreOf(address) view returns(uint256)",
+    "function productionScoreOf(address) view returns(uint256)",
+    "function theftScoreOf(address) view returns(uint256)",
+    "function validTheftCountOf(address) view returns(uint256)",
+    "function lastScoreAccruedAt(address) view returns(uint64)"
+   ];
+   const t=new ethers.Contract(s.token,rankingAbi,readProvider||provider);
    if(!(await t.productionFinalized()))throw Error("La producción no está finalizada.");
+   const rows=[];
+   for(let i=0;i<s.entries.length;i+=8){
+    const batch=await Promise.all(s.entries.slice(i,i+8).map(async e=>{
+     const account=ethers.getAddress(e.account);
+     const [score,production,theft,count,last]=await Promise.all([
+      t.rankingScoreOf(account,{blockTag:s.snapshotBlock}),
+      t.productionScoreOf(account,{blockTag:s.snapshotBlock}),
+      t.theftScoreOf(account,{blockTag:s.snapshotBlock}),
+      t.validTheftCountOf(account,{blockTag:s.snapshotBlock}),
+      t.lastScoreAccruedAt(account,{blockTag:s.snapshotBlock})
+     ]);
+     const scale=10n**12n;
+     if(BigInt(e.score)!==BigInt(score)||
+        BigInt(e.score6)!==BigInt(score)/scale||
+        BigInt(e.productionScore6)!==BigInt(production)/scale||
+        BigInt(e.theftScore6)!==BigInt(theft)/scale||
+        BigInt(e.validTheftCount)!==BigInt(count)||
+        BigInt(e.lastScoreAccruedAt)!==BigInt(last)){
+      throw Error("Las métricas del ranking no coinciden con el estado on-chain: "+account);
+     }
+     return {account,score:BigInt(score)/scale,production:BigInt(production)/scale,
+      theft:BigInt(theft)/scale,count:BigInt(count),last:BigInt(last)};
+    }));
+    rows.push(...batch);
+   }
+   const compare=(a,b)=>{
+    if(a.score!==b.score)return a.score>b.score?-1:1;
+    if(a.production!==b.production)return a.production>b.production?-1:1;
+    if(a.theft!==b.theft)return a.theft>b.theft?-1:1;
+    if(a.count!==b.count)return a.count>b.count?-1:1;
+    if(a.last!==b.last)return a.last<b.last?-1:1;
+    const aa=a.account.toLowerCase(),bb=b.account.toLowerCase();
+    return aa<bb?-1:aa>bb?1:0;
+   };
+   for(let i=1;i<rows.length;i++){
+    if(compare(rows[i-1],rows[i])>0)throw Error("El orden del ranking no respeta la puntuación y los desempates lexicográficos en la posición "+(i+1)+".");
+   }
   }else if(id===1){
    const t=new ethers.Contract(s.token,["function rankingScoreOf(address) view returns(uint256)"],readProvider||provider);
    const managerRead=new ethers.Contract(addr("seasonManager"),["function seasonLandNFT(uint256) view returns(address)"],readProvider||provider);
