@@ -192,10 +192,9 @@ async function prepareSeasonCreation(){
 }
 async function runMerkleHealthProbe(key,timeout){
  if(!vault||!manager)return {configured:false,detail:"MerklePrizeVault o SeasonManager no están configurados."};
- const [seasonData,finalized,rootPublished,pool,winners,snapshotBlock,publishedAt,reviewPeriod,totalAllocated]=await timeout(Promise.all([
+ const [seasonData,finalized,rootPublished,pool,winners,snapshotBlock,totalAllocated]=await timeout(Promise.all([
   manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rootPublished(seasonId),
-  vault.prizePool(seasonId),vault.winnerCount(seasonId),vault.snapshotBlock(seasonId),
-  vault.publishedAt(seasonId),vault.ROOT_REVIEW_PERIOD(),vault.totalAllocated(seasonId)
+  vault.prizePool(seasonId),vault.winnerCount(seasonId),vault.snapshotBlock(seasonId),vault.totalAllocated(seasonId)
  ]));
  const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
@@ -241,8 +240,7 @@ async function runMerkleHealthProbe(key,timeout){
   return {ok:true,degraded:!rankingOperational||Number(rankingState)!==0||emergencyPaused||(!snapshot.entries.length&&ended),detail:"Indexador externo "+(rankingOperational?"operativo":"pausado")+" · módulo "+(labels[Number(rankingState)]||"DESCONOCIDO")+". Modo "+snapshot.mode+"; "+snapshot.entries.length+" entradas visibles; bloque #"+snapshot.snapshotBlock+"; producción finalizada: "+(productionFinalized?"sí":"no")+"."};
  }
  if(key==="finalization"){
-  const reviewEnds=BigInt(publishedAt)+BigInt(reviewPeriod);
-  const reviewComplete=rootPublished&&BigInt(latestBlock.timestamp)>=reviewEnds;
+  const reviewComplete=rootPublished;
   const blocked=ended&&(!productionFinalized||!rootPublished||!rankingOperational||Number(rankingState)!==0||!prizeOperational||Number(prizeState)!==0||emergencyPaused);
   return {ok:true,degraded:blocked,detail:"Temporada terminada: "+(ended?"sí":"no")+"; producción liquidada: "+(productionFinalized?"sí":"no")+"; raíz Merkle: "+(rootPublished?"publicada":"pendiente")+"; snapshot: "+snapshotBlock+"; ganadores: "+winners+"; revisión: "+(reviewComplete?"completa":rootPublished?"en curso":"no iniciada")+"; finalidad: "+(finalized?"completa":"pendiente")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
  }
@@ -726,8 +724,7 @@ async function executeAvatarGrant(){
 const PRIZE_AUDIT_ABI=[
  "function rootPublished(uint256) view returns(bool)","function seasonFinalized(uint256) view returns(bool)",
  "function merkleRoot(uint256) view returns(bytes32)","function snapshotBlock(uint256) view returns(uint256)",
- "function publishedAt(uint256) view returns(uint256)","function ROOT_REVIEW_PERIOD() view returns(uint64)",
- "function winnerCount(uint256) view returns(uint256)","function prizePool(uint256) view returns(uint256)",
+  "function winnerCount(uint256) view returns(uint256)","function prizePool(uint256) view returns(uint256)",
  "function totalAllocated(uint256) view returns(uint256)","function auditCheckPassed(uint256,uint8) view returns(bool)",
  "function setAuditCheck(uint256,uint8,bool)","function finalizeSeason(uint256)","function cancelMerkleRoot(uint256)",
  "function verifyPrize(uint256,address,uint256,uint256,uint256,bytes32[]) view returns(bool)"
@@ -736,13 +733,10 @@ const PRIZE_AUDIT_SCHEDULE=[1500,1000,700,500,400,350,300,250,200,150,...Array(2
 function prizeAuditContract(){return new ethers.Contract(addr("prizeVault"),PRIZE_AUDIT_ABI,readProvider||provider)}
 async function refreshPrizeAuditPanel(){
  try{
-  const a=prizeAuditContract(),[published,finalized,at,period,flags]=await Promise.all([
-   a.rootPublished(seasonId),a.seasonFinalized(seasonId),a.publishedAt(seasonId),a.ROOT_REVIEW_PERIOD(),
-   Promise.all([0,1,2].map(i=>a.auditCheckPassed(seasonId,i)))
-  ]);
-  const block=await (readProvider||provider).getBlock("latest"),ready=published&&BigInt(block.timestamp)>=BigInt(at)+BigInt(period);
+  const a=prizeAuditContract(),[published,finalized,flags]=await Promise.all([a.rootPublished(seasonId),a.seasonFinalized(seasonId),Promise.all([0,1,2].map(i=>a.auditCheckPassed(seasonId,i)))]);
+  const ready=published;
   for(let i=0;i<3;i++){
-   setText("prizeAuditCheck"+i+"Status",flags[i]?"OK · registrado on-chain":finalized?"Cerrado":ready?"Pendiente":"Esperando fin de las 24 horas");
+   setText("prizeAuditCheck"+i+"Status",flags[i]?"OK · registrado on-chain":finalized?"Cerrado":ready?"Pendiente":"Esperando publicación de la raíz");
    setDisabled("prizeAuditCheck"+i+"Btn",!adminExecutionReady||!ready||finalized);
   }
   setText("prizeAuditSummary",finalized?"Claims habilitados.":flags.every(Boolean)?"3/3 OK · listo para lanzar el claim.":flags.filter(Boolean).length+"/3 verificaciones OK.");
@@ -754,9 +748,8 @@ async function runPrizeAuditCheck(id){
  const labels=["ranking","billeteras y elegibilidad","cálculos"];
  try{
   if(!adminExecutionReady||!wallet)throw Error("Conectá la cuenta administrativa o un firmante autorizado del Safe verificado.");
-  const a=prizeAuditContract(),[published,finalized,at,period]=await Promise.all([a.rootPublished(seasonId),a.seasonFinalized(seasonId),a.publishedAt(seasonId),a.ROOT_REVIEW_PERIOD()]);
-  const block=await (readProvider||provider).getBlock("latest");
-  if(!published||finalized||BigInt(block.timestamp)<BigInt(at)+BigInt(period))throw Error("La raíz debe estar publicada, la revisión de 24 horas terminada y los claims bloqueados.");
+  const a=prizeAuditContract(),[published,finalized]=await Promise.all([a.rootPublished(seasonId),a.seasonFinalized(seasonId)]);
+  if(!published||finalized)throw Error("La raíz debe estar publicada y los claims todavía bloqueados.");
   setText("prizeAuditCheck"+id+"Status","Comprobando…");setDisabled("prizeAuditCheck"+id+"Btn",true);
   const s=await fetchExternalRanking(seasonId);
   if(s.mode!=="merkle-final"||!Array.isArray(s.entries))throw Error("El indexador no devolvió el snapshot Merkle final.");
@@ -887,20 +880,17 @@ async function refreshSeasonFinalizationStatus(){
   {
    if(!cfg.rankingApiUrl)throw Error("El indexador externo no está configurado en web/config.js.");
    if(!vault||!manager){setText("seasonFinalizationStatus","MerklePrizeVault o SeasonManager no configurados.");if(button)button.disabled=true;return;}
-   const [seasonData,finalized,published,publishedAt,reviewPeriod,winners,snapshotBlock]=await Promise.all([
-    manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rootPublished(seasonId),vault.publishedAt(seasonId),
-    vault.ROOT_REVIEW_PERIOD(),vault.winnerCount(seasonId),vault.snapshotBlock(seasonId)
-   ]);
+   const [seasonData,finalized,published,winners,snapshotBlock]=await Promise.all([manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rootPublished(seasonId),vault.winnerCount(seasonId),vault.snapshotBlock(seasonId)]);
    const latest=await (readProvider||provider).getBlock("latest");
    const ended=Number(latest.timestamp)>=Number(seasonData.endTime);
    const tokenRead=new ethers.Contract(seasonData.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
    const productionFinalized=await tokenRead.productionFinalized();
-   const reviewComplete=published&&BigInt(latest.timestamp)>=BigInt(publishedAt)+BigInt(reviewPeriod);
+   const reviewComplete=published;
    setText("seasonFinalizationStatus",(ended?"Temporada terminada. ":"Temporada activa. ")+
     "Producción: "+(productionFinalized?"liquidada":"pendiente")+" · raíz Merkle: "+(published?"publicada":"pendiente")+
-    " · snapshot #"+snapshotBlock+" · ganadores "+winners+" · revisión "+(reviewComplete?"completa":published?"en curso":"no iniciada")+
+    " · snapshot #"+snapshotBlock+" · ganadores "+winners+" · auditoría interna "+(reviewComplete?"disponible":published?"pendiente":"no iniciada")+
     " · temporada "+(finalized?"finalizada":"pendiente")+".");
-   if(button)button.disabled=!ended||!published||finalized||!reviewComplete;
+   if(button)button.disabled=true;
    return;
   }
   if(!vault||!manager){setText("seasonFinalizationStatus","PrizeVault o SeasonManager no configurados.");if(button)button.disabled=true;return;}
@@ -928,20 +918,12 @@ async function continueSeasonFinalization(){
   {
    if(!cfg.rankingApiUrl)throw Error("El indexador externo no está configurado en web/config.js.");
    if(!vault||!manager)throw Error("MerklePrizeVault o SeasonManager no configurados.");
-   const [seasonData,finalized,published,publishedAt,reviewPeriod]=await Promise.all([
-    manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rootPublished(seasonId),
-    vault.publishedAt(seasonId),vault.ROOT_REVIEW_PERIOD()
-   ]);
+   const [seasonData,finalized,published]=await Promise.all([manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rootPublished(seasonId)]);
    const latest=await (readProvider||provider).getBlock("latest");
    if(Number(latest.timestamp)<Number(seasonData.endTime))throw Error("El cierre solo puede continuar después del final de la temporada.");
-   if(!published)throw Error("Primero debe publicarse y revisarse la raíz Merkle.");
+   if(!published)throw Error("Primero debe publicarse la raíz Merkle.");
    if(finalized)throw Error("La temporada ya está finalizada.");
-   if(BigInt(latest.timestamp)<BigInt(publishedAt)+BigInt(reviewPeriod))throw Error("El período público de revisión de la raíz Merkle todavía no terminó.");
-   if(!window.confirm("La raíz Merkle ya cumplió el período de revisión. ¿Finalizar la temporada y habilitar las reclamaciones individuales?"))return;
-   setDisabled("continueSeasonFinalizationBtn",true);
-   const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(vault,"finalizeSeason",[seasonId],provider);
-   setText("seasonFinalizationStatus","Finalidad Merkle confirmada · "+result.transactionHash);
-   await refreshSeasonFinalizationStatus();await refreshSeasonWinnersReview();await runOneHealthCheck("rewards");return;
+   throw Error("La habilitación de claims se ejecuta exclusivamente desde Auditoría interna, después de registrar las tres comprobaciones OK.");
   }
   if(!vault||!manager)throw Error("PrizeVault o SeasonManager no configurados.");
   const [seasonData,finalized]=await Promise.all([manager.seasons(seasonId),vault.seasonFinalized(seasonId)]);
