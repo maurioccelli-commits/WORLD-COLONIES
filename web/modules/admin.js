@@ -115,7 +115,10 @@ async function previewSeasonCreation(){
   if(!block)throw Error("No se pudo consultar el último bloque.");
   if(!adminOwnerAddress||owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("El propietario de SeasonManager cambió. Volvé a verificar el acceso administrativo.");
   const previous=count>0n?await c.seasons(count):null;
-  const schedule=WCSeasonCreator.buildSchedule(BigInt(block.timestamp),previous?BigInt(previous.endTime):0n,selectedSeasonDuration());
+  const presaleHours=BigInt(($("seasonPresaleHours")?.value||"72").trim());
+  if(presaleHours<0n||presaleHours>0xffffffffffffffffn/3600n)throw Error("La preventa debe ser una cantidad válida de horas no negativa.");
+  const presaleSeconds=presaleHours*3600n;
+  const schedule=WCSeasonCreator.buildSchedule(BigInt(block.timestamp),previous?BigInt(previous.endTime):0n,selectedSeasonDuration(),presaleSeconds+86400n);
   const id=BigInt(count)+1n,phase=formatPhaseDuration(schedule.phaseDurationSeconds);
   seasonCreationPreview={id,schedule,owner,chainId:BigInt(network.chainId)};
   const name=$("seasonTokenName"),symbol=$("seasonTokenSymbol");
@@ -128,8 +131,9 @@ async function previewSeasonCreation(){
    "Fase 2 · Producción + ataques: "+formatSeasonTimestamp(schedule.phaseOneEnd)+" → "+formatSeasonTimestamp(schedule.phaseTwoEnd)+" ("+phase+").",
    "Fase 3 · Guerra total: "+formatSeasonTimestamp(schedule.phaseTwoEnd)+" → "+formatSeasonTimestamp(schedule.endTime)+" ("+phase+").",
    "Cierre: "+formatSeasonTimestamp(schedule.endTime)+".",
+   "Preventa de parcelas: "+presaleHours+" horas, desde "+formatSeasonTimestamp(schedule.startTime-presaleSeconds)+".",
    "Precios iniciales: parcela "+$("seasonLandPrice")?.value+" WLD · avatar "+$("seasonAvatarPrice")?.value+" WLD · escudo "+$("seasonShieldPrice")?.value+" WLD · potenciador "+$("seasonAttackBoostPrice")?.value+" WLD.",
-   "Inicio calculado con 24 h de preparación y sin solapamiento con la temporada anterior."
+   "Inicio calculado con 24 h de preparación más la preventa configurada y sin solapamiento con la temporada anterior."
   ].join("\n"));
   if(button){button.disabled=!adminExecutionReady;button.textContent=adminSafeMode?"Preparar lote Safe 2-de-3":"Crear temporada";}
   return seasonCreationPreview;
@@ -162,10 +166,14 @@ async function prepareSeasonCreation(){
   const managerAddress=addr("seasonManager");
   const descriptor={to:managerAddress,abi:["function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)"],method:"createSeason(string,string,uint64,uint64)",args:[tokenName,tokenSymbol,preview.schedule.startTime.toString(),duration]};
   const pricesDescriptor={to:managerAddress,abi:["function setSeasonPrices(uint256 seasonId,uint256 landPrice,uint256 avatarPrice,uint256 shieldPrice,uint256 attackBoostPrice)"],method:"setSeasonPrices",args:[preview.id,...prices]};
+  const presaleHours=BigInt(($("seasonPresaleHours")?.value||"72").trim());
+  if(presaleHours<0n||presaleHours>0xffffffffffffffffn/3600n)throw Error("La preventa debe ser una cantidad válida de horas no negativa.");
+  const presaleSeconds=presaleHours*3600n;
+  const presaleDescriptor={to:managerAddress,abi:["function setLandPresaleDuration(uint256 seasonId,uint64 durationSeconds)"],method:"setLandPresaleDuration",args:[preview.id,presaleSeconds]};
   const mode=adminSafeMode?"preparar un lote Safe 2-de-3":"crear la temporada y fijar sus precios con la billetera propietaria";
-  if(!window.confirm("Se propone la temporada #"+preview.id+" de "+duration+" días, inicio "+formatSeasonTimestamp(preview.schedule.startTime)+" y cierre "+formatSeasonTimestamp(preview.schedule.endTime)+". No se abrirán ventas ni se desplegarán módulos. ¿Confirmás "+mode+"?"))return;
+  if(!window.confirm("Se propone la temporada #"+preview.id+" de "+duration+" días, preventa de "+presaleHours+" horas, inicio "+formatSeasonTimestamp(preview.schedule.startTime)+" y cierre "+formatSeasonTimestamp(preview.schedule.endTime)+". Precios configurables: parcela "+$("seasonLandPrice")?.value+", avatar "+$("seasonAvatarPrice")?.value+", escudo "+$("seasonShieldPrice")?.value+" y potenciador "+$("seasonAttackBoostPrice")?.value+" WLD. No se abrirán ventas ni se desplegarán módulos. ¿Confirmás "+mode+"?"))return;
   setDisabled("prepareSeasonCreationBtn",true);
-  await submitAdminOperations([descriptor,pricesDescriptor],"WORLD COLONIES · Crear temporada "+preview.id,"Crear token propio y temporada #"+preview.id+" de "+duration+" días y configurar precios WLD de parcela/avatar/escudo/potenciador antes del inicio. Inicio "+preview.schedule.startTime+"; cierre "+preview.schedule.endTime+". Revisar calendario y precios antes de firmar.");
+  await submitAdminOperations([descriptor,pricesDescriptor,presaleDescriptor],"WORLD COLONIES · Crear temporada "+preview.id,"Crear token propio y temporada #"+preview.id+" de "+duration+" días, configurar preventa de "+presaleHours+" horas y precios WLD de parcela/avatar/escudo/potenciador antes del inicio. Inicio "+preview.schedule.startTime+"; cierre "+preview.schedule.endTime+". Revisar calendario y precios antes de firmar.");
   if(adminSafeMode){
    setText("seasonCreatorPreview","Lote Safe preparado para la temporada #"+preview.id+". No se creó la temporada: descargá el JSON del panel de firma Safe, importalo y ejecutalo con dos firmas.");
   }else{
@@ -176,16 +184,18 @@ async function prepareSeasonCreation(){
     "function landPriceOf(uint256) view returns(uint256)",
     "function avatarPriceOf(uint256) view returns(uint256)",
     "function shieldPriceOf(uint256) view returns(uint256)",
-    "function attackBoostPriceOf(uint256) view returns(uint256)"
+    "function attackBoostPriceOf(uint256) view returns(uint256)",
+    "function landPresaleDurationOf(uint256) view returns(uint64)"
    ],readProvider||provider);
    const countAfter=await c.seasonCount();
    if(BigInt(countAfter)!==preview.id)throw Error("La transacción se confirmó, pero seasonCount no coincide con el ID propuesto. Revisá el evento SeasonCreated antes de continuar.");
-   const [created,configuredPrices]=await Promise.all([
+   const [created,configuredPrices,configuredPresale]=await Promise.all([
     c.seasons(preview.id),
-    Promise.all([c.landPriceOf(preview.id),c.avatarPriceOf(preview.id),c.shieldPriceOf(preview.id),c.attackBoostPriceOf(preview.id)])
+    Promise.all([c.landPriceOf(preview.id),c.avatarPriceOf(preview.id),c.shieldPriceOf(preview.id),c.attackBoostPriceOf(preview.id)]),
+    c.landPresaleDurationOf(preview.id)
    ]);
-   if(configuredPrices.some((value,index)=>value!==prices[index]))throw Error("La temporada fue creada, pero la verificación de precios on-chain no coincide. No habilites las ventas; revisá la configuración.");
-   setText("seasonCreatorPreview","Temporada #"+preview.id+" creada y precios verificados on-chain. Token: "+created.token+" · inicio: "+formatSeasonTimestamp(created.startTime)+" · cierre: "+formatSeasonTimestamp(created.endTime)+". Precios: parcela "+ethers.formatEther(configuredPrices[0])+" WLD · avatar "+ethers.formatEther(configuredPrices[1])+" WLD · escudo "+ethers.formatEther(configuredPrices[2])+" WLD · potenciador "+ethers.formatEther(configuredPrices[3])+" WLD. Las ventas siguen cerradas y faltan desplegar/configurar los módulos.");
+   if(configuredPrices.some((value,index)=>value!==prices[index])||configuredPresale!==presaleSeconds)throw Error("La temporada fue creada, pero la verificación on-chain de precios o preventa no coincide. No habilites las ventas; revisá la configuración.");
+   setText("seasonCreatorPreview","Temporada #"+preview.id+" creada. Duración "+duration+" días · preventa "+presaleHours+" horas. Token: "+created.token+" · inicio: "+formatSeasonTimestamp(created.startTime)+" · cierre: "+formatSeasonTimestamp(created.endTime)+". Precios: parcela "+ethers.formatEther(configuredPrices[0])+" WLD · avatar "+ethers.formatEther(configuredPrices[1])+" WLD · escudo "+ethers.formatEther(configuredPrices[2])+" WLD · potenciador "+ethers.formatEther(configuredPrices[3])+" WLD. Los parámetros están verificados on-chain. Las ventas siguen cerradas y faltan desplegar/configurar los módulos.");
    log("Temporada #"+preview.id+" creada. Confirmar el token y continuar la preparación de módulos.");
   }
  }catch(error){setText("seasonCreatorPreview",error.shortMessage||error.message||String(error));setDisabled("prepareSeasonCreationBtn",false);}
