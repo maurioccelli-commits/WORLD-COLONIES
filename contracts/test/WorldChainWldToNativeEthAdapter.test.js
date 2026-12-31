@@ -50,6 +50,16 @@ describe("WorldChainWldToNativeEthAdapter", function () {
       .to.be.revertedWithCustomError(adapter, "ReserveAlreadyConfigured");
   });
 
+
+  it("rejects a quote below the required native ETH minimum", async function () {
+    const { reserve, adapter, router } = await fixture();
+    await router.setOutput(ethers.parseEther("0.001"));
+    const deadline = (await ethers.provider.getBlock("latest")).timestamp + 300;
+    await expect(adapter.connect(reserve).swapWldForNativeEth(
+      ethers.parseEther("1"), ethers.parseEther("0.0015"), deadline
+    )).to.be.revertedWith("too little output");
+  });
+
   it("rejects an expired swap deadline", async function () {
     const { reserve, adapter } = await fixture();
     await expect(adapter.connect(reserve).swapWldForNativeEth(1, 1, 1))
