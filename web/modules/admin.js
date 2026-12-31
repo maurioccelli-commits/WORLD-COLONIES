@@ -753,7 +753,7 @@ async function refreshPrizeAuditPanel(){
 async function runPrizeAuditCheck(id){
  const labels=["ranking","billeteras y elegibilidad","cálculos"];
  try{
-  if(!adminExecutionReady||!wallet||wallet.toLowerCase()!==adminOwnerAddress?.toLowerCase())throw Error("Conectá la billetera propietaria.");
+  if(!adminExecutionReady||!wallet)throw Error("Conectá la cuenta administrativa o un firmante autorizado del Safe verificado.");
   const a=prizeAuditContract(),[published,finalized,at,period]=await Promise.all([a.rootPublished(seasonId),a.seasonFinalized(seasonId),a.publishedAt(seasonId),a.ROOT_REVIEW_PERIOD()]);
   const block=await (readProvider||provider).getBlock("latest");
   if(!published||finalized||BigInt(block.timestamp)<BigInt(at)+BigInt(period))throw Error("La raíz debe estar publicada, la revisión de 24 horas terminada y los claims bloqueados.");
@@ -801,7 +801,7 @@ async function runPrizeAuditCheck(id){
 }
 async function cancelPrizeRoot(){
  try{
-  if(!adminExecutionReady||!wallet||wallet.toLowerCase()!==adminOwnerAddress?.toLowerCase())throw Error("Solo la billetera propietaria puede cancelar la raíz.");
+  if(!adminExecutionReady||!wallet)throw Error("Solo la cuenta propietaria o un firmante autorizado del Safe verificado puede cancelar la raíz.");
   const a=prizeAuditContract();
   if(!(await a.rootPublished(seasonId))||await a.seasonFinalized(seasonId))throw Error("No hay una raíz revisable que se pueda cancelar.");
   if(!window.confirm("La cancelación elimina la raíz Merkle y reinicia las tres verificaciones. Después habrá que corregir el problema y publicar una nueva raíz. ¿Continuar?"))return;
@@ -814,7 +814,7 @@ async function cancelPrizeRoot(){
 }
 async function launchPrizeClaims(){
  try{
-  if(!adminExecutionReady||!wallet||wallet.toLowerCase()!==adminOwnerAddress?.toLowerCase())throw Error("Solo la billetera propietaria puede lanzar los claims.");
+  if(!adminExecutionReady||!wallet)throw Error("Solo la cuenta propietaria o un firmante autorizado del Safe verificado puede lanzar los claims.");
   const a=prizeAuditContract(),flags=await Promise.all([0,1,2].map(i=>a.auditCheckPassed(seasonId,i)));
   if(!flags.every(Boolean))throw Error("Se requieren las tres verificaciones internas en OK.");
   if(!window.confirm("Las tres verificaciones están OK. ¿Lanzar el claim de premios de la temporada "+seasonId+"?"))return;
