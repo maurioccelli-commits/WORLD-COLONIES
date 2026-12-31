@@ -33,7 +33,8 @@ const ETH_USD_ID = "0x3d15f7018db5cc80838b684361aaa100bfadf8a11e02d5c1c92e9c6af4
 
     await provider.send("hardhat_setBalance", [operator.address, "0x1c6bf52634000"]); // 0.0005 ETH, below the USD 2 trigger
     await provider.send("hardhat_setBalance", [poolAddress, "0x56bc75e2d63100000"]); // 100 ETH for impersonated pool gas
-    const poolSigner = await ethers.getImpersonatedSigner(poolAddress);
+    await provider.send("hardhat_impersonateAccount", [poolAddress]);
+    const poolSigner = await ethers.getSigner(poolAddress);
 
     const Adapter = await ethers.getContractFactory("WorldChainWldToNativeEthAdapter");
     const adapter = await Adapter.deploy(safe.address, WLD, WETH, SWAP_ROUTER, 3000);
@@ -71,5 +72,6 @@ const ETH_USD_ID = "0x3d15f7018db5cc80838b684361aaa100bfadf8a11e02d5c1c92e9c6af4
     expect(operatorAfter).to.be.greaterThanOrEqual(targetWei);
     expect(await wld.balanceOf(await reserve.getAddress())).to.be.lessThan(budget);
     expect(ethToUsd6(operatorAfter, price, 6)).to.be.greaterThanOrEqual(3_000_000n);
+    await provider.send("hardhat_stopImpersonatingAccount", [poolAddress]);
   });
 });
