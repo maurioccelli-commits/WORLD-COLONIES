@@ -729,7 +729,7 @@ const PRIZE_AUDIT_ABI=[
  "function publishedAt(uint256) view returns(uint256)","function ROOT_REVIEW_PERIOD() view returns(uint64)",
  "function winnerCount(uint256) view returns(uint256)","function prizePool(uint256) view returns(uint256)",
  "function totalAllocated(uint256) view returns(uint256)","function auditCheckPassed(uint256,uint8) view returns(bool)",
- "function setAuditCheck(uint256,uint8,bool)","function finalizeSeason(uint256)",
+ "function setAuditCheck(uint256,uint8,bool)","function finalizeSeason(uint256)","function cancelMerkleRoot(uint256)",
  "function verifyPrize(uint256,address,uint256,uint256,uint256,bytes32[]) view returns(bool)"
 ];
 const PRIZE_AUDIT_SCHEDULE=[1500,1000,700,500,400,350,300,250,200,150,...Array(20).fill(100),...Array(20).fill(50),...Array(50).fill(33)];
@@ -797,6 +797,19 @@ async function runPrizeAuditCheck(id){
   try{const a=prizeAuditContract();if(await a.auditCheckPassed(seasonId,id))await submitAdminOperations([{to:addr("prizeVault"),abi:PRIZE_AUDIT_ABI,method:"setAuditCheck",args:[seasonId,id,false]}],"WORLD COLONIES · Invalidar auditoría","Invalidar la comprobación fallida "+labels[id]+" de temporada "+seasonId+".")}catch(reset){setText("prizeAuditSummary","Error de comprobación y de invalidación: "+(reset.message||String(reset)))}
   await refreshPrizeAuditPanel();
  }finally{setDisabled("prizeAuditCheck"+id+"Btn",!adminExecutionReady)}
+}
+async function cancelPrizeRoot(){
+ try{
+  if(!adminExecutionReady||!wallet||wallet.toLowerCase()!==adminOwnerAddress?.toLowerCase())throw Error("Solo la billetera propietaria puede cancelar la raíz.");
+  const a=prizeAuditContract();
+  if(!(await a.rootPublished(seasonId))||await a.seasonFinalized(seasonId))throw Error("No hay una raíz revisable que se pueda cancelar.");
+  if(!window.confirm("La cancelación elimina la raíz Merkle y reinicia las tres verificaciones. Después habrá que corregir el problema y publicar una nueva raíz. ¿Continuar?"))return;
+  await submitAdminOperations([{to:addr("prizeVault"),abi:PRIZE_AUDIT_ABI,method:"cancelMerkleRoot",args:[seasonId]}],"WORLD COLONIES · Cancelar raíz Merkle","Cancelar la raíz incorrecta de la temporada "+seasonId+" y reiniciar la auditoría interna.");
+  if(adminSafeMode){setText("prizeAuditSummary","Lote Safe preparado; la raíz sigue publicada hasta que se ejecute.");return}
+  if(await a.rootPublished(seasonId))throw Error("La transacción no canceló la raíz on-chain.");
+  setText("prizeAuditSummary","Raíz cancelada y verificaciones reiniciadas. Corregí el indexador y volvé a publicar una raíz antes de repetir las tres comprobaciones.");
+  await refreshPrizeAuditPanel();
+ }catch(e){setText("prizeAuditSummary",e.shortMessage||e.message||String(e))}
 }
 async function launchPrizeClaims(){
  try{
