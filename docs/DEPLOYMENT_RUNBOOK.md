@@ -122,4 +122,7 @@ No desplegar ni abrir ventas si ocurre cualquiera de estas condiciones:
 - No está configurada la wallet operativa separada, su permiso revocable por temporada ni el procedimiento interno de revisión de permisos/invariantes. No se contratará auditoría externa paga.
 
 No crear infraestructura paga ni modificar Sepolia/Mainnet sin autorización expresa.
-\n\n## Administrador Mainnet\n\nLa cuenta administrativa prevista es la Safe independiente `0x9980305c44450fC469b307640F6861eCE6Ec2cA2`, con umbral 1/1 y control por su EOA propietaria MetaMask. Configurar `ADMIN_OWNER_ADDRESS` con esa dirección y `ADMIN_OWNER_TYPE=safe`. Verificar bytecode, propietario, umbral y ausencia de módulos antes de cualquier despliegue. No usar la Smart Account personal World Money. La Safe todavía no es owner de contratos del juego mientras no exista un despliegue Mainnet autorizado.\n
+
+
+## Administrador Mainnet
+\nLa cuenta administrativa prevista es la Safe independiente `0x9980305c44450fC469b307640F6861eCE6Ec2cA2`, con umbral 1/1 y control por su EOA propietaria MetaMask. Configurar `ADMIN_OWNER_ADDRESS` con esa dirección y `ADMIN_OWNER_TYPE=safe`. Verificar bytecode, propietario, umbral y ausencia de módulos antes de cualquier despliegue. No usar la Smart Account personal World Money. La Safe todavía no es owner de contratos del juego mientras no exista un despliegue Mainnet autorizado.\n
