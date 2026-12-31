@@ -180,7 +180,7 @@ Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores)
 - El indexador reconstruye candidatos desde eventos y consulta `rankingScoreOf`, `productionScoreOf`, `theftScoreOf`, `validTheftCountOf`, `lastScoreAccruedAt` y la posesión de al menos una parcela comprada en el bloque snapshot.
 - La puntuación principal y las variables A/B se comparan a seis decimales; los balances ERC-20 conservan sus 18 decimales.
 - La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, `rankingScore`, `rank` y `amount`.
-- La raíz se publica tras una ventana de revisión pública de 24 horas. Esa revisión es operativa; no es un challenge automático on-chain.
+- La raíz se publica y queda disponible inmediatamente para las tres verificaciones internas de administración: ranking, billeteras elegibles y cálculos. No existe espera pública obligatoria ni challenge automático on-chain; el claim se habilita manualmente cuando las tres verificaciones están en OK.
 - El contrato valida el claim individual, pero no demuestra matemáticamente que el indexador incluyó a todos los participantes.
 
 ### Condición de cobro
