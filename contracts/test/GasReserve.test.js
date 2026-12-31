@@ -58,6 +58,7 @@ describe("GasReserve", function () {
     const amount = ethers.parseEther("2");
     const devBefore = await wld.balanceOf(dev.address);
     const reserveBefore = await wld.balanceOf(await reserve.getAddress());
+    await reserve.connect(safe).setPaused(true);
     await reserve.connect(safe).recoverWldToDevelopment(amount);
     expect(await wld.balanceOf(dev.address)).to.equal(devBefore + amount);
     expect(await wld.balanceOf(await reserve.getAddress())).to.equal(reserveBefore - amount);
@@ -69,6 +70,7 @@ describe("GasReserve", function () {
     const { reserve, safe, operator } = await fixture();
     const amount = ethers.parseEther("0.01");
     await safe.sendTransaction({ to: await reserve.getAddress(), value: amount });
+    await reserve.connect(safe).setPaused(true);
     const before = await ethers.provider.getBalance(operator);
     await reserve.connect(safe).sweepNativeEthToOperator();
     expect(await ethers.provider.getBalance(operator)).to.equal(before + amount);
