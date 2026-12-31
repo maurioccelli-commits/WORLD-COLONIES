@@ -87,7 +87,7 @@ El precio de referencia para las simulaciones y la planificación inicial es **0
 
 ## Limitación de testnet
 
-Los listados oficiales consultados publican direcciones para World Chain Mainnet, pero no un despliegue oficial de Uniswap v3/v4 en World Chain Sepolia (chain ID 4801). La suite actual valida el ERC-20 y la elegibilidad sin depender de un pool real. No se debe inventar una dirección ni apuntar el cliente a contratos de Ethereum Sepolia o Unichain Sepolia.
+La integración productiva utiliza exclusivamente los contratos oficiales de Uniswap v4 en World Chain Mainnet (chain ID 480). Las direcciones se deben verificar por bytecode y red antes de habilitar el módulo; el cliente no debe apuntar a contratos de otras redes.
 
 ## Secuencia pendiente de integración
 
