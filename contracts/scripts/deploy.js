@@ -646,6 +646,9 @@ async function main() {
     const initialMockFunding = ethers.parseEther("200");
     await (await forkWld.mint(await forkLiquidity.getAddress(), initialMockFunding)).wait();
     await (await forkCly.mint(await forkLiquidity.getAddress(), initialMockFunding)).wait();
+    // Mark only this isolated mock funding as parcel-derived so the real pool guard remains exercised.
+    await (await forkLiquidity.setParcelSale(deployer.address)).wait();
+    await (await forkLiquidity.recordParcelLiquidity(initialMockFunding)).wait();
 
     const forkDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
     const forkWldAddress = (await forkWld.getAddress()).toLowerCase();
