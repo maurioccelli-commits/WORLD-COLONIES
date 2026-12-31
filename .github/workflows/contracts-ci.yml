@@ -1,9 +1,12 @@
 name: Contracts CI
-# Full CI also runs on this integrated optimization branch.
+concurrency:
+  group: contracts-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 
 on:
   push:
-    branches: [main, "research/**", "optimization/**"]
+    branches: [main, "research/**"]
     paths:
       - "contracts/**"
       - "web/**"
