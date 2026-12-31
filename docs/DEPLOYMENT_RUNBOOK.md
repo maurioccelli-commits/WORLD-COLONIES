@@ -23,21 +23,21 @@ Este runbook separa el despliegue de prueba ya existente de cualquier despliegue
 
 ## 3. Parámetros de despliegue
 
-Los scripts aceptan parámetros de entorno y contemplan World Chain Mainnet (480) con confirmaciones explícitas. `SEASON_DURATION_DAYS`, `LAND_PRESALE_DURATION_SECONDS`, `LAND_PRICE_WLD`, `COMBAT_AVATAR_PRICE_WLD`, `SHIELD_PRICE_WLD` y `ATTACK_BOOST_PRICE_WLD` se configuran de forma independiente en cada temporada. La duración de preventa predeterminada es 72 horas, pero puede cambiarse; la duración de temporada predeterminada es 15 días, pero también es configurable. El margen de inicio se calcula como preventa configurada más tiempo de preparación. Los precios y la duración de preventa quedan congelados al comenzar la preventa; el contrato impide modificar los parámetros desde ese instante. `deploy-season-modules.js` verifica los parámetros guardados on-chain y exige margen suficiente para completar el despliegue antes de que empiece la preventa.
+Los scripts aceptan parámetros de entorno y contemplan World Chain Mainnet (480) con confirmaciones explícitas. `SEASON_DURATION_DAYS`, `LAND_PRESALE_DURATION_SECONDS`, `LAND_PRICE_WLD`, `COMBAT_AVATAR_PRICE_WLD`, `SHIELD_PRICE_WLD` y `ATTACK_BOOST_PRICE_WLD` se configuran de forma independiente en cada temporada. La duración de preventa predeterminada es 72 horas, pero puede cambiarse; la duración de temporada predeterminada es 15 días, pero también es configurable. El margen de inicio cubre el mayor entre la preventa configurada y el valor predeterminado contractual vigente (72 horas), más tiempo de preparación; así se pueden cambiar los valores antes de que comience la preventa predeterminada. Los precios y la duración de preventa quedan congelados al comenzar la preventa; el contrato impide modificar los parámetros desde ese instante. `deploy-season-modules.js` verifica los parámetros guardados on-chain y exige margen suficiente para completar el despliegue antes de que empiece la preventa.
 
 | Variable | Default | Estado |
 |---|---:|---|
 | `LAND_PRICE_WLD` | 1 en testnet | Configurable por temporada; Mainnet exige valor explícito |
 | `COMBAT_AVATAR_PRICE_WLD` | 2.5 en testnet | Configurable por temporada antes del inicio de la preventa |
 | `SHIELD_PRICE_WLD` | 0.05 | Configurable por temporada antes del inicio de la preventa |
-| `ATTACK_BOOST_PRICE_WLD` | 0.05 | Configurable por temporada antes del inicio |
+| `ATTACK_BOOST_PRICE_WLD` | 0.05 | Configurable por temporada antes del inicio de la preventa |
 | `CONSUMABLE_PRIZE_BPS` | 7250 | Reparto fijo aprobado |
 | `CONSUMABLE_DEVELOPMENT_BPS` | 1250 | Reparto fijo aprobado |
 | `CONSUMABLE_CREATOR_BPS` | 1000 | Reparto fijo aprobado |
 | `CONSUMABLE_LIQUIDITY_BPS` | 500 | Reparto fijo aprobado |
 | `LAND_PRESALE_DURATION_SECONDS` | 259200 | Duración configurable de la preventa por temporada (predeterminado 72 h) |
 | `SEASON_DURATION_DAYS` | 15 | Duración configurable de la temporada; tres fases iguales |
-| `SEASON_START_DELAY_SECONDS` | preventa + 3600 s | Debe cubrir preventa configurada y margen de preparación |
+| `SEASON_START_DELAY_SECONDS` | máximo(preventa configurada, 72 h) + 3600 s | Debe cubrir la ventana contractual vigente y el margen de preparación |
 | `LIQUIDITY_CLY_MINT_CAP` | requerido Mainnet | Cap de emisión CLY aprobado para la tesorería de liquidez |
 | `LIQUIDITY_CLY_MINT_AMOUNT` | requerido Mainnet | CLY semilla aprobado, no superior al cap |
 | `LIQUIDITY_TREASURY_ADDRESS` | vacío | No apuntar a un router/EOA sin gestor probado |
