@@ -70,9 +70,11 @@ jobs:
       - name: Test persistent parcel purchase journal
         run: node --test ../web/modules/land-purchase-journal.test.cjs
       - name: Validate deployment scripts
-        run: node --check scripts/benchmark-season.js && node --check scripts/deploy.js && node --check scripts/deploy-devnet.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/auto-gas-batch.js && node --check scripts/auto-gas-batch.test.js && node --check scripts/ranking-indexer.js && node --check scripts/ranking-indexer-server.js && node --check scripts/finalize-merkle-season.js && node --check scripts/gas-reserve-keeper.js && node --check scripts/prepare-gas-reserve-safe-batches.js
+        run: node --check scripts/benchmark-season.js && node --check scripts/deploy.js && node --check scripts/deploy-devnet.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/auto-gas-batch.js && node --check scripts/auto-gas-batch.test.js && node --check scripts/ranking-indexer.js && node --check scripts/ranking-indexer-server.js && node --check scripts/finalize-merkle-season.js && node --check scripts/gas-reserve-keeper.js && node --check scripts/prepare-gas-reserve-safe-batches.js && node --check scripts/prepare-gas-reserve-deployment.js
       - name: Test adaptive maximum gas batch selection
         run: npm run test:auto-gas-batch
+      - name: Test GasReserve deployment argument preparation
+        run: npm run test:gas-reserve-deployment
       - name: Test Safe Transaction Builder batches
         run: npm run test:safe-batch
       - name: Test administrator owner types (EOA, Safe and Smart Account)
