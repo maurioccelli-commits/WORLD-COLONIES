@@ -43,7 +43,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     uint256 public constant DEVELOPMENT_BPS = 1_250;
     uint256 public constant LIQUIDITY_BPS = 500;
     uint256 public constant BPS_DENOMINATOR = 10_000;
-    uint256 public constant MAX_SALE_LAND_ID = 16_0;
+    uint256 public constant MAX_SALE_LAND_ID = 16_500;
     uint256 public constant MAX_LAND_BATCH = 100;
 
     IERC20 public immutable wld;
@@ -62,7 +62,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
 
     bool public saleStarted;
     uint256 public nextAvailableLandId = 1;
-    /// @notice Exact number of unsold IDs in the 1–16,0 public sale inventory.
+    /// @notice Exact number of unsold IDs in the 1–16,500 public sale inventory.
     uint256 public saleParcelsRemaining = MAX_SALE_LAND_ID;
     mapping(uint256 => uint256) private _soldLandBitmap;
 
