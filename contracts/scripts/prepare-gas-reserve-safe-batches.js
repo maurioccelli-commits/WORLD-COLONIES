@@ -13,26 +13,6 @@ function required(name) {
   return value;
 }
 
-function transaction(to, iface, method, args) {
-  const fragment = iface.getFunction(method);
-  return {
-    to: getAddress(to),
-    value: "0",
-    data: iface.encodeFunctionData(fragment, args),
-    contractMethod: {
-      inputs: fragment.inputs.map((input, index) => ({
-        internalType: input.type,
-        name: input.name || "arg" + index,
-        type: input.type
-      })),
-      name: fragment.name,
-      payable: fragment.stateMutability === "payable"
-    },
-    contractInputsValues: Object.fromEntries(
-      fragment.inputs.map((input, index) => [input.name || "arg" + index, String(args[index])])
-    )
-  };
-}
 
 function main() {
   const adminSafe = getAddress(required("ADMIN_SAFE_ADDRESS"));
@@ -45,7 +25,7 @@ function main() {
   const adapterConfig = createSafeTransaction(
     adapter, ADAPTER_ABI, "configureGasReserve", [reserve]
   );
-  const treasuryApproval = transaction(
+  const treasuryApproval = createSafeTransaction(
     required("WLD_TOKEN_ADDRESS"), WLD_ABI, "approve", [reserve, allowance]
   );
 
@@ -98,4 +78,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { transaction };
+module.exports = {};
