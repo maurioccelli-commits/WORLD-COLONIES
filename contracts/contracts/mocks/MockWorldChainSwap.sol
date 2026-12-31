@@ -25,7 +25,7 @@ contract MockSwapRouter02 {
     uint256 public output;
     constructor(address wldToken, address wethToken) {
         wld = MockAdapterToken(wldToken);
-        weth = MockAdapterWeth(wethToken);
+        weth = MockAdapterWeth(payable(wethToken));
     }
     function setOutput(uint256 value) external { output = value; }
     function exactInputSingle(ExactInputSingleParams calldata params) external payable returns (uint256 amountOut) {
