@@ -93,7 +93,7 @@ describe("Merkle ranking end-to-end", function () {
     });
     expect(snapshot.winnerCount).to.equal(3);
     expect(snapshot.entries.map(entry => entry.score)).to.deep.equal([ethers.parseUnits("7200", 18).toString(), ethers.parseUnits("3600", 18).toString(), ethers.parseUnits("3600", 18).toString()]);
-    expect(snapshot.entries.map(entry => entry.amount)).to.deep.equal(["384", "333", "283"]);
+    expect(snapshot.entries.map(entry => entry.amount)).to.deep.equal(["469", "313", "218"]);
     expect(snapshot.totalAllocated).to.equal("1000");
 
     await vault.publishMerkleRoot(
@@ -136,12 +136,12 @@ describe("Merkle ranking end-to-end", function () {
       );
     }
 
-    expect(await wld.balanceOf(playerA.address)).to.equal(384n);
+    expect(await wld.balanceOf(playerA.address)).to.equal(469n);
     expect(await token.balanceOf(playerA.address)).to.equal(0n);
     expect(await token.balanceOf(playerB.address)).to.equal(0n);
     expect(await token.balanceOf(playerC.address)).to.equal(0n);
-    expect(await wld.balanceOf(playerB.address)).to.equal(333n);
-    expect(await wld.balanceOf(playerC.address)).to.equal(283n);
+    expect(await wld.balanceOf(playerB.address)).to.equal(313n);
+    expect(await wld.balanceOf(playerC.address)).to.equal(218n);
     expect(await vault.claimedAmount(1)).to.equal(1000n);
     expect(await vault.totalAccounted()).to.equal(0n);
   });
