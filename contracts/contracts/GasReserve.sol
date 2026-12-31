@@ -37,6 +37,7 @@ contract GasReserve is Ownable, ReentrancyGuard {
     error RefillLimitExceeded();
     error InsufficientWldBudget();
     error AdapterReturnedWrongAmount();
+    error AdapterDidNotSpendExactWld();
     error NativeTransferFailed();
     error DeadlineExpired();
 
@@ -136,14 +137,19 @@ contract GasReserve is Ownable, ReentrancyGuard {
 
         uint256 targetWei = _usd6ToEth(targetOperatorUsd, price, decimals_);
         uint256 desiredEth = targetWei > operatorBalance ? targetWei - operatorBalance : 0;
-        if (desiredEth == 0 || minEthOut == 0) revert InvalidConfiguration();
+        if (desiredEth == 0 || minEthOut < desiredEth) revert InvalidConfiguration();
 
         wld.forceApprove(address(adapter), amountWldIn);
         uint256 beforeEth = address(this).balance;
+        uint256 beforeWld = wld.balanceOf(address(this));
         ethOut = adapter.swapWldForNativeEth(amountWldIn, minEthOut, deadline);
         wld.forceApprove(address(adapter), 0);
         uint256 received = address(this).balance - beforeEth;
-        if (received != ethOut || received < minEthOut) revert AdapterReturnedWrongAmount();
+        uint256 spentWld = beforeWld - wld.balanceOf(address(this));
+        if (spentWld != amountWldIn) revert AdapterDidNotSpendExactWld();
+        if (received != ethOut || received < minEthOut || received < desiredEth) {
+            revert AdapterReturnedWrongAmount();
+        }
         // Never forward more than needed to reach the configured USD target.
         uint256 forwardAmount = received > desiredEth ? desiredEth : received;
         (bool ok,) = payable(operator).call{value: forwardAmount}("");
