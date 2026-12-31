@@ -170,7 +170,7 @@ contract GasReserve is Ownable, ReentrancyGuard {
         uint256 cooldown
     ) external onlyOwner {
         if (newKeeper == address(0) || newAdapter == address(0)) revert ZeroAddress();
-        if (minOperatorEth == 0 || targetOperatorEth <= minOperatorEth ||
+        if (minOperatorEth == 0 || targetOperatorEth_ <= minOperatorEth ||
             maxWldRefill == 0 || maxWldDaily < maxWldRefill || cooldown == 0) {
             revert InvalidConfiguration();
         }
