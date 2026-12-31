@@ -190,12 +190,14 @@ Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores)
 - El contrato valida la prueba Merkle, comprueba la puntuación on-chain, quema el importe exacto y paga WLD en la misma transacción.
 - El plazo es de 30 días desde el timestamp de cierre. Después, los premios no reclamados pueden barrerse a administración.
 
-### Pesos del top 30
+### Distribución de premios: hasta 100 ganadores
 
-- Puestos 1–10: 20%, 15%, 10%, 8%, 7%, 6%, 5%, 4%, 3% y 2%.
-- Puestos 11–20: 1,5% cada uno.
-- Puestos 21–30: 0,5% cada uno.
-- Si hay menos de 30 ganadores, el porcentaje correspondiente a las posiciones vacantes se redistribuye en partes iguales entre los ganadores reales.
+- Puestos 1–10: 15%, 10%, 7%, 5%, 4%, 3,5%, 3%, 2,5%, 2% y 1,5%.
+- Puestos 11–30: 1% por puesto.
+- Puestos 31–50: 0,5% por puesto.
+- Puestos 51–100: 0,33% por puesto.
+- La suma de los 100 pesos es exactamente el 100% del pozo.
+- Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan proporcionalmente para distribuir el pozo completo.
 - Los residuos indivisibles de la unidad mínima de WLD se asignan de forma determinista a los puestos superiores.
 - Los desempates se resuelven mediante puntuación A–D y orden técnico por wallet como último fallback; cada ganador recibe el premio de su posición definitiva.
 
