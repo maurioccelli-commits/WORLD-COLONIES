@@ -51,23 +51,25 @@ async function initializeAdminPanel(){
   adminOwnerAddress=owner;
   adminExecutionReady=false;
   adminSafeMode=false;
-  let accessMode="propietario individual (solo lectura)";
-  let authorized=owner.toLowerCase()===wallet.toLowerCase();
-  adminExecutionReady=authorized;
-  if(authorized)accessMode="propietario individual conectado";
+  const ownerIsConnected=owner.toLowerCase()===wallet.toLowerCase();
+  let accessMode="propietario no autorizado";
+  let authorized=false;
   const code=await provider.getCode(owner);
-  if(code!=="0x"){
+  if(ownerIsConnected){
+   // A World App Smart Account is itself the contract owner; its bytecode
+   // must not be mistaken for a project Safe requiring a separate 2-of-3 policy.
+   authorized=true;adminExecutionReady=true;
+   accessMode=code!=="0x"?"Smart Account propietaria conectada":"EOA propietaria conectada";
+  }else if(code!=="0x"){
    try{
     const safe=new ethers.Contract(owner,["function getOwners() view returns(address[])","function getThreshold() view returns(uint256)","function getModulesPaginated(address,uint256) view returns(address[],address)"],provider);
     const [owners,threshold,modules]=await Promise.all([safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)]);
     const uniqueOwners=new Set(owners.map(account=>account.toLowerCase())).size===3;
     adminExecutionReady=owners.length===3&&uniqueOwners&&BigInt(threshold)===2n&&modules[0].length===0;
     adminSafeMode=adminExecutionReady;
-    authorized=adminExecutionReady&&(owner.toLowerCase()===wallet.toLowerCase()||owners.some(account=>account.toLowerCase()===wallet.toLowerCase()));
-    if(authorized)accessMode="Safe 2-de-3 verificada"+(owner.toLowerCase()===wallet.toLowerCase()?" conectada":" · firmante autorizado");
-   }catch(_){
-    if(owner.toLowerCase()!==wallet.toLowerCase())authorized=false;
-   }
+    authorized=adminExecutionReady&&owners.some(account=>account.toLowerCase()===wallet.toLowerCase());
+    if(authorized)accessMode="Safe 2-de-3 verificada · firmante autorizado";
+   }catch(_){authorized=false;adminExecutionReady=false;}
   }
   if(!authorized)return false;
   $("adminTab")?.classList.remove("hidden");
@@ -1021,7 +1023,7 @@ async function submitAdminOperations(descriptors,name,description){
    const iface=new ethers.Interface(item.abi);
    return {to:item.to,data:iface.encodeFunctionData(item.method,item.args||[]),value:"0x0"};
   });
-  const result=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch(transactions,{provider});
+  const result=await window.WC_WORLD_TRANSACTIONS.submitAtomicBatch(transactions,{provider,expectedSender:wallet});
   await refreshAdminOperations();
   return result;
  }finally{
