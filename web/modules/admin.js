@@ -171,10 +171,10 @@ async function prepareSeasonCreation(){
   if(presaleHours<0n||presaleHours>0xffffffffffffffffn/3600n)throw Error("La preventa debe ser una cantidad válida de horas no negativa.");
   const presaleSeconds=presaleHours*3600n;
   const presaleDescriptor={to:managerAddress,abi:["function setLandPresaleDuration(uint256 seasonId,uint64 durationSeconds)"],method:"setLandPresaleDuration",args:[preview.id,presaleSeconds]};
-  const mode=adminSafeMode?"preparar un lote Safe 2-de-3":"crear la temporada y fijar sus precios con la billetera propietaria";
+  const mode=adminSafeMode?"preparar un lote Safe 2-de-3":"crear la temporada y fijar sus precios y preventa con la billetera propietaria";
   if(!window.confirm("Se propone la temporada #"+preview.id+" de "+duration+" días, preventa de "+presaleHours+" horas, inicio "+formatSeasonTimestamp(preview.schedule.startTime)+" y cierre "+formatSeasonTimestamp(preview.schedule.endTime)+". Precios configurables: parcela "+$("seasonLandPrice")?.value+", avatar "+$("seasonAvatarPrice")?.value+", escudo "+$("seasonShieldPrice")?.value+" y potenciador "+$("seasonAttackBoostPrice")?.value+" WLD. No se abrirán ventas ni se desplegarán módulos. ¿Confirmás "+mode+"?"))return;
   setDisabled("prepareSeasonCreationBtn",true);
-  await submitAdminOperations([descriptor,pricesDescriptor,presaleDescriptor],"WORLD COLONIES · Crear temporada "+preview.id,"Crear token propio y temporada #"+preview.id+" de "+duration+" días, configurar preventa de "+presaleHours+" horas y precios WLD de parcela/avatar/escudo/potenciador antes del inicio. Inicio "+preview.schedule.startTime+"; cierre "+preview.schedule.endTime+". Revisar calendario y precios antes de firmar.");
+  await submitAdminOperations([descriptor,pricesDescriptor,presaleDescriptor],"WORLD COLONIES · Crear temporada "+preview.id,"Crear token propio y temporada #"+preview.id+" de "+duration+" días, configurar preventa de "+presaleHours+" horas y precios WLD de parcela/avatar/escudo/potenciador antes del inicio de la preventa. Inicio "+preview.schedule.startTime+"; cierre "+preview.schedule.endTime+". Revisar calendario y precios antes de firmar.");
   if(adminSafeMode){
    setText("seasonCreatorPreview","Lote Safe preparado para la temporada #"+preview.id+". No se creó la temporada: descargá el JSON del panel de firma Safe, importalo y ejecutalo con dos firmas.");
   }else{
