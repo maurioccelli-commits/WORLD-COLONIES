@@ -21,7 +21,7 @@ describe("Combat avatar soulbound sale", function () {
     const Vault = await ethers.getContractFactory("PrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await vault.setRankingEngine(1, await ranking.getAddress());
-    await vault.setPrizeSchedule(1, [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)]);
+    await vault.setPrizeSchedule(1, [2000, 10, 1000, 800, 700, 600, 0, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)]);
 
     const AvatarNFT = await ethers.getContractFactory("CombatAvatarNFT");
     const avatarNFT = await AvatarNFT.deploy(owner.address);
@@ -72,13 +72,13 @@ describe("Combat avatar soulbound sale", function () {
     expect(await sale.saleStarted()).to.equal(false);
   });
 
-  it("sells multiple avatars at 2.50 WLD each and splits payment 72.5/12.5/10/5", async function () {
+  it("sells multiple avatars at 2.50 WLD each and splits payment 75/15/0/10", async function () {
     const { owner, buyer, development, creator, wld, vault, avatarNFT, sale, price } = await deployFixture();
     
     const total = price * 2n;
-    const prize = total * 7250n / 10000n;
-    const developmentAmount = total * 1250n / 10000n;
-    const liquidityAmount = total * 500n / 10000n;
+    const prize = total * 70n / 10000n;
+    const developmentAmount = total * 10n / 10000n;
+    const liquidityAmount = total * 0n / 10000n;
     const creatorAmount = total - prize - developmentAmount - liquidityAmount;
 
     await expect(sale.connect(buyer).buyAvatars(2))
