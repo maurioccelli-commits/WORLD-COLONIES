@@ -13,6 +13,11 @@ const SAFE_ABI = [
 const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
+  "function landPresaleDurationOf(uint256) view returns(uint64)",
+  "function landPriceOf(uint256) view returns(uint256)",
+  "function avatarPriceOf(uint256) view returns(uint256)",
+  "function shieldPriceOf(uint256) view returns(uint256)",
+  "function attackBoostPriceOf(uint256) view returns(uint256)",
   "function seasonLandNFT(uint256) view returns(address)",
   "function seasonAvatarNFT(uint256) view returns(address)",
   "function eventEngineForSeason(uint256) view returns(address)",
@@ -20,7 +25,10 @@ const MANAGER_ABI = [
   "function setSeasonRankingEngine(uint256 seasonId,address rankingEngine)",
   "function setSeasonEventEngine(uint256 seasonId,address eventEngine)",
   "function setSeasonModule(uint256 seasonId,address module,bool canMint,bool canMoveEligible)",
-  "function setSeasonClosureModules(uint256 seasonId,address productionEngine,address prizeVault)"
+  "function setSeasonClosureModules(uint256 seasonId,address productionEngine,address prizeVault)",
+  "function configureLiquidityTreasury(uint256 seasonId,address treasury,uint256 mintCap)",
+  "function mintLiquidityTreasury(uint256 seasonId,uint256 amount)",
+  "function setParcelSale(address sale)"
 ];
 const VAULT_ABI = [
   "function owner() view returns(address)",
@@ -33,7 +41,11 @@ const TOKEN_ABI = [
   "function rankingEngine() view returns(address)",
   "function productionEngine() view returns(address)",
   "function productionFinalized() view returns(bool)",
-  "function combatControllers(address) view returns(bool)"
+  "function combatControllers(address) view returns(bool)",
+  "function liquidityTreasuryConfigured() view returns(bool)",
+  "function liquidityTreasury() view returns(address)",
+  "function liquidityMintCap() view returns(uint256)",
+  "function liquidityMinted() view returns(uint256)"
 ];
 const REGISTRY_ABI = ["function owner() view returns(address)"];
 const NFT_CONFIG_ABI = [
@@ -46,6 +58,11 @@ const NFT_CONFIG_ABI = [
   "function transferOwnership(address newOwner)"
 ];
 const PROGRESSION_CONFIG_ABI = ["function setAdminController(address controller)","function setProductionEngine(address)"];
+const WORLDCHAIN_V4_MAINNET = {
+  poolManager: "0xb1860d529182ac3bc1f51fa2abd56662b7d13f33",
+  positionManager: "0xc585e0f504613b5fbf874f21af14c65260fb41fa",
+  permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3"
+};
 
 function parseConsumableRevenueSplit() {
   const names = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
@@ -102,7 +119,17 @@ async function deploy(name, args) {
 
 async function main() {
   const network = await ethers.provider.getNetwork();
-  if (Number(network.chainId) !== 4801) throw new Error("El despliegue de temporadas está limitado a World Chain Sepolia (4801). Mainnet bloqueada.");
+  const chainId = Number(network.chainId);
+  const publicWorldChainMainnet = chainId === 480;
+  if (![480, 4801].includes(chainId)) throw new Error("Solo se admite World Chain Mainnet (480) o Sepolia (4801).");
+  if (publicWorldChainMainnet &&
+      (process.env.ALLOW_WORLDCHAIN_MAINNET_DEPLOYMENT !== "YES" ||
+       process.env.WORLDCHAIN_MAINNET_DEPLOYMENT_CONFIRMATION !== "WORLD-COLONIES-REAL-SEASON")) {
+    throw new Error("Mainnet bloqueada: faltan las dos confirmaciones explícitas de despliegue.");
+  }
+  if (publicWorldChainMainnet && process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER !== "true") {
+    throw new Error("Mainnet requiere desplegar SeasonLiquidityManager y enrutar el 5% de ventas de parcelas.");
+  }
   const [operator] = await ethers.getSigners();
   if (!operator) throw new Error("Falta DEPLOYER_PRIVATE_KEY para desplegar los contratos.");
 
@@ -115,7 +142,10 @@ async function main() {
   const creatorTreasury = process.env.CREATOR_TREASURY_ADDRESS;
   const seasonId = BigInt(process.env.SEASON_ID || "0");
   const consumableRevenueSplit = parseConsumableRevenueSplit();
-  const avatarPriceWld = process.env.COMBAT_AVATAR_PRICE_WLD || "2.5";
+  const avatarPriceWld = publicWorldChainMainnet ? process.env.COMBAT_AVATAR_PRICE_WLD : (process.env.COMBAT_AVATAR_PRICE_WLD || "2.5");
+  if (publicWorldChainMainnet && (!process.env.LAND_PRICE_WLD || !avatarPriceWld)) {
+    throw new Error("Mainnet requiere precios explícitos LAND_PRICE_WLD y COMBAT_AVATAR_PRICE_WLD aprobados para la temporada de prueba.");
+  }
   const attackBoostPriceWld = process.env.ATTACK_BOOST_PRICE_WLD;
   if (!process.env.SHIELD_PRICE_WLD || !attackBoostPriceWld) throw new Error("SHIELD_PRICE_WLD y ATTACK_BOOST_PRICE_WLD deben definirse explícitamente: precio y utilidad ya aprobados; deben pasarse como parámetros de despliegue.");
   for (const [name, address] of [
@@ -139,10 +169,11 @@ async function main() {
   const batchOutput = ownerIsSafe ? assertOutputAvailable("configure-season-" + seasonId + ".json") : null;
   const manager = new ethers.Contract(managerAddress, MANAGER_ABI, ownerIsSafe ? ethers.provider : operator);
   const vault = new ethers.Contract(vaultAddress, VAULT_ABI, ownerIsSafe ? ethers.provider : operator);
-  const [managerOwner, vaultOwner, registryOwner, vaultWld, season, registeredLandNFT, registeredAvatarNFT, existingEventEngine] = await Promise.all([
+  const [managerOwner, vaultOwner, registryOwner, vaultWld, season, registeredLandNFT, registeredAvatarNFT, existingEventEngine, configuredLandPrice, configuredAvatarPrice, configuredShieldPrice, configuredAttackBoostPrice, configuredPresaleDuration] = await Promise.all([
     manager.owner(), vault.owner(), new ethers.Contract(registryAddress, REGISTRY_ABI, ethers.provider).owner(),
     vault.wld(), manager.seasons(seasonId), manager.seasonLandNFT(seasonId), manager.seasonAvatarNFT(seasonId),
-    manager.eventEngineForSeason(seasonId)
+    manager.eventEngineForSeason(seasonId), manager.landPriceOf(seasonId), manager.avatarPriceOf(seasonId),
+    manager.shieldPriceOf(seasonId), manager.attackBoostPriceOf(seasonId), manager.landPresaleDurationOf(seasonId)
   ]);
   for (const [label, owner] of [["SeasonManager", managerOwner], ["PrizeVault", vaultOwner], ["PlayerRegistry", registryOwner]]) {
     if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a ADMIN_OWNER_ADDRESS.");
@@ -155,13 +186,14 @@ async function main() {
   const latest = await ethers.provider.getBlock("latest");
   const minimumRemaining = BigInt(process.env.MIN_SEASON_SETUP_REMAINING_SECONDS || "3600");
   if (minimumRemaining < 900n) throw new Error("MIN_SEASON_SETUP_REMAINING_SECONDS no puede ser inferior a 15 minutos.");
-  if (!latest || BigInt(season.startTime) <= BigInt(latest.timestamp) + minimumRemaining) {
-    throw new Error("La temporada ya comenzó o no queda margen suficiente para desplegar y configurar. Se requiere al menos " + minimumRemaining + " segundos.");
+  const requiredLeadTime = minimumRemaining + BigInt(configuredPresaleDuration);
+  if (!latest || BigInt(season.startTime) <= BigInt(latest.timestamp) + requiredLeadTime) {
+    throw new Error("No queda margen suficiente para completar el despliegue y la preventa configurada antes del inicio. Se requieren " + requiredLeadTime + " segundos.");
   }
   const token = new ethers.Contract(season.token, TOKEN_ABI, ethers.provider);
-  const [tokenSeasonId, tokenManager, currentRanking, currentProduction, productionFinalized] = await Promise.all([
+  const [tokenSeasonId, tokenManager, currentRanking, currentProduction, productionFinalized, liquidityTreasuryConfigured] = await Promise.all([
     token.seasonId(), token.seasonManager(), token.rankingEngine(), token.productionEngine(),
-    token.productionFinalized()
+    token.productionFinalized(), token.liquidityTreasuryConfigured()
   ]);
   if (BigInt(tokenSeasonId) !== seasonId || tokenManager.toLowerCase() !== managerAddress.toLowerCase()) throw new Error("El token de temporada no coincide con el manager o seasonId indicado.");
   if (currentRanking !== ethers.ZeroAddress || currentProduction !== ethers.ZeroAddress || productionFinalized) {
@@ -169,11 +201,18 @@ async function main() {
   }
 
   const landPrice = ethers.parseUnits(process.env.LAND_PRICE_WLD || "1", 18);
+  const avatarPrice = ethers.parseUnits(avatarPriceWld || "2.5", 18);
+  const shieldPrice = ethers.parseUnits(process.env.SHIELD_PRICE_WLD || "0.05", 18);
+  const attackBoostPrice = ethers.parseUnits(attackBoostPriceWld || "0.05", 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
-  if (landPrice <= 0n || productionRate <= 0n) throw new Error("LAND_PRICE_WLD y TOKENS_PER_LAND_PER_HOUR deben ser mayores que cero.");
+  if (landPrice <= 0n || avatarPrice <= 0n || shieldPrice <= 0n || attackBoostPrice <= 0n || productionRate <= 0n) throw new Error("Los precios de venta y la tasa de producción deben ser mayores que cero.");
+  if (BigInt(configuredLandPrice) !== landPrice || BigInt(configuredAvatarPrice) !== avatarPrice ||
+      BigInt(configuredShieldPrice) !== shieldPrice || BigInt(configuredAttackBoostPrice) !== attackBoostPrice) {
+    throw new Error("Los cuatro precios de parcela/avatar/escudo/potenciador no coinciden con los valores configurados on-chain para esta temporada.");
+  }
 
   console.log("Preflight correcto. Se desplegarán colecciones NFT, ventas y módulos exclusivos de la temporada.", {
-    chainId: 4801, seasonId: seasonId.toString(), adminOwner: adminOwnerAddress,
+    chainId, seasonId: seasonId.toString(), adminOwner: adminOwnerAddress,
     adminMode: ownerIsSafe ? "Safe" : "single-owner", operator: operator.address
   });
 
@@ -209,8 +248,8 @@ async function main() {
   const consumables = await deploy("CombatConsumables", [
     adminOwnerAddress, wldAddress, await land.getAddress(), managerAddress, vaultAddress,
     developmentTreasury, creatorTreasury, seasonId,
-    ethers.parseEther(process.env.SHIELD_PRICE_WLD),
-    ethers.parseEther(attackBoostPriceWld),
+    shieldPrice,
+    attackBoostPrice,
     ...consumableRevenueSplit
   ]);
 
@@ -222,10 +261,21 @@ async function main() {
   if (deployLiquidityManager && liquidityTreasuryAddress) {
     throw new Error("Do not combine DEPLOY_SEASON_LIQUIDITY_MANAGER with LIQUIDITY_TREASURY_ADDRESS; choose one destination.");
   }
+  let liquidityClyMintCap = 0n;
+  let liquidityClyMintAmount = 0n;
   if (deployLiquidityManager) {
-    const poolManagerAddress = process.env.UNISWAP_V4_POOL_MANAGER_ADDRESS;
-    const positionManagerAddress = process.env.UNISWAP_V4_POSITION_MANAGER_ADDRESS;
-    const permit2Address = process.env.PERMIT2_ADDRESS || "0x000000000022D473030F116dDEE9F6B43aC78BA3";
+    if (liquidityTreasuryConfigured) throw new Error("La tesorería CLY de esta temporada ya está configurada; no se reemplaza ni se vuelve a mintear.");
+    if (!process.env.LIQUIDITY_CLY_MINT_CAP || !process.env.LIQUIDITY_CLY_MINT_AMOUNT) {
+      throw new Error("DEPLOY_SEASON_LIQUIDITY_MANAGER requiere LIQUIDITY_CLY_MINT_CAP y LIQUIDITY_CLY_MINT_AMOUNT explícitos.");
+    }
+    liquidityClyMintCap = ethers.parseEther(process.env.LIQUIDITY_CLY_MINT_CAP);
+    liquidityClyMintAmount = ethers.parseEther(process.env.LIQUIDITY_CLY_MINT_AMOUNT);
+    if (liquidityClyMintCap <= 0n || liquidityClyMintAmount <= 0n || liquidityClyMintAmount > liquidityClyMintCap) {
+      throw new Error("LIQUIDITY_CLY_MINT_AMOUNT debe ser positivo y no superar LIQUIDITY_CLY_MINT_CAP.");
+    }
+    const poolManagerAddress = process.env.UNISWAP_V4_POOL_MANAGER_ADDRESS || (chainId === 480 ? WORLDCHAIN_V4_MAINNET.poolManager : "");
+    const positionManagerAddress = process.env.UNISWAP_V4_POSITION_MANAGER_ADDRESS || (chainId === 480 ? WORLDCHAIN_V4_MAINNET.positionManager : "");
+    const permit2Address = process.env.PERMIT2_ADDRESS || (chainId === 480 ? WORLDCHAIN_V4_MAINNET.permit2 : "");
     for (const [name, address] of [
       ["UNISWAP_V4_POOL_MANAGER_ADDRESS", poolManagerAddress],
       ["UNISWAP_V4_POSITION_MANAGER_ADDRESS", positionManagerAddress],
@@ -315,6 +365,11 @@ async function main() {
   ];
   if (liquidityTreasuryAddress) {
     const liquidityInterface = new ethers.Interface(["function setLiquidityTreasury(address)"]);
+    if (liquidityManager) {
+      transactions.push(createSafeTransaction(managerAddress, managerInterface, "configureLiquidityTreasury", [seasonId.toString(), liquidityTreasuryAddress, liquidityClyMintCap.toString()]));
+      transactions.push(createSafeTransaction(managerAddress, managerInterface, "mintLiquidityTreasury", [seasonId.toString(), liquidityClyMintAmount.toString()]));
+      transactions.push(createSafeTransaction(await liquidityManager.getAddress(), new ethers.Interface(["function setParcelSale(address)"]), "setParcelSale", [landSaleAddress]));
+    }
     transactions.push(createSafeTransaction(landSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(avatarSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(consumablesAddress, consumablesInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
@@ -322,7 +377,7 @@ async function main() {
 
   if (ownerIsSafe) {
     const batch = createSafeBatch({
-      chainId: 4801, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
+      chainId, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
       name: "WORLD COLONIES · Desplegar y configurar temporada " + seasonId,
       description: transactions.length + " operaciones administrativas: registrar avatar NFT, autorizar ventas y consumibles, enlazar controladores, vincular progresión con producción, configurar ranking/eventos/producción/combate, activar escudos y potenciadores, destino de liquidez opcional y cierre. Requiere las firmas que establezca el umbral vigente de la Safe.",
       transactions
@@ -347,6 +402,18 @@ async function main() {
     await (await combat.setConsumables(consumablesAddress)).wait();
     await (await manager.setSeasonClosureModules(seasonId, productionAddress, vaultAddress)).wait();
     if (liquidityTreasuryAddress) {
+      if (liquidityManager) {
+        await (await manager.configureLiquidityTreasury(seasonId, liquidityTreasuryAddress, liquidityClyMintCap)).wait();
+        await (await manager.mintLiquidityTreasury(seasonId, liquidityClyMintAmount)).wait();
+        await (await liquidityManager.setParcelSale(landSaleAddress)).wait();
+        const [configuredTreasury, configuredCap, mintedAmount] = await Promise.all([
+          token.liquidityTreasury(), token.liquidityMintCap(), token.liquidityMinted()
+        ]);
+        if (configuredTreasury.toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+            BigInt(configuredCap) !== liquidityClyMintCap || BigInt(mintedAmount) !== liquidityClyMintAmount) {
+          throw new Error("La asignación CLY a SeasonLiquidityManager no quedó verificada on-chain.");
+        }
+      }
       await (await landSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
@@ -356,7 +423,7 @@ async function main() {
   }
 
   console.log(JSON.stringify({
-    chainId: 4801, seasonId: seasonId.toString(), seasonToken: season.token,
+    chainId, seasonId: seasonId.toString(), seasonToken: season.token,
     seasonStart: Number(season.startTime), seasonEnd: Number(season.endTime),
     adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner",
     deployedBy: operator.address,
@@ -365,7 +432,7 @@ async function main() {
       landNFT: landAddress, avatarNFT: avatarAddress,
       landCollection: "PLOT S" + seasonId, avatarCollection: "AVATAR S" + seasonId
     },
-    sales: { landSale: landSaleAddress, avatarSale: avatarSaleAddress, landPriceWld: process.env.LAND_PRICE_WLD || "1", avatarPriceWld },
+    sales: { landSale: landSaleAddress, avatarSale: avatarSaleAddress, landPriceWld: process.env.LAND_PRICE_WLD || "1", avatarPriceWld, landPresaleDurationSeconds: configuredPresaleDuration.toString() },
     adminAssetController: controllerAddress,
     contracts: {
       rankingEngine: rankingAddress, productionEngine: productionAddress,
