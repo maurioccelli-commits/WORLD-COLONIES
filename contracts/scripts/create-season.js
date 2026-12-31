@@ -30,8 +30,8 @@ async function assertSafe(provider, safeAddress) {
   } catch {
     throw new Error("La dirección configurada no responde como una Safe compatible.");
   }
-  if (owners.length !== 3 || new Set(owners.map(owner => owner.toLowerCase())).size !== 3 || BigInt(threshold) !== 2n) {
-    throw new Error("La Safe debe tener exactamente 3 firmantes distintos y umbral 2.");
+  if (owners.length < 1 || new Set(owners.map(owner => owner.toLowerCase())).size !== owners.length || BigInt(threshold) < 1n || BigInt(threshold) > BigInt(owners.length)) {
+    throw new Error("La Safe debe tener propietarios únicos y un umbral válido entre 1 y el total de propietarios.");
   }
   if (modules.length !== 0) throw new Error("La Safe tiene módulos habilitados. Se detiene el proceso para revisión de seguridad.");
 }
@@ -62,11 +62,8 @@ async function main() {
   }
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || operator.address;
   const adminOwnerType = process.env.ADMIN_OWNER_TYPE || "auto";
-  if (publicWorldChainMainnet && adminOwnerType !== "smart-account") {
-    throw new Error("World Chain Mainnet season creation requires ADMIN_OWNER_TYPE=smart-account.");
-  }
-  if (publicWorldChainMainnet && adminOwnerAddress.toLowerCase() !== "0x308794581982374cf34d91494cb9f7fdd1e2c856".toLowerCase()) {
-    throw new Error("World Chain Mainnet season owner differs from the approved World App Smart Account.");
+  if (publicWorldChainMainnet && !["safe", "smart-account"].includes(adminOwnerType)) {
+    throw new Error("World Chain Mainnet season creation requires ADMIN_OWNER_TYPE=safe or smart-account.");
   }
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   for (const [name, address] of [["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress]]) {
@@ -82,12 +79,12 @@ async function main() {
   }
   const ownerCode = await ethers.provider.getCode(adminOwnerAddress);
   const ownerIsSafe = ownerCode !== "0x" && adminOwnerType === "safe";
-  if (publicWorldChainMainnet) {
+  if (publicWorldChainMainnet && adminOwnerType === "smart-account") {
     if (ownerCode === "0x") throw new Error("La Smart Account administradora no tiene bytecode en World Chain Mainnet.");
-    // Hardhat signers cannot impersonate the World App Smart Account. Season creation
-    // must be initiated from the authenticated World App administration panel.
-    throw new Error("La Smart Account de World App no puede firmar desde este script CLI. Creá la temporada desde Administración dentro de World App.");
+    // ERC-4337 World App Smart Accounts must be operated from the authenticated MiniKit flow.
+    throw new Error("La Smart Account ERC-4337 debe firmar desde el flujo autenticado de World App/MiniKit.");
   }
+  if (publicWorldChainMainnet && !ownerIsSafe) throw new Error("La administración Mainnet requiere una Safe desplegada y verificada.");
   if (ownerIsSafe) await assertSafe(ethers.provider, adminOwnerAddress);
   else if (operator.address.toLowerCase() !== adminOwnerAddress.toLowerCase()) {
     throw new Error("Para administración individual, conectá la cuenta propietaria indicada por ADMIN_OWNER_ADDRESS.");

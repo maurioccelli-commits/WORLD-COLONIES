@@ -10,6 +10,9 @@ window.WORLD_COLONIES_CONFIG = {
   seasonTokenPoolUrl: "",
   rankingApiUrl: "", // Public read-only ranking indexer base URL; set when the indexer service is deployed.
   seasonTokenPoolUrls: {},
+  admin: {
+    safeAddress: "0x9980305c44450fC469b307640F6861eCE6Ec2cA2"
+  },
   contracts: {
     seasonManager: "0x0000000000000000000000000000000000000000",
     landNFT: "0x0000000000000000000000000000000000000000",

@@ -1,14 +1,14 @@
 # Preparación segura de temporadas futuras
 
-> **Alcance:** este flujo prepara temporadas nuevas con propietario individual o Safe 2-de-3. La creación y los despliegues se realizan en World Chain Sepolia; cuando el propietario es una Safe, las llamadas administrativas quedan en un lote JSON para que la Safe las ejecute. No se despliega ni ejecuta nada en Mainnet.
+> **Alcance:** este flujo prepara temporadas nuevas con propietario individual o Safe con umbral configurable. La creación y los despliegues pueden prepararse en World Chain Sepolia o Mainnet según las validaciones del script; cuando el propietario es una Safe, las llamadas administrativas quedan en un lote JSON para que la Safe las ejecute.
 
-Este flujo está limitado a **World Chain Sepolia (chainId 4801)**. No despliega ni ejecuta nada en Mainnet.
+Este flujo admite World Chain Sepolia (chainId 4801) y World Chain Mainnet (chainId 480). Mainnet exige confirmaciones explícitas adicionales y configuración de liquidez; que el script lo permita no autoriza su ejecución. No se ha desplegado ni ejecutado nada en Mainnet.
 
 ## Separación de responsabilidades
 
 1. **Crear la temporada:** el primer script prepara la llamada `SeasonManager.createSeason`. Con una Safe, genera un JSON para Safe Transaction Builder; con propietario EOA, la ejecuta directamente.
-2. **Desplegar activos y módulos:** después de crear la temporada, la cuenta operadora despliega diez contratos nuevos: `SeasonalLandNFT`, `CombatAvatarNFT`, `SeasonalLandSale`, `CombatAvatarSale`, `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine`, `CombatEngine` y un `AdminAssetController` exclusivo de esa temporada. Cada NFT se configura con el `seasonId` confirmado y reinicia su ID local desde `00001`.
-3. **Configurar la temporada:** si el propietario es una Safe, el script genera un lote JSON con catorce llamadas administrativas. La Safe las ejecuta con dos de sus tres firmantes. Si el propietario es una EOA, el script ejecuta esas llamadas desde la billetera propietaria.
+2. **Desplegar activos y módulos:** después de crear la temporada, la cuenta operadora despliega once contratos nuevos: `SeasonalLandNFT`, `CombatAvatarNFT`, `SeasonalLandSale`, `CombatAvatarSale`, `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine`, `CombatEngine`, `CombatConsumables` y un `AdminAssetController` exclusivo de esa temporada. Cada NFT se configura con el `seasonId` confirmado y reinicia su ID local desde `00001`.
+3. **Configurar la temporada:** si el propietario es una Safe, el script genera un lote JSON con diecisiete llamadas administrativas. La Safe las ejecuta con el umbral de firmas que tenga configurado. Para WORLD COLONIES, la Safe administrativa vigente es 1/1 y requiere la firma de su única EOA propietaria. Si el propietario es una EOA, el script ejecuta esas llamadas desde la billetera propietaria.
 
 Cada temporada tiene sus propios contratos NFT de parcelas y avatares, sus propias ventas y su propio controlador administrativo. Los identificadores visibles son `PLOT S1 00001`, `PLOT S2 00001`, etc.; el array compacto de parcelas pertenece al NFT de esa temporada y almacena los IDs locales realmente acuñados.
 
@@ -24,7 +24,7 @@ Ejecutar desde `contracts/`:
 npm run create:season
 ```
 
-Con propietario Safe, se crea `contracts/safe-batches/create-season-N.json`; importarlo en Transaction Builder, revisar la llamada y ejecutarla con dos firmas. Con propietario EOA, el script crea la temporada directamente. Después, consultar `SeasonManager.seasonCount()` y `SeasonManager.seasons(N)`; usar el `seasonId` y el token confirmados en cadena, no solo el número propuesto.
+Con propietario Safe, se crea `contracts/safe-batches/create-season-N.json`; importarlo en Transaction Builder, revisar la llamada y ejecutarla con las firmas que exija el umbral configurado en esa Safe (para la Safe administrativa actual, 1/1). Con propietario EOA, el script crea la temporada directamente. Después, consultar `SeasonManager.seasonCount()` y `SeasonManager.seasons(N)`; usar el `seasonId` y el token confirmados en cadena, no solo el número propuesto.
 
 ## Paso 2 — desplegar los NFT y módulos de esa temporada
 
@@ -44,33 +44,36 @@ Ejecutar:
 npm run prepare:season-modules
 ```
 
-El script está limitado a World Chain Sepolia (4801), exige al menos una hora de margen (configurable, nunca menos de 15 minutos), comprueba que no exista un lote previo y rechaza temporadas que ya tengan NFT o módulos registrados. Despliega diez contratos. La metadata de las colecciones muestra nombres como `PLOT S2 00001` y `AVATAR S2 00001`. En modo Safe, transfiere la propiedad de ambos NFT a la Safe y prepara el lote administrativo; no lo ejecuta. Las ventas permanecen sin iniciar.
+El script admite World Chain Sepolia (4801) y Mainnet (480), pero en Mainnet exige las confirmaciones explícitas y la configuración de liquidez descritas arriba; exige al menos una hora de margen (configurable, nunca menos de 15 minutos), comprueba que no exista un lote previo y rechaza temporadas que ya tengan NFT o módulos registrados. Despliega once contratos. La metadata de las colecciones muestra nombres como `PLOT S2 00001` y `AVATAR S2 00001`. En modo Safe, transfiere la propiedad de ambos NFT a la Safe y prepara el lote administrativo; no lo ejecuta. El lote se ejecuta con el umbral configurado en la Safe; para la Safe WORLD COLONIES vigente, 1/1. Las ventas permanecen sin iniciar.
 
 ## Paso 3 — revisar y ejecutar el lote Safe
 
-El lote contiene estas catorce llamadas:
+El lote base contiene diecisiete llamadas administrativas. Si se configura el destino de liquidez, añade las llamadas correspondientes a ese módulo:
 
 1. `SeasonManager.setSeasonAvatarNFT(seasonId, avatarNFT)`.
-2. `PrizeVault.setSaleAuthorization(landSale, true)`.
-3. `PrizeVault.setSaleAuthorization(avatarSale, true)`.
-4. `landNFT.setAdminController(controller)`.
-5. `avatarNFT.setAdminController(controller)`.
-6. `LandProgression.setAdminController(controller)`.
-7. `SeasonManager.setSeasonRankingEngine(seasonId, rankingEngine)`.
-8. `SeasonManager.setSeasonEventEngine(seasonId, eventEngine)`.
-9. `PrizeVault.setRankingEngine(seasonId, rankingEngine)`.
-10. `PrizeVault.setPrizeSchedule(seasonId, approved30PositionSchedule)`.
+2. `ProductionEngine.setLandProgression(landProgression)`.
+3. `LandProgression.setProductionEngine(productionEngine)`.
+4. `PrizeVault.setSaleAuthorization(landSale, true)`.
+5. `PrizeVault.setSaleAuthorization(avatarSale, true)`.
+6. `SeasonalLandNFT.setAdminController(controller)`.
+7. `CombatAvatarNFT.setAdminController(controller)`.
+8. `LandProgression.setAdminController(controller)`.
+9. `SeasonManager.setSeasonRankingEngine(seasonId, rankingEngine)`.
+10. `SeasonManager.setSeasonEventEngine(seasonId, eventEngine)`.
 11. `SeasonManager.setSeasonModule(seasonId, productionEngine, true, false)`.
 12. `SeasonManager.setSeasonModule(seasonId, landProgression, false, true)`.
 13. `SeasonManager.setSeasonModule(seasonId, combatEngine, false, true)`.
-14. `SeasonManager.setSeasonClosureModules(seasonId, productionEngine, prizeVault)`.
+14. `PrizeVault.setSaleAuthorization(consumables, true)`.
+15. `CombatConsumables.setCombatEngine(combatEngine)`.
+16. `CombatEngine.setConsumables(consumables)`.
+17. `SeasonManager.setSeasonClosureModules(seasonId, productionEngine, prizeVault)`.
 
-La última llamada vincula el NFT de parcelas a ProductionEngine y registra los módulos necesarios para impedir que la siguiente temporada se abra antes de completar producción y premios. RankingEngine consulta el NFT de esa misma temporada; las concesiones administrativas no incrementan `purchasedLandCountOf`. La llamada 13 autoriza CombatEngine para que ProductionEngine pueda liquidar producción durante las fases de combate. Revisar todas las direcciones y el `seasonId` antes de que dos firmantes ejecuten el lote.
+La última llamada vincula el NFT de parcelas a ProductionEngine y registra los módulos necesarios para impedir que la siguiente temporada se abra antes de completar producción y premios. RankingEngine consulta el NFT de esa misma temporada; las concesiones administrativas no incrementan `purchasedLandCountOf`. La llamada 13 autoriza CombatEngine para que ProductionEngine pueda liquidar producción durante las fases de combate. Revisar todas las direcciones y el `seasonId` antes de que los firmantes requeridos por el umbral ejecuten el lote.
 
 ## Límites y precauciones
 
 - Ningún script solicita firmas de la Safe ni envía las llamadas administrativas.
-- El paso 2 sí despliega diez contratos desde la cuenta operadora y consume gas. En modo Safe, solo las llamadas administrativas quedan pendientes de las firmas.
+- El paso 2 sí despliega once contratos desde la cuenta operadora y consume gas. En modo Safe, solo las llamadas administrativas quedan pendientes de las firmas.
 - Si la temporada empieza antes de terminar la configuración, el script se detiene; no se intenta una configuración retroactiva.
 - Los archivos JSON incluyen el checksum de integridad compatible con Transaction Builder, se generan localmente y se excluyen de Git. No compartir archivos que incluyan información privada añadida manualmente.
 - La CI prueba la estructura y legibilidad ABI del formato JSON, pero todavía no se ha hecho una importación real en la interfaz de Safe ni una ejecución en Sepolia. Esa prueba visual sigue pendiente.
@@ -87,7 +90,7 @@ En Sepolia, después de revisar temporada, direcciones y saldo de gas, se puede 
 MAX_TX_GAS=<limite_decimal_verificado_del_RPC> CONFIRM_SEASON_FINALIZATION=YES SEASON_MANAGER_ADDRESS=0x... PRODUCTION_ENGINE_ADDRESS=0x... PRIZE_VAULT_ADDRESS=0x... SEASON_ID=1 npm run finalize:season
 ```
 
-`PRIZE_VAULT_ADDRESS` es obligatorio: el ejecutor verifica que corresponda al mismo SeasonManager y RankingEngine y que tenga la tabla aprobada de 30 puestos; procesa también la asignación de premios después de finalizar el ranking. El script envía transacciones reales a Sepolia; no se ejecuta durante la preparación ni se debe usar en Mainnet. Para producción debe existir un keeper/cron monitorizado que lo dispare al cierre. La blockchain no inicia transacciones por sí sola; cualquier cuenta también puede continuar los lotes permissionless.
+`PRIZE_VAULT_ADDRESS` es obligatorio: el ejecutor verifica que corresponda al mismo SeasonManager y RankingEngine y que tenga la tabla aprobada de 100 puestos; procesa también la asignación de premios después de finalizar el ranking. El script envía transacciones reales a Sepolia; no se ejecuta durante la preparación ni se debe usar en Mainnet. Para producción debe existir un keeper/cron monitorizado que lo dispare al cierre. La blockchain no inicia transacciones por sí sola; cualquier cuenta también puede continuar los lotes permissionless.
 
 
 ### Verificación del motor de eventos

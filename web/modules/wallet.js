@@ -69,6 +69,43 @@ function bindWorldAppProviderEvents(worldProvider){
  });
 }
 
+async function connectAdminWallet(){
+ if(walletConnectionInProgress)return;
+ if(!window.ethereum)throw Error("No se detectó MetaMask. Abrí WORLD COLONIES en el navegador donde está instalada la MetaMask que controla la Safe.");
+ walletConnectionInProgress=true;
+ try{
+  provider=new ethers.BrowserProvider(window.ethereum,"any");
+  const network=await provider.getNetwork();
+  if(Number(network.chainId)!==480)throw Error("MetaMask debe estar en World Chain Mainnet (chain ID 480). Cambiá la red manualmente y volvé a conectar.");
+  await provider.send("eth_requestAccounts",[]);
+  signer=await provider.getSigner();
+  wallet=await signer.getAddress();
+  readProvider=provider;
+  setText("walletState",short(wallet));
+  setText("networkPill","World Chain Mainnet · conexión administrativa MetaMask");
+  const button=$("connectAdminBtn");if(button)button.textContent="MetaMask conectada";
+  if(!configured("seasonManager"))throw Error("La conexión MetaMask funciona, pero SeasonManager todavía no tiene una dirección Mainnet configurada. La administración se habilitará después del despliegue autorizado de los contratos.");
+  manager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,provider);
+  vault=configured("prizeVault")?new ethers.Contract(addr("prizeVault"),VAULT_ABI,provider):null;
+  const seasonCount=Number(await manager.seasonCount());
+  if(seasonCount>0){
+   await loadSeasonOptions();
+   await loadSeasonToken();
+   await loadSeasonModules();
+  }else{
+   seasonId=0;
+   setText("adminAccessStatus","Safe detectada. Todavía no hay temporadas creadas; podés preparar la primera cuando los contratos Mainnet estén desplegados y configurados.");
+  }
+  const authorized=await initializeAdminPanel();
+  if(!authorized)throw Error("Esta cuenta MetaMask no es el propietario 1/1 de la Safe administrativa configurada.");
+  log("Acceso administrativo MetaMask verificado para "+wallet+". Las operaciones se preparan como lotes Safe 1/1; no se envían desde esta conexión.");
+  switchTab("admin");
+ }catch(error){
+  setText("adminAccessStatus",error.shortMessage||error.message||String(error));
+  throw error;
+ }finally{walletConnectionInProgress=false;}
+}
+
 async function connectWallet(){
  if(walletConnectionInProgress)return;
  walletConnectionInProgress=true;
