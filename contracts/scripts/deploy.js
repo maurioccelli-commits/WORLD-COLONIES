@@ -65,23 +65,21 @@ async function main() {
   const revenueSplit = parseRevenueSplit(chainId);
 
   const localWorldChainMainnetFork = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true" && network.name === "hardhat" && chainId === 480;
-  const localWorldChainSepoliaFork = process.env.HARDHAT_FORK_WORLDCHAIN_SEPOLIA === "true" && network.name === "hardhat" && chainId === 4801;
-  const localWorldChainFork = localWorldChainMainnetFork || localWorldChainSepoliaFork;
+  const localWorldChainFork = localWorldChainMainnetFork;
   if (chainId === 480 && !localWorldChainMainnetFork) {
     throw new Error(
       "MAINNET BLOCKED: public deployment remains disabled pending explicit authorization, verified Mainnet configuration, current CI and gas validation. " +
       "Do not deploy or accept real WLD."
     );
   }
-  const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
-  if (!localWorldChainFork && (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId)) {
-    throw new Error(`Unsupported chain ID ${chainId}. Expected Sepolia chain ID ${expectedSepoliaChainId}.`);
+  if (!localWorldChainFork && chainId !== 480) {
+    throw new Error(`Unsupported chain ID ${chainId}. WORLD COLONIES production requires World Chain Mainnet (480).`);
   }
 
   // Contract owners may be EOAs, project Safes, or ERC-4337 Smart Accounts.
   // Mainnet simulations/deployments must explicitly state the expected owner type.
   if (process.env.REQUIRE_ADMIN_OWNER_ADDRESS === "true" && !process.env.ADMIN_OWNER_ADDRESS) {
-    throw new Error("ADMIN_OWNER_ADDRESS is required for the Ethereum Sepolia deployment.");
+    throw new Error("ADMIN_OWNER_ADDRESS is required for this deployment.");
   }
   if (chainId === 480 && !process.env.ADMIN_OWNER_ADDRESS) {
     throw new Error("ADMIN_OWNER_ADDRESS must explicitly identify the verified Mainnet Safe; deployer fallback is forbidden.");
@@ -149,9 +147,7 @@ async function main() {
 
   console.log("Deploying WORLD COLONIES seasonal core to", localWorldChainMainnetFork
     ? "LOCAL World Chain Mainnet fork (no public transactions)"
-    : localWorldChainSepoliaFork
-      ? "LOCAL World Chain Sepolia fork (no public transactions)"
-      : (chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia"), {
+    : "World Chain Mainnet", {
     chainId,
     deployer: deployer.address,
     adminOwner: adminOwnerAddress,
@@ -237,8 +233,8 @@ async function main() {
     throw new Error("Do not combine DEPLOY_SEASON_LIQUIDITY_MANAGER with LIQUIDITY_TREASURY_ADDRESS.");
   }
   if (deploySeasonLiquidityManager) {
-    if (![480, 4801].includes(chainId)) {
-      throw new Error("SeasonLiquidityManager is supported only on World Chain mainnet or World Chain Sepolia.");
+    if (chainId !== 480) {
+      throw new Error("SeasonLiquidityManager is supported only on World Chain Mainnet.");
     }
     const poolManagerAddress = process.env.UNISWAP_V4_POOL_MANAGER_ADDRESS ||
       (chainId === 480 ? WORLDCHAIN_V4_MAINNET.poolManager : "");
@@ -392,7 +388,7 @@ async function main() {
     seasonLiquidityManager: liquidityManager ? await liquidityManager.getAddress() : ethers.ZeroAddress,
     liquidityTreasury: liquidityTreasuryAddress || ethers.ZeroAddress,
     landProgression: await progression.getAddress(),
-    combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : localWorldChainSepoliaFork ? "SIMULATED ON LOCAL WORLD CHAIN SEPOLIA FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : chainId === 11155111 ? "DEPLOYED TO ETHEREUM SEPOLIA" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
+    combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : "WORLD CHAIN MAINNET"}; deterministic combat is active only during the configured season window`,
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     avatarSaleStatus: "AUTOMATIC: opens at phase two when the AvatarSales module is configured and not paused",
     provisionalParameters: {
@@ -415,10 +411,8 @@ async function main() {
   let gasOracle = null;
 
   if (localWorldChainFork) {
-    const forkChainId = localWorldChainMainnetFork ? 480 : 4801;
-    const forkRpcUrl = localWorldChainMainnetFork
-      ? (process.env.WORLDCHAIN_MAINNET_FORK_URL || process.env.WORLDCHAIN_RPC_URL || "https://worldchain-mainnet.g.alchemy.com/public")
-      : (process.env.WORLDCHAIN_SEPOLIA_FORK_URL || process.env.WORLDCHAIN_SEPOLIA_RPC_URL || "https://worldchain-sepolia.g.alchemy.com/public");
+    const forkChainId = 480;
+    const forkRpcUrl = process.env.WORLDCHAIN_MAINNET_FORK_URL || process.env.WORLDCHAIN_RPC_URL || "https://worldchain-mainnet.g.alchemy.com/public";
     liveWorldChainProvider = new ethers.JsonRpcProvider(forkRpcUrl, forkChainId);
     const feeHistory = await liveWorldChainProvider.send("eth_feeHistory", ["0xA", "latest", [50]]);
     nextBaseFeeWei = BigInt(feeHistory.baseFeePerGas[feeHistory.baseFeePerGas.length - 1]);
@@ -560,8 +554,8 @@ async function main() {
     feeBreakdown: serializedFeeBreakdown,
     transactionFees,
     note: localWorldChainFork
-      ? `Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain ${localWorldChainMainnetFork ? "Mainnet" : "Sepolia"}. L1 data fees and operator fees were queried from the chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live eth_feeHistory from the matching public network. The separate Uniswap v4 mock-token integration smoke test is reported independently and excluded from deployment fee totals. No signed transaction was broadcast to the public chain.`
-      : "Ethereum Sepolia local-fork simulation report; this report does not estimate World Chain fees."
+      ? "Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain Mainnet. L1 data fees and operator fees were queried from the chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live eth_feeHistory from the matching public network. The separate Uniswap v4 mock-token integration smoke test is reported independently and excluded from deployment fee totals. No signed transaction was broadcast to the public chain."
+      : "World Chain Mainnet deployment report."
   };
   // Exercise the actual Uniswap v4 contracts on a local World Chain Mainnet fork.
   // This uses temporary mock ERC-20s and test-only parameters; it never touches live WLD/CLY or public chain state.
