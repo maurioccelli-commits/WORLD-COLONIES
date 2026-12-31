@@ -308,6 +308,9 @@ async function main() {
   await measure("infrastructure.configuration", async () =>
     manager.setSeasonPrices(seasonId, WAD, ethers.parseEther("2.5"), ethers.parseEther("0.05"), ethers.parseEther("0.05"))
   );
+  const presaleStart = startTime - 3 * 24 * 60 * 60;
+  await ethers.provider.send("evm_setNextBlockTimestamp", [presaleStart]);
+  await ethers.provider.send("evm_mine", []);
   await measure("infrastructure.configuration", async () => manager.openLandSales(seasonId));
   await measure("infrastructure.configuration", async () => landSale.startSale());
 
