@@ -784,9 +784,9 @@ async function runPrizeAuditCheck(id){
    else if(BigInt(s.totalAllocated)!==prizePool||BigInt(total)!==prizePool)throw Error("La asignación total no coincide con el pozo.");
    const occupied=entries.length?PRIZE_AUDIT_SCHEDULE.slice(0,entries.length).reduce((sum,n)=>sum+BigInt(n),0n):1n;
    let used=0n;const expected=s.entries.map((e,i)=>{const amount=prizePool*BigInt(PRIZE_AUDIT_SCHEDULE[i])/occupied;used+=amount;return amount});
-   let rest=prizePool-used;for(let i=0;rest>0n;i++,rest--)expected[i]+=1n;
+   let rest=entries.length?prizePool-used:0n;for(let i=0;rest>0n;i++,rest--)expected[i]+=1n;
    for(let i=0;i<s.entries.length;i++)if(Number(s.entries[i].rank)!==i+1||BigInt(s.entries[i].amount)!==expected[i])throw Error("Importe o puesto incorrecto en posición "+(i+1)+".");
-   if(s.entries.reduce((sum,e)=>sum+BigInt(e.amount),0n)!==prizePool)throw Error("La suma de los premios no coincide con el pozo.");
+   if(entries.length&&entries.reduce((sum,e)=>sum+BigInt(e.amount),0n)!==prizePool)throw Error("La suma de los premios no coincide con el pozo.");
   }else throw Error("Comprobación desconocida.");
   await submitAdminOperations([{to:addr("prizeVault"),abi:PRIZE_AUDIT_ABI,method:"setAuditCheck",args:[seasonId,id,true]}],"WORLD COLONIES · Auditoría "+labels[id],"Registrar OK la comprobación interna de "+labels[id]+" para temporada "+seasonId+".");
   if(adminSafeMode)setText("prizeAuditCheck"+id+"Status","Verificación superada · lote Safe pendiente de firmas.");
