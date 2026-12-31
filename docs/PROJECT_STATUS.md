@@ -62,7 +62,7 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 - El indexador no está alojado y `rankingApiUrl` sigue vacío.
 - `finalize-merkle-season.js` recorre todas las temporadas configuradas y resuelve los módulos desde SeasonManager; puede publicar la raíz con la wallet administradora o una wallet autorizada por temporada.
 - El worker de GitHub Actions está implementado y desactivado por defecto. La wallet operativa solo puede publicar la raíz de las temporadas autorizadas; el administrador puede revocar el permiso y cancelar una raíz no finalizada.
-- La ventana de revisión de 24 horas es operativa, no un mecanismo on-chain de challenge.
+- No existe una ventana temporal obligatoria de revisión. Tras publicar la raíz, administración ejecuta inmediatamente las tres verificaciones internas y habilita manualmente el claim cuando todas están en OK.
 
 ## 7. Validación y pendientes
 
