@@ -15,6 +15,7 @@ const RESERVE_ABI = [
   "function operator() view returns (address)",
   "function keeper() view returns (address)",
   "function wld() view returns (address)",
+  "function developmentTreasury() view returns (address)",
   "function ethUsdFeed() view returns (address)",
   "function adapter() view returns (address)",
   "function minimumOperatorUsd() view returns (uint256)",
@@ -28,7 +29,7 @@ const RESERVE_ABI = [
   "function paused() view returns (bool)",
   "function refill(uint256 amountWldIn,uint256 minEthOut,uint256 deadline) returns (uint256)"
 ];
-const ERC20_ABI = ["function balanceOf(address) view returns (uint256)"];
+const ERC20_ABI = ["function balanceOf(address) view returns (uint256)", "function allowance(address,address) view returns (uint256)"];
 const FEED_ABI = [
   "function valueFor(bytes32 currencyPairId) view returns (int256 value,uint256 timestamp,uint256 status)"
 ];
@@ -104,9 +105,9 @@ async function main() {
   if (reserveCode === "0x") throw new Error("GasReserve contract has no code at configured address");
 
   const reserve = new ethers.Contract(reserveAddress, RESERVE_ABI, wallet);
-  const [operator, configuredKeeper, wldAddress, feedAddress, adapterAddress, minUsd, targetUsd,
+  const [operator, configuredKeeper, wldAddress, developmentTreasury, feedAddress, adapterAddress, minUsd, targetUsd,
     maxPerRefill, maxPerDay, cooldown, lastRefillAt, spentToday, spendingDay, paused] = await Promise.all([
-    reserve.operator(), reserve.keeper(), reserve.wld(), reserve.ethUsdFeed(), reserve.adapter(),
+    reserve.operator(), reserve.keeper(), reserve.wld(), reserve.developmentTreasury(), reserve.ethUsdFeed(), reserve.adapter(),
     reserve.minimumOperatorUsd(), reserve.targetOperatorUsd(), reserve.maxWldPerRefill(),
     reserve.maxWldPerDay(), reserve.cooldownSeconds(), reserve.lastRefillAt(),
     reserve.spentToday(), reserve.spendingDay(), reserve.paused()
@@ -150,13 +151,18 @@ async function main() {
   const dailySpent = spendingDay === day ? spentToday : 0n;
   const dailyRemaining = maxPerDay > dailySpent ? maxPerDay - dailySpent : 0n;
   const wld = new ethers.Contract(wldAddress, ERC20_ABI, provider);
-  const reserveWld = await wld.balanceOf(reserveAddress);
-  const amountLimit = minBigInt(maxPerRefill, dailyRemaining, reserveWld);
+  const [reserveWld, developmentWld, developmentAllowance] = await Promise.all([
+    wld.balanceOf(reserveAddress),
+    wld.balanceOf(developmentTreasury),
+    wld.allowance(developmentTreasury, reserveAddress)
+  ]);
+  const pullableDevelopmentWld = minBigInt(developmentWld, developmentAllowance);
+  const amountLimit = minBigInt(maxPerRefill, dailyRemaining, reserveWld + pullableDevelopmentWld);
   const targetWei = usd6ToWei(targetUsd, price, feedDecimals);
   const requiredEth = targetWei > operatorBalance ? targetWei - operatorBalance : 0n;
 
   if (requiredEth === 0n || amountLimit === 0n) {
-    const message = "GasReserve needs attention: target or available Development WLD budget is insufficient.";
+    const message = "GasReserve needs attention: target or Development treasury WLD balance/allowance is insufficient.";
     await notify(message);
     throw new Error(message);
   }
