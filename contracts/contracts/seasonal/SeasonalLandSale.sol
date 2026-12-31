@@ -39,8 +39,8 @@ interface ISeasonalLandNFT {
 contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
-    uint256 public constant PRIZE_BPS = 7_0;
-    uint256 public constant DEVELOPMENT_BPS = 1_0;
+    uint256 public constant PRIZE_BPS = 7_500;
+    uint256 public constant DEVELOPMENT_BPS = 1_500;
     uint256 public constant LIQUIDITY_BPS = 0;
     uint256 public constant BPS_DENOMINATOR = 10_000;
     uint256 public constant MAX_SALE_LAND_ID = 16_0;
