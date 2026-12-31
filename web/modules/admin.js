@@ -110,15 +110,16 @@ async function previewSeasonCreation(){
   if(!provider||!configured("seasonManager"))throw Error("SeasonManager o proveedor RPC no configurados.");
   const network=await provider.getNetwork();
   if(Number(network.chainId)!==480)throw Error("El creador administrativo está habilitado solo en World Chain Mainnet (480). Red actual: "+network.chainId+".");
-  const c=new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)","function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"],readProvider||provider);
-  const [owner,count,block]=await Promise.all([c.owner(),c.seasonCount(),(readProvider||provider).getBlock("latest")]);
+  const c=new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)","function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)","function LAND_PRESALE_DURATION() view returns(uint64)"],readProvider||provider);
+  const [owner,count,block,defaultPresaleDuration]=await Promise.all([c.owner(),c.seasonCount(),(readProvider||provider).getBlock("latest"),c.LAND_PRESALE_DURATION()]);
   if(!block)throw Error("No se pudo consultar el último bloque.");
   if(!adminOwnerAddress||owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("El propietario de SeasonManager cambió. Volvé a verificar el acceso administrativo.");
   const previous=count>0n?await c.seasons(count):null;
   const presaleHours=BigInt(($("seasonPresaleHours")?.value||"72").trim());
   if(presaleHours<0n||presaleHours>0xffffffffffffffffn/3600n)throw Error("La preventa debe ser una cantidad válida de horas no negativa.");
   const presaleSeconds=presaleHours*3600n;
-  const schedule=WCSeasonCreator.buildSchedule(BigInt(block.timestamp),previous?BigInt(previous.endTime):0n,selectedSeasonDuration(),presaleSeconds+86400n);
+  const configurationLead=presaleSeconds>BigInt(defaultPresaleDuration)?presaleSeconds:BigInt(defaultPresaleDuration);
+   const schedule=WCSeasonCreator.buildSchedule(BigInt(block.timestamp),previous?BigInt(previous.endTime):0n,selectedSeasonDuration(),configurationLead+86400n);
   const id=BigInt(count)+1n,phase=formatPhaseDuration(schedule.phaseDurationSeconds);
   seasonCreationPreview={id,schedule,owner,chainId:BigInt(network.chainId)};
   const name=$("seasonTokenName"),symbol=$("seasonTokenSymbol");
@@ -133,7 +134,7 @@ async function previewSeasonCreation(){
    "Cierre: "+formatSeasonTimestamp(schedule.endTime)+".",
    "Preventa de parcelas: "+presaleHours+" horas, desde "+formatSeasonTimestamp(schedule.startTime-presaleSeconds)+".",
    "Precios iniciales: parcela "+$("seasonLandPrice")?.value+" WLD · avatar "+$("seasonAvatarPrice")?.value+" WLD · escudo "+$("seasonShieldPrice")?.value+" WLD · potenciador "+$("seasonAttackBoostPrice")?.value+" WLD.",
-   "Inicio calculado con 24 h de preparación más la preventa configurada y sin solapamiento con la temporada anterior."
+   "Inicio calculado con 24 h de preparación y margen suficiente para configurar los parámetros antes de la preventa vigente; sin solapamiento con la temporada anterior."
   ].join("\n"));
   if(button){button.disabled=!adminExecutionReady;button.textContent=adminSafeMode?"Preparar lote Safe 2-de-3":"Crear temporada";}
   return seasonCreationPreview;
