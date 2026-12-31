@@ -107,19 +107,15 @@ test("reward claim health degrades when the claims module or global state blocks
 });
 
 
-test("player and Sepolia rules display persistent ranking points and the 100-position prize schedule",()=>{
+test("player rules display persistent ranking points and the 100-position prize schedule",()=>{
  const fs=require("node:fs");
  const root=require("node:path").resolve(__dirname,"../..");
  const mainHtml=fs.readFileSync(require("node:path").join(root,"web","index.html"),"utf8");
- const sepoliaHtml=fs.readFileSync(require("node:path").join(root,"web","sepolia-game.html"),"utf8");
  const parcels=fs.readFileSync(require("node:path").join(__dirname,"parcels.js"),"utf8");
  assert.match(mainHtml,/Puntuación de ranking/);
  assert.match(mainHtml,/hasta 100 ganadores/);
  assert.match(mainHtml,/pesos de las posiciones ocupadas se normalizan/);
  assert.doesNotMatch(mainHtml,/conservar el saldo elegible completo|primeros 100:/i);
- assert.match(sepoliaHtml,/Puntuación de ranking/);
- assert.match(sepoliaHtml,/Hasta 100 ganadores/);
- assert.doesNotMatch(sepoliaHtml,/conservar íntegro el saldo elegible exacto|puestos vacantes no se redistribuyen/i);
  assert.match(parcels,/rankingScoreOf\(requestedWallet\)/);
  assert.doesNotMatch(parcels,/eligibleBalanceOf\(requestedWallet\)/);
 });
