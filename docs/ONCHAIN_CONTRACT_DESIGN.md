@@ -72,7 +72,7 @@ Si `A ≤ D`, el robo es cero. `P` es la producción pendiente real al instante 
 - Escudo: precio predeterminado 0,05 WLD, dura3h y permite dos activaciones por parcela por día calendario de Argentina.
 - Escudo y potenciador: 0,05 WLD cada uno como precio inicial; cada precio se configura por temporada antes de su inicio. El potenciador suma 25 puntos porcentuales y se consume al ejecutar el ataque.
 - `SeasonManager.setSeasonPrices` configura los precios de parcela, avatar, escudo y potenciador antes del inicio; al comenzar la temporada quedan congelados.
-- El reparto de ventas es fijo para parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. El contrato de consumibles rechaza cualquier variante.
+- El reparto de ventas es fijo para parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación (incluido el gas de la DApp), 10% creador y 5% liquidez. El contrato de consumibles rechaza cualquier variante.
 - El escudo activo bloquea ataques durante su ventana.
 
 ## 7. Elegibilidad y premios
@@ -91,7 +91,7 @@ Si `A ≤ D`, el robo es cero. `P` es la producción pendiente real al instante 
 Reparto aprobado de ventas de parcelas y avatares:
 
 - 72,5% pozo de premios.
-- 12,5% desarrollo y operación.
+- 12,5% desarrollo y operación, incluido el gas de la DApp.
 - 10% creador.
 - 5% liquidez.
 
