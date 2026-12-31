@@ -123,13 +123,28 @@ function createRankingStore({ connectionString, maxConnections = 5, ssl } = {}) 
   }
 
   async function rewindSeason({ chainId, managerAddress, seasonId, cursor }) {
-    await sql`
-      UPDATE ranking_indexer_seasons
-      SET cursor_block = ${String(cursor)}::BIGINT, last_block_hash = NULL, updated_at = NOW()
-      WHERE chain_id = ${String(chainId)}
-        AND manager_address = ${managerAddress.toLowerCase()}
-        AND season_id = ${String(seasonId)}
-    `;
+    await sql.begin(async tx => {
+      const key = {
+        chainId: String(chainId),
+        managerAddress: managerAddress.toLowerCase(),
+        seasonId: String(seasonId)
+      };
+      // Candidate rows have no per-event block provenance. Clear them all so
+      // a reorg cannot leave accounts discovered only on the orphaned chain.
+      await tx`
+        DELETE FROM ranking_indexer_candidates
+        WHERE chain_id = ${key.chainId}
+          AND manager_address = ${key.managerAddress}
+          AND season_id = ${key.seasonId}
+      `;
+      await tx`
+        UPDATE ranking_indexer_seasons
+        SET cursor_block = ${String(cursor)}::BIGINT, last_block_hash = NULL, updated_at = NOW()
+        WHERE chain_id = ${key.chainId}
+          AND manager_address = ${key.managerAddress}
+          AND season_id = ${key.seasonId}
+      `;
+    });
   }
 
   async function getCandidates({ chainId, managerAddress, seasonId }) {
