@@ -64,12 +64,14 @@ const ETH_USD_ID = "0x3d15f7018db5cc80838b684361aaa100bfadf8a11e02d5c1c92e9c6af4
       "function quoteExactInputSingle((address tokenIn,address tokenOut,uint256 amountIn,uint24 fee,uint160 sqrtPriceLimitX96) params) returns (uint256,uint160,uint32,uint256)"
     ], provider);
     const amountIn = await findMinimumInput(quoter, WLD, WETH, 3000, budget, requiredEth);
+    const developmentWldBefore = await wld.balanceOf(poolAddress);
     const deadline = BigInt(block.timestamp) + 300n;
     await reserve.connect(keeper).refill(amountIn, requiredEth, deadline);
 
     const operatorAfter = await provider.getBalance(operator.address);
     expect(operatorAfter).to.be.greaterThanOrEqual(targetWei);
-    expect(await wld.balanceOf(await reserve.getAddress())).to.be.lessThan(budget);
+    expect(await wld.balanceOf(await reserve.getAddress())).to.equal(0n);
+    expect(await wld.balanceOf(poolAddress)).to.equal(developmentWldBefore - amountIn);
     expect(ethToUsd6(operatorAfter, price, 6)).to.be.greaterThanOrEqual(3_000_000n);
     await provider.send("hardhat_stopImpersonatingAccount", [poolAddress]);
   });
