@@ -181,6 +181,31 @@ jobs:
           SEASON_DAYS: "3"
           SEASON_BENCHMARK_REPORT_PATH: "worldchain-mainnet-season-benchmark-1000plots.json"
         run: npm run benchmark:season
+      - name: Validate 1000-plot Mainnet fork benchmark report
+        run: |
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync("worldchain-mainnet-season-benchmark-1000plots.json", "utf8"));
+          if (report.network?.chainId !== 480 || report.network?.worldChainMainnetFork !== true) {
+            throw new Error("The 1,000-plot report must come from the local World Chain Mainnet fork.");
+          }
+          if (report.parameters?.players !== 10 || report.parameters?.plotsPerPlayer !== 100 || report.parameters?.totalPlots !== 1000) {
+            throw new Error("The benchmark did not execute the configured 10-player / 1,000-plot workload.");
+          }
+          if (report.outcomes?.parcelsPurchased !== 1000 || report.outcomes?.productionFinalizationBatchSize !== 100 || report.outcomes?.productionFinalizationBatches !== 10) {
+            throw new Error("The benchmark did not purchase all 1,000 plots and finalize them in ten batches of 100.");
+          }
+          const totals = report.gas?.totals;
+          const groups = report.gas?.groups;
+          if (!totals || !/^[0-9]+$/.test(totals.estimatedFeeWei || "") || BigInt(totals.estimatedFeeWei) <= 0n ||
+              !groups?.keeperAndAdmin || !groups?.infrastructure || !groups?.playerOperations) {
+            throw new Error("The 1,000-plot report is missing complete gas and fee accounting.");
+          }
+          console.log("Validated 1,000 purchased plots, ten 100-plot finalization batches, Mainnet fork fee data and separated cost groups.");
+          console.log("Keeper/admin:", groups.keeperAndAdmin.estimatedFeeEth, "ETH");
+          console.log("Infrastructure:", groups.infrastructure.estimatedFeeEth, "ETH");
+          console.log("Player-paid:", groups.playerOperations.estimatedFeeEth, "ETH");
+          NODE
       - name: Upload 1000-plot World Chain Mainnet fork benchmark
         uses: actions/upload-artifact@v4
         with:
