@@ -59,7 +59,7 @@ describe("GasReserve", function () {
   });
 
   it("swaps WLD to native ETH and tops operator up to the USD 3 target", async function () {
-    const { reserve, operator, keeper, adapter, wld } = await fixture();
+    const { reserve, operator, keeper, adapter, wld, dev } = await fixture();
     const before = await ethers.provider.getBalance(operator);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await reserve.connect(keeper).refill(
