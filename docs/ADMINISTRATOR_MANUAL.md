@@ -1,6 +1,6 @@
 # Manual de administración — WORLD COLONIES
 
-**Versión inicial:** 0.1 · **Estado:** preparación previa al acceso administrativo  
+**Versión:** 0.2 · **Estado:** preparación previa al acceso administrativo  
 **Red de producción prevista:** World Chain Mainnet · chain ID `480`
 
 > Este manual describe el funcionamiento previsto y los controles que existen en el código. No significa que ya haya contratos desplegados, que la billetera ya sea owner on-chain ni que el panel esté habilitado. No firmes ni envíes una operación si la dirección del contrato, la red o el resumen de la transacción no coinciden con lo aprobado.
@@ -12,9 +12,10 @@ A la fecha de esta versión:
 - No hay un despliegue de WORLD COLONIES en World Chain Mainnet.
 - El archivo `web/config.js` todavía tiene las direcciones de los contratos en cero. Por eso el cliente no puede consultar un `SeasonManager` real ni validar permisos.
 - El despliegue de fork de CI es una simulación local: que el informe muestre la billetera designada como owner **no le concede permisos en Mainnet**.
-- La billetera designada como futura administradora/tesorería es `0xB893c1812872C9fAae545c58212b26b5929B96f8`. Su propiedad efectiva deberá comprobarse leyendo `SeasonManager.owner()` después del despliegue aprobado.
+- Se propuso como candidata a administradora la Smart Account de World App `0x308794581982374cf34d91494cb9f7fdd1e2c856`. La dirección todavía debe verificarse on-chain (bytecode, mecanismo de autorización y capacidad de ejecutar llamadas administrativas). Aún no es owner de contratos desplegados.
+- Los workflows y simulaciones anteriores todavía usan la dirección MetaMask `0xB893c1812872C9fAae545c58212b26b5929B96f8`; no se ha cambiado el owner objetivo ni se ha desplegado nada con la nueva Smart Account.
 - No hay una Safe 2-de-3 configurada. La administración prevista inicialmente es una cuenta individual.
-- El cliente actual está declarado como Mini App exclusivo de World App y no incluye fallback standalone de MetaMask. Además, las operaciones administrativas directas usan el adaptador de transacciones de World App. Por lo tanto, **la MetaMask designada no puede operar hoy el panel por el mero hecho de estar en World Chain**.
+- El cliente actual está declarado como Mini App exclusivo de World App. Las operaciones administrativas ya usan el adaptador nativo de MiniKit (`sendTransaction`) y reciben `userOpHash`, que luego se reconcilia con la transacción on-chain. Por lo tanto, **la Smart Account podría ser compatible sin agregar un flujo MetaMask**, siempre que sea la dirección que el proveedor conecta y que pueda ejercer el ownership contractual.
 
 **Conclusión:** todavía no es un problema de que estés conectando mal la billetera. Faltan el despliegue/configuración Mainnet y una ruta de firma compatible con la billetera administradora elegida. No importes ni compartas tu frase semilla o clave privada en World App, GitHub, Render ni conmigo para intentar resolverlo.
 
@@ -27,7 +28,7 @@ Antes de anunciar que tienes acceso administrativo deben cumplirse todos estos p
 3. `SeasonManager.owner()` debe devolver exactamente la billetera administradora designada o la Safe aprobada.
 4. Los módulos que requieren autoridad administrativa deben tener el mismo owner que `SeasonManager`; en particular, el controlador de concesiones comprueba que su owner coincida con el owner del SeasonManager.
 5. `web/config.js` debe contener las direcciones Mainnet correctas; el cliente debe comprobar chain ID `480` y no mostrar controles si la red o las direcciones no coinciden.
-6. Debe existir una ruta de firma que soporte explícitamente la billetera elegida. Si se mantiene MetaMask como administradora, hay que implementar y probar su conexión/firma EIP-1193 para el panel, sin quitar el cliente World App para jugadores.
+6. Debe probarse la ruta de firma de la Smart Account candidata dentro de World App. El cliente ya obtiene el proveedor de World App mediante MiniKit y el adaptador administrativo ya envía operaciones con `MiniKit.sendTransaction()` (UserOperation nativa y lotes atómicos). Hay que confirmar que la dirección conectada y el `sender` de la UserOperation coincidan con la Smart Account candidata, y que pueda ejecutar las llamadas de owner. No hace falta introducir MetaMask si esta ruta pasa las pruebas.
 7. Debe ejecutarse una prueba de acceso positiva con la billetera owner y pruebas negativas con otra billetera no autorizada.
 8. El panel debe mostrar la dirección owner leída de la cadena y un diagnóstico claro de por qué deniega el acceso cuando no coincide.
 
@@ -126,7 +127,9 @@ No firmar mensajes que pidan la frase semilla, exportar claves o conceder permis
 
 ## 7. Billetera owner, tesorería y Safe
 
-- La billetera individual designada concentra actualmente el rol previsto de owner y tesorería. Separar esas funciones con una Safe requeriría una decisión y una migración planificada; no se debe improvisar durante una temporada.
+- La Smart Account `0x308794581982374cf34d91494cb9f7fdd1e2c856` es la candidata propuesta por el administrador para owner y, sujeto a una decisión de separación de roles, tesorería. Todavía no está validada ni configurada en los workflows de despliegue.
+- Antes de adoptarla hay que comprobar su bytecode y mecanismo de autorización, conectar World App y verificar que `eth_requestAccounts` devuelva exactamente esa dirección, confirmar que `MiniKit.sendTransaction` produce una UserOperation cuyo `sender` sea esa dirección y ejecutar una llamada administrativa inocua en testnet. También se debe probar qué operaciones son patrocinadas y cuáles exigen autofinanciación en WLD.
+- La dirección MetaMask `0xB893c1812872C9fAae545c58212b26b5929B96f8` sigue en las simulaciones históricas; no debe confundirse con la nueva candidata ni reemplazarse sin actualizar y revisar todos los parámetros de despliegue.
 - Una Safe 2-de-3 no está creada ni configurada. El código contempla un flujo de preparación de lotes Safe, pero solo debe usarse después de crear y verificar la Safe, sus tres firmantes, el umbral 2 y los módulos habilitados.
 - Preparar/exportar un lote Safe no ejecuta nada. Dos firmantes deben revisarlo y aprobarlo en la interfaz de Safe.
 - Nunca enviar la clave privada de la cuenta owner a un servicio, worker, GitHub Actions o proveedor de hosting.
