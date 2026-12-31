@@ -31,7 +31,7 @@ const ETH_USD_ID = "0x3d15f7018db5cc80838b684361aaa100bfadf8a11e02d5c1c92e9c6af4
     expect(status).to.equal(200n);
     expect(BigInt(block.timestamp) - updatedAt).to.be.at.most(26n * 60n * 60n);
 
-    await provider.send("hardhat_setBalance", [operator.address, "0x38d7ea4c68000"]); // 0.001 ETH
+    await provider.send("hardhat_setBalance", [operator.address, "0x1c6bf52634000"]); // 0.0005 ETH, below the USD 2 trigger
     await provider.send("hardhat_setBalance", [poolAddress, "0x56bc75e2d63100000"]); // 100 ETH for impersonated pool gas
     const poolSigner = await ethers.getImpersonatedSigner(poolAddress);
 
