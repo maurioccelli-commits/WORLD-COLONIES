@@ -97,6 +97,7 @@ describe("SeasonManager and SeasonToken", function () {
     await manager["createSeason(string,string,uint64,uint64)"]("Custom Presale 2", "CP2", startTwo, 30);
     await manager.setLandPresaleDuration(2, 0);
     expect(await manager.landPresaleDurationOf(2)).to.equal(0n);
+    await moveTo(startOne);
     await expect(manager.setLandPresaleDuration(1, 86400))
       .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
   });
