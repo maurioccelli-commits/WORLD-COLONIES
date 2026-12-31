@@ -13,6 +13,11 @@ interface ISeasonLiquidityClock {
     function isLandSalesWindowOpen(uint256 seasonId) external view returns (bool);
 }
 
+interface ISeasonLiquidityToken {
+    function liquidityTreasury() external view returns (address);
+    function liquidityMinted() external view returns (uint256);
+}
+
 interface ISeasonLiquidityPermit2 {
     function approve(address token, address spender, uint160 amount, uint48 expiration) external;
 }
@@ -91,6 +96,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     error ParcelSaleAlreadyConfigured();
     error OnlyParcelSale();
     error InsufficientParcelLiquidity();
+    error InsufficientTreasuryCLY();
 
     event LiquidityPositionSeeded(
         uint256 indexed seasonId,
@@ -200,7 +206,12 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         IERC20 asset0 = IERC20(token0);
         IERC20 asset1 = IERC20(token1);
         uint256 wldAmountMax = token0 == address(wld) ? amount0Max : amount1Max;
+        uint256 clyAmountMax = token0 == address(wld) ? amount1Max : amount0Max;
         if (parcelSale == address(0) || wldAmountMax > parcelWldAccrued) revert InsufficientParcelLiquidity();
+        ISeasonLiquidityToken seasonToken = ISeasonLiquidityToken(address(cly));
+        if (seasonToken.liquidityTreasury() != address(this) || clyAmountMax > seasonToken.liquidityMinted()) {
+            revert InsufficientTreasuryCLY();
+        }
         if (asset0.balanceOf(address(this)) < amount0Max || asset1.balanceOf(address(this)) < amount1Max) {
             revert InsufficientLiquidityFunds();
         }
