@@ -8,7 +8,7 @@ Este flujo admite World Chain Sepolia (chainId 4801) y World Chain Mainnet (chai
 
 1. **Crear la temporada:** el primer script prepara la llamada `SeasonManager.createSeason`. Con una Safe, genera un JSON para Safe Transaction Builder; con propietario EOA, la ejecuta directamente.
 2. **Desplegar activos y módulos:** después de crear la temporada, la cuenta operadora despliega once contratos nuevos: `SeasonalLandNFT`, `CombatAvatarNFT`, `SeasonalLandSale`, `CombatAvatarSale`, `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine`, `CombatEngine`, `CombatConsumables` y un `AdminAssetController` exclusivo de esa temporada. Cada NFT se configura con el `seasonId` confirmado y reinicia su ID local desde `00001`.
-3. **Configurar la temporada:** si el propietario es una Safe, el script genera un lote JSON con diecisiete llamadas administrativas. La Safe las ejecuta con el umbral de firmas que tenga configurado (por ejemplo, 1/1 o 2/3). Si el propietario es una EOA, el script ejecuta esas llamadas desde la billetera propietaria.
+3. **Configurar la temporada:** si el propietario es una Safe, el script genera un lote JSON con diecisiete llamadas administrativas. La Safe las ejecuta con el umbral de firmas que tenga configurado. Para WORLD COLONIES, la Safe administrativa vigente es 1/1 y requiere la firma de su única EOA propietaria. Si el propietario es una EOA, el script ejecuta esas llamadas desde la billetera propietaria.
 
 Cada temporada tiene sus propios contratos NFT de parcelas y avatares, sus propias ventas y su propio controlador administrativo. Los identificadores visibles son `PLOT S1 00001`, `PLOT S2 00001`, etc.; el array compacto de parcelas pertenece al NFT de esa temporada y almacena los IDs locales realmente acuñados.
 
@@ -44,7 +44,7 @@ Ejecutar:
 npm run prepare:season-modules
 ```
 
-El script admite World Chain Sepolia (4801) y Mainnet (480), pero en Mainnet exige las confirmaciones explícitas y la configuración de liquidez descritas arriba; exige al menos una hora de margen (configurable, nunca menos de 15 minutos), comprueba que no exista un lote previo y rechaza temporadas que ya tengan NFT o módulos registrados. Despliega once contratos. La metadata de las colecciones muestra nombres como `PLOT S2 00001` y `AVATAR S2 00001`. En modo Safe, transfiere la propiedad de ambos NFT a la Safe y prepara el lote administrativo; no lo ejecuta. El lote se ejecuta con el umbral configurado en la Safe; no se presupone un esquema 2/3. Las ventas permanecen sin iniciar.
+El script admite World Chain Sepolia (4801) y Mainnet (480), pero en Mainnet exige las confirmaciones explícitas y la configuración de liquidez descritas arriba; exige al menos una hora de margen (configurable, nunca menos de 15 minutos), comprueba que no exista un lote previo y rechaza temporadas que ya tengan NFT o módulos registrados. Despliega once contratos. La metadata de las colecciones muestra nombres como `PLOT S2 00001` y `AVATAR S2 00001`. En modo Safe, transfiere la propiedad de ambos NFT a la Safe y prepara el lote administrativo; no lo ejecuta. El lote se ejecuta con el umbral configurado en la Safe; para la Safe WORLD COLONIES vigente, 1/1. Las ventas permanecen sin iniciar.
 
 ## Paso 3 — revisar y ejecutar el lote Safe
 
