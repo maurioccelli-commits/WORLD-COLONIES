@@ -30,7 +30,8 @@
     "benchmark:season": "hardhat run scripts/benchmark-season.js",
     "test:auto-gas-batch": "node --test scripts/auto-gas-batch.test.js",
     "keeper:gas-reserve": "node scripts/gas-reserve-keeper.js",
-    "test:gas-reserve-keeper": "node --test test/GasReserveKeeper.test.js"
+    "test:gas-reserve-keeper": "node --test test/GasReserveKeeper.test.js",
+    "test:gas-reserve-worldchain-fork": "HARDHAT_FORK_WORLDCHAIN_MAINNET=true hardhat test test/GasReserveWorldChainFork.test.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
