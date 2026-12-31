@@ -486,8 +486,9 @@ async function main() {
       snapshot.winnerCount, BigInt(snapshot.totalAllocated)
     )
   );
-  const publishedAt = Number(await vault.publishedAt(seasonId));
-  await moveTo(publishedAt + 24 * 60 * 60 + 1);
+  for (const checkId of [0, 1, 2]) {
+    await measure("keepers.prizeAuditChecks", async () => vault.setAuditCheck(seasonId, checkId, true));
+  }
   await measure("keepers.prizeFinalization", async () => vault.finalizeSeason(seasonId));
 
   let prizeClaims = 0;
