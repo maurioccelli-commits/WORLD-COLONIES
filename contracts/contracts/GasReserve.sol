@@ -7,9 +7,8 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 interface IEthUsdFeed {
-    function decimals() external view returns (uint8);
-    function latestRoundData() external view returns (
-        uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound
+    function valueFor(bytes32 currencyPairId) external view returns (
+        int256 value, uint256 timestamp, uint256 status
     );
 }
 
@@ -40,6 +39,9 @@ contract GasReserve is Ownable, ReentrancyGuard {
     error AdapterDidNotSpendExactWld();
     error NativeTransferFailed();
     error DeadlineExpired();
+
+    bytes32 public constant ETH_USD_FEED_ID = 0x3d15f7018db5cc80838b684361aaa100bfadf8a11e02d5c1c92e9c6af47626c8;
+    uint256 public constant MAX_ORACLE_AGE = 26 hours;
 
     IERC20 public immutable wld;
     address public immutable developmentTreasury;
@@ -193,11 +195,13 @@ contract GasReserve is Ownable, ReentrancyGuard {
     }
 
     function _readEthUsdPrice() internal view returns (uint256 price, uint8 decimals_) {
-        (uint80 roundId, int256 answer,, uint256 updatedAt, uint80 answeredInRound) =
-            ethUsdFeed.latestRoundData();
-        decimals_ = ethUsdFeed.decimals();
+        (int256 answer, uint256 updatedAt, uint256 status) =
+            ethUsdFeed.valueFor(ETH_USD_FEED_ID);
+        // Witnet's World Chain Price-ETH/USD-6 feed reports a 6-decimal price
+        // and has a 24-hour heartbeat (plus deviation-triggered updates).
+        decimals_ = 6;
         if (answer <= 0 || updatedAt == 0 || updatedAt > block.timestamp ||
-            block.timestamp - updatedAt > 1 hours || answeredInRound < roundId || decimals_ > 18) {
+            block.timestamp - updatedAt > MAX_ORACLE_AGE || status != 200) {
             revert StaleOrInvalidOracle();
         }
         price = uint256(answer);
