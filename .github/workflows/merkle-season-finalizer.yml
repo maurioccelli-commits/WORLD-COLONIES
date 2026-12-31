@@ -74,4 +74,11 @@ jobs:
           MAX_TX_GAS: ${{ vars.MERKLE_FINALIZER_NETWORK == 'worldchain' && vars.WORLDCHAIN_MAX_TX_GAS || vars.WORLDCHAIN_SEPOLIA_MAX_TX_GAS }}
         run: npm run finalize:merkle-season -- --network "$FINALIZER_NETWORK"
 
-    
+      - name: Preserve Merkle ranking snapshots for independent review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: merkle-ranking-snapshots-${{ github.run_id }}
+          path: contracts/artifacts/merkle-ranking-season-*.json
+          if-no-files-found: warn
+          retention-days: 90
