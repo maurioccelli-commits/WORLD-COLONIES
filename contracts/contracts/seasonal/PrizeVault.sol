@@ -230,6 +230,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
         AllocationState storage state = _allocation[seasonId];
         uint256 count = ranking.winnerCount();
+        uint256 totalWeight = count == 0 ? BPS : _occupiedPrizeWeight(seasonId, count);
         uint256 steps;
 
         while (
@@ -244,7 +245,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
                     state,
                     count,
                     maxSteps - steps,
-                    count == 0 ? BPS : _occupiedPrizeWeight(seasonId, count)
+                    totalWeight
                 );
                 steps += scanned;
                 if (!groupComplete) break;
