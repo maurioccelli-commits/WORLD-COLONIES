@@ -55,7 +55,7 @@ test("active production configuration and operator documentation contain no test
     "../.github/workflows/merkle-season-finalizer.yml",
     "../docs/DEPLOYMENT_RUNBOOK.md",
     "../docs/PROJECT_STATUS.md",
-    "../docs/SAFE_SEASON_WORKFLOW.md",
+    "SAFE_SEASON_WORKFLOW.md",
     "../docs/SEASONAL_GAMEPLAY_SPEC.md",
     "../docs/TECHNICAL_ARCHITECTURE.md",
     "../docs/IMPLEMENTATION_PROGRESS.md"
