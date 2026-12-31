@@ -55,7 +55,7 @@ Las operaciones de un solo contrato (reclamos, ataques, mejoras, activación de 
 
 ## Administración
 
-- En esta etapa, el owner es una cuenta individual. No hay Safe 2-de-3 configurada.
+- La Safe administrativa independiente de WORLD COLONIES es `0x9980305c44450fC469b307640F6861eCE6Ec2cA2`, con umbral 1/1 y controlada por la EOA MetaMask confirmada. La pestaña Administración valida Safe, owner, umbral y ausencia de módulos. Para entrar se usa **Conectar MetaMask · Administración** en World Chain Mainnet. Las operaciones se exportan como lotes Safe Transaction Builder; no se ejecutan desde MetaMask directamente.
 - El panel de administración ejecuta comprobaciones reales de RPC, temporada, parcelas, avatares, producción, combate, consumibles, ranking y premios.
 - El módulo de consumibles usa el ID 9 de SeasonManager y verifica vínculos entre SeasonManager, CombatEngine, CombatConsumables, temporada y NFT de parcelas.
 - Las concesiones de parcelas y avatares se hacen mediante `AdminAssetController`, con verificación de PlayerRegistry y niveles 1–10.
