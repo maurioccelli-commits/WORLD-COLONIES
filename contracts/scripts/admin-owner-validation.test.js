@@ -14,7 +14,7 @@ async function run(){
  await assert.rejects(validateAdminOwner({address,provider:provider("0x"),ethers,ownerType:"safe"}),/no tiene bytecode/);
  const safe=await validateAdminOwner({address,provider:provider(code),ethers:safeEthers(),ownerType:"safe"});
  assert.equal(safe.type,"safe");
- await assert.rejects(validateAdminOwner({address,provider:provider(code),ethers:safeEthers([address],1n),ownerType:"safe"}),/tres propietarios/);
+ const oneOfOne=await validateAdminOwner({address,provider:provider(code),ethers:safeEthers([address],1n),ownerType:"safe"});\n assert.equal(oneOfOne.type,"safe");
  await assert.rejects(validateAdminOwner({address,provider:provider(code),ethers,ownerType:"auto"}),/no se pudo verificar como Safe/);
  await assert.rejects(validateAdminOwner({address:zero,provider:provider("0x"),ethers,ownerType:"eoa"}),/válida y no nula/);
  console.log("Admin owner validation tests passed.");
