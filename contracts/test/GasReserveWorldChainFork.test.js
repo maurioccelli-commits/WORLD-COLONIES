@@ -56,7 +56,6 @@ const ETH_USD_ID = "0x3d15f7018db5cc80838b684361aaa100bfadf8a11e02d5c1c92e9c6af4
     const budget = ethers.parseEther("100");
     expect(await wld.balanceOf(poolAddress)).to.be.greaterThanOrEqual(budget);
     await wld.connect(poolSigner).approve(await reserve.getAddress(), budget);
-    await reserve.connect(poolSigner).fundFromDevelopment(budget);
 
     const targetWei = usd6ToWei(3_000_000n, price, 6);
     const operatorBefore = await provider.getBalance(operator.address);
