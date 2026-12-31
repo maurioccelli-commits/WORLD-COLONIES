@@ -10,6 +10,8 @@ const deploy = fs.readFileSync(path.join(__dirname, "deploy.js"), "utf8");
 const moduleSetup = fs.readFileSync(path.join(__dirname, "deploy-season-modules.js"), "utf8");
 const finalizer = fs.readFileSync(path.join(__dirname, "finalize-season.js"), "utf8");
 const productionVerifier = fs.readFileSync(path.join(__dirname, "verify-mainnet.js"), "utf8");
+const hardhatConfig = fs.readFileSync(path.join(root, "contracts/hardhat.config.js"), "utf8");
+const createSeason = fs.readFileSync(path.join(__dirname, "create-season.js"), "utf8");
 const keeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/season-finalizer.yml"), "utf8");
 const merkleFinalizer = fs.readFileSync(path.join(__dirname, "finalize-merkle-season.js"), "utf8");
 const merkleWorkerWorkflow = fs.readFileSync(path.join(root, ".github/workflows/merkle-season-finalizer.yml"), "utf8");
@@ -40,6 +42,17 @@ test("keeper refuses a mismatched production engine and requires the configured 
   assert.match(finalizer, /PRIZE_VAULT_ADDRESS debe ser un contrato desplegado/);
   assert.match(finalizer, /prizeVault\.rankingEngineOf\(seasonId\)/);
   assert.match(finalizer, /BigInt\(scheduleLength\) !== 100n/);
+});
+
+
+test("operational Hardhat networks and season creation are restricted to World Chain Mainnet", () => {
+  assert.match(hardhatConfig, /chainId:\s*480/);
+  assert.match(hardhatConfig, /worldchain:\s*\{/);
+  assert.doesNotMatch(hardhatConfig, /Sepolia|sepolia|4801|11155111/);
+  assert.match(createSeason, /chainId !== 480/);
+  assert.match(moduleSetup, /chainId !== 480/);
+  assert.match(finalizer, /chainId\) !== 480/);
+  assert.doesNotMatch(deploy, /Sepolia|sepolia|4801|11155111/);
 });
 
 test("Mainnet verifier enforces the approved 100-position prize schedule", () => {
