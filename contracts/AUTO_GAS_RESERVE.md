@@ -63,6 +63,9 @@ Set the GasReserve oracle address to the World Chain Witnet Price Router above. 
 
 Run from the `contracts/` directory with Node.js 22+:
 
+- Local unit tests: `npm test`.
+- Opt-in live World Chain fork integration test: `npm run test:gas-reserve-worldchain-fork`. It checks Factory.getPool against the candidate WLD/WETH 0.30% pool, reads the Witnet ETH/USD-6 feed, funds the reserve from an impersonated pool account on the local fork, executes WLD → WETH → native ETH, and verifies the operator reaches the USD 3 test target. It does not send transactions to Mainnet.
+
 ```bash
 npm run keeper:gas-reserve
 ```
