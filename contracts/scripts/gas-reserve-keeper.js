@@ -82,12 +82,14 @@ async function notify(message) {
 }
 
 async function main() {
+  let provider;
+  try {
   const rpcUrl = process.env.WORLDCHAIN_RPC_URL || DEFAULT_RPC;
   const reserveAddress = process.env.GAS_RESERVE_ADDRESS;
   const privateKey = process.env.GAS_RESERVE_KEEPER_PRIVATE_KEY;
   if (!reserveAddress || !privateKey) throw new Error("Missing GAS_RESERVE_ADDRESS or GAS_RESERVE_KEEPER_PRIVATE_KEY");
 
-  const provider = new ethers.JsonRpcProvider(rpcUrl);
+  provider = new ethers.JsonRpcProvider(rpcUrl);
   const network = await provider.getNetwork();
   if (network.chainId !== WORLD_CHAIN_ID) throw new Error(`Wrong chain ID: ${network.chainId}`);
 
@@ -174,6 +176,9 @@ async function main() {
   };
   console.log(JSON.stringify(result));
   await notify(`World Colonies gas reserve refill confirmed: ${receipt.hash}`);
+  } finally {
+    if (provider) await provider.destroy();
+  }
 }
 
 if (require.main === module) {
