@@ -3,7 +3,8 @@ const { ethers } = require("hardhat");
 
 describe("GasReserve", function () {
   async function fixture() {
-    const [safe, dev, operator, keeper, outsider] = await ethers.getSigners();
+    const [safe, dev, keeper, outsider] = await ethers.getSigners();
+    const operator = "0x000000000000000000000000000000000000dEaD";
     const Token = await ethers.getContractFactory("MockWLD");
     const wld = await Token.deploy();
     const Oracle = await ethers.getContractFactory("MockEthUsdFeed");
@@ -32,14 +33,14 @@ describe("GasReserve", function () {
 
   it("does not refill while operator balance is at or above USD 2", async function () {
     const { reserve, operator, keeper } = await fixture();
-    await operator.sendTransaction({ to: operator.address, value: ethers.parseEther("0.0011") }); // comfortably above USD 2 after gas
+    await ethers.provider.send("hardhat_setBalance", [operator, "0x1000000000000000"]); // above USD 2
     await expect(reserve.connect(keeper).refill(
       ethers.parseEther("1"), 1, (await ethers.provider.getBlock("latest")).timestamp + 100
     )).to.be.revertedWithCustomError(reserve, "BelowThresholdNotMet");
   });
 
   it("swaps WLD to native ETH and tops operator up to the USD 3 target", async function () {
-    const { reserve, operator, keeper, adapter } = await fixture();
+    const { reserve, operator, keeper, adapter, wld } = await fixture();
     const before = await ethers.provider.getBalance(operator.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await reserve.connect(keeper).refill(
