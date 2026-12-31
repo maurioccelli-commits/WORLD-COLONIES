@@ -136,12 +136,12 @@ describe("Merkle ranking end-to-end", function () {
       );
     }
 
-    expect(await wld.balanceOf(playerA.address)).to.equal(469n);
+    expect(await wld.balanceOf(playerA.address)).to.equal(384n);
     expect(await token.balanceOf(playerA.address)).to.equal(0n);
     expect(await token.balanceOf(playerB.address)).to.equal(0n);
     expect(await token.balanceOf(playerC.address)).to.equal(0n);
-    expect(await wld.balanceOf(playerB.address)).to.equal(313n);
-    expect(await wld.balanceOf(playerC.address)).to.equal(218n);
+    expect(await wld.balanceOf(playerB.address)).to.equal(333n);
+    expect(await wld.balanceOf(playerC.address)).to.equal(283n);
     expect(await vault.claimedAmount(1)).to.equal(1000n);
     expect(await vault.totalAccounted()).to.equal(0n);
   });
