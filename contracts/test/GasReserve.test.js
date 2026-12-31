@@ -41,7 +41,6 @@ describe("GasReserve", function () {
 
   it("fails closed when Development treasury has not approved the reserve allowance", async function () {
     const { reserve, dev, keeper } = await fixture();
-    await reserve.connect(dev).wld().catch(() => {});
     const tokenAddress = await reserve.wld();
     const token = await ethers.getContractAt("MockWLD", tokenAddress);
     await token.connect(dev).approve(await reserve.getAddress(), 0);
