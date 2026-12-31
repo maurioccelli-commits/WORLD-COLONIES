@@ -37,13 +37,15 @@ Rama: `mainnet-season-readiness`
 - El indexador no está alojado y `rankingApiUrl` sigue vacío.
 - El worker Merkle permanece desactivado hasta configurar y autorizar una wallet operativa separada.
 - El flag `WC_WORLD_APP_BATCH_READY` debe permanecer desactivado hasta validar en dispositivo real la compra agrupada.
+- `web/sepolia-game.html` / `web/sepolia-game-config.js` corresponden a un cliente legado del despliegue anterior y contienen flujos/reglas antiguos; no son una UI de prueba válida para esta candidata.
+- `.github/workflows/deploy-worldchain-sepolia.yml` está fijado a la revisión antigua `1b6dac455d2acde53f47447062fcc55a42da95ec`; no despliega el HEAD de PR #29.
 
 ## Condiciones antes de una prueba pública en World App
 
-1. Definir el entorno de prueba y su token WLD de test; no reutilizar direcciones Mainnet.
-2. Confirmar si se requiere un redeploy de contratos en World Chain Sepolia o si la versión desplegada existente es compatible con esta candidata.
-3. Actualizar la configuración de la Mini App con direcciones y deployment block verificados para esa red.
-4. Ejecutar en World App pruebas reales de conexión, autorización administrativa, aprobación WLD, compra agrupada, producción, combate, consumibles y claims.
+1. Preparar un workflow de despliegue Sepolia específico para el HEAD aprobado, con confirmación manual, verificación de wallet, token de prueba y chain ID 4801.
+2. Desplegar una nueva instancia de contratos en Sepolia sin reutilizar el SeasonManager anterior ni sus contratos incompatibles.
+3. Actualizar `sepolia-game-config.js` o crear un cliente de prueba compatible con los contratos actuales; no apuntar la Mini App Mainnet a direcciones de testnet.
+4. Ejecutar pruebas reales de conexión, autorización administrativa, aprobación WLD, compra agrupada, producción, combate, consumibles y claims.
 5. Desplegar y probar el indexador/API antes de abrir una temporada que dependa del ranking externo.
 6. Mantener ventas detenidas hasta aprobar los parámetros de temporada, destinos de tesorería y checklist administrativo.
 
