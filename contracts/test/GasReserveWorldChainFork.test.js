@@ -1,6 +1,6 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
-const { findMinimumInput } = require("../scripts/gas-reserve-keeper");
+const { findMinimumInput, bufferedOutput } = require("../scripts/gas-reserve-keeper");
 
 const FORK_ENABLED = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true";
 const WLD = "0x2cFc85d8E48F8EAB294be644d9E25C3030863003";
@@ -53,7 +53,7 @@ const CANDIDATE_POOL = "0x494d68e3cab640fa50f4c1b3e2499698d1a173a0";
     const quoter = new ethers.Contract(QUOTER, [
       "function quoteExactInputSingle((address tokenIn,address tokenOut,uint256 amountIn,uint24 fee,uint160 sqrtPriceLimitX96) params) returns (uint256,uint160,uint32,uint256)"
     ], provider);
-    const amountIn = await findMinimumInput(quoter, WLD, WETH, 3000, budget, requiredEth);
+    const amountIn = await findMinimumInput(quoter, WLD, WETH, 3000, budget, bufferedOutput(requiredEth));
     const developmentWldBefore = await wld.balanceOf(poolAddress);
     const block = await provider.getBlock("latest");
     await reserve.connect(keeper).refill(amountIn, requiredEth, BigInt(block.timestamp) + 300n);
