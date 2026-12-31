@@ -514,7 +514,7 @@ async function runHealthProbe(key){
   const [finalized,rankingFinalized,pool,schedule,rankCount,seasonData]=await timeout(Promise.all([
    vault.seasonFinalized(seasonId),ranking.finalized(),vault.prizePool(seasonId),vault.prizeScheduleLength(seasonId),ranking.winnerCount(),manager.seasons(seasonId)
   ]));
-  if(Number(schedule)!==30)throw Error("El reparto no contiene las 30 posiciones aprobadas.");
+  if(Number(schedule)!==100)throw Error("El reparto no contiene las 100 posiciones aprobadas.");
   if(finalized&&!rankingFinalized)throw Error("PrizeVault figura finalizado, pero RankingEngine no.");
   const managerCheck=adminHealthContract(addr("seasonManager"),[
    "function isModuleOperational(uint256,uint8) view returns(bool)",
