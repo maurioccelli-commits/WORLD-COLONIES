@@ -40,7 +40,7 @@ contract GasReserve is Ownable, ReentrancyGuard {
     error DeadlineExpired();
     error NotPaused();
 
-    bytes32 public constant ETH_USD_FEED_ID = 0x3d15f7018db5cc80838b684361aaa100bfadf8a11e02d5c1c92e9c6af47626c8;
+    bytes32 public constant ETH_USD_FEED_ID = keccak256("Price-ETH/USD-6");
     uint256 public constant MAX_ORACLE_AGE = 26 hours;
 
     IERC20 public immutable wld;
