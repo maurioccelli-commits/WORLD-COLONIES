@@ -746,8 +746,9 @@ async function refreshPrizeAuditPanel(){
    setDisabled("prizeAuditCheck"+i+"Btn",!adminExecutionReady||!ready||finalized);
   }
   setText("prizeAuditSummary",finalized?"Claims habilitados.":flags.every(Boolean)?"3/3 OK · listo para lanzar el claim.":flags.filter(Boolean).length+"/3 verificaciones OK.");
+  setDisabled("cancelPrizeRootBtn",!adminExecutionReady||!published||finalized);
   setDisabled("launchPrizeClaimsBtn",!adminExecutionReady||!ready||finalized||!flags.every(Boolean));
- }catch(e){setText("prizeAuditSummary",e.shortMessage||e.message||String(e));setDisabled("launchPrizeClaimsBtn",true);for(let i=0;i<3;i++)setDisabled("prizeAuditCheck"+i+"Btn",true)}
+ }catch(e){setText("prizeAuditSummary",e.shortMessage||e.message||String(e));setDisabled("launchPrizeClaimsBtn",true);setDisabled("cancelPrizeRootBtn",true);for(let i=0;i<3;i++)setDisabled("prizeAuditCheck"+i+"Btn",true)}
 }
 async function runPrizeAuditCheck(id){
  const labels=["ranking","billeteras y elegibilidad","cálculos"];
