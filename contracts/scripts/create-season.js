@@ -57,7 +57,17 @@ async function main() {
   }
 
   const [operator] = await ethers.getSigners();
+  if (publicWorldChainMainnet && !process.env.ADMIN_OWNER_ADDRESS) {
+    throw new Error("World Chain Mainnet requires explicit ADMIN_OWNER_ADDRESS; refusing to fall back to the deployer.");
+  }
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || operator.address;
+  const adminOwnerType = process.env.ADMIN_OWNER_TYPE || "auto";
+  if (publicWorldChainMainnet && adminOwnerType !== "smart-account") {
+    throw new Error("World Chain Mainnet season creation requires ADMIN_OWNER_TYPE=smart-account.");
+  }
+  if (publicWorldChainMainnet && adminOwnerAddress.toLowerCase() !== "0x308794581982374cf34d91494cb9f7fdd1e2c856".toLowerCase()) {
+    throw new Error("World Chain Mainnet season owner differs from the approved World App Smart Account.");
+  }
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   for (const [name, address] of [["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress]]) {
     if (!address || !ethers.isAddress(address)) throw new Error(name + " debe ser una dirección EVM válida.");
@@ -71,7 +81,13 @@ async function main() {
     throw new Error("La SeasonManager no pertenece a ADMIN_OWNER_ADDRESS.");
   }
   const ownerCode = await ethers.provider.getCode(adminOwnerAddress);
-  const ownerIsSafe = ownerCode !== "0x";
+  const ownerIsSafe = ownerCode !== "0x" && adminOwnerType === "safe";
+  if (publicWorldChainMainnet) {
+    if (ownerCode === "0x") throw new Error("La Smart Account administradora no tiene bytecode en World Chain Mainnet.");
+    // Hardhat signers cannot impersonate the World App Smart Account. Season creation
+    // must be initiated from the authenticated World App administration panel.
+    throw new Error("La Smart Account de World App no puede firmar desde este script CLI. Creá la temporada desde Administración dentro de World App.");
+  }
   if (ownerIsSafe) await assertSafe(ethers.provider, adminOwnerAddress);
   else if (operator.address.toLowerCase() !== adminOwnerAddress.toLowerCase()) {
     throw new Error("Para administración individual, conectá la cuenta propietaria indicada por ADMIN_OWNER_ADDRESS.");
