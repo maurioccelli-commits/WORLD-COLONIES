@@ -388,7 +388,7 @@ body.home-page .wallet #walletState{display:inline!important}
   </section>
 <section class="panel" style="margin-top:12px">
     <h3>⚙️ Controles administrativos por módulo</h3>
-    <p class="small muted">Pausá o reanudá cada módulo sin detener los demás. La pausa global es para emergencias. Las parcelas se abren por separado; los avatares requieren una acción del owner desde el inicio de la segunda fase (día 6 en una temporada de 15 días).</p>
+    <p class="small muted">Pausá o reanudá cada módulo sin detener los demás. La pausa global es para emergencias. Las parcelas se abren por acción del owner; los avatares se habilitan automáticamente al comenzar la fase 2, según el reloj on-chain.</p>
     <div class="healthActions"><button id="adminEmergencyPauseBtn" class="secondary" onclick="toggleAdminEmergencyPause()" disabled>Consultar pausa global…</button><button class="secondary" onclick="refreshAdminOperations()">Actualizar estados</button></div>
     <div id="adminOperationsGrid" class="healthGrid" aria-live="polite"></div>
     <div class="healthMeta" id="adminOperationsStatus" style="margin-top:10px" role="status" aria-live="polite">Sin consulta de estados.</div>
