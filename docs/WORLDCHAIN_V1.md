@@ -37,7 +37,7 @@ La emisión de CLY es 1 CLY por nivel total de edificios por hora. La liquidaci�
 - El pago WLD va directamente a la tesorería indicada.
 - Los recursos no se pueden transferir ni vender todavía.
 - No hay mercado P2P, facciones, temporadas, combate, staking ni recompensas por referidos en esta versión.
-- Antes de mainnet: compilar, probar, auditar, verificar la dirección oficial de WLD en World Chain, desplegar primero en World Chain Sepolia y verificar contratos.
+- Antes de Mainnet: compilar, ejecutar la suite de pruebas y simulaciones en fork local, verificar la dirección oficial de WLD en World Chain, y completar el preflight de contratos, roles, tesorerías y gas.
 
 ## Parámetros iniciales
 - Dotación inicial: 100 CLY, 100 energía, 50 mineral, 50 alimentos y 20 componentes.
