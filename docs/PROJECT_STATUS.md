@@ -45,7 +45,7 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 - Precio de referencia aprobado: 0,00005 WLD por CLY.
 - Uniswap v4: fee 0,30% (3000), tick spacing 60, sin Hook.
 - SeasonLiquidityManager está implementado y la simulación de fork local ejercitó inicialización, posición, aumento/retiro de liquidez y cobro de comisiones con tokens mock.
-- El 5% WLD de las ventas de parcelas se acumula y se procesa por lotes de 10 ventas; el remanente de la preventa de tres días también puede procesarse.
+- El 5% WLD de todos los ingresos de la DApp se destina a liquidez. Parcelas: acumulación y procesamiento por lotes de 10 ventas, con remanente de preventa. Avatares y consumibles: transferencia al mismo destino de liquidez.
 - La primera posición real requiere aprobar el cap de mint CLY de tesorería, el capital/tamaño de posición y ejecutar explícitamente la operación desde owner/Safe. La recepción de WLD no aumenta LP automáticamente.
 - No se ha creado ni financiado un pool productivo.
 
