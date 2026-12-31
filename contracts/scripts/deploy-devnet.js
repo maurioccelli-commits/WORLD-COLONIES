@@ -1,16 +1,16 @@
 const { ethers } = require("hardhat");
 const fs = require("fs");
 
-const APPROVED_PRIZE_SCHEDULE_BPS = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)];
+const APPROVED_PRIZE_SCHEDULE_BPS = [1500, 1000, 700, 500, 400, 350, 300, 250, 200, 150, ...Array(20).fill(100), ...Array(20).fill(50), ...Array(50).fill(33)];
 
 function parsePrizeSchedule() {
   const raw = process.env.PRIZE_SCHEDULE_BPS;
   const values = raw ? raw.split(",").map(value => Number(value.trim())) : APPROVED_PRIZE_SCHEDULE_BPS;
-  if (values.length !== 30 || values.some(v => !Number.isInteger(v) || v <= 0)) {
-    throw new Error("PRIZE_SCHEDULE_BPS must contain exactly 30 positive integer basis-point shares.");
+  if (values.length !== 100 || values.some(v => !Number.isInteger(v) || v <= 0)) {
+    throw new Error("PRIZE_SCHEDULE_BPS must contain exactly 100 positive integer basis-point shares.");
   }
   if (values.reduce((sum, value) => sum + value, 0) !== 10000 || values.some((value, index) => value !== APPROVED_PRIZE_SCHEDULE_BPS[index])) {
-    throw new Error("PRIZE_SCHEDULE_BPS must exactly match the approved 30-position schedule and total 10000 basis points.");
+    throw new Error("PRIZE_SCHEDULE_BPS must exactly match the approved 100-position schedule and total 10000 basis points.");
   }
   return values;
 }
@@ -28,7 +28,7 @@ async function main() {
 
   if (chainId === 480) {
     throw new Error(
-      "MAINNET BLOCKED: WORLD COLONIES is not audited; the approved 30-place prize schedule and tie allocation require CI verification and independent audit. " +
+      "MAINNET BLOCKED: WORLD COLONIES is not audited; the approved 100-position prize schedule and tie allocation require CI verification and independent audit. " +
       "Do not deploy or accept real WLD."
     );
   }
@@ -37,9 +37,9 @@ async function main() {
 
   // Validate all local configuration before broadcasting any deployment transaction.
   const schedule = parsePrizeSchedule();
-  const maxWinners = Number(process.env.MAX_WINNERS || 30);
-  if (!Number.isInteger(maxWinners) || maxWinners !== 30 || schedule.length !== 30) {
-    throw new Error("MAX_WINNERS must be 30 and the prize schedule must contain exactly 30 positions.");
+  const maxWinners = Number(process.env.MAX_WINNERS || 100);
+  if (!Number.isInteger(maxWinners) || maxWinners !== 100 || schedule.length !== 100) {
+    throw new Error("MAX_WINNERS must be 100 and the prize schedule must contain exactly 100 positions.");
   }
 
   const developmentTreasury = process.env.DEVELOPMENT_TREASURY_ADDRESS || deployer.address;
