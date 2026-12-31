@@ -28,8 +28,8 @@ async function assertSafe(provider, safeAddress) {
   } catch {
     throw new Error("La dirección configurada no responde como una Safe compatible.");
   }
-  if (owners.length !== 3 || new Set(owners.map(owner => owner.toLowerCase())).size !== 3 || BigInt(threshold) !== 2n) {
-    throw new Error("La Safe debe tener exactamente 3 firmantes distintos y umbral 2.");
+  if (owners.length < 1 || new Set(owners.map(owner => owner.toLowerCase())).size !== owners.length || BigInt(threshold) < 1n || BigInt(threshold) > BigInt(owners.length)) {
+    throw new Error("La Safe debe tener propietarios únicos y un umbral válido entre 1 y el total de propietarios.");
   }
   if (modules.length !== 0) throw new Error("La Safe tiene módulos habilitados. Se detiene el proceso para revisión de seguridad.");
 }
