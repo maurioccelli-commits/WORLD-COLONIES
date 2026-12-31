@@ -9,7 +9,7 @@
   if(days>MAX_UINT64/DAY)throw new Error("La duración excede el calendario uint64 del contrato.");
   return days;
  }
- function buildSchedule(nowTimestamp,previousEndTimestamp,durationValue,delaySeconds=345600n){
+ function buildSchedule(nowTimestamp,previousEndTimestamp,durationValue,delaySeconds=86400n){
   const now=BigInt(nowTimestamp),delay=BigInt(delaySeconds);
   if(now<0n||delay<0n)throw new Error("Timestamp o demora inválidos.");
   const days=parseDurationDays(durationValue);
