@@ -30,7 +30,7 @@ test("administrative health dashboard covers every player-facing and operational
 test("ranking health probe compares the heap with persistent historical ranking scores, not transferable provenance",()=>{
  const fs=require("node:fs");
  const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
- assert.match(admin,/ranking\.topEntries\(30\)/);
+ assert.match(admin,/ranking\\.topEntries\\(100\\)/);
  assert.match(admin,/rankingScoreOf\(account\)/);
  assert.doesNotMatch(admin,/tokenRead\.eligibleBalanceOf\(account\)/);
  assert.match(admin,/ranking\.seasonToken\(\)/);
@@ -116,7 +116,7 @@ test("player and Sepolia rules display persistent ranking points and the 100-pos
  assert.match(mainHtml,/Puntuación de ranking/);
  assert.match(mainHtml,/hasta 100 ganadores/);
  assert.match(mainHtml,/pesos de las posiciones ocupadas se normalizan/);
- assert.doesNotMatch(mainHtml,/conservar el saldo elegible completo|primeros 30:/i);
+ assert.doesNotMatch(mainHtml,/conservar el saldo elegible completo|primeros 100:/i);
  assert.match(sepoliaHtml,/Puntuación de ranking/);
  assert.match(sepoliaHtml,/Hasta 100 ganadores/);
  assert.doesNotMatch(sepoliaHtml,/conservar íntegro el saldo elegible exacto|puestos vacantes no se redistribuyen/i);
