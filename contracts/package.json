@@ -16,7 +16,7 @@
     "prepare:season-modules:mainnet": "hardhat run scripts/deploy-season-modules.js --network worldchain",
     "test:safe-batch": "node --test scripts/safe-transaction-builder.test.js",
     "test:admin-owner": "node --test scripts/admin-owner-validation.test.js",
-    "test:integration-workflow": "node --test scripts/sepolia-integration-workflow.test.js scripts/ethereum-sepolia-config.test.js",
+    "test:integration-workflow": "node --test scripts/deployment-finalizer-guards.test.js",
     "finalize:season": "hardhat run scripts/finalize-season.js --network worldchainSepolia",
     "deploy:ethereum-sepolia": "hardhat run scripts/deploy-ethereum-sepolia.js --network ethereumSepolia",
     "verify:ethereum-sepolia": "hardhat run scripts/verify-ethereum-sepolia.js --network ethereumSepolia",
