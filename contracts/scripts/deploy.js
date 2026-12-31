@@ -1,6 +1,7 @@
 const { ethers } = require("hardhat");
 const fs = require("node:fs");
 const path = require("node:path");
+const { validateAdminOwner } = require("./admin-owner-validation");
 
 const WORLDCHAIN_V4_MAINNET = {
   poolManager: "0xb1860d529182ac3bc1f51fa2abd56662b7d13f33",
@@ -77,37 +78,18 @@ async function main() {
     throw new Error(`Unsupported chain ID ${chainId}. Expected Sepolia chain ID ${expectedSepoliaChainId}.`);
   }
 
-  // Ethereum Sepolia preparation requires an explicit administrator address;
-  // never silently make the transaction deployer the owner on this path.
-  if (process.env.REQUIRE_ADMIN_OWNER_ADDRESS === "true" && !process.env.ADMIN_OWNER_ADDRESS) {
-    throw new Error("ADMIN_OWNER_ADDRESS is required for the Ethereum Sepolia deployment.");
-  }
-  // Current administration uses one wallet. A future Safe can be supplied
-  // as the same owner address without changing Ownable-based contracts.
+  // Contract owners may be EOAs, project Safes, or ERC-4337 Smart Accounts.
+  // Mainnet simulations/deployments must explicitly state the expected owner type.
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || deployer.address;
-  if (!ethers.isAddress(adminOwnerAddress) || adminOwnerAddress === ethers.ZeroAddress) {
-    throw new Error("ADMIN_OWNER_ADDRESS debe ser una dirección EVM válida y no nula.");
+  const adminOwnerType = process.env.ADMIN_OWNER_TYPE || "auto";
+  if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
+    throw new Error("ADMIN_OWNER_TYPE must be explicit for World Chain Mainnet.");
   }
-
-  const adminOwnerCode = await ethers.provider.getCode(adminOwnerAddress);
-  if (adminOwnerCode !== "0x") {
-    const safe = new ethers.Contract(adminOwnerAddress, [
-      "function getOwners() view returns(address[])",
-      "function getThreshold() view returns(uint256)",
-      "function getModulesPaginated(address,uint256) view returns(address[],address)"
-    ], ethers.provider);
-    let owners, threshold, modules;
-    try {
-      [owners, threshold] = await Promise.all([safe.getOwners(), safe.getThreshold()]);
-      [modules] = await safe.getModulesPaginated("0x0000000000000000000000000000000000000001", 10);
-    } catch {
-      throw new Error("ADMIN_OWNER_ADDRESS tiene código, pero no responde como una Safe compatible.");
-    }
-    if (owners.length !== 3 || new Set(owners.map(owner => owner.toLowerCase())).size !== 3 ||
-        BigInt(threshold) !== 2n || modules.length !== 0) {
-      throw new Error("La Safe administradora debe tener tres propietarios distintos, umbral 2 y ningún módulo habilitado.");
-    }
-  }
+  const adminOwnerValidation = await validateAdminOwner({
+    address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType
+  });
+  console.log("Administrator owner validation:", adminOwnerValidation.type,
+    adminOwnerValidation.codeHash || "EOA (no contract bytecode)");
 
   const schedule = parsePrizeSchedule();
   const maxWinners = Number(process.env.MAX_WINNERS || 100);
