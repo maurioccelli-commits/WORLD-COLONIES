@@ -1,6 +1,6 @@
 # Pozo de premios, elegibilidad y ranking — WORLD COLONIES
 
-**Estado:** reglas económicas actualizadas para 30 posiciones, ranking con cuatro variables de desempate y premios proporcionales entre posiciones ocupadas. La rama sigue siendo candidata; no está fusionada ni desplegada.
+**Estado:** reglas económicas actualizadas para 100 posiciones, ranking con cuatro variables de desempate y premios proporcionales entre posiciones ocupadas. La rama sigue siendo candidata; no está fusionada ni desplegada.
 
 ## 1. Financiación del pozo
 
@@ -13,37 +13,38 @@ Las ventas de parcelas, avatares, escudos y potenciadores en WLD distribuyen cad
 
 El pozo de premios en WLD es el incentivo económico central del juego. El pool de liquidez del token de temporada es secundario y no existe obligación de sostener su precio ni de recomprar CLY al terminar la temporada.
 
-## 2. Distribución de premios: 30 posiciones
+## 2. Distribución de premios: hasta 100 posiciones
 
-La distribución base sobre 10.000 BPS es:
+La distribución publicada en las reglas de World App es:
 
-| Puesto | Premio base |
+| Puesto | Premio |
 |---|---:|
-| 1.º | 20% |
-| 2.º | 15% |
-| 3.º | 10% |
-| 4.º | 8% |
-| 5.º | 7% |
-| 6.º | 6% |
-| 7.º | 5% |
-| 8.º | 4% |
-| 9.º | 3% |
-| 10.º | 2% |
-| 11.º–20.º | 1,5% cada uno |
-| 21.º–30.º | 0,5% cada uno |
+| 1.º | 15% |
+| 2.º | 10% |
+| 3.º | 7% |
+| 4.º | 5% |
+| 5.º | 4% |
+| 6.º | 3,5% |
+| 7.º | 3% |
+| 8.º | 2,5% |
+| 9.º | 2% |
+| 10.º | 1,5% |
+| 11.º–30.º | 1% por puesto |
+| 31.º–50.º | 0,5% por puesto |
+| 51.º–100.º | 0,33% por puesto |
 | **Total** | **100%** |
 
-### Menos de 30 ganadores
+Los pesos equivalen a 10.000 BPS: 5.350 BPS para los diez primeros, 2.000 BPS para los puestos 11–30, 1.000 BPS para los puestos 31–50 y 1.650 BPS para los puestos 51–100.
 
-El porcentaje correspondiente a las posiciones vacantes se redistribuye en partes iguales entre los ganadores reales. No se dejan premios vacantes sin distribuir.
+### Menos de 100 ganadores
 
-Para cada posición ocupada:
+Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan proporcionalmente para distribuir el pozo completo. No se dejan premios sin distribuir.
 
-`premio_i = pozo × (peso_i + peso_vacante / cantidad_de_ganadores) / 10.000`
+Para cada ganador:
 
-Ejemplo: con 10 ganadores, las primeras diez posiciones suman 8.000 BPS y quedan 2.000 BPS vacantes. Esos 2.000 BPS se reparten por igual entre los diez ganadores: cada uno recibe 200 BPS adicionales, además del peso de su posición.
+`premio_i = pozo × peso_i / suma_de_pesos_ocupados`
 
-Los residuos indivisibles en la unidad mínima de WLD se asignan determinísticamente a los puestos superiores, empezando por el primero, hasta distribuir el pozo completo.
+Los importes se calculan con aritmética entera en la unidad mínima de WLD. Los residuos indivisibles se asignan determinísticamente a los puestos superiores, empezando por el primero, hasta distribuir el pozo completo.
 
 ## 3. Puntuación y desempate
 
