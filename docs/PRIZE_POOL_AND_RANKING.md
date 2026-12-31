@@ -91,7 +91,7 @@ El indexador reconstruye el ranking final desde eventos y consultas de solo lect
 
 La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, puntuación principal exacta, posición e importe del premio. La puntuación exacta en la hoja permite verificar el registro on-chain aunque el orden competitivo compare a seis decimales.
 
-La raíz se publica en `MerklePrizeVault` y queda disponible durante 24 horas para revisión. El período de revisión es operativo; no constituye un sistema on-chain de challenge.
+La raíz se publica en `MerklePrizeVault` y queda disponible inmediatamente para las tres verificaciones internas de administración: ranking, billeteras elegibles y cálculos. No existe una ventana obligatoria de espera ni un período de 24 horas antes de habilitar el claim. La administración solo puede habilitarlo manualmente cuando las tres verificaciones estén en OK.
 
 ## 6. Cobro del premio
 
