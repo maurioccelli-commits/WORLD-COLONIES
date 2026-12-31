@@ -74,10 +74,22 @@ if (!worldAppAdapter.includes("@worldcoin/minikit-js@2.0.3/+esm") ||
     !worldAppAdapter.includes("getWorldAppProvider()")) {
   throw new Error("The World App-only MiniKit bootstrap or pinned SDK import is missing.");
 }
-if (walletSource.includes("window.ethereum") ||
-    walletSource.includes("wallet_switchEthereumChain") ||
-    walletSource.includes("wallet_addEthereumChain")) {
-  throw new Error("The player wallet flow must not use injected wallets or external network switching.");
+const playerWalletFlow = walletSource.slice(
+  walletSource.indexOf("async function connectWallet(){"),
+  walletSource.indexOf("function reconnectAfterWalletEvent")
+);
+if (playerWalletFlow.includes("window.ethereum") ||
+    playerWalletFlow.includes("wallet_switchEthereumChain") ||
+    playerWalletFlow.includes("wallet_addEthereumChain")) {
+  throw new Error("The World App player wallet flow must not use injected wallets or external network switching.");
+}
+if (!walletSource.includes("async function connectAdminWallet()") ||
+    !walletSource.includes("new ethers.BrowserProvider(window.ethereum") ||
+    !walletSource.includes("Number(network.chainId)!==480") ||
+    !adminSource.includes("owners.length===1") ||
+    !adminSource.includes("BigInt(threshold)===1n") ||
+    !adminSource.includes("cfg.admin?.safeAddress")) {
+  throw new Error("The separate MetaMask administration flow must validate the configured 1-of-1 Safe on World Chain Mainnet.");
 }
 if (/new ethers\.Contract\([^\n]*,\s*signer\)/.test(walletSource) ||
     !walletSource.includes('new ethers.Contract(addr("seasonManager"),MANAGER_ABI,provider)') ||
