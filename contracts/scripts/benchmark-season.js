@@ -224,7 +224,7 @@ async function main() {
   const mockWld = await deploy("MockWLD", [], measure);
   const manager = await deploy("SeasonManager", [deployer.address], measure);
   const now = Number((await ethers.provider.getBlock("latest")).timestamp);
-  const startTime = now + 3 * 24 * 60 * 60;
+  const startTime = now + 5 * 24 * 60 * 60; // Leave two days to configure before the default 72-hour presale.
   await measure("infrastructure.configuration", async () =>
     manager["createSeason(string,string,uint64,uint64)"](
       "WORLD COLONIES scalable benchmark", "WC-BENCH", startTime, seasonDays
