@@ -379,7 +379,7 @@ async function main() {
     const batch = createSafeBatch({
       chainId, safeAddress: adminOwnerAddress, creatorAddress: operator.address,
       name: "WORLD COLONIES · Desplegar y configurar temporada " + seasonId,
-      description: transactions.length + " operaciones administrativas: registrar avatar NFT, autorizar ventas y consumibles, enlazar controladores, vincular progresión con producción, configurar ranking/eventos/producción/combate, activar escudos y potenciadores, destino de liquidez opcional y cierre. Requiere dos de tres firmas.",
+      description: transactions.length + " operaciones administrativas: registrar avatar NFT, autorizar ventas y consumibles, enlazar controladores, vincular progresión con producción, configurar ranking/eventos/producción/combate, activar escudos y potenciadores, destino de liquidez opcional y cierre. Requiere las firmas que establezca el umbral vigente de la Safe.",
       transactions
     });
     writeBatch(batch, batchOutput);
