@@ -52,6 +52,18 @@ test("initial deployment validates explicit EOA, Safe or Smart Account owner typ
   assert.match(deploy, /chainId === 480 && !process\.env\.ADMIN_OWNER_TYPE/);
 });
 
+test("World Chain Mainnet deployment paths are explicit, guarded and preserve the full presale lead time", () => {
+  assert.match(deploy, /ALLOW_WORLDCHAIN_MAINNET_DEPLOYMENT !== "YES"/);
+  assert.match(deploy, /WORLDCHAIN_MAINNET_DEPLOYMENT_CONFIRMATION !== "WORLD-COLONIES-REAL-SEASON"/);
+  assert.match(deploy, /Refusing to deploy MockWLD on World Chain Mainnet/);
+  assert.match(deploy, /seasonDelay < 262800n/);
+  assert.match(deploy, /seasonDurationDays !== 3n/);
+  assert.match(moduleSetup, /chainId === 480/);
+  assert.match(moduleSetup, /DEPLOY_SEASON_LIQUIDITY_MANAGER !== "true"/);
+  assert.match(moduleSetup, /season.endTime) - BigInt(season.startTime) !== 259200n/);
+  assert.match(moduleSetup, /requiredLeadTime/);
+});
+
 test("initial Sepolia deployment creates and binds the season event engine", () => {
   assert.match(deploy, /deployContract\("SeasonEventEngine"/);
   assert.match(deploy, /manager\.setSeasonEventEngine\(seasonId, await eventEngine\.getAddress\(\)\)/);
