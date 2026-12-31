@@ -139,7 +139,6 @@ describe("MerklePrizeVault", function () {
     const snapshotBlock = await ethers.provider.getBlockNumber();
     const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
-    await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
     await approveAudit(vault, 1);
     await vault.finalizeSeason(1);
 
@@ -168,7 +167,6 @@ describe("MerklePrizeVault", function () {
     const snapshotBlock = await ethers.provider.getBlockNumber();
     const leaf = leafHash(1,snapshotBlock,player.address,100,1,1000);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
-    await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
     await approveAudit(vault, 1);
     await vault.finalizeSeason(1);
     await expect(vault.connect(outsider).claimPrize(1, 100, 1, 1000, []))
@@ -200,7 +198,6 @@ describe("MerklePrizeVault", function () {
     const snapshotBlock = await ethers.provider.getBlockNumber();
     const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
-    await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
     await approveAudit(vault, 1);
     await vault.finalizeSeason(1);
     await moveTo(Number(season.endTime) + 30 * 24 * 60 * 60 + 1);
@@ -254,7 +251,6 @@ describe("MerklePrizeVault", function () {
     const snapshotBlock = await ethers.provider.getBlockNumber();
     const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
-    await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
 
     await expect(vault.connect(outsider).setAuditCheck(1, 0, true))
       .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(outsider.address);
@@ -276,7 +272,6 @@ describe("MerklePrizeVault", function () {
     const snapshotBlock = await ethers.provider.getBlockNumber();
     const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
-    await moveTo(Number((await ethers.provider.getBlock("latest")).timestamp) + 24 * 60 * 60 + 1);
     await vault.setAuditCheck(1, 0, true);
     await vault.setAuditCheck(1, 1, true);
     await vault.setAuditCheck(1, 2, true);
