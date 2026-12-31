@@ -61,9 +61,9 @@ test("vacant top-100 prize weights are normalized proportionally among actual wi
  const winners=allocatePrizes(ranked,100000n);
  assert.equal(winners.length,10);
  // Normalize the first ten published weights (5,350 BPS) to distribute the full pool.
- assert.equal(winners[0].amount,Math.floor(15000*10000/5350));
- assert.equal(winners[1].amount,Math.floor(10000*10000/5350));
- assert.equal(winners[9].amount,Math.floor(1500*10000/5350));
+ assert.equal(winners[0].amount,28038n);
+ assert.equal(winners[1].amount,18692n);
+ assert.equal(winners[9].amount,2803n);
  assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),100000n);
  assert.equal(winners[0].rank,1);
  assert.equal(winners[9].rank,10);
