@@ -1,0 +1,75 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+const { findMinimumInput, ethToUsd6, usd6ToWei } = require("../scripts/gas-reserve-keeper");
+
+const FORK_ENABLED = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true";
+const WLD = "0x2cFc85d8E48F8EAB294be644d9E25C3030863003";
+const WETH = "0x4200000000000000000000000000000000000006";
+const SWAP_ROUTER = "0x091AD9e2e6e5eD44c1c66dB50e49A601F9f36cF6";
+const QUOTER = "0x10158D43e6cc414deE1Bd1eB0EfC6a5cBCfF244c";
+const FACTORY = "0x7a5028BDa40e7B173C278C5342087826455ea25a";
+const WITNET = "0x1111AbA2164AcdC6D291b08DfB374280035E1111";
+const CANDIDATE_POOL = "0x494d68e3cab640fa50f4c1b3e2499698d1a173a0";
+const ETH_USD_ID = "0x3d15f7018db5cc80838b684361aaa100bfadf8a11e02d5c1c92e9c6af47626c8";
+
+(FORK_ENABLED ? describe : describe.skip)("GasReserve World Chain Mainnet fork", function () {
+  it("verifies the live WLD/WETH pool and refills the operator with native ETH", async function () {
+    const [safe, operator, keeper] = await ethers.getSigners();
+    const provider = ethers.provider;
+    const factory = new ethers.Contract(FACTORY, [
+      "function getPool(address tokenA,address tokenB,uint24 fee) view returns (address)"
+    ], provider);
+    const poolAddress = await factory.getPool(WLD, WETH, 3000);
+    expect(ethers.getAddress(poolAddress)).to.equal(ethers.getAddress(CANDIDATE_POOL));
+
+    const feed = new ethers.Contract(WITNET, [
+      "function valueFor(bytes32 id) view returns (int256,uint256,uint256)"
+    ], provider);
+    const [price, updatedAt, status] = await feed.valueFor(ETH_USD_ID);
+    const block = await provider.getBlock("latest");
+    expect(price).to.be.greaterThan(0n);
+    expect(status).to.equal(200n);
+    expect(BigInt(block.timestamp) - updatedAt).to.be.at.most(26n * 60n * 60n);
+
+    await provider.send("hardhat_setBalance", [operator.address, "0x38d7ea4c68000"]); // 0.001 ETH
+    await provider.send("hardhat_setBalance", [poolAddress, "0x56bc75e2d63100000"]); // 100 ETH for impersonated pool gas
+    const poolSigner = await ethers.getImpersonatedSigner(poolAddress);
+
+    const Adapter = await ethers.getContractFactory("WorldChainWldToNativeEthAdapter");
+    const adapter = await Adapter.deploy(safe.address, WLD, WETH, SWAP_ROUTER, 3000);
+    await adapter.waitForDeployment();
+
+    const Reserve = await ethers.getContractFactory("GasReserve");
+    const reserve = await Reserve.deploy(
+      safe.address, WLD, poolAddress, operator.address, keeper.address, WITNET,
+      await adapter.getAddress(), 2_000_000, 3_000_000,
+      ethers.parseEther("100"), ethers.parseEther("200"), 60
+    );
+    await reserve.waitForDeployment();
+    await adapter.connect(safe).configureGasReserve(await reserve.getAddress());
+
+    const wld = new ethers.Contract(WLD, [
+      "function balanceOf(address) view returns (uint256)",
+      "function approve(address,uint256) returns (bool)"
+    ], provider);
+    const budget = ethers.parseEther("100");
+    expect(await wld.balanceOf(poolAddress)).to.be.greaterThanOrEqual(budget);
+    await wld.connect(poolSigner).approve(await reserve.getAddress(), budget);
+    await reserve.connect(poolSigner).fundFromDevelopment(budget);
+
+    const targetWei = usd6ToWei(3_000_000n, price, 6);
+    const operatorBefore = await provider.getBalance(operator.address);
+    const requiredEth = targetWei - operatorBefore;
+    const quoter = new ethers.Contract(QUOTER, [
+      "function quoteExactInputSingle((address tokenIn,address tokenOut,uint256 amountIn,uint24 fee,uint160 sqrtPriceLimitX96) params) returns (uint256,uint160,uint32,uint256)"
+    ], provider);
+    const amountIn = await findMinimumInput(quoter, WLD, WETH, 3000, budget, requiredEth);
+    const deadline = BigInt(block.timestamp) + 300n;
+    await reserve.connect(keeper).refill(amountIn, requiredEth, deadline);
+
+    const operatorAfter = await provider.getBalance(operator.address);
+    expect(operatorAfter).to.be.greaterThanOrEqual(targetWei);
+    expect(await wld.balanceOf(await reserve.getAddress())).to.be.lessThan(budget);
+    expect(ethToUsd6(operatorAfter, price, 6)).to.be.greaterThanOrEqual(3_000_000n);
+  });
+});
