@@ -38,6 +38,19 @@ describe("GasReserve", function () {
     expect(await wld.balanceOf(await reserve.getAddress())).to.equal(0n);
   });
 
+
+  it("fails closed when Development treasury has not approved the reserve allowance", async function () {
+    const { reserve, dev, keeper } = await fixture();
+    await reserve.connect(dev).wld().catch(() => {});
+    const tokenAddress = await reserve.wld();
+    const token = await ethers.getContractAt("MockWLD", tokenAddress);
+    await token.connect(dev).approve(await reserve.getAddress(), 0);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await expect(reserve.connect(keeper).refill(
+      ethers.parseEther("1"), ethers.parseEther("0.0015"), now + 100
+    )).to.be.revertedWithCustomError(reserve, "InsufficientWldBudget");
+  });
+
   it("does not refill while operator balance is at or above USD 2", async function () {
     const { reserve, operator, keeper } = await fixture();
     await ethers.provider.send("hardhat_setBalance", [operator, "0x1000000000000000"]); // above USD 2
