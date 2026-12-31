@@ -268,8 +268,6 @@ async function main() {
     if (!ethers.isAddress(liquidityTreasuryAddress) || (await ethers.provider.getCode(liquidityTreasuryAddress)) === "0x") {
       throw new Error("LIQUIDITY_TREASURY_ADDRESS debe ser un contrato válido.");
     }
-    await (await sale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
-    await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
     await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
   }
 
