@@ -29,7 +29,6 @@ interface IMerkleSeasonLandNFT {
 contract MerklePrizeVault is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    uint64 public constant ROOT_REVIEW_PERIOD = 1 days;
     uint64 public constant PRIZE_CLAIM_WINDOW = 30 days;
     uint256 public constant MAX_WINNERS = 100;
 
@@ -66,7 +65,6 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error ModulePaused();
     error RootAlreadyPublished();
     error InvalidRoot();
-    error ReviewPeriodActive();
     error RootNotPublished();
     error AlreadyFinalized();
     error AlreadyClaimed();
@@ -85,7 +83,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     event FinalizerAuthorizationChanged(uint256 indexed seasonId, address indexed finalizer, bool authorized);
     event MerkleRootCancelled(uint256 indexed seasonId, bytes32 indexed previousRoot);
     event PrizeDepositRecorded(uint256 indexed seasonId, address indexed sale, uint256 amount);
-    event MerkleRootPublished(uint256 indexed seasonId, bytes32 indexed root, uint256 snapshotBlock, uint256 winnerCount, uint256 totalAllocated, uint64 reviewEndsAt);
+    event MerkleRootPublished(uint256 indexed seasonId, bytes32 indexed root, uint256 snapshotBlock, uint256 winnerCount, uint256 totalAllocated);
     event SeasonPrizesFinalized(uint256 indexed seasonId, bytes32 indexed root, uint256 winnerCount, uint256 totalAllocated);
     event PrizeAuditCheckUpdated(uint256 indexed seasonId, uint8 indexed checkId, bool passed);
     event PrizeClaimed(uint256 indexed seasonId, address indexed winner, uint256 amount, uint256 rank);
@@ -145,7 +143,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit PrizeDepositRecorded(seasonId, msg.sender, amount);
     }
 
-    /// @notice Commits the indexer's deterministic allocation; claims remain locked for an internal 24-hour administrator review.
+    /// @notice Commits the indexer's deterministic allocation; claims remain locked until three internal checks pass and the administrator launches them.
     function publishMerkleRoot(
         uint256 seasonId,
         bytes32 root,
@@ -175,10 +173,10 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         totalAllocated[seasonId] = allocated;
         publishedAt[seasonId] = block.timestamp;
         rootPublished[seasonId] = true;
-        emit MerkleRootPublished(seasonId, root, snapshotBlock_, winners, allocated, uint64(block.timestamp + ROOT_REVIEW_PERIOD));
+        emit MerkleRootPublished(seasonId, root, snapshotBlock_, winners, allocated);
     }
 
-    /// @notice Lets the administrator cancel an unfinalized root during review so a corrected root can be published.
+    /// @notice Lets the administrator cancel an unfinalized root so a corrected root can be published.
     function cancelMerkleRoot(uint256 seasonId) external onlySeasonAdmin {
         if (!rootPublished[seasonId]) revert RootNotPublished();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();
@@ -196,13 +194,12 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit MerkleRootCancelled(seasonId, previousRoot);
     }
 
-    /// @notice Records one internal administrator verification after the review window.
+    /// @notice Records one internal administrator verification .
     /// @dev checkId: 0=ranking, 1=wallets/eligibility, 2=prize calculations. False can be used to revoke a prior OK.
     function setAuditCheck(uint256 seasonId, uint8 checkId, bool passed) external onlySeasonAdmin {
         if (checkId > 2) revert InvalidAuditCheck();
         if (!rootPublished[seasonId]) revert RootNotPublished();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();
-        if (block.timestamp < publishedAt[seasonId] + ROOT_REVIEW_PERIOD) revert ReviewPeriodActive();
         auditCheckPassed[seasonId][checkId] = passed;
         emit PrizeAuditCheckUpdated(seasonId, checkId, passed);
     }
@@ -212,7 +209,6 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         if (!seasonManager.isModuleOperational(seasonId, 5) || !seasonManager.isModuleOperational(seasonId, 6)) revert ModulePaused();
         if (!rootPublished[seasonId]) revert RootNotPublished();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();
-        if (block.timestamp < publishedAt[seasonId] + ROOT_REVIEW_PERIOD) revert ReviewPeriodActive();
         if (!auditCheckPassed[seasonId][0] || !auditCheckPassed[seasonId][1] || !auditCheckPassed[seasonId][2]) revert AuditChecksIncomplete();
         (, , uint64 endTime) = seasonManager.seasons(seasonId);
         finalizedAt[seasonId] = endTime;
