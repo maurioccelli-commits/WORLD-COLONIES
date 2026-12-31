@@ -10,7 +10,7 @@ const QUOTER = "0x10158D43e6cc414deE1Bd1eB0EfC6a5cBCfF244c";
 const FACTORY = "0x7a5028BDa40e7B173C278C5342087826455ea25a";
 const WITNET = "0x1111AbA2164AcdC6D291b08DfB374280035E1111";
 const CANDIDATE_POOL = "0x494d68e3cab640fa50f4c1b3e2499698d1a173a0";
-const ETH_USD_ID = "0x3d15f7018db5cc80838b684361aaa100bfadf8a11e02d5c1c92e9c6af47626c8";
+const ETH_USD_ID = ethers.id("Price-ETH/USD-6");
 
 (FORK_ENABLED ? describe : describe.skip)("GasReserve World Chain Mainnet fork", function () {
   it("verifies the live WLD/WETH pool and refills the operator with native ETH", async function () {
