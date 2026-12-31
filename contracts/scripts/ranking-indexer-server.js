@@ -111,7 +111,9 @@ async function updateCandidateIndexUnlocked(seasonId,tokenAddress,fromBlock,toBl
   if(state.cursor>Number(fromBlock)&&state.lastBlockHash) {
    const previous=await provider.getBlock(state.cursor-1);
    if(!previous||previous.hash.toLowerCase()!==state.lastBlockHash.toLowerCase()) {
-    const rewindTo=Math.max(Number(fromBlock),state.cursor-1-INDEXER_CONFIRMATIONS*2);
+    // Candidate rows do not track individual event blocks. Rebuild from
+    // deployment so a reorg cannot retain orphaned-chain candidates.
+    const rewindTo=Number(fromBlock);
     await rankingStore.rewindSeason({chainId,managerAddress:MANAGER_ADDRESS,seasonId,cursor:rewindTo});
     state.cursor=rewindTo;
    }
