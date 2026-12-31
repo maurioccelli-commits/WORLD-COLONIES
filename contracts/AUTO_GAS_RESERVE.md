@@ -47,8 +47,28 @@ Still required before activation:
 - Run and pass full CI after these changes.
 - World Chain Mainnet fork verification of Factory.getPool, the candidate pool, exact fee tier, router swap, WETH unwrap and native ETH receipt.
 - Configure and verify the actual ETH/USD oracle address and feed decimals.
-- Implement and fund an independent keeper/relayer monitor with alerting and retry controls.
-- Add deployment scripts/Safe transaction builder wiring and operational runbook.
+- Deploy the keeper script as a scheduled service (for example, once per minute), provide its environment variables securely, and fund its separate keeper EOA with a small native-ETH operating balance. The keeper is distinct from the operator and Safe owner so the refill can still run if the operator reaches zero.
+- Add deployment scripts/Safe transaction builder wiring and operational runbook, including one-time Safe configuration of the adapter's GasReserve address.
 - Review and test all limits, slippage bounds, reentrancy, emergency behavior and gas costs.
 
 This is not deployed or active. No Mainnet deployment, approvals, swaps, transfers, or Safe operations have been performed.
+
+
+## Keeper service configuration
+
+Run from the `contracts/` directory with Node.js 22+:
+
+```bash
+npm run keeper:gas-reserve
+```
+
+Required secret/environment values:
+- `GAS_RESERVE_ADDRESS`: deployed GasReserve address.
+- `GAS_RESERVE_KEEPER_PRIVATE_KEY`: private key for the dedicated keeper EOA; store only in the hosting provider's secret manager.
+- `WORLDCHAIN_RPC_URL`: World Chain Mainnet RPC.
+
+Optional:
+- `WORLDCHAIN_UNISWAP_V3_QUOTER`: defaults to the official World Chain QuoterV2.
+- `GAS_RESERVE_ALERT_WEBHOOK`: webhook for operational alerts.
+
+Schedule the process at a short interval (recommended: once per minute). The keeper wallet must be separately funded with native ETH to pay transaction gas; this funding is not taken from prize, creator, liquidity or Development WLD allocations. Do not reuse the operator's private key or the Safe owner's private key.
