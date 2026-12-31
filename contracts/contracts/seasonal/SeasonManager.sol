@@ -151,23 +151,31 @@ contract SeasonManager is Ownable {
         emit SeasonCreated(seasonId, tokenAddress, startTime, endTime);
     }
 
-    /// @notice Sets all WLD prices for a season. Prices are frozen when the season starts.
+    /// @notice Sets all WLD prices for a season. Prices are frozen when its parcel presale begins.
     function setSeasonPrices(uint256 seasonId, uint256 landPrice, uint256 avatarPrice, uint256 shieldPrice, uint256 attackBoostPrice) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        _requireBeforePresale(seasonId, season);
         if (landPrice == 0 || avatarPrice == 0 || shieldPrice == 0 || attackBoostPrice == 0) revert InvalidSeasonPrices();
         _seasonPrices[seasonId] = SeasonPrices(landPrice, avatarPrice, shieldPrice, attackBoostPrice);
         emit SeasonPricesConfigured(seasonId, landPrice, avatarPrice, shieldPrice, attackBoostPrice);
     }
 
-    /// @notice Sets the parcel presale duration independently for each season; zero starts sales at season start.
+    /// @notice Sets the parcel presale duration independently for each season; configuration freezes at the currently scheduled presale start.
     function setLandPresaleDuration(uint256 seasonId, uint64 durationSeconds) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
-        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        _requireBeforePresale(seasonId, season);
         _landPresaleDuration[seasonId] = durationSeconds;
         emit LandPresaleDurationConfigured(seasonId, durationSeconds);
+    }
+
+    function _requireBeforePresale(uint256 seasonId, Season storage season) internal view {
+        uint256 presaleDuration = _landPresaleDuration[seasonId];
+        uint256 presaleStart = uint256(season.startTime) > presaleDuration
+            ? uint256(season.startTime) - presaleDuration
+            : 0;
+        if (block.timestamp >= presaleStart) revert ConfigurationLocked();
     }
 
     function landPresaleDurationOf(uint256 seasonId) external view returns (uint64) {
