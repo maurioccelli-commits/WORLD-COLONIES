@@ -39,6 +39,7 @@ contract GasReserve is Ownable, ReentrancyGuard {
     error AdapterDidNotSpendExactWld();
     error NativeTransferFailed();
     error DeadlineExpired();
+    error NotPaused();
 
     bytes32 public constant ETH_USD_FEED_ID = 0x3d15f7018db5cc80838b684361aaa100bfadf8a11e02d5c1c92e9c6af47626c8;
     uint256 public constant MAX_ORACLE_AGE = 26 hours;
@@ -74,6 +75,11 @@ contract GasReserve is Ownable, ReentrancyGuard {
 
     modifier whenNotPaused() {
         if (paused) revert Paused();
+        _;
+    }
+
+    modifier whenPaused() {
+        if (!paused) revert NotPaused();
         _;
     }
 
@@ -197,14 +203,14 @@ contract GasReserve is Ownable, ReentrancyGuard {
     }
 
     /// @notice Returns unused gas budget only to its original Development treasury.
-    function recoverWldToDevelopment(uint256 amount) external onlyOwner {
+    function recoverWldToDevelopment(uint256 amount) external onlyOwner whenPaused {
         if (amount == 0 || amount > wld.balanceOf(address(this))) revert InsufficientWldBudget();
         wld.safeTransfer(developmentTreasury, amount);
         emit RecoveredToDevelopment(amount);
     }
 
     /// @notice Sends any accidentally retained native ETH only to the fixed operator EOA.
-    function sweepNativeEthToOperator() external onlyOwner nonReentrant {
+    function sweepNativeEthToOperator() external onlyOwner whenPaused nonReentrant {
         uint256 amount = address(this).balance;
         if (amount == 0) revert InvalidConfiguration();
         (bool ok,) = payable(operator).call{value: amount}("");
