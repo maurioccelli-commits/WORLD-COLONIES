@@ -16,6 +16,8 @@ const MANAGER_ABI = [
   "function landPresaleDurationOf(uint256) view returns(uint64)",
   "function landPriceOf(uint256) view returns(uint256)",
   "function avatarPriceOf(uint256) view returns(uint256)",
+  "function shieldPriceOf(uint256) view returns(uint256)",
+  "function attackBoostPriceOf(uint256) view returns(uint256)",
   "function seasonLandNFT(uint256) view returns(address)",
   "function seasonAvatarNFT(uint256) view returns(address)",
   "function eventEngineForSeason(uint256) view returns(address)",
@@ -160,11 +162,11 @@ async function main() {
   const batchOutput = ownerIsSafe ? assertOutputAvailable("configure-season-" + seasonId + ".json") : null;
   const manager = new ethers.Contract(managerAddress, MANAGER_ABI, ownerIsSafe ? ethers.provider : operator);
   const vault = new ethers.Contract(vaultAddress, VAULT_ABI, ownerIsSafe ? ethers.provider : operator);
-  const [managerOwner, vaultOwner, registryOwner, vaultWld, season, registeredLandNFT, registeredAvatarNFT, existingEventEngine, configuredLandPrice, configuredAvatarPrice, configuredPresaleDuration] = await Promise.all([
+  const [managerOwner, vaultOwner, registryOwner, vaultWld, season, registeredLandNFT, registeredAvatarNFT, existingEventEngine, configuredLandPrice, configuredAvatarPrice, configuredShieldPrice, configuredAttackBoostPrice, configuredPresaleDuration] = await Promise.all([
     manager.owner(), vault.owner(), new ethers.Contract(registryAddress, REGISTRY_ABI, ethers.provider).owner(),
     vault.wld(), manager.seasons(seasonId), manager.seasonLandNFT(seasonId), manager.seasonAvatarNFT(seasonId),
     manager.eventEngineForSeason(seasonId), manager.landPriceOf(seasonId), manager.avatarPriceOf(seasonId),
-    manager.landPresaleDurationOf(seasonId)
+    manager.shieldPriceOf(seasonId), manager.attackBoostPriceOf(seasonId), manager.landPresaleDurationOf(seasonId)
   ]);
   for (const [label, owner] of [["SeasonManager", managerOwner], ["PrizeVault", vaultOwner], ["PlayerRegistry", registryOwner]]) {
     if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a ADMIN_OWNER_ADDRESS.");
@@ -193,10 +195,13 @@ async function main() {
 
   const landPrice = ethers.parseUnits(process.env.LAND_PRICE_WLD || "1", 18);
   const avatarPrice = ethers.parseUnits(avatarPriceWld || "2.5", 18);
+  const shieldPrice = ethers.parseUnits(process.env.SHIELD_PRICE_WLD || "0.05", 18);
+  const attackBoostPrice = ethers.parseUnits(attackBoostPriceWld || "0.05", 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
-  if (landPrice <= 0n || avatarPrice <= 0n || productionRate <= 0n) throw new Error("Los precios de venta y la tasa de producción deben ser mayores que cero.");
-  if (BigInt(configuredLandPrice) !== landPrice || BigInt(configuredAvatarPrice) !== avatarPrice) {
-    throw new Error("Los precios de LAND_PRICE_WLD/COMBAT_AVATAR_PRICE_WLD no coinciden con los precios ya configurados on-chain para esta temporada.");
+  if (landPrice <= 0n || avatarPrice <= 0n || shieldPrice <= 0n || attackBoostPrice <= 0n || productionRate <= 0n) throw new Error("Los precios de venta y la tasa de producción deben ser mayores que cero.");
+  if (BigInt(configuredLandPrice) !== landPrice || BigInt(configuredAvatarPrice) !== avatarPrice ||
+      BigInt(configuredShieldPrice) !== shieldPrice || BigInt(configuredAttackBoostPrice) !== attackBoostPrice) {
+    throw new Error("Los cuatro precios de parcela/avatar/escudo/potenciador no coinciden con los valores configurados on-chain para esta temporada.");
   }
 
   console.log("Preflight correcto. Se desplegarán colecciones NFT, ventas y módulos exclusivos de la temporada.", {
@@ -236,8 +241,8 @@ async function main() {
   const consumables = await deploy("CombatConsumables", [
     adminOwnerAddress, wldAddress, await land.getAddress(), managerAddress, vaultAddress,
     developmentTreasury, creatorTreasury, seasonId,
-    ethers.parseEther(process.env.SHIELD_PRICE_WLD),
-    ethers.parseEther(attackBoostPriceWld),
+    shieldPrice,
+    attackBoostPrice,
     ...consumableRevenueSplit
   ]);
 
