@@ -104,7 +104,7 @@ test("Merkle worker scans configured seasons and has only revocable per-season r
   assert.match(merkleFinalizer, /prizeVaultForSeason\(seasonId\)/);
   assert.match(merkleFinalizer, /authorizedFinalizers\(seasonId,\s*operator\.address\)/);
   assert.match(merkleFinalizer, /publishMerkleRoot\(/);
-  assert.match(merkleFinalizer, /ROOT_REVIEW_PERIOD/);
+  assert.doesNotMatch(merkleFinalizer, /ROOT_REVIEW_PERIOD|ReviewPeriodActive|finalizeSeason\(/);
   assert.match(merkleVault, /setAuthorizedFinalizer\(uint256 seasonId, address finalizer, bool authorized\)/);
   assert.match(merkleVault, /cancelMerkleRoot\(uint256 seasonId\)/);
   assert.match(merkleVault, /authorizedFinalizers\[seasonId\]\[msg\.sender\]/);
