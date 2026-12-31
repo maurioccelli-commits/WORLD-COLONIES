@@ -49,7 +49,7 @@ async function main() {
   const network = await ethers.provider.getNetwork();
   const chainId = Number(network.chainId);
   const publicWorldChainMainnet = chainId === 480;
-  if (![480, 4801].includes(chainId)) throw new Error("Solo se admite World Chain Mainnet (480) o Sepolia (4801).");
+  if (chainId !== 480) throw new Error("La creación de temporadas está limitada a World Chain Mainnet (480).");
   if (publicWorldChainMainnet &&
       (process.env.ALLOW_WORLDCHAIN_MAINNET_DEPLOYMENT !== "YES" ||
        process.env.WORLDCHAIN_MAINNET_DEPLOYMENT_CONFIRMATION !== "WORLD-COLONIES-REAL-SEASON")) {
