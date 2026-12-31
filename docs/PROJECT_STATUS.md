@@ -67,6 +67,7 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 ## 7. Validación y pendientes
 
 - Falta prueba end-to-end real de World App/MiniKit; WC_WORLD_APP_BATCH_READY=false debe permanecer así hasta validar aprobación + compra agrupada en dispositivo real.
+- El cliente `web/sepolia-game.html` es legado y apunta al despliegue Sepolia anterior; el workflow histórico de despliegue está fijado al commit `1b6dac455d2acde53f47447062fcc55a42da95ec`. No es una vía de despliegue de esta candidata.
 - Falta alojar el indexador y configurar rankingApiUrl. El worker Merkle está incorporado pero desactivado por defecto; falta configurar su wallet, conceder el permiso limitado y revocable por temporada y activar el workflow expresamente.
 - La integración Uniswap v4 está implementada y validada en fork local de World Chain Mainnet. No hay pool productivo sembrado. Antes de hacerlo faltan la aprobación del cap CLY, capital/tamaño de la primera posición y ejecución administrativa explícita. El precio 0,00005 WLD/CLY, fee 0,30% y tick spacing 60 ya están fijados.
 - El CI completo de Contracts CI, Devnet CI y World Colonies contracts está aprobado para HEAD 3aef845c7dc6b0ba0d6c049906f4118cc72230ba. La simulación de fork usa tokens mock y no equivale a desplegar ni mover fondos reales.
