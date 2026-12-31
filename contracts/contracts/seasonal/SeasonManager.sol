@@ -166,6 +166,10 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
         _requireBeforePresale(seasonId, season);
+        uint256 newPresaleStart = uint256(season.startTime) > durationSeconds
+            ? uint256(season.startTime) - durationSeconds
+            : 0;
+        if (newPresaleStart <= block.timestamp) revert ConfigurationLocked();
         _landPresaleDuration[seasonId] = durationSeconds;
         emit LandPresaleDurationConfigured(seasonId, durationSeconds);
     }
