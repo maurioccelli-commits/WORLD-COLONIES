@@ -7,7 +7,7 @@
 Las ventas de parcelas, avatares, escudos y potenciadores en WLD distribuyen cada ingreso de esta forma:
 
 - 72,5% al pozo de premios de la temporada.
-- 12,5% a desarrollo y operación.
+- 12,5% a desarrollo y operación, incluido el gas necesario para operar la DApp.
 - 10% al creador.
 - 5% a la tesorería de liquidez.
 
