@@ -7,10 +7,14 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 - Rama candidata: `mainnet-season-readiness`.
 - PR #29: [candidata de integración](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/29), aún sin fusionar.
 - HEAD validado antes de esta actualización documental: `548d96c3efc3fd6430ad62caaf479f477aa2687f`.
-- La candidata no se ha desplegado ni ha enviado transacciones. El despliegue World Chain Sepolia existente permanece sin modificaciones.
-- Sepolia conserva un despliegue técnico anterior con MockWLD y ventas detenidas. No hay despliegue de juego en Mainnet ni ventas con WLD real.
+- La candidata no se ha desplegado ni ha enviado transacciones. No hay despliegue de juego en Mainnet ni ventas con WLD real.
+- El despliegue y los clientes Sepolia anteriores son legado técnico: no reproducen WLD real, Smart Account, patrocinio de gas ni MiniKit de World App. Sepolia no es requisito de prueba, aprobación ni lanzamiento.
 - La Mini App de producción está diseñada exclusivamente para World App en World Chain Mainnet (chain ID 480). No hay soporte de producción para MetaMask, WalletConnect ni billeteras externas.
 - World ID es opcional y solo verifica humanidad: no otorga ventajas en economía, combate, ranking, elegibilidad ni premios.
+
+## Criterio de validación y lanzamiento
+
+Los contratos se validan mediante compilación, pruebas unitarias, pruebas de estrés, simulaciones locales sobre un fork de World Chain Mainnet y revisión de salvaguardas. La integración de producto se valida directamente con World App/MiniKit y World Chain Mainnet, con ventas detenidas y autorización explícita. No se utilizará Sepolia como paso intermedio: no representa el entorno real de World App.
 
 ## Reglas principales vigentes
 
