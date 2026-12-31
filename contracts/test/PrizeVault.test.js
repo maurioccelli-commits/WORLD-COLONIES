@@ -162,7 +162,7 @@ describe("PrizeVault", function () {
   });
 
   it("finalizes and allocates an arbitrarily large cutoff tie across bounded calls", async function () {
-    const { playerA, ranking, manager, vault, wld, production, minter } = await fixture(30, false);
+    const { playerA, ranking, manager, vault, wld, production, minter } = await fixture(100, false);
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
     const tokenAddress = await token.getAddress();
@@ -211,7 +211,7 @@ describe("PrizeVault", function () {
   });
 
   it("normalizes occupied prize weights proportionally across actual winners", async function () {
-    const { playerA, sale, ranking, manager, vault, wld, production, minter } = await fixture(30, false);
+    const { playerA, sale, ranking, manager, vault, wld, production, minter } = await fixture(100, false);
     await wld.mint(sale.address, 99000);
     await wld.connect(sale).transfer(await vault.getAddress(), 99000);
     await vault.connect(sale).recordDeposit(1, 99000);
@@ -330,8 +330,8 @@ describe("PrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "SeasonAlreadyEnded");
   });
 
-  it("keeps vacant shares reserved and assigns them to administration after 30 days", async function () {
-    const { owner, playerA, manager, wld, vault, minter, production, start } = await fixture(30, false);
+  it("normalizes the full prize pool to the actual winner set", async function () {
+    const { owner, playerA, manager, wld, vault, minter, production, start } = await fixture(100, false);
     await minter.mint(playerA.address, 1);
     await moveTo(start + 3 * 3600);
     await production.connect(playerA).claimProduction();
@@ -341,13 +341,13 @@ describe("PrizeVault", function () {
     await closeProduction(production);
     await vault.finalizeSeason(1);
 
-    expect(await vault.prizeAmount(1, playerA.address)).to.equal(200);
+    expect(await vault.prizeAmount(1, playerA.address)).to.equal(1000);
     await vault.connect(playerA).claimPrize(1);
-    expect(await wld.balanceOf(await vault.getAddress())).to.equal(800);
-    expect(await vault.totalAccounted()).to.equal(800);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(0);
+    expect(await vault.totalAccounted()).to.equal(0);
     await moveTo(Number(season.endTime) + 30 * 24 * 60 * 60 + 1);
     await vault.sweepExpiredPrizes(1);
-    expect(await wld.balanceOf(owner.address)).to.equal(800);
+    expect(await wld.balanceOf(owner.address)).to.equal(0);
     expect(await vault.totalAccounted()).to.equal(0);
     expect(await vault.expiredPrizesSwept(1)).to.equal(true);
   });
