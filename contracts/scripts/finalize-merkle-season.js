@@ -166,26 +166,17 @@ async function processSeason({ manager, managerOwner, provider, operator, season
   const reviewEnds = BigInt(publishedAt) + BigInt(reviewPeriod);
   const refreshed = await provider.getBlock("latest");
   if (BigInt(refreshed.timestamp) < reviewEnds) {
-    console.log(`Season ${seasonId}: awaiting public review period.`, {
+    console.log(`Season ${seasonId}: awaiting internal review period.`, {
       reviewEndsAt: new Date(Number(reviewEnds) * 1000).toISOString(),
       remainingSeconds: (reviewEnds - BigInt(refreshed.timestamp)).toString()
     });
     return;
   }
   if (!(await manager.isModuleOperational(seasonId, 5)) || !(await manager.isModuleOperational(seasonId, 6))) {
-    console.log(`Season ${seasonId}: ranking or prize processing is paused; finality skipped.`);
+    console.log(`Season ${seasonId}: ranking or prize processing is paused; internal audit remains pending.`);
     return;
   }
-  const finalizeGas = await selectMaxSafeBatch({
-    provider,
-    maxBatch: 1,
-    maxTxGas: process.env.MAX_TX_GAS ? BigInt(process.env.MAX_TX_GAS) : undefined,
-    estimate: () => vault.finalizeSeason.estimateGas(seasonId)
-  });
-  const finalize = await vault.finalizeSeason(seasonId, { gasLimit: finalizeGas.gasLimit });
-  const finalReceipt = await finalize.wait();
-  if (!finalReceipt || finalReceipt.status !== 1) throw new Error(`Season ${seasonId}: Merkle finalization failed.`);
-  console.log(`Season ${seasonId}: finalized; individual Merkle claims are enabled.`);
+  console.log(`Season ${seasonId}: 24-hour review window complete. Waiting for the administrator's three internal audit checks and explicit claim launch; this worker will not finalize claims.`);
 }
 
 async function main() {
