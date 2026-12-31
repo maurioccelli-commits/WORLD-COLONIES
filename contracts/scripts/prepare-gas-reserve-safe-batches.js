@@ -25,9 +25,11 @@ function main() {
   const adapterConfig = createSafeTransaction(
     adapter, ADAPTER_ABI, "configureGasReserve", [reserve]
   );
+  const wldToken = getAddress(required("WLD_TOKEN_ADDRESS"));
   const treasuryApproval = createSafeTransaction(
-    required("WLD_TOKEN_ADDRESS"), WLD_ABI, "approve", [reserve, allowance]
+    wldToken, WLD_ABI, "approve", [reserve, allowance]
   );
+  const approvalCalldata = WLD_ABI.encodeFunctionData("approve", [reserve, allowance]);
 
   const output = {
     chainId: CHAIN_ID,
@@ -45,7 +47,13 @@ function main() {
       token: getAddress(required("WLD_TOKEN_ADDRESS")),
       spender: reserve,
       allowanceWld: process.env.GAS_RESERVE_WLD_ALLOWANCE,
-      transaction: treasuryApproval
+      transaction: treasuryApproval,
+      rawTransactionForEoa: {
+        from: devTreasury,
+        to: wldToken,
+        value: "0",
+        data: approvalCalldata
+      }
     }
   };
 
