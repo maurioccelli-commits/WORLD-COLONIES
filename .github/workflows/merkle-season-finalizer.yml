@@ -37,42 +37,31 @@ jobs:
         env:
           DEPLOYER_PRIVATE_KEY: ${{ secrets.MERKLE_FINALIZER_PRIVATE_KEY }}
           WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
-          WORLDCHAIN_SEPOLIA_RPC_URL: ${{ secrets.WORLDCHAIN_SEPOLIA_RPC_URL }}
-          FINALIZER_NETWORK: ${{ vars.MERKLE_FINALIZER_NETWORK }}
+          FINALIZER_NETWORK: worldchain
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
           SEASON_ID: ${{ vars.SEASON_ID }}
           DEPLOYMENT_BLOCK: ${{ vars.DEPLOYMENT_BLOCK }}
           WORLDCHAIN_MAX_TX_GAS: ${{ vars.WORLDCHAIN_MAX_TX_GAS }}
-          WORLDCHAIN_SEPOLIA_MAX_TX_GAS: ${{ vars.WORLDCHAIN_SEPOLIA_MAX_TX_GAS }}
         run: |
           set -euo pipefail
           test -n "$DEPLOYER_PRIVATE_KEY" || { echo "Missing MERKLE_FINALIZER_PRIVATE_KEY"; exit 1; }
           test -n "$SEASON_MANAGER_ADDRESS" || { echo "Missing SEASON_MANAGER_ADDRESS"; exit 1; }
           test -n "$DEPLOYMENT_BLOCK" || { echo "Missing DEPLOYMENT_BLOCK"; exit 1; }
-          case "$FINALIZER_NETWORK" in
-            worldchain)
-              test -n "$WORLDCHAIN_RPC_URL"
-              test "$WORLDCHAIN_MAX_TX_GAS" -gt 0 2>/dev/null || { echo "WORLDCHAIN_MAX_TX_GAS must be a positive decimal integer"; exit 1; }
-              ;;
-            worldchainSepolia)
-              test -n "$WORLDCHAIN_SEPOLIA_RPC_URL"
-              test "$WORLDCHAIN_SEPOLIA_MAX_TX_GAS" -gt 0 2>/dev/null || { echo "WORLDCHAIN_SEPOLIA_MAX_TX_GAS must be a positive decimal integer"; exit 1; }
-              ;;
-            *) echo "MERKLE_FINALIZER_NETWORK must be worldchain or worldchainSepolia"; exit 1 ;;
-          esac
+          test "$FINALIZER_NETWORK" = "worldchain" || { echo "Only World Chain Mainnet is supported."; exit 1; }
+          test -n "$WORLDCHAIN_RPC_URL" || { echo "Missing WORLDCHAIN_RPC_URL"; exit 1; }
+          test "$WORLDCHAIN_MAX_TX_GAS" -gt 0 2>/dev/null || { echo "WORLDCHAIN_MAX_TX_GAS must be a positive decimal integer"; exit 1; }
 
       - name: Run permission-limited Merkle finalizer
         env:
           DEPLOYER_PRIVATE_KEY: ${{ secrets.MERKLE_FINALIZER_PRIVATE_KEY }}
           WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
-          WORLDCHAIN_SEPOLIA_RPC_URL: ${{ secrets.WORLDCHAIN_SEPOLIA_RPC_URL }}
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
           SEASON_ID: ${{ vars.SEASON_ID }}
           DEPLOYMENT_BLOCK: ${{ vars.DEPLOYMENT_BLOCK }}
           MERKLE_RANKING_OUTPUT_PATH: ./artifacts/merkle-ranking.json
-          FINALIZER_NETWORK: ${{ vars.MERKLE_FINALIZER_NETWORK }}
-          MAX_TX_GAS: ${{ vars.MERKLE_FINALIZER_NETWORK == 'worldchain' && vars.WORLDCHAIN_MAX_TX_GAS || vars.WORLDCHAIN_SEPOLIA_MAX_TX_GAS }}
-        run: npm run finalize:merkle-season -- --network "$FINALIZER_NETWORK"
+          FINALIZER_NETWORK: worldchain
+          MAX_TX_GAS: ${{ vars.WORLDCHAIN_MAX_TX_GAS }}
+        run: npm run finalize:merkle-season -- --network worldchain
 
       - name: Preserve Merkle ranking snapshots for independent review
         if: always()
