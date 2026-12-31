@@ -60,7 +60,7 @@ This is not deployed or active. No Mainnet deployment, approvals, swaps, transfe
 
 ## Oracle configuration
 
-Set the GasReserve oracle address to the World Chain Witnet Price Router above. The contract reads `valueFor(ETH_USD_FEED_ID)` and expects a successful status (`200`) and a 6-decimal ETH/USD price. It rejects invalid status, zero/negative prices, future timestamps and data older than 26 hours. The feed's published heartbeat is 24 hours with a 3.5% deviation trigger; this is why the contract does not use a 1-hour stale cutoff.
+Set the GasReserve oracle address to the World Chain Witnet Price Router above. The contract reads `valueFor(ETH_USD_FEED_ID)` and expects a 6-decimal ETH/USD price. It accepts Witnet statuses `200`, `400` or `404` only while the last valid price timestamp is within 26 hours; it rejects zero/negative prices, future timestamps, stale data and unknown status codes. The feed's published heartbeat is 24 hours with a 3.5% deviation trigger; this is why the contract does not use a 1-hour stale cutoff.
 
 ## Keeper service configuration
 
