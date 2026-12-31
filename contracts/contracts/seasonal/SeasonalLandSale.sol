@@ -35,13 +35,13 @@ interface ISeasonalLandNFT {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-/// @notice Primary land sale. Splits every WLD payment atomically: 75/15/0/10.
+/// @notice Primary land sale. Splits every WLD payment atomically: 72.5/12.5/5/10.
 contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
-    uint256 public constant PRIZE_BPS = 7_500;
-    uint256 public constant DEVELOPMENT_BPS = 1_500;
-    uint256 public constant LIQUIDITY_BPS = 0;
+    uint256 public constant PRIZE_BPS = 7_250;
+    uint256 public constant DEVELOPMENT_BPS = 1_250;
+    uint256 public constant LIQUIDITY_BPS = 500;
     uint256 public constant BPS_DENOMINATOR = 10_000;
     uint256 public constant MAX_SALE_LAND_ID = 16_0;
     uint256 public constant MAX_LAND_BATCH = 100;
