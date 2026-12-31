@@ -7,7 +7,7 @@ describe("GasReserve", function () {
     const Token = await ethers.getContractFactory("MockWLD");
     const wld = await Token.deploy();
     const Oracle = await ethers.getContractFactory("MockEthUsdFeed");
-    const oracle = await Oracle.deploy(2000n * 10n ** 8n, 8);
+    const oracle = await Oracle.deploy(2000n * 10n ** 6n);
     const Adapter = await ethers.getContractFactory("MockWldNativeEthAdapter");
     const adapter = await Adapter.deploy(await wld.getAddress());
     const Reserve = await ethers.getContractFactory("GasReserve");
