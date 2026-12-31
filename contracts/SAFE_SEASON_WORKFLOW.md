@@ -1,13 +1,13 @@
 # Preparación segura de temporadas futuras
 
-> **Alcance:** este flujo prepara temporadas nuevas con propietario individual o Safe con umbral configurable. La creación y los despliegues se realizan en World Chain Sepolia; cuando el propietario es una Safe, las llamadas administrativas quedan en un lote JSON para que la Safe las ejecute. No se despliega ni ejecuta nada en Mainnet.
+> **Alcance:** este flujo prepara temporadas nuevas con propietario individual o Safe con umbral configurable. La creación y los despliegues pueden prepararse en World Chain Sepolia o Mainnet según las validaciones del script; cuando el propietario es una Safe, las llamadas administrativas quedan en un lote JSON para que la Safe las ejecute.
 
 Este flujo admite World Chain Sepolia (chainId 4801) y World Chain Mainnet (chainId 480). Mainnet exige confirmaciones explícitas adicionales y configuración de liquidez; que el script lo permita no autoriza su ejecución. No se ha desplegado ni ejecutado nada en Mainnet.
 
 ## Separación de responsabilidades
 
 1. **Crear la temporada:** el primer script prepara la llamada `SeasonManager.createSeason`. Con una Safe, genera un JSON para Safe Transaction Builder; con propietario EOA, la ejecuta directamente.
-2. **Desplegar activos y módulos:** después de crear la temporada, la cuenta operadora despliega once contratos nuevos: `SeasonalLandNFT`, `CombatAvatarNFT`, `SeasonalLandSale`, `CombatAvatarSale`, `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine`, `CombatEngine` y un `AdminAssetController` exclusivo de esa temporada. Cada NFT se configura con el `seasonId` confirmado y reinicia su ID local desde `00001`.
+2. **Desplegar activos y módulos:** después de crear la temporada, la cuenta operadora despliega once contratos nuevos: `SeasonalLandNFT`, `CombatAvatarNFT`, `SeasonalLandSale`, `CombatAvatarSale`, `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine`, `CombatEngine`, `CombatConsumables` y un `AdminAssetController` exclusivo de esa temporada. Cada NFT se configura con el `seasonId` confirmado y reinicia su ID local desde `00001`.
 3. **Configurar la temporada:** si el propietario es una Safe, el script genera un lote JSON con diecisiete llamadas administrativas. La Safe las ejecuta con el umbral de firmas que tenga configurado (por ejemplo, 1/1 o 2/3). Si el propietario es una EOA, el script ejecuta esas llamadas desde la billetera propietaria.
 
 Cada temporada tiene sus propios contratos NFT de parcelas y avatares, sus propias ventas y su propio controlador administrativo. Los identificadores visibles son `PLOT S1 00001`, `PLOT S2 00001`, etc.; el array compacto de parcelas pertenece al NFT de esa temporada y almacena los IDs locales realmente acuñados.
@@ -73,7 +73,7 @@ La última llamada vincula el NFT de parcelas a ProductionEngine y registra los 
 ## Límites y precauciones
 
 - Ningún script solicita firmas de la Safe ni envía las llamadas administrativas.
-- El paso 2 sí despliega diez contratos desde la cuenta operadora y consume gas. En modo Safe, solo las llamadas administrativas quedan pendientes de las firmas.
+- El paso 2 sí despliega once contratos desde la cuenta operadora y consume gas. En modo Safe, solo las llamadas administrativas quedan pendientes de las firmas.
 - Si la temporada empieza antes de terminar la configuración, el script se detiene; no se intenta una configuración retroactiva.
 - Los archivos JSON incluyen el checksum de integridad compatible con Transaction Builder, se generan localmente y se excluyen de Git. No compartir archivos que incluyan información privada añadida manualmente.
 - La CI prueba la estructura y legibilidad ABI del formato JSON, pero todavía no se ha hecho una importación real en la interfaz de Safe ni una ejecución en Sepolia. Esa prueba visual sigue pendiente.
