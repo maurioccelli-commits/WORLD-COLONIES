@@ -5,6 +5,9 @@ const DEFAULT_RPC = "https://worldchain-mainnet.g.alchemy.com/public";
 const DEFAULT_QUOTER = "0x10158D43e6cc414deE1Bd1eB0EfC6a5cBCfF244c";
 const DEFAULT_WLD = "0x2cFc85d8E48F8EAB294be644d9E25C3030863003";
 const DEFAULT_WETH = "0x4200000000000000000000000000000000000006";
+const DEFAULT_ROUTER = "0x091AD9e2e6e5eD44c1c66dB50e49A601F9f36cF6";
+const DEFAULT_WITNET_ROUTER = "0x1111AbA2164AcdC6D291b08DfB374280035E1111";
+const EXPECTED_POOL_FEE = 3000n;
 const ETH_USD_FEED_ID = "0x3d15f7018db5cc80838b684361aaa100bfadf8a11e02d5c1c92e9c6af47626c8";
 const MAX_ORACLE_AGE = 26 * 60 * 60;
 
@@ -31,7 +34,8 @@ const FEED_ABI = [
 ];
 const ADAPTER_ABI = [
   "function poolFee() view returns (uint24)",
-  "function weth() view returns (address)"
+  "function weth() view returns (address)",
+  "function router() view returns (address)"
 ];
 const QUOTER_ABI = [
   "function quoteExactInputSingle((address tokenIn,address tokenOut,uint256 amountIn,uint24 fee,uint160 sqrtPriceLimitX96) params) returns (uint256 amountOut,uint160 sqrtPriceX96After,uint32 initializedTicksCrossed,uint256 gasEstimate)"
@@ -113,7 +117,7 @@ async function main() {
   }
   if (paused) return console.log(JSON.stringify({ status: "paused" }));
 
-  const [block, operatorBalance, round, adapterWeth, fee] = await Promise.all([
+  const [block, operatorBalance, round, adapterWeth, fee, adapterRouter] = await Promise.all([
     provider.getBlock("latest"),
     provider.getBalance(operator),
     new ethers.Contract(feedAddress, FEED_ABI, provider).valueFor(ETH_USD_FEED_ID),
