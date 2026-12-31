@@ -24,13 +24,12 @@ const VAULT_ABI = ["function prizePool(uint256) view returns (uint256)"];
 const EVENT_IFACE = new Interface(TOKEN_ABI);
 const SCORE_TOPICS = ["ScoreAccrued"].map(name=>EVENT_IFACE.getEvent(name).topicHash);
 const ABI = AbiCoder.defaultAbiCoder();
-const MAX_WINNERS = 100;
+const MAX_WINNERS = 30;
 const RANKING_SCALE = 10n ** 12n; // CLY has 18 decimals; ranking comparisons use six.
 const PRIZE_SCHEDULE_BPS = [
-  1500,1000,700,500,400,350,300,250,200,150,
-  ...Array(20).fill(100),
-  ...Array(20).fill(50),
-  ...Array(50).fill(33)
+  2000,1500,1000,800,700,600,500,400,300,200,
+  ...Array(10).fill(150),
+  ...Array(10).fill(50)
 ];
 const BPS = 10000n;
 
@@ -104,7 +103,7 @@ function rankCandidates(rows) {
 
 function allocatePrizes(ranked, prizePool, schedule = PRIZE_SCHEDULE_BPS) {
   const pool = BigInt(prizePool);
-  if (pool < 0n || schedule.length !== MAX_WINNERS || schedule.reduce((a,b)=>a+b,0) !== 10000) {
+  if (pool < 0n || schedule.length !== MAX_WINNERS || schedule.reduce((a,b)=>a+b,0) !== Number(BPS)) {
     throw new Error("Invalid prize pool or prize schedule.");
   }
   // A zero-WLD pool has no claimable prize allocations, even if live ranking has participants.
@@ -112,8 +111,12 @@ function allocatePrizes(ranked, prizePool, schedule = PRIZE_SCHEDULE_BPS) {
   const winners = ranked.slice(0,MAX_WINNERS).map(row=>({...row}));
   if (winners.length === 0) return [];
   const occupiedWeight = schedule.slice(0,winners.length).reduce((sum,bps)=>sum+BigInt(bps),0n);
+  const undistributedWeight = BPS - occupiedWeight;
+  const denominator = BPS * BigInt(winners.length);
   for (let i=0;i<winners.length;i++) {
-    winners[i].amount = pool * BigInt(schedule[i]) / occupiedWeight;
+    // Vacant prize positions are redistributed equally across the actual winners.
+    const effectiveWeight = BigInt(schedule[i]) * BigInt(winners.length) + undistributedWeight;
+    winners[i].amount = pool * effectiveWeight / denominator;
     winners[i].rank = i + 1;
   }
   let allocated = winners.reduce((sum,entry)=>sum+BigInt(entry.amount),0n);
