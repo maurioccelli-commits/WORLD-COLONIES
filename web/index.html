@@ -408,7 +408,7 @@ body.home-page .wallet #walletState{display:inline!important}
       <article class="healthItem"><div class="healthHead"><b>3. Cálculos</b><span class="healthState" id="prizeAuditCheck2Status">Pendiente</span></div><div class="healthDetail">Porcentajes, normalización, redondeos, importes y suma total del pozo.</div><div class="healthActions"><button id="prizeAuditCheck2Btn" class="secondary" onclick="runPrizeAuditCheck(2)" disabled>Comprobar cálculos</button></div></article>
     </div>
     <div class="notice" id="prizeAuditSummary" style="margin-top:10px" role="status" aria-live="polite">Esperando publicación de la raíz y fin de la ventana de revisión.</div>
-    <div class="healthActions" style="margin-top:10px"><button class="secondary" onclick="refreshPrizeAuditPanel()">Actualizar estados</button><button id="launchPrizeClaimsBtn" onclick="launchPrizeClaims()" disabled>Lanzar claim de premios</button></div>
+    <div class="healthActions" style="margin-top:10px"><button class="secondary" onclick="refreshPrizeAuditPanel()">Actualizar estados</button><button class="secondary" id="cancelPrizeRootBtn" onclick="cancelPrizeRoot()" disabled>Cancelar raíz incorrecta</button><button id="launchPrizeClaimsBtn" onclick="launchPrizeClaims()" disabled>Lanzar claim de premios</button></div>
   </section>
   <section class="panel" style="margin-top:12px">
     <h3>🏅 Salvaguarda de entrega manual de premios</h3>
