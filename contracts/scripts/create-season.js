@@ -45,8 +45,13 @@ function writeBatch(batch, defaultName) {
 
 async function main() {
   const network = await ethers.provider.getNetwork();
-  if (Number(network.chainId) !== 4801) {
-    throw new Error("Este preparador solo consulta World Chain Sepolia (4801). No envía transacciones y no permite Mainnet.");
+  const chainId = Number(network.chainId);
+  const publicWorldChainMainnet = chainId === 480;
+  if (![480, 4801].includes(chainId)) throw new Error("Solo se admite World Chain Mainnet (480) o Sepolia (4801).");
+  if (publicWorldChainMainnet &&
+      (process.env.ALLOW_WORLDCHAIN_MAINNET_DEPLOYMENT !== "YES" ||
+       process.env.WORLDCHAIN_MAINNET_DEPLOYMENT_CONFIRMATION !== "WORLD-COLONIES-REAL-SEASON")) {
+    throw new Error("Mainnet bloqueada: faltan las dos confirmaciones explícitas de despliegue.");
   }
 
   const [operator] = await ethers.getSigners();
@@ -73,8 +78,11 @@ async function main() {
   const count = await manager.seasonCount();
   const latest = await ethers.provider.getBlock("latest");
   if (!latest) throw new Error("No se pudo leer el último bloque.");
-  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
+  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || (publicWorldChainMainnet ? "345600" : "86400"));
   if (delay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS debe ser al menos 3600 segundos.");
+  if (publicWorldChainMainnet && delay < 262800n) {
+    throw new Error("Mainnet requiere 3 días completos de preventa más 1 hora de margen antes del inicio de temporada.");
+  }
   let startTime = BigInt(latest.timestamp) + delay;
   if (count > 0n) {
     const previous = await manager.seasons(count);
@@ -82,8 +90,9 @@ async function main() {
   }
   if (startTime > 0xffffffffffffffffn) throw new Error("La fecha de inicio excede el límite uint64.");
 
-  const durationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
+  const durationDays = BigInt(process.env.SEASON_DURATION_DAYS || (publicWorldChainMainnet ? "3" : "15"));
   if (durationDays < 1n || durationDays > 0xffffffffffffffffn / 86400n) throw new Error("SEASON_DURATION_DAYS debe ser un entero positivo que quepa en el calendario uint64.");
+  if (publicWorldChainMainnet && durationDays !== 3n) throw new Error("La temporada de prueba Mainnet acordada dura exactamente 3 días.");
   const seasonId = count + 1n;
   const tokenName = process.env.SEASON_TOKEN_NAME || "WORLD COLONIES Season " + seasonId;
   const tokenSymbol = process.env.SEASON_TOKEN_SYMBOL || "WC-S" + seasonId;
@@ -103,7 +112,7 @@ async function main() {
     const priceTx = await manager.connect(operator).setSeasonPrices(confirmedSeasonId, prices.land, prices.avatar, prices.shield, prices.boost);
     const priceReceipt = await priceTx.wait();
     console.log(JSON.stringify({
-      chainId: 4801, adminOwner: adminOwnerAddress, seasonManager: managerAddress,
+      chainId, adminOwner: adminOwnerAddress, seasonManager: managerAddress,
       seasonId: confirmedSeasonId.toString(), tokenName, tokenSymbol,
       startTime: startTime.toString(), durationDays: durationDays.toString(),
       pricesWld: { land: process.env.LAND_PRICE_WLD || "1", avatar: process.env.COMBAT_AVATAR_PRICE_WLD || "2.5", shield: process.env.SHIELD_PRICE_WLD || "0.05", attackBoost: process.env.ATTACK_BOOST_PRICE_WLD || "0.05" },
@@ -126,7 +135,7 @@ async function main() {
     });
     writeBatch(batch, "create-season-" + seasonId + ".json");
     console.log(JSON.stringify({
-      chainId: 4801, safe: adminOwnerAddress, seasonManager: managerAddress,
+      chainId, safe: adminOwnerAddress, seasonManager: managerAddress,
       proposedSeasonId: seasonId.toString(), tokenName, tokenSymbol,
       startTime: startTime.toString(), startTimeUtc: new Date(Number(startTime) * 1000).toISOString(),
       durationDays: durationDays.toString(),
