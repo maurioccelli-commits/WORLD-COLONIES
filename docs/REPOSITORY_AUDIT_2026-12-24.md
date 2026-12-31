@@ -94,7 +94,7 @@ Criterio: conservar endpoints, chainId, respuestas, restricciones y comportamien
 
 - No fusionar PR #5.
 - No cambiar `main` ni `devnet-online`.
-- No desplegar Render, Sepolia o Mainnet.
+- No desplegar ni provisionar infraestructura de producción.
 - No modificar ventas, parámetros económicos, contratos desplegados o claves.
 - No alterar reglas aprobadas durante una refactorización.
 - No afirmar capacidad para miles de jugadores sin pruebas de carga reproducibles.
