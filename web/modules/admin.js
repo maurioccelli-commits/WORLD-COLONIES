@@ -64,11 +64,13 @@ async function initializeAdminPanel(){
    try{
     const safe=new ethers.Contract(owner,["function getOwners() view returns(address[])","function getThreshold() view returns(uint256)","function getModulesPaginated(address,uint256) view returns(address[],address)"],provider);
     const [owners,threshold,modules]=await Promise.all([safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)]);
-    const uniqueOwners=new Set(owners.map(account=>account.toLowerCase())).size===3;
-    adminExecutionReady=owners.length===3&&uniqueOwners&&BigInt(threshold)===2n&&modules[0].length===0;
+    const uniqueOwners=new Set(owners.map(account=>account.toLowerCase())).size===owners.length;
+    const expectedSafe=cfg.admin?.safeAddress;
+    const safeAddressMatches=!expectedSafe||owner.toLowerCase()===expectedSafe.toLowerCase();
+    adminExecutionReady=safeAddressMatches&&owners.length===1&&uniqueOwners&&BigInt(threshold)===1n&&modules[0].length===0;
     adminSafeMode=adminExecutionReady;
     authorized=adminExecutionReady&&owners.some(account=>account.toLowerCase()===wallet.toLowerCase());
-    if(authorized)accessMode="Safe 2-de-3 verificada · firmante autorizado";
+    if(authorized)accessMode="Safe WORLD COLONIES 1/1 verificada · MetaMask propietaria";
    }catch(_){authorized=false;adminExecutionReady=false;}
   }
   if(!authorized)return false;
@@ -136,7 +138,7 @@ async function previewSeasonCreation(){
    "Precios iniciales: parcela "+$("seasonLandPrice")?.value+" WLD · avatar "+$("seasonAvatarPrice")?.value+" WLD · escudo "+$("seasonShieldPrice")?.value+" WLD · potenciador "+$("seasonAttackBoostPrice")?.value+" WLD.",
    "Inicio calculado con 24 h de preparación y margen suficiente para configurar los parámetros antes de la preventa vigente; sin solapamiento con la temporada anterior."
   ].join("\n"));
-  if(button){button.disabled=!adminExecutionReady;button.textContent=adminSafeMode?"Preparar lote Safe 2-de-3":"Crear temporada";}
+  if(button){button.disabled=!adminExecutionReady;button.textContent=adminSafeMode?"Preparar operación en Safe":"Crear temporada";}
   return seasonCreationPreview;
  }catch(error){
   seasonCreationPreview=null;setText("seasonCreatorPreview",error.shortMessage||error.message||String(error));
@@ -171,12 +173,12 @@ async function prepareSeasonCreation(){
   if(presaleHours<0n||presaleHours>0xffffffffffffffffn/3600n)throw Error("La preventa debe ser una cantidad válida de horas no negativa.");
   const presaleSeconds=presaleHours*3600n;
   const presaleDescriptor={to:managerAddress,abi:["function setLandPresaleDuration(uint256 seasonId,uint64 durationSeconds)"],method:"setLandPresaleDuration",args:[preview.id,presaleSeconds]};
-  const mode=adminSafeMode?"preparar un lote Safe 2-de-3":"crear la temporada y fijar sus precios y preventa con la billetera propietaria";
+  const mode=adminSafeMode?"preparar el lote Safe 1/1 para revisión y firma en Safe":"crear la temporada y fijar sus precios y preventa con la billetera propietaria";
   if(!window.confirm("Se propone la temporada #"+preview.id+" de "+duration+" días, preventa de "+presaleHours+" horas, inicio "+formatSeasonTimestamp(preview.schedule.startTime)+" y cierre "+formatSeasonTimestamp(preview.schedule.endTime)+". Precios configurables: parcela "+$("seasonLandPrice")?.value+", avatar "+$("seasonAvatarPrice")?.value+", escudo "+$("seasonShieldPrice")?.value+" y potenciador "+$("seasonAttackBoostPrice")?.value+" WLD. No se abrirán ventas ni se desplegarán módulos. ¿Confirmás "+mode+"?"))return;
   setDisabled("prepareSeasonCreationBtn",true);
   await submitAdminOperations([descriptor,pricesDescriptor,presaleDescriptor],"WORLD COLONIES · Crear temporada "+preview.id,"Crear token propio y temporada #"+preview.id+" de "+duration+" días, configurar preventa de "+presaleHours+" horas y precios WLD de parcela/avatar/escudo/potenciador antes del inicio de la preventa. Inicio "+preview.schedule.startTime+"; cierre "+preview.schedule.endTime+". Revisar calendario y precios antes de firmar.");
   if(adminSafeMode){
-   setText("seasonCreatorPreview","Lote Safe preparado para la temporada #"+preview.id+". No se creó la temporada: descargá el JSON del panel de firma Safe, importalo y ejecutalo con dos firmas.");
+   setText("seasonCreatorPreview","Lote Safe 1/1 preparado para la temporada #"+preview.id+". Todavía no se creó la temporada. Descargá el JSON, abrí Safe Transaction Builder, importalo y ejecutalo con la firma de la EOA propietaria.");
   }else{
    setText("seasonCreatorPreview","Transacción enviada. Esperando confirmación y verificando el ID y token creados…");
    const c=new ethers.Contract(addr("seasonManager"),[
@@ -1158,8 +1160,8 @@ async function submitAdminOperations(descriptors,name,description){
   const field=$("safeAdminBatchJson"),panel=$("safeAdminBatchPanel");
   if(!field||!panel)throw Error("No está disponible el panel de exportación Safe.");
   field.value=JSON.stringify(batch,null,2);panel.hidden=false;
-  setText("adminOperationsStatus","Lote Safe 2-de-3 preparado. Descargalo e importalo en Safe Transaction Builder; no se ejecutó ninguna transacción.");
-  log("Lote administrativo preparado para Safe Transaction Builder; pendiente de 2 firmas y ejecución.");
+  setText("adminOperationsStatus","Lote Safe 1/1 preparado. Descargalo e importalo en Safe Transaction Builder; la operación no se ejecutó y requiere la firma de la EOA propietaria.");
+  log("Lote administrativo preparado para Safe Transaction Builder 1/1; pendiente de firma y ejecución.");
   return {safeBatch:true};
  }
  adminOperationInFlight=true;
