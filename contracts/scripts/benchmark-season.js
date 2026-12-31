@@ -88,6 +88,16 @@ async function main() {
       "function getL1Fee(bytes) view returns(uint256)",
       "function getOperatorFee(uint256) view returns(uint256)"
     ], ethers.provider);
+
+    // Fork transactions execute locally. Supplying a conservative gas limit avoids
+    // issuing an upstream eth_estimateGas request for every synthetic player action,
+    // which can exhaust public RPC rate limits during large-plot benchmarks.
+    const latestForkBlock = await ethers.provider.getBlock("latest");
+    if (!latestForkBlock || latestForkBlock.gasLimit < 2_000_000n) {
+      throw new Error("Unable to determine a safe local fork transaction gas limit.");
+    }
+    const forkBenchmarkGasLimit = latestForkBlock.gasLimit / 2n;
+    ethers.provider.estimateGas = async () => forkBenchmarkGasLimit;
   }
 
   async function measure(category, send) {
@@ -520,7 +530,10 @@ async function main() {
         medianPriorityFeeWei: medianPriorityFeeWei.toString(),
         estimatedExecutionGasPriceWei: estimatedGasPriceWei.toString(),
         gasPriceOracle: GAS_ORACLE
-      } : null
+      } : null,
+      transactionGasLimitPolicy: isWorldChainFork
+        ? "Fork-only: transaction gas limit is set to 50% of the local fork block gas limit; receipts record actual gas used. Upstream eth_estimateGas is bypassed to reduce RPC rate-limit pressure."
+        : "Local Hardhat default"
     },
     parameters: {
       players: playersCount,
