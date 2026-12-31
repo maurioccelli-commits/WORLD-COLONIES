@@ -61,7 +61,6 @@ test("scheduled keepers require an explicit Mainnet transaction gas cap", () => 
   assert.ok(keeperWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
   assert.ok(keeperWorkflow.includes('test "$MAX_TX_GAS" -gt 0'));
   assert.ok(merkleWorkerWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
-  assert.ok(merkleWorkerWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
   assert.ok(merkleWorkerWorkflow.includes("MAX_TX_GAS:"));
 });
 
@@ -85,6 +84,6 @@ test("Merkle worker scans configured seasons and has only revocable per-season r
   assert.match(merkleVault, /authorizedFinalizers\[seasonId\]\[msg\.sender\]/);
   assert.match(merkleWorkerWorkflow, /vars\.ENABLE_MERKLE_FINALIZER == 'YES'/);
   assert.match(merkleWorkerWorkflow, /MERKLE_FINALIZER_PRIVATE_KEY/);
-  assert.match(merkleWorkerWorkflow, /MERKLE_FINALIZER_NETWORK/);
+  assert.match(merkleWorkerWorkflow, /FINALIZER_NETWORK: worldchain/);
   assert.doesNotMatch(merkleWorkerWorkflow, /PRODUCTION_ENGINE_ADDRESS|PRIZE_VAULT_ADDRESS/);
 });
