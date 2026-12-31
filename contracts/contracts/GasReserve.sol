@@ -150,8 +150,10 @@ contract GasReserve is Ownable, ReentrancyGuard {
         if (received != ethOut || received < minEthOut || received < desiredEth) {
             revert AdapterReturnedWrongAmount();
         }
-        // Never forward more than needed to reach the configured USD target.
-        uint256 forwardAmount = received > desiredEth ? desiredEth : received;
+        // This contract holds only the gas reserve: forward all native ETH, including
+        // any surplus left by a prior exact-input quote, so funds cannot become stranded.
+        uint256 forwardAmount = address(this).balance;
+        if (forwardAmount < desiredEth) revert AdapterReturnedWrongAmount();
         (bool ok,) = payable(operator).call{value: forwardAmount}("");
         if (!ok) revert NativeTransferFailed();
 
