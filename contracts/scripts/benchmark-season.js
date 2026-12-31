@@ -96,7 +96,13 @@ async function main() {
     if (!latestForkBlock || latestForkBlock.gasLimit < 2_000_000n) {
       throw new Error("Unable to determine a safe local fork transaction gas limit.");
     }
-    const forkBenchmarkGasLimit = latestForkBlock.gasLimit / 2n;
+    // Hardhat's EDR transaction gas cap is 16,777,216 even when the
+    // forked L2 block gas limit is much larger. Keep the synthetic tx limit
+    // below that local execution cap while preserving receipt-based gas usage.
+    const forkBenchmarkGasLimit = [
+      latestForkBlock.gasLimit / 2n,
+      16_000_000n
+    ].reduce((a, b) => a < b ? a : b);
     ethers.provider.estimateGas = async () => forkBenchmarkGasLimit;
   }
 
