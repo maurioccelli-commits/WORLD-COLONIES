@@ -54,7 +54,11 @@ El 5% de WLD de parcelas, avatares y consumibles puede acumularse o enviarse a u
 - ProductionEngine liquida producción pendiente hasta el segundo exacto de `endTime`.
 - El indexador externo reconstruye la puntuación histórica y el ranking de hasta 100 ganadores en el bloque snapshot.
 - El worker `finalize-merkle-season.js` y su workflow programado ya están implementados. Permanecen inactivos hasta configurar explícitamente la variable de habilitación, la clave operativa y la red; no se activan automáticamente en esta candidata.
-- La ventana de revisión de 24 horas es pública y operativa, no un challenge on-chain.
+- La ventana de revisión de 24 horas es exclusivamente interna; los jugadores no participan ni presentan impugnaciones.
+- Después de esa ventana, la pestaña administrativa ejecuta tres verificaciones independientes: (1) ranking y raíz Merkle reconstruida; (2) wallets únicas, elegibilidad, score y pruebas Merkle; (3) porcentajes, normalización, redondeos y suma del pozo.
+- Cada resultado OK se registra on-chain. `MerklePrizeVault.finalizeSeason` solo acepta a la administración propietaria y exige las tres marcas OK. El worker puede liquidar producción y publicar la raíz, pero nunca habilita los claims.
+- Si una comprobación falla, se vuelve a ejecutar; la marca anterior se invalida. Si se cancela y republica una raíz corregida, el contrato reinicia las tres marcas. No existe un bypass de emergencia para lanzar claims con verificaciones pendientes.
+- Solo administración pulsa «Lanzar claim de premios» cuando las tres verificaciones están OK. El claim no se habilita automáticamente por vencimiento del plazo.
 - Para cobrar, el ganador debe poseer una parcela comprada esa temporada y quemar CLY igual a su puntuación final; no necesita conservar el saldo del snapshot.
 - El plazo de reclamo es de 30 días desde el cierre; luego pueden barrerse premios no reclamados a administración.
 
