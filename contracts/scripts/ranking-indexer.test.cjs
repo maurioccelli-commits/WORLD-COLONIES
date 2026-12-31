@@ -37,32 +37,32 @@ test("a zero-WLD prize pool produces no Merkle prize winners",()=>{
  assert.deepEqual(allocatePrizes(ranked,0n),[]);
 });
 
-test("100-position prize schedule is exact and pays all 100 occupied ranks",()=>{
- assert.equal(MAX_WINNERS,100);
- assert.equal(PRIZE_SCHEDULE_BPS.length,100);
+test("30-position prize schedule is exact and pays all 30 occupied ranks",()=>{
+ assert.equal(MAX_WINNERS,30);
+ assert.equal(PRIZE_SCHEDULE_BPS.length,30);
  assert.equal(PRIZE_SCHEDULE_BPS.reduce((a,b)=>a+b,0),10000);
- const ranked=Array.from({length:100},(_,i)=>({account:"0x"+(i+1).toString(16).padStart(40,"0"),score:BigInt(1000-i)}));
+ const ranked=Array.from({length:30},(_,i)=>({account:"0x"+(i+1).toString(16).padStart(40,"0"),score:BigInt(1000-i)}));
  const winners=allocatePrizes(ranked,100000n);
- assert.equal(winners.length,100);
- assert.equal(winners[0].amount,15000n);
- assert.equal(winners[1].amount,10000n);
- assert.equal(winners[2].amount,7000n);
- assert.equal(winners[99].amount,330n);
+ assert.equal(winners.length,30);
+ assert.equal(winners[0].amount,20000n);
+ assert.equal(winners[1].amount,15000n);
+ assert.equal(winners[2].amount,10000n);
+ assert.equal(winners[29].amount,500n);
  assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),100000n);
- assert.deepEqual(winners.map(row=>row.rank),Array.from({length:100},(_,i)=>i+1));
+ assert.deepEqual(winners.map(row=>row.rank),Array.from({length:30},(_,i)=>i+1));
 });
 
-test("vacant prize positions are redistributed proportionally among the occupied positions",()=>{
- const ranked=Array.from({length:50},(_,i)=>({account:"0x"+(i+1).toString(16).padStart(40,"0"),score:BigInt(1000-i)}));
+test("vacant top-30 prize positions are redistributed equally among actual winners",()=>{
+ const ranked=Array.from({length:10},(_,i)=>({account:"0x"+(i+1).toString(16).padStart(40,"0"),score:BigInt(1000-i)}));
  const winners=allocatePrizes(ranked,100000n);
- const occupiedWeight=PRIZE_SCHEDULE_BPS.slice(0,50).reduce((sum,bps)=>sum+BigInt(bps),0n);
- assert.equal(occupiedWeight,8350n);
- assert.equal(winners.length,50);
- assert.equal(winners[0].amount,100000n*1500n/8350n+1n);
- assert.equal(winners[49].amount,100000n*50n/8350n);
+ assert.equal(winners.length,10);
+ // The vacant 20 positions represent 20% of the pool, redistributed equally: +2% per winner.
+ assert.equal(winners[0].amount,22000n);
+ assert.equal(winners[1].amount,17000n);
+ assert.equal(winners[9].amount,2200n);
  assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),100000n);
  assert.equal(winners[0].rank,1);
- assert.equal(winners[49].rank,50);
+ assert.equal(winners[9].rank,10);
 });
 
 test("equal primary scores are assigned consecutive ranks after tie-break ordering",()=>{
