@@ -90,6 +90,8 @@ jobs:
         run: npm run test:safe-batch
       - name: Test administrator owner types (EOA, Safe and Smart Account)
         run: npm run test:admin-owner
+      - name: Validate production-only deployment, keeper and Merkle workflows
+        run: npm run test:production-workflow
       - name: Simulate full World Chain Mainnet deployment on a local fork
         env:
           HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
