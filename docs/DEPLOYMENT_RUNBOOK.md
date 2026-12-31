@@ -4,10 +4,10 @@ Este runbook describe los pasos posteriores a la integración en `main`. Ningún
 
 ## 1. Estado actual
 
-- PR #30 y PR #26 están fusionados en `main`.
-- PR #26 se integró como `9e301337ad45e17abf5b9ca54676dc9453a79440`; el HEAD de PR validado por CI fue `7ee3604097b50106a83407e4b915acc3d1f83e2d`.
-- Contracts CI, World Colonies contracts, Devnet CI y World Colonies preview checks aprobaron. El benchmark de 1.000 parcelas y el de 1.000 jugadores también finalizaron correctamente.
-- World Chain Sepolia (4801) conserva el despliegue de prueba previo con MockWLD y ventas detenidas.
+- La candidata está en la rama `infra/render-production-blueprint`; PR #32 permanece abierto, en draft y sin fusionar.
+- La CI debe completar sobre el HEAD actualizado antes de considerar aprobada la candidata.
+- Se conserva la simulación de despliegue en fork Mainnet y el benchmark de 1.000 parcelas. Los benchmarks de jugadores no son requisitos de despliegue.
+
 - No hay despliegue de esta versión en Mainnet ni pool productivo financiado.
 - La prueba real World App/MiniKit, Railway, configuración operativa, parámetros de capital LP y despliegue Mainnet siguen pendientes.
 
