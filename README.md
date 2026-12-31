@@ -4,10 +4,9 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 
 ## Estado de la candidata
 
-- Rama de trabajo: `optimization/atomic-sales-merkle-ranking`.
-- PR #26: [candidata en revisión](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/26), todavía en draft.
-- Esta rama no se ha fusionado ni desplegado. No modifica el despliegue de World Chain Sepolia existente y no ha enviado transacciones.
-- World Chain Sepolia tiene un despliegue de prueba técnico con MockWLD y ventas detenidas. No hay despliegue de juego en Mainnet ni ventas con WLD real.
+- Rama de trabajo: `infra/render-production-blueprint`.
+- PR #32: [candidata en revisión](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/32), todavía en draft y sin fusionar.
+- La candidata no se ha desplegado en producción ni ha enviado transacciones Mainnet.
 - La Mini App de producción está diseñada exclusivamente para World App en World Chain Mainnet (chain ID 480). No hay soporte de producción para MetaMask, WalletConnect ni billeteras externas.
 - World ID es opcional y solo verifica humanidad: no otorga ventajas en economía, combate, ranking, elegibilidad ni premios.
 
@@ -57,14 +56,14 @@ Si A ≤ D, el robo es cero. El límite del 50% aplica a cada ataque individual;
 
 ### Ingresos y liquidez
 
-Reparto contractual aprobado para ventas de parcelas, avatares y consumibles:
+Reparto contractual único aprobado para todos los ingresos de la DApp:
 
 - 72,5% pozo de premios.
 - 12,5% desarrollo y operación.
 - 10% creador.
 - 5% reserva de liquidez.
 
-El 5% de WLD de parcelas, avatares y consumibles se destina a la reserva de liquidez; la contraparte CLY saldrá de la tesorería del proyecto. La creación del pool Uniswap y el aporte automático WLD+CLY todavía no están implementados. Las comisiones de swap de nuestra posición LP se contabilizan en una tesorería separada, se cobran como máximo una vez al día y, al finalizar y liquidarse la temporada, se transfieren al creador: WLD directamente y CLY convertido a WLD contra el pool con protecciones de precio. Ver [Comisiones del AMM y tesorería del creador](docs/AMM_FEES_AND_TREASURY.md).
+El 5% de WLD de todas las ventas se destina a la reserva de liquidez; la contraparte CLY saldrá de la tesorería del proyecto. La creación del pool Uniswap y el aporte automático WLD+CLY todavía no están implementados. Las comisiones de swap de nuestra posición LP se contabilizan en una tesorería separada, se cobran como máximo una vez al día y, al finalizar y liquidarse la temporada, se transfieren al creador: WLD directamente y CLY convertido a WLD contra el pool con protecciones de precio. Ver [Comisiones del AMM y tesorería del creador](docs/AMM_FEES_AND_TREASURY.md).
 
 ## Devnet y vistas previas
 
@@ -72,7 +71,7 @@ La vista Render de desarrollo es una vista previa técnica y no equivale a una M
 
 ## Estado de validación y seguridad
 
-- La CI está ejecutándose sobre el último commit. La prueba de escala de 1.000 parcelas en el fork Mainnet debe completar y validar su informe antes de considerar aprobada la candidata.
+- La CI se está reejecutando tras retirar los flujos de testnet y los benchmarks opcionales de jugadores. Se conserva la simulación de despliegue Mainnet en fork y el benchmark de 1.000 parcelas.
 - Falta validar end-to-end las operaciones agrupadas con World App/MiniKit. El flag `WC_WORLD_APP_BATCH_READY` permanece desactivado.
 - El indexador no está alojado y `rankingApiUrl` sigue vacío. El worker Merkle y su workflow están incorporados, con permiso de publicación limitado y revocable por temporada; permanecen desactivados hasta configurar y autorizar la wallet.
 - No se contratará auditoría externa paga; la validación continúa mediante pruebas automatizadas, análisis estático y revisión interna.
