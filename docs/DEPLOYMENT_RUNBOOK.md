@@ -70,20 +70,19 @@ No utilizar el pozo de premios ni las tesorerías de desarrollo/creador para fin
 - Probar también compras individuales, consumibles, claims y navegación.
 - Solo habilitar el flag después de completar y documentar la matriz end-to-end. La simulación Hardhat no demuestra límites ni aceptación de MiniKit.
 
-## 7. Railway: indexador y automatizaciones
+## 7. Render: indexador y PostgreSQL
 
-Crear un único proyecto Railway Hobby cuando se autorice el gasto. La configuración está en `railway/DEPLOYMENT.md`.
+El Blueprint `world-colonies-production` está preparado en Render con `autoSync=false`. No hay recursos provisionados ni cargos de hosting. La configuración está en `render/DEPLOYMENT.md`.
 
 Orden:
-1. Crear proyecto/entorno y PostgreSQL privado.
-2. Desplegar `ranking-indexer` con Node 22+, `DATABASE_URL`, RPC Mainnet, SeasonManager y bloque real de despliegue.
+1. Aprobar expresamente el gasto y provisionar el Blueprint con PostgreSQL privado y el servicio web `ranking-indexer`.
+2. Configurar `DATABASE_URL`, RPC Mainnet, SeasonManager y bloque real de despliegue.
 3. Confirmar `/health` con chain ID 480 y DB conectada; probar `/api/seasons/<seasonId>/ranking`.
 4. Configurar `rankingApiUrl` en el frontend y validar desde World App.
-5. Configurar Keeper Cron solo después de desplegar GasReserve/adaptador, revisar Safe y aprobar allowance WLD finita dentro de límites. Ejecutar manualmente primero.
-6. Configurar finalizador Merkle con EOA dedicada, ETH nativo, permiso revocable por temporada y presupuesto revisado. Ejecutar manualmente y revisar antes de activar Cron.
-7. Verificar logs, salida de Cron, persistencia de PostgreSQL y recuperación de escaneos.
+5. Keeper y finalizador Merkle no forman parte del Blueprint inicial; se incorporarán solo después de desplegar contratos, revisar Safe, roles, claves dedicadas y presupuestos de ETH.
+6. Verificar logs, persistencia de PostgreSQL y recuperación de escaneos.
 
-No activar Keeper ni finalizador solo por crear los servicios. Mantener secretos exclusivamente en variables cifradas de Railway.
+No activar Keeper ni finalizador solo por crear los servicios. Mantener secretos exclusivamente en variables cifradas de Render.
 
 ## 8. Cierre de temporada y ranking
 
