@@ -86,7 +86,7 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 ## 8. Puntuación y premios
 
 - La producción efectivamente reclamada y los robos válidos con botín positivo generan puntos de ranking.
-- Comprar CLY o recibirlo por una transferencia no genera puntos. Vender, transferir o gastar CLY tampoco reduce la puntuación histórica. Las transferencias ERC-20 permanecen habilitadas después del cierre y durante las 24 horas de revisión Merkle.
+- Comprar CLY o recibirlo por una transferencia no genera puntos. Vender, transferir o gastar CLY tampoco reduce la puntuación histórica. Las transferencias ERC-20 permanecen habilitadas después del cierre y durante el procesamiento del ranking y la auditoría Merkle.
 - La puntuación final se calcula mediante un indexador externo y se fija con una raíz Merkle.
 - Para cobrar, el ganador debe poseer al menos una parcela comprada durante esa temporada y disponer de CLY suficiente para quemar exactamente el importe de su puntuación final (18 decimales). No necesita conservar un saldo elegible del snapshot ni mantener los tokens originales: puede reunir CLY después. La quema y el pago WLD ocurren en la misma transacción.
 - La raíz tiene una ventana de revisión pública de 24 horas. Esa revisión no es un mecanismo on-chain de fraude/desafío.
