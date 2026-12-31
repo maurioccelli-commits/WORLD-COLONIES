@@ -1,8 +1,8 @@
 # Preparación segura de temporadas futuras
 
-> **Alcance:** este flujo prepara temporadas nuevas con propietario individual o Safe 2-de-3. La creación y los despliegues se realizan en World Chain Sepolia; cuando el propietario es una Safe, las llamadas administrativas quedan en un lote JSON para que la Safe las ejecute. No se despliega ni ejecuta nada en Mainnet.
+> **Alcance:** este flujo prepara temporadas nuevas con propietario individual o Safe 1/1. La creación y los despliegues se realizan en World Chain Sepolia; cuando el propietario es una Safe, las llamadas administrativas quedan en un lote JSON para que la Safe las ejecute. No se despliega ni ejecuta nada en Mainnet.
 
-Este flujo está limitado a **World Chain Sepolia (chainId 4801)**. No despliega ni ejecuta nada en Mainnet.
+Este flujo está limitado a **World Chain Mainnet (chainId 480) y Sepolia (chainId 4801)**. No despliega ni ejecuta nada en Mainnet.
 
 ## Separación de responsabilidades
 
@@ -24,7 +24,7 @@ Ejecutar desde `contracts/`:
 npm run create:season
 ```
 
-Con propietario Safe, se crea `contracts/safe-batches/create-season-N.json`; importarlo en Transaction Builder, revisar la llamada y ejecutarla con dos firmas. Con propietario EOA, el script crea la temporada directamente. Después, consultar `SeasonManager.seasonCount()` y `SeasonManager.seasons(N)`; usar el `seasonId` y el token confirmados en cadena, no solo el número propuesto.
+Con propietario Safe, se crea `contracts/safe-batches/create-season-N.json`; importarlo en Transaction Builder, revisar la llamada y ejecutarla con una firma de la EOA propietaria. Con propietario EOA, el script crea la temporada directamente. Después, consultar `SeasonManager.seasonCount()` y `SeasonManager.seasons(N)`; usar el `seasonId` y el token confirmados en cadena, no solo el número propuesto.
 
 ## Paso 2 — desplegar los NFT y módulos de esa temporada
 
