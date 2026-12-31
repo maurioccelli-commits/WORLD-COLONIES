@@ -77,6 +77,7 @@ async function initializeAdminPanel(){
   renderAdminHealth();
   refreshSeasonFinalizationStatus().catch(e=>log("Cierre de temporada: "+(e.message||String(e))));
   refreshSeasonWinnersReview().catch(e=>log("Ranking final: "+(e.message||String(e))));
+  refreshPrizeAuditPanel().catch(e=>log("Auditoría de premios: "+(e.message||String(e))));
   runAllHealthChecks().catch(e=>log("Diagnóstico administrativo: "+(e.message||String(e))));
   for(const id of ["seasonTokenName","seasonTokenSymbol"]){const field=$(id);if(field&&!field.dataset.editTracking){field.addEventListener("input",()=>{field.dataset.userEdited="true";});field.dataset.editTracking="true";}}
   previewSeasonCreation().catch(()=>{});
@@ -722,6 +723,89 @@ async function executeAvatarGrant(){
 }
 
 
+const PRIZE_AUDIT_ABI=[
+ "function rootPublished(uint256) view returns(bool)","function seasonFinalized(uint256) view returns(bool)",
+ "function merkleRoot(uint256) view returns(bytes32)","function snapshotBlock(uint256) view returns(uint256)",
+ "function publishedAt(uint256) view returns(uint256)","function ROOT_REVIEW_PERIOD() view returns(uint64)",
+ "function winnerCount(uint256) view returns(uint256)","function prizePool(uint256) view returns(uint256)",
+ "function totalAllocated(uint256) view returns(uint256)","function auditCheckPassed(uint256,uint8) view returns(bool)",
+ "function setAuditCheck(uint256,uint8,bool)","function finalizeSeason(uint256)",
+ "function verifyPrize(uint256,address,uint256,uint256,uint256,bytes32[]) view returns(bool)"
+];
+const PRIZE_AUDIT_SCHEDULE=[1500,1000,700,500,400,350,300,250,200,150,...Array(20).fill(100),...Array(20).fill(50),...Array(50).fill(33)];
+function prizeAuditContract(){return new ethers.Contract(addr("prizeVault"),PRIZE_AUDIT_ABI,readProvider||provider)}
+async function refreshPrizeAuditPanel(){
+ try{
+  const a=prizeAuditContract(),[published,finalized,at,period,flags]=await Promise.all([
+   a.rootPublished(seasonId),a.seasonFinalized(seasonId),a.publishedAt(seasonId),a.ROOT_REVIEW_PERIOD(),
+   Promise.all([0,1,2].map(i=>a.auditCheckPassed(seasonId,i)))
+  ]);
+  const block=await (readProvider||provider).getBlock("latest"),ready=published&&BigInt(block.timestamp)>=BigInt(at)+BigInt(period);
+  for(let i=0;i<3;i++){
+   setText("prizeAuditCheck"+i+"Status",flags[i]?"OK · registrado on-chain":finalized?"Cerrado":ready?"Pendiente":"Esperando fin de las 24 horas");
+   setDisabled("prizeAuditCheck"+i+"Btn",!adminExecutionReady||!ready||finalized);
+  }
+  setText("prizeAuditSummary",finalized?"Claims habilitados.":flags.every(Boolean)?"3/3 OK · listo para lanzar el claim.":flags.filter(Boolean).length+"/3 verificaciones OK.");
+  setDisabled("launchPrizeClaimsBtn",!adminExecutionReady||!ready||finalized||!flags.every(Boolean));
+ }catch(e){setText("prizeAuditSummary",e.shortMessage||e.message||String(e));setDisabled("launchPrizeClaimsBtn",true);for(let i=0;i<3;i++)setDisabled("prizeAuditCheck"+i+"Btn",true)}
+}
+async function runPrizeAuditCheck(id){
+ const labels=["ranking","billeteras y elegibilidad","cálculos"];
+ try{
+  if(!adminExecutionReady||!wallet||wallet.toLowerCase()!==adminOwnerAddress?.toLowerCase())throw Error("Conectá la billetera propietaria.");
+  const a=prizeAuditContract(),[published,finalized,at,period]=await Promise.all([a.rootPublished(seasonId),a.seasonFinalized(seasonId),a.publishedAt(seasonId),a.ROOT_REVIEW_PERIOD()]);
+  const block=await (readProvider||provider).getBlock("latest");
+  if(!published||finalized||BigInt(block.timestamp)<BigInt(at)+BigInt(period))throw Error("La raíz debe estar publicada, la revisión de 24 horas terminada y los claims bloqueados.");
+  setText("prizeAuditCheck"+id+"Status","Comprobando…");setDisabled("prizeAuditCheck"+id+"Btn",true);
+  const s=await fetchExternalRanking(seasonId);
+  if(s.mode!=="merkle-final"||!Array.isArray(s.entries))throw Error("El indexador no devolvió el snapshot Merkle final.");
+  const [root,snapshotBlock,winners,pool,total]=await Promise.all([a.merkleRoot(seasonId),a.snapshotBlock(seasonId),a.winnerCount(seasonId),a.prizePool(seasonId),a.totalAllocated(seasonId)]);
+  if(s.root.toLowerCase()!==root.toLowerCase()||BigInt(s.snapshotBlock)!==BigInt(snapshotBlock)||BigInt(s.entries.length)!==BigInt(winners))throw Error("Snapshot, raíz o cantidad de ganadores no coincide con la cadena.");
+  if(id===0){
+   if(s.entries.some((e,i)=>Number(e.rank)!==i+1))throw Error("Ranking con puestos faltantes o fuera de orden.");
+   const t=new ethers.Contract(s.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
+   if(!(await t.productionFinalized()))throw Error("La producción no está finalizada.");
+  }else if(id===1){
+   const t=new ethers.Contract(s.token,["function rankingScoreOf(address) view returns(uint256)"],readProvider||provider);
+   const landAddress=await manager.seasonLandNFT(seasonId),land=new ethers.Contract(landAddress,["function purchasedLandCountOf(address) view returns(uint256)"],readProvider||provider);
+   const seen=new Set();
+   for(let i=0;i<s.entries.length;i+=8)await Promise.all(s.entries.slice(i,i+8).map(async e=>{
+    const account=ethers.getAddress(e.account),key=account.toLowerCase();
+    if(seen.has(key))throw Error("Wallet duplicada: "+account);seen.add(key);
+    const [count,score,valid]=await Promise.all([land.purchasedLandCountOf(account,{blockTag:s.snapshotBlock}),t.rankingScoreOf(account,{blockTag:s.snapshotBlock}),a.verifyPrize(seasonId,account,BigInt(e.score),BigInt(e.rank),BigInt(e.amount),e.proof)]);
+    if(BigInt(count)===0n||BigInt(score)!==BigInt(e.score)||!valid)throw Error("Elegibilidad, score o prueba Merkle inválida: "+account);
+   }));
+  }else if(id===2){
+   const prizePool=BigInt(pool),occupied=PRIZE_AUDIT_SCHEDULE.slice(0,s.entries.length).reduce((sum,n)=>sum+BigInt(n),0n);
+   if(BigInt(s.prizePool)!==prizePool||BigInt(s.totalAllocated)!==prizePool||BigInt(total)!==prizePool)throw Error("La asignación total no coincide con el pozo.");
+   let used=0n;const expected=s.entries.map((e,i)=>{const amount=prizePool*BigInt(PRIZE_AUDIT_SCHEDULE[i])/occupied;used+=amount;return amount});
+   let rest=prizePool-used;for(let i=0;rest>0n;i++,rest--)expected[i]+=1n;
+   for(let i=0;i<s.entries.length;i++)if(Number(s.entries[i].rank)!==i+1||BigInt(s.entries[i].amount)!==expected[i])throw Error("Importe o puesto incorrecto en posición "+(i+1)+".");
+   if(s.entries.reduce((sum,e)=>sum+BigInt(e.amount),0n)!==prizePool)throw Error("La suma de los premios no coincide con el pozo.");
+  }else throw Error("Comprobación desconocida.");
+  await submitAdminOperations([{to:addr("prizeVault"),abi:PRIZE_AUDIT_ABI,method:"setAuditCheck",args:[seasonId,id,true]}],"WORLD COLONIES · Auditoría "+labels[id],"Registrar OK la comprobación interna de "+labels[id]+" para temporada "+seasonId+".");
+  if(adminSafeMode)setText("prizeAuditCheck"+id+"Status","Verificación superada · lote Safe pendiente de firmas.");
+  else if(await a.auditCheckPassed(seasonId,id))setText("prizeAuditCheck"+id+"Status","OK · registrado on-chain");
+  else throw Error("La comprobación pasó, pero no quedó registrada on-chain.");
+  await refreshPrizeAuditPanel();
+ }catch(e){
+  setText("prizeAuditCheck"+id+"Status","FALLO · "+(e.shortMessage||e.message||String(e)));
+  try{const a=prizeAuditContract();if(await a.auditCheckPassed(seasonId,id))await submitAdminOperations([{to:addr("prizeVault"),abi:PRIZE_AUDIT_ABI,method:"setAuditCheck",args:[seasonId,id,false]}],"WORLD COLONIES · Invalidar auditoría","Invalidar la comprobación fallida "+labels[id]+" de temporada "+seasonId+".")}catch(reset){setText("prizeAuditSummary","Error de comprobación y de invalidación: "+(reset.message||String(reset)))}
+  await refreshPrizeAuditPanel();
+ }finally{setDisabled("prizeAuditCheck"+id+"Btn",!adminExecutionReady)}
+}
+async function launchPrizeClaims(){
+ try{
+  if(!adminExecutionReady||!wallet||wallet.toLowerCase()!==adminOwnerAddress?.toLowerCase())throw Error("Solo la billetera propietaria puede lanzar los claims.");
+  const a=prizeAuditContract(),flags=await Promise.all([0,1,2].map(i=>a.auditCheckPassed(seasonId,i)));
+  if(!flags.every(Boolean))throw Error("Se requieren las tres verificaciones internas en OK.");
+  if(!window.confirm("Las tres verificaciones están OK. ¿Lanzar el claim de premios de la temporada "+seasonId+"?"))return;
+  await submitAdminOperations([{to:addr("prizeVault"),abi:PRIZE_AUDIT_ABI,method:"finalizeSeason",args:[seasonId]}],"WORLD COLONIES · Lanzar claim","Habilitar claims después de la triple verificación interna de temporada "+seasonId+".");
+  if(adminSafeMode){setText("prizeAuditSummary","Lote Safe preparado; el cobro sigue bloqueado hasta su ejecución.");return}
+  if(!(await a.seasonFinalized(seasonId)))throw Error("La transacción no confirmó la habilitación de claims.");
+  await refreshPrizeAuditPanel();await refreshSeasonWinnersReview();
+ }catch(e){setText("prizeAuditSummary",e.shortMessage||e.message||String(e))}
+}
 async function refreshSeasonWinnersReview(){
  const container=$("seasonWinnersReview");if(!container)return;
  container.replaceChildren();
