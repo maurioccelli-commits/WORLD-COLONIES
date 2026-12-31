@@ -77,6 +77,30 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
   });
 
+  it("configures an independent parcel presale duration for each season", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const startOne = now + 10 * 86400;
+    await manager["createSeason(string,string,uint64,uint64)"]("Custom Presale 1", "CP1", startOne, 12);
+    await manager.setLandPresaleDuration(1, 12 * 3600);
+    expect(await manager.landPresaleDurationOf(1)).to.equal(12n * 3600n);
+    await manager.openLandSales(1);
+
+    await moveTo(startOne - 12 * 3600 - 1);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
+    await moveTo(startOne - 12 * 3600);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+
+    const startTwo = startOne + 12 * 86400;
+    await manager["createSeason(string,string,uint64,uint64)"]("Custom Presale 2", "CP2", startTwo, 30);
+    await manager.setLandPresaleDuration(2, 0);
+    expect(await manager.landPresaleDurationOf(2)).to.equal(0n);
+    await expect(manager.setLandPresaleDuration(1, 86400))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
+  });
+
   it("routes sale proceeds to the current season, then the next scheduled season", async function () {
     const [owner] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
