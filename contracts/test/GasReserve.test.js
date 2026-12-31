@@ -13,7 +13,7 @@ describe("GasReserve", function () {
     const adapter = await Adapter.deploy(await wld.getAddress());
     const Reserve = await ethers.getContractFactory("GasReserve");
     const reserve = await Reserve.deploy(
-      safe.address, await wld.getAddress(), dev.address, operator.address, keeper.address,
+      safe.address, await wld.getAddress(), dev.address, operator, keeper.address,
       await oracle.getAddress(), await adapter.getAddress(),
       2_000_000, 3_000_000, ethers.parseEther("10"), ethers.parseEther("30"), 60
     );
@@ -21,7 +21,7 @@ describe("GasReserve", function () {
     await wld.connect(dev).approve(await reserve.getAddress(), ethers.parseEther("100"));
     await reserve.connect(dev).fundFromDevelopment(ethers.parseEther("20"));
     await adapter.fund({ value: ethers.parseEther("2") });
-    await ethers.provider.send("hardhat_setBalance", [operator.address, "0x0"]);
+    await ethers.provider.send("hardhat_setBalance", [operator, "0x0"]);
     return { safe, dev, operator, keeper, outsider, wld, oracle, adapter, reserve };
   }
 
@@ -41,12 +41,12 @@ describe("GasReserve", function () {
 
   it("swaps WLD to native ETH and tops operator up to the USD 3 target", async function () {
     const { reserve, operator, keeper, adapter, wld } = await fixture();
-    const before = await ethers.provider.getBalance(operator.address);
+    const before = await ethers.provider.getBalance(operator);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await reserve.connect(keeper).refill(
       ethers.parseEther("1"), ethers.parseEther("0.0015"), now + 300
     );
-    const after = await ethers.provider.getBalance(operator.address);
+    const after = await ethers.provider.getBalance(operator);
     expect(after - before).to.equal(ethers.parseEther("0.0015"));
     expect(await adapter.lastRecipient()).to.equal(await reserve.getAddress());
     expect(await wld.balanceOf(await reserve.getAddress())).to.equal(ethers.parseEther("19"));
