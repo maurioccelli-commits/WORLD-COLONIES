@@ -54,14 +54,13 @@ const CANDIDATE_POOL = "0x494d68e3cab640fa50f4c1b3e2499698d1a173a0";
       "function quoteExactInputSingle((address tokenIn,address tokenOut,uint256 amountIn,uint24 fee,uint160 sqrtPriceLimitX96) params) returns (uint256,uint160,uint32,uint256)"
     ], provider);
     const amountIn = await findMinimumInput(quoter, WLD, WETH, 3000, budget, bufferedOutput(requiredEth));
-    const developmentWldBefore = await wld.balanceOf(poolAddress);
     const block = await provider.getBlock("latest");
-    await reserve.connect(keeper).refill(amountIn, requiredEth, BigInt(block.timestamp) + 300n);
+    const refillTx = reserve.connect(keeper).refill(amountIn, requiredEth, BigInt(block.timestamp) + 300n);
+    await expect(refillTx).to.emit(reserve, "DevelopmentFundsPulled").withArgs(poolAddress, amountIn);
 
     const operatorAfter = await provider.getBalance(operator.address);
     expect(operatorAfter).to.be.greaterThanOrEqual(target);
     expect(await wld.balanceOf(await reserve.getAddress())).to.equal(0n);
-    expect(await wld.balanceOf(poolAddress)).to.equal(developmentWldBefore - amountIn);
     await provider.send("hardhat_stopImpersonatingAccount", [poolAddress]);
   });
 });
