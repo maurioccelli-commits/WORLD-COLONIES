@@ -138,8 +138,8 @@ No firmar mensajes que pidan la frase semilla, exportar claves o conceder permis
 - Antes de adoptarla hay que comprobar su bytecode y mecanismo de autorización, conectar World App y verificar que `eth_requestAccounts` devuelva exactamente esa dirección, confirmar que `MiniKit.sendTransaction` produce una UserOperation cuyo `sender` sea esa dirección y ejecutar una llamada administrativa inocua en testnet. También se debe probar qué operaciones son patrocinadas y cuáles exigen autofinanciación en WLD.
 - La Smart Account `0x308794581982374cf34d91494cb9f7fdd1e2c856` es la candidata actual para owner y tesorerías. La simulación de fork ya la utiliza explícitamente y valida que tenga bytecode. La adopción definitiva depende de que la verificación de CI pase y de confirmar en World App que la UserOperation tiene esa misma dirección como `sender`.
 - La dirección MetaMask `0xB893c1812872C9fAae545c58212b26b5929B96f8` permanece en el workflow histórico de Sepolia fijado a una revisión anterior; no representa el nuevo objetivo de Mainnet.
-- Una Safe 2-de-3 no está creada ni configurada. El código contempla un flujo de preparación de lotes Safe, pero solo debe usarse después de crear y verificar la Safe, sus tres firmantes, el umbral 2 y los módulos habilitados.
-- Preparar/exportar un lote Safe no ejecuta nada. Dos firmantes deben revisarlo y aprobarlo en la interfaz de Safe.
+- La Safe administrativa independiente de WORLD COLONIES ya fue creada en World Chain con un propietario y umbral 1/1. Dirección: `0x9980305c44450fC469b307640F6861eCE6Ec2cA2`. Su despliegue y sus propietarios deben verificarse on-chain antes de asignarla como owner de contratos.
+- El validador admite Safes con propietarios únicos y umbral válido (incluida 1/1), y exige que no tengan módulos habilitados. Preparar/exportar un lote Safe no ejecuta nada: la cuenta debe revisar y confirmar las llamadas según su umbral configurado.
 - Nunca enviar la clave privada de la cuenta owner a un servicio, worker, GitHub Actions o proveedor de hosting.
 
 ## 8. Automatizaciones que no debes confundir con acciones manuales
