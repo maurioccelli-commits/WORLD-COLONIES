@@ -127,16 +127,16 @@ async function main() {
 
   const price = ethers.parseUnits(landPriceWld, 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
-  const defaultSeasonDelay = publicWorldChainMainnet ? "345600" : "86400"; // 3-day land presale plus at least one day for setup.
+  const landPresaleDurationSeconds = BigInt(process.env.LAND_PRESALE_DURATION_SECONDS || "259200");
+  const minimumSetupLeadSeconds = BigInt(process.env.MIN_SEASON_SETUP_LEAD_SECONDS || "3600");
+  const defaultSeasonDelay = (landPresaleDurationSeconds + minimumSetupLeadSeconds).toString();
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || defaultSeasonDelay);
   const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
+  if (landPresaleDurationSeconds < 0n || landPresaleDurationSeconds > 0xffffffffffffffffn) throw new Error("LAND_PRESALE_DURATION_SECONDS must be a non-negative uint64.");
+  if (minimumSetupLeadSeconds < 900n) throw new Error("MIN_SEASON_SETUP_LEAD_SECONDS must be at least 900 seconds.");
   if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
-  if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
-  if (publicWorldChainMainnet && seasonDelay < 262800n) {
-    throw new Error("Mainnet season start must be at least 3 days plus 1 hour away so the complete land presale can run before season start.");
-  }
-  if (publicWorldChainMainnet && seasonDurationDays !== 3n) {
-    throw new Error("The agreed Mainnet trial season must last exactly 3 days (three 24-hour phases); set SEASON_DURATION_DAYS=3.");
+  if (seasonDelay < landPresaleDurationSeconds + minimumSetupLeadSeconds) {
+    throw new Error("SEASON_START_DELAY_SECONDS must cover the configured parcel presale duration plus the setup lead time.");
   }
 
   const simulationStartBlock = await ethers.provider.getBlockNumber();
@@ -184,6 +184,7 @@ async function main() {
   const seasonTokenCreationTxHash = seasonTx.hash.toLowerCase();
   const seasonId = await manager.seasonCount();
   await (await manager.setSeasonPrices(seasonId, ethers.parseEther(landPriceWld), ethers.parseEther(avatarPriceWld), ethers.parseEther(shieldPriceWld), ethers.parseEther(attackBoostPriceWld))).wait();
+  await (await manager.setLandPresaleDuration(seasonId, landPresaleDurationSeconds)).wait();
 
   // Ranking is calculated by the external event indexer. The vault stores only
   // a reviewed Merkle root and pays each winner against an individual proof.
@@ -406,6 +407,7 @@ async function main() {
     seasonId: seasonId.toString(),
     seasonStart: seasonStart.toString(),
     seasonDurationSeconds: Number(seasonDurationDays * 86400n),
+    landPresaleDurationSeconds: landPresaleDurationSeconds.toString(),
     deploymentBlock,
     playerRegistry: await registry.getAddress(),
     adminAssetController: await adminAssets.getAddress(),
@@ -693,7 +695,7 @@ async function main() {
 
   console.log(JSON.stringify(addresses, null, 2));
   console.log(publicWorldChainMainnet
-    ? "Mainnet contracts deployed and wired. Parcel sales remain closed until the administrator opens the 3-day presale after completing the separate preflight; avatar sales open automatically in phase 2."
+    ? "Mainnet contracts deployed and wired. Parcel sales remain closed until the administrator opens the configured presale; avatar sales open automatically in phase 2."
     : "Deployment is incomplete by design: both sales remain paused/not started; no public Mainnet deployment.");
 }
 
