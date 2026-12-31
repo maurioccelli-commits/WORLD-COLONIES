@@ -1,6 +1,6 @@
 # Operaciones administrativas — WORLD COLONIES
 
-La administración opera mediante el owner de los contratos de temporada. En esta etapa la propiedad es una cuenta individual; no hay Safe 2-de-3 configurada. Ninguna acción administrativa puede alterar retroactivamente saldos, producción, botines, elegibilidad ni premios.
+La administración opera mediante el owner de los contratos de temporada. La cuenta administrativa prevista es una Safe independiente en World Chain con un propietario y umbral 1/1; la cuenta personal World Money permanece separada. Ninguna acción administrativa puede alterar retroactivamente saldos, producción, botines, elegibilidad ni premios.
 
 ## 1. Módulos de temporada
 
