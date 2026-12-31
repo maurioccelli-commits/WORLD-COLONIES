@@ -164,7 +164,30 @@ jobs:
           name: worldchain-mainnet-season-benchmark
           path: contracts/worldchain-mainnet-season-benchmark.json
           if-no-files-found: error
-      # High-volume execution stays on a standalone local EVM; the 10-player fork run above calibrates World Chain fees.
+      # Exercises 1,000 plots and the ten production-finalization batches on a local Mainnet fork.
+      # Player wallets are synthetic; all transactions remain local and none are broadcast.
+      - name: Benchmark 1000 plots on a local World Chain Mainnet fork
+        env:
+          HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
+          WORLDCHAIN_MAINNET_FORK_URL: "https://worldchain-mainnet.g.alchemy.com/public"
+          PLAYERS: "10"
+          PLOTS_PER_PLAYER: "100"
+          AVATARS_PER_PLAYER: "1"
+          CLAIM_FREQUENCY: "1"
+          UPGRADE_COUNT: "0"
+          ATTACK_FREQUENCY: "0"
+          DEFENSE_FREQUENCY: "0"
+          PRIZE_CLAIMS: "10"
+          SEASON_DAYS: "3"
+          SEASON_BENCHMARK_REPORT_PATH: "worldchain-mainnet-season-benchmark-1000plots.json"
+        run: npm run benchmark:season
+      - name: Upload 1000-plot World Chain Mainnet fork benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: worldchain-mainnet-season-benchmark-1000plots
+          path: contracts/worldchain-mainnet-season-benchmark-1000plots.json
+          if-no-files-found: error
+      # High-volume execution stays on a standalone local EVM; the Mainnet fork measures actual fee inputs.
       - name: Benchmark 100 players on a local EVM (execution gas only)
         env:
           PLAYERS: "100"
