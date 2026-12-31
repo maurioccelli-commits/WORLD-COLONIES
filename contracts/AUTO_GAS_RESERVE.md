@@ -30,7 +30,7 @@
 
 ## Required verification before Mainnet activation
 
-1. Unit tests: below-threshold trigger, above-threshold no-op, stale/zero oracle rejection, wrong-chain configuration, wrong operator rejection, adapter revert, slippage failure, insufficient WLD, per-refill cap, daily cap, cooldown, pause/unpause, reentrancy, and unauthorized configuration.
+1. Unit tests: below-threshold trigger, above-threshold no-op, stale/zero oracle rejection, adapter exact WLD spend, WETH unwrap/native ETH return, unauthorized adapter caller, expired deadline, adapter revert, slippage failure, insufficient WLD, per-refill cap, daily cap, cooldown, pause/unpause, reentrancy, and unauthorized configuration.
 2. Fork tests against World Chain Mainnet: verify the exact pool/router/adapter addresses, WLD token, native-ETH output semantics, quote and swap behavior, actual gas cost, and operator receipt.
 3. Accounting tests: only the Development gas budget is spendable; prize, creator, and liquidity allocations are unreachable.
 4. Operational tests: keeper outage, operator low balance, oracle outage, failed swap, and depleted Development gas budget all fail closed and alert without draining other funds.
@@ -38,4 +38,17 @@
 
 ## Status
 
-This document records the approved USD 2 threshold and security requirements. It is not a deployed or executable gas-refill system. The repository still needs the GasReserve contract, audited/reviewed Uniswap native-ETH adapter, oracle integration, keeper, and automated tests before activation.
+Implemented in the feature branch:
+- GasReserve core with USD 2 trigger, Safe ownership, Development-only WLD funding, exact WLD spend accounting, minimum ETH output sufficient to reach target, and operator-only native ETH forwarding.
+- Uniswap V3 adapter for WLD → WETH → native ETH using the official World Chain SwapRouter02 and WETH9 unwrap.
+- Local mocks and unit tests for both contracts.
+
+Still required before activation:
+- Run and pass full CI after these changes.
+- World Chain Mainnet fork verification of Factory.getPool, the candidate pool, exact fee tier, router swap, WETH unwrap and native ETH receipt.
+- Configure and verify the actual ETH/USD oracle address and feed decimals.
+- Implement and fund an independent keeper/relayer monitor with alerting and retry controls.
+- Add deployment scripts/Safe transaction builder wiring and operational runbook.
+- Review and test all limits, slippage bounds, reentrancy, emergency behavior and gas costs.
+
+This is not deployed or active. No Mainnet deployment, approvals, swaps, transfers, or Safe operations have been performed.
