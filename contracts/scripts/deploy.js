@@ -30,8 +30,8 @@ function mainnetEconomicValue(name, fallback, chainId) {
   return configured || fallback;
 }
 
-function parseConsumableRevenueSplit(chainId) {
-  const names = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
+function parseRevenueSplit(chainId) {
+  const names = ["REVENUE_PRIZE_BPS", "REVENUE_DEVELOPMENT_BPS", "REVENUE_CREATOR_BPS", "REVENUE_LIQUIDITY_BPS"];
   const defaults = [7250, 1250, 1000, 500];
   const values = names.map((name, index) => {
     const raw = process.env[name];
@@ -42,7 +42,7 @@ function parseConsumableRevenueSplit(chainId) {
   });
   const approved = [7250, 1250, 1000, 500];
   if (values.some((value, index) => value !== approved[index])) {
-    throw new Error("Consumables revenue split must exactly match the approved 72.5/12.5/10/5 distribution.");
+    throw new Error("All DApp revenue must exactly match the approved 72.5/12.5/10/5 distribution.");
   }
   return values;
 }
@@ -62,7 +62,7 @@ async function main() {
   const avatarPriceWld = mainnetEconomicValue("COMBAT_AVATAR_PRICE_WLD", "2.5", chainId);
   const attackBoostPriceWld = mainnetEconomicValue("ATTACK_BOOST_PRICE_WLD", "0.05", chainId);
   const shieldPriceWld = mainnetEconomicValue("SHIELD_PRICE_WLD", "0.05", chainId);
-  const consumableRevenueSplit = parseConsumableRevenueSplit(chainId);
+  const revenueSplit = parseRevenueSplit(chainId);
 
   const localWorldChainMainnetFork = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true" && network.name === "hardhat" && chainId === 480;
   const localWorldChainSepoliaFork = process.env.HARDHAT_FORK_WORLDCHAIN_SEPOLIA === "true" && network.name === "hardhat" && chainId === 4801;
@@ -223,7 +223,7 @@ async function main() {
     developmentTreasury, creatorTreasury, seasonId,
     ethers.parseEther(shieldPriceWld),
     ethers.parseEther(attackBoostPriceWld),
-    ...consumableRevenueSplit
+    ...revenueSplit
   ]);
 
   let liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
@@ -268,6 +268,8 @@ async function main() {
     if (!ethers.isAddress(liquidityTreasuryAddress) || (await ethers.provider.getCode(liquidityTreasuryAddress)) === "0x") {
       throw new Error("LIQUIDITY_TREASURY_ADDRESS debe ser un contrato válido.");
     }
+    await (await sale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+    await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
     await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
   }
 
