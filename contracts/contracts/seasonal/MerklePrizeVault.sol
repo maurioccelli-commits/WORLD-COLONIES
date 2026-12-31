@@ -47,6 +47,8 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     mapping(uint256 => bytes32) public merkleRoot;
     mapping(uint256 => bool) public rootPublished;
     mapping(uint256 => bool) public seasonFinalized;
+    // Internal administrator attestations: ranking, wallets/eligibility, and prize calculations.
+    mapping(uint256 => mapping(uint8 => bool)) public auditCheckPassed;
     mapping(uint256 => uint64) public finalizedAt;
     mapping(uint256 => bool) public expiredPrizesSwept;
     mapping(uint256 => mapping(address => bool)) public prizeClaimed;
@@ -76,6 +78,8 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error InvalidWinnerCount();
     error ClaimWindowExpired();
     error PrizesAlreadySwept();
+    error InvalidAuditCheck();
+    error AuditChecksIncomplete();
 
     event SaleAuthorizationChanged(address indexed sale, bool authorized);
     event FinalizerAuthorizationChanged(uint256 indexed seasonId, address indexed finalizer, bool authorized);
@@ -83,6 +87,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     event PrizeDepositRecorded(uint256 indexed seasonId, address indexed sale, uint256 amount);
     event MerkleRootPublished(uint256 indexed seasonId, bytes32 indexed root, uint256 snapshotBlock, uint256 winnerCount, uint256 totalAllocated, uint64 reviewEndsAt);
     event SeasonPrizesFinalized(uint256 indexed seasonId, bytes32 indexed root, uint256 winnerCount, uint256 totalAllocated);
+    event PrizeAuditCheckUpdated(uint256 indexed seasonId, uint8 indexed checkId, bool passed);
     event PrizeClaimed(uint256 indexed seasonId, address indexed winner, uint256 amount, uint256 rank);
     event ExpiredPrizesAssignedToAdmin(uint256 indexed seasonId, address indexed administrator, uint256 amount);
 
@@ -184,15 +189,31 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         winnerCount[seasonId] = 0;
         publishedAt[seasonId] = 0;
         totalAllocated[seasonId] = 0;
+        for (uint8 checkId = 0; checkId < 3; checkId++) {
+            auditCheckPassed[seasonId][checkId] = false;
+            emit PrizeAuditCheckUpdated(seasonId, checkId, false);
+        }
         emit MerkleRootCancelled(seasonId, previousRoot);
     }
 
-    /// @notice Finalizes season closure only after the committed root has been available for review.
-    function finalizeSeason(uint256 seasonId) external {
+    /// @notice Records one internal administrator verification after the review window.
+    /// @dev checkId: 0=ranking, 1=wallets/eligibility, 2=prize calculations. False can be used to revoke a prior OK.
+    function setAuditCheck(uint256 seasonId, uint8 checkId, bool passed) external onlySeasonAdmin {
+        if (checkId > 2) revert InvalidAuditCheck();
+        if (!rootPublished[seasonId]) revert RootNotPublished();
+        if (seasonFinalized[seasonId]) revert AlreadyFinalized();
+        if (block.timestamp < publishedAt[seasonId] + ROOT_REVIEW_PERIOD) revert ReviewPeriodActive();
+        auditCheckPassed[seasonId][checkId] = passed;
+        emit PrizeAuditCheckUpdated(seasonId, checkId, passed);
+    }
+
+    /// @notice Enables individual claims only after all three internal checks are OK and admin launches claims.
+    function finalizeSeason(uint256 seasonId) external onlySeasonAdmin {
         if (!seasonManager.isModuleOperational(seasonId, 5) || !seasonManager.isModuleOperational(seasonId, 6)) revert ModulePaused();
         if (!rootPublished[seasonId]) revert RootNotPublished();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();
         if (block.timestamp < publishedAt[seasonId] + ROOT_REVIEW_PERIOD) revert ReviewPeriodActive();
+        if (!auditCheckPassed[seasonId][0] || !auditCheckPassed[seasonId][1] || !auditCheckPassed[seasonId][2]) revert AuditChecksIncomplete();
         (, , uint64 endTime) = seasonManager.seasons(seasonId);
         finalizedAt[seasonId] = endTime;
         seasonFinalized[seasonId] = true;
