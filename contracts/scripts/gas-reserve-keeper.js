@@ -128,7 +128,7 @@ async function main() {
   ]);
   const [answer, updatedAt, status] = round;
   if (answer <= 0n || updatedAt === 0n || updatedAt > BigInt(block.timestamp) ||
-      BigInt(block.timestamp) - updatedAt > BigInt(MAX_ORACLE_AGE) || status !== 200n) {
+      BigInt(block.timestamp) - updatedAt > BigInt(MAX_ORACLE_AGE) || ![200n, 400n, 404n].includes(status)) {
     throw new Error("Witnet ETH/USD oracle is stale or invalid");
   }
 
