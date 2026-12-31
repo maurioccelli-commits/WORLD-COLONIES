@@ -21,12 +21,12 @@ async function validateAdminOwner({address,provider,ethers,ownerType="auto"}){
  }
  const safe=new ethers.Contract(address,SAFE_ABI,provider);
  let owners,threshold,modules;
- try{
-  [owners,threshold]=await Promise.all([safe.getOwners(),safe.getThreshold()]);
-  [modules]=await safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10);
- }catch{
-  throw new Error("ADMIN_OWNER_ADDRESS contiene bytecode pero no se pudo verificar como Safe. Si es una World App Smart Account, configura ADMIN_OWNER_TYPE=smart-account y valida su sender ERC-4337.");
- }
+ try{ owners=await safe.getOwners(); }
+ catch(error){ throw new Error("La cuenta no responde a Safe.getOwners(): " + (error?.shortMessage || error?.message || "unknown").slice(0,220)); }
+ try{ threshold=await safe.getThreshold(); }
+ catch(error){ throw new Error("La cuenta no responde a Safe.getThreshold(): " + (error?.shortMessage || error?.message || "unknown").slice(0,220)); }
+ try{ [modules]=await safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10); }
+ catch(error){ throw new Error("La cuenta no permite verificar los módulos Safe: " + (error?.shortMessage || error?.message || "unknown").slice(0,220)); }
  if(owners.length<1||new Set(owners.map(owner=>owner.toLowerCase())).size!==owners.length||BigInt(threshold)<1n||BigInt(threshold)>BigInt(owners.length)||modules.length!==0){
   throw new Error("La Safe administradora debe tener propietarios únicos, un umbral válido entre 1 y el total de propietarios, y ningún módulo habilitado.");
  }
