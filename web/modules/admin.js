@@ -64,11 +64,13 @@ async function initializeAdminPanel(){
    try{
     const safe=new ethers.Contract(owner,["function getOwners() view returns(address[])","function getThreshold() view returns(uint256)","function getModulesPaginated(address,uint256) view returns(address[],address)"],provider);
     const [owners,threshold,modules]=await Promise.all([safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)]);
-    const uniqueOwners=new Set(owners.map(account=>account.toLowerCase())).size===3;
-    adminExecutionReady=owners.length===3&&uniqueOwners&&BigInt(threshold)===2n&&modules[0].length===0;
+    const uniqueOwners=new Set(owners.map(account=>account.toLowerCase())).size===owners.length;
+    const expectedSafe=cfg.admin?.safeAddress;
+    const safeAddressMatches=!expectedSafe||owner.toLowerCase()===expectedSafe.toLowerCase();
+    adminExecutionReady=safeAddressMatches&&owners.length===1&&uniqueOwners&&BigInt(threshold)===1n&&modules[0].length===0;
     adminSafeMode=adminExecutionReady;
     authorized=adminExecutionReady&&owners.some(account=>account.toLowerCase()===wallet.toLowerCase());
-    if(authorized)accessMode="Safe 2-de-3 verificada · firmante autorizado";
+    if(authorized)accessMode="Safe WORLD COLONIES 1/1 verificada · MetaMask propietaria";
    }catch(_){authorized=false;adminExecutionReady=false;}
   }
   if(!authorized)return false;
@@ -131,7 +133,7 @@ async function previewSeasonCreation(){
    "Precios iniciales: parcela "+$("seasonLandPrice")?.value+" WLD · avatar "+$("seasonAvatarPrice")?.value+" WLD · escudo "+$("seasonShieldPrice")?.value+" WLD · potenciador "+$("seasonAttackBoostPrice")?.value+" WLD.",
    "Inicio calculado con 24 h de preparación y sin solapamiento con la temporada anterior."
   ].join("\n"));
-  if(button){button.disabled=!adminExecutionReady;button.textContent=adminSafeMode?"Preparar lote Safe 2-de-3":"Crear temporada";}
+  if(button){button.disabled=!adminExecutionReady;button.textContent=adminSafeMode?"Preparar operación en Safe":"Crear temporada";}
   return seasonCreationPreview;
  }catch(error){
   seasonCreationPreview=null;setText("seasonCreatorPreview",error.shortMessage||error.message||String(error));
@@ -162,7 +164,7 @@ async function prepareSeasonCreation(){
   const managerAddress=addr("seasonManager");
   const descriptor={to:managerAddress,abi:["function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)"],method:"createSeason(string,string,uint64,uint64)",args:[tokenName,tokenSymbol,preview.schedule.startTime.toString(),duration]};
   const pricesDescriptor={to:managerAddress,abi:["function setSeasonPrices(uint256 seasonId,uint256 landPrice,uint256 avatarPrice,uint256 shieldPrice,uint256 attackBoostPrice)"],method:"setSeasonPrices",args:[preview.id,...prices]};
-  const mode=adminSafeMode?"preparar un lote Safe 2-de-3":"crear la temporada y fijar sus precios con la billetera propietaria";
+  const mode=adminSafeMode?"preparar el lote Safe 1/1 para revisión y firma en Safe":"crear la temporada y fijar sus precios con la billetera propietaria";
   if(!window.confirm("Se propone la temporada #"+preview.id+" de "+duration+" días, inicio "+formatSeasonTimestamp(preview.schedule.startTime)+" y cierre "+formatSeasonTimestamp(preview.schedule.endTime)+". No se abrirán ventas ni se desplegarán módulos. ¿Confirmás "+mode+"?"))return;
   setDisabled("prepareSeasonCreationBtn",true);
   await submitAdminOperations([descriptor,pricesDescriptor],"WORLD COLONIES · Crear temporada "+preview.id,"Crear token propio y temporada #"+preview.id+" de "+duration+" días y configurar precios WLD de parcela/avatar/escudo/potenciador antes del inicio. Inicio "+preview.schedule.startTime+"; cierre "+preview.schedule.endTime+". Revisar calendario y precios antes de firmar.");
@@ -291,7 +293,7 @@ async function runHealthProbe(key){
   const c=manager||adminHealthContract(addr("seasonManager"),["function owner() view returns(address)"]);
   const owner=await timeout(c.owner());
   const code=await timeout((readProvider||provider).getCode(owner));
-  if(code==="0x")return {ok:true,degraded:true,detail:"El propietario de SeasonManager es una cuenta individual. No está configurada la protección multifirma 2-de-3."};
+  if(code==="0x")return {ok:false,detail:"El owner de SeasonManager no es una Safe desplegada; se esperaba la Safe administrativa 1/1."};
   const safe=new ethers.Contract(owner,[
    "function getOwners() view returns(address[])",
    "function getThreshold() view returns(uint256)",
@@ -300,9 +302,11 @@ async function runHealthProbe(key){
   const [owners,threshold,modules]=await timeout(Promise.all([
    safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)
   ]));
-  const unique=new Set(owners.map(x=>x.toLowerCase())).size===3;
-  if(owners.length!==3||!unique||BigInt(threshold)!==2n||modules[0].length!==0)throw Error("La Safe debe tener 3 propietarios distintos, umbral 2 y ningún módulo habilitado.");
-  return {ok:true,detail:"Safe compatible verificada: 3 propietarios, umbral 2-de-3 y sin módulos habilitados."};
+  const unique=new Set(owners.map(x=>x.toLowerCase())).size===owners.length;
+  if(owners.length!==1||!unique||BigInt(threshold)!==1n||modules[0].length!==0)throw Error("La Safe administrativa debe tener un propietario único, umbral 1/1 y ningún módulo habilitado.");
+  if(cfg.admin?.safeAddress&&owner.toLowerCase()!==cfg.admin.safeAddress.toLowerCase())throw Error("SeasonManager.owner() no coincide con la Safe WORLD COLONIES configurada.");
+  if(!owners.some(x=>x.toLowerCase()===wallet?.toLowerCase()))throw Error("La MetaMask conectada no es la propietaria de la Safe.");
+  return {ok:true,detail:"Safe WORLD COLONIES verificada: propietario MetaMask autorizado, umbral 1/1 y sin módulos habilitados."};
  }
  if(key==="players"){
   if(!configured("playerRegistry"))return {configured:false,detail:"PlayerRegistry no está configurado."};
@@ -1026,7 +1030,7 @@ function renderAdminOperations(){
  setText("adminOperationsStatus","Temporada "+seasonId+" · pausa global "+(adminOperationsSnapshot.emergencyPaused?"ACTIVA":"inactiva")+
   " · parcelas "+(adminOperationsSnapshot.landSalesSeason||"sin abrir")+" · avatares "+(adminOperationsSnapshot.avatarSalesSeason||"sin abrir")+
   " · consultado "+new Date(adminOperationsSnapshot.checkedAt).toLocaleString("es-AR")+
-  (adminSafeMode?" · Safe 2-de-3: las acciones generan un lote para importar y firmar.":adminExecutionReady?" · ejecución directa del propietario habilitada.":" · solo lectura; conectá una cuenta autorizada para operar."));
+  (adminSafeMode?" · Safe 1/1: las acciones generan un lote para importar y firmar.":adminExecutionReady?" · ejecución directa del propietario habilitada.":" · solo lectura; conectá una cuenta autorizada para operar."));
 }
 async function refreshAdminOperations(){
  if(!wallet||!provider||!configured("seasonManager")||!seasonId)return false;
@@ -1102,8 +1106,8 @@ async function submitAdminOperations(descriptors,name,description){
   const field=$("safeAdminBatchJson"),panel=$("safeAdminBatchPanel");
   if(!field||!panel)throw Error("No está disponible el panel de exportación Safe.");
   field.value=JSON.stringify(batch,null,2);panel.hidden=false;
-  setText("adminOperationsStatus","Lote Safe 2-de-3 preparado. Descargalo e importalo en Safe Transaction Builder; no se ejecutó ninguna transacción.");
-  log("Lote administrativo preparado para Safe Transaction Builder; pendiente de 2 firmas y ejecución.");
+  setText("adminOperationsStatus","Lote Safe 1/1 preparado. Descargalo e importalo en Safe Transaction Builder; la operación no se ejecutó y requiere la firma de la EOA propietaria.");
+  log("Lote administrativo preparado para Safe Transaction Builder 1/1; pendiente de firma y ejecución.");
   return {safeBatch:true};
  }
  adminOperationInFlight=true;
