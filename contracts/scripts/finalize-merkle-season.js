@@ -28,8 +28,6 @@ const VAULT_ABI = [
   "function rootPublished(uint256) view returns(bool)",
   "function authorizedFinalizers(uint256,address) view returns(bool)",
   "function seasonFinalized(uint256) view returns(bool)",
-  "function publishedAt(uint256) view returns(uint256)",
-  "function ROOT_REVIEW_PERIOD() view returns(uint64)",
   "function publishMerkleRoot(uint256,bytes32,uint256,uint256,uint256)",
   "function finalizeSeason(uint256)"
 ];
@@ -160,23 +158,11 @@ async function processSeason({ manager, managerOwner, provider, operator, season
     console.log(`Season ${seasonId}: Merkle root published for review:`, snapshot.root, "snapshot block", snapshot.snapshotBlock, "winners", snapshot.winnerCount);
   }
 
-  const [publishedAt, reviewPeriod] = await Promise.all([
-    vault.publishedAt(seasonId), vault.ROOT_REVIEW_PERIOD()
-  ]);
-  const reviewEnds = BigInt(publishedAt) + BigInt(reviewPeriod);
-  const refreshed = await provider.getBlock("latest");
-  if (BigInt(refreshed.timestamp) < reviewEnds) {
-    console.log(`Season ${seasonId}: awaiting internal review period.`, {
-      reviewEndsAt: new Date(Number(reviewEnds) * 1000).toISOString(),
-      remainingSeconds: (reviewEnds - BigInt(refreshed.timestamp)).toString()
-    });
-    return;
-  }
   if (!(await manager.isModuleOperational(seasonId, 5)) || !(await manager.isModuleOperational(seasonId, 6))) {
     console.log(`Season ${seasonId}: ranking or prize processing is paused; internal audit remains pending.`);
     return;
   }
-  console.log(`Season ${seasonId}: 24-hour review window complete. Waiting for the administrator's three internal audit checks and explicit claim launch; this worker will not finalize claims.`);
+  console.log(`Season ${seasonId}: Merkle root is published. Waiting for the administrator's three internal audit checks and explicit claim launch; this worker will not finalize claims.`);
 }
 
 async function main() {
