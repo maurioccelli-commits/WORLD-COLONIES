@@ -81,7 +81,7 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 
 - **Escudo:** 0,05 WLD por unidad. Solo puede activarse desde la fase 2, cuando comienza el combate. Una activación protege una parcela durante 3 horas. Máximo dos activaciones por parcela y día calendario de Argentina.
 - **Potenciador de ataque:** 0,05 WLD por unidad. Cada unidad se consume al ejecutar un ataque de un solo avatar y suma 25 puntos porcentuales a ese ataque; no se reutiliza con otros avatares.
-- Escudos y potenciadores usan el mismo reparto que parcelas y avatares: 72,5% pozo de premios, 12,5% desarrollo y operación, 10% creador y 5% tesorería de liquidez.
+- Todos los ingresos de la DApp —parcelas, avatares, escudos, potenciadores y cualquier otra venta— siguen una única distribución: 72,5% pozo de premios, 12,5% desarrollo y operación, 10% creador y 5% liquidez.
 
 ## 8. Puntuación y premios
 
