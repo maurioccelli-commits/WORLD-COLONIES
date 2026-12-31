@@ -1,14 +1,16 @@
 # Runbook de despliegue — WORLD COLONIES
 
-Este runbook separa el despliegue de prueba ya existente de cualquier despliegue futuro. Ningún paso de Mainnet se ejecuta sin autorización explícita.
+Este runbook describe el camino de integración y despliegue en World Chain Mainnet. No se utiliza Sepolia como paso intermedio; ningún paso de Mainnet se ejecuta sin autorización explícita.
 
 ## 1. Estado actual
 
 - PR #29, rama `mainnet-season-readiness`, contiene la candidata actual.
 - Contracts CI, Devnet CI, World Colonies contracts y preview checks aprobaron el HEAD `548d96c3efc3fd6430ad62caaf479f477aa2687f`.
-- Pasaron la simulación local Mainnet, el benchmark de 1.000 parcelas, los escenarios de 100 y 1.000 jugadores, la simulación Sepolia y la verificación read-only del despliegue Sepolia.
-- Esta candidata no modifica el despliegue Sepolia existente y no ha enviado transacciones públicas. No hay despliegue Mainnet ni pool Uniswap financiado.
-- La fusión de código para una versión de prueba es independiente de la autorización de despliegue. MiniKit real, indexador/API y parámetros económicos deben seguir bloqueando la apertura de ventas y cualquier lanzamiento productivo.
+- Pasaron la simulación local Mainnet, el benchmark de 1.000 parcelas y los escenarios de 100 y 1.000 jugadores en EVM local. Los escenarios EVM no son cotizaciones de gas de World Chain.
+- Esta candidata no ha enviado transacciones públicas. El despliegue Sepolia anterior es legado y no interviene en esta candidata. No hay despliegue Mainnet ni pool Uniswap financiado.
+- La fusión de código es independiente de la autorización de despliegue. La integración real World App/MiniKit, el indexador/API y los parámetros económicos deben validarse antes de abrir ventas.
+
+**No hay preflight ni despliegue en Sepolia en este procedimiento.** La aceptación de producto se realiza con World App/MiniKit y World Chain Mainnet, con ventas cerradas hasta completar las verificaciones.
 
 ## 2. Preflight obligatorio
 
