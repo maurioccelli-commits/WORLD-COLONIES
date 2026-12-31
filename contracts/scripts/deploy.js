@@ -80,6 +80,9 @@ async function main() {
 
   // Contract owners may be EOAs, project Safes, or ERC-4337 Smart Accounts.
   // Mainnet simulations/deployments must explicitly state the expected owner type.
+  if (process.env.REQUIRE_ADMIN_OWNER_ADDRESS === "true" && !process.env.ADMIN_OWNER_ADDRESS) {
+    throw new Error("ADMIN_OWNER_ADDRESS is required for the Ethereum Sepolia deployment.");
+  }
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || deployer.address;
   const adminOwnerType = process.env.ADMIN_OWNER_TYPE || "auto";
   if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
