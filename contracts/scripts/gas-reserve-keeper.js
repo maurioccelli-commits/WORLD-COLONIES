@@ -6,20 +6,16 @@ const DEFAULT_QUOTER = "0x10158D43e6cc414deE1Bd1eB0EfC6a5cBCfF244c";
 const DEFAULT_WLD = "0x2cFc85d8E48F8EAB294be644d9E25C3030863003";
 const DEFAULT_WETH = "0x4200000000000000000000000000000000000006";
 const DEFAULT_ROUTER = "0x091AD9e2e6e5eD44c1c66dB50e49A601F9f36cF6";
-const DEFAULT_WITNET_ROUTER = "0x1111AbA2164AcdC6D291b08DfB374280035E1111";
 const EXPECTED_POOL_FEE = 3000n;
-const ETH_USD_FEED_ID = ethers.id("Price-ETH/USD-6");
-const MAX_ORACLE_AGE = 26 * 60 * 60;
 
 const RESERVE_ABI = [
   "function operator() view returns (address)",
   "function keeper() view returns (address)",
   "function wld() view returns (address)",
   "function developmentTreasury() view returns (address)",
-  "function ethUsdFeed() view returns (address)",
   "function adapter() view returns (address)",
-  "function minimumOperatorUsd() view returns (uint256)",
-  "function targetOperatorUsd() view returns (uint256)",
+  "function minimumOperatorEth() view returns (uint256)",
+  "function targetOperatorEth() view returns (uint256)",
   "function maxWldPerRefill() view returns (uint256)",
   "function maxWldPerDay() view returns (uint256)",
   "function cooldownSeconds() view returns (uint256)",
@@ -30,9 +26,6 @@ const RESERVE_ABI = [
   "function refill(uint256 amountWldIn,uint256 minEthOut,uint256 deadline) returns (uint256)"
 ];
 const ERC20_ABI = ["function balanceOf(address) view returns (uint256)", "function allowance(address,address) view returns (uint256)"];
-const FEED_ABI = [
-  "function valueFor(bytes32 currencyPairId) view returns (int256 value,uint256 timestamp,uint256 status)"
-];
 const ADAPTER_ABI = [
   "function poolFee() view returns (uint24)",
   "function weth() view returns (address)",
@@ -44,14 +37,6 @@ const QUOTER_ABI = [
 
 function minBigInt(...values) {
   return values.reduce((a, b) => a < b ? a : b);
-}
-
-function ethToUsd6(weiAmount, price, feedDecimals) {
-  return weiAmount * price * 1_000_000n / (10n ** 18n * (10n ** BigInt(feedDecimals)));
-}
-
-function usd6ToWei(usd6, price, feedDecimals) {
-  return usd6 * 10n ** 18n * (10n ** BigInt(feedDecimals)) / (price * 1_000_000n);
 }
 
 async function quoteOutput(quoter, tokenIn, tokenOut, fee, amountIn) {
@@ -105,10 +90,11 @@ async function main() {
   if (reserveCode === "0x") throw new Error("GasReserve contract has no code at configured address");
 
   const reserve = new ethers.Contract(reserveAddress, RESERVE_ABI, wallet);
-  const [operator, configuredKeeper, wldAddress, developmentTreasury, feedAddress, adapterAddress, minUsd, targetUsd,
-    maxPerRefill, maxPerDay, cooldown, lastRefillAt, spentToday, spendingDay, paused] = await Promise.all([
-    reserve.operator(), reserve.keeper(), reserve.wld(), reserve.developmentTreasury(), reserve.ethUsdFeed(), reserve.adapter(),
-    reserve.minimumOperatorUsd(), reserve.targetOperatorUsd(), reserve.maxWldPerRefill(),
+  const [operator, configuredKeeper, wldAddress, developmentTreasury, adapterAddress,
+    minEth, targetEth, maxPerRefill, maxPerDay, cooldown, lastRefillAt,
+    spentToday, spendingDay, paused] = await Promise.all([
+    reserve.operator(), reserve.keeper(), reserve.wld(), reserve.developmentTreasury(), reserve.adapter(),
+    reserve.minimumOperatorEth(), reserve.targetOperatorEth(), reserve.maxWldPerRefill(),
     reserve.maxWldPerDay(), reserve.cooldownSeconds(), reserve.lastRefillAt(),
     reserve.spentToday(), reserve.spendingDay(), reserve.paused()
   ]);
@@ -118,33 +104,28 @@ async function main() {
   }
   if (paused) return console.log(JSON.stringify({ status: "paused" }));
 
-  const [block, operatorBalance, round, adapterWeth, fee, adapterRouter] = await Promise.all([
+  const [block, operatorBalance, adapterWeth, fee, adapterRouter] = await Promise.all([
     provider.getBlock("latest"),
     provider.getBalance(operator),
-    new ethers.Contract(feedAddress, FEED_ABI, provider).valueFor(ETH_USD_FEED_ID),
     new ethers.Contract(adapterAddress, ADAPTER_ABI, provider).weth(),
     new ethers.Contract(adapterAddress, ADAPTER_ABI, provider).poolFee(),
     new ethers.Contract(adapterAddress, ADAPTER_ABI, provider).router()
   ]);
-  const [answer, updatedAt, status] = round;
-  if (answer <= 0n || updatedAt === 0n || updatedAt > BigInt(block.timestamp) ||
-      BigInt(block.timestamp) - updatedAt > BigInt(MAX_ORACLE_AGE) || ![200n, 400n, 404n].includes(status)) {
-    throw new Error("Witnet ETH/USD oracle is stale or invalid");
-  }
 
   if (ethers.getAddress(wldAddress) !== ethers.getAddress(DEFAULT_WLD) ||
       ethers.getAddress(adapterWeth) !== ethers.getAddress(DEFAULT_WETH) ||
       ethers.getAddress(adapterRouter) !== ethers.getAddress(DEFAULT_ROUTER) ||
-      ethers.getAddress(feedAddress) !== ethers.getAddress(DEFAULT_WITNET_ROUTER) ||
       fee !== EXPECTED_POOL_FEE) {
-    throw new Error("GasReserve token, oracle or Uniswap adapter does not match the verified World Chain configuration");
+    throw new Error("GasReserve token or Uniswap adapter does not match the configured World Chain deployment");
   }
 
-  const price = answer;
-  const feedDecimals = 6;
-  const operatorUsd = ethToUsd6(operatorBalance, price, feedDecimals);
-  if (operatorUsd >= minUsd) {
-    return console.log(JSON.stringify({ status: "healthy", operatorUsd6: operatorUsd.toString() }));
+  if (operatorBalance >= minEth) {
+    return console.log(JSON.stringify({
+      status: "healthy",
+      operatorBalanceWei: operatorBalance.toString(),
+      minimumOperatorEth: minEth.toString(),
+      targetOperatorEth: targetEth.toString()
+    }));
   }
 
   const day = BigInt(block.timestamp) / 86400n;
@@ -158,8 +139,7 @@ async function main() {
   ]);
   const pullableDevelopmentWld = minBigInt(developmentWld, developmentAllowance);
   const amountLimit = minBigInt(maxPerRefill, dailyRemaining, reserveWld + pullableDevelopmentWld);
-  const targetWei = usd6ToWei(targetUsd, price, feedDecimals);
-  const requiredEth = targetWei > operatorBalance ? targetWei - operatorBalance : 0n;
+  const requiredEth = targetEth > operatorBalance ? targetEth - operatorBalance : 0n;
 
   if (requiredEth === 0n || amountLimit === 0n) {
     const message = "GasReserve needs attention: target or Development treasury WLD balance/allowance is insufficient.";
@@ -196,4 +176,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { ethToUsd6, usd6ToWei, findMinimumInput, minBigInt };
+module.exports = { findMinimumInput, minBigInt };
