@@ -1,4 +1,5 @@
 name: Contracts CI
+# Full CI also runs on this integrated optimization branch.
 
 on:
   push:
