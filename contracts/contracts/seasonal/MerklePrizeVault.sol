@@ -31,7 +31,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
 
     uint64 public constant ROOT_REVIEW_PERIOD = 1 days;
     uint64 public constant PRIZE_CLAIM_WINDOW = 30 days;
-    uint256 public constant MAX_WINNERS = 30;
+    uint256 public constant MAX_WINNERS = 100;
 
     IERC20 public immutable wld;
     IMerkleSeasonManager public immutable seasonManager;
