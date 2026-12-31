@@ -61,6 +61,16 @@ describe("GasReserve", function () {
       .to.be.revertedWithCustomError(reserve, "Paused");
   });
 
+
+  it("rejects a failed Witnet update status", async function () {
+    const { reserve, oracle, keeper } = await fixture();
+    await oracle.setStatus(400);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await expect(reserve.connect(keeper).refill(
+      ethers.parseEther("1"), ethers.parseEther("0.0015"), now + 100
+    )).to.be.revertedWithCustomError(reserve, "StaleOrInvalidOracle");
+  });
+
   it("rejects stale oracle data", async function () {
     const { reserve, oracle, keeper } = await fixture();
     await oracle.setUpdatedAt(1);
