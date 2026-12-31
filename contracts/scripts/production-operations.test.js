@@ -45,6 +45,29 @@ test("keeper refuses a mismatched production engine and requires the configured 
 });
 
 
+
+test("active production configuration and operator documentation contain no testnet path", () => {
+  const files = [
+    ".env.example",
+    "../README.md",
+    "../.github/workflows/contracts-ci.yml",
+    "../.github/workflows/season-finalizer.yml",
+    "../.github/workflows/merkle-season-finalizer.yml",
+    "../docs/DEPLOYMENT_RUNBOOK.md",
+    "../docs/PROJECT_STATUS.md",
+    "../docs/SAFE_SEASON_WORKFLOW.md",
+    "../docs/SEASONAL_GAMEPLAY_SPEC.md",
+    "../docs/TECHNICAL_ARCHITECTURE.md",
+    "../docs/IMPLEMENTATION_PROGRESS.md"
+  ];
+  for (const relative of files) {
+    const content = fs.readFileSync(path.resolve(__dirname, "..", relative), "utf8");
+    assert.doesNotMatch(content, /Sepolia|sepolia|4801|11155111/, relative);
+  }
+  const packageJson = fs.readFileSync(path.resolve(__dirname, "../package.json"), "utf8");
+  assert.doesNotMatch(packageJson, /sepolia|4801|11155111/i);
+});
+
 test("operational Hardhat networks and season creation are restricted to World Chain Mainnet", () => {
   assert.match(hardhatConfig, /chainId:\s*480/);
   assert.match(hardhatConfig, /worldchain:\s*\{/);
