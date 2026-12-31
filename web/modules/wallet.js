@@ -87,9 +87,15 @@ async function connectAdminWallet(){
   if(!configured("seasonManager"))throw Error("La conexión MetaMask funciona, pero SeasonManager todavía no tiene una dirección Mainnet configurada. La administración se habilitará después del despliegue autorizado de los contratos.");
   manager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,provider);
   vault=configured("prizeVault")?new ethers.Contract(addr("prizeVault"),VAULT_ABI,provider):null;
-  await loadSeasonOptions();
-  await loadSeasonToken();
-  await loadSeasonModules();
+  const seasonCount=Number(await manager.seasonCount());
+  if(seasonCount>0){
+   await loadSeasonOptions();
+   await loadSeasonToken();
+   await loadSeasonModules();
+  }else{
+   seasonId=0;
+   setText("adminAccessStatus","Safe detectada. Todavía no hay temporadas creadas; podés preparar la primera cuando los contratos Mainnet estén desplegados y configurados.");
+  }
   const authorized=await initializeAdminPanel();
   if(!authorized)throw Error("Esta cuenta MetaMask no es el propietario 1/1 de la Safe administrativa configurada.");
   log("Acceso administrativo MetaMask verificado para "+wallet+". Las operaciones se preparan como lotes Safe 1/1; no se envían desde esta conexión.");
