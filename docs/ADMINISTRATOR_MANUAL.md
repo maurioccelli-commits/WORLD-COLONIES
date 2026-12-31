@@ -12,10 +12,9 @@ A la fecha de esta versión:
 - No hay un despliegue de WORLD COLONIES en World Chain Mainnet.
 - El archivo `web/config.js` todavía tiene las direcciones de los contratos en cero. Por eso el cliente no puede consultar un `SeasonManager` real ni validar permisos.
 - El despliegue de fork de CI es una simulación local: que el informe muestre la billetera designada como owner **no le concede permisos en Mainnet**.
-- Se propuso como candidata a administradora la Smart Account de World App `0x308794581982374cf34d91494cb9f7fdd1e2c856`. La dirección todavía debe verificarse on-chain (bytecode, mecanismo de autorización y capacidad de ejecutar llamadas administrativas). Aún no es owner de contratos desplegados.
-- La simulación local de World Chain Mainnet en CI ya usa como candidata la Smart Account `0x308794581982374cf34d91494cb9f7fdd1e2c856` para owner y tesorerías. Es solo un fork local: no modifica Mainnet ni demuestra todavía que la cuenta sea válida en la red.
-- El workflow histórico de Sepolia continúa fijado a una revisión anterior y a la dirección MetaMask `0xB893c1812872C9fAae545c58212b26b5929B96f8`; no se debe confundir con el nuevo objetivo de la simulación Mainnet.
-- No hay una Safe 2-de-3 configurada. La administración prevista inicialmente es una cuenta individual.
+- La Safe independiente `0x9980305c44450fC469b307640F6861eCE6Ec2cA2` fue creada en World Chain con un propietario y umbral 1/1, controlada por la EOA MetaMask independiente. La cuenta personal World Money queda fuera de la administración del proyecto.
+- La creación fue confirmada en la interfaz de Safe, pero todavía falta verificar bytecode, propietarios, umbral y módulos directamente en World Chain. Hasta completar esa lectura, no se considera validada como owner on-chain.
+- El workflow histórico de Sepolia y su dirección EOA MetaMask no representan el owner administrativo Mainnet.
 - El cliente actual está declarado como Mini App exclusivo de World App. Las operaciones administrativas ya usan el adaptador nativo de MiniKit (`sendTransaction`) y reciben `userOpHash`, que luego se reconcilia con la transacción on-chain. Por lo tanto, **la Smart Account podría ser compatible sin agregar un flujo MetaMask**, siempre que sea la dirección que el proveedor conecta y que pueda ejercer el ownership contractual.
 
 **Conclusión:** todavía no es un problema de que estés conectando mal la billetera. Faltan el despliegue/configuración Mainnet y una ruta de firma compatible con la billetera administradora elegida. No importes ni compartas tu frase semilla o clave privada en World App, GitHub, Render ni conmigo para intentar resolverlo.
