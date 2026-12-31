@@ -20,6 +20,7 @@ describe("GasReserve", function () {
     await wld.connect(dev).approve(await reserve.getAddress(), ethers.parseEther("100"));
     await reserve.connect(dev).fundFromDevelopment(ethers.parseEther("20"));
     await adapter.fund({ value: ethers.parseEther("2") });
+    await ethers.provider.send("hardhat_setBalance", [operator.address, "0x0"]);
     return { safe, dev, operator, keeper, outsider, wld, oracle, adapter, reserve };
   }
 
@@ -31,7 +32,7 @@ describe("GasReserve", function () {
 
   it("does not refill while operator balance is at or above USD 2", async function () {
     const { reserve, operator, keeper } = await fixture();
-    await operator.sendTransaction({ to: operator.address, value: ethers.parseEther("0.001") }); // USD 2
+    await operator.sendTransaction({ to: operator.address, value: ethers.parseEther("0.0011") }); // comfortably above USD 2 after gas
     await expect(reserve.connect(keeper).refill(
       ethers.parseEther("1"), 1, (await ethers.provider.getBlock("latest")).timestamp + 100
     )).to.be.revertedWithCustomError(reserve, "BelowThresholdNotMet");
@@ -42,11 +43,12 @@ describe("GasReserve", function () {
     const before = await ethers.provider.getBalance(operator.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await reserve.connect(keeper).refill(
-      ethers.parseEther("1"), ethers.parseEther("0.001"), now + 300
+      ethers.parseEther("1"), ethers.parseEther("0.0015"), now + 300
     );
     const after = await ethers.provider.getBalance(operator.address);
     expect(after - before).to.equal(ethers.parseEther("0.0015"));
     expect(await adapter.lastRecipient()).to.equal(await reserve.getAddress());
+    expect(await wld.balanceOf(await reserve.getAddress())).to.equal(ethers.parseEther("19"));
   });
 
   it("rejects unauthorized keepers and paused execution", async function () {
