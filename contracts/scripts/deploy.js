@@ -185,6 +185,20 @@ async function main() {
   const seasonId = await manager.seasonCount();
   await (await manager.setSeasonPrices(seasonId, ethers.parseEther(landPriceWld), ethers.parseEther(avatarPriceWld), ethers.parseEther(shieldPriceWld), ethers.parseEther(attackBoostPriceWld))).wait();
   await (await manager.setLandPresaleDuration(seasonId, landPresaleDurationSeconds)).wait();
+  const [configuredSeason, configuredDays, configuredLandPrice, configuredAvatarPrice, configuredShieldPrice, configuredBoostPrice, configuredPresale] = await Promise.all([
+    manager.seasons(seasonId), manager.durationDaysOf(seasonId), manager.landPriceOf(seasonId),
+    manager.avatarPriceOf(seasonId), manager.shieldPriceOf(seasonId), manager.attackBoostPriceOf(seasonId),
+    manager.landPresaleDurationOf(seasonId)
+  ]);
+  if (BigInt(configuredDays) !== seasonDurationDays ||
+      BigInt(configuredSeason.endTime) - BigInt(configuredSeason.startTime) !== seasonDurationDays * 86400n ||
+      BigInt(configuredLandPrice) !== ethers.parseEther(landPriceWld) ||
+      BigInt(configuredAvatarPrice) !== ethers.parseEther(avatarPriceWld) ||
+      BigInt(configuredShieldPrice) !== ethers.parseEther(shieldPriceWld) ||
+      BigInt(configuredBoostPrice) !== ethers.parseEther(attackBoostPriceWld) ||
+      BigInt(configuredPresale) !== landPresaleDurationSeconds) {
+    throw new Error("On-chain season duration, presale or one of the four configured prices failed verification.");
+  }
 
   // Ranking is calculated by the external event indexer. The vault stores only
   // a reviewed Merkle root and pays each winner against an individual proof.
@@ -408,6 +422,7 @@ async function main() {
     seasonStart: seasonStart.toString(),
     seasonDurationSeconds: Number(seasonDurationDays * 86400n),
     landPresaleDurationSeconds: landPresaleDurationSeconds.toString(),
+    pricesWld: { land: landPriceWld, avatar: avatarPriceWld, shield: shieldPriceWld, attackBoost: attackBoostPriceWld },
     deploymentBlock,
     playerRegistry: await registry.getAddress(),
     adminAssetController: await adminAssets.getAddress(),
