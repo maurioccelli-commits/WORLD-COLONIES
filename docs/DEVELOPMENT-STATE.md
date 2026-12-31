@@ -1,79 +1,57 @@
 # WORLD COLONIES — registro de continuidad
 
-Última actualización: 2026-12-28 (UTC-03:00)
-Repositorio: maurioccelli-commits/WORLD-COLONIES
-PR de trabajo: [#26](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/26)
-Rama: `optimization/atomic-sales-merkle-ranking`
+Última actualización: 2026-12-31 (UTC-03:00)  
+Repositorio: maurioccelli-commits/WORLD-COLONIES  
+PR de integración: [#29](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/29)  
+Rama: `mainnet-season-readiness`
 
-## Estado de control
+## Estado actual
 
-- PR #26: abierto, en borrador (`draft=true`), no fusionado.
-- No desplegar esta candidata ni enviar transacciones reales desde ella sin autorización expresa.
-- No activar, reanudar, crear ni ampliar recursos de Render/Railway sin autorización expresa.
-- Render se mantiene para desarrollo. Railway queda como destino de producción cuando el usuario active/pague Hobby.
-- No contratar auditoría externa paga; la revisión será interna mediante pruebas, análisis estático y revisión de permisos e invariantes.
+- HEAD validado antes de esta actualización documental: `548d96c3efc3fd6430ad62caaf479f477aa2687f`.
+- PR #29 está abierto y todavía no está fusionado.
+- No se han enviado transacciones desde esta candidata ni se ha modificado el despliegue Sepolia existente.
+- No hay despliegue WORLD COLONIES en World Chain Mainnet.
+- La rama está preparada para completar la revisión e integración de código; no debe confundirse con una versión productiva lista para abrir ventas.
 
-## Último commit y CI
+## CI y pruebas aprobadas para ese HEAD
 
-Último HEAD comprobado: `5d2fa5f4e77e09a57d13bdacb337408ba5fd432d`.
+- Contracts CI: success.
+- Devnet CI: success.
+- World Colonies contracts: success.
+- World Colonies preview checks: success.
+- Compilación Solidity, pruebas unitarias, ranking stress, indexador/Merkle, validación JS, diario persistente de compras, scripts de despliegue, lotes de gas, Safe batches, tipos de owner EOA/Safe/Smart Account y wiring de finalización Sepolia: success.
+- Simulación de despliegue World Chain Mainnet en fork local y validación de su informe: success.
+- Benchmark de 1.000 parcelas en fork local Mainnet: success; 10 jugadores, 100 parcelas por jugador, 1.000 parcelas compradas, 10 lotes de finalización de producción de 100 y 10 claims de premios.
+- Benchmark de 100 jugadores: success.
+- Benchmark de 1.000 jugadores: success en EVM local; no es una medición de tarifas ni una simulación de fork World Chain.
+- Simulación de despliegue World Chain Sepolia: success.
+- Verificación read-only de la integración Sepolia existente: success.
+- Los informes y lockfiles están guardados como artefactos de GitHub Actions.
 
-Para ese commit:
-- `World Colonies contracts`: success.
-- `Devnet CI`: success.
-- `Contracts CI`: in_progress en la última consulta; el contenedor PostgreSQL temporal inició correctamente, instalación y verificaciones de dependencias pasaron, y compilación estaba ejecutándose.
-- Job `ranking-stress`: success.
-- La prueba PostgreSQL de integración todavía no había comenzado en esa consulta. No declarar validada la persistencia hasta que el step **Test external eligibility indexer and Merkle allocation** termine con éxito.
+## Límites de lo que demuestran las pruebas
 
-La ejecución de Contracts CI es run ID `52353197790`; job Hardhat ID `161925912354`; job ranking-stress ID `161925912967`.
+- Los forks y la EVM local no transmiten transacciones a redes públicas.
+- El benchmark de 1.000 parcelas no cubre una carga masiva de ataques, mejoras y consumibles; los escenarios de 1.000 jugadores son una prueba separada en EVM local.
+- Los benchmarks no sustituyen una prueba de compra/aprobación real con World App/MiniKit.
+- `web/config.js` mantiene las direcciones Mainnet sin configurar; no existe despliegue Mainnet que la Mini App pueda consultar.
+- El indexador no está alojado y `rankingApiUrl` sigue vacío.
+- El worker Merkle permanece desactivado hasta configurar y autorizar una wallet operativa separada.
+- El flag `WC_WORLD_APP_BATCH_READY` debe permanecer desactivado hasta validar en dispositivo real la compra agrupada.
 
-## Trabajo PostgreSQL del indexador ya incorporado
+## Condiciones antes de una prueba pública en World App
 
-Archivos principales:
-- `contracts/scripts/ranking-indexer-store.js`
-- `contracts/scripts/ranking-indexer-server.js`
-- `contracts/scripts/ranking-indexer-postgres.integration.test.cjs`
-- `contracts/scripts/ranking-indexer-postgres.md`
-- `contracts/package.json` y lockfile
-- `.github/workflows/contracts-ci.yml`
+1. Definir el entorno de prueba y su token WLD de test; no reutilizar direcciones Mainnet.
+2. Confirmar si se requiere un redeploy de contratos en World Chain Sepolia o si la versión desplegada existente es compatible con esta candidata.
+3. Actualizar la configuración de la Mini App con direcciones y deployment block verificados para esa red.
+4. Ejecutar en World App pruebas reales de conexión, autorización administrativa, aprobación WLD, compra agrupada, producción, combate, consumibles y claims.
+5. Desplegar y probar el indexador/API antes de abrir una temporada que dependa del ranking externo.
+6. Mantener ventas detenidas hasta aprobar los parámetros de temporada, destinos de tesorería y checklist administrativo.
 
-Comportamientos implementados:
-1. Inserción de candidatos por lotes.
-2. Escritura transaccional de candidatos y cursor por chunk.
-3. Protección contra escrituras antiguas que sobrescriban el cursor/hash más reciente.
-4. Serialización de escaneos concurrentes dentro del proceso por temporada.
-5. En producción, el servidor exige `DATABASE_URL`; no permite iniciar silenciosamente con memoria volátil.
-6. Verifica que el RPC entregue el hash del bloque antes de persistir el cursor.
-7. Prueba opt-in de integración PostgreSQL: recuperación tras reinicio, orden de escrituras/cursor/hash, recuperación de candidatos, rewind y health check.
-8. Contracts CI levanta PostgreSQL 16 efímero para ejecutar la prueba real sin depender de Render/Railway y sin generar gasto de hosting.
+## Seguridad y alcance
 
-Limitación conocida: todavía se requiere una sola instancia del indexador por chain/SeasonManager/season. Falta implementar distributed scan leasing para concurrencia multi-instancia.
+- No desplegar en Mainnet, abrir ventas, sembrar liquidez ni enviar fondos sin autorización expresa.
+- No compartir claves privadas ni secretos en el repositorio.
+- No contratar auditoría externa paga; mantener la revisión interna de permisos, invariantes y pruebas.
+- La fusión del código no implica que los parámetros económicos, el capital/cap de liquidez ni el lanzamiento estén aprobados.
 
-## Próximo paso exacto
-
-1. Consultar run `52353197790` y job `161925912354`.
-2. Esperar a que termine compilación, tests unitarios y step de integración PostgreSQL.
-3. Si falla, obtener logs del job, corregir únicamente la causa y esperar CI nuevo.
-4. Si pasa, registrar SHA y resultado exacto del step; después seguir con la siguiente tarea pendiente del proyecto.
-5. Mantener PR #26 en draft, sin merge ni despliegue, hasta autorización explícita.
-
-## Decisiones ya cerradas — no volver a plantearlas como pendientes
-
-- Reparto de ventas: 72,5% premios / 12,5% desarrollo y operación / 10% creador / 5% tesorería de liquidez.
-- Los precios iniciales de referencia son parcela 1 WLD, avatar 2,50 WLD, escudo 0,05 WLD y potenciador 0,05 WLD; precios configurables por temporada antes de iniciar y congelados al comenzar.
-- CLY para emparejar liquidez AMM proviene de la tesorería del proyecto. El gestor AMM todavía debe implementarse; no volver a preguntar por la fuente de CLY.
-- Las parcelas se venden durante toda la temporada.
-- Los avatares se habilitan automáticamente al comenzar fase 2 según reloj on-chain.
-- El robo afecta únicamente la producción pendiente no reclamada que sigue en la parcela; nunca el CLY ya reclamado/acreditado en la wallet.
-- El ataque no bloquea ni quema el CLY asignado a los avatares.
-- Defensa y ataque se asignan manualmente por ronda de seis horas; el CLY asignado no se quema.
-- Escudo: 0,05 WLD, 3 horas, máximo dos usos diarios por parcela.
-- Potenciador: 0,05 WLD, +25 puntos porcentuales fijos por ataque, máximo 125%.
-- Ranking: indexador externo de hasta 100 ganadores; puntuación histórica on-chain como fuente de verdad; snapshot/Merkle al cierre; claim exige parcela de la temporada y quema CLY equivalente a la puntuación exacta antes de pagar.
-- Los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo; premios no reclamados siguen la regla de 30 días.
-- No habrá auditoría externa paga.
-
-## Infraestructura y gastos
-
-- CI PostgreSQL usa un contenedor temporal de GitHub Actions; no usa Render ni Railway.
-- No se ha creado una base de datos de producción ni se han activado servicios.
-- No almacenar secretos, URLs privadas con credenciales, claves RPC privadas ni claves de wallet en este documento.
+Los registros de desarrollo anteriores se conservan en `docs/IMPLEMENTATION_PROGRESS.md` como historial; no prevalecen sobre esta continuidad ni sobre las reglas canónicas.
