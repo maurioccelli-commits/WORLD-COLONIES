@@ -7,6 +7,7 @@ const DEFAULT_WLD = "0x2cFc85d8E48F8EAB294be644d9E25C3030863003";
 const DEFAULT_WETH = "0x4200000000000000000000000000000000000006";
 const DEFAULT_ROUTER = "0x091AD9e2e6e5eD44c1c66dB50e49A601F9f36cF6";
 const EXPECTED_POOL_FEE = 3000n;
+const DEFAULT_QUOTE_BUFFER_BPS = 100n;
 
 const RESERVE_ABI = [
   "function operator() view returns (address)",
@@ -37,6 +38,11 @@ const QUOTER_ABI = [
 
 function minBigInt(...values) {
   return values.reduce((a, b) => a < b ? a : b);
+}
+
+function bufferedOutput(requiredOutput, bufferBps = DEFAULT_QUOTE_BUFFER_BPS) {
+  if (bufferBps < 0n || bufferBps > 500n) throw new Error("Quote buffer must be between 0 and 500 bps");
+  return (requiredOutput * (10_000n + bufferBps) + 9_999n) / 10_000n;
 }
 
 async function quoteOutput(quoter, tokenIn, tokenOut, fee, amountIn) {
@@ -152,7 +158,9 @@ async function main() {
 
   const quoterAddress = process.env.WORLDCHAIN_UNISWAP_V3_QUOTER || DEFAULT_QUOTER;
   const quoter = new ethers.Contract(quoterAddress, QUOTER_ABI, provider);
-  const amountIn = await findMinimumInput(quoter, wldAddress, adapterWeth, fee, amountLimit, requiredEth);
+  const quoteBufferBps = BigInt(process.env.GAS_RESERVE_QUOTE_BUFFER_BPS || DEFAULT_QUOTE_BUFFER_BPS.toString());
+  const quoteTarget = bufferedOutput(requiredEth, quoteBufferBps);
+  const amountIn = await findMinimumInput(quoter, wldAddress, adapterWeth, fee, amountLimit, quoteTarget);
   const deadline = BigInt(block.timestamp) + 120n;
   const tx = await reserve.refill(amountIn, requiredEth, deadline);
   const receipt = await tx.wait();
@@ -176,4 +184,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { findMinimumInput, minBigInt };
+module.exports = { findMinimumInput, minBigInt, bufferedOutput };
