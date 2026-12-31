@@ -623,7 +623,7 @@ async function main() {
   // This uses temporary mock ERC-20s and test-only parameters; it never touches live WLD/CLY or public chain state.
   if (localWorldChainMainnetFork) {
     const forkWld = await deployContract("MockWLD");
-    const forkCly = await deployContract("MockWLD");
+    const forkCly = await deployContract("MockSeasonLiquidityToken");
     const forkClock = await deployContract("MockSeasonLiquidityClock", [
       deployer.address,
       await forkCly.getAddress()
@@ -645,7 +645,7 @@ async function main() {
     // integration generously funded; these are not production capital values.
     const initialMockFunding = ethers.parseEther("200");
     await (await forkWld.mint(await forkLiquidity.getAddress(), initialMockFunding)).wait();
-    await (await forkCly.mint(await forkLiquidity.getAddress(), initialMockFunding)).wait();
+    await (await forkCly.configureLiquidityTreasury(await forkLiquidity.getAddress(), initialMockFunding)).wait();
     // Mark only this isolated mock funding as parcel-derived so the real pool guard remains exercised.
     await (await forkLiquidity.setParcelSale(deployer.address)).wait();
     await (await forkLiquidity.recordParcelLiquidity(initialMockFunding)).wait();
