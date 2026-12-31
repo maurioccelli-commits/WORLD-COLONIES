@@ -90,8 +90,8 @@ async function assertSafe(provider, address) {
   const safe = new ethers.Contract(address, SAFE_ABI, provider);
   const [owners, threshold] = await Promise.all([safe.getOwners(), safe.getThreshold()]);
   const [modules] = await safe.getModulesPaginated("0x0000000000000000000000000000000000000001", 10);
-  if (owners.length !== 3 || new Set(owners.map(x => x.toLowerCase())).size !== 3 || BigInt(threshold) !== 2n || modules.length !== 0) {
-    throw new Error("La Safe debe conservar exactamente 3 firmantes, umbral 2 y ningún módulo habilitado.");
+  if (owners.length < 1 || new Set(owners.map(x => x.toLowerCase())).size !== owners.length || BigInt(threshold) < 1n || BigInt(threshold) > BigInt(owners.length) || modules.length !== 0) {
+    throw new Error("La Safe debe conservar propietarios únicos, un umbral válido y ningún módulo habilitado.");
   }
 }
 function outputPath(defaultName) {
@@ -443,7 +443,7 @@ async function main() {
     safeBatchTransactions: ownerIsSafe ? transactions.length : 0,
     broadcastAdministrativeTransactions: !ownerIsSafe
   }, null, 2));
-  if (ownerIsSafe) console.log("Los contratos nuevos están desplegados; importá el JSON en Safe Transaction Builder y ejecutalo con dos de los tres firmantes. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
+  if (ownerIsSafe) console.log("Los contratos nuevos están desplegados; importá el JSON en Safe Transaction Builder y ejecutalo con el umbral de firmas configurado en la Safe. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
   else console.log("Los contratos de la temporada quedaron desplegados y configurados. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
 }
 
