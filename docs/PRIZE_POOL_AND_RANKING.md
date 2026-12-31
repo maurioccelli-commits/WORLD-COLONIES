@@ -4,7 +4,7 @@
 
 ## 1. Financiación del pozo
 
-Las ventas de parcelas, avatares, escudos y potenciadores en WLD distribuyen cada ingreso de esta forma:
+Todos los ingresos de la DApp en WLD —parcelas, avatares, escudos, potenciadores y cualquier otra venta— se distribuyen siempre con la misma regla:
 
 - 72,5% al pozo de premios de la temporada.
 - 12,5% a desarrollo y operación, incluido el gas necesario para operar la DApp.
