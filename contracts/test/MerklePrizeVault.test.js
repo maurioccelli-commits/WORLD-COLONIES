@@ -53,6 +53,19 @@ describe("MerklePrizeVault", function () {
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [address]);
   }
 
+  it("rejects Merkle roots that exceed the approved top-30 winner limit", async function () {
+    const { player, token, production, vault, start, season } = await fixture();
+    await moveTo(start);
+    await mintAndFinalizeProduction(production, token, player.address);
+    await moveTo(Number(season.endTime));
+    const snapshotBlock = await ethers.provider.getBlockNumber();
+    const root = ethers.keccak256(ethers.toUtf8Bytes("invalid top-31 root"));
+    await expect(vault.publishMerkleRoot(1, root, snapshotBlock, 31, 1000))
+      .to.be.revertedWithCustomError(vault, "InvalidWinnerCount");
+    expect(await vault.rootPublished(1)).to.equal(false);
+    expect(await vault.winnerCount(1)).to.equal(0n);
+  });
+
   it("allows a revocable finalizer key to publish roots but not administer the vault", async function () {
     const { owner, player, outsider, token, production, vault, start, season } = await fixture();
     await vault.setAuthorizedFinalizer(1, outsider.address, true);
@@ -156,6 +169,8 @@ describe("MerklePrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "WinnerMustOwnParcel");
     await expect(vault.connect(player).claimPrize(1, 99, 1, 1000, []))
       .to.be.revertedWithCustomError(vault, "InvalidProof");
+    await expect(vault.connect(player).claimPrize(1, 100, 2, 1000, []))
+      .to.be.revertedWithCustomError(vault, "NoPrize");
     await token.connect(player).transfer(outsider.address, 100);
     expect(await token.balanceOf(player.address)).to.equal(0n);
     expect(await token.rankingScoreOf(player.address)).to.equal(100n);
