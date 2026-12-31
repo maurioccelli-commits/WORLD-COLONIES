@@ -2,13 +2,13 @@
 
 > **Alcance:** este flujo prepara temporadas nuevas con propietario individual o Safe con umbral configurable. La creación y los despliegues se realizan en World Chain Sepolia; cuando el propietario es una Safe, las llamadas administrativas quedan en un lote JSON para que la Safe las ejecute. No se despliega ni ejecuta nada en Mainnet.
 
-Este flujo está limitado a **World Chain Sepolia (chainId 4801)**. No despliega ni ejecuta nada en Mainnet.
+Este flujo admite World Chain Sepolia (chainId 4801) y World Chain Mainnet (chainId 480). Mainnet exige confirmaciones explícitas adicionales y configuración de liquidez; que el script lo permita no autoriza su ejecución. No se ha desplegado ni ejecutado nada en Mainnet.
 
 ## Separación de responsabilidades
 
 1. **Crear la temporada:** el primer script prepara la llamada `SeasonManager.createSeason`. Con una Safe, genera un JSON para Safe Transaction Builder; con propietario EOA, la ejecuta directamente.
 2. **Desplegar activos y módulos:** después de crear la temporada, la cuenta operadora despliega diez contratos nuevos: `SeasonalLandNFT`, `CombatAvatarNFT`, `SeasonalLandSale`, `CombatAvatarSale`, `RankingEngine`, `ProductionEngine`, `LandProgression`, `SeasonEventEngine`, `CombatEngine` y un `AdminAssetController` exclusivo de esa temporada. Cada NFT se configura con el `seasonId` confirmado y reinicia su ID local desde `00001`.
-3. **Configurar la temporada:** si el propietario es una Safe, el script genera un lote JSON con catorce llamadas administrativas. La Safe las ejecuta con el umbral de firmas que tenga configurado (por ejemplo, 1/1 o 2/3). Si el propietario es una EOA, el script ejecuta esas llamadas desde la billetera propietaria.
+3. **Configurar la temporada:** si el propietario es una Safe, el script genera un lote JSON con diecisiete llamadas administrativas. La Safe las ejecuta con el umbral de firmas que tenga configurado (por ejemplo, 1/1 o 2/3). Si el propietario es una EOA, el script ejecuta esas llamadas desde la billetera propietaria.
 
 Cada temporada tiene sus propios contratos NFT de parcelas y avatares, sus propias ventas y su propio controlador administrativo. Los identificadores visibles son `PLOT S1 00001`, `PLOT S2 00001`, etc.; el array compacto de parcelas pertenece al NFT de esa temporada y almacena los IDs locales realmente acuñados.
 
@@ -44,26 +44,29 @@ Ejecutar:
 npm run prepare:season-modules
 ```
 
-El script está limitado a World Chain Sepolia (4801), exige al menos una hora de margen (configurable, nunca menos de 15 minutos), comprueba que no exista un lote previo y rechaza temporadas que ya tengan NFT o módulos registrados. Despliega diez contratos. La metadata de las colecciones muestra nombres como `PLOT S2 00001` y `AVATAR S2 00001`. En modo Safe, transfiere la propiedad de ambos NFT a la Safe y prepara el lote administrativo; no lo ejecuta. El lote se ejecuta con el umbral configurado en la Safe; no se presupone un esquema 2/3. Las ventas permanecen sin iniciar.
+El script admite World Chain Sepolia (4801) y Mainnet (480), pero en Mainnet exige las confirmaciones explícitas y la configuración de liquidez descritas arriba; exige al menos una hora de margen (configurable, nunca menos de 15 minutos), comprueba que no exista un lote previo y rechaza temporadas que ya tengan NFT o módulos registrados. Despliega diez contratos. La metadata de las colecciones muestra nombres como `PLOT S2 00001` y `AVATAR S2 00001`. En modo Safe, transfiere la propiedad de ambos NFT a la Safe y prepara el lote administrativo; no lo ejecuta. El lote se ejecuta con el umbral configurado en la Safe; no se presupone un esquema 2/3. Las ventas permanecen sin iniciar.
 
 ## Paso 3 — revisar y ejecutar el lote Safe
 
 El lote base contiene diecisiete llamadas administrativas. Si se configura el destino de liquidez, añade las llamadas correspondientes a ese módulo:
 
 1. `SeasonManager.setSeasonAvatarNFT(seasonId, avatarNFT)`.
-2. `PrizeVault.setSaleAuthorization(landSale, true)`.
-3. `PrizeVault.setSaleAuthorization(avatarSale, true)`.
-4. `landNFT.setAdminController(controller)`.
-5. `avatarNFT.setAdminController(controller)`.
-6. `LandProgression.setAdminController(controller)`.
-7. `SeasonManager.setSeasonRankingEngine(seasonId, rankingEngine)`.
-8. `SeasonManager.setSeasonEventEngine(seasonId, eventEngine)`.
-9. `PrizeVault.setRankingEngine(seasonId, rankingEngine)`.
-10. `PrizeVault.setPrizeSchedule(seasonId, approved30PositionSchedule)`.
+2. `ProductionEngine.setLandProgression(landProgression)`.
+3. `LandProgression.setProductionEngine(productionEngine)`.
+4. `PrizeVault.setSaleAuthorization(landSale, true)`.
+5. `PrizeVault.setSaleAuthorization(avatarSale, true)`.
+6. `SeasonalLandNFT.setAdminController(controller)`.
+7. `CombatAvatarNFT.setAdminController(controller)`.
+8. `LandProgression.setAdminController(controller)`.
+9. `SeasonManager.setSeasonRankingEngine(seasonId, rankingEngine)`.
+10. `SeasonManager.setSeasonEventEngine(seasonId, eventEngine)`.
 11. `SeasonManager.setSeasonModule(seasonId, productionEngine, true, false)`.
 12. `SeasonManager.setSeasonModule(seasonId, landProgression, false, true)`.
 13. `SeasonManager.setSeasonModule(seasonId, combatEngine, false, true)`.
-14. `SeasonManager.setSeasonClosureModules(seasonId, productionEngine, prizeVault)`.
+14. `PrizeVault.setSaleAuthorization(consumables, true)`.
+15. `CombatConsumables.setCombatEngine(combatEngine)`.
+16. `CombatEngine.setConsumables(consumables)`.
+17. `SeasonManager.setSeasonClosureModules(seasonId, productionEngine, prizeVault)`.
 
 La última llamada vincula el NFT de parcelas a ProductionEngine y registra los módulos necesarios para impedir que la siguiente temporada se abra antes de completar producción y premios. RankingEngine consulta el NFT de esa misma temporada; las concesiones administrativas no incrementan `purchasedLandCountOf`. La llamada 13 autoriza CombatEngine para que ProductionEngine pueda liquidar producción durante las fases de combate. Revisar todas las direcciones y el `seasonId` antes de que los firmantes requeridos por el umbral ejecuten el lote.
 
