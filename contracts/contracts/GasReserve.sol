@@ -26,7 +26,6 @@ contract GasReserve is Ownable, ReentrancyGuard {
 
     error ZeroAddress();
     error InvalidConfiguration();
-    error NotDevelopmentTreasury();
     error NotKeeper();
     error Paused();
     error StaleOrInvalidOracle();
@@ -61,7 +60,7 @@ contract GasReserve is Ownable, ReentrancyGuard {
     uint256 public spendingDay;
     bool public paused;
 
-    event Funded(address indexed treasury, uint256 amount);
+    event DevelopmentFundsPulled(address indexed treasury, uint256 amount);
     event Refilled(uint256 wldSpent, uint256 ethReceived, uint256 operatorBalance, uint256 ethUsdPrice);
     event ConfigurationChanged();
     event PauseChanged(bool paused);
@@ -117,14 +116,6 @@ contract GasReserve is Ownable, ReentrancyGuard {
 
     receive() external payable {}
 
-    /// @notice Development treasury explicitly funds this contract; no other treasury is accepted.
-    function fundFromDevelopment(uint256 amount) external {
-        if (msg.sender != developmentTreasury) revert NotDevelopmentTreasury();
-        if (amount == 0) revert InvalidConfiguration();
-        wld.safeTransferFrom(msg.sender, address(this), amount);
-        emit Funded(msg.sender, amount);
-    }
-
     function refill(uint256 amountWldIn, uint256 minEthOut, uint256 deadline)
         external onlyKeeper whenNotPaused nonReentrant returns (uint256 ethOut)
     {
@@ -143,7 +134,16 @@ contract GasReserve is Ownable, ReentrancyGuard {
             spentToday = 0;
         }
         if (spentToday + amountWldIn > maxWldPerDay) revert DailyLimitExceeded();
-        if (wld.balanceOf(address(this)) < amountWldIn) revert InsufficientWldBudget();
+        uint256 reserveWld = wld.balanceOf(address(this));
+        if (reserveWld < amountWldIn) {
+            uint256 shortfall = amountWldIn - reserveWld;
+            if (wld.balanceOf(developmentTreasury) < shortfall ||
+                wld.allowance(developmentTreasury, address(this)) < shortfall) {
+                revert InsufficientWldBudget();
+            }
+            wld.safeTransferFrom(developmentTreasury, address(this), shortfall);
+            emit DevelopmentFundsPulled(developmentTreasury, shortfall);
+        }
 
         uint256 targetWei = _usd6ToEth(targetOperatorUsd, price, decimals_);
         uint256 desiredEth = targetWei > operatorBalance ? targetWei - operatorBalance : 0;
