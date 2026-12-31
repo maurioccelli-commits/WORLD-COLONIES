@@ -224,7 +224,7 @@ La llamada de siembra requiere parámetros administrativos explícitos: precio i
 
 El contrato ordena las monedas por dirección: `currency0` es la dirección menor y `currency1` la mayor. Por eso, `amount0Max` y `amount1Max` deben corresponder a ese orden, no asumir WLD primero. `sqrtPriceX96` representa la raíz cuadrada del precio de unidades crudas `currency1/currency0`, multiplicada por (2^{96}). El cálculo off-chain debe usar las direcciones y decimales reales de ambos ERC-20. La liquidez y los máximos deben calcularse para el rango elegido; si el precio inicial no cae estrictamente dentro del rango, la transacción se revierte. Los fondos no utilizados permanecen en el gestor.
 
-La preparación de módulos admite desplegar el gestor cuando se proporcionan direcciones v4 que tengan código en esa red, y conecta las tres fuentes de WLD (parcelas, avatares y consumibles) a la misma tesorería. La documentación oficial de Uniswap publica contratos v4 para World Chain mainnet (chainId 480), pero no lista un despliegue oficial para World Chain Sepolia (4801); las direcciones de Ethereum Sepolia (11155111) no se deben reutilizar en World Chain Sepolia. Por tanto, la prueba de integración en 4801 necesita contratos v4 desplegados allí expresamente o se limita a mocks locales. Referencia de direcciones: https://developers.uniswap.org/docs/protocols/v4/deployments.
+La preparación de módulos admite el gestor de liquidez únicamente con contratos Uniswap v4 desplegados y verificados en World Chain Mainnet (chainId 480). Las direcciones deben validarse por red y bytecode antes de configurar el módulo; nunca se deben reutilizar direcciones de otras redes. Referencia oficial: https://developers.uniswap.org/docs/protocols/v4/deployments.
 
 La fuente de CLY, el precio inicial, rango, capital objetivo y política de gestión de la posición siguen requiriendo configuración/decisión administrativa antes de una siembra real. El fee tier 0,30% (`3000`) y tick spacing 60 ya están aprobados.
 
@@ -238,7 +238,6 @@ La fuente de CLY, el precio inicial, rango, capital objetivo y política de gest
 
 ## 10. Estado de despliegue
 
-- Existe un despliegue de prueba en World Chain Sepolia con MockWLD y ventas detenidas. Esta candidata no lo modifica.
 - No hay despliegue Mainnet ni pool Uniswap financiado.
 - PR #26 permanece en draft. No se ha fusionado ni desplegado.
 - Falta validación end-to-end de World App/MiniKit, CI verde sobre el último commit y auditoría externa.
