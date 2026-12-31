@@ -33,7 +33,16 @@ const ETH_USD_ID = ethers.id("Price-ETH/USD-6");
     const [price, updatedAt, status] = await feed.valueFor(canonicalFeedId);
     const block = await provider.getBlock("latest");
     if (price <= 0n) {
-      throw new Error(`Witnet ETH/USD feed returned no price: timestamp=${updatedAt}, status=${status}`);
+      const feedAddress = await feed.getPriceFeed(canonicalFeedId);
+      const feedDetails = new ethers.Contract(feedAddress, [
+        "function lastValue() view returns (int256,uint256,bytes32,uint256)",
+        "function pendingUpdate() view returns (bool)",
+        "function latestUpdateErrorMessage() view returns (string)"
+      ], provider);
+      const [lastPrice, lastTimestamp, , lastStatus] = await feedDetails.lastValue();
+      const pending = await feedDetails.pendingUpdate();
+      const updateError = await feedDetails.latestUpdateErrorMessage();
+      throw new Error(`Witnet ETH/USD feed returned no price: routerTimestamp=${updatedAt}, routerStatus=${status}, feed=${feedAddress}, lastPrice=${lastPrice}, lastTimestamp=${lastTimestamp}, lastStatus=${lastStatus}, pending=${pending}, updateError=${updateError}`);
     }
     expect(status).to.equal(200n);
     expect(BigInt(block.timestamp) - updatedAt).to.be.at.most(26n * 60n * 60n);
