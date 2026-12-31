@@ -185,7 +185,23 @@ jobs:
           PRIZE_CLAIMS: "10"
           SEASON_DAYS: "3"
           SEASON_BENCHMARK_REPORT_PATH: "worldchain-mainnet-season-benchmark-1000plots.json"
-        run: npm run benchmark:season
+        # Public fork RPCs can temporarily throttle the 1,000-plot state workload.
+        # Retry the complete local benchmark in a fresh Hardhat process; never reduce
+        # the configured workload or treat a partial report as a pass.
+        run: |
+          for attempt in 1 2 3; do
+            echo "1,000-plot benchmark attempt ${attempt}/3"
+            if npm run benchmark:season; then
+              exit 0
+            fi
+            status=$?
+            if [ "$attempt" -eq 3 ]; then
+              exit "$status"
+            fi
+            delay=$((attempt * 30))
+            echo "Benchmark failed; waiting ${delay}s before a clean retry."
+            sleep "$delay"
+          done
       - name: Validate 1000-plot Mainnet fork benchmark report
         run: |
           node - <<'NODE'
