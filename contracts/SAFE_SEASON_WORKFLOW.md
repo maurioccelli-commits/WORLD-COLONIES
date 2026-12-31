@@ -24,7 +24,7 @@ Ejecutar desde `contracts/`:
 npm run create:season
 ```
 
-Con propietario Safe, se crea `contracts/safe-batches/create-season-N.json`; importarlo en Transaction Builder, revisar la llamada y ejecutarla con dos firmas. Con propietario EOA, el script crea la temporada directamente. Después, consultar `SeasonManager.seasonCount()` y `SeasonManager.seasons(N)`; usar el `seasonId` y el token confirmados en cadena, no solo el número propuesto.
+Con propietario Safe, se crea `contracts/safe-batches/create-season-N.json`; importarlo en Transaction Builder, revisar la llamada y ejecutarla con las firmas que exija el umbral configurado en esa Safe (para la Safe administrativa actual, 1/1). Con propietario EOA, el script crea la temporada directamente. Después, consultar `SeasonManager.seasonCount()` y `SeasonManager.seasons(N)`; usar el `seasonId` y el token confirmados en cadena, no solo el número propuesto.
 
 ## Paso 2 — desplegar los NFT y módulos de esa temporada
 
@@ -44,11 +44,11 @@ Ejecutar:
 npm run prepare:season-modules
 ```
 
-El script está limitado a World Chain Sepolia (4801), exige al menos una hora de margen (configurable, nunca menos de 15 minutos), comprueba que no exista un lote previo y rechaza temporadas que ya tengan NFT o módulos registrados. Despliega diez contratos. La metadata de las colecciones muestra nombres como `PLOT S2 00001` y `AVATAR S2 00001`. En modo Safe, transfiere la propiedad de ambos NFT a la Safe y prepara el lote administrativo; no lo ejecuta. Las ventas permanecen sin iniciar.
+El script está limitado a World Chain Sepolia (4801), exige al menos una hora de margen (configurable, nunca menos de 15 minutos), comprueba que no exista un lote previo y rechaza temporadas que ya tengan NFT o módulos registrados. Despliega diez contratos. La metadata de las colecciones muestra nombres como `PLOT S2 00001` y `AVATAR S2 00001`. En modo Safe, transfiere la propiedad de ambos NFT a la Safe y prepara el lote administrativo; no lo ejecuta. El lote se ejecuta con el umbral configurado en la Safe; no se presupone un esquema 2/3. Las ventas permanecen sin iniciar.
 
 ## Paso 3 — revisar y ejecutar el lote Safe
 
-El lote contiene estas catorce llamadas:
+El lote base contiene diecisiete llamadas administrativas. Si se configura el destino de liquidez, añade las llamadas correspondientes a ese módulo:
 
 1. `SeasonManager.setSeasonAvatarNFT(seasonId, avatarNFT)`.
 2. `PrizeVault.setSaleAuthorization(landSale, true)`.
@@ -87,7 +87,7 @@ En Sepolia, después de revisar temporada, direcciones y saldo de gas, se puede 
 MAX_TX_GAS=<limite_decimal_verificado_del_RPC> CONFIRM_SEASON_FINALIZATION=YES SEASON_MANAGER_ADDRESS=0x... PRODUCTION_ENGINE_ADDRESS=0x... PRIZE_VAULT_ADDRESS=0x... SEASON_ID=1 npm run finalize:season
 ```
 
-`PRIZE_VAULT_ADDRESS` es obligatorio: el ejecutor verifica que corresponda al mismo SeasonManager y RankingEngine y que tenga la tabla aprobada de 30 puestos; procesa también la asignación de premios después de finalizar el ranking. El script envía transacciones reales a Sepolia; no se ejecuta durante la preparación ni se debe usar en Mainnet. Para producción debe existir un keeper/cron monitorizado que lo dispare al cierre. La blockchain no inicia transacciones por sí sola; cualquier cuenta también puede continuar los lotes permissionless.
+`PRIZE_VAULT_ADDRESS` es obligatorio: el ejecutor verifica que corresponda al mismo SeasonManager y RankingEngine y que tenga la tabla aprobada de 100 puestos; procesa también la asignación de premios después de finalizar el ranking. El script envía transacciones reales a Sepolia; no se ejecuta durante la preparación ni se debe usar en Mainnet. Para producción debe existir un keeper/cron monitorizado que lo dispare al cierre. La blockchain no inicia transacciones por sí sola; cualquier cuenta también puede continuar los lotes permissionless.
 
 
 ### Verificación del motor de eventos
