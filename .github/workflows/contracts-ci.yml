@@ -77,6 +77,8 @@ jobs:
         run: npm run test:auto-gas-batch
       - name: Test Safe Transaction Builder batches
         run: npm run test:safe-batch
+      - name: Test administrator owner types (EOA, Safe and Smart Account)
+        run: npm run test:admin-owner
       - name: Validate Sepolia integration and finalizer wiring
         run: npm run test:integration-workflow
       - name: Simulate full Ethereum Sepolia deployment on a local fork
@@ -105,9 +107,10 @@ jobs:
           WORLDCHAIN_MAINNET_FORK_URL: "https://worldchain-mainnet.g.alchemy.com/public"
           REQUIRE_ADMIN_OWNER_ADDRESS: "true"
           REQUIRE_TREASURY_ADDRESSES: "true"
-          ADMIN_OWNER_ADDRESS: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
-          DEVELOPMENT_TREASURY_ADDRESS: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
-          CREATOR_TREASURY_ADDRESS: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
+          ADMIN_OWNER_ADDRESS: "0x308794581982374cf34d91494cb9f7fdd1e2c856"
+          ADMIN_OWNER_TYPE: "smart-account"
+          DEVELOPMENT_TREASURY_ADDRESS: "0x308794581982374cf34d91494cb9f7fdd1e2c856"
+          CREATOR_TREASURY_ADDRESS: "0x308794581982374cf34d91494cb9f7fdd1e2c856"
           SEASON_DURATION_DAYS: "3"
           SEASON_START_DELAY_SECONDS: "86400"
           WLD_TOKEN_ADDRESS: "0x2cFc85d8E48F8EAB294be644d9E25C3030863003"
@@ -128,7 +131,7 @@ jobs:
           node - <<'NODE'
           const fs = require("node:fs");
           const report = JSON.parse(fs.readFileSync("worldchain-mainnet-fork-simulation.json", "utf8"));
-          const expectedOwner = "0xB893c1812872C9fAae545c58212b26b5929B96f8";
+          const expectedOwner = "0x308794581982374cf34d91494cb9f7fdd1e2c856";
           if (report.adminOwner?.toLowerCase() !== expectedOwner.toLowerCase()) throw new Error("Fork report admin owner does not match the designated wallet.");
           if (Number(report.seasonDurationSeconds) !== 3 * 24 * 60 * 60) throw new Error("Fork report season duration is not 3 days.");
           const fees = report.executionReport;
