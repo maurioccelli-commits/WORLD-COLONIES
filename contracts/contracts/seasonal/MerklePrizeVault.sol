@@ -145,7 +145,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit PrizeDepositRecorded(seasonId, msg.sender, amount);
     }
 
-    /// @notice Commits the indexer's deterministic allocation; claims remain locked for a public review period.
+    /// @notice Commits the indexer's deterministic allocation; claims remain locked for an internal 24-hour administrator review.
     function publishMerkleRoot(
         uint256 seasonId,
         bytes32 root,
