@@ -105,8 +105,6 @@ describe("Merkle ranking end-to-end", function () {
     );
     expect(await vault.merkleRoot(1)).to.equal(snapshot.root);
 
-    const publishedAt = Number(await vault.publishedAt(1));
-    await moveTo(publishedAt + 24 * 60 * 60 + 1);
     await vault.setAuditCheck(1, 0, true);
     await vault.setAuditCheck(1, 1, true);
     await vault.setAuditCheck(1, 2, true);
