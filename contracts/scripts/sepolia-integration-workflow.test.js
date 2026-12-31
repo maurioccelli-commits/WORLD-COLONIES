@@ -45,11 +45,11 @@ test("season module setup accepts only the approved consumables revenue split", 
   assert.match(moduleSetup, /approved 72\.5\/12\.5\/10\/5 distribution/);
 });
 
-test("initial deployment validates a Safe owner before transferring administrative ownership", () => {
-  assert.match(deploy, /getModulesPaginated/);
-  assert.match(deploy, /owners\.length !== 3/);
-  assert.match(deploy, /BigInt\(threshold\) !== 2n/);
-  assert.match(deploy, /modules\.length !== 0/);
+test("initial deployment validates explicit EOA, Safe or Smart Account owner type before transferring ownership", () => {
+  assert.match(deploy, /validateAdminOwner/);
+  assert.match(deploy, /ADMIN_OWNER_TYPE/);
+  assert.match(deploy, /ownerType: adminOwnerType/);
+  assert.match(deploy, /chainId === 480 && !process\\.env\\.ADMIN_OWNER_TYPE/);
 });
 
 test("initial Sepolia deployment creates and binds the season event engine", () => {
