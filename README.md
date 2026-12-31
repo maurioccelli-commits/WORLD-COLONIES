@@ -57,7 +57,7 @@ Si A ≤ D, el robo es cero. El límite del 50% aplica a cada ataque individual;
 
 ### Configuración de temporadas
 
-Cada temporada admite configuración independiente de duración total (días enteros), duración de preventa de parcelas (segundos; 72 horas predeterminadas), y precios WLD de parcelas, avatares, escudos y potenciadores. Los valores predeterminados son solo valores iniciales; no se fuerzan a temporadas posteriores. Los parámetros se fijan antes del inicio y los precios quedan congelados al comenzar.
+Cada temporada admite configuración independiente de duración total (días enteros), duración de preventa de parcelas (segundos; 72 horas predeterminadas), y precios WLD de parcelas, avatares, escudos y potenciadores. Los valores predeterminados son solo valores iniciales; no se fuerzan a temporadas posteriores. Los seis parámetros se configuran antes de la preventa y quedan bloqueados al comenzar esta.
 
 ### Ingresos y liquidez
 
