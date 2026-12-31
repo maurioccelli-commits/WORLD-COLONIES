@@ -27,6 +27,11 @@ interface IPrizeVaultRecorder {
     function recordDeposit(uint256 seasonId, uint256 amount) external;
 }
 
+interface IParcelLiquidityAccounting {
+    function supportsParcelLiquidityAccounting() external pure returns (bool);
+    function recordParcelLiquidity(uint256 amount) external;
+}
+
 interface ISeasonalLandNFT {
     function mintTo(address recipient, uint256 landId) external;
     function totalMinted() external view returns (uint256);
@@ -159,6 +164,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
             liquidityReserveAccrued = 0;
             parcelSalesSinceLiquidityBatch %= LIQUIDITY_BATCH_LANDS;
             wld.safeTransfer(treasury, accrued);
+            _recordParcelLiquidity(accrued);
             emit LiquidityBatchForwarded(parcelCount, accrued, treasury, false);
         }
     }
@@ -181,6 +187,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         liquidityReserveAccrued = 0;
         parcelSalesSinceLiquidityBatch = 0;
         wld.safeTransfer(liquidityTreasury, accrued);
+        _recordParcelLiquidity(accrued);
         emit LiquidityBatchForwarded(parcelCount, accrued, liquidityTreasury, presaleRemainder);
     }
 
@@ -233,6 +240,15 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         return (_soldLandBitmap[wordIndex] & bit) != 0 || landNFT.exists(landId);
     }
 
+    function _recordParcelLiquidity(uint256 amount) internal {
+        (bool ok, bytes memory data) = liquidityTreasury.staticcall(
+            abi.encodeWithSelector(IParcelLiquidityAccounting.supportsParcelLiquidityAccounting.selector)
+        );
+        if (ok && data.length >= 32 && abi.decode(data, (bool))) {
+            IParcelLiquidityAccounting(liquidityTreasury).recordParcelLiquidity(amount);
+        }
+    }
+
     function _executePurchase(uint256[] memory landIds) internal returns (uint256 firstLandId) {
         if (!saleStarted) revert SaleNotStarted();
         uint256 quantity = landIds.length;
@@ -275,6 +291,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
             liquidityReserveAccrued = 0;
             parcelSalesSinceLiquidityBatch = totalParcelCount % LIQUIDITY_BATCH_LANDS;
             wld.safeTransfer(liquidityTreasury, batchAmount);
+            _recordParcelLiquidity(batchAmount);
             emit LiquidityBatchForwarded(totalParcelCount, batchAmount, liquidityTreasury, false);
         } else {
             parcelSalesSinceLiquidityBatch = totalParcelCount;
