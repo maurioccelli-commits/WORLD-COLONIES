@@ -110,7 +110,7 @@ El gestor AMM de producción y su operación completa aún no están listos. Has
 - El indexador debe reconstruir el ranking al bloque snapshot. El indexador y `rankingApiUrl` siguen pendientes de despliegue/configuración.
 - El worker de publicación Merkle está implementado, pero permanece deshabilitado hasta configurar su clave operativa separada, RPC, permisos revocables y workflow.
 - Nunca usar la clave owner para el worker. El permiso de finalizador se concede por temporada y debe poder revocarse.
-- La raíz publicada tiene una ventana de revisión de 24 horas.
+- No hay espera de 24 horas. Tras publicar la raíz, el administrador ejecuta las verificaciones de ranking, billeteras elegibles y cálculos desde la pestaña administrativa. Solo con las tres en OK puede lanzar manualmente los claims.
 - El ganador debe tener una parcela comprada esa temporada y quemar exactamente tantos CLY como puntos de ranking para cobrar el premio WLD. La quema y el pago son atómicos.
 - El plazo de reclamo es de 30 días desde la finalización.
 
