@@ -19,16 +19,23 @@ describe("GasReserve", function () {
     );
     await wld.mint(dev.address, ethers.parseEther("100"));
     await wld.connect(dev).approve(await reserve.getAddress(), ethers.parseEther("100"));
-    await reserve.connect(dev).fundFromDevelopment(ethers.parseEther("20"));
     await adapter.fund({ value: ethers.parseEther("2") });
     await ethers.provider.send("hardhat_setBalance", [operator, "0x0"]);
     return { safe, dev, operator, keeper, outsider, wld, oracle, adapter, reserve };
   }
 
-  it("accepts funding only from the configured development treasury", async function () {
-    const { reserve, outsider } = await fixture();
-    await expect(reserve.connect(outsider).fundFromDevelopment(1))
-      .to.be.revertedWithCustomError(reserve, "NotDevelopmentTreasury");
+  it("automatically pulls WLD only from the configured Development treasury", async function () {
+    const { reserve, dev, outsider, keeper, wld } = await fixture();
+    const amount = ethers.parseEther("1");
+    await wld.mint(outsider.address, amount);
+    await wld.connect(outsider).approve(await reserve.getAddress(), amount);
+    const devBefore = await wld.balanceOf(dev.address);
+    const outsiderBefore = await wld.balanceOf(outsider.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await reserve.connect(keeper).refill(amount, ethers.parseEther("0.0015"), now + 100);
+    expect(await wld.balanceOf(dev.address)).to.equal(devBefore - amount);
+    expect(await wld.balanceOf(outsider.address)).to.equal(outsiderBefore);
+    expect(await wld.balanceOf(await reserve.getAddress())).to.equal(0n);
   });
 
   it("does not refill while operator balance is at or above USD 2", async function () {
@@ -49,13 +56,15 @@ describe("GasReserve", function () {
     const after = await ethers.provider.getBalance(operator);
     expect(after - before).to.equal(ethers.parseEther("0.0015"));
     expect(await adapter.lastRecipient()).to.equal(await reserve.getAddress());
-    expect(await wld.balanceOf(await reserve.getAddress())).to.equal(ethers.parseEther("19"));
+    expect(await wld.balanceOf(await reserve.getAddress())).to.equal(0n);
+    expect(await wld.balanceOf(dev.address)).to.equal(ethers.parseEther("99"));
   });
 
 
   it("lets the Safe return unused WLD only to the original Development treasury", async function () {
     const { reserve, safe, dev, outsider, wld } = await fixture();
     const amount = ethers.parseEther("2");
+    await wld.connect(dev).transfer(await reserve.getAddress(), amount);
     const devBefore = await wld.balanceOf(dev.address);
     const reserveBefore = await wld.balanceOf(await reserve.getAddress());
     await reserve.connect(safe).setPaused(true);
