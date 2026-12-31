@@ -5,6 +5,8 @@ const DEFAULT_RPC = "https://worldchain-mainnet.g.alchemy.com/public";
 const DEFAULT_QUOTER = "0x10158D43e6cc414deE1Bd1eB0EfC6a5cBCfF244c";
 const DEFAULT_WLD = "0x2cFc85d8E48F8EAB294be644d9E25C3030863003";
 const DEFAULT_WETH = "0x4200000000000000000000000000000000000006";
+const ETH_USD_FEED_ID = "0x3d15f7018db5cc80838b684361aaa100bfadf8a11e02d5c1c92e9c6af47626c8";
+const MAX_ORACLE_AGE = 26 * 60 * 60;
 
 const RESERVE_ABI = [
   "function operator() view returns (address)",
@@ -25,8 +27,7 @@ const RESERVE_ABI = [
 ];
 const ERC20_ABI = ["function balanceOf(address) view returns (uint256)"];
 const FEED_ABI = [
-  "function decimals() view returns (uint8)",
-  "function latestRoundData() view returns (uint80,int256,uint256,uint256,uint80)"
+  "function valueFor(bytes32 currencyPairId) view returns (int256 value,uint256 timestamp,uint256 status)"
 ];
 const ADAPTER_ABI = [
   "function poolFee() view returns (uint24)",
@@ -112,21 +113,21 @@ async function main() {
   }
   if (paused) return console.log(JSON.stringify({ status: "paused" }));
 
-  const [block, operatorBalance, feedDecimals, round, adapterWeth, fee] = await Promise.all([
+  const [block, operatorBalance, round, adapterWeth, fee] = await Promise.all([
     provider.getBlock("latest"),
     provider.getBalance(operator),
-    new ethers.Contract(feedAddress, FEED_ABI, provider).decimals(),
-    new ethers.Contract(feedAddress, FEED_ABI, provider).latestRoundData(),
+    new ethers.Contract(feedAddress, FEED_ABI, provider).valueFor(ETH_USD_FEED_ID),
     new ethers.Contract(adapterAddress, ADAPTER_ABI, provider).weth(),
     new ethers.Contract(adapterAddress, ADAPTER_ABI, provider).poolFee()
   ]);
-  const [roundId, answer, , updatedAt, answeredInRound] = round;
+  const [answer, updatedAt, status] = round;
   if (answer <= 0n || updatedAt === 0n || updatedAt > BigInt(block.timestamp) ||
-      BigInt(block.timestamp) - updatedAt > 3600n || answeredInRound < roundId) {
-    throw new Error("ETH/USD oracle is stale or invalid");
+      BigInt(block.timestamp) - updatedAt > BigInt(MAX_ORACLE_AGE) || status !== 200n) {
+    throw new Error("Witnet ETH/USD oracle is stale or invalid");
   }
 
   const price = answer;
+  const feedDecimals = 6;
   const operatorUsd = ethToUsd6(operatorBalance, price, feedDecimals);
   if (operatorUsd >= minUsd) {
     return console.log(JSON.stringify({ status: "healthy", operatorUsd6: operatorUsd.toString() }));
