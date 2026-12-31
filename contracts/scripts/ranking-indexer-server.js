@@ -60,8 +60,6 @@ function rateAllowed(ip) {
  return entry.count<=60;
 }
 async function getFinalSnapshot(seasonId) {
- const key="final:"+seasonId,existing=cache.get(key);
- if(existing&&Date.now()-existing.at<CACHE_TTL_MS)return existing.value;
  const vaultAddress=await manager.prizeVaultForSeason(seasonId);
  if(!vaultAddress||/^0x0{40}$/i.test(vaultAddress))throw Object.assign(new Error("Prize vault is not configured."),{status:409});
  const vault=new Contract(vaultAddress,VAULT_ABI,provider);
@@ -69,6 +67,12 @@ async function getFinalSnapshot(seasonId) {
   vault.rootPublished(seasonId),vault.seasonFinalized(seasonId),vault.merkleRoot(seasonId),vault.snapshotBlock(seasonId)
  ]);
  if(!published)throw Object.assign(new Error("Final Merkle root has not been published."),{status:409});
+ // A cancelled and republished root must never reuse the previous root's cached snapshot.
+ const key="final:"+seasonId+":"+root.toLowerCase()+":"+snapshotBlock.toString();
+ const existing=cache.get(key);
+ if(existing&&Date.now()-existing.at<CACHE_TTL_MS) {
+  return {...existing.value,seasonFinalized:finalized,merkleRoot:root};
+ }
  const snapshot=await buildSeasonSnapshot({
   provider,seasonManagerAddress:MANAGER_ADDRESS,seasonId,
   fromBlock:fromBlockFor(seasonId),snapshotBlock:Number(snapshotBlock)
