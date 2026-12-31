@@ -35,25 +35,24 @@ Cada variable otorga un punto a quien obtiene el mejor resultado. Si varios part
 
 El desempate asigna posiciones consecutivas. Cuando el orden queda resuelto, cada jugador cobra el porcentaje de su posición: no se suman ni comparten premios.
 
-## Distribución de premios: 100 posiciones
+## Distribución de premios: 30 posiciones
 
 | Puesto | Porcentaje base |
 |---|---:|
-| 1.º | 15% |
-| 2.º | 10% |
-| 3.º | 7% |
-| 4.º | 5% |
-| 5.º | 4% |
-| 6.º | 3,5% |
-| 7.º | 3% |
-| 8.º | 2,5% |
-| 9.º | 2% |
-| 10.º | 1,5% |
-| 11.º–30.º | 1% cada uno |
-| 31.º–50.º | 0,5% cada uno |
-| 51.º–100.º | 0,33% cada uno |
+| 1.º | 20% |
+| 2.º | 15% |
+| 3.º | 10% |
+| 4.º | 8% |
+| 5.º | 7% |
+| 6.º | 6% |
+| 7.º | 5% |
+| 8.º | 4% |
+| 9.º | 3% |
+| 10.º | 2% |
+| 11.º–20.º | 1,5% cada uno |
+| 21.º–30.º | 0,5% cada uno |
 
-Los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo cuando hay menos de 100 ganadores. Los residuos indivisibles de la unidad mínima de WLD se asignan de forma determinista a los puestos superiores. El indexador limita el ranking a las primeras 100 posiciones después de resolver los desempates. Si el pozo contiene cero WLD, el snapshot Merkle no crea ganadores ni asignaciones reclamables; el ranking en vivo sigue disponible para consulta.
+El porcentaje correspondiente a las posiciones vacantes se redistribuye en partes iguales entre los ganadores reales cuando hay menos de 30. Los residuos indivisibles de la unidad mínima de WLD se asignan de forma determinista a los puestos superiores. El indexador limita el ranking a las primeras 30 posiciones después de resolver los desempates. Si el pozo contiene cero WLD, el snapshot Merkle no crea ganadores ni asignaciones reclamables; el ranking en vivo sigue disponible para consulta.
 
 ## Formato y API Merkle
 
@@ -64,7 +63,7 @@ Endpoints:
 - `GET /api/seasons/:seasonId/ranking`
 - `GET /api/seasons/:seasonId/proof/:wallet`
 
-El endpoint de ranking sirve hasta 100 participantes en vivo antes de publicar la raíz y las asignaciones Merkle finales después de la publicación. Respeta SeasonManager módulo 5. El endpoint de prueba permanece disponible para una raíz finalizada; el vault controla de forma independiente el módulo 7 para claims.
+El endpoint de ranking sirve hasta 30 participantes en vivo antes de publicar la raíz y las asignaciones Merkle finales después de la publicación. Respeta SeasonManager módulo 5. El endpoint de prueba permanece disponible para una raíz finalizada; el vault controla de forma independiente el módulo 7 para claims.
 
 ## Ciclo on-chain
 
