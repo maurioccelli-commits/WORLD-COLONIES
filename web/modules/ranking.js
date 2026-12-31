@@ -49,13 +49,15 @@ async function refreshRanking(signal){
  const sessionEpoch=walletSessionEpoch,requestedWallet=wallet,currentRanking=ranking,currentToken=token,currentProvider=provider,currentVault=vault,currentSeason=season;
  const isCurrent=()=>!signal?.aborted&&sessionEpoch===walletSessionEpoch&&requestedWallet===wallet;
  if(cfg.rankingApiUrl){await refreshMerkleRanking(signal,sessionEpoch,requestedWallet,currentToken,currentProvider,currentVault);return}
- if(!currentRanking){
+ if(!cfg.rankingApiUrl){
   const balance=await currentToken.rankingScoreOf(requestedWallet);
   if(!isCurrent())return;
   setText("myScore",fmt(balance/1000000000000n,6));
   setText("rankingState","Indexador externo pendiente");
   setText("rankingLiveStatus","SIN INDEXADOR · configurar rankingApiUrl");
-  $("rankingList").innerHTML='<div class="empty">El ranking se calcula fuera de la blockchain. El servicio del indexador todavía no está configurado.</div>';
+  setDisabled("claimPrizeBtn",true);setDisabled("finalizeBtn",true);
+  notice("prizeNotice","La clasificación oficial y los premios requieren el indexador externo Merkle.","warn");
+  $("rankingList").innerHTML='<div class="empty">La clasificación oficial se publica mediante el indexador externo y la raíz Merkle. El ranking on-chain alternativo no se utiliza para ordenar ni distribuir premios.</div>';
   return
  }
  const [rankingFinalized,finalizationStarted]=await Promise.all([currentRanking.finalized(),currentRanking.finalizationStarted()]);
@@ -116,6 +118,11 @@ async function refreshPublicRanking(signal){
   }catch(error){if(!signal?.aborted)setText("rankingLiveStatus","SIN DATOS · "+(error.message||"indexador no disponible"))}
   return;
  }
+ if(!signal?.aborted){
+  $("rankingList").innerHTML='<div class="empty">La clasificación oficial se publica mediante el indexador externo Merkle. El ranking on-chain alternativo no es una fuente válida de posiciones ni premios.</div>';
+  setText("rankingLiveStatus","SIN INDEXADOR · configurar rankingApiUrl");
+ }
+ return;
  const currentRanking=liveRanking;
  if(!currentRanking){if(!signal?.aborted)setText("rankingLiveStatus","LIVE · esperando contratos");return}
  const [finalized,finalizationStarted]=await Promise.all([currentRanking.finalized(),currentRanking.finalizationStarted()]);
