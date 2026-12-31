@@ -9,7 +9,7 @@ Rama: `mainnet-season-readiness`
 
 - HEAD validado antes de esta actualización documental: `548d96c3efc3fd6430ad62caaf479f477aa2687f`.
 - PR #29 está abierto y todavía no está fusionado.
-- No se han enviado transacciones desde esta candidata ni se ha modificado el despliegue Sepolia existente.
+- No se han enviado transacciones desde esta candidata. El despliegue Sepolia anterior es legado y no forma parte de la validación ni del lanzamiento.
 - No hay despliegue WORLD COLONIES en World Chain Mainnet.
 - La rama está preparada para completar la revisión e integración de código; no debe confundirse con una versión productiva lista para abrir ventas.
 
@@ -19,13 +19,11 @@ Rama: `mainnet-season-readiness`
 - Devnet CI: success.
 - World Colonies contracts: success.
 - World Colonies preview checks: success.
-- Compilación Solidity, pruebas unitarias, ranking stress, indexador/Merkle, validación JS, diario persistente de compras, scripts de despliegue, lotes de gas, Safe batches, tipos de owner EOA/Safe/Smart Account y wiring de finalización Sepolia: success.
+- Compilación Solidity, pruebas unitarias, ranking stress, indexador/Merkle, validación JS, diario persistente de compras, scripts de despliegue, lotes de gas, Safe batches y tipos de owner EOA/Safe/Smart Account: success.
 - Simulación de despliegue World Chain Mainnet en fork local y validación de su informe: success.
 - Benchmark de 1.000 parcelas en fork local Mainnet: success; 10 jugadores, 100 parcelas por jugador, 1.000 parcelas compradas, 10 lotes de finalización de producción de 100 y 10 claims de premios.
 - Benchmark de 100 jugadores: success.
 - Benchmark de 1.000 jugadores: success en EVM local; no es una medición de tarifas ni una simulación de fork World Chain.
-- Simulación de despliegue World Chain Sepolia: success.
-- Verificación read-only de la integración Sepolia existente: success.
 - Los informes y lockfiles están guardados como artefactos de GitHub Actions.
 
 ## Límites de lo que demuestran las pruebas
@@ -37,17 +35,17 @@ Rama: `mainnet-season-readiness`
 - El indexador no está alojado y `rankingApiUrl` sigue vacío.
 - El worker Merkle permanece desactivado hasta configurar y autorizar una wallet operativa separada.
 - El flag `WC_WORLD_APP_BATCH_READY` debe permanecer desactivado hasta validar en dispositivo real la compra agrupada.
-- `web/sepolia-game.html` / `web/sepolia-game-config.js` corresponden a un cliente legado del despliegue anterior y contienen flujos/reglas antiguos; no son una UI de prueba válida para esta candidata.
-- `.github/workflows/deploy-worldchain-sepolia.yml` está fijado a la revisión antigua `1b6dac455d2acde53f47447062fcc55a42da95ec`; no despliega el HEAD de PR #29.
+- `web/sepolia-game.html` / `web/sepolia-game-config.js` y los workflows de Sepolia son componentes legados de una prueba técnica anterior. No reproducen WLD real, Smart Account, patrocinio de gas ni MiniKit de World App; no son una ruta de prueba válida para esta candidata y no son requisito de aprobación.
 
-## Condiciones antes de una prueba pública en World App
+## Condiciones antes de la integración real en World App
 
-1. Preparar un workflow de despliegue Sepolia específico para el HEAD aprobado, con confirmación manual, verificación de wallet, token de prueba y chain ID 4801.
-2. Desplegar una nueva instancia de contratos en Sepolia sin reutilizar el SeasonManager anterior ni sus contratos incompatibles.
-3. Actualizar `sepolia-game-config.js` o crear un cliente de prueba compatible con los contratos actuales; no apuntar la Mini App Mainnet a direcciones de testnet.
-4. Ejecutar pruebas reales de conexión, autorización administrativa, aprobación WLD, compra agrupada, producción, combate, consumibles y claims.
-5. Desplegar y probar el indexador/API antes de abrir una temporada que dependa del ranking externo.
-6. Mantener ventas detenidas hasta aprobar los parámetros de temporada, destinos de tesorería y checklist administrativo.
+1. Desplegar la candidata aprobada en World Chain Mainnet únicamente después de autorización explícita y con las ventas detenidas.
+2. Configurar las direcciones verificadas de contratos Mainnet y el indexador/API alojado.
+3. Conectar la Mini App mediante World App/MiniKit y validar Smart Account, firma, patrocinio de gas y operaciones reales.
+4. Validar compra agrupada, producción, combate, consumibles, ranking y claims en un entorno controlado, sin abrir preventa hasta aprobar todas las verificaciones administrativas.
+5. Configurar y autorizar la wallet operativa del worker Merkle y verificar el procedimiento de publicación de raíz y habilitación manual de claims.
+
+Sepolia no se utilizará como paso intermedio ni como criterio de aceptación. Las simulaciones sobre fork Mainnet y las pruebas EVM locales validan contratos y lógica, pero no sustituyen la integración real con World App.
 
 ## Seguridad y alcance
 
