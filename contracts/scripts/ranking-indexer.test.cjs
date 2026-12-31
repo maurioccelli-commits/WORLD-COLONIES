@@ -79,6 +79,25 @@ test("equal primary scores are assigned consecutive ranks after tie-break orderi
  assert.notEqual(winners[0].amount,winners[1].amount);
 });
 
+test("105-way cutoff tie is deterministic and allocates exactly the top 100",()=>{
+ const rows=Array.from({length:105},(_,i)=>({
+  account:"0x"+(i+1).toString(16).padStart(40,"0"),
+  score:50n*RANKING_SCALE,
+  productionScore:30n*RANKING_SCALE,
+  theftScore:20n*RANKING_SCALE,
+  validTheftCount:4n,
+  lastScoreAccruedAt:123n
+ })).reverse();
+ const ranked=rankCandidates(rows);
+ const winners=allocatePrizes(ranked,100000n);
+ assert.equal(ranked.length,105);
+ assert.equal(winners.length,100);
+ assert.equal(winners[0].account,"0x"+(1).toString(16).padStart(40,"0"));
+ assert.equal(winners[99].account,"0x"+(100).toString(16).padStart(40,"0"));
+ assert.deepEqual(winners.map(row=>row.rank),Array.from({length:100},(_,i)=>i+1));
+ assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),100000n);
+});
+
 test("Merkle proofs bind season, snapshot block, account, score, rank and amount",()=>{
  const entries=[
   {account:"0x0000000000000000000000000000000000000001",score:100n,rank:1,amount:500n},
