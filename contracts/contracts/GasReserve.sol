@@ -64,6 +64,8 @@ contract GasReserve is Ownable, ReentrancyGuard {
     event Refilled(uint256 wldSpent, uint256 ethReceived, uint256 operatorBalance, uint256 ethUsdPrice);
     event ConfigurationChanged();
     event PauseChanged(bool paused);
+    event RecoveredToDevelopment(uint256 amount);
+    event NativeSweptToOperator(uint256 amount);
 
     modifier onlyKeeper() {
         if (msg.sender != keeper && msg.sender != owner()) revert NotKeeper();
@@ -192,6 +194,22 @@ contract GasReserve is Ownable, ReentrancyGuard {
     function setPaused(bool value) external onlyOwner {
         paused = value;
         emit PauseChanged(value);
+    }
+
+    /// @notice Returns unused gas budget only to its original Development treasury.
+    function recoverWldToDevelopment(uint256 amount) external onlyOwner {
+        if (amount == 0 || amount > wld.balanceOf(address(this))) revert InsufficientWldBudget();
+        wld.safeTransfer(developmentTreasury, amount);
+        emit RecoveredToDevelopment(amount);
+    }
+
+    /// @notice Sends any accidentally retained native ETH only to the fixed operator EOA.
+    function sweepNativeEthToOperator() external onlyOwner nonReentrant {
+        uint256 amount = address(this).balance;
+        if (amount == 0) revert InvalidConfiguration();
+        (bool ok,) = payable(operator).call{value: amount}("");
+        if (!ok) revert NativeTransferFailed();
+        emit NativeSweptToOperator(amount);
     }
 
     function _readEthUsdPrice() internal view returns (uint256 price, uint8 decimals_) {
