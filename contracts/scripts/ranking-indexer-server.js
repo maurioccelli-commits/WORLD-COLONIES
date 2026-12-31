@@ -211,6 +211,9 @@ const server=http.createServer(async(req,res)=>{
 
 async function start(){
  if(!Number.isSafeInteger(PORT)||PORT<1||PORT>65535)throw new Error("PORT must be a valid TCP port.");
+ if(process.env.NODE_ENV==="production"&&(typeof process.env.DEPLOYMENT_BLOCK!=="string"||process.env.DEPLOYMENT_BLOCK.trim()==="")) {
+  throw new Error("DEPLOYMENT_BLOCK is required in production; refusing to scan from block zero.");
+ }
  if(!Number.isSafeInteger(DEFAULT_FROM_BLOCK)||DEFAULT_FROM_BLOCK<0)throw new Error("DEPLOYMENT_BLOCK must be a non-negative safe integer.");
  for(const [name,value] of Object.entries(process.env)) {
   if(/^DEPLOYMENT_BLOCK_\d+$/.test(name)) {
