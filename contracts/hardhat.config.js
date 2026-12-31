@@ -22,6 +22,12 @@ module.exports = {
       // World Chain's public RPC does not expose historical hardfork activation metadata.
       // Pin the local fork EVM to Cancun, matching the Solidity compiler target.
       hardfork: "cancun",
+      chains: {
+        480: {
+          // World Chain launched with Cancun semantics; provide the fork history Hardhat lacks.
+          hardforkHistory: { cancun: 0 }
+        }
+      },
       chainId: forkWorldChainMainnet ? 480 : (forkWorldChainSepolia ? 4801 : (forkEthereumSepolia ? 11155111 : devnetChainId)),
       ...((forkEthereumSepolia || forkWorldChainMainnet || forkWorldChainSepolia) ? { forking: { url: forkUrl } } : {}),
       accounts: { mnemonic: "test test test test test test test test test test test junk", count: 20 }
