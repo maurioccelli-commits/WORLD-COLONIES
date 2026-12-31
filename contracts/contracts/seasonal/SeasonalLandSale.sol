@@ -14,6 +14,7 @@ interface ISaleSeasonRouter {
     function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
     function isLandSalesWindowOpen(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
+    function landPresaleDurationOf(uint256 seasonId) external view returns (uint64);
     function seasonLandNFT(uint256 seasonId) external view returns (address);
     function landPriceOf(uint256 seasonId) external view returns (uint256);
 }
@@ -167,7 +168,9 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     function flushLiquidityReserve() external nonReentrant {
         uint256 seasonId = landNFT.seasonId();
         (, uint64 startTime, uint64 endTime) = seasonManager.seasons(seasonId);
-        if (block.timestamp < startTime) revert LiquidityBatchNotReady();
+        uint64 presaleDuration = seasonManager.landPresaleDurationOf(seasonId);
+        uint256 presaleEnd = uint256(startTime) > presaleDuration ? uint256(startTime) - presaleDuration : 0;
+        if (block.timestamp < presaleEnd) revert LiquidityBatchNotReady();
         bool firstFlush = !presaleRemainderFlushed;
         if (!firstFlush && block.timestamp < endTime) revert LiquidityBatchNotReady();
         if (!liquidityTreasuryConfigured || liquidityTreasury == address(this)) revert InvalidLiquidityTreasury();
