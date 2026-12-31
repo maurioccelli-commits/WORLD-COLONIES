@@ -36,7 +36,7 @@ interface ISeasonV4PositionManager {
     function modifyLiquidities(bytes calldata unlockData, uint256 deadline) external payable;
 }
 
-/// @notice Holds the season's WLD liquidity allocation and treasury-supplied CLY, then seeds one hookless Uniswap v4 position.
+/// @notice Earmarks parcel-sale WLD and treasury-supplied CLY for one hookless Uniswap v4 position.
 /// @dev No token is minted here. CLY must be transferred in from the project's existing season-token treasury balance.
 contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
@@ -167,7 +167,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     }
 
     /// @notice Initializes the WLD/CLY pool and mints the first position in one atomic transaction.
-    /// @dev The owner supplies the approved initial price, fee tier, range and off-chain-computed liquidity amount.
+    /// @dev The initial WLD maximum cannot exceed the amount recorded by the parcel sale; CLY is held by the season treasury manager.
     function seedPool(
         uint24 fee,
         int24 tickSpacing,
@@ -302,6 +302,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         uint256 amount0Spent = before0 - asset0.balanceOf(address(this));
         uint256 amount1Spent = before1 - asset1.balanceOf(address(this));
         if (amount0Spent == 0 && amount1Spent == 0) revert InsufficientLiquidityFunds();
+        uint256 wldAmountSpent = currency0 == address(wld) ? amount0Spent : amount1Spent;
+        parcelWldAccrued = wldAmountSpent >= parcelWldAccrued ? 0 : parcelWldAccrued - wldAmountSpent;
         emit LiquidityPositionIncreased(positionTokenId, liquidity, amount0Spent, amount1Spent);
     }
 
