@@ -107,7 +107,7 @@ La simulación local de fork de World Chain Mainnet ejercitó los contratos real
 - La wallet del worker debe ser separada y tener saldo suficiente para el gas, que en World Chain se paga en WLD. El administrador concede `setAuthorizedFinalizer(seasonId, wallet, true)` por temporada; ese permiso solo publica la raíz y puede revocarse con `false`. El administrador también puede cancelar una raíz no finalizada con `cancelMerkleRoot(seasonId)`.
 - Configurar en GitHub Actions el secreto `MERKLE_FINALIZER_PRIVATE_KEY`, el RPC secreto de la red, y las variables `MERKLE_FINALIZER_NETWORK`, `SEASON_MANAGER_ADDRESS` y `DEPLOYMENT_BLOCK`; `SEASON_ID` es opcional. El script descubre ProductionEngine y MerklePrizeVault desde SeasonManager.
 - El root requiere revisión operativa de 24 horas. La revisión no es un challenge on-chain.
-- Claims verifican la puntuación y la posición de la hoja Merkle y pagan WLD una sola vez. No se quema CLY ni se exige conservar tokens; el plazo de 30 días corre desde el cierre de temporada.
+- Claims verifican la puntuación y la posición de la hoja Merkle. El ganador debe tener una parcela comprada esa temporada y quemar exactamente tantos CLY como puntos de ranking para recibir WLD; la quema y el pago son atómicos. El plazo de reclamo es de 30 días desde la finalización.
 
 ## 9. Condiciones de no-go
 
