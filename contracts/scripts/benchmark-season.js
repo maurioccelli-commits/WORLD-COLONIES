@@ -20,6 +20,25 @@ function integerEnv(name, fallback, min, max) {
   return value;
 }
 
+async function withRpcRetry(operation, label) {
+  const maxAttempts = 7;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      const message = String(error && (error.shortMessage || error.message || error));
+      const retryable = /429|too many requests|rate.?limit|503|502|timed? out|socket hang up|ECONNRESET/i.test(message);
+      if (!retryable || attempt === maxAttempts) {
+        throw new Error(label + " failed after " + attempt + " attempt(s): " + message);
+      }
+      const delayMs = Math.min(10_000, 300 * (2 ** (attempt - 1)));
+      console.warn(label + " was rate-limited or temporarily unavailable; retrying in " + delayMs + "ms (" + attempt + "/" + maxAttempts + ").");
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    }
+  }
+  throw new Error(label + " exhausted retry attempts.");
+}
+
 function percentile(values, fraction) {
   if (!values.length) return 0n;
   const sorted = [...values].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
@@ -132,10 +151,18 @@ async function main() {
         maxFeePerGas: transaction.maxFeePerGas,
         maxPriorityFeePerGas: transaction.maxPriorityFeePerGas
       });
-      const [l1, operator] = await Promise.all([
-        feeOracle.getL1Fee(unsigned.unsignedSerialized),
-        feeOracle.getOperatorFee(receipt.gasUsed)
-      ]);
+      // Query the forked fee oracle sequentially and retry transient upstream
+      // throttling. Parallel oracle calls can trip public RPC 429 limits during
+      // the 1,000-plot workload even though all game transactions execute locally.
+      const l1 = await withRpcRetry(
+        () => feeOracle.getL1Fee(unsigned.unsignedSerialized),
+        "World Chain L1 fee oracle"
+      );
+      await new Promise(resolve => setTimeout(resolve, 100));
+      const operator = await withRpcRetry(
+        () => feeOracle.getOperatorFee(receipt.gasUsed),
+        "World Chain operator fee oracle"
+      );
       row.executionFeeWei += BigInt(receipt.gasUsed) * estimatedGasPriceWei;
       row.l1FeeWei += BigInt(l1);
       row.operatorFeeWei += BigInt(operator);
