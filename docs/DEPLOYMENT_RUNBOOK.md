@@ -52,7 +52,7 @@ No pegar claves privadas en chat, issues, repositorio ni logs. Las firmas de Saf
 
 La integración SeasonLiquidityManager está implementada y probada en fork local. La prueba de fork no es un despliegue real.
 
-- El 5% WLD de ventas de parcelas es la única fuente de WLD para la primera posición.
+- El 5% WLD de todos los ingresos de la DApp es la única fuente de WLD para la primera posición.
 - Se procesa por lotes de 10 ventas; al cierre de la preventa de tres días se procesa el remanente parcial.
 - La contraparte CLY procede de la tesorería del proyecto mediante la ruta administrativa limitada, previa al inicio y con destino fijo.
 - Precio 0,00005 WLD/CLY, fee 3000 y tick spacing 60 están fijados.
