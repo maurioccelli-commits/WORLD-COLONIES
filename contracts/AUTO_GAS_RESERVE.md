@@ -84,3 +84,21 @@ From `contracts/`:
 ## Deployment argument preparation
 
 The preparation script converts the one-time `ETH_USD_PRICE_USD` input into the fixed USD 2-equivalent wei minimum. It requires explicit `GAS_RESERVE_TARGET_ETH`, per-refill and daily WLD caps, cooldown, Safe, WLD, Development treasury, Operator, Keeper and adapter addresses. It prints constructor arguments but never deploys, signs or broadcasts. Record the quote source and timestamp and review every argument before deployment.
+
+## Scheduled Keeper automation
+
+The repository now includes `.github/workflows/gas-reserve-keeper.yml`, a five-minute GitHub Actions schedule with a manual dispatch option. It runs the existing one-shot Keeper script and is protected by the repository variable `GAS_RESERVE_ENABLED`, which must remain unset/false until activation is fully reviewed.
+
+Required GitHub Actions secrets:
+- `GAS_RESERVE_ADDRESS`: deployed GasReserve address.
+- `GAS_RESERVE_KEEPER_PRIVATE_KEY`: private key for the dedicated Keeper EOA only.
+- `WORLDCHAIN_RPC_URL`: optional override for the World Chain Mainnet RPC (the script has a public default, but a reliable provider is recommended).
+- `GAS_RESERVE_ALERT_WEBHOOK`: optional alert destination.
+
+Optional repository variables:
+- `GAS_RESERVE_ENABLED=true`: explicit final activation switch; do not set before deployment, Safe adapter binding and finite Development WLD allowance are verified.
+- `WORLDCHAIN_UNISWAP_V3_QUOTER`: optional Quoter override.
+- `GAS_RESERVE_QUOTE_BUFFER_BPS`: 0–500; default 100 (1%).
+
+The Keeper key must be added directly to GitHub Actions Secrets by the account owner; it must never be committed or pasted into chat. GitHub Actions minutes/plan limits apply. The schedule does not create or deploy contracts and does not refill anything while the activation switch is off. First activation should be manually dispatched and monitored after the full on-chain configuration is verified.
+
