@@ -1,0 +1,41 @@
+# Automatic Gas Reserve — World Chain Mainnet
+
+## Approved operating target
+
+- Chain: World Chain Mainnet (chain ID 480).
+- Gas asset: native ETH only. The operator is an EOA and receives native ETH.
+- Operator EOA: `0x289Eb5E14F2679c1824E2FcE51Ebee6f033f4e6f`.
+- Administrative Safe: `0x9980305c44450fC469b307640F6861eCE6Ec2cA2`.
+- Funding source: only the Development & Operations allocation (12.5% of eligible game revenue); never prize funds (72.5%), creator funds (10%), or the separate CLY/WLD liquidity allocation (5%).
+- Refill trigger: operator native-ETH balance falls below USD 2 equivalent.
+- Initial pilot operator funding has already been sent separately: 0.00375 ETH (transaction `0x261bf62d378b372726697f7f54dad6aa89c17ac2542e05f8e48319719db925ea`).
+
+## Required transaction path
+
+1. A permissionless/keeper monitor reads the operator's native ETH balance and a trusted ETH/USD price feed.
+2. When balance is below USD 2, the keeper requests a refill.
+3. A dedicated GasReserve contract spends only its WLD balance, which is funded from the Development treasury under a capped allowance/budget.
+4. A reviewed Uniswap adapter swaps WLD for **native ETH** (not WETH). The adapter must use the canonical World Chain Uniswap deployment and a verified WLD/ETH pool/router path; it must not assume that a WLD/WETH pool returns native ETH.
+5. The GasReserve contract forwards native ETH to the single allowlisted operator EOA.
+6. The contract enforces per-refill and rolling daily limits, minimum output/slippage, stale-oracle rejection, a cooldown, pause, and non-reentrancy. Safe controls configuration and emergency pause; keeper cannot change destinations, limits, treasury, oracle, or adapter.
+
+## Important implementation constraints
+
+- The USD threshold is a value, not a fixed ETH amount. Compute the required ETH from a trusted, fresh ETH/USD oracle. Do not hardcode an ETH quantity because the USD/ETH price changes.
+- Never route through WETH unless an explicit unwrap step is part of the reviewed adapter. Preferred output is native ETH in one swap path.
+- The keeper only triggers the contract. It must not custody Development WLD or have authority to redirect the ETH recipient.
+- Keep the 12.5% allocation's ledger separate: only an explicit gas budget amount may be transferred from Development treasury to GasReserve. Do not silently sweep the entire development balance.
+- The operator must retain enough ETH to pay for its own keeper-trigger transaction. If it reaches zero, an independent funded keeper/relayer is required; a contract cannot wake itself up.
+- No Mainnet contract deployment, approvals, swaps, or transfers are authorized by this specification.
+
+## Required verification before Mainnet activation
+
+1. Unit tests: below-threshold trigger, above-threshold no-op, stale/zero oracle rejection, wrong-chain configuration, wrong operator rejection, adapter revert, slippage failure, insufficient WLD, per-refill cap, daily cap, cooldown, pause/unpause, reentrancy, and unauthorized configuration.
+2. Fork tests against World Chain Mainnet: verify the exact pool/router/adapter addresses, WLD token, native-ETH output semantics, quote and swap behavior, actual gas cost, and operator receipt.
+3. Accounting tests: only the Development gas budget is spendable; prize, creator, and liquidity allocations are unreachable.
+4. Operational tests: keeper outage, operator low balance, oracle outage, failed swap, and depleted Development gas budget all fail closed and alert without draining other funds.
+5. Deploy the adapter and GasReserve only after addresses and oracle are verified from authoritative deployments and Safe approves the configuration.
+
+## Status
+
+This document records the approved USD 2 threshold and security requirements. It is not a deployed or executable gas-refill system. The repository still needs the GasReserve contract, audited/reviewed Uniswap native-ETH adapter, oracle integration, keeper, and automated tests before activation.
