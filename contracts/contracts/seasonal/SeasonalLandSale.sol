@@ -168,10 +168,9 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     function flushLiquidityReserve() external nonReentrant {
         uint256 seasonId = landNFT.seasonId();
         (, uint64 startTime, uint64 endTime) = seasonManager.seasons(seasonId);
-        uint64 presaleDuration = seasonManager.landPresaleDurationOf(seasonId);
-        uint256 presaleEnd = uint256(startTime) > presaleDuration ? uint256(startTime) - presaleDuration : 0;
-        if (block.timestamp < presaleEnd) revert LiquidityBatchNotReady();
         bool firstFlush = !presaleRemainderFlushed;
+        // The first remainder flush closes the presale at season start, not when presale opens.
+        if (firstFlush && block.timestamp < startTime) revert LiquidityBatchNotReady();
         if (!firstFlush && block.timestamp < endTime) revert LiquidityBatchNotReady();
         if (!liquidityTreasuryConfigured || liquidityTreasury == address(this)) revert InvalidLiquidityTreasury();
         bool presaleRemainder = firstFlush && block.timestamp < endTime;
