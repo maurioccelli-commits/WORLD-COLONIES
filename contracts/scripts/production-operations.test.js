@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, "../..");
 const deploy = fs.readFileSync(path.join(__dirname, "deploy.js"), "utf8");
 const moduleSetup = fs.readFileSync(path.join(__dirname, "deploy-season-modules.js"), "utf8");
 const finalizer = fs.readFileSync(path.join(__dirname, "finalize-season.js"), "utf8");
+const productionVerifier = fs.readFileSync(path.join(__dirname, "verify-mainnet.js"), "utf8");
 const keeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/season-finalizer.yml"), "utf8");
 const merkleFinalizer = fs.readFileSync(path.join(__dirname, "finalize-merkle-season.js"), "utf8");
 const merkleWorkerWorkflow = fs.readFileSync(path.join(root, ".github/workflows/merkle-season-finalizer.yml"), "utf8");
@@ -39,6 +40,15 @@ test("keeper refuses a mismatched production engine and requires the configured 
   assert.match(finalizer, /PRIZE_VAULT_ADDRESS debe ser un contrato desplegado/);
   assert.match(finalizer, /prizeVault\.rankingEngineOf\(seasonId\)/);
   assert.match(finalizer, /BigInt\(scheduleLength\) !== 100n/);
+});
+
+test("Mainnet verifier enforces the approved 100-position prize schedule", () => {
+  assert.match(productionVerifier, /chainId !== 480/);
+  assert.match(productionVerifier, /Array\(20\)\.fill\(100\)/);
+  assert.match(productionVerifier, /Array\(20\)\.fill\(50\)/);
+  assert.match(productionVerifier, /Array\(50\)\.fill\(33\)/);
+  assert.match(productionVerifier, /ranking\.maxWinners\(\)\) === 100n/);
+  assert.match(productionVerifier, /scheduleLength === 100/);
 });
 
 test("future season setup deploys fresh per-season NFT collections, sales and controller and prevents duplicates", () => {
