@@ -400,7 +400,7 @@ describe("Seasonal land sale", function () {
     expect(await land.totalMinted()).to.equal(3n);
   });
 
-  it("allows purchases only from the 1–16,0 sale range", async function () {
+  it("allows purchases only from the 1–16,500 sale range", async function () {
     const { owner, buyer, outsider, land, sale } = await deployFixture();
     await sale.connect(owner).startSale();
     await sale.connect(buyer).buyLand(16500);
@@ -411,7 +411,7 @@ describe("Seasonal land sale", function () {
     await expect(sale.connect(outsider).buyLand(18000)).to.be.revertedWithCustomError(sale, "InvalidLandId");
   });
 
-  it("restricts NFT sale minting to IDs 1–16,0 even if the sale is misconfigured", async function () {
+  it("restricts NFT sale minting to IDs 1–16,500 even if the sale is misconfigured", async function () {
     const [owner, buyer, outsider] = await ethers.getSigners();
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);
