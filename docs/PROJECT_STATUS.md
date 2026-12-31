@@ -22,7 +22,7 @@
 - La producción se liquida con precisión por segundo; reclamos individuales o agrupados respetan el cooldown contractual. La liquidación final llega al segundo exacto de cierre.
 - Solo puede robarse producción pendiente que siga almacenada en la parcela; el CLY ya reclamado en la wallet queda protegido.
 - Combate en rondas globales de seis horas. Se lee el saldo CLY actual de la wallet y se divide entre los avatares; atacar no reserva ni quema CLY.
-- Reparto contractual único de todos los ingresos de la DApp: 72,5% premios / 12,5% desarrollo y operación / 10% creador / 5% liquidez. La presentación pública muestra el 72,5% destinado al pozo y el 27,5% restante agregado, sin desglosar destinos internos.
+- Reparto contractual único de todos los ingresos de la DApp: 72,5% premios / 12,5% desarrollo y operación (incluido el gas de la DApp) / 10% creador / 5% liquidez. La presentación pública muestra el 72,5% destinado al pozo y el 27,5% restante agregado, sin desglosar destinos internos.
 - Ranking final externo con Merkle, hasta 100 posiciones; para cobrar se exige una parcela comprada en la temporada y quemar CLY equivalente a la puntuación final exacta. La quema y el pago WLD son atómicos.
 
 ## 3. Contratos y módulos incorporados
