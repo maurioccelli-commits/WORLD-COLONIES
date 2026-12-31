@@ -230,6 +230,9 @@ async function main() {
   let liquidityManager = null;
   const deploySeasonLiquidityManager =
     localWorldChainMainnetFork || process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER === "true";
+  if (chainId === 480 && !liquidityTreasuryAddress && !deploySeasonLiquidityManager) {
+    throw new Error("World Chain Mainnet requires a liquidity treasury contract for the approved 5% revenue allocation.");
+  }
   if (deploySeasonLiquidityManager && liquidityTreasuryAddress) {
     throw new Error("Do not combine DEPLOY_SEASON_LIQUIDITY_MANAGER with LIQUIDITY_TREASURY_ADDRESS.");
   }
