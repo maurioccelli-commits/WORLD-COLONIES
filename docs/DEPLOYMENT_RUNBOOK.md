@@ -27,7 +27,7 @@ Este runbook describe los pasos posteriores a la integración en `main`. Ningún
 - Tierra: 1 WLD.
 - Avatar: 2,50 WLD.
 - Escudo y potenciador: 0,05 WLD cada uno.
-- Reparto contractual único de todos los ingresos de la DApp: 72,5% premios / 12,5% desarrollo y operación / 10% creador / 5% liquidez.
+- Reparto contractual único de todos los ingresos de la DApp: 72,5% premios / 12,5% desarrollo y operación (incluido el gas de la DApp) / 10% creador / 5% liquidez.
 - Precio de referencia CLY: 0,00005 WLD.
 - Uniswap v4: fee 0,30% (3000), tick spacing 60, Hook cero.
 - Los precios se configuran por temporada antes del inicio y quedan congelados al comenzar.
