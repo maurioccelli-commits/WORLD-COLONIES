@@ -265,9 +265,6 @@ jobs:
           if-no-files-found: error
       - name: Validate modular Devnet host
         run: node --check ../devnet/server.js && find ../devnet/src -type f -name "*.js" -print0 | xargs -0 -n1 node --check && node --test ../devnet/test/*.test.js
-      # Full Sepolia MockWLD history verification is intentionally not part of per-commit CI.
-      # It already passed for this fixed token and remains a mandatory pre-deployment guard
-      # inside deploy-worldchain-sepolia.yml before any new deployment transaction.
   ranking-stress:
     runs-on: ubuntu-latest
     defaults:
