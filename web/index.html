@@ -399,6 +399,17 @@ body.home-page .wallet #walletState{display:inline!important}
       <div class="healthActions"><button type="button" onclick="downloadAdminSafeBatch()">Descargar lote JSON</button></div>
     </section>
   </section>
+  <section class="panel" id="prizeAuditPanel" style="margin-top:12px">
+    <h3>🔐 Auditoría interna y habilitación de premios</h3>
+    <p class="small muted">Control exclusivo de administración. Después de las 24 horas, ejecutá las tres comprobaciones. Cada resultado se registra on-chain; los jugadores no participan en esta revisión.</p>
+    <div class="healthGrid">
+      <article class="healthItem"><div class="healthHead"><b>1. Ranking</b><span class="healthState" id="prizeAuditCheck0Status">Pendiente</span></div><div class="healthDetail">Reconstrucción del ranking, orden de puestos y coincidencia de la raíz Merkle.</div><div class="healthActions"><button id="prizeAuditCheck0Btn" class="secondary" onclick="runPrizeAuditCheck(0)" disabled>Comprobar ranking</button></div></article>
+      <article class="healthItem"><div class="healthHead"><b>2. Billeteras</b><span class="healthState" id="prizeAuditCheck1Status">Pendiente</span></div><div class="healthDetail">Wallets únicas, parcelas de temporada, puntuación on-chain y pruebas Merkle.</div><div class="healthActions"><button id="prizeAuditCheck1Btn" class="secondary" onclick="runPrizeAuditCheck(1)" disabled>Comprobar billeteras</button></div></article>
+      <article class="healthItem"><div class="healthHead"><b>3. Cálculos</b><span class="healthState" id="prizeAuditCheck2Status">Pendiente</span></div><div class="healthDetail">Porcentajes, normalización, redondeos, importes y suma total del pozo.</div><div class="healthActions"><button id="prizeAuditCheck2Btn" class="secondary" onclick="runPrizeAuditCheck(2)" disabled>Comprobar cálculos</button></div></article>
+    </div>
+    <div class="notice" id="prizeAuditSummary" style="margin-top:10px" role="status" aria-live="polite">Esperando publicación de la raíz y fin de la ventana de revisión.</div>
+    <div class="healthActions" style="margin-top:10px"><button id="launchPrizeClaimsBtn" onclick="launchPrizeClaims()" disabled>Lanzar claim de premios</button></div>
+  </section>
   <section class="panel" style="margin-top:12px">
     <h3>🏅 Salvaguarda de entrega manual de premios</h3>
     <p class="small muted">Solo permite pagar a una billetera que ya figure como ganadora y tenga un importe asignado por el cierre on-chain. No modifica posiciones ni importes.</p>
