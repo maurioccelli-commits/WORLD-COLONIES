@@ -161,7 +161,7 @@ body.home-page .wallet #walletState{display:inline!important}
 <main class="wrap">
 <header class="top">
   <div class="brand"><div class="logo"></div><div><div class="eyebrow">World Chain · Seasonal strategy</div><h1>WORLD COLONIES</h1></div></div>
-  <div class="wallet"><span id="walletState" class="status">Billetera desconectada</span><select id="seasonSelect" class="field hidden" style="width:auto;max-width:180px;padding:9px" onchange="selectSeason()"></select><button id="connectBtn" onclick="connectWallet()">Conectar World App</button><button class="secondary hidden" id="faucetBtn" onclick="requestDevnetFaucet()">Saldo de prueba</button></div>
+  <div class="wallet"><span id="walletState" class="status">Billetera desconectada</span><select id="seasonSelect" class="field hidden" style="width:auto;max-width:180px;padding:9px" onchange="selectSeason()"></select><button id="connectBtn" onclick="connectWallet()">Conectar World App</button><button class="secondary" id="connectAdminBtn" onclick="connectAdminWallet().catch(e=>setText('adminAccessStatus',e.message||String(e)))">Conectar MetaMask · Administración</button><button class="secondary hidden" id="faucetBtn" onclick="requestDevnetFaucet()">Saldo de prueba</button></div>
 </header>
 <section class="hero">
   <div class="heroText"><div class="eyebrow" id="seasonLabel">Frontera estacional</div><h2>Conquistá territorio.<br>Defendé tu colonia.</h2><p>Comprá parcelas con WLD, generá tokens de temporada, atacá territorios rivales y competí por el pozo de premios.</p><span class="pill" id="networkPill">Vista previa visual · contratos aún no activos</span></div>
@@ -384,7 +384,7 @@ body.home-page .wallet #walletState{display:inline!important}
       <button class="secondary" type="button" onclick="previewSeasonCreation()">Actualizar vista previa</button>
       <button type="button" id="prepareSeasonCreationBtn" onclick="prepareSeasonCreation()" disabled>Preparar creación</button>
     </div>
-    <p class="small muted" style="margin-top:8px">La creación no abre ventas ni despliega los módulos del juego. En modo Safe se prepara un JSON para dos firmas; con propietario individual, la billetera solicitará confirmación antes de enviar la transacción. Solo World Chain Mainnet (chain ID 480). La ejecución directa requiere World App; si la administración pertenece a una Safe 2-de-3, se prepara un lote para firmar.</p>
+    <p class="small muted" style="margin-top:8px">La creación no abre ventas ni despliega los módulos del juego. Con la Safe administrativa 1/1 se prepara un JSON para la firma de la EOA propietaria desde Safe Transaction Builder. Solo World Chain Mainnet (chain ID 480). Para administrar, conectá la MetaMask independiente que controla la Safe WORLD COLONIES 1/1. Las operaciones se preparan como lotes y se firman/ejecutan desde Safe Transaction Builder; esta conexión nunca transmite transacciones administrativas directamente.</p>
   </section>
 <section class="panel" style="margin-top:12px">
     <h3>⚙️ Controles administrativos por módulo</h3>
@@ -393,8 +393,8 @@ body.home-page .wallet #walletState{display:inline!important}
     <div id="adminOperationsGrid" class="healthGrid" aria-live="polite"></div>
     <div class="healthMeta" id="adminOperationsStatus" style="margin-top:10px" role="status" aria-live="polite">Sin consulta de estados.</div>
     <section id="safeAdminBatchPanel" class="panel" style="margin-top:12px" hidden>
-      <h4>Firma administrativa Safe 2-de-3</h4>
-      <p class="small muted">El lote no ejecuta cambios. Descargalo, importalo en Safe Transaction Builder y completá las dos firmas requeridas antes de ejecutarlo.</p>
+      <h4>Firma administrativa Safe 1/1</h4>
+      <p class="small muted">El lote no ejecuta cambios. Descargalo, abrí Safe Transaction Builder, importalo y revisá la operación. La EOA propietaria debe firmar y ejecutar desde la Safe 1/1.</p>
       <textarea id="safeAdminBatchJson" class="field" rows="10" readonly aria-label="Lote JSON para Safe Transaction Builder"></textarea>
       <div class="healthActions"><button type="button" onclick="downloadAdminSafeBatch()">Descargar lote JSON</button></div>
     </section>
@@ -419,7 +419,7 @@ body.home-page .wallet #walletState{display:inline!important}
       <button class="secondary" id="inspectManualPrizeBtn" onclick="inspectManualPrize()">Verificar premio asignado</button>
       <button id="manualPrizePayBtn" disabled onclick="manualPayPrize()">Entregar premio manualmente</button>
     </div>
-    <div class="notice" id="manualPrizeStatus" style="margin-top:9px" role="status" aria-live="polite">Primero verificá el premio del ganador. La ejecución requiere conectar la propia Safe 2-de-3.</div>
+    <div class="notice" id="manualPrizeStatus" style="margin-top:9px" role="status" aria-live="polite">Primero verificá el premio del ganador. La ejecución requiere la firma de la EOA propietaria a través de la Safe 1/1.</div>
   </section>
   <section class="panel" style="margin-top:12px">
     <h3>🎛️ Concesión administrativa de parcelas</h3>
