@@ -132,11 +132,11 @@ jobs:
           COMBAT_AVATAR_PRICE_WLD: "2.5"
           SHIELD_PRICE_WLD: "0.05"
           ATTACK_BOOST_PRICE_WLD: "0.05"
-          # Approved consumables split supplied to the local fork simulation; Mainnet still requires explicit deployment parameters.
-          CONSUMABLE_PRIZE_BPS: "7250"
-          CONSUMABLE_DEVELOPMENT_BPS: "1250"
-          CONSUMABLE_CREATOR_BPS: "1000"
-          CONSUMABLE_LIQUIDITY_BPS: "500"
+          # Single approved DApp revenue split supplied to the local fork simulation; Mainnet still requires explicit deployment parameters.
+          REVENUE_PRIZE_BPS: "7250"
+          REVENUE_DEVELOPMENT_BPS: "1250"
+          REVENUE_CREATOR_BPS: "1000"
+          REVENUE_LIQUIDITY_BPS: "500"
           DEPLOYMENT_REPORT_PATH: "worldchain-mainnet-fork-simulation.json"
         run: npm run simulate:worldchain-mainnet-fork
       - name: Validate World Chain Mainnet fork report matches approved setup
