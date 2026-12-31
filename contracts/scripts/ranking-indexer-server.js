@@ -150,7 +150,7 @@ async function getRanking(seasonId) {
     seasonId,mode:"merkle-final",finalized:snapshot.seasonFinalized,
     snapshotBlock:snapshot.snapshotBlock,root:snapshot.root,
     winnerCount:snapshot.winnerCount,
-    entries:snapshot.entries.map(({account,score,score6,productionScore6,theftScore6,validTheftCount,lastScoreAccruedAt,tieBreakPoints,rank,amount})=>({account,score,score6,productionScore6,theftScore6,validTheftCount,lastScoreAccruedAt,tieBreakPoints,rank,amount}))
+    entries:snapshot.entries.map(({account,score,score6,productionScore6,theftScore6,validTheftCount,lastScoreAccruedAt,tieBreakPoints,rank,amount,proof})=>({account,score,score6,productionScore6,theftScore6,validTheftCount,lastScoreAccruedAt,tieBreakPoints,rank,amount,proof}))
    };
   }
  }
