@@ -67,14 +67,25 @@ async function main() {
   const localWorldChainMainnetFork = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true" && network.name === "hardhat" && chainId === 480;
   const localWorldChainSepoliaFork = process.env.HARDHAT_FORK_WORLDCHAIN_SEPOLIA === "true" && network.name === "hardhat" && chainId === 4801;
   const localWorldChainFork = localWorldChainMainnetFork || localWorldChainSepoliaFork;
-  if (chainId === 480 && !localWorldChainMainnetFork) {
-    throw new Error(
-      "MAINNET BLOCKED: public deployment remains disabled pending explicit authorization, verified Mainnet configuration, current CI and gas validation. " +
-      "Do not deploy or accept real WLD."
-    );
+  const publicWorldChainMainnet = chainId === 480 && !localWorldChainMainnetFork;
+  if (publicWorldChainMainnet) {
+    if (process.env.ALLOW_WORLDCHAIN_MAINNET_DEPLOYMENT !== "YES" ||
+        process.env.WORLDCHAIN_MAINNET_DEPLOYMENT_CONFIRMATION !== "WORLD-COLONIES-REAL-SEASON") {
+      throw new Error("MAINNET BLOCKED: set both explicit deployment confirmations only after reviewing the live deployment plan.");
+    }
+    if (!process.env.ADMIN_OWNER_ADDRESS || !process.env.WLD_TOKEN_ADDRESS ||
+        !process.env.DEVELOPMENT_TREASURY_ADDRESS || !process.env.CREATOR_TREASURY_ADDRESS) {
+      throw new Error("Mainnet requires explicit ADMIN_OWNER_ADDRESS, official WLD_TOKEN_ADDRESS and both verified treasury addresses.");
+    }
+    if (process.env.REQUIRE_TREASURY_ADDRESSES !== "true") {
+      throw new Error("Mainnet requires REQUIRE_TREASURY_ADDRESSES=true.");
+    }
+    if (process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER !== "true") {
+      throw new Error("Mainnet requires DEPLOY_SEASON_LIQUIDITY_MANAGER=true; sales must route the 5% reserve to SeasonLiquidityManager.");
+    }
   }
   const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
-  if (!localWorldChainFork && (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId)) {
+  if (!localWorldChainFork && !publicWorldChainMainnet && (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId)) {
     throw new Error(`Unsupported chain ID ${chainId}. Expected Sepolia chain ID ${expectedSepoliaChainId}.`);
   }
 
@@ -113,13 +124,21 @@ async function main() {
 
   const price = ethers.parseUnits(landPriceWld, 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
-  const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
+  const defaultSeasonDelay = publicWorldChainMainnet ? "345600" : "86400"; // 3-day land presale plus at least one day for setup.
+  const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || defaultSeasonDelay);
   const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
   if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
   if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
+  if (publicWorldChainMainnet && seasonDelay < 262800n) {
+    throw new Error("Mainnet season start must be at least 3 days plus 1 hour away so the complete land presale can run before season start.");
+  }
+  if (publicWorldChainMainnet && seasonDurationDays !== 3n) {
+    throw new Error("The agreed Mainnet trial season must last exactly 3 days (three 24-hour phases); set SEASON_DURATION_DAYS=3.");
+  }
 
   const simulationStartBlock = await ethers.provider.getBlockNumber();
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
+  if (publicWorldChainMainnet && !wldAddress) throw new Error("Refusing to deploy MockWLD on World Chain Mainnet.");
   let wld;
   let mockWldAddress = null;
   if (wldAddress) {
@@ -139,6 +158,8 @@ async function main() {
     ? "LOCAL World Chain Mainnet fork (no public transactions)"
     : localWorldChainSepoliaFork
       ? "LOCAL World Chain Sepolia fork (no public transactions)"
+      : publicWorldChainMainnet
+      ? "World Chain Mainnet (explicitly authorized deployment)"
       : (chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia"), {
     chainId,
     deployer: deployer.address,
@@ -641,7 +662,9 @@ async function main() {
   }
 
   console.log(JSON.stringify(addresses, null, 2));
-  console.log("Deployment is incomplete by design: both sales remain paused/not started; no mainnet deployment.");
+  console.log(publicWorldChainMainnet
+    ? "Mainnet contracts deployed and wired. Parcel sales remain closed until the administrator opens the 3-day presale after completing the separate preflight; avatar sales open automatically in phase 2."
+    : "Deployment is incomplete by design: both sales remain paused/not started; no public Mainnet deployment.");
 }
 
 main().catch(error => {
