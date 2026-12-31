@@ -15,7 +15,7 @@ A la fecha de esta versión:
 - La Safe independiente `0x9980305c44450fC469b307640F6861eCE6Ec2cA2` fue creada en World Chain con un propietario y umbral 1/1, controlada por la EOA MetaMask independiente. La cuenta personal World Money queda fuera de la administración del proyecto.
 - La creación fue confirmada en la interfaz de Safe, pero todavía falta verificar bytecode, propietarios, umbral y módulos directamente en World Chain. Hasta completar esa lectura, no se considera validada como owner on-chain.
 - El workflow histórico de Sepolia y su dirección EOA MetaMask no representan el owner administrativo Mainnet.
-- El cliente actual está declarado como Mini App exclusivo de World App. Las operaciones administrativas ya usan el adaptador nativo de MiniKit (`sendTransaction`) y reciben `userOpHash`, que luego se reconcilia con la transacción on-chain. Por lo tanto, **la Smart Account podría ser compatible sin agregar un flujo MetaMask**, siempre que sea la dirección que el proveedor conecta y que pueda ejercer el ownership contractual.
+- La administración prevista utiliza la Safe independiente 1/1, controlada por la EOA MetaMask independiente. El flujo de firma y la interfaz administrativa deben conectarse a esa Safe; no se debe tratar la cuenta personal World Money como owner ni asumir que MiniKit administra directamente esta Safe.
 
 **Conclusión:** todavía no es un problema de que estés conectando mal la billetera. Faltan el despliegue/configuración Mainnet y una ruta de firma compatible con la billetera administradora elegida. No importes ni compartas tu frase semilla o clave privada en World App, GitHub, Render ni conmigo para intentar resolverlo.
 
@@ -23,14 +23,14 @@ A la fecha de esta versión:
 
 Antes de anunciar que tienes acceso administrativo deben cumplirse todos estos puntos:
 
-1. El PR aprobado y su CI completamente verde; MiniKit y el flujo de firma probados en un dispositivo real.
+1. El PR aprobado y su CI completamente verde; flujo de conexión y firma de Safe probado con la EOA propietaria.
 2. Despliegue Mainnet autorizado y completado, con direcciones verificadas de `SeasonManager`, tokens, NFTs, ventas, vault y módulos.
 3. `SeasonManager.owner()` debe devolver exactamente la billetera administradora designada o la Safe aprobada.
 4. Los módulos que requieren autoridad administrativa deben tener el mismo owner que `SeasonManager`; en particular, el controlador de concesiones comprueba que su owner coincida con el owner del SeasonManager.
 5. `web/config.js` debe contener las direcciones Mainnet correctas; el cliente debe comprobar chain ID `480` y no mostrar controles si la red o las direcciones no coinciden.
 6. La ruta administrativa debe comprobar que la cuenta conectada sea el owner contractual. Para esta Safe 1/1, la firma se realiza mediante MetaMask/Safe; no se debe asumir que MiniKit de World App administra esta Safe.
 7. El script de despliegue distingue explícitamente `ADMIN_OWNER_TYPE=smart-account`, `safe`, `eoa` o `auto`. Para Smart Account exige bytecode en la red objetivo; no basta con que la dirección tenga formato válido.
-8. Debe probarse en World App que la dirección conectada sea la Smart Account candidata y que pueda ejecutar llamadas de owner. No hace falta introducir MetaMask si esta ruta pasa las pruebas.
+8. Debe probarse en Safe que la EOA propietaria pueda proponer y ejecutar una llamada administrativa inocua a través de la Safe 1/1, sin usar la cuenta personal World Money.
 9. Debe ejecutarse una prueba de acceso positiva con la billetera owner y pruebas negativas con otra billetera no autorizada.
 10. El panel debe mostrar la dirección owner leída de la cadena y un diagnóstico claro de por qué deniega el acceso cuando no coincide.
 
@@ -38,7 +38,7 @@ No se debe transferir el ownership ni abrir ventas como parte de una prueba de i
 
 ## 3. Cómo entrar cuando esté habilitado
 
-1. Abrir la Mini App oficial desde World App, en la versión que se haya validado para administración.
+1. Abrir la interfaz administrativa aprobada y conectar la EOA MetaMask que controla la Safe del proyecto.
 2. Conectar la billetera administrativa mediante el método de firma que se haya aprobado y publicado. No usar una dirección distinta para “probar”.
 3. Confirmar que la red indicada es **World Chain Mainnet (480)**.
 4. Comparar la dirección conectada, carácter por carácter, con la billetera administradora aprobada.
@@ -133,7 +133,7 @@ No firmar mensajes que pidan la frase semilla, exportar claves o conceder permis
 
 ## 7. Billetera owner, tesorería y Safe
 
-- Antes de adoptarla hay que comprobar su bytecode y mecanismo de autorización, conectar World App y verificar que `eth_requestAccounts` devuelva exactamente esa dirección, confirmar que `MiniKit.sendTransaction` produce una UserOperation cuyo `sender` sea esa dirección y ejecutar una llamada administrativa inocua en testnet. También se debe probar qué operaciones son patrocinadas y cuáles exigen autofinanciación en WLD.
+- Antes de usar la Safe hay que comprobar su bytecode, propietario EOA, umbral 1/1 y ausencia de módulos directamente en World Chain. Después, probar una llamada inocua mediante Safe Transaction Builder. Esta verificación no requiere importar ni exponer la clave de World Money.
 - La EOA MetaMask independiente controla la Safe administrativa nueva; no se utiliza la Smart Account personal World Money.
 - La Safe administrativa independiente de WORLD COLONIES ya fue creada en World Chain con un propietario y umbral 1/1. Dirección: `0x9980305c44450fC469b307640F6861eCE6Ec2cA2`. Su despliegue y sus propietarios deben verificarse on-chain antes de asignarla como owner de contratos.
 - El validador admite Safes con propietarios únicos y umbral válido (incluida 1/1), y exige que no tengan módulos habilitados. Preparar/exportar un lote Safe no ejecuta nada: la cuenta debe revisar y confirmar las llamadas según su umbral configurado.
