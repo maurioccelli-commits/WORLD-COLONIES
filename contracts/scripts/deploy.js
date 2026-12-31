@@ -83,6 +83,9 @@ async function main() {
     if (process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER !== "true") {
       throw new Error("Mainnet requires DEPLOY_SEASON_LIQUIDITY_MANAGER=true; sales must route the 5% reserve to SeasonLiquidityManager.");
     }
+    if (!process.env.LIQUIDITY_CLY_MINT_CAP || !process.env.LIQUIDITY_CLY_MINT_AMOUNT) {
+      throw new Error("Mainnet requires explicit LIQUIDITY_CLY_MINT_CAP and LIQUIDITY_CLY_MINT_AMOUNT approvals; no CLY cap or LP funding amount is guessed.");
+    }
   }
   const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
   if (!localWorldChainFork && !publicWorldChainMainnet && (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId)) {
@@ -273,6 +276,15 @@ async function main() {
     ]);
     liquidityTreasuryAddress = await liquidityManager.getAddress();
   }
+  let liquidityClyMintCap = 0n;
+  let liquidityClyMintAmount = 0n;
+  if (publicWorldChainMainnet) {
+    liquidityClyMintCap = ethers.parseEther(process.env.LIQUIDITY_CLY_MINT_CAP);
+    liquidityClyMintAmount = ethers.parseEther(process.env.LIQUIDITY_CLY_MINT_AMOUNT);
+    if (liquidityClyMintCap <= 0n || liquidityClyMintAmount <= 0n || liquidityClyMintAmount > liquidityClyMintCap) {
+      throw new Error("LIQUIDITY_CLY_MINT_AMOUNT must be positive and no greater than the approved LIQUIDITY_CLY_MINT_CAP.");
+    }
+  }
   if (liquidityTreasuryAddress) {
     if (!ethers.isAddress(liquidityTreasuryAddress) || (await ethers.provider.getCode(liquidityTreasuryAddress)) === "0x") {
       throw new Error("LIQUIDITY_TREASURY_ADDRESS debe ser un contrato válido.");
@@ -280,6 +292,22 @@ async function main() {
     await (await sale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
     await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
     await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+  }
+  if (publicWorldChainMainnet) {
+    if (!liquidityManager || liquidityTreasuryAddress.toLowerCase() !== (await liquidityManager.getAddress()).toLowerCase()) {
+      throw new Error("Mainnet liquidity treasury must be the SeasonLiquidityManager deployed for this season.");
+    }
+    await (await manager.configureLiquidityTreasury(seasonId, liquidityTreasuryAddress, liquidityClyMintCap)).wait();
+    await (await manager.mintLiquidityTreasury(seasonId, liquidityClyMintAmount)).wait();
+    const seasonTokenAddress = (await manager.seasons(seasonId)).token;
+    const seasonToken = await ethers.getContractAt("SeasonToken", seasonTokenAddress);
+    const [configuredTreasury, configuredCap, mintedAmount] = await Promise.all([
+      seasonToken.liquidityTreasury(), seasonToken.liquidityMintCap(), seasonToken.liquidityMinted()
+    ]);
+    if (configuredTreasury.toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+        BigInt(configuredCap) !== liquidityClyMintCap || BigInt(mintedAmount) !== liquidityClyMintAmount) {
+      throw new Error("The CLY liquidity treasury, cap or minted amount failed on-chain verification.");
+    }
   }
 
   const production = await deployContract("ProductionEngine", [
@@ -397,6 +425,8 @@ async function main() {
     combatConsumables: await consumables.getAddress(),
     seasonLiquidityManager: liquidityManager ? await liquidityManager.getAddress() : ethers.ZeroAddress,
     liquidityTreasury: liquidityTreasuryAddress || ethers.ZeroAddress,
+    liquidityClyMintCap: liquidityClyMintCap.toString(),
+    liquidityClyMintAmount: liquidityClyMintAmount.toString(),
     landProgression: await progression.getAddress(),
     combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : localWorldChainSepoliaFork ? "SIMULATED ON LOCAL WORLD CHAIN SEPOLIA FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : chainId === 11155111 ? "DEPLOYED TO ETHEREUM SEPOLIA" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
