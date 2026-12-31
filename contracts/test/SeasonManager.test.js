@@ -90,8 +90,13 @@ describe("SeasonManager and SeasonToken", function () {
 
     await moveTo(startOne - 12 * 3600 - 1);
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
+    await manager.setSeasonPrices(1, 11, 12, 13, 14);
     await moveTo(startOne - 12 * 3600);
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+    await expect(manager.setSeasonPrices(1, 21, 22, 23, 24))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
+    await expect(manager.setLandPresaleDuration(1, 86400))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
 
     const startTwo = startOne + 12 * 86400;
     await manager["createSeason(string,string,uint64,uint64)"]("Custom Presale 2", "CP2", startTwo, 30);
@@ -320,13 +325,14 @@ describe("SeasonManager and SeasonToken", function () {
   });
 
 
-  it("configures independent WLD prices per season before start and freezes them at start", async function () {
+  it("configures independent WLD prices per season until presale begins, then freezes them", async function () {
     const [owner, outsider] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager["createSeason(string,string,uint64,uint64)"]("Prices 1", "P1", now + 1000, 20);
-    await manager["createSeason(string,string,uint64,uint64)"]("Prices 2", "P2", now + 1000 + 20 * 86400, 10);
+    const startOne = now + 10 * 86400;
+    await manager["createSeason(string,string,uint64,uint64)"]("Prices 1", "P1", startOne, 20);
+    await manager["createSeason(string,string,uint64,uint64)"]("Prices 2", "P2", startOne + 20 * 86400, 10);
 
     expect(await manager.landPriceOf(1)).to.equal(ethers.parseEther("1"));
     expect(await manager.avatarPriceOf(1)).to.equal(ethers.parseEther("2.5"));
@@ -341,7 +347,7 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.avatarPriceOf(2)).to.equal(ethers.parseEther("4"));
 
     await expect(manager.connect(outsider).setSeasonPrices(1, 1, 1, 1, 1)).to.be.reverted;
-    await ethers.provider.send("evm_setNextBlockTimestamp", [now + 1000]);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [startOne - 3 * 86400]);
     await ethers.provider.send("evm_mine", []);
     await expect(manager.setSeasonPrices(1, 1, 1, 1, 1))
       .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
