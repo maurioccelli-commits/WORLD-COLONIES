@@ -28,7 +28,7 @@ Antes de anunciar que tienes acceso administrativo deben cumplirse todos estos p
 3. `SeasonManager.owner()` debe devolver exactamente la billetera administradora designada o la Safe aprobada.
 4. Los módulos que requieren autoridad administrativa deben tener el mismo owner que `SeasonManager`; en particular, el controlador de concesiones comprueba que su owner coincida con el owner del SeasonManager.
 5. `web/config.js` debe contener las direcciones Mainnet correctas; el cliente debe comprobar chain ID `480` y no mostrar controles si la red o las direcciones no coinciden.
-6. La ruta administrativa de World App debe comprobar el `sender` de la UserOperation. El adaptador ahora exige que coincida con la dirección conectada antes de aceptar una operación administrativa. También reconoce una Smart Account propietaria como contrato owner, sin confundirla con una Safe de proyecto 2-de-3.
+6. La ruta administrativa debe comprobar que la cuenta conectada sea el owner contractual. Para esta Safe 1/1, la firma se realiza mediante MetaMask/Safe; no se debe asumir que MiniKit de World App administra esta Safe.
 7. El script de despliegue distingue explícitamente `ADMIN_OWNER_TYPE=smart-account`, `safe`, `eoa` o `auto`. Para Smart Account exige bytecode en la red objetivo; no basta con que la dirección tenga formato válido.
 8. Debe probarse en World App que la dirección conectada sea la Smart Account candidata y que pueda ejecutar llamadas de owner. No hace falta introducir MetaMask si esta ruta pasa las pruebas.
 9. Debe ejecutarse una prueba de acceso positiva con la billetera owner y pruebas negativas con otra billetera no autorizada.
