@@ -19,6 +19,9 @@ module.exports = {
   solidity: { version: "0.8.39", settings: { evmVersion: "cancun", optimizer: { enabled: true, runs: 300 }, viaIR: true } },
   networks: {
     hardhat: {
+      // World Chain Mainnet fork metadata is not fully exposed by the public RPC.
+      hardfork: "cancun",
+      chains: { 480: { hardforkHistory: { cancun: 0 } } },
       chainId: forkWorldChainMainnet ? 480 : (forkWorldChainSepolia ? 4801 : (forkEthereumSepolia ? 11155111 : devnetChainId)),
       ...((forkEthereumSepolia || forkWorldChainMainnet || forkWorldChainSepolia) ? { forking: { url: forkUrl } } : {}),
       accounts: { mnemonic: "test test test test test test test test test test test junk", count: 20 }
