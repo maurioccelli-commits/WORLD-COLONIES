@@ -166,6 +166,8 @@ async function processSeason({ manager, managerOwner, provider, operator, season
 }
 
 async function main() {
+  const network = await ethers.provider.getNetwork();
+  if (Number(network.chainId) !== 480) throw new Error("Merkle season finalization is restricted to World Chain Mainnet (480).");
   if (!process.env.SEASON_MANAGER_ADDRESS) throw new Error("Missing required environment variable: SEASON_MANAGER_ADDRESS");
   const [operator] = await ethers.getSigners();
   const manager = new ethers.Contract(process.env.SEASON_MANAGER_ADDRESS, MANAGER_ABI, operator);
