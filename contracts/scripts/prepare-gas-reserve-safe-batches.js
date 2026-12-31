@@ -57,7 +57,8 @@ function main() {
     }
   };
 
-  const devTreasurySafe = process.env.DEVELOPMENT_TREASURY_SAFE_ADDRESS;
+  const devTreasurySafe = process.env.DEVELOPMENT_TREASURY_SAFE_ADDRESS ||
+    (devTreasury === adminSafe ? devTreasury : undefined);
   if (devTreasurySafe) {
     if (getAddress(devTreasurySafe) !== devTreasury) {
       throw new Error("DEVELOPMENT_TREASURY_SAFE_ADDRESS must equal DEVELOPMENT_TREASURY_ADDRESS.");
