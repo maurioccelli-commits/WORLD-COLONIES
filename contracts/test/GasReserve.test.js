@@ -1,0 +1,70 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("GasReserve", function () {
+  async function fixture() {
+    const [safe, dev, operator, keeper, outsider] = await ethers.getSigners();
+    const Token = await ethers.getContractFactory("MockWLD");
+    const wld = await Token.deploy();
+    const Oracle = await ethers.getContractFactory("MockEthUsdFeed");
+    const oracle = await Oracle.deploy(2000n * 10n ** 8n, 8);
+    const Adapter = await ethers.getContractFactory("MockWldNativeEthAdapter");
+    const adapter = await Adapter.deploy(await wld.getAddress());
+    const Reserve = await ethers.getContractFactory("GasReserve");
+    const reserve = await Reserve.deploy(
+      safe.address, await wld.getAddress(), dev.address, operator.address, keeper.address,
+      await oracle.getAddress(), await adapter.getAddress(),
+      2_000_000, 3_000_000, ethers.parseEther("10"), ethers.parseEther("30"), 60
+    );
+    await wld.mint(dev.address, ethers.parseEther("100"));
+    await wld.connect(dev).approve(await reserve.getAddress(), ethers.parseEther("100"));
+    await reserve.connect(dev).fundFromDevelopment(ethers.parseEther("20"));
+    await adapter.fund({ value: ethers.parseEther("2") });
+    return { safe, dev, operator, keeper, outsider, wld, oracle, adapter, reserve };
+  }
+
+  it("accepts funding only from the configured development treasury", async function () {
+    const { reserve, outsider } = await fixture();
+    await expect(reserve.connect(outsider).fundFromDevelopment(1))
+      .to.be.revertedWithCustomError(reserve, "NotDevelopmentTreasury");
+  });
+
+  it("does not refill while operator balance is at or above USD 2", async function () {
+    const { reserve, operator, keeper } = await fixture();
+    await operator.sendTransaction({ to: operator.address, value: ethers.parseEther("0.001") }); // USD 2
+    await expect(reserve.connect(keeper).refill(
+      ethers.parseEther("1"), 1, (await ethers.provider.getBlock("latest")).timestamp + 100
+    )).to.be.revertedWithCustomError(reserve, "BelowThresholdNotMet");
+  });
+
+  it("swaps WLD to native ETH and tops operator up to the USD 3 target", async function () {
+    const { reserve, operator, keeper, adapter } = await fixture();
+    const before = await ethers.provider.getBalance(operator.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await reserve.connect(keeper).refill(
+      ethers.parseEther("1"), ethers.parseEther("0.001"), now + 300
+    );
+    const after = await ethers.provider.getBalance(operator.address);
+    expect(after - before).to.equal(ethers.parseEther("0.0015"));
+    expect(await adapter.lastRecipient()).to.equal(await reserve.getAddress());
+  });
+
+  it("rejects unauthorized keepers and paused execution", async function () {
+    const { reserve, outsider, safe, keeper } = await fixture();
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await expect(reserve.connect(outsider).refill(1, 1, now + 100))
+      .to.be.revertedWithCustomError(reserve, "NotKeeper");
+    await reserve.connect(safe).setPaused(true);
+    await expect(reserve.connect(keeper).refill(1, 1, now + 100))
+      .to.be.revertedWithCustomError(reserve, "Paused");
+  });
+
+  it("rejects stale oracle data", async function () {
+    const { reserve, oracle, keeper } = await fixture();
+    await oracle.setUpdatedAt(1);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await expect(reserve.connect(keeper).refill(
+      ethers.parseEther("1"), 1, now + 100
+    )).to.be.revertedWithCustomError(reserve, "StaleOrInvalidOracle");
+  });
+});
