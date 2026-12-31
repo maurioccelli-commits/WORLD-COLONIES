@@ -31,6 +31,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
 
     uint64 public constant ROOT_REVIEW_PERIOD = 1 days;
     uint64 public constant PRIZE_CLAIM_WINDOW = 30 days;
+    uint256 public constant MAX_WINNERS = 30;
 
     IERC20 public immutable wld;
     IMerkleSeasonManager public immutable seasonManager;
@@ -72,6 +73,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error WinnerMustOwnParcel();
     error RankingScoreMismatch();
     error InvalidSnapshot();
+    error InvalidWinnerCount();
     error ClaimWindowExpired();
     error PrizesAlreadySwept();
 
@@ -155,6 +157,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         if (rootPublished[seasonId]) revert RootAlreadyPublished();
         uint256 finalizedBlock = seasonToken.productionFinalizedBlock();
         if (snapshotBlock_ == 0 || snapshotBlock_ > block.number || snapshotBlock_ < finalizedBlock) revert InvalidSnapshot();
+        if (winners > MAX_WINNERS) revert InvalidWinnerCount();
         if (winners == 0) {
             if (root != bytes32(0) || allocated != 0) revert InvalidRoot();
         } else {
@@ -208,7 +211,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         if (!seasonFinalized[seasonId]) revert RootNotPublished();
         if (expiredPrizesSwept[seasonId] || block.timestamp > uint256(finalizedAt[seasonId]) + PRIZE_CLAIM_WINDOW) revert ClaimWindowExpired();
         if (prizeClaimed[seasonId][msg.sender]) revert AlreadyClaimed();
-        if (amount == 0 || rank == 0) revert NoPrize();
+        if (amount == 0 || rank == 0 || rank > winnerCount[seasonId]) revert NoPrize();
 
         (address tokenAddress,,) = seasonManager.seasons(seasonId);
         address landAddress = seasonManager.seasonLandNFT(seasonId);
