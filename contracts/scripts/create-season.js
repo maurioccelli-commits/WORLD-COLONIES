@@ -14,6 +14,7 @@ const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasonCount() view returns(uint256)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
+  "function LAND_PRESALE_DURATION() view returns(uint64)",
   "function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)",
   "function setSeasonPrices(uint256 seasonId,uint256 landPrice,uint256 avatarPrice,uint256 shieldPrice,uint256 attackBoostPrice)",
   "function setLandPresaleDuration(uint256 seasonId,uint64 durationSeconds)"
@@ -80,12 +81,14 @@ async function main() {
   const latest = await ethers.provider.getBlock("latest");
   if (!latest) throw new Error("No se pudo leer el último bloque.");
   const presaleDurationSeconds = BigInt(process.env.LAND_PRESALE_DURATION_SECONDS || "259200");
+  const defaultPresaleDurationSeconds = BigInt(await manager.LAND_PRESALE_DURATION());
+  const configurationLeadSeconds = presaleDurationSeconds > defaultPresaleDurationSeconds ? presaleDurationSeconds : defaultPresaleDurationSeconds;
   const minimumSetupLeadSeconds = BigInt(process.env.MIN_SEASON_SETUP_LEAD_SECONDS || "3600");
-  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || (presaleDurationSeconds + minimumSetupLeadSeconds).toString());
+  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || (configurationLeadSeconds + minimumSetupLeadSeconds).toString());
   if (presaleDurationSeconds < 0n || presaleDurationSeconds > 0xffffffffffffffffn) throw new Error("LAND_PRESALE_DURATION_SECONDS debe ser un uint64 no negativo.");
   if (minimumSetupLeadSeconds < 900n) throw new Error("MIN_SEASON_SETUP_LEAD_SECONDS debe ser al menos 900 segundos.");
-  if (delay < presaleDurationSeconds + minimumSetupLeadSeconds) {
-    throw new Error("SEASON_START_DELAY_SECONDS debe cubrir la preventa configurada más el margen de preparación.");
+  if (delay < configurationLeadSeconds + minimumSetupLeadSeconds) {
+    throw new Error("SEASON_START_DELAY_SECONDS debe cubrir el mayor entre la preventa configurada y la preventa predeterminada vigente, más el margen de preparación.");
   }
   let startTime = BigInt(latest.timestamp) + delay;
   if (count > 0n) {
