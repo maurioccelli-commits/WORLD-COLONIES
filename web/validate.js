@@ -98,7 +98,7 @@ for (const source of [walletSource, parcelSource, avatarSource, adminSource, rew
     throw new Error("A contract-writing module is missing the MiniKit transaction adapter.");
   }
 }
-if (!adminSource.includes("submitAtomicBatch(transactions,{provider})") ||
+if (!adminSource.includes("submitAtomicBatch(transactions,{provider,expectedSender:wallet})") ||
     !adminSource.includes("createAdminSafeBatch") ||
     !rewardsSource.includes('submitContractCall(vault,signature,args,provider)') ||
     !rewardsSource.includes('claimPrize(uint256,uint256,uint256,uint256,bytes32[])') ||
