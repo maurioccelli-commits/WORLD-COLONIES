@@ -96,7 +96,7 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 
 ## 9. Ingresos de las ventas
 
-Para las ventas de parcelas y avatares, la presentación pública informa que el **72,5%** de los ingresos va al pozo de premios y que el **27,5% restante** se destina a otros conceptos del proyecto. La interfaz pública no desglosa la participación del creador. El reparto de consumibles es el mismo que el de parcelas y avatares: 72,5/12,5/10/5.
+La distribución contractual única se aplica a todos los ingresos de la DApp: parcelas, avatares, escudos, potenciadores y cualquier otra venta. En la presentación pública se muestra el **72,5%** destinado al pozo de premios y el **27,5% restante** agregado a otros conceptos del proyecto, sin desglosar los destinos internos.
 
 ## 10. World ID
 
