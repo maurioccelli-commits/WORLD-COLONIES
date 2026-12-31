@@ -357,7 +357,7 @@ body.home-page .wallet #walletState{display:inline!important}
     <div id="activity" class="log">Esperando conexión con WORLD COLONIES…</div>
   </section>
 <section class="panel" style="margin-top:12px">    <h3>🗓️ Creador de temporadas</h3>
-    <p class="small muted">Prepará una nueva temporada con un token propio y calendario inmutable. Las tres fases se calculan automáticamente en partes iguales. La vista previa solo consulta la red; no crea ni despliega nada.</p>
+    <p class="small muted">Configurá cada temporada por separado: duración total, preventa de parcelas y precios WLD. Las tres fases se calculan automáticamente en partes iguales. La vista previa solo consulta la red; no crea ni despliega nada.</p>
     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
       <div><label class="small" for="seasonDurationPreset">Duración total</label>
         <select id="seasonDurationPreset" class="field" onchange="updateSeasonDurationMode()">
@@ -373,10 +373,10 @@ body.home-page .wallet #walletState{display:inline!important}
       <div class="notice">La preventa se configura por temporada. El inicio se programa después de la preventa y del margen operativo de preparación.</div>
     </div>
     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
-      <div><label class="small" for="seasonLandPrice">Precio parcela (WLD)</label><input id="seasonLandPrice" class="field" type="number" min="0.000000000000000001" step="any" value="1"></div>
-      <div><label class="small" for="seasonAvatarPrice">Precio avatar (WLD)</label><input id="seasonAvatarPrice" class="field" type="number" min="0.000000000000000001" step="any" value="2.5"></div>
-      <div><label class="small" for="seasonShieldPrice">Precio escudo (WLD)</label><input id="seasonShieldPrice" class="field" type="number" min="0.000000000000000001" step="any" value="0.05"></div>
-      <div><label class="small" for="seasonAttackBoostPrice">Precio potenciador (WLD)</label><input id="seasonAttackBoostPrice" class="field" type="number" min="0.000000000000000001" step="any" value="0.05"></div>
+      <div><label class="small" for="seasonLandPrice">Precio parcela (WLD)</label><input id="seasonLandPrice" class="field" type="number" min="0.000000000000000001" step="any" value="1" oninput="previewSeasonCreation().catch(()=>{})"></div>
+      <div><label class="small" for="seasonAvatarPrice">Precio avatar (WLD)</label><input id="seasonAvatarPrice" class="field" type="number" min="0.000000000000000001" step="any" value="2.5" oninput="previewSeasonCreation().catch(()=>{})"></div>
+      <div><label class="small" for="seasonShieldPrice">Precio escudo (WLD)</label><input id="seasonShieldPrice" class="field" type="number" min="0.000000000000000001" step="any" value="0.05" oninput="previewSeasonCreation().catch(()=>{})"></div>
+      <div><label class="small" for="seasonAttackBoostPrice">Precio potenciador (WLD)</label><input id="seasonAttackBoostPrice" class="field" type="number" min="0.000000000000000001" step="any" value="0.05" oninput="previewSeasonCreation().catch(()=>{})"></div>
     </div>
     <p class="small muted">Los cuatro precios se guardan en la temporada al crearla. Deben configurarse antes del inicio y quedan congelados cuando comienza.</p>
     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
