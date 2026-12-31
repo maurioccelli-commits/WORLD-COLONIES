@@ -112,12 +112,9 @@ function allocatePrizes(ranked, prizePool, schedule = PRIZE_SCHEDULE_BPS) {
   const winners = ranked.slice(0,MAX_WINNERS).map(row=>({...row}));
   if (winners.length === 0) return [];
   const occupiedWeight = schedule.slice(0,winners.length).reduce((sum,bps)=>sum+BigInt(bps),0n);
-  const undistributedWeight = BPS - occupiedWeight;
-  const denominator = BPS * BigInt(winners.length);
   for (let i=0;i<winners.length;i++) {
-    // Vacant prize positions are redistributed equally across the actual winners.
-    const effectiveWeight = BigInt(schedule[i]) * BigInt(winners.length) + undistributedWeight;
-    winners[i].amount = pool * effectiveWeight / denominator;
+    // Normalize the occupied published weights proportionally to distribute the complete pool.
+    winners[i].amount = pool * BigInt(schedule[i]) / occupiedWeight;
     winners[i].rank = i + 1;
   }
   let allocated = winners.reduce((sum,entry)=>sum+BigInt(entry.amount),0n);
