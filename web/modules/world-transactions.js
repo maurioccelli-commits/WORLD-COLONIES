@@ -57,6 +57,12 @@
   if(!HASH.test(userOpHash||""))throw fail("World App no devolvió un userOpHash válido.","INVALID_USER_OP_HASH",{result:submitted});
   if(typeof options.onSubmitted==="function"){try{await options.onSubmitted({userOpHash,sender:submitted.data?.from||null})}catch(error){error.userOpHash=userOpHash;throw error}}
   let userOperation;try{userOperation=await waitForUserOperation(userOpHash,options)}catch(error){error.userOpHash=userOpHash;throw error}
+  if(options.expectedSender){
+   if(!ADDRESS.test(options.expectedSender))throw fail("La dirección esperada de la Smart Account no es válida.","INVALID_EXPECTED_SENDER",{userOpHash});
+   const expected=options.expectedSender.toLowerCase();
+   if(submitted.data?.from&&String(submitted.data.from).toLowerCase()!==expected)throw fail("World App devolvió una cuenta remitente distinta de la billetera autorizada.","USER_OP_SENDER_MISMATCH",{userOpHash,expectedSender:options.expectedSender,submittedSender:submitted.data.from});
+   if(!userOperation.sender||!ADDRESS.test(userOperation.sender)||userOperation.sender.toLowerCase()!==expected)throw fail("La UserOperation confirmada no corresponde a la Smart Account administrativa conectada.","USER_OP_SENDER_MISMATCH",{userOpHash,expectedSender:options.expectedSender,confirmedSender:userOperation.sender||null});
+  }
   if(typeof options.onSubmitted==="function")await options.onSubmitted({userOpHash,transactionHash:userOperation.transactionHash,sender:userOperation.sender||null});
   let receipt;try{receipt=await waitForTransactionReceipt(userOperation.transactionHash,options.provider,options)}catch(error){error.userOpHash=userOpHash;error.transactionHash=userOperation.transactionHash;throw error}
   return {...userOperation,receipt,from:submitted.data?.from||null};

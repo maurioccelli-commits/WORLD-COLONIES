@@ -1,3 +1,9 @@
+async function refreshSeasonDurationRule(id=seasonId){
+ const season=await manager.seasons(id);
+ const days=Number(season.endTime-season.startTime)/86400;
+ if(Number.isFinite(days)&&days>0)setText("seasonDurationRule","Temporada de "+days+" días");
+}
+
 async function loadSeasonOptions(){
  const count=Number(await manager.seasonCount());
  if(count===0)throw Error("Todavía no hay temporadas creadas.");
@@ -16,17 +22,20 @@ async function loadSeasonOptions(){
  }
  seasonId=selected;
  select.value=String(selected);
+ await refreshSeasonDurationRule(selected).catch(()=>{});
  select.classList.remove("hidden");
 }
 
 async function loadSeasonModules(){
  const productionAddress=seasonAddress("productionEngine");
  const combatAddress=seasonAddress("combatEngine");
+ const consumablesAddress=seasonAddress("combatConsumables");
  const progressionAddress=seasonAddress("landProgression");
  const rankingAddress=seasonAddress("rankingEngine");
  production=productionAddress!==zero?new ethers.Contract(productionAddress,PRODUCTION_ABI,provider):null;
  progression=progressionAddress!==zero?new ethers.Contract(progressionAddress,LAND_PROGRESSION_ABI,provider):null;
  combat=combatAddress!==zero?new ethers.Contract(combatAddress,COMBAT_ABI,provider):null;
+ combatConsumables=consumablesAddress!==zero?new ethers.Contract(consumablesAddress,COMBAT_CONSUMABLES_ABI,provider):null;
  ranking=rankingAddress!==zero?new ethers.Contract(rankingAddress,RANK_ABI,provider):null;
 }
 
@@ -34,6 +43,7 @@ async function selectSeason(){
  const selected=Number($("seasonSelect").value);
  if(!selected||selected===seasonId)return;
  seasonId=selected;
+ await refreshSeasonDurationRule(selected).catch(()=>{});
  lastAttackBlock=0;attackFeedItems=[];renderAttackFeed();
  await loadSeasonToken();
  await initPublicLive(selected);

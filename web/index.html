@@ -21,9 +21,6 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 .world-view .wrap>.top,.world-view .wrap>.hero,.world-view .wrap>.grid,.world-view .wrap>.tabs{display:none!important}
 .world-view #page-combat.page.active{display:block;position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;margin:0;padding:0;background:#cbd1d5}
 .world-view #page-combat>.panel{position:absolute;inset:0;margin:0!important;padding:0;border:0;border-radius:0;background:transparent;overflow:hidden}
-.world-view #page-combat>.panel>.row{position:absolute;z-index:5;left:16px;top:13px;right:16px;pointer-events:none}
-.world-view #page-combat>.panel>.row>*{pointer-events:auto}
-.world-view #page-combat>.panel>.row>div{display:none}
 .world-view #page-combat .globeLayout{display:block;position:absolute;inset:0;margin:0!important}
 .world-view #page-combat .globeLayout>div:first-child{position:absolute;inset:0}
 .world-view #page-combat .globeStage{position:absolute;inset:0;width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none}
@@ -31,12 +28,12 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 .world-view #page-combat .globeHud{left:16px;top:16px;padding-left:116px}
 .world-view #page-combat .globeHint{left:18px;bottom:20px}
 .world-view #page-combat .globeControls{right:18px;bottom:18px}
-.world-view #page-combat .globeLayout>div:first-child>.row{position:absolute;left:18px;bottom:55px;z-index:4}
-.world-view #page-combat .targetPanel{position:absolute;z-index:6;right:16px;top:68px;bottom:16px;width:310px;max-height:calc(100dvh - 84px);overflow:auto;background:#091725ed;border:1px solid #3a6477;box-shadow:0 12px 40px #0009;backdrop-filter:blur(12px)}
+.world-view #page-combat .targetPanel{position:absolute;z-index:6;left:50%;top:58%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(290px,calc(100vw - 36px));max-height:min(24dvh,210px);overflow:auto;padding:10px!important;gap:7px;background:#091725ed;border:1px solid #3a6477;border-radius:15px;box-shadow:0 10px 32px #0009;backdrop-filter:blur(12px)}
+
 .world-view #page-combat>.layout{display:none}
-.worldExit{position:absolute;z-index:8;left:16px;top:15px;padding:8px 12px!important;background:#102a3b!important;border:1px solid #4a7789!important;color:#eafaff!important}.globeWallet{position:absolute;z-index:9;right:16px;top:15px;max-width:min(48vw,360px);padding:8px 12px;border:1px solid #4a7789;border-radius:999px;background:#071522ed;color:#dff8ff;font:11px/1.3 ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 5px 18px #0008;pointer-events:none}
+.worldExit{position:absolute;z-index:8;left:10px;top:10px;max-width:calc(50vw - 22px);padding:6px 9px!important;font-size:11px!important;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#102a3b!important;border:1px solid #4a7789!important;color:#eafaff!important}.globeWallet{position:absolute;z-index:9;right:10px;top:10px;max-width:calc(42vw - 18px);padding:6px 9px;border:1px solid #4a7789;border-radius:999px;background:#071522ed;color:#dff8ff;font:11px/1.3 ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 5px 18px #0008;pointer-events:none}
 @media(max-width:700px){
- .world-view #page-combat .targetPanel{top:auto;left:10px;right:10px;bottom:62px;width:auto;max-height:34dvh;padding:10px!important;gap:7px}
+
  .world-view #page-combat .targetOrb{display:none}
  .world-view #page-combat .targetStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
  .world-view #page-combat .targetStat{padding:6px}
@@ -45,7 +42,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
  .world-view #page-combat .globeHint{bottom:18px;max-width:48%}
  .world-view #page-combat .globeLayout>div:first-child>.row{display:none}
  .world-view #page-combat .globeHud{left:10px;top:60px;padding-left:0}
- .worldExit{left:10px;top:10px}.globeWallet{right:10px;top:10px;max-width:calc(100vw - 145px);font-size:10px}
+ .worldExit{left:10px;top:10px;max-width:calc(50vw - 22px);font-size:11px!important}.globeWallet{right:10px;top:10px;max-width:calc(42vw - 18px);font-size:9px;padding:6px 8px}
 }
 .globeStage{position:relative;height:clamp(360px,52vw,560px);min-height:360px;border:1px solid #34414b;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#27333c 0,#1b252d 52%,#111820 84%);box-shadow:inset 0 0 35px #080d12}
 #worldGlobe{display:block;width:100%;height:100%;min-height:360px;touch-action:none;cursor:grab}
@@ -105,7 +102,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 
 /* Persistent bottom HUD navigation */
 body{padding-bottom:104px}
-.hud{position:fixed;z-index:1200;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(900px,calc(100vw - 28px));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding:8px;background:#071522f2;border:1px solid #31556b;border-radius:18px;box-shadow:0 10px 35px #000b;backdrop-filter:blur(16px)}
+.hud{position:fixed;z-index:1200;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(900px,calc(100vw - 28px));display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;padding:8px;background:#071522f2;border:1px solid #31556b;border-radius:18px;box-shadow:0 10px 35px #000b;backdrop-filter:blur(16px)}
 .hud .tab{display:flex;min-width:0;min-height:54px;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 3px;border:1px solid transparent;border-radius:11px;background:transparent;color:#a9bfce;font-size:10px;line-height:1.15;font-weight:750;white-space:normal}
 .hud .tab .hudIcon{font-size:18px;line-height:1.2}
 .hud .tab.active{background:#16444a;border-color:#3d9e98;color:#cafff0}
@@ -119,18 +116,48 @@ body{padding-bottom:104px}
  .hud .tab .hudIcon{font-size:17px}
 }
 .world-view .wrap>.hud{display:grid!important}
-.world-view #page-combat .targetPanel{bottom:96px}
+
 .world-view #page-combat .globeHint{bottom:92px}
 .world-view #page-combat .globeControls{bottom:88px}
 @media(max-width:700px){
- .world-view #page-combat .targetPanel{bottom:145px;max-height:30dvh}
+
  .world-view #page-combat .globeHint{bottom:92px}
  .world-view #page-combat .globeControls{bottom:88px}
+ .worldExit{max-width:45vw;padding:5px 7px!important;font-size:10px!important}
+ .globeWallet{max-width:43vw}
 }
 
+/* Home-only hero, dashboard stats and wallet connection status */
+body:not(.home-page) .wrap>.hero,body:not(.home-page) .wrap>.grid{display:none!important}
+.wallet #walletState{display:none!important}
+body.home-page .wallet #walletState{display:inline!important}
+
+/* Rules index and independent detail pages — restored from the approved preview */
+.rulesIntro{margin:8px 0 16px}
+.rulesIntro h2{margin:4px 0;font-size:24px}
+.rulesCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rulesCard{display:flex;align-items:center;gap:13px;text-align:left;min-height:90px;padding:16px;border:1px solid #29465d;border-radius:16px;background:linear-gradient(145deg,#12283a,#0b1927);color:#edf6fb}
+.rulesCard:active{transform:scale(.99);border-color:#55d8cf}
+.rulesCardIcon{font-size:25px;flex:0 0 34px;text-align:center}
+.rulesCard b,.rulesCard small{display:block}
+.rulesCard b{font-size:14px}
+.rulesCard small{margin-top:5px;color:#9db4c4;font-size:11px;line-height:1.4}
+.rulesArrow{margin-left:auto;color:#55d8cf;font-size:26px}
+.rulesBack{margin:0 0 12px}
+.ruleDetail{padding:16px;overflow-x:auto}
+.ruleDetail h3{margin:0 0 14px}
+#page-rules .ruleDetail table{width:100%;border-collapse:collapse;border-spacing:0;table-layout:fixed;text-align:center}
+#page-rules .ruleDetail th,#page-rules .ruleDetail td{border:1px solid #3a596f;padding:10px 9px;text-align:center!important;vertical-align:middle!important;overflow-wrap:anywhere}
+#page-rules .ruleDetail th{background:#17364d;color:#bde8ed;font-weight:800;line-height:1.35}
+#page-rules .ruleDetail td{color:#e3eff5;background:#0b1b2a}
+#page-rules .ruleDetail tbody tr:nth-child(even) td{background:#12283a}
+#page-rules .ruleDetail tbody tr:hover td{background:#18364a}
+#page-rules .ruleDetail td:first-child{color:#a8e2df;font-weight:800}
+#page-rules .ruleDetail .rulesNote{margin-top:14px;color:#b8cbd7;line-height:1.55}
+@media(max-width:520px){.rulesCards{grid-template-columns:1fr}.rulesCard{min-height:78px;padding:13px}.ruleDetail{padding:12px}.ruleDetail th,.ruleDetail td{padding:9px 7px}}
 </style>
 </head>
-<body>
+<body class="home-page">
 <main class="wrap">
 <header class="top">
   <div class="brand"><div class="logo"></div><div><div class="eyebrow">World Chain · Seasonal strategy</div><h1>WORLD COLONIES</h1></div></div>
@@ -143,15 +170,14 @@ body{padding-bottom:104px}
   <div class="stat"><small>Temporada · inicio / cierre</small><strong id="seasonClock">—</strong><em id="seasonStatus">Conectá tu wallet</em></div>
   <div class="stat"><small>WLD disponible</small><strong id="wldBalance">—</strong><em>Compra de parcelas</em></div>
   <div class="stat"><small>Token de temporada</small><strong id="tokenBalance">—</strong><em id="tokenSymbol">—</em></div>
-  <div class="stat"><small>Saldo elegible · ranking</small><strong id="eligibleBalance">—</strong><em>Elegibilidad de ranking separada</em></div>
+  <div class="stat"><small>Puntuación de ranking</small><strong id="rankingScore">—</strong><em>Producción reclamada + robos válidos</em></div>
 </section>
 <nav class="hud" aria-label="Navegación principal">
   <button class="tab active" data-tab="colony" aria-label="Mi colonia"><span class="hudIcon" aria-hidden="true">🏡</span><span>Mi colonia</span></button>
-  <button class="tab" data-tab="combat" aria-label="Mundo"><span class="hudIcon" aria-hidden="true">🌍</span><span>Mundo</span></button>
   <button class="tab" data-tab="lands" aria-label="Mis parcelas"><span class="hudIcon" aria-hidden="true">🪐</span><span>Mis parcelas</span></button>
+  <button class="tab" data-tab="combat" aria-label="Mundo"><span class="hudIcon" aria-hidden="true">🌐</span><span>Mundo</span></button>
   <button class="tab" data-tab="avatars" aria-label="Mis avatares"><span class="hudIcon" aria-hidden="true">🛡️</span><span>Mis avatares</span></button>
-  <button class="tab" data-tab="market" aria-label="Mercado"><span class="hudIcon" aria-hidden="true">🔄</span><span>Mercado</span></button>
-  <button class="tab" data-tab="ranking" aria-label="Ranking"><span class="hudIcon" aria-hidden="true">🏆</span><span>Ranking</span></button>
+  <button class="tab" data-tab="market" aria-label="Mercado"><span class="hudIcon" aria-hidden="true">🔄</span><span>Mercado</span></button>  <button class="tab" data-tab="ranking" aria-label="Ranking"><span class="hudIcon" aria-hidden="true">🏆</span><span>Ranking</span></button>
   <button class="tab" data-tab="rules" aria-label="Reglas"><span class="hudIcon" aria-hidden="true">📜</span><span>Reglas</span></button>
   <button class="tab hidden" id="adminTab" data-tab="admin">Administración</button>
 </nav>
@@ -162,10 +188,6 @@ body{padding-bottom:104px}
     <p class="small muted">Registrá esta billetera una sola vez. El registro es permanente y permite recibir concesiones administrativas de parcelas y avatares.</p>
     <div class="healthActions"><button id="registerPlayerBtn" onclick="registerPlayer()" disabled>Registrar esta billetera</button><span id="playerRegistrationStatus" class="small muted" role="status" aria-live="polite">Conectá tu billetera para consultar el registro.</span></div>
   </section>
-  <section class="panel" style="margin-top:12px">
-    <div class="row"><h3>📡 Actividad on-chain</h3><span class="small muted" id="blockStatus">Sin conexión</span></div>
-    <div id="activity" class="log">Esperando conexión con WORLD COLONIES Devnet…</div>
-  </section>
 </section>
 
 <section id="page-lands" class="page">
@@ -173,8 +195,10 @@ body{padding-bottom:104px}
     <section class="panel" id="section-parcels">
       <div class="row"><h3>🪐 Mis parcelas</h3><span class="pill" id="ownedCount">0 parcelas</span></div>
       <div id="landList" class="lands"><div class="empty">Conectá tu billetera para consultar tus parcelas.</div></div>
-      <div class="action"><button id="claimAllBtn" disabled onclick="claimAllProduction()">Reclamar producción disponible</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button><span id="refreshStatus" class="small muted" role="status" aria-live="polite">Esperando billetera</span></div>
-      <p class="small muted">Durante la temporada se reclaman horas completas; al cierre se liquida proporcionalmente la fracción final.</p>
+      <div class="action"><button id="claimAllBtn" disabled onclick="claimAllProduction()">Reclamar toda la producción</button><button class="secondary" id="refreshBtn" disabled onclick="refreshAll()">Actualizar</button><span id="refreshStatus" class="small muted" role="status" aria-live="polite">Esperando billetera</span></div>
+      <p id="claimAllStatus" class="small muted" role="status" aria-live="polite">Cada parcela tiene su propio cooldown de 3 horas. El sistema ajusta automáticamente el tamaño de cada lote según el gas disponible; cada transacción requiere confirmación en World App.</p>
+      <div id="productionClaimNotice" class="notice" style="margin-top:8px">Solo se roba la producción que todavía no fue reclamada. Lo acreditado en tu billetera queda protegido.</div>
+      <p class="small muted">Cada reclamo incluye toda la producción pendiente acumulada por tiempo transcurrido en todas tus parcelas; al cierre se liquida cualquier saldo restante.</p>
     </section>
     <section class="panel">
       <h3>🛰️ Adquirir territorio</h3>
@@ -186,6 +210,16 @@ body{padding-bottom:104px}
       </div>
       <div class="action"><button id="buyBtn" disabled onclick="switchTab(&quot;combat&quot;)">Elegir parcela en el mapa</button></div>
       <div id="saleNotice" class="notice warn" style="margin-top:12px">La venta requiere contratos desplegados y activados.</div>
+        <div class="notice" style="margin-top:8px">
+          <b>Compra agrupada automática</b>
+          <div class="small muted">Elegí la cantidad. Ingresá la cantidad total. El sistema calcula y ejecuta automáticamente los lotes seguros según el gas disponible; las parcelas se asignan desde el contrato.</div>
+          <label class="small" for="parcelBatchQuantity" style="display:block;margin-top:8px">Cantidad de parcelas</label>
+          <input id="parcelBatchQuantity" class="field" type="number" min="1" max="16500" step="1" value="1" inputmode="numeric">
+          <button id="buyParcelBatchBtn" onclick="buyAvailableParcelQuantity()" disabled style="width:100%;margin-top:8px">Comprar cantidad elegida</button>
+          <div id="parcelBatchStatus" class="small muted" role="status" aria-live="polite" style="margin-top:6px"></div>
+          <p class="small">La compra individual se realiza desde el mapa al seleccionar una parcela libre.</p>
+          <button id="reconcileLandBatchBtn" class="secondary" onclick="reconcilePendingLandPurchasesFromButton()" style="display:none;width:100%;margin-bottom:6px">Revisar compra pendiente</button>
+        </div>
       <div id="approvalPanel" class="notice" style="margin-top:10px;display:none">
         <b>Autorización de compra</b>
         <div id="approvalStatus" style="margin-top:4px">Consultando autorización…</div>
@@ -196,6 +230,37 @@ body{padding-bottom:104px}
     </section>
   </div>
 
+  <section class="panel" id="combatToolsPanel" style="margin-top:12px">
+    <div class="row"><h3>⚔️ Recursos de combate</h3><span class="pill">Por temporada</span></div>
+    <p class="small muted">El CLY de tu billetera se divide entre tus avatares para calcular la fuerza. No se bloquea ni se quema por atacar. La defensa de tus parcelas es automática.</p>
+    <div class="metrics">
+      <div class="metric"><small>CLY por avatar</small><strong id="attackPower">—</strong></div>
+      <div class="metric"><small>Ataques usados</small><strong id="attacksUsed">—</strong></div>
+      <div class="metric"><small>Ataques restantes</small><strong id="attacksLeft">—</strong></div>
+      <div class="metric"><small>Defensa</small><strong id="defenseReserved">Automática</strong></div>
+      <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
+    </div>
+    <div class="layout" style="margin-top:12px">
+      <section class="panel">
+        <b>🛡️ Escudos · <span id="shieldPriceLabel">Precio inicial: 0,05 WLD</span></b>
+        <p class="small muted">Cada escudo protege una parcela durante 3 horas. Máximo 2 activaciones por parcela y día argentino.</p>
+        <div class="metric"><small>Escudos disponibles</small><strong id="shieldInventory">—</strong></div>
+        <label class="small" for="shieldQuantity">Cantidad</label>
+        <input id="shieldQuantity" class="field" type="number" min="1" max="100" step="1" value="1">
+        <button id="buyShieldsBtn" onclick="buyShields()" style="width:100%;margin-top:7px">Comprar escudos</button>
+      </section>
+      <section class="panel">
+        <b>⚡ Potenciadores · <span id="boostPriceLabel">Precio inicial: 0,05 WLD</span></b>
+        <p class="small muted">Cada potenciador suma 25 puntos porcentuales fijos al ataque de un avatar; el ataque no puede superar 125%. El precio se configura antes de iniciar cada temporada.</p>
+        <div class="metric"><small>Potenciadores disponibles</small><strong id="boostInventory">—</strong></div>
+        <label class="small" for="boostQuantity">Cantidad</label>
+        <input id="boostQuantity" class="field" type="number" min="1" max="100" step="1" value="1">
+        <button id="buyBoostsBtn" onclick="buyAttackBoosts()" style="width:100%;margin-top:7px">Comprar potenciadores</button>
+      </section>
+    </div>
+    <div id="consumablesNotice" class="notice" style="margin-top:8px">Los consumibles estarán disponibles cuando el contrato de esta temporada esté conectado.</div>
+    <div id="combatNotice" class="notice warn" style="margin-top:10px">Combate disponible cuando el módulo de esta temporada esté conectado.</div>
+  </section>
 </section>
 
 <section id="page-avatars" class="page">
@@ -223,8 +288,8 @@ body{padding-bottom:104px}
 
 <section id="page-combat" class="page">
   <section class="panel">
-    <button class="worldExit" onclick="switchTab('colony')">← Salir del mundo</button><div class="globeWallet" id="globeWallet">BILLETERA DESCONECTADA</div>
-    <div class="row"><div><div class="eyebrow">Mapa estratégico global</div><h3 style="margin:3px 0 5px">🌐 El mundo de las 18.000 parcelas</h3><p class="small muted" style="margin:0">Explorá el planeta, acercá la vista y elegí el territorio que querés conquistar.</p></div><span class="pill" id="globeCount">18.000 territorios</span></div>
+    <button class="worldExit" onclick="switchTab('lands')">← Volver a Mis parcelas</button><div class="globeWallet" id="globeWallet">BILLETERA DESCONECTADA</div>
+    
     <div class="globeLayout" style="margin-top:13px">
       <div>
         <div class="globeStage">
@@ -235,13 +300,11 @@ body{padding-bottom:104px}
         </div>
         <div class="row" style="margin-top:10px"><div class="globeLegend"><span><i style="background:#58d8c8"></i>Disponible</span><span><i style="background:#f0bd61"></i>Ocupada</span><span><i style="background:#ff817c"></i>Tu colonia</span><span><i style="background:#ffffff"></i>Seleccionada</span></div><span class="small muted" id="globeLegendNote">Cada parcela = 1 territorio · muestra visual sin wallet</span></div>
       </div>
-      <aside class="panel targetPanel" style="padding:13px">
-        <div class="row" id="targetHeader"><h3 style="margin:0">Territorio seleccionado</h3><span class="pill" id="targetStatus">Sin selección</span></div>
-        <div id="targetParcelInfo"><div class="eyebrow">Parcela</div><div style="font-size:30px;font-weight:900" id="targetTitle">Elegí una parcela</div></div>
+      <aside id="targetPanel" class="panel targetPanel hidden" style="padding:13px">
+        <div class="row" id="targetHeader"><h3 style="margin:0">Parcela <span id="targetTitle" style="font-size:inherit;font-weight:900">—</span></h3><button type="button" class="secondary" id="closeTargetPanel" aria-label="Cerrar detalle de parcela" style="padding:4px 9px;min-width:32px">×</button></div>
         <div class="targetStats" id="targetStats">
           <div class="targetStat"><small>Defensa disponible</small><strong id="targetDefense">—</strong></div>
           <div class="targetStat"><small>Producción disponible</small><strong id="targetAccumulated">—</strong></div>
-          <div class="targetStat"><small>Estado</small><strong id="targetLandState">—</strong></div>
         </div>
         <div class="notice" id="targetNotice">Seleccioná una parcela para ver sus datos.</div>
          <div id="targetUpgradePanel" class="notice" style="display:none;margin-top:9px">
@@ -252,63 +315,14 @@ body{padding-bottom:104px}
            <button id="upgradeLandBtn" style="margin-top:8px;width:100%" disabled onclick="upgradeSelectedLand()">Mejorar parcela</button>
          </div>
 
-        <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar parcela seleccionada</button>
-        <div class="notice" style="margin-top:8px">
-          <b>Compra agrupada · hasta 100 parcelas</b>
-          <div class="small muted">Se procesa en operaciones independientes de hasta 25 parcelas; World App solicita una nueva aprobación para cada lote.</div>
-          <div id="landBatchStatus" class="small" style="margin:6px 0">0 / 100 parcelas seleccionadas</div>
-          <button id="addLandToBatchBtn" class="secondary" disabled onclick="addSelectedLandToBatch()" style="width:100%;margin-bottom:6px">Agregar parcela seleccionada</button>
-          <button id="buyLandBatchBtn" disabled onclick="buySelectedLandBatch()" style="width:100%;margin-bottom:6px">Comprar hasta 100 (0)</button>
-          <button id="reconcileLandBatchBtn" class="secondary" onclick="reconcilePendingLandPurchasesFromButton()" style="display:none;width:100%;margin-bottom:6px">Revisar compra pendiente</button>
-          <button class="secondary" onclick="clearLandBatch()" style="width:100%">Vaciar selección</button>
-        </div>
-        <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar esta parcela</button>
+        <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar</button>
+        <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar</button>
+        <button id="targetAttackBoostBtn" class="secondary" disabled onclick="attackSelectedLandWithBoost()" style="display:none;margin-top:6px">⚡ Atacar con potenciador (+25 puntos)</button>
+        <button id="targetShieldBtn" class="secondary" disabled onclick="activateSelectedShield()" style="display:none;margin-top:6px">🛡️ Activar escudo · 3 horas</button>
       </aside>
     </div>
     <section class="worldFeed"><div class="row"><b>⚔️ Ataques LIVE</b><span class="small muted" id="attackFeedStatus">Vista previa</span></div><div id="attackFeedList" class="worldFeedList"><div class="feedEmpty">Esperando ataques confirmados on-chain.</div></div></section>
   </section>
-</section>
-
-<section id="page-reserves" class="page">
-  <div class="panel">
-    <div class="eyebrow">Gestión de fuerzas</div>
-    <h3>⚔️ Ataque y defensa</h3>
-    <p class="small muted">Administrá tus reservas globales desde esta página. Estos controles no dependen de la parcela que selecciones en el mapa.</p>
-    <div class="layout reservePageLayout">
-      <section class="panel">
-        <h3>⚔️ Ataque</h3>
-        <p class="small muted">Asigná CLY a tu fuerza ofensiva. Los tokens quedan bloqueados durante 6 horas y se distribuyen equitativamente entre todos tus avatares.</p>
-        <div class="reserveStats">
-          <div class="metric"><small>CLY libres</small><strong id="attackPower">—</strong></div>
-          <div class="metric"><small>Bloqueados para ataque</small><strong id="attackReserved">—</strong></div>
-          <div class="metric"><small>Ataques usados</small><strong id="attacksUsed">—</strong></div>
-          <div class="metric"><small>Ataques restantes</small><strong id="attacksLeft">—</strong></div>
-        </div>
-        <div class="reserveAction">
-          <b>Reservar para ataque</b>
-          <small>Elegí cuántos CLY bloquear. Se reparten entre tus avatares y quedan inmovilizados 6 horas.</small>
-          <input id="attackReserveAmount" class="field" type="number" min="0" step="any" placeholder="Cantidad de CLY">
-          <button id="assignAttackBtn" disabled onclick="assignAttackReserve()">Bloquear CLY para ataque · 6 h</button>
-        </div>
-      </section>
-      <section class="panel">
-        <h3>🛡️ Defensa</h3>
-        <p class="small muted">Asigná una reserva general de defensa. Los tokens se distribuyen equitativamente entre todas tus parcelas.</p>
-        <div class="reserveStats">
-          <div class="metric"><small>Bloqueados para defensa</small><strong id="defenseReserved">—</strong></div>
-          <div class="metric"><small>Parcelas propias</small><strong id="defenseLands">—</strong></div>
-        </div>
-        <div class="reserveAction">
-          <b>Reservar para defensa</b>
-          <small>Elegí la reserva total. Se reparte entre tus parcelas. Poné 0 para liberar toda la reserva.</small>
-          <input id="defenseReserveAmount" class="field" type="number" min="0" step="any" placeholder="Reserva total de CLY">
-          <button id="setDefenseBtn" disabled onclick="setDefenseReserve()">Guardar reserva de defensa</button>
-        </div>
-      </section>
-    </div>
-    <div class="notice" style="margin-top:12px">Los tokens reservados no se pueden transferir ni gastar. Un mismo CLY no puede contar para ataque y defensa al mismo tiempo. La reserva de defensa se libera al terminar la temporada.</div>
-    <div id="combatNotice" class="notice warn" style="margin-top:10px">Combate disponible cuando el módulo de esta temporada esté conectado.</div>
-  </div>
 </section>
 
 <section id="page-ranking" class="page">
@@ -338,9 +352,12 @@ body{padding-bottom:104px}
     <div id="adminHealthGrid" class="healthGrid" aria-live="polite"></div>
     <div class="healthMeta" id="adminHealthCheckedAt" style="margin-top:10px">Todavía no se ejecutaron comprobaciones.</div>
   </section>
-<section class="panel" style="margin-top:12px">
-    <h3>🗓️ Creador de temporadas</h3>
-    <p class="small muted">Prepará una nueva temporada con un token propio y calendario inmutable. Las tres fases se calculan automáticamente en partes iguales. La vista previa solo consulta la red; no crea ni despliega nada.</p>
+  <section class="panel" style="margin-top:12px">
+    <div class="row"><h3>📡 Actividad on-chain</h3><span class="small muted" id="blockStatus">Sin conexión</span></div>
+    <div id="activity" class="log">Esperando conexión con WORLD COLONIES…</div>
+  </section>
+<section class="panel" style="margin-top:12px">    <h3>🗓️ Creador de temporadas</h3>
+    <p class="small muted">Configurá cada temporada por separado: duración total, preventa de parcelas y precios WLD. Las tres fases se calculan automáticamente en partes iguales. La vista previa solo consulta la red; no crea ni despliega nada.</p>
     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
       <div><label class="small" for="seasonDurationPreset">Duración total</label>
         <select id="seasonDurationPreset" class="field" onchange="updateSeasonDurationMode()">
@@ -352,6 +369,17 @@ body{padding-bottom:104px}
       </div>
     </div>
     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
+      <div><label class="small" for="seasonPresaleHours">Preventa de parcelas (horas)</label><input id="seasonPresaleHours" class="field" type="number" min="0" step="1" value="72" inputmode="numeric" oninput="previewSeasonCreation().catch(()=>{})"></div>
+      <div class="notice">La preventa se configura por temporada. El inicio se programa después de la preventa y del margen operativo de preparación.</div>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
+      <div><label class="small" for="seasonLandPrice">Precio parcela (WLD)</label><input id="seasonLandPrice" class="field" type="number" min="0.000000000000000001" step="any" value="1" oninput="previewSeasonCreation().catch(()=>{})"></div>
+      <div><label class="small" for="seasonAvatarPrice">Precio avatar (WLD)</label><input id="seasonAvatarPrice" class="field" type="number" min="0.000000000000000001" step="any" value="2.5" oninput="previewSeasonCreation().catch(()=>{})"></div>
+      <div><label class="small" for="seasonShieldPrice">Precio escudo (WLD)</label><input id="seasonShieldPrice" class="field" type="number" min="0.000000000000000001" step="any" value="0.05" oninput="previewSeasonCreation().catch(()=>{})"></div>
+      <div><label class="small" for="seasonAttackBoostPrice">Precio potenciador (WLD)</label><input id="seasonAttackBoostPrice" class="field" type="number" min="0.000000000000000001" step="any" value="0.05" oninput="previewSeasonCreation().catch(()=>{})"></div>
+    </div>
+    <p class="small muted">Los cuatro precios se configuran por separado en cada temporada. Pueden ajustarse hasta el comienzo de la preventa y quedan bloqueados desde ese momento.</p>
+    <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
       <div><label class="small" for="seasonTokenName">Nombre del token</label><input id="seasonTokenName" class="field" value="WORLD COLONIES Season"></div>
       <div><label class="small" for="seasonTokenSymbol">Símbolo</label><input id="seasonTokenSymbol" class="field" value="WC-S"></div>
     </div>
@@ -360,11 +388,11 @@ body{padding-bottom:104px}
       <button class="secondary" type="button" onclick="previewSeasonCreation()">Actualizar vista previa</button>
       <button type="button" id="prepareSeasonCreationBtn" onclick="prepareSeasonCreation()" disabled>Preparar creación</button>
     </div>
-    <p class="small muted" style="margin-top:8px">La creación no abre ventas ni despliega los módulos del juego. En modo Safe se prepara un JSON para dos firmas; con propietario individual, la billetera solicitará confirmación antes de enviar la transacción. Solo World Chain Sepolia (chain ID 4801).</p>
+    <p class="small muted" style="margin-top:8px">La creación no abre ventas ni despliega los módulos del juego. En modo Safe se prepara un JSON para dos firmas; con propietario individual, la billetera solicitará confirmación antes de enviar la transacción. Solo World Chain Mainnet (chain ID 480). La ejecución directa requiere World App; si la administración pertenece a una Safe 2-de-3, se prepara un lote para firmar.</p>
   </section>
 <section class="panel" style="margin-top:12px">
     <h3>⚙️ Controles administrativos por módulo</h3>
-    <p class="small muted">Pausá o reanudá cada módulo sin detener los demás. La pausa global es para emergencias. Parcelas y avatares se abren por separado; avatares no antes del día ocho.</p>
+    <p class="small muted">Pausá o reanudá cada módulo sin detener los demás. La pausa global es para emergencias. Las parcelas se abren por acción del owner; los avatares se habilitan automáticamente al comenzar la fase 2, según el reloj on-chain.</p>
     <div class="healthActions"><button id="adminEmergencyPauseBtn" class="secondary" onclick="toggleAdminEmergencyPause()" disabled>Consultar pausa global…</button><button class="secondary" onclick="refreshAdminOperations()">Actualizar estados</button></div>
     <div id="adminOperationsGrid" class="healthGrid" aria-live="polite"></div>
     <div class="healthMeta" id="adminOperationsStatus" style="margin-top:10px" role="status" aria-live="polite">Sin consulta de estados.</div>
@@ -374,6 +402,17 @@ body{padding-bottom:104px}
       <textarea id="safeAdminBatchJson" class="field" rows="10" readonly aria-label="Lote JSON para Safe Transaction Builder"></textarea>
       <div class="healthActions"><button type="button" onclick="downloadAdminSafeBatch()">Descargar lote JSON</button></div>
     </section>
+  </section>
+  <section class="panel" id="prizeAuditPanel" style="margin-top:12px">
+    <h3>🔐 Auditoría interna y habilitación de premios</h3>
+    <p class="small muted">Control exclusivo de administración. Después de publicarse el ranking, ejecutá las tres comprobaciones internas. Cuando las tres estén OK, lanzá manualmente el claim. No hay espera obligatoria. Cada resultado se registra on-chain; los jugadores no participan en esta revisión.</p>
+    <div class="healthGrid">
+      <article class="healthItem"><div class="healthHead"><b>1. Ranking</b><span class="healthState" id="prizeAuditCheck0Status">Pendiente</span></div><div class="healthDetail">Reconstrucción del ranking, orden de puestos y coincidencia de la raíz Merkle.</div><div class="healthActions"><button id="prizeAuditCheck0Btn" class="secondary" onclick="runPrizeAuditCheck(0)" disabled>Comprobar ranking</button></div></article>
+      <article class="healthItem"><div class="healthHead"><b>2. Billeteras</b><span class="healthState" id="prizeAuditCheck1Status">Pendiente</span></div><div class="healthDetail">Wallets únicas, parcelas de temporada, puntuación on-chain y pruebas Merkle.</div><div class="healthActions"><button id="prizeAuditCheck1Btn" class="secondary" onclick="runPrizeAuditCheck(1)" disabled>Comprobar billeteras</button></div></article>
+      <article class="healthItem"><div class="healthHead"><b>3. Cálculos</b><span class="healthState" id="prizeAuditCheck2Status">Pendiente</span></div><div class="healthDetail">Porcentajes, normalización, redondeos, importes y suma total del pozo.</div><div class="healthActions"><button id="prizeAuditCheck2Btn" class="secondary" onclick="runPrizeAuditCheck(2)" disabled>Comprobar cálculos</button></div></article>
+    </div>
+    <div class="notice" id="prizeAuditSummary" style="margin-top:10px" role="status" aria-live="polite">Esperando publicación de la raíz Merkle.</div>
+    <div class="healthActions" style="margin-top:10px"><button class="secondary" onclick="refreshPrizeAuditPanel()">Actualizar estados</button><button class="secondary" id="cancelPrizeRootBtn" onclick="cancelPrizeRoot()" disabled>Cancelar raíz incorrecta</button><button id="launchPrizeClaimsBtn" onclick="launchPrizeClaims()" disabled>Lanzar claim de premios</button></div>
   </section>
   <section class="panel" style="margin-top:12px">
     <h3>🏅 Salvaguarda de entrega manual de premios</h3>
@@ -394,7 +433,7 @@ body{padding-bottom:104px}
     <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px">
       <div><label class="small" for="grantLandId">Número de parcela</label><input id="grantLandId" class="field" type="number" min="1" max="18000" placeholder="1"></div>
       <div><label class="small" for="grantLandType">Tipo</label><select id="grantLandType" class="field"><option value="0">Común</option><option value="1">Minera</option><option value="2">Defensiva</option></select></div>
-      <div><label class="small" for="grantLandLevel">Nivel</label><select id="grantLandLevel" class="field"><option value="1">Nivel 1</option><option value="2">Nivel 2</option><option value="3">Nivel 3</option><option value="4">Nivel 4</option><option value="5">Nivel 5</option></select></div>
+      <div><label class="small" for="grantLandLevel">Nivel</label><select id="grantLandLevel" class="field"><option value="1">Nivel 1</option><option value="2">Nivel 2</option><option value="3">Nivel 3</option><option value="4">Nivel 4</option><option value="5">Nivel 5</option><option value="6">Nivel 6</option><option value="7">Nivel 7</option><option value="8">Nivel 8</option><option value="9">Nivel 9</option><option value="10">Nivel 10</option></select></div>
     </div>
     <div class="healthActions" style="margin-top:9px"><button class="secondary" onclick="previewLandGrant()">Verificar concesión</button><button id="grantLandBtn" disabled onclick="executeLandGrant()">Conceder parcela</button></div>
     <div id="adminGrantStatus" class="notice" style="margin-top:9px" role="status" aria-live="polite">Esperando verificación.</div>
@@ -440,44 +479,121 @@ body{padding-bottom:104px}
     <section class="panel">
       <h3>ℹ️ Cómo funciona</h3>
       <ul class="small">
-        <li>El token de cada temporada se intercambia contra WLD real en su pool de Uniswap.</li>
-        <li>Comprar o vender se ejecuta en Uniswap y requiere confirmar la operación desde tu billetera.</li>
+        <li>El token de cada temporada se intercambia contra WLD real en su pool.</li>
+        <li>Comprar o vender requiere confirmar la operación desde tu billetera.</li>
         <li>WORLD COLONIES no añade una comisión propia al intercambio; se aplican las comisiones y condiciones del pool.</li>
         <li>Los tokens comprados pueden utilizarse en el juego, pero no generan elegibilidad para el ranking.</li>
       </ul>
-      <div class="notice" style="margin-top:12px">El precio depende de la liquidez disponible y del deslizamiento de la operación. Revisá los importes en Uniswap antes de confirmar.</div>
+      <div class="notice" style="margin-top:12px">El precio depende de la liquidez disponible y del deslizamiento de la operación. Revisá los importes  antes de confirmar.</div>
     </section>
   </div>
 </section>
 
 <section id="page-rules" class="page">
-  <div class="layout">
-    <section class="panel">
-      <h3>📜 Reglas esenciales</h3>
-      <table class="table">
-        <tr><td>Temporada</td><td>Duración elegida al crearla; 15 días por defecto</td></tr>
-        <tr><td>Parcelas</td><td>18.000 máximo · NFT soulbound</td></tr>
-        <tr><td>Compra de tierras</td><td>WLD real</td></tr>
-        <tr><td>Producción</td><td>Token propio de cada temporada</td></tr>
-        <tr><td>Combate</td><td>5 intentos por wallet cada 6 horas</td></tr>
-        <tr><td>Pozo de premios</td><td>70% de las ventas de parcelas</td></tr>
-        <tr><td>Desarrollo y operación</td><td>20% de las ventas</td></tr>
-        <tr><td>Participación del creador</td><td>10% de las ventas</td></tr>
-      </table>
-    </section>
-    <section class="panel">
-      <h3>🔐 Tokens y elegibilidad</h3>
-      <div class="notice good"><b>Los tokens son transferibles; la elegibilidad competitiva no.</b></div>
-      <ul class="small">
-        <li>La producción reclamada acredita elegibilidad.</li>
-        <li>Los tokens comprados en Uniswap pueden utilizarse para cargar avatares y combatir, pero no generan elegibilidad de ranking.</li>
-        <li>Recibir tokens por transferencia no suma elegibilidad.</li>
-        <li>La elegibilidad no se transmite con transferencias ordinarias; se mantiene separada del saldo utilizable en combate.</li>
-        <li>Solo un robo válido del juego puede trasladar elegibilidad al atacante.</li>
-        <li>Las parcelas no se pueden transferir ni agrupar en otra wallet.</li>
+  <div id="rulesIndex">
+    <div class="rulesIntro">
+      <div class="eyebrow">WORLD COLONIES · GUÍA</div>
+      <h2>Reglas del juego</h2>
+      <p class="small muted">Elegí una categoría para consultar sus reglas completas.</p>
+    </div>
+    <div class="rulesCards">
+      <button type="button" class="rulesCard" data-rule-open="season"><span class="rulesCardIcon">📜</span><span><b>Temporadas</b><small>Duración, fases y calendario de cada temporada.</small></span><span class="rulesArrow">›</span></button>
+      <button type="button" class="rulesCard" data-rule-open="levels"><span class="rulesCardIcon">📈</span><span><b>Parcelas y producción</b><small>Tipos de parcelas, producción, costos de mejora y defensa.</small></span><span class="rulesArrow">›</span></button>
+      <button type="button" class="rulesCard" data-rule-open="combat"><span class="rulesCardIcon">⚔️</span><span><b>Ataque y defensa</b><small>Rondas, fuerza, defensa y botín.</small></span><span class="rulesArrow">›</span></button>
+      <button type="button" class="rulesCard" data-rule-open="items"><span class="rulesCardIcon">🛡️</span><span><b>Consumibles</b><small>Escudos, potenciadores y condiciones de venta.</small></span><span class="rulesArrow">›</span></button>
+      <button type="button" class="rulesCard" data-rule-open="prizes"><span class="rulesCardIcon">🏆</span><span><b>Ranking y premios</b><small>Puestos, porcentajes del pozo y condiciones para cobrar.</small></span><span class="rulesArrow">›</span></button>
+    </div>
+  </div>
+  <div id="rulesDetails" class="hidden">
+    <button type="button" class="secondary rulesBack" id="rulesBack">← Todas las reglas</button>
+    <div id="rule-season" class="ruleDetail panel hidden">
+      <h3>📜 Temporadas</h3>
+      <table class="table"><thead><tr><th>Concepto</th><th>Regla</th></tr></thead><tbody>
+        <tr><td>Temporada</td><td><span id="seasonDurationRule">Temporada de XX días</span></td></tr>
+        <tr><td>Fases</td><td>Tres fases de igual duración: producción; producción y ataques; guerra total.</td></tr>
+        <tr><td>Parcelas</td><td>16.500 disponibles para venta y 1.500 reservadas para premios. Las parcelas son NFT soulbound e intransferibles.</td></tr>
+        <tr><td>Compra de tierras</td><td>Se paga en WLD. El precio lo configura la administración para cada temporada.</td></tr>
+        <tr><td>Avatares de combate</td><td>NFT soulbound. La venta se habilita automáticamente al comenzar la fase 2; cada avatar permite un ataque por ronda de 6 horas.</td></tr>
+        <tr><td>Pozo de premios</td><td>72,5% de todas las ventas: parcelas, avatares y consumibles.</td></tr>
+        <tr><td>Otros destinos</td><td>27,5% de las ventas, distribuidos contractualmente entre desarrollo y operación, creador y liquidez.</td></tr>
+      </tbody></table>
+    </div>
+    <div id="rule-levels" class="ruleDetail panel hidden">
+      <h3>📈 Parcelas y producción</h3>
+      <div class="small muted" style="margin-bottom:10px">La producción indicada es por parcela y por hora, con una tasa base de 1 CLY/h en nivel 1. La producción se duplica en cada nivel.</div>
+      <table class="rulesTable"><thead><tr><th>Nivel</th><th>Común</th><th>Minera</th><th>Defensiva</th></tr></thead><tbody>
+        <tr><td>1</td><td>1 CLY/h</td><td>1 CLY/h</td><td>1 CLY/h</td></tr>
+        <tr><td>2</td><td>2 CLY/h</td><td>2,1 CLY/h</td><td>2 CLY/h</td></tr>
+        <tr><td>3</td><td>4 CLY/h</td><td>4,3 CLY/h</td><td>4 CLY/h</td></tr>
+        <tr><td>4</td><td>8 CLY/h</td><td>8,8 CLY/h</td><td>8 CLY/h</td></tr>
+        <tr><td>5</td><td>16 CLY/h</td><td>18 CLY/h</td><td>16 CLY/h</td></tr>
+        <tr><td>6</td><td>32 CLY/h</td><td>36,8 CLY/h</td><td>32 CLY/h</td></tr>
+        <tr><td>7</td><td>64 CLY/h</td><td>75,2 CLY/h</td><td>64 CLY/h</td></tr>
+        <tr><td>8</td><td>128 CLY/h</td><td>153,6 CLY/h</td><td>128 CLY/h</td></tr>
+        <tr><td>9</td><td>256 CLY/h</td><td>313,6 CLY/h</td><td>256 CLY/h</td></tr>
+        <tr><td>10</td><td>512 CLY/h</td><td>640 CLY/h</td><td>512 CLY/h</td></tr>
+      </tbody></table>
+      <h4 style="margin:18px 0 8px">Costos de mejora (CLY)</h4>
+      <table class="rulesTable"><thead><tr><th>Subida</th><th>Común</th><th>Minera</th><th>Defensiva</th></tr></thead><tbody>
+        <tr><td>1 → 2</td><td>10</td><td>12,5</td><td>12,5</td></tr>
+        <tr><td>2 → 3</td><td>20</td><td>25</td><td>25</td></tr>
+        <tr><td>3 → 4</td><td>40</td><td>50</td><td>50</td></tr>
+        <tr><td>4 → 5</td><td>80</td><td>100</td><td>100</td></tr>
+        <tr><td>5 → 6</td><td>160</td><td>200</td><td>200</td></tr>
+        <tr><td>6 → 7</td><td>320</td><td>400</td><td>400</td></tr>
+        <tr><td>7 → 8</td><td>640</td><td>800</td><td>800</td></tr>
+        <tr><td>8 → 9</td><td>1.280</td><td>1.600</td><td>1.600</td></tr>
+        <tr><td>9 → 10</td><td>2.560</td><td>3.200</td><td>3.200</td></tr>
+        <tr><td><b>Total 1 → 10</b></td><td><b>5.110</b></td><td><b>6.387,5</b></td><td><b>6.387,5</b></td></tr>
+      </tbody></table>
+      <h4 style="margin:18px 0 8px">Defensa de la parcela (%)</h4>
+      <table class="rulesTable"><thead><tr><th>Nivel</th><th>Común</th><th>Minera</th><th>Defensiva</th></tr></thead><tbody>
+        <tr><td>1</td><td>10%</td><td>10%</td><td>10%</td></tr>
+        <tr><td>2</td><td>20%</td><td>20%</td><td>22%</td></tr>
+        <tr><td>3</td><td>30%</td><td>30%</td><td>33%</td></tr>
+        <tr><td>4</td><td>40%</td><td>40%</td><td>44%</td></tr>
+        <tr><td>5</td><td>50%</td><td>50%</td><td>55%</td></tr>
+        <tr><td>6</td><td>60%</td><td>60%</td><td>66%</td></tr>
+        <tr><td>7</td><td>70%</td><td>70%</td><td>77%</td></tr>
+        <tr><td>8</td><td>80%</td><td>80%</td><td>88%</td></tr>
+        <tr><td>9</td><td>90%</td><td>90%</td><td>99%</td></tr>
+        <tr><td>10</td><td>100%</td><td>100%</td><td>110%</td></tr>
+      </tbody></table>
+      <p class="rulesNote">La especialización se elige al pasar del nivel 1 al 2 y no puede cambiarse durante la temporada. Minera aumenta la producción un 2,5% por nivel (hasta +25%). La defensa base aumenta 10 puntos porcentuales por nivel; Defensiva suma 1 punto adicional por nivel y alcanza el tope de 110% en nivel 10. Las mejoras se pagan quemando CLY y cada parcela tiene un cooldown individual de 6 horas entre mejoras. El recargo del 25% se aplica a cada mejora especializada; no se capitaliza. El consumible Escudo es independiente de esta defensa y protege una parcela durante 3 horas.</p>
+    </div>
+    <div id="rule-combat" class="ruleDetail panel hidden">
+      <h3>⚔️ Ataque y defensa</h3>
+      <table class="rulesTable"><thead><tr><th>Concepto</th><th>Regla</th></tr></thead><tbody>
+        <tr><td>Rondas</td><td>El combate se organiza en rondas globales de 6 horas. Cada avatar habilita un ataque por ronda.</td></tr>
+        <tr><td>Potenciador</td><td>Suma 25 puntos porcentuales al ataque y se consume al ejecutar un ataque con un solo avatar. No se reutiliza en otros ataques.</td></tr>
+        <tr><td>Escudo</td><td>Protege una sola parcela durante su período de efecto. Solo puede activarse desde la fase 2.</td></tr>
+        <tr><td>Empate</td><td>En caso de empate, gana el defensor.</td></tr>
+        <tr><td>Botín</td><td>Solo puede robarse producción pendiente. Lo que ya fue acreditado en la billetera queda protegido.</td></tr>
+      </tbody></table>
+    </div>
+    <div id="rule-items" class="ruleDetail panel hidden">
+      <h3>🛡️ Consumibles</h3>
+      <table class="rulesTable"><thead><tr><th>Objeto</th><th>Efecto y condiciones</th></tr></thead><tbody>
+        <tr><td>Escudo</td><td>Protege una parcela durante 3 horas. Máximo 2 activaciones por parcela cada 24 horas, con cooldown de 6 horas. Disponible desde la fase 2.</td></tr>
+        <tr><td>Potenciador</td><td>Añade 25 puntos porcentuales a un único ataque y se consume al usarlo con un avatar.</td></tr>
+        <tr><td>Venta</td><td>Los consumibles se venden según la fase y las reglas de cada objeto. Sus precios son configurables por administración.</td></tr>
+        <tr><td>Reparto</td><td>Se aplica el mismo reparto contractual que a las ventas de parcelas y avatares.</td></tr>
+      </tbody></table>
+    </div>
+    <div id="rule-prizes" class="ruleDetail panel hidden">
+      <h3>🏆 Ranking y premios</h3>
+      <div class="notice good"><b>Tu puntuación histórica no depende del saldo actual de CLY.</b></div>
+      <ul class="small">        <li>La producción efectivamente reclamada y los robos válidos con botín positivo generan puntos de ranking.</li>
+        <li>Comprar, recibir, vender, transferir o gastar CLY no crea ni elimina puntos históricos. Las transferencias siguen habilitadas después del cierre y durante la revisión Merkle; el saldo actual determina la fuerza de ataques futuros.</li>
+        <li>Para cobrar un premio WLD, debés poseer al menos una parcela comprada en esa temporada y quemar CLY por un importe exactamente igual a tu puntuación final, en la misma transacción que entrega el premio. No necesitás conservar un saldo elegible del snapshot: podés reunir los CLY después.</li>
+        <div style="overflow-x:auto;margin:12px 0"><table class="table"><thead><tr><th>Puesto</th><th>Porcentaje del pozo</th></tr></thead><tbody>
+        <tr><td>1.º</td><td>15%</td></tr><tr><td>2.º</td><td>10%</td></tr><tr><td>3.º</td><td>7%</td></tr><tr><td>4.º</td><td>5%</td></tr><tr><td>5.º</td><td>4%</td></tr><tr><td>6.º</td><td>3,5%</td></tr><tr><td>7.º</td><td>3%</td></tr><tr><td>8.º</td><td>2,5%</td></tr><tr><td>9.º</td><td>2%</td></tr><tr><td>10.º</td><td>1,5%</td></tr>
+        <tr><td>11.º–30.º</td><td>1% por puesto</td></tr><tr><td>31.º–50.º</td><td>0,5% por puesto</td></tr><tr><td>51.º–100.º</td><td>0,33% por puesto</td></tr>
+      </tbody></table></div>
+        <li>El ranking contempla hasta 100 ganadores. Si hay menos de 100, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo. Los residuos indivisibles se asignan a los puestos superiores.</li>
+        <li>La raíz Merkle se somete a tres comprobaciones internas de administración. Los claims solo se habilitan cuando las tres están OK y administración ejecuta manualmente el lanzamiento. El plazo para reclamar es de 30 días desde el cierre; luego, los importes no reclamados pasan a administración.</li>
       </ul>
-      <p class="small muted">La tabla de premios por posición, desempates y reglas de fondos no reclamados deben quedar aprobados y fijados antes del lanzamiento.</p>
-    </section>
+    </div>
   </div>
 </section>
 
@@ -504,5 +620,6 @@ body{padding-bottom:104px}
 <script src="./modules/admin-health.js"></script>
 <script src="./modules/season-creator.js"></script>
 <script src="./modules/admin.js"></script>
+<script src="./modules/rules.js"></script>
 </body>
 </html>

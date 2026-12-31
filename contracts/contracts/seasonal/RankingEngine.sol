@@ -12,18 +12,18 @@ interface IRankingSeasonManager {
 
 interface IRankingSeasonToken {
     function productionFinalized() external view returns (bool);
-    function eligibleBalanceOf(address account) external view returns (uint256);
+    function rankingScoreOf(address account) external view returns (uint256);
 }
 
 interface IRankingSeasonLandNFT {
     function purchasedLandCountOf(address account) external view returns (uint256);
 }
 
-/// @notice On-chain indexed max-heap of eligible balances; finalizes only the configured top N.
-/// @dev Score changes are supplied exclusively by the season's immutable ranking observer.
+/// @notice On-chain indexed max-heap of earned ranking points; finalizes only the configured top N.
+/// @dev Points are earned from claimed production and valid non-zero thefts. Parcel ownership is a separate game requirement.
 contract RankingEngine {
-    uint256 public constant MAX_WINNERS = 30;
-    uint256 public constant MAX_FINALIZE_BATCH = 100;
+    uint256 public constant MAX_WINNERS = 100;
+    uint256 public constant MAX_FINALIZE_BATCH = 250;
 
     struct Entry {
         address account;
@@ -74,7 +74,7 @@ contract RankingEngine {
         seasonEnd = endTime;
     }
 
-    /// @notice Called by SeasonToken whenever an eligible balance changes before season close.
+    /// @notice Called by SeasonToken only when verified production or stolen production adds ranking score.
     function updateScore(address account, uint256 newScore) external {
         if (msg.sender != seasonToken) revert OnlySeasonToken();
         // Final production credits are minted after seasonEnd. Freeze only once the
@@ -82,18 +82,18 @@ contract RankingEngine {
         if (finalizationStarted || finalized) return;
         if (account == address(0)) revert ZeroAddress();
 
-        _setScore(account, _eligibleScore(account, newScore));
+        _setScore(account, _rankableScore(account, newScore));
     }
 
-    /// @notice Reconciles existing eligible balance immediately after the first parcel purchase.
+    /// @notice Reconciles already-earned score immediately after the first parcel purchase.
     /// @dev Permissionless; called atomically by the land-sale contract after minting the parcel.
     function refreshAccount(address account) external {
         if (finalizationStarted || finalized) return;
         if (account == address(0)) revert ZeroAddress();
-        _setScore(account, _eligibleScore(account, IRankingSeasonToken(seasonToken).eligibleBalanceOf(account)));
+        _setScore(account, _rankableScore(account, IRankingSeasonToken(seasonToken).rankingScoreOf(account)));
     }
 
-    function _eligibleScore(address account, uint256 proposedScore) internal view returns (uint256) {
+    function _rankableScore(address account, uint256 proposedScore) internal view returns (uint256) {
         address landAddress = IRankingSeasonManager(seasonManager).seasonLandNFT(seasonId);
         if (landAddress == address(0)) return 0;
         if (IRankingSeasonLandNFT(landAddress).purchasedLandCountOf(account) == 0) return 0;

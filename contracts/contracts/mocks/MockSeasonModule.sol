@@ -8,9 +8,6 @@ interface IMockSeasonToken {
     function mintEligibleForProduction(address account, uint256 amount) external;
     function markProductionFinalized() external;
     function moveEligible(address from, address to, uint256 amount) external;
-    function lockEligible(address account, uint256 amount) external;
-    function unlockEligible(address account, uint256 amount) external;
-    function moveLockedEligible(address from, address to, uint256 amount) external;
 }
 
 interface IMockProductionSettlement {
@@ -32,18 +29,6 @@ contract MockSeasonModule {
 
     function moveEligible(address token, address from, address to, uint256 amount) external {
         IMockSeasonToken(token).moveEligible(from, to, amount);
-    }
-
-    function lockEligible(address token, address account, uint256 amount) external {
-        IMockSeasonToken(token).lockEligible(account, amount);
-    }
-
-    function unlockEligible(address token, address account, uint256 amount) external {
-        IMockSeasonToken(token).unlockEligible(account, amount);
-    }
-
-    function moveLockedEligible(address token, address from, address to, uint256 amount) external {
-        IMockSeasonToken(token).moveLockedEligible(from, to, amount);
     }
 
     function settleForCombat(address production, uint256 landId)

@@ -32,8 +32,15 @@ describe("RankingEngine", function () {
       await minter.mint(playerA.address, 5);
     }
 
+    const Progression = await ethers.getContractFactory("LandProgression");
+    const progression = await Progression.deploy(
+      await land.getAddress(), await manager.getAddress(), await token.getAddress(), 1, owner.address, ethers.ZeroAddress
+    );
+    await manager.setSeasonModule(1, await progression.getAddress(), false, true);
     const Production = await ethers.getContractFactory("ProductionEngine");
     const production = await Production.deploy(await land.getAddress(), await manager.getAddress(), 1, 10);
+    await production.setLandProgression(await progression.getAddress());
+    await progression.setProductionEngine(await production.getAddress());
     await manager.setSeasonModule(1, await production.getAddress(), true, false);
 
     return { owner, playerA, playerB, playerC, outsider, manager, token, ranking, production, land, minter, start };
@@ -58,7 +65,7 @@ describe("RankingEngine", function () {
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [productionAddress]);
   }
 
-  it("excludes balances until a parcel is purchased, then synchronizes the existing balance", async function () {
+  it("keeps earned points out of the ranking until the first parcel is purchased", async function () {
     const { playerA, token, ranking, land, minter, production, start } = await fixture(3, false);
     const productionAddress = await production.getAddress();
     await ethers.provider.send("hardhat_impersonateAccount", [productionAddress]);
@@ -80,74 +87,76 @@ describe("RankingEngine", function () {
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [productionAddress]);
   });
 
-  it("tracks eligible balances and ignores tokens received by ordinary transfer", async function () {
+  it("tracks ranking score independently from token transfers", async function () {
     const { playerA, playerB, playerC, outsider, token, ranking, production, start } = await fixture();
-    await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1]);
-    await production.connect(playerB).claimProduction([2, 3]);
-    await production.connect(playerC).claimProduction([4]);
+    await moveTo(start + 3 * 3600);
+    await production.connect(playerA).claimProduction();
+    await production.connect(playerB).claimProduction();
+    await production.connect(playerC).claimProduction();
 
-    expect(await ranking.scores(playerA.address)).to.equal(10);
-    expect(await ranking.scores(playerB.address)).to.equal(20);
-    expect(await ranking.scores(playerC.address)).to.equal(10);
+    expect(await ranking.scores(playerA.address)).to.equal(60);
+    expect(await ranking.scores(playerB.address)).to.equal(60);
+    expect(await ranking.scores(playerC.address)).to.equal(60);
 
     await token.connect(playerB).transfer(outsider.address, 5);
-    expect(await ranking.scores(playerB.address)).to.equal(15);
+    expect(await ranking.scores(playerB.address)).to.equal(60);
     expect(await ranking.scores(outsider.address)).to.equal(0);
-    expect(await ranking.scores(playerC.address)).to.equal(10);
+    expect(await ranking.scores(playerC.address)).to.equal(60);
   });
 
-  it("keeps DEX transfers and eligible ranking scores synchronized during a global emergency pause and after resume", async function () {
+  it("keeps earned ranking points independent from token transfers during a global emergency pause and after resume", async function () {
     const { owner, playerA, playerB, outsider, manager, token, ranking, production, start } = await fixture();
-    await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1]);
-    await production.connect(playerB).claimProduction([2, 3]);
+    await moveTo(start + 3 * 3600);
+    await production.connect(playerA).claimProduction();
+    await production.connect(playerB).claimProduction();
 
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(10);
-    expect(await ranking.scores(playerA.address)).to.equal(10);
-    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(20);
-    expect(await ranking.scores(playerB.address)).to.equal(20);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
+    expect(await ranking.scores(playerA.address)).to.equal(60);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(60);
+    expect(await ranking.scores(playerB.address)).to.equal(60);
 
     await manager.setEmergencyPause(true, ethers.id("global emergency pause"));
     expect(await manager.isModuleOperational(1, 5)).to.equal(false);
 
-    // Model a DEX sale: the seller transfers eligible tokens to the pool.
+    // Model a DEX sale: the seller transfers CLY to the pool.
     await token.connect(playerA).transfer(outsider.address, 4);
-    // Model a later purchase: pool inventory reaches a buyer as ordinary, non-eligible tokens.
+    // Model a later purchase: pool inventory reaches a buyer as ordinary purchased CLY.
     await token.connect(outsider).transfer(playerB.address, 4);
 
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(6);
-    expect(await ranking.scores(playerA.address)).to.equal(6);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(56);
+    expect(await ranking.scores(playerA.address)).to.equal(60);
     expect(await token.eligibleBalanceOf(outsider.address)).to.equal(0);
     expect(await ranking.scores(outsider.address)).to.equal(0);
-    expect(await token.balanceOf(playerB.address)).to.equal(24);
-    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(20);
-    expect(await ranking.scores(playerB.address)).to.equal(20);
+    expect(await token.balanceOf(playerB.address)).to.equal(64);
+    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(60);
+    expect(await ranking.scores(playerB.address)).to.equal(60);
 
     await manager.setEmergencyPause(false, ethers.id("global emergency pause lifted"));
     expect(await manager.isModuleOperational(1, 5)).to.equal(true);
 
-    // Resuming does not restore sold eligibility or promote purchased tokens.
-    for (const account of [playerA.address, playerB.address, outsider.address]) {
-      expect(await ranking.scores(account)).to.equal(await token.eligibleBalanceOf(account));
-    }
+    // Resuming does not change already-earned ranking points after token transfers.
+    expect(await ranking.scores(playerA.address)).to.equal(60n);
+    expect(await ranking.scores(playerB.address)).to.equal(60n);
+    expect(await ranking.scores(outsider.address)).to.equal(0n);
     const live = await ranking.topEntries(3);
     expect(live.accounts).to.include(playerA.address);
-    expect(live.entryScores).to.include(6n);
+    expect(live.accounts).to.include(playerB.address);
+    expect(live.entryScores).to.deep.equal([60n, 60n]);
   });
 
   it("finalizes the configured top N after the season closes", async function () {
     const { playerA, playerB, playerC, manager, token, ranking, production, start } = await fixture();
-    await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1]);
-    await production.connect(playerB).claimProduction([2, 3]);
-    await production.connect(playerC).claimProduction([4]);
+    await moveTo(start + 3 * 3600);
+    await production.connect(playerA).claimProduction();
+    await production.connect(playerB).claimProduction();
+    await production.connect(playerC).claimProduction();
     await token.connect(playerC).transfer(playerA.address, 5);
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
-    await expect(token.connect(playerB).transfer(playerA.address, 1))
-      .to.be.revertedWithCustomError(token, "SeasonClosing");
+    const playerBScoreBeforeClosingTransfer = await token.rankingScoreOf(playerB.address);
+    await token.connect(playerB).transfer(playerA.address, 1);
+    expect(await token.rankingScoreOf(playerB.address)).to.equal(playerBScoreBeforeClosingTransfer);
     await closeSeason(production);
     expect(await ranking.finalized()).to.equal(false);
     await ranking.finalize();
@@ -156,8 +165,8 @@ describe("RankingEngine", function () {
 
     const first = await ranking.winnerAt(0);
     const second = await ranking.winnerAt(1);
-    expect(first.score).to.equal(await token.eligibleBalanceOf(first.account));
-    expect(second.score).to.equal(await token.eligibleBalanceOf(second.account));
+    expect(first.score).to.equal(await token.rankingScoreOf(first.account));
+    expect(second.score).to.equal(await token.rankingScoreOf(second.account));
     expect(first.score).to.be.greaterThanOrEqual(second.score);
     expect([playerA.address, playerB.address, playerC.address]).to.include(first.account);
 
@@ -170,10 +179,10 @@ describe("RankingEngine", function () {
 
   it("includes every player tied at the final paid position", async function () {
     const { playerA, playerB, playerC, manager, ranking, production, start } = await fixture(2);
-    await moveTo(start + 3600);
-    await production.connect(playerA).claimProduction([1, 5]);
-    await production.connect(playerB).claimProduction([2, 3]);
-    await production.connect(playerC).claimProduction([4, 6]);
+    await moveTo(start + 3 * 3600);
+    await production.connect(playerA).claimProduction();
+    await production.connect(playerB).claimProduction();
+    await production.connect(playerC).claimProduction();
 
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
@@ -208,7 +217,7 @@ describe("RankingEngine", function () {
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
     await markProductionFinalized(production, token);
-    await ranking.finalize();
+    await ranking.continueFinalization(100);
     expect(await ranking.finalized()).to.equal(false);
     expect(await ranking.winnerCount()).to.equal(100);
 
@@ -227,14 +236,14 @@ describe("RankingEngine", function () {
     const { playerA, manager, ranking, production, token } = await fixture();
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
-    await expect(production.connect(playerA).claimProduction([1]))
+    await expect(production.connect(playerA).claimProduction())
       .to.be.revertedWithCustomError(production, "ClaimsClosedAfterSeason");
     expect(await ranking.scores(playerA.address)).to.equal(0);
 
     await closeSeason(production);
     await ranking.finalize();
-    expect(await token.eligibleBalanceOf(playerA.address)).to.be.greaterThan(0);
-    expect(await ranking.scores(playerA.address)).to.equal(await token.eligibleBalanceOf(playerA.address));
+    expect(await token.rankingScoreOf(playerA.address)).to.be.greaterThan(0);
+    expect(await ranking.scores(playerA.address)).to.equal(await token.rankingScoreOf(playerA.address));
     expect(await ranking.finalizationStarted()).to.equal(true);
   });
 
@@ -317,7 +326,7 @@ describe("RankingEngine", function () {
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
   });
 
-  it("exposes the current live top 30 in score order without finalizing the ranking", async function () {
+  it("exposes the current live top 100 in score order without finalizing the ranking", async function () {
     const { playerA, playerB, playerC, token, ranking } = await fixture(3);
     const tokenAddress = await token.getAddress();
     await ethers.provider.send("hardhat_impersonateAccount", [tokenAddress]);
@@ -342,13 +351,13 @@ describe("RankingEngine", function () {
     await ethers.provider.send("hardhat_stopImpersonatingAccount", [tokenAddress]);
   });
 
-  it("supports the approved 30-position ranking capacity", async function () {
-    const { ranking, manager } = await fixture(30);
-    expect(await ranking.maxWinners()).to.equal(30);
-    expect(await ranking.MAX_WINNERS()).to.equal(30);
+  it("supports the approved 100-position live ranking capacity", async function () {
+    const { ranking, manager } = await fixture(100);
+    expect(await ranking.maxWinners()).to.equal(100);
+    expect(await ranking.MAX_WINNERS()).to.equal(100);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
-    await expect(Ranking.deploy(await manager.getAddress(), 1, 31))
+    await expect(Ranking.deploy(await manager.getAddress(), 1, 101))
       .to.be.revertedWithCustomError(ranking, "InvalidWinnerCount");
   });
 

@@ -1,0 +1,25 @@
+name: World Colonies preview checks
+
+on:
+  push:
+    branches:
+      - optimization/atomic-sales-merkle-ranking
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate frontend structure and safety rules
+        run: node web/validate.js

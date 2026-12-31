@@ -1,106 +1,127 @@
-# Pozo de premios y ranking — WORLD COLONIES
+# Pozo de premios, elegibilidad y ranking — WORLD COLONIES
 
-**Estado:** reglas económicas del ranking aprobadas; implementación contractual inicial presente; escalabilidad de empates masivos pendiente antes de producción. No desplegado ni auditado.
+**Estado:** reglas económicas actualizadas para 100 posiciones, ranking con cuatro variables de desempate y premios proporcionales entre posiciones ocupadas. La rama sigue siendo candidata; no está fusionada ni desplegada.
 
 ## 1. Financiación del pozo
 
-Cada venta de parcela en WLD se distribuye automáticamente:
-- 70% al pozo de premios de la temporada.
-- 20% a desarrollo y operación.
-- 10% a la participación del creador.
+Las ventas de parcelas, avatares, escudos y potenciadores en WLD distribuyen cada ingreso de esta forma:
 
-Los tres destinos permanecen separados. El pozo se conserva en WLD y no se mezcla con liquidez del token de temporada ni con fondos operativos.
+- 72,5% al pozo de premios de la temporada.
+- 12,5% a desarrollo y operación.
+- 10% al creador.
+- 5% a la tesorería de liquidez.
 
-La parcela cuesta 1 WLD. La reserva de 1.500 parcelas para recompensas especiales es independiente de las 16.500 parcelas destinadas a venta.
+El pozo de premios en WLD es el incentivo económico central del juego. El pool de liquidez del token de temporada es secundario y no existe obligación de sostener su precio ni de recomprar CLY al terminar la temporada.
 
-## 2. Tabla aprobada de premios
+## 2. Distribución de premios: hasta 100 posiciones
 
-La tabla de 30 posiciones, expresada en BPS sobre 10.000, es fija:
+La distribución publicada en las reglas de World App es:
 
-| Puesto | Premio | BPS |
-|---|---:|---:|
-| 1.º | 20% | 2.000 |
-| 2.º | 15% | 1.500 |
-| 3.º | 10% | 1.000 |
-| 4.º | 8% | 800 |
-| 5.º | 7% | 700 |
-| 6.º | 6% | 600 |
-| 7.º | 5% | 500 |
-| 8.º | 4% | 400 |
-| 9.º | 3% | 300 |
-| 10.º | 2% | 200 |
-| 11.º–20.º | 1,5% cada uno | 150 cada uno |
-| 21.º–30.º | 0,5% cada uno | 50 cada uno |
-| **Total** | **100%** | **10.000** |
+| Puesto | Premio |
+|---|---:|
+| 1.º | 15% |
+| 2.º | 10% |
+| 3.º | 7% |
+| 4.º | 5% |
+| 5.º | 4% |
+| 6.º | 3,5% |
+| 7.º | 3% |
+| 8.º | 2,5% |
+| 9.º | 2% |
+| 10.º | 1,5% |
+| 11.º–30.º | 1% por puesto |
+| 31.º–50.º | 0,5% por puesto |
+| 51.º–100.º | 0,33% por puesto |
+| **Total** | **100%** |
 
-No se puede sustituir por la tabla histórica top 20 ni modificar los BPS durante una temporada. PrizeVault valida los 30 valores exactos y su total.
+Los pesos equivalen a 10.000 BPS: 5.350 BPS para los diez primeros, 2.000 BPS para los puestos 11–30, 1.000 BPS para los puestos 31–50 y 1.650 BPS para los puestos 51–100.
 
-## 3. Regla de ranking y elegibilidad
+### Menos de 100 ganadores
 
-El ranking se ordena por saldo elegible del token de la temporada que cada wallet conserva. Cuentan:
-- Producción reclamada y conservada.
-- Tokens obtenidos mediante robos válidos y conservados.
+Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan proporcionalmente para distribuir el pozo completo. No se dejan premios sin distribuir.
 
-No cuentan:
-- Tokens comprados en Uniswap.
-- Tokens recibidos por transferencias ERC-20 ordinarias.
-- Tokens elegibles que se hayan vendido o transferido, porque la transferencia ordinaria consume primero la elegibilidad del emisor.
+Para cada ganador:
 
-La excepción es el robo válido del juego: el módulo autorizado descuenta y acredita la misma elegibilidad en una operación atómica.
+`premio_i = pozo × peso_i / suma_de_pesos_ocupados`
 
-Todos los tokens, incluidos los comprados o recibidos, sí cuentan para calcular fuerza de ataque y defensa. La elegibilidad de ranking es un ledger separado.
+Los importes se calculan con aritmética entera en la unidad mínima de WLD. Los residuos indivisibles se asignan determinísticamente a los puestos superiores, empezando por el primero, hasta distribuir el pozo completo.
 
-## 4. Empates
+## 3. Puntuación y desempate
 
-Los jugadores con la misma puntuación ocupan conjuntamente los puestos consecutivos correspondientes. Se suman los porcentajes de esos puestos y el total se divide por igual entre todos los integrantes del grupo. No se usa la dirección de wallet para decidir premios.
+La puntuación principal se genera exclusivamente mediante:
 
-Ejemplos:
-- Empate en 2.º–3.º: (15% + 10%) / 2 = 12,5% para cada jugador.
-- Empate en 4.º–6.º: (8% + 7% + 6%) / 3 = 7% para cada uno.
-- Empate en 10.º–13.º: (2% + 1,5% + 1,5% + 1,5%) / 4 = 1,625% para cada uno.
-- Si el empate llega al puesto 30, se incluyen todos los jugadores empatados, aunque el total de ganadores supere 30. El grupo comparte únicamente los premios de las posiciones pagadas que ocupa.
+- Producción efectivamente cobrada.
+- Producción obtenida mediante robos válidos y no nulos.
 
-Si hay menos de 30 participantes efectivos, los porcentajes de los puestos vacantes se suman y se redistribuyen en partes exactamente iguales entre todos los participantes efectivos, además del premio que les corresponda por su posición. Por ejemplo, con 20 participantes, los puestos 21.º–30.º liberan un 5% del pozo y cada participante recibe un 0,25% adicional. Esta regla se aplica también a grupos empatados: primero se distribuyen los puestos ocupados del empate y luego cada participante recibe la misma bonificación por vacantes. Con 30 o más participantes no existe bonificación por puestos vacantes. Si no hay participantes, no se asigna ningún premio.
- 
-El cálculo de cada cuota se redondea hacia abajo a la unidad mínima de WLD. Los residuos indivisibles que resulten de las divisiones permanecen contabilizados en el vault; el importe correspondiente a posiciones vacantes no permanece retenido cuando hay participantes efectivos.
+CLY conserva sus 18 decimales. Para comparar la puntuación principal del ranking se utiliza una precisión separada de 6 decimales (conversión de unidades CLY de 18 a 6 decimales). Los saldos ERC-20 no se redondean ni modifican.
 
-## 5. Ranking LIVE en la web
+Cuando varios participantes terminan con la misma puntuación principal a seis decimales, se comparan estas cuatro variables:
 
-La tabla pública muestra el top 30 durante la temporada, no solo al cierre. La web consulta RankingEngine.topEntries(30) cada 15 segundos. La lectura:
-- No modifica el heap.
-- No finaliza la temporada ni congela el ranking.
-- Devuelve como máximo las 30 mejores wallets actuales.
-- Mantiene el orden de puntuación; el orden de dirección dentro de empates es únicamente visual.
+| Variable | Criterio ganador |
+|---|---|
+| A | Mayor puntuación procedente de producción efectivamente cobrada. |
+| B | Mayor puntuación procedente de robos válidos. |
+| C | Mayor cantidad de robos válidos no nulos. |
+| D | Menor timestamp: quién alcanzó primero la puntuación total con la que terminó la temporada. |
 
-Objetivo de frescura: retraso aproximado no superior a un minuto. La disponibilidad efectiva depende del RPC, la inclusión de transacciones y la confirmación de bloques. El ranking LIVE es informativo durante la temporada; el resultado final y los premios se determinan con las reglas on-chain de cierre.
+Cada variable otorga un punto a quien obtiene el mejor resultado. Si varios jugadores comparten el mejor resultado de una variable, todos reciben ese punto. Gana quien acumula más puntos.
 
-## 6. Feed LIVE de ataques
+Si varios jugadores empatan también en puntos de desempate, el indexador compara los valores de A, B, C y D en ese orden para establecer un orden determinista. La dirección de wallet se utiliza únicamente como último recurso técnico si todos los valores anteriores coinciden exactamente.
 
-El mundo muestra el evento AttackResolved emitido por CombatEngine después de la ejecución confirmada. La interfaz muestra la dirección completa de atacante y defensor, nunca nombres de usuario.
+El ganador del desempate ocupa la posición superior y los demás ocupan las posiciones siguientes. Cada uno cobra el premio de su posición definitiva: no se suman ni comparten premios cuando las variables resuelven el orden.
 
-Formato:
-- atacante 0x... atacó a defensor 0x... y robó 0.25 CLY
-- atacante 0x... atacó a defensor 0x... y falló.
+## 4. Elegibilidad
 
-El valor robado proviene de stolenAmount del evento. Un ataque sin botín se muestra como fallo. No se publican solicitudes pendientes, resultados simulados ni datos de perfil.
+La puntuación se genera independientemente del saldo CLY que conserve el jugador. Para figurar en el ranking, la wallet debe haber comprado al menos una parcela de esa temporada y tener puntuación positiva.
 
-## 7. Estado contractual y riesgos pendientes
+**Generan puntuación**
+- Producción efectivamente reclamada y acreditada.
+- Robos válidos con importe efectivamente sustraído y acreditado.
 
-- RankingEngine mantiene un heap máximo indexado y expone una vista acotada topEntries para el ranking LIVE.
-- PrizeVault fija los premios tras el cierre, aplica la tabla exacta, agrupa por puntuación y redistribuye equitativamente entre todos los participantes los porcentajes de las posiciones vacantes cuando hay menos de 30.
-- RankingEngine.finalize() procesa un lote de hasta 100 entradas. continueFinalization(maxEntries) permite avanzar el cierre en llamadas sucesivas, incluyendo a todos los jugadores empatados en el puesto de corte. No existe un máximo de wallets.
-- PrizeVault.finalizeSeason() avanza un lote por llamada. processSeasonFinalization(seasonId, maxSteps) permite seleccionar entre 1 y 100 pasos. El contrato descubre cada grupo de puntuación y asigna los premios a sus integrantes por lotes; no procesa un empate entero en una única transacción.
-- Los reclamos permanecen bloqueados hasta que seasonFinalized(seasonId) sea true. El evento SeasonFinalizationProgress informa el avance y SeasonPrizesFinalized marca el fin del proceso.
-- La suite incluye pruebas de redistribución de puestos vacantes con 1 y 20 participantes, además de una prueba con 205 wallets empatadas más allá de las 30 posiciones premiadas. Los empates se reparten igualitariamente y los procesos permanecen acotados por lotes.
+**No generan puntuación**
+- CLY comprado en un DEX.
+- CLY recibido mediante una transferencia ERC-20 ordinaria.
+- Intentos de ataque con botín cero.
 
-**Pendiente antes de producción:** validar límites de gas y rendimiento de estos lotes en World Chain, ampliar pruebas con empates más grandes y completar revisión independiente/auditoría. No introducir un máximo arbitrario de wallets ni desplegar producción antes de esas verificaciones.
+Comprar, vender, transferir o gastar CLY no modifica la puntuación histórica. No existe un saldo CLY elegible ni CLY bloqueado para combate: la puntuación permanece registrada aunque el jugador transfiera o gaste sus tokens. Sin embargo, el saldo actual de la wallet determina la fuerza de los ataques futuros, dividida entre todos sus avatares; vender o transferir CLY reduce esa fuerza desde el siguiente ataque. La titularidad de al menos una parcela de la temporada es una condición independiente para integrar el ranking.
 
-## 8. Transparencia y fondos no reclamados
+## 5. Ranking final mediante indexador y Merkle
 
-La web debe permitir consultar:
-- Pozo WLD de la temporada.
-- Tabla aprobada y reglas de empate.
-- Ranking LIVE y ranking final.
-- Premios asignados, reclamados y pendientes cuando el vault los publique.
+El indexador reconstruye el ranking final desde eventos y consultas de solo lectura al contrato. El contrato conserva la fuente de verdad de las cantidades y métricas.
 
-La política de plazo y destino de premios no reclamados requiere cierre económico antes de producción. No se debe crear una función administrativa de extracción del pozo ni redirigir premios a otra temporada sin una regla aprobada.
+La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, puntuación principal exacta, posición e importe del premio. La puntuación exacta en la hoja permite verificar el registro on-chain aunque el orden competitivo compare a seis decimales.
+
+La raíz se publica en `MerklePrizeVault` y queda disponible inmediatamente para las tres verificaciones internas de administración: ranking, billeteras elegibles y cálculos. No existe una ventana obligatoria de espera ni un período de 24 horas antes de habilitar el claim. La administración solo puede habilitarlo manualmente cuando las tres verificaciones estén en OK.
+
+## 6. Cobro del premio
+
+Para cobrar:
+
+1. La prueba Merkle debe corresponder a la temporada, bloque, wallet, puntuación, puesto e importe.
+2. El contrato verifica que la puntuación registrada coincide con la hoja y que la wallet conserva al menos una parcela de esa temporada.
+3. El ganador debe disponer de CLY suficiente para quemar exactamente una cantidad igual a su puntuación final (misma unidad de 18 decimales).
+4. En la misma transacción, el contrato quema esos CLY y transfiere el premio WLD una sola vez.
+
+La quema no genera ni reduce puntos y no altera el ranking. No se exige un saldo elegible, bloqueo ni depósito separado: se comprueba el balance ERC-20 real de la wallet y se quema saldo ordinario de la moneda de la temporada. No hay reservas de CLY para ataque o defensa. Si la quema o el pago WLD falla, toda la transacción se revierte.
+
+El plazo para reclamar es de 30 días desde el cierre de la temporada. Después, el saldo no reclamado puede asignarse a administración conforme a las reglas del vault.
+
+## 7. Producción continua y ataques
+
+La producción se acumula continuamente por tiempo transcurrido. El mapa presenta una estimación; no reserva ni congela el saldo.
+
+Al ejecutar un ataque, el contrato actualiza la producción pendiente hasta el timestamp efectivo de ejecución y aplica la fórmula de robo aprobada sobre ese saldo. Si el defensor cobra primero, ese saldo deja de estar pendiente. Como la producción continúa, el ataque posterior solo puede robar lo nuevo acumulado después del cobro; si no se acumuló nada, el botín y la puntuación por robo son cero. Nunca se roba producción futura ni ya reclamada.
+
+## 8. Pendiente antes de producción
+
+- Ejecutar CI completa para esta actualización de contratos, indexador y pruebas.
+- Completar integración end-to-end real de World App/MiniKit.
+- Alojar y monitorear el indexador y configurar `rankingApiUrl`.
+- Completar revisión interna de seguridad y simulaciones. No se contratará auditoría externa paga.
+- No fusionar ni desplegar sin autorización expresa.
+
+## 7. Fuente oficial de clasificación y premios
+
+La clasificación que determina los puestos y los importes de premios es exclusivamente la generada por el indexador externo, a partir de un snapshot on-chain verificable y publicada mediante una raíz Merkle en `MerklePrizeVault`. El indexador aplica los desempates A–D definidos en la sección 3 y limita la asignación a las primeras 100 posiciones.
+
+`RankingEngine.sol` es un componente on-chain heredado de un modo alternativo. Su ordenamiento por puntuación y dirección de wallet no implementa los desempates A–D, y su política histórica de incluir todo un empate en el corte podía superar las 100 entradas. Por eso no es una fuente válida para la clasificación oficial ni para distribuir premios. La interfaz administrativa y pública debe utilizar el indexador Merkle; si este no está configurado, debe mostrar el ranking oficial como no disponible y bloquear el cierre y los pagos alternativos.

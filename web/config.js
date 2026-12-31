@@ -3,11 +3,12 @@
 window.WORLD_COLONIES_CONFIG = {
   chainId: 480,
   rpcUrl: "https://worldchain-mainnet.g.alchemy.com/public",
-  worldAppId: "", // Public Mini App ID from World Developer Portal; set before registration/release.
+  worldAppId: "app_23d95e18d27fad349fc7161bd7688719", // Public Mini App ID from World Developer Portal.
   seasonId: 0, // 0 = automatically select the current or next scheduled season.
   deploymentBlock: 0,
   combatDeploymentBlock: 0, // Optional: first block of the season CombatEngine deployment for attack feed indexing.
   seasonTokenPoolUrl: "",
+  rankingApiUrl: "", // Public read-only ranking indexer base URL; set when the indexer service is deployed.
   seasonTokenPoolUrls: {},
   contracts: {
     seasonManager: "0x0000000000000000000000000000000000000000",
@@ -24,7 +25,8 @@ window.WORLD_COLONIES_CONFIG = {
       productionEngine: "0x0000000000000000000000000000000000000000",
       combatEngine: "0x0000000000000000000000000000000000000000",
       rankingEngine: "0x0000000000000000000000000000000000000000",
-      landProgression: "0x0000000000000000000000000000000000000000"
+      landProgression: "0x0000000000000000000000000000000000000000",
+      combatConsumables: "0x0000000000000000000000000000000000000000"
     }
   }
 };

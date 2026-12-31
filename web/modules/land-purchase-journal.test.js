@@ -22,6 +22,6 @@ test("rejects malformed JSON and invalid or oversized parcel batches",()=>{
  assert.throws(()=>a.journal.list(base.wallet,7),/registro persistente/);
  const b=setup().journal;
  assert.throws(()=>b.create({...base,ids:[1,1]}),/inválidos/);
- assert.throws(()=>b.create({...base,ids:Array.from({length:26},(_,i)=>i+1)}),/inválidos/);
+ assert.throws(()=>b.create({...base,ids:Array.from({length:101},(_,i)=>i+1)}),/inválidos/);
  assert.throws(()=>b.create({...base,price:"0"}),/inválidos/);
 });

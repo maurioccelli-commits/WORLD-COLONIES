@@ -26,12 +26,16 @@ const expectedOrder = [
   "modules/globe.js",
   "modules/admin-health.js",
   "modules/season-creator.js",
-  "modules/admin.js"
+  "modules/admin.js",
+  "modules/rules.js"
 ];
 const actualOrder = localScripts.map(file => path.relative(__dirname, file).replace(/\\/g, "/"));
 
 if (html.match(/<script>([\s\S]*?)<\/script>/i)) {
   throw new Error("Application code must stay in external modules, not return to one large inline script.");
+}
+if (!html.includes('id="rulesIndex"') || !html.includes('data-rule-open="season"') || !html.includes('data-rule-open="levels"') || !html.includes('data-rule-open="combat"') || !html.includes('data-rule-open="items"') || !html.includes('data-rule-open="prizes"') || !html.includes('id="rulesBack"') || !html.includes('class="rulesCards"')) {
+  throw new Error("The approved Rules category cards and detail navigation are missing.");
 }
 if (JSON.stringify(actualOrder) !== JSON.stringify(expectedOrder)) {
   throw new Error("Frontend modules are missing or loaded in the wrong order: " + actualOrder.join(", "));
@@ -43,6 +47,9 @@ const walletSource = fs.readFileSync(path.join(__dirname, "modules", "wallet.js"
 const worldTransactionsSource = fs.readFileSync(path.join(__dirname, "modules", "world-transactions.js"), "utf8");
 const purchaseJournalSource = fs.readFileSync(path.join(__dirname, "modules", "land-purchase-journal.js"), "utf8");
 const parcelSource = fs.readFileSync(path.join(__dirname, "modules", "parcels.js"), "utf8");
+const coreSource = fs.readFileSync(path.join(__dirname, "modules", "core.js"), "utf8");
+const globeSource = fs.readFileSync(path.join(__dirname, "modules", "globe.js"), "utf8");
+const rankingSource = fs.readFileSync(path.join(__dirname, "modules", "ranking.js"), "utf8");
 const avatarSource = fs.readFileSync(path.join(__dirname, "modules", "avatars.js"), "utf8");
 const adminSource = fs.readFileSync(path.join(__dirname, "modules", "admin.js"), "utf8");
 const rewardsSource = fs.readFileSync(path.join(__dirname, "modules", "rewards.js"), "utf8");
@@ -51,6 +58,17 @@ const tokensSource = fs.readFileSync(path.join(__dirname, "modules", "tokens.js"
 const productionSource = fs.readFileSync(path.join(__dirname, "modules", "production.js"), "utf8");
 const combatSource = fs.readFileSync(path.join(__dirname, "modules", "combat.js"), "utf8");
 const configSource = fs.readFileSync(path.join(__dirname, "config.js"), "utf8");
+if (!globeSource.includes('getContext("webgl2"') || !globeSource.includes("drawGlobeWebGL") || !globeSource.includes("drawArraysInstanced") || !globeSource.includes("previewBuildMarker") || !globeSource.includes('$("targetPanel").classList.remove("hidden")') || !globeSource.includes("Parcela disponible. La compra se realiza desde Mis parcelas.") || !html.includes('id="targetPanel" class="panel targetPanel hidden"') || !html.includes('id="closeTargetPanel"') || !html.includes(".worldExit{max-width:45vw") || !html.includes(".globeWallet{max-width:43vw}") || !rankingSource.includes('<table class="table">') || !html.includes('<table class="table">')) {
+  throw new Error("The preview must retain WebGL2, the visible renderer marker, the selected parcel details, compact world navigation, and the rules/ranking tables.");
+}
+if (!coreSource.includes("function nextUpgradeAt(uint256) view returns(uint256)") ||
+    !coreSource.includes("function lastUpgradeAt(uint256) view returns(uint64)") ||
+    !globeSource.includes("progression.nextUpgradeAt(id)") ||
+    !globeSource.includes("cooldownRemaining===null") ||
+    !parcelSource.includes("currentProgression.nextUpgradeAt(id)") ||
+    !parcelSource.includes("La mejora se habilitará al terminar las seis horas")) {
+  throw new Error("Parcel upgrades must expose, display, and enforce the independent on-chain six-hour cooldown.");
+}
 if (!worldAppAdapter.includes("@worldcoin/minikit-js@2.0.3/+esm") ||
     !worldAppAdapter.includes("MiniKit.isInWorldApp()") ||
     !worldAppAdapter.includes("getWorldAppProvider()")) {
@@ -80,20 +98,48 @@ for (const source of [walletSource, parcelSource, avatarSource, adminSource, rew
     throw new Error("A contract-writing module is missing the MiniKit transaction adapter.");
   }
 }
-if (!adminSource.includes("submitAtomicBatch(transactions,{provider})") ||
+if (!adminSource.includes("submitAtomicBatch(transactions,{provider,expectedSender:wallet})") ||
     !adminSource.includes("createAdminSafeBatch") ||
-    !rewardsSource.includes('submitContractCall(vault,"claimPrize"') ||
+    !rewardsSource.includes('submitContractCall(vault,signature,args,provider)') ||
+    !rewardsSource.includes('claimPrize(uint256,uint256,uint256,uint256,bytes32[])') ||
     !walletSource.includes('submitContractCall(playerRegistry,"register"') ||
     !parcelSource.includes('submitContractCall(currentProgression,"upgradeLand"') ||
     !avatarSource.includes('submitContractCall(currentWld,"approve"')) {
   throw new Error("Player registration, rewards, upgrades, approvals, and administrative operations must be routed through MiniKit (or Safe export).");
 }
-if (!productionSource.includes('submitContractCall(currentProduction,"claimProduction"') ||
-    !combatSource.includes('submitContractCall(currentCombat,"assignAttack"') ||
-    !combatSource.includes('submitContractCall(currentCombat,"setDefenseReserve"') ||
-    !combatSource.includes('submitContractCall(currentCombat,"attack"') ||
+if (!coreSource.includes('"function lastClaimAt(uint256) view returns(uint64)"') ||
+    !coreSource.includes('"function claimBatch(uint256[])"') ||
+    coreSource.includes("lastGlobalClaimAt")) {
+  throw new Error("The frontend ProductionEngine ABI must match the independent per-parcel cooldown and bounded batch claim contract.");
+}
+if (!parcelSource.includes("buyAvailableLands.estimateGas") ||
+    !parcelSource.includes("plannedLots=prepared.length") ||
+    !parcelSource.includes("const requested=Number(input?.value||0)") ||
+    !parcelSource.includes("await execute(half);await execute(quantity-half)") ||
+    !purchaseJournalSource.includes("quantity>100") ||
+    !html.includes('max="16500"')) {
+  throw new Error("Parcel purchases must accept a season-scale quantity and adaptively split safe atomic purchase lots.");
+}
+if (!productionSource.includes("claimBatch.estimateGas") ||
+    !productionSource.includes("planSafeClaimBatches") ||
+    !productionSource.includes("gasBudget") ||
+    !productionSource.includes("estimated*125n/100n") ||
+    !productionSource.includes("productionClaimAvailability(signal,false)") ||
+    !productionSource.includes("TRANSACTION_REVERTED") ||
+    !productionSource.includes("USER_OP_FAILED") ||
+    !productionSource.includes("await executeClaimBatch(batch.slice(0,middle))")) {
+  throw new Error("Production claims must adaptively split batches using an estimated gas budget and keep refresh checks lightweight.");
+}
+if (!productionSource.includes('submitContractCall(currentProduction,"claimBatch"') ||
+     !productionSource.includes('currentProduction.lastClaimAt(id)') ||
+     !productionSource.includes('currentLand.mintedAt(id)') ||
+     productionSource.includes('lastGlobalClaimAt') ||
+    !combatSource.includes('const method=useBoost?"attackWithBoost":"attack"') ||
+    !combatSource.includes('submitContractCall(currentCombat,method,[id],provider)') ||
+    !combatSource.includes('submitContractCall(combatConsumables,"activateShield"') ||
+    !combatSource.includes('submitAtomicBatch([') ||
     !rewardsSource.includes('submitContractCall(vault,"finalizeSeason"')) {
-  throw new Error("Production, combat, and season-finalization writes must use the confirmed MiniKit adapter.");
+  throw new Error("Production claims must use per-parcel cooldowns and bounded claimBatch writes; combat, consumables, and season-finalization must use the confirmed MiniKit adapter.");
 }
 if (/new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(seasonsSource) ||
     /new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(tokensSource)) {
@@ -131,12 +177,15 @@ if (!worldTransactionsSource.includes("transactions:normalized") ||
   throw new Error("The World App adapter must submit the pinned v2 atomic payload and verify a successful on-chain receipt.");
 }
 if (!parcelSource.includes("submitAtomicBatch") ||
-    !parcelSource.includes("encodeFunctionData(\"buyLands\"") ||
+    !parcelSource.includes("encodeFunctionData(\"buyLand\"") ||
+    !parcelSource.includes("encodeFunctionData(\"buyAvailableLands\"") ||
     !parcelSource.includes("LandPurchased") ||
+    !parcelSource.includes("LandsPurchased") ||
+    !parcelSource.includes("WC_LAND_PURCHASE_JOURNAL") ||
     !avatarSource.includes("submitAtomicBatch") ||
     !avatarSource.includes("encodeFunctionData(\"buyAvatars\"") ||
     !avatarSource.includes("AvatarsPurchased")) {
-  throw new Error("Parcel and avatar purchases must use atomic approve + purchase batches and verify their purchase events.");
+  throw new Error("Parcel purchases must support unitary map buys and automatic contract-assigned batches with safe journal recovery; avatar purchases must remain atomic.");
 }
 if (!worldAppAdapter.includes("window.WC_WORLD_APP_BATCH_READY=false") ||
     !parcelSource.includes("window.WC_WORLD_APP_BATCH_READY!==true") ||
@@ -169,13 +218,25 @@ const duplicateIds = elementIds.filter((id, index) => elementIds.indexOf(id) !==
 if (duplicateIds.length) throw new Error("Duplicate HTML element IDs: " + [...new Set(duplicateIds)].join(", "));
 if (!elementIds.includes("refreshStatus")) throw new Error("The independent refresh status indicator is missing.");
 const hudMarkup = html.match(/<nav class="hud"[\s\S]*?<\/nav>/)?.[0] || "";
-const expectedHudTabs = ["colony", "combat", "lands", "avatars", "market", "ranking", "rules"];
+const expectedHudTabs = ["colony", "lands", "combat", "avatars", "market", "ranking", "rules"];
 const actualHudTabs = [...hudMarkup.matchAll(/data-tab="([^"]+)"/g)].map(match => match[1]).filter(tab => tab !== "admin");
 if (JSON.stringify(actualHudTabs) !== JSON.stringify(expectedHudTabs)) {
   throw new Error("Bottom HUD navigation is incorrect: " + actualHudTabs.join(", "));
 }
-if (/data-tab="reserves"|Ataque y defensa/.test(hudMarkup)) {
-  throw new Error("Attack/defense must not appear as a bottom HUD destination.");
+if (/data-tab="reserves"|Ataque y defensa/.test(hudMarkup) ||
+    html.includes('id="page-reserves"') || html.includes("Gestión de fuerzas") ||
+    !elementIds.includes("combatToolsPanel") || !elementIds.includes("buyShieldsBtn") || !elementIds.includes("buyBoostsBtn")) {
+  throw new Error("Combat resources must live inside Mis parcelas, not in a separate reserves/attack-defense page.");
+}
+const landsStart=html.indexOf('<section id="page-lands"');
+const avatarsStart=html.indexOf('<section id="page-avatars"',landsStart);
+const combatStart=html.indexOf('<section id="page-combat"',avatarsStart);
+const rankingStart=html.indexOf('<section id="page-ranking"',combatStart);
+const landsMarkup=html.slice(landsStart,avatarsStart);
+const combatMarkup=html.slice(combatStart,rankingStart);
+if(!landsMarkup.includes('id="buyParcelBatchBtn"') || !landsMarkup.includes('id="parcelBatchQuantity"') ||
+   combatMarkup.includes('buyParcelBatchBtn') || combatMarkup.includes('parcelBatchQuantity')) {
+  throw new Error("Grouped parcel quantity must be entered only in Mis parcelas; map selection remains individual.");
 }
 if (!html.includes('id="page-market" class="page"') || !elementIds.includes("buySeasonTokenBtn") || !elementIds.includes("sellSeasonTokenBtn")) {
   throw new Error("The season-token market must have its own HUD page and buy/sell actions.");
@@ -224,6 +285,7 @@ require(path.join(__dirname, "modules", "world-transactions.test.js"));
 require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
 require(path.join(__dirname, "modules", "combat.test.js"));
 require(path.join(__dirname, "modules", "parcels.test.js"));
+require(path.join(__dirname, "modules", "core.test.js"));
 require(path.join(__dirname, "modules", "land-purchase-journal.test.js"));
 require(path.join(__dirname, "modules", "admin-health.test.js"));
 require(path.join(__dirname, "modules", "season-creator.test.js"));

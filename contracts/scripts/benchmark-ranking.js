@@ -24,7 +24,7 @@ async function main() {
     now + 1n,
     now + 86400n
   ]);
-  const ranking = await deploy("RankingEngine", [await manager.getAddress(), 1, 30]);
+  const ranking = await deploy("RankingEngine", [await manager.getAddress(), 1, 100]);
 
   let submitted = 0;
   let totalGas = 0n;
@@ -59,7 +59,7 @@ async function main() {
   const finalizeTx = await ranking.finalize();
   const finalizeReceipt = await finalizeTx.wait();
   const winners = Number(await ranking.winnerCount());
-  if (winners !== 30) throw new Error("Expected 30 ranked winners, got " + winners);
+  if (winners !== 100) throw new Error("Expected 100 ranked winners, got " + winners);
 
   console.log(JSON.stringify({
     participants: participantCount,

@@ -74,7 +74,7 @@ async function main() {
     chainId,
     deployer: deployer.address,
     wld,
-    landPriceWld: process.env.LAND_PRICE_WLD || "10",
+    landPriceWld: process.env.LAND_PRICE_WLD || "1",
     productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
     seasonStart: seasonStart.toString(),
     maxWinners,
@@ -128,7 +128,8 @@ async function main() {
     await manager.getAddress(),
     await vault.getAddress(),
     developmentTreasury,
-    creatorTreasury
+    creatorTreasury,
+    ethers.parseEther(process.env.COMBAT_AVATAR_PRICE_WLD || "2.5")
   ]);
   await (await vault.setSaleAuthorization(await avatarSale.getAddress(), true)).wait();
   await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
@@ -172,7 +173,7 @@ async function main() {
   await (await sale.startSale()).wait();
   const latestBeforeLandSales = await ethers.provider.getBlock("latest");
   const landSalesStart = Math.max(Number(seasonStart), Number(latestBeforeLandSales.timestamp) + 1);
-  if (landSalesStart >= Number(seasonStart) + 7 * 86400) throw new Error("Devnet deployment took longer than the parcel-sale window.");
+  if (landSalesStart >= Number((await manager.seasons(seasonId)).endTime)) throw new Error("Devnet deployment took longer than the season.");
   await ethers.provider.send("evm_setNextBlockTimestamp", [landSalesStart]);
   await ethers.provider.send("evm_mine", []);
   const signers = await ethers.getSigners();
@@ -188,14 +189,12 @@ async function main() {
     botAccounts.push(bot.address); botLandIds.push(ids);
   }
 
-  const avatarOpeningTime = Number(seasonStart) + 7 * 86400;
+  const avatarOpeningTime = Number(seasonStart) + 5 * 86400;
   const latestBeforeAvatars = await ethers.provider.getBlock("latest");
   const avatarSalesStart = Math.max(avatarOpeningTime, Number(latestBeforeAvatars.timestamp) + 1);
-  if (avatarSalesStart >= Number((await manager.seasons(seasonId)).endTime)) throw new Error("Devnet season ended before the day-eight avatar window.");
+  if (avatarSalesStart >= Number((await manager.seasons(seasonId)).endTime)) throw new Error("Devnet season ended before the phase-two avatar window.");
   await ethers.provider.send("evm_setNextBlockTimestamp", [avatarSalesStart]);
   await ethers.provider.send("evm_mine", []);
-  await manager.openAvatarSales(seasonId);
-  await (await avatarSale.startSale()).wait();
   for (let i = 1; i <= 8; i++) await (await avatarSale.connect(signers[i]).buyAvatars(1)).wait();
 
   const addresses = {
@@ -227,7 +226,7 @@ async function main() {
     landSaleStatus: "STARTED ON ISOLATED DEVNET WITH MOCK WLD ONLY",
     avatarSaleStatus: "STARTED ON ISOLATED DEVNET WITH MOCK WLD ONLY",
     provisionalParameters: {
-      landPriceWld: process.env.LAND_PRICE_WLD || "10",
+      landPriceWld: process.env.LAND_PRICE_WLD || "1",
       tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
       prizeScheduleBps: schedule,
       maxWinners

@@ -56,4 +56,7 @@ jobs:
           PRIZE_VAULT_ADDRESS: ${{ vars.PRIZE_VAULT_ADDRESS }}
           SEASON_ID: ${{ vars.SEASON_ID }}
           CONFIRM_SEASON_FINALIZATION: ${{ secrets.CONFIRM_SEASON_FINALIZATION }}
-        run: npm run finalize:season
+          MAX_TX_GAS: ${{ vars.WORLDCHAIN_SEPOLIA_MAX_TX_GAS }}
+        run: |
+          test "$MAX_TX_GAS" -gt 0 2>/dev/null || { echo "WORLDCHAIN_SEPOLIA_MAX_TX_GAS must be a positive decimal integer."; exit 1; }
+          npm run finalize:season

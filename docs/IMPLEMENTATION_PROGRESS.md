@@ -1,3 +1,5 @@
+> **Documento histórico:** este registro describe la rama y el PR de reconstrucción anteriores. No representa el estado actual ni las reglas vigentes. Consultar [PROJECT_STATUS.md](PROJECT_STATUS.md), [SEASONAL_GAMEPLAY_SPEC.md](SEASONAL_GAMEPLAY_SPEC.md) y [PLAYER_RULES.md](PLAYER_RULES.md). Cualquier referencia a reservas de combate, niveles 1–5 o reparto 70/20/10 está obsoleta.
+
 # Avance de reconstrucción — WORLD COLONIES
 
 **Rama:** `architecture/modular-foundation`
@@ -60,7 +62,7 @@
 2. Revisión visual de la Mini App en móvil y escritorio.
 3. Prueba de carga con perfiles realistas y medición de gas en World Chain Sepolia; el benchmark local no sustituye mediciones de red.
 4. Importar y ejecutar los lotes Safe reales en la interfaz Safe, si se migra a esa modalidad.
-5. Auditoría independiente de contratos y revisión formal de invariantes antes de Mainnet. La revisión interna y las pruebas de regresión no son una certificación externa.
+5. Revisión interna final de permisos e invariantes, junto con pruebas automatizadas y análisis estático. No se contratará auditoría externa paga.
 6. Revisar GitHub Secret Scanning y reglas de protección de ramas desde una cuenta con permisos; la integración usada aquí no permitió leer esos endpoints protegidos.
 7. Configurar y monitorizar el keeper en `main`, con alertas operativas. Sigue deshabilitado hasta que se configuren explícitamente los secretos y variables.
 8. Medir si hacen falta indexador/API y trabajadores persistentes compartidos; hoy no se crea un backend de producción ficticio.
@@ -98,7 +100,7 @@
 - La interfaz incluye registro de jugador, previsualización de destinatario y operación, confirmación explícita y ejecución solo cuando la propia Safe está conectada. Los firmantes individuales mantienen acceso de diagnóstico de solo lectura.
 - El flujo de temporadas futuras admite ejecución directa cuando el propietario es una EOA y preparación de lotes Safe cuando el propietario es una Safe compatible. La guía operativa está en `contracts/SAFE_SEASON_WORKFLOW.md`; la importación y ejecución real en la interfaz Safe aún no se ha probado.
 - **Verificación CI actual:** el commit `6af44e2324435e6975305135f9b61408a29ebcc0` completó correctamente 96 pruebas de contratos, `npm run test:web`, las pruebas del coordinador de refrescos y del panel de salud, y la prueba de estrés del ranking. También compiló los 45 archivos Solidity.
-- **Pendiente:** pruebas de navegador/Safe App reales, flujo completo de creación/configuración de temporadas futuras desde la Safe, revisión visual en móvil/escritorio, pruebas de carga realistas y auditoría independiente de los nuevos contratos. No desplegar en Sepolia ni Mainnet hasta terminar esas verificaciones.
+- **Pendiente:** pruebas de navegador/Safe App reales, flujo completo de creación/configuración de temporadas futuras desde la Safe, revisión visual en móvil/escritorio, pruebas de carga realistas y revisión interna final de los nuevos contratos. No desplegar en Sepolia ni Mainnet hasta terminar esas verificaciones.
 
 - **Recuperación del cierre:** el panel administrativo muestra estado del ranking y cursores del reparto. Después del fin de temporada permite llamar a `PrizeVault.processSeasonFinalization(seasonId, 100)` en lotes. La función es permissionless: cualquier wallet puede ayudar a completar el cálculo, no cambia resultados ni requiere privilegios Safe. Se añadió una tabla de revisión de los primeros 30 puestos con puntaje, importe asignado y estado de cobro; si un empate amplía el grupo, el panel informa que hay más ganadores. La entrega manual de premio sigue siendo una operación separada, exclusiva del propietario configurado, y solo para importes ya asignados; si el propietario es una Safe, debe ejecutarse desde ella.
 
@@ -292,3 +294,12 @@
 - Se endureció `SeasonManager._setModuleState`: una vez que el estado on-chain llega a COMPLETED, ninguna ruta puede devolverlo a ACTIVE, PAUSED o DISABLED. El estado terminal queda impuesto por contrato, no solo por la interfaz.
 - Se añadió prueba para reactivación directa de combate y reapertura explícita de venta de parcelas; ambas deben revertir.
 - CI aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51852971914: compilación, pruebas de contratos, validación frontend, scripts, Safe, integración Sepolia, simulación local World Chain y ranking-stress completados correctamente. No se modificó ningún contrato desplegado ni se envió una transacción.
+
+
+## Corrección de reglas comerciales y apertura automática de avatares (28-12-2026)
+
+- Escudo y potenciador confirmados a 0,05 WLD por unidad; ambos usan el reparto 72,5/12,5/10/5.
+- La venta de avatares se determina directamente desde el reloj on-chain de SeasonManager y se habilita al entrar en fase 2, sin llamada manual de apertura ni transacción `startSale`.
+- El módulo AvatarSales mantiene controles administrativos de pausa, deshabilitación y reanudación.
+- Se actualizaron pruebas, scripts de Devnet, controles administrativos y documentación para eliminar la apertura manual.
+- La compilación falló inicialmente por visibilidad interna de `nextSeasonForSale`; se corrigió cambiando su visibilidad a `public`. Después, la CI de los tres workflows terminó correctamente en el commit `f24c511aed64bc759edb6d5015b60cba754a6ddc4`, incluyendo pruebas completas y verificación Sepolia de solo lectura. Los commits posteriores fueron solo documentación.

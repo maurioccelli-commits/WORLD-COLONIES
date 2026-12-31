@@ -16,7 +16,7 @@ const forkUrl = forkWorldChainMainnet
     ? (process.env.WORLDCHAIN_SEPOLIA_FORK_URL || process.env.WORLDCHAIN_SEPOLIA_RPC_URL || "https://worldchain-sepolia.g.alchemy.com/public")
     : (process.env.ETHEREUM_SEPOLIA_FORK_URL || process.env.ETHEREUM_SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com");
 module.exports = {
-  solidity: { version: "0.8.39", settings: { evmVersion: "cancun", optimizer: { enabled: true, runs: 300 } } },
+  solidity: { version: "0.8.39", settings: { evmVersion: "cancun", optimizer: { enabled: true, runs: 300 }, viaIR: true } },
   networks: {
     hardhat: {
       chainId: forkWorldChainMainnet ? 480 : (forkWorldChainSepolia ? 4801 : (forkEthereumSepolia ? 11155111 : devnetChainId)),

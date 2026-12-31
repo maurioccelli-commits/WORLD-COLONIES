@@ -147,7 +147,7 @@ body{padding-bottom:104px}
   <div class="stat"><small>Temporada · inicio / cierre</small><strong id="seasonClock">—</strong><em id="seasonStatus">Conectá tu wallet</em></div>
   <div class="stat"><small>WLD disponible</small><strong id="wldBalance">—</strong><em>Compra de parcelas</em></div>
   <div class="stat"><small>Token de temporada</small><strong id="tokenBalance">—</strong><em id="tokenSymbol">—</em></div>
-  <div class="stat"><small>Saldo elegible · ranking</small><strong id="eligibleBalance">—</strong><em>Elegibilidad de ranking separada</em></div>
+  <div class="stat"><small>Puntuación de ranking</small><strong id="rankingScore">—</strong><em>Producción reclamada + robos válidos</em></div>
 </section>
 <nav class="hud" aria-label="Navegación principal">
   <button class="tab active" data-tab="colony" aria-label="Mi colonia"><span class="hudIcon" aria-hidden="true">🏡</span><span>Mi colonia</span></button>
@@ -258,13 +258,14 @@ body{padding-bottom:104px}
 
         <button id="targetBuyBtn" disabled onclick="buySelectedLand()" style="display:none" aria-hidden="true" tabindex="-1">Comprar parcela seleccionada</button>
         <div class="notice" style="margin-top:8px">
-          <b>Compra agrupada · hasta 100 parcelas</b>
-          <div class="small muted">Se procesa en operaciones independientes de hasta 25 parcelas; World App solicita una nueva aprobación para cada lote.</div>
-          <div id="landBatchStatus" class="small" style="margin:6px 0">0 / 100 parcelas seleccionadas</div>
-          <button id="addLandToBatchBtn" class="secondary" disabled onclick="addSelectedLandToBatch()" style="width:100%;margin-bottom:6px">Agregar parcela seleccionada</button>
-          <button id="buyLandBatchBtn" disabled onclick="buySelectedLandBatch()" style="width:100%;margin-bottom:6px">Comprar hasta 100 (0)</button>
+          <b>Compra agrupada automática</b>
+          <div class="small muted">Elegí la cantidad. El contrato asigna las parcelas disponibles y realiza la compra completa en una sola operación atómica de hasta 100 parcelas.</div>
+          <label class="small" for="parcelBatchQuantity" style="display:block;margin-top:8px">Cantidad de parcelas</label>
+          <input id="parcelBatchQuantity" class="field" type="number" min="1" max="100" step="1" value="1" inputmode="numeric">
+          <button id="buyParcelBatchBtn" onclick="buyAvailableParcelQuantity()" disabled style="width:100%;margin-top:8px">Comprar cantidad elegida</button>
+          <div id="parcelBatchStatus" class="small muted" role="status" aria-live="polite" style="margin-top:6px"></div>
+          <p class="small">La compra desde el mapa sigue siendo individual: elegí una parcela libre y comprá solo esa parcela.</p>
           <button id="reconcileLandBatchBtn" class="secondary" onclick="reconcilePendingLandPurchasesFromButton()" style="display:none;width:100%;margin-bottom:6px">Revisar compra pendiente</button>
-          <button class="secondary" onclick="clearLandBatch()" style="width:100%">Vaciar selección</button>
         </div>
         <button id="targetAttackBtn" disabled onclick="attackSelectedLand()" style="display:none">⚔️ Atacar esta parcela</button>
       </aside>
@@ -460,27 +461,28 @@ body{padding-bottom:104px}
       <h3>📜 Reglas esenciales</h3>
       <table class="table">
         <tr><td>Temporada</td><td>Duración elegida al crearla; 15 días por defecto</td></tr>
-        <tr><td>Parcelas</td><td>18.000 máximo · NFT soulbound</td></tr>
-        <tr><td>Compra de tierras</td><td>WLD real</td></tr>
+        <tr><td>Parcelas</td><td>16.500 a la venta · 1.500 reservadas para premios · NFT soulbound</td></tr>
+        <tr><td>Compra de tierras</td><td>1 WLD por parcela</td></tr>
         <tr><td>Producción</td><td>Token propio de cada temporada</td></tr>
-        <tr><td>Combate</td><td>5 intentos por wallet cada 6 horas</td></tr>
-        <tr><td>Pozo de premios</td><td>70% de las ventas de parcelas</td></tr>
-        <tr><td>Desarrollo y operación</td><td>20% de las ventas</td></tr>
-        <tr><td>Participación del creador</td><td>10% de las ventas</td></tr>
+        <tr><td>Avatares de combate</td><td>NFT soulbound · 1 ataque por avatar en cada ronda de 6 horas</td></tr>
+        <tr><td>Combate</td><td>Un mismo jugador no puede atacar la misma parcela más de una vez por ronda</td></tr>
+        <tr><td>Escudo</td><td>0,05 WLD · protección de 3 horas · máximo 2 usos diarios por parcela</td></tr>
+        <tr><td>Potenciador</td><td>0,05 WLD · +25 puntos porcentuales por ataque · máximo 125%</td></tr>
+        <tr><td>Pozo de premios</td><td>72,5% de los ingresos de ventas</td></tr>
+        <tr><td>Desarrollo y operación</td><td>27,5% restante de los ingresos</td></tr>
       </table>
     </section>
     <section class="panel">
-      <h3>🔐 Tokens y elegibilidad</h3>
-      <div class="notice good"><b>Los tokens son transferibles; la elegibilidad competitiva no.</b></div>
+      <h3>🏆 Puntuación y premios</h3>
+      <div class="notice good"><b>La puntuación histórica permanece aunque gastes o transfieras CLY.</b></div>
       <ul class="small">
-        <li>La producción reclamada acredita elegibilidad.</li>
-        <li>Los tokens comprados en Uniswap pueden utilizarse para cargar avatares y combatir, pero no generan elegibilidad de ranking.</li>
-        <li>Recibir tokens por transferencia no suma elegibilidad.</li>
-        <li>La elegibilidad no se transmite con transferencias ordinarias; se mantiene separada del saldo utilizable en combate.</li>
-        <li>Solo un robo válido del juego puede trasladar elegibilidad al atacante.</li>
-        <li>Las parcelas no se pueden transferir ni agrupar en otra wallet.</li>
+        <li>La producción efectivamente reclamada y los robos válidos con botín positivo generan puntos de ranking. Comprar o recibir CLY no genera puntos.</li>
+        <li>Comprar, vender, transferir o gastar CLY no modifica los puntos históricos. Las transferencias siguen habilitadas después del cierre y durante la revisión Merkle. Para cobrar, debés reunir CLY suficiente para quemar exactamente tu puntuación final y poseer al menos una parcela comprada en esa temporada.</li>
+        <li>La quema de CLY y el pago del premio WLD se realizan en la misma transacción; si una parte falla, todo se revierte.</li>
+        <li>Hasta 100 ganadores: puestos 1.º–10.º: 15%, 10%, 7%, 5%, 4%, 3,5%, 3%, 2,5%, 2% y 1,5%; puestos 11.º–30.º: 1% cada uno; 31.º–50.º: 0,5% cada uno; 51.º–100.º: 0,33% cada uno.</li>
+        <li>Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo; los residuos indivisibles se asignan a los puestos superiores.</li>
+        <li>La raíz Merkle tiene 24 horas de revisión pública. Los premios se reclaman dentro de los 30 días desde el cierre; luego, los importes no reclamados pasan a administración.</li>
       </ul>
-      <p class="small muted">La tabla de premios por posición, desempates y reglas de fondos no reclamados deben quedar aprobados y fijados antes del lanzamiento.</p>
     </section>
   </div>
 </section>

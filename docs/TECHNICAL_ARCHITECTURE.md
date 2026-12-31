@@ -1,186 +1,105 @@
-# Arquitectura técnica propuesta — WORLD COLONIES
+# Arquitectura técnica — WORLD COLONIES
 
-Este documento describe la arquitectura y el estado real de implementación del juego estacional. Los contratos implementados aún no están desplegados ni auditados. La versión de edificios, recursos y CLY común recuperada del repositorio histórico no satisface el nuevo diseño.
+Este documento describe la arquitectura de la candidata actual. Para las reglas exactas, consultar `SEASONAL_GAMEPLAY_SPEC.md`; para el estado de despliegue, `PROJECT_STATUS.md`.
 
-## Red y herramientas
+## 1. Plataforma
 
-- Red objetivo: World Chain (EVM).
-- Entorno de pruebas: World Chain Sepolia.
-- Lenguaje: Solidity.
-- Framework de contratos: Hardhat, coherente con el proyecto recuperado; Foundry puede añadirse para fuzzing e invariantes si aporta cobertura adicional.
-- Bibliotecas: OpenZeppelin, con versiones fijadas y revisadas.
-- Frontend: TypeScript, viem y wagmi; interfaz responsive priorizando Android.
-- Backend/indexador: auxiliar y reconstruible desde eventos. No decide propiedad, producción, ataques, ranking ni premios.
+- EVM sobre World Chain; objetivo de producción: chain ID 480 y World App Mini App.
+- World Chain Sepolia (4801) se utiliza solo para verificación técnica. Esta rama no modifica ese despliegue.
+- Solidity y Hardhat para contratos y pruebas.
+- Mini App web estática, con MiniKit como única vía de firma en el cliente principal.
+- World ID opcional, sin efecto en economía ni elegibilidad.
 
-## Módulos on-chain propuestos
+## 2. Arquitectura on-chain
 
-1. **LandNFT**: representa hasta 18.000 parcelas como NFT soulbound; registra la wallet propietaria y el timestamp de acuñación. No permite transferencias, aprobaciones ni burn.
-2. **LandSale**: vende parcelas contra WLD real, controla inventario y registra pagos. El precio y calendario de venta son parámetros pendientes.
-3. **SeasonManager**: crea temporadas, registra token asociado, inicio, cierre y parámetros inmutables o versionados.
-4. **SeasonToken**: despliega un ERC-20 distinto por temporada. Además del saldo comercial, mantiene contabilidad de saldo elegible para competición.
+### Núcleo de temporada
 
-La duración inicial de cada temporada será de **15 días exactos (360 horas)**. El cierre se fija al crearla (`endTime = startTime + 360 hours`) y no puede modificarse. Las temporadas se programan secuencialmente, sin solapamiento.
-5. **ProductionEngine**: calcula la producción fija por parcela con checkpoints de tiempo y permite reclamar la producción acumulada con intervalo horario.
-6. **CombatEngine**: consume los intentos de ataque, calcula fuerza y defensa automáticas, resuelve éxito/fallo y liquida el robo en una sola operación.
-7. **EligibilityLedger** (integrado en SeasonToken o separado): registra elegibilidad de tokens obtenidos por producción y robo; no acredita compras de DEX ni transferencias externas.
-8. **SeasonSnapshot / Ranking**: congela el estado competitivo correspondiente al timestamp de cierre, ordena saldos elegibles y registra empates.
-9. **PrizeVault**: custodia el pozo y permite reclamar los premios según el ranking final.
-10. **DEX liquidity deployment**: crea/configura el pool del token de temporada contra WLD en Uniswap. La posición de liquidez de la tesorería y las posiciones comunitarias se contabilizan separadas del pozo.
+- `SeasonManager`: temporadas, fases, módulos y permisos.
+- `SeasonToken`: ERC-20 de temporada y ledger de elegibilidad.
+- `SeasonalLandNFT` / `SeasonalLandSale`: parcelas soulbound y ventas agrupadas atómicas.
+- `CombatAvatarNFT` / `CombatAvatarSale`: avatares soulbound.
+- `LandProgression`: niveles 1–10, especializaciones y defensa automática.
+- `ProductionEngine`: producción por parcela, reclamo global cada 3 horas y liquidación exacta al cierre.
+- `SeasonEventEngine`: multiplicadores configurados antes del inicio y congelados al comenzar.
 
-La separación final debe reducir privilegios administrativos, evitar acoplamientos circulares y permitir pruebas aisladas de producción, combate y ranking.
+### Combate y consumibles
 
-## Token y procedencia
+- `CombatEngine`: rondas fijas de seis horas, intentos por avatar, límite de un objetivo por jugador/ronda, fuerza derivada del saldo de wallet y robo determinista.
+- El CLY no se reserva ni se quema por atacar; se divide por la cantidad de avatares.
+- La defensa se calcula por nivel y especialización; no hay reserva defensiva.
+- `CombatConsumables`: escudos de tres horas y potenciadores de +25 puntos porcentuales. Se vincula al mismo `SeasonManager`, `CombatEngine`, `seasonId` y NFT de parcelas.
+- El módulo `Consumables` es el módulo 9 de `SeasonManager`.
 
-El ERC-20 de cada temporada será fungible y negociable. El ranking no puede utilizar su balance bruto como puntuación porque ese balance puede incluir tokens comprados en Uniswap.
+### Premios y ranking
 
-El contrato debe mantener un saldo elegible por wallet:
-- La producción reclamada acredita saldo elegible. SeasonToken.mintEligibleForProduction permite liquidar después del cierre solo a un módulo minter autorizado; ProductionEngine limita el cálculo a endTime.
-- Un robo exitoso mueve la misma cantidad elegible del defensor al atacante.
-- Las compras desde Uniswap y transferencias entrantes no acreditan elegibilidad.
-- Las salidas ordinarias consumen primero el saldo elegible del emisor; el receptor recibe tokens no elegibles. La única excepción es el movimiento interno autorizado por el módulo de combate tras un robo válido.
-- La instantánea utiliza saldo elegible conservado en la wallet al cierre, no el total comercial.
+- `MerklePrizeVault`: depósitos WLD, raíz Merkle, claims individuales y barrido de premios vencidos.
+- `RankingEngine` puede existir como componente legacy/compatibilidad, pero no es la fuente autoritativa del ranking final.
+- El indexador externo reconstruye el ranking en el bloque snapshot usando `rankingScoreOf`, métricas de desempate y `purchasedLandCountOf`. La puntuación histórica on-chain es la fuente de verdad.
+- La hoja Merkle liga temporada, bloque, wallet, puntuación histórica, posición e importe.
+- Para cobrar, el ganador debe poseer una parcela comprada en esa temporada y quemar CLY igual a su puntuación final; no necesita conservar los tokens del snapshot.
+- La quema y el pago WLD son atómicos. La revisión de 24 horas es operativa, no un mecanismo de challenge on-chain.
 
-Se deben probar swaps, transferencias, compras, ventas, robos y mezclas de saldos para impedir que una unidad no elegible se convierta en elegible o que una unidad elegible se contabilice dos veces.
+## 3. Flujos atómicos
 
-## Producción por parcela
+### Compra agrupada de parcelas
 
-- Cada parcela produce una tasa fija del token de su temporada.
-- La producción se calcula mediante timestamps de bloque y checkpoints; no requiere una transacción por segundo.
-- El jugador puede retirar la producción acumulada cuando se cumpla la regla horaria.
-- Las parcelas son soulbound: su titular no cambia y no existe liquidación por transferencia.
-- El NFT registra mintedAt; la producción comienza en el mayor valor entre mintedAt y seasonStart.
-- Durante la temporada, ProductionEngine acumula horas completas y conserva los segundos restantes. En el cierre, liquida proporcionalmente la fracción final de hora hasta endTime.
-- La producción se limita a seasonEnd. Un reclamo posterior al cierre puede liquidar las horas completas acumuladas hasta ese límite, sin producir tiempo adicional.
-- Cada reclamo permite hasta 50 parcelas del mismo propietario; el contrato verifica ownerOf de cada una.
-- La tasa se fija al desplegar el motor y se expresa en unidades mínimas del token por parcela/hora. La tasa concreta sigue pendiente de balance económico.
+El contrato selecciona internamente los IDs disponibles, cobra el total, distribuye WLD y acuña todos los NFT en una sola transacción atómica. No recibe listas de IDs desde el navegador ni utiliza VRF. El contrato admite de 1 a 100 parcelas y el cliente construye una única UserOperation con `approve(WLD)` + `buyAvailableLands(quantity)`. Esto demuestra la capacidad del contrato y del payload del cliente, no la aceptación del lote máximo por World App. La documentación oficial confirma que MiniKit ejecuta atómicamente varias llamadas dentro de World App, pero no publica un máximo de llamadas ni un límite de gas aplicable a esta compra. Por eso `WC_WORLD_APP_BATCH_READY` permanece en `false` y todas las compras agrupadas siguen bloqueadas hasta una prueba real dentro de World App.
 
-## Combate
+Benchmark Hardhat local (compra directa del contrato; no incluye overhead de Smart Account, EntryPoint ni UserOperation):
 
-- La fuerza ofensiva deriva automáticamente del saldo elegible del atacante.
-- La defensa deriva del saldo elegible del defensor y se divide equitativamente entre sus parcelas.
-- El ataque exitoso roba una fracción de los tokens acumulados de la parcela objetivo, usando la fuerza ofensiva acordada; un fallo roba cero.
-- Cinco intentos por jugador en cada período de seis horas; fallos consumen intento y los no utilizados no se acumulan.
-- El contador usa ventanas alineadas a UTC de seis horas: cinco intentos por wallet y un ataque por objetivo por ventana. Los intentos válidos consumen intento aunque la fuerza no supere la defensa.
-- `CombatEngine` resuelve los ataques de forma síncrona y determinista; no utiliza proveedor RNG, callback, probabilidad ni tasa fija de robo.
-- La fuerza ofensiva usa el saldo total `balanceOf(attacker)` dividido por el número verificable de NFT soulbound de combate de esa wallet. La fuerza defensiva usa `balanceOf(defender)` dividido por sus parcelas soulbound. Los tokens comprados, ganados o recibidos cuentan para fuerza; la elegibilidad se conserva separada para ranking/premios.
-- El atacante necesita al menos un avatar, pero no necesita poseer parcelas. `CombatAvatarNFT.avatarCountOf(wallet)` es la fuente on-chain del divisor ofensivo.
-- Antes de liquidar, el motor toma la instantánea de ambas fuerzas y consulta la producción disponible del objetivo. La producción pendiente se liquida al defensor y se aplica `R = P × 0.50 × ((F_A − F_D) / F_A)` solo si `F_A > F_D`; de lo contrario el botín es cero.
-- La liquidación bloquea la elegibilidad recién acreditada, mueve exactamente el botín al atacante y libera el remanente al defensor dentro de la misma transacción. No hay mint adicional ni duplicación de elegibilidad.
-- Los contratos `CombatAvatarNFT`, `CombatAvatarSale` y el `CombatEngine` determinista ya compilan y tienen pruebas unitarias en CI. Deben completarse pruebas de estrés, revisión de seguridad y auditoría antes de despliegue.
-- Deben evaluarse ataques coordinados, autocombate entre wallets relacionadas, ataques a una misma acumulación y transacciones concurrentes.
+| Parcelas | Calldata `buyAvailableLands` | Gas consumido |
+|---:|---:|---:|
+| 1 | 36 bytes | 587.616 |
+| 25 | 36 bytes | 2.116.628 |
+| 50 | 36 bytes | 3.748.618 |
+| 100 | 36 bytes | 6.968.864 |
 
-## Snapshot y ranking de temporada
+La prueba real debe validar el envío MiniKit, la confirmación de UserOperation, el receipt on-chain, los eventos de todas las parcelas, el cobro total y el reparto. No se debe habilitar 100 solo porque pase Hardhat; se debe medir en World App una escalera de cantidades (1, 5, 10, 25, 50, 100) y fijar el máximo operativo en el mayor tamaño confirmado con margen suficiente.
 
-El requisito funcional es una instantánea en el segundo exacto de finalización. No basta con que un operador ejecute un script y lea los balances más tarde.
+### Reclamo de producción
 
-La primera versión de RankingEngine ya está implementada con un heap máximo indexado, conectado a los cambios de elegibilidad de SeasonToken. El heap no impone un máximo de wallets basado en el número de parcelas y permite actualizar puntuaciones en O(log N); tras el cierre extrae las 30 posiciones configuradas en O(30 log N); la aplicación de empates y premios se integra en PrizeVault. El observador se configura antes del inicio y deja de actualizarse al alcanzar endTime.
+Una sola llamada liquida todas las parcelas de la wallet. Intervalo de 3 horas; el primer reclamo se habilita 3 horas después de acuñar la primera parcela. Se bloquea durante Guerra total. Solo el saldo no reclamado que permanece en la parcela puede ser robado.
 
-Arquitectura:
-- El contrato conoce el timestamp final de antemano.
-- Todas las operaciones competitivas validan que la temporada siga activa según block.timestamp.
-- SeasonToken mantiene checkpoints históricos de saldo elegible por wallet, o utiliza un mecanismo equivalente de snapshot histórico.
-- Después del timestamp final no se permiten operaciones que modifiquen la elegibilidad de esa temporada.
-- La función de finalización puede ejecutarse después por cualquier cuenta, pero debe consultar/materializar el estado del bloque de cierre, no los balances actuales posteriores.
-- El tratamiento de producción pendiente se define con el timestamp final, evitando que el orden de transacciones posteriores cambie el ranking.
-- El ranking y la raíz/registro de resultados deben ser auditables. El método de ordenamiento y el coste de gas para hasta 18.000 parcelas y una cantidad potencialmente grande de wallets deben probarse; puede requerirse una arquitectura de snapshot por lotes o un registro acumulativo verificable.
+### Ataque
 
-La solución final debe contemplar límites de gas y no asumir que un único bucle on-chain sobre todos los jugadores será viable.
+El contrato calcula la fuerza por avatar desde el saldo de wallet dividido entre avatares, verifica ronda y objetivo, liquida producción pendiente, aplica la fórmula de robo y actualiza saldos/elegibilidad atómicamente.
 
-## Uniswap y tesorería
+### Consumibles
 
-- Un token diferente por temporada y un pool contra WLD real.
-- La elección entre Uniswap v2/v3/v4 debe validarse para World Chain, según contratos oficiales desplegados, liquidez, comisiones, coste de integración y mantenimiento.
-- La tesorería puede aportar liquidez propia y recibir comisiones conforme a las reglas del pool.
-- Los fondos del pozo de premios no se mezclan con la liquidez.
-- El pool no es fuente de elegibilidad competitiva: comprar no da puntos; vender tokens elegibles reduce lo conservado.
-- La comisión efectiva y los ingresos de la tesorería dependen del volumen, la liquidez activa y el diseño del pool; no son ingresos garantizados.
+La compra cobra WLD, aplica el reparto BPS inmutable configurado para esa temporada y acredita inventario en la misma transacción. La activación de escudo verifica propiedad, ventana de temporada y máximo de dos usos diarios por parcela. El potenciador se consume al ejecutar un ataque.
 
-## Diseño detallado de contratos
+### Claim de premio
 
-La especificación de responsabilidades por contrato, flujos de compra, contabilidad elegible, ranking top 30, cierre temporal, tesorerías, seguridad e invariantes se encuentra en [ONCHAIN_CONTRACT_DESIGN.md](ONCHAIN_CONTRACT_DESIGN.md). Ese documento es la referencia para implementar los contratos estacionales.
+El contrato verifica prueba Merkle, puntuación histórica on-chain, parcela comprada y estado de claim; quema CLY equivalente a la puntuación y transfiere WLD en la misma transacción.
 
-## Parámetros pendientes de balance
+## 4. Reparto de ventas y mercado
 
-- Tasas, inicio programado y parámetros de cada temporada; la duración inicial es fija en 15 días (360 horas).
-- Precio de parcela, lotes y distribución de las 18.000 parcelas.
-- Producción por parcela, suministro y emisión total de cada token.
-- Intervalo exacto de retiro y límite de acumulación.
-- Fórmula de fuerza ofensiva y límites.
-- Fórmula de defensa por parcela y tratamiento de redondeos.
-- Comparación determinista de fuerzas, cálculo de botín y protecciones (sin RNG).
-- Regla de consumo de procedencia en saldos fungibles mezclados.
-- Alineación temporal de períodos de seis horas.
-- Precio inicial, distribución de tokens y liquidez inicial del pool.
-- Codificar y verificar la tabla proporcional aprobada de 30 puestos y la regla de empates acordada; verificar también el plazo y tratamiento de premios no reclamados.
-- Mecanismo de snapshot escalable para el número de participantes.
-- Seguridad, pausas de emergencia acotadas y gobernanza de parámetros entre temporadas.
+Parcelas, avatares y consumibles distribuyen 72,5% al pozo de premios, 12,5% a desarrollo/operación, 10% al creador y 5% a liquidez. Los cuatro destinos son fijos y el contrato de consumibles rechaza cualquier reparto alternativo.
 
-## Requisitos de seguridad y pruebas
+El 5% WLD puede acumularse o enviarse a una tesorería configurada. No hay todavía un gestor que cree el pool Uniswap y aporte automáticamente CLY como contraparte. La elección de fee tier, rango, capital y fuente de CLY sigue pendiente.
 
-- Tests unitarios, fuzzing e invariantes.
-- Invariante de robo: lo descontado al defensor debe ser exactamente igual a lo acreditado al atacante.
-- Invariante de procedencia: compras y transferencias entrantes no aumentan saldo elegible.
-- Invariante de ranking: el snapshot refleja únicamente saldo elegible histórico al cierre.
-- Invariante de producción: una misma unidad no puede reclamarse o robarse dos veces.
-- Invariante de límites: no más de cinco ataques por período de seis horas por jugador.
-- Pruebas de frontera en el segundo exacto de cierre.
-- Pruebas de estrés con 18.000 parcelas y múltiples wallets.
-- Despliegue de prueba en World Chain Sepolia, verificación de contratos y revisión independiente antes de mainnet.
-- No usar WLD real ni desplegar en mainnet antes de completar implementación, pruebas económicas y auditoría.
+## 5. Cliente Mini App
 
+- Navegación: Mi colonia, Mis parcelas, Mis avatares, Mercado, Ranking y Reglas.
+- El panel de actividad on-chain se muestra en administración, no en la vista principal del jugador.
+- La interfaz lee producción pendiente, defensa, estado de ataques, inventario de consumibles y precios desde contratos.
+- El cliente principal solo conecta dentro de World App en chain ID 480.
+- Compras agrupadas y consumibles permanecen deshabilitados hasta validar el lote atómico con MiniKit en dispositivo real (`WC_WORLD_APP_BATCH_READY=false`).
+- Ranking LIVE depende de `rankingApiUrl`; el indexador no está alojado.
 
-## Estado de implementación: ProductionEngine
+## 6. Operación y seguridad
 
-La primera versión de ProductionEngine.sol está implementada junto con el timestamp de acuñación en SeasonalLandNFT y la liquidación post-cierre en SeasonToken.
+- El owner actual es una cuenta individual; no hay Safe 2-de-3 configurada.
+- La creación de temporada y parámetros iniciales son operaciones administrativas.
+- El script y workflow del worker Merkle están implementados. Permanecen desactivados hasta que se configure explícitamente la variable de habilitación, la clave operativa separada, la red y el permiso limitado/revocable por temporada.
+- La pausa de módulos de juego no pausa transferencias ERC-20 ni swaps DEX externos.
+- No hay auditoría externa.
+- No desplegar Mainnet ni crear infraestructura paga sin autorización explícita.
 
-- Una parcela empieza a producir en max(mintedAt, seasonStart).
-- Se contabilizan únicamente horas completas; el remanente de segundos no se pierde.
-- La tasa es inmutable por instancia del motor y se expresa en unidades mínimas del ERC-20.
-- El propietario debe reclamar sus propias parcelas; los reclamos por lotes están limitados a 50 IDs.
-- El cálculo se corta en endTime; reclamar después no añade producción posterior.
-- La liquidación posterior al cierre requiere que el motor esté autorizado como minter. Ese permiso debe configurarse antes del inicio y no concederse a módulos no revisados.
-- No hay capacidad acumulable máxima todavía. La tasa concreta y el suministro esperado deben definirse mediante simulación económica antes del despliegue.
+## 7. Estado de la candidata
 
-La implementación inicial tiene pruebas unitarias escritas, pero su ejecución en CI todavía debe verificarse. No debe considerarse auditada ni lista para mainnet.
-
-
-## Estado de CombatEngine
-
-La primera versión contractual existe en `contracts/contracts/seasonal/CombatEngine.sol`, pero es una implementación provisional: usa RNG asíncrono y `stealBps`, normaliza también la fuerza atacante por parcelas y exige que el atacante posea una parcela. Esos comportamientos contradicen el diseño vigente y no deben usarse como regla. La regla económica aprobada compara directamente la fuerza ofensiva por avatar con la fuerza defensiva por parcela y calcula el botín con la fórmula determinista; no necesita RNG. Antes de integrar la fuerza ofensiva falta crear una fuente on-chain verificable del número de avatares de combate por wallet. El contrato actual no está listo para despliegue como combate definitivo.
-
-
-## Estado de RankingEngine
-
-El contrato `RankingEngine.sol` y las pruebas unitarias iniciales están incorporados. La conexión de SeasonToken notifica cambios de saldo elegible; los saldos recibidos por transferencias ordinarias no elevan puntuación. La finalización está configurada para 30 posiciones; la extracción del heap no recorre el universo completo. La aplicación económica de los empates y la tabla de reparto proporcional deben integrarse en PrizeVault.
-
-Quedan pendientes: implementar la regla de empates ya acordada en la asignación de premios, transcribir la tabla proporcional exacta de 30 puestos, probar con más de 18.000 wallets simuladas, medir gas y completar pruebas integrales de PrizeVault. No está desplegado ni auditado.
-
-
-## Regla aprobada de cálculo de botín
-
-El resultado económico del ataque compara directamente fuerza ofensiva y defensiva. Sobre la producción disponible `P` en el instante del ataque, el botín es `R = P × 0.50 × ((F_A − F_D) / F_A)`, únicamente si `F_A > F_D`; en caso contrario `R = 0`. El máximo es 50%. Se conserva precisión decimal/punto fijo durante toda la comparación y el cálculo; solo al final se redondea hacia abajo a la unidad mínima del token. No existe un límite acumulado global por parcela: cada atacante puede atacar cada objetivo una vez por período, además del límite general de intentos. La transferencia de botín debe descontar y acreditar exactamente la misma cantidad. Esta regla prevalece sobre fórmulas provisionales de robo o probabilidad de éxito anteriores; consultar `SEASONAL_GAMEPLAY_SPEC.md`.
-
-
-## Actualización vigente — ranking y actividad LIVE (23-12-2026)
-
-La implementación actual difiere de las secciones históricas que describen ranking únicamente al cierre, combate con RNG o un proveedor asíncrono. Esas referencias son obsoletas.
-
-- RankingEngine mantiene el heap máximo indexado y expone topEntries(limit), una vista de solo lectura que obtiene las mejores entradas mediante una frontera de nodos del heap. Su coste depende de limit (máximo configurado de 30), no del número total de wallets. La lectura no modifica el heap ni finaliza la temporada.
-- El cliente web consulta topEntries(30) cada 15 segundos. El objetivo de frescura es un retraso inferior a aproximadamente un minuto, condicionado por disponibilidad RPC y confirmación de bloques.
-- CombatEngine es síncrono y determinista. Cada ataque válido emite AttackResolved con las direcciones de atacante/defensor, parcela, producción disponible, fuerzas y cantidad robada.
-- La pantalla del mundo consulta eventos AttackResolved confirmados. Presenta direcciones completas de billetera, no nombres de usuario. Si stolenAmount es mayor que cero muestra la cantidad exacta de CLY; si es cero muestra que el ataque falló.
-- El feed no representa solicitudes pendientes ni simula resultados. La fuente de verdad es el evento de la transacción confirmada.
-- La web es un sitio estático de vista previa en Render y no despliega contratos ni activa ventas.
-
-## Riesgo de escalabilidad pendiente antes de producción
-
-La finalización económica ya está paginada: RankingEngine.finalize()/continueFinalization() procesa hasta 100 entradas por llamada, y PrizeVault.finalizeSeason()/processSeasonFinalization() procesa hasta 100 pasos de descubrimiento/asignación por llamada. Los grupos empatados pueden extenderse más allá de la posición 30 y se procesan completos en múltiples transacciones, sin imponer un máximo artificial de wallets. La suite incluye una prueba de 105 wallets empatadas. Sigue pendiente validar gas de lotes y empates mucho mayores en World Chain, además de auditoría independiente; por ello no se considera listo para producción.
-
-
-### Interfaz de combate y visibilidad pública
-
-- El feed LIVE de ataques vive en la pantalla general del mundo, fuera del panel de parcela seleccionada, y es visible para todos los visitantes. Muestra wallet atacante, wallet defensora y resultado on-chain (importe robado en CLY o fallo); se actualiza por polling público.
-- El panel lateral de parcela seleccionada solo muestra los datos de esa parcela y el resultado de la acción propia. El botón de ataque aparece únicamente cuando la parcela tiene producción disponible, no pertenece al jugador, el combate está en fase activa y quedan intentos. No se muestra el feed global en ese panel.
-- Al confirmar una transacción, la web lee el evento `AttackResolved` del recibo y muestra en ese panel si el ataque tuvo éxito y cuánto CLY se robó, o si falló. Un rechazo/revertimiento se informa como ataque no ejecutado, no como un resultado on-chain.
-
-- Para una parcela desocupada, el panel lateral oculta los detalles y muestra únicamente el botón de compra cuando la venta está activa y la billetera está conectada. Si la venta está pausada/no iniciada, no aparece una acción de compra. Para parcelas ocupadas se muestran los datos de esa parcela y, si corresponde, el botón de ataque.
+- PR #26 sigue en draft.
+- World Chain Sepolia tiene un despliegue técnico anterior con MockWLD y ventas detenidas; esta rama no lo modifica.
+- No hay despliegue Mainnet ni pool Uniswap financiado.
+- En el head `a1f24d40ac705101e2b86a36a94a47f9ad6e7a68`, los tres workflows de CI finalizaron correctamente. Esto no sustituye la prueba end-to-end dentro de World App.
+- Falta prueba end-to-end real de World App/MiniKit (incluido el máximo de parcelas por UserOperation), indexador alojado, automatización del cierre Merkle, gestor de liquidez y confirmación de precios. No se ha contratado auditoría externa.

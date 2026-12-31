@@ -1,20 +1,52 @@
 const { ethers } = require("hardhat");
 const fs = require("node:fs");
 const path = require("node:path");
+const { validateAdminOwner } = require("./admin-owner-validation");
 
-const APPROVED_PRIZE_SCHEDULE_BPS = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)];
+const WORLDCHAIN_V4_MAINNET = {
+  poolManager: "0xb1860d529182ac3bc1f51fa2abd56662b7d13f33",
+  positionManager: "0xc585e0f504613b5fbf874f21af14c65260fb41fa",
+  permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3"
+};
+
+const APPROVED_PRIZE_SCHEDULE_BPS = [1500, 1000, 700, 500, 400, 350, 300, 250, 200, 150, ...Array(20).fill(100), ...Array(20).fill(50), ...Array(50).fill(33)];
 
 function parsePrizeSchedule() {
   const raw = process.env.PRIZE_SCHEDULE_BPS;
   const values = raw ? raw.split(",").map(value => Number(value.trim())) : APPROVED_PRIZE_SCHEDULE_BPS;
-  if (values.length !== 30 || values.some(v => !Number.isInteger(v) || v <= 0)) {
-    throw new Error("PRIZE_SCHEDULE_BPS must contain exactly 30 positive integer basis-point shares.");
+  if (values.length !== 100 || values.some(v => !Number.isInteger(v) || v <= 0)) {
+    throw new Error("PRIZE_SCHEDULE_BPS must contain exactly 100 positive integer basis-point shares.");
   }
   if (values.reduce((sum, value) => sum + value, 0) !== 10000 || values.some((value, index) => value !== APPROVED_PRIZE_SCHEDULE_BPS[index])) {
-    throw new Error("PRIZE_SCHEDULE_BPS must exactly match the approved 30-position schedule and total 10000 basis points.");
+    throw new Error("PRIZE_SCHEDULE_BPS must exactly match the approved 100-position schedule and total 10000 basis points.");
   }
   return values;
 }
+function mainnetEconomicValue(name, fallback, chainId) {
+  const configured = process.env[name];
+  if (chainId === 480 && !configured) {
+    throw new Error(name + " must be explicitly configured before World Chain Mainnet deployment.");
+  }
+  return configured || fallback;
+}
+
+function parseConsumableRevenueSplit(chainId) {
+  const names = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
+  const defaults = [7250, 1250, 1000, 500];
+  const values = names.map((name, index) => {
+    const raw = process.env[name];
+    if (chainId === 480 && raw === undefined) throw new Error(name + " must be explicitly configured before World Chain Mainnet deployment.");
+    const value = raw === undefined ? defaults[index] : Number(raw);
+    if (!Number.isInteger(value) || value < 0) throw new Error(name + " must be a non-negative integer basis-point value.");
+    return value;
+  });
+  const approved = [7250, 1250, 1000, 500];
+  if (values.some((value, index) => value !== approved[index])) {
+    throw new Error("Consumables revenue split must exactly match the approved 72.5/12.5/10/5 distribution.");
+  }
+  return values;
+}
+
 async function deployContract(name, args = []) {
   const Factory = await ethers.getContractFactory(name);
   const contract = await Factory.deploy(...args);
@@ -26,57 +58,69 @@ async function main() {
   const [deployer] = await ethers.getSigners();
   const network = await ethers.provider.getNetwork();
   const chainId = Number(network.chainId);
+  const landPriceWld = mainnetEconomicValue("LAND_PRICE_WLD", "1", chainId);
+  const avatarPriceWld = mainnetEconomicValue("COMBAT_AVATAR_PRICE_WLD", "2.5", chainId);
+  const attackBoostPriceWld = mainnetEconomicValue("ATTACK_BOOST_PRICE_WLD", "0.05", chainId);
+  const shieldPriceWld = mainnetEconomicValue("SHIELD_PRICE_WLD", "0.05", chainId);
+  const consumableRevenueSplit = parseConsumableRevenueSplit(chainId);
 
   const localWorldChainMainnetFork = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true" && network.name === "hardhat" && chainId === 480;
   const localWorldChainSepoliaFork = process.env.HARDHAT_FORK_WORLDCHAIN_SEPOLIA === "true" && network.name === "hardhat" && chainId === 4801;
   const localWorldChainFork = localWorldChainMainnetFork || localWorldChainSepoliaFork;
-  if (chainId === 480 && !localWorldChainMainnetFork) {
-    throw new Error(
-      "MAINNET BLOCKED: WORLD COLONIES is not audited; the approved 30-place prize schedule and tie allocation require CI verification and independent audit. " +
-      "Do not deploy or accept real WLD."
-    );
+  const publicWorldChainMainnet = chainId === 480 && !localWorldChainMainnetFork;
+  if (publicWorldChainMainnet) {
+    if (process.env.ALLOW_WORLDCHAIN_MAINNET_DEPLOYMENT !== "YES" ||
+        process.env.WORLDCHAIN_MAINNET_DEPLOYMENT_CONFIRMATION !== "WORLD-COLONIES-REAL-SEASON") {
+      throw new Error("MAINNET BLOCKED: set both explicit deployment confirmations only after reviewing the live deployment plan.");
+    }
+    if (!process.env.ADMIN_OWNER_ADDRESS || !process.env.WLD_TOKEN_ADDRESS ||
+        !process.env.DEVELOPMENT_TREASURY_ADDRESS || !process.env.CREATOR_TREASURY_ADDRESS) {
+      throw new Error("Mainnet requires explicit ADMIN_OWNER_ADDRESS, official WLD_TOKEN_ADDRESS and both verified treasury addresses.");
+    }
+    if (process.env.REQUIRE_TREASURY_ADDRESSES !== "true") {
+      throw new Error("Mainnet requires REQUIRE_TREASURY_ADDRESSES=true.");
+    }
+    if (process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER !== "true") {
+      throw new Error("Mainnet requires DEPLOY_SEASON_LIQUIDITY_MANAGER=true; sales must route the 5% reserve to SeasonLiquidityManager.");
+    }
+    if (!process.env.LIQUIDITY_CLY_MINT_CAP || !process.env.LIQUIDITY_CLY_MINT_AMOUNT) {
+      throw new Error("Mainnet requires explicit LIQUIDITY_CLY_MINT_CAP and LIQUIDITY_CLY_MINT_AMOUNT approvals; no CLY cap or LP funding amount is guessed.");
+    }
   }
   const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
-  if (!localWorldChainFork && (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId)) {
+  if (!localWorldChainFork && !publicWorldChainMainnet && (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId)) {
     throw new Error(`Unsupported chain ID ${chainId}. Expected Sepolia chain ID ${expectedSepoliaChainId}.`);
   }
 
-  // Ethereum Sepolia preparation requires an explicit administrator address;
-  // never silently make the transaction deployer the owner on this path.
+  // Contract owners may be EOAs, project Safes, or ERC-4337 Smart Accounts.
+  // Mainnet simulations/deployments must explicitly state the expected owner type.
   if (process.env.REQUIRE_ADMIN_OWNER_ADDRESS === "true" && !process.env.ADMIN_OWNER_ADDRESS) {
     throw new Error("ADMIN_OWNER_ADDRESS is required for the Ethereum Sepolia deployment.");
   }
-  // Current administration uses one wallet. A future Safe can be supplied
-  // as the same owner address without changing Ownable-based contracts.
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || deployer.address;
-  if (!ethers.isAddress(adminOwnerAddress) || adminOwnerAddress === ethers.ZeroAddress) {
-    throw new Error("ADMIN_OWNER_ADDRESS debe ser una dirección EVM válida y no nula.");
+  const adminOwnerType = process.env.ADMIN_OWNER_TYPE || "auto";
+  if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
+    throw new Error("ADMIN_OWNER_TYPE must be explicit for World Chain Mainnet.");
   }
-
-  const adminOwnerCode = await ethers.provider.getCode(adminOwnerAddress);
-  if (adminOwnerCode !== "0x") {
-    const safe = new ethers.Contract(adminOwnerAddress, [
-      "function getOwners() view returns(address[])",
-      "function getThreshold() view returns(uint256)",
-      "function getModulesPaginated(address,uint256) view returns(address[],address)"
-    ], ethers.provider);
-    let owners, threshold, modules;
-    try {
-      [owners, threshold] = await Promise.all([safe.getOwners(), safe.getThreshold()]);
-      [modules] = await safe.getModulesPaginated("0x0000000000000000000000000000000000000001", 10);
-    } catch {
-      throw new Error("ADMIN_OWNER_ADDRESS tiene código, pero no responde como una Safe compatible.");
+  if (publicWorldChainMainnet) {
+    const approvedAdminSmartAccount = "0x308794581982374cf34d91494cb9f7fdd1e2c856";
+    if (adminOwnerAddress.toLowerCase() !== approvedAdminSmartAccount.toLowerCase()) {
+      throw new Error("Mainnet administrator must be the explicitly approved World App Smart Account; refusing to transfer ownership to another address.");
     }
-    if (owners.length !== 3 || new Set(owners.map(owner => owner.toLowerCase())).size !== 3 ||
-        BigInt(threshold) !== 2n || modules.length !== 0) {
-      throw new Error("La Safe administradora debe tener tres propietarios distintos, umbral 2 y ningún módulo habilitado.");
+    if (adminOwnerType !== "smart-account") {
+      throw new Error("Mainnet administrator must use ADMIN_OWNER_TYPE=smart-account.");
     }
   }
+  const adminOwnerValidation = await validateAdminOwner({
+    address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType
+  });
+  console.log("Administrator owner validation:", adminOwnerValidation.type,
+    adminOwnerValidation.codeHash || "EOA (no contract bytecode)");
 
   const schedule = parsePrizeSchedule();
-  const maxWinners = Number(process.env.MAX_WINNERS || 30);
-  if (!Number.isInteger(maxWinners) || maxWinners !== 30 || schedule.length !== 30) {
-    throw new Error("MAX_WINNERS must be 30 and the prize schedule must contain exactly 30 positions.");
+  const maxWinners = Number(process.env.MAX_WINNERS || 100);
+  if (!Number.isInteger(maxWinners) || maxWinners !== 100 || schedule.length !== 100) {
+    throw new Error("MAX_WINNERS must be 100 and the prize schedule must contain exactly 100 positions.");
   }
 
   const requireTreasuryAddresses = process.env.REQUIRE_TREASURY_ADDRESSES === "true";
@@ -90,13 +134,25 @@ async function main() {
     throw new Error("Development and creator treasury addresses must be valid EVM addresses.");
   }
 
-  const price = ethers.parseUnits(process.env.LAND_PRICE_WLD || "10", 18);
-  const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
-  const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
-  if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
+  const price = ethers.parseUnits(landPriceWld, 18);
+  const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
+  const landPresaleDurationSeconds = BigInt(process.env.LAND_PRESALE_DURATION_SECONDS || "259200");
+  const defaultPresaleDurationSeconds = 3n * 86400n; // Must match SeasonManager.LAND_PRESALE_DURATION.
+  const configurationLeadSeconds = landPresaleDurationSeconds > defaultPresaleDurationSeconds ? landPresaleDurationSeconds : defaultPresaleDurationSeconds;
+  const minimumSetupLeadSeconds = BigInt(process.env.MIN_SEASON_SETUP_LEAD_SECONDS || "3600");
+  const defaultSeasonDelay = (configurationLeadSeconds + minimumSetupLeadSeconds).toString();
+  const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || defaultSeasonDelay);
+  const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
+  if (landPresaleDurationSeconds < 0n || landPresaleDurationSeconds > 0xffffffffffffffffn) throw new Error("LAND_PRESALE_DURATION_SECONDS must be a non-negative uint64.");
+  if (minimumSetupLeadSeconds < 900n) throw new Error("MIN_SEASON_SETUP_LEAD_SECONDS must be at least 900 seconds.");
+  if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
+  if (seasonDelay < configurationLeadSeconds + minimumSetupLeadSeconds) {
+    throw new Error("SEASON_START_DELAY_SECONDS must cover the larger of the configured and default parcel presale durations plus the setup lead time.");
+  }
 
   const simulationStartBlock = await ethers.provider.getBlockNumber();
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
+  if (publicWorldChainMainnet && !wldAddress) throw new Error("Refusing to deploy MockWLD on World Chain Mainnet.");
   let wld;
   let mockWldAddress = null;
   if (wldAddress) {
@@ -116,41 +172,52 @@ async function main() {
     ? "LOCAL World Chain Mainnet fork (no public transactions)"
     : localWorldChainSepoliaFork
       ? "LOCAL World Chain Sepolia fork (no public transactions)"
+      : publicWorldChainMainnet
+      ? "World Chain Mainnet (explicitly authorized deployment)"
       : (chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia"), {
     chainId,
     deployer: deployer.address,
     adminOwner: adminOwnerAddress,
 
     wld,
-    landPriceWld: process.env.LAND_PRICE_WLD || "10",
-    productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
+    landPriceWld,
+    productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
     seasonStart: seasonStart.toString(),
     maxWinners,
     prizeScheduleBps: schedule
   });
 
   const manager = await deployContract("SeasonManager", [deployer.address]);
-  const seasonTx = await manager.createSeason("WORLD COLONIES Season 1", "WC-S1", seasonStart);
+  const seasonTx = await manager["createSeason(string,string,uint64,uint64)"]("WORLD COLONIES Season 1", "WC-S1", seasonStart, seasonDurationDays);
   await seasonTx.wait();
   // createSeason deploys the season-specific ERC-20 internally; keep its cost separate
   // from the reusable game contracts and their configuration transactions.
   const seasonTokenCreationTxHash = seasonTx.hash.toLowerCase();
   const seasonId = await manager.seasonCount();
-
-  const ranking = await deployContract("RankingEngine", [
-    await manager.getAddress(),
-    seasonId,
-    maxWinners
+  await (await manager.setSeasonPrices(seasonId, ethers.parseEther(landPriceWld), ethers.parseEther(avatarPriceWld), ethers.parseEther(shieldPriceWld), ethers.parseEther(attackBoostPriceWld))).wait();
+  await (await manager.setLandPresaleDuration(seasonId, landPresaleDurationSeconds)).wait();
+  const [configuredSeason, configuredDays, configuredLandPrice, configuredAvatarPrice, configuredShieldPrice, configuredBoostPrice, configuredPresale] = await Promise.all([
+    manager.seasons(seasonId), manager.durationDaysOf(seasonId), manager.landPriceOf(seasonId),
+    manager.avatarPriceOf(seasonId), manager.shieldPriceOf(seasonId), manager.attackBoostPriceOf(seasonId),
+    manager.landPresaleDurationOf(seasonId)
   ]);
-  await (await manager.setSeasonRankingEngine(seasonId, await ranking.getAddress())).wait();
+  if (BigInt(configuredDays) !== seasonDurationDays ||
+      BigInt(configuredSeason.endTime) - BigInt(configuredSeason.startTime) !== seasonDurationDays * 86400n ||
+      BigInt(configuredLandPrice) !== ethers.parseEther(landPriceWld) ||
+      BigInt(configuredAvatarPrice) !== ethers.parseEther(avatarPriceWld) ||
+      BigInt(configuredShieldPrice) !== ethers.parseEther(shieldPriceWld) ||
+      BigInt(configuredBoostPrice) !== ethers.parseEther(attackBoostPriceWld) ||
+      BigInt(configuredPresale) !== landPresaleDurationSeconds) {
+    throw new Error("On-chain season duration, presale or one of the four configured prices failed verification.");
+  }
 
-  const vault = await deployContract("PrizeVault", [
+  // Ranking is calculated by the external event indexer. The vault stores only
+  // a reviewed Merkle root and pays each winner against an individual proof.
+  const vault = await deployContract("MerklePrizeVault", [
     deployer.address,
     wld,
     await manager.getAddress()
   ]);
-  await (await vault.setRankingEngine(seasonId, await ranking.getAddress())).wait();
-  await (await vault.setPrizeSchedule(seasonId, schedule.slice(0, maxWinners))).wait();
 
   const registry = await deployContract("PlayerRegistry", [adminOwnerAddress]);
 
@@ -183,10 +250,92 @@ async function main() {
     await manager.getAddress(),
     await vault.getAddress(),
     developmentTreasury,
-    creatorTreasury
+    creatorTreasury,
+    ethers.parseEther(avatarPriceWld)
   ]);
   await (await vault.setSaleAuthorization(await avatarSale.getAddress(), true)).wait();
   await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
+
+  const consumables = await deployContract("CombatConsumables", [
+    deployer.address, wld, await land.getAddress(), await manager.getAddress(), await vault.getAddress(),
+    developmentTreasury, creatorTreasury, seasonId,
+    ethers.parseEther(shieldPriceWld),
+    ethers.parseEther(attackBoostPriceWld),
+    ...consumableRevenueSplit
+  ]);
+
+  let liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
+  let liquidityManager = null;
+  const deploySeasonLiquidityManager =
+    localWorldChainMainnetFork || process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER === "true";
+  if (deploySeasonLiquidityManager && liquidityTreasuryAddress) {
+    throw new Error("Do not combine DEPLOY_SEASON_LIQUIDITY_MANAGER with LIQUIDITY_TREASURY_ADDRESS.");
+  }
+  if (deploySeasonLiquidityManager) {
+    if (![480, 4801].includes(chainId)) {
+      throw new Error("SeasonLiquidityManager is supported only on World Chain mainnet or World Chain Sepolia.");
+    }
+    const poolManagerAddress = process.env.UNISWAP_V4_POOL_MANAGER_ADDRESS ||
+      (chainId === 480 ? WORLDCHAIN_V4_MAINNET.poolManager : "");
+    const positionManagerAddress = process.env.UNISWAP_V4_POSITION_MANAGER_ADDRESS ||
+      (chainId === 480 ? WORLDCHAIN_V4_MAINNET.positionManager : "");
+    const permit2Address = process.env.PERMIT2_ADDRESS ||
+      (chainId === 480 ? WORLDCHAIN_V4_MAINNET.permit2 : "");
+    for (const [name, address] of [
+      ["UNISWAP_V4_POOL_MANAGER_ADDRESS", poolManagerAddress],
+      ["UNISWAP_V4_POSITION_MANAGER_ADDRESS", positionManagerAddress],
+      ["PERMIT2_ADDRESS", permit2Address]
+    ]) {
+      if (!ethers.isAddress(address) || (await ethers.provider.getCode(address)) === "0x") {
+        throw new Error(name + " must be a deployed contract on the selected World Chain network.");
+      }
+    }
+    liquidityManager = await deployContract("SeasonLiquidityManager", [
+      deployer.address,
+      wld,
+      (await manager.seasons(seasonId)).token,
+      await manager.getAddress(),
+      seasonId,
+      poolManagerAddress,
+      positionManagerAddress,
+      permit2Address
+    ]);
+    liquidityTreasuryAddress = await liquidityManager.getAddress();
+  }
+  let liquidityClyMintCap = 0n;
+  let liquidityClyMintAmount = 0n;
+  if (publicWorldChainMainnet) {
+    liquidityClyMintCap = ethers.parseEther(process.env.LIQUIDITY_CLY_MINT_CAP);
+    liquidityClyMintAmount = ethers.parseEther(process.env.LIQUIDITY_CLY_MINT_AMOUNT);
+    if (liquidityClyMintCap <= 0n || liquidityClyMintAmount <= 0n || liquidityClyMintAmount > liquidityClyMintCap) {
+      throw new Error("LIQUIDITY_CLY_MINT_AMOUNT must be positive and no greater than the approved LIQUIDITY_CLY_MINT_CAP.");
+    }
+  }
+  if (liquidityTreasuryAddress) {
+    if (!ethers.isAddress(liquidityTreasuryAddress) || (await ethers.provider.getCode(liquidityTreasuryAddress)) === "0x") {
+      throw new Error("LIQUIDITY_TREASURY_ADDRESS debe ser un contrato válido.");
+    }
+    if (liquidityManager) await (await liquidityManager.setParcelSale(await sale.getAddress())).wait();
+    await (await sale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+    await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+    await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+  }
+  if (publicWorldChainMainnet) {
+    if (!liquidityManager || liquidityTreasuryAddress.toLowerCase() !== (await liquidityManager.getAddress()).toLowerCase()) {
+      throw new Error("Mainnet liquidity treasury must be the SeasonLiquidityManager deployed for this season.");
+    }
+    await (await manager.configureLiquidityTreasury(seasonId, liquidityTreasuryAddress, liquidityClyMintCap)).wait();
+    await (await manager.mintLiquidityTreasury(seasonId, liquidityClyMintAmount)).wait();
+    const seasonTokenAddress = (await manager.seasons(seasonId)).token;
+    const seasonToken = await ethers.getContractAt("SeasonToken", seasonTokenAddress);
+    const [configuredTreasury, configuredCap, mintedAmount] = await Promise.all([
+      seasonToken.liquidityTreasury(), seasonToken.liquidityMintCap(), seasonToken.liquidityMinted()
+    ]);
+    if (configuredTreasury.toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+        BigInt(configuredCap) !== liquidityClyMintCap || BigInt(mintedAmount) !== liquidityClyMintAmount) {
+      throw new Error("The CLY liquidity treasury, cap or minted amount failed on-chain verification.");
+    }
+  }
 
   const production = await deployContract("ProductionEngine", [
     await land.getAddress(),
@@ -213,6 +362,8 @@ async function main() {
     deployer.address,
     ethers.ZeroAddress
   ]);
+  await (await production.setLandProgression(await progression.getAddress())).wait();
+  await (await progression.setProductionEngine(await production.getAddress())).wait();
   await (await manager.setSeasonModule(seasonId, await progression.getAddress(), false, true)).wait();
 
   const adminAssets = await deployContract("AdminAssetController", [
@@ -237,6 +388,9 @@ async function main() {
     seasonId
   ]);
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
+  await (await vault.setSaleAuthorization(await consumables.getAddress(), true)).wait();
+  await (await consumables.setCombatEngine(await combat.getAddress())).wait();
+  await (await combat.setConsumables(await consumables.getAddress())).wait();
 
   const controllerAddress = await adminAssets.getAddress();
   const [registryOwner, controllerOwner, landController, avatarController, progressionController] = await Promise.all([
@@ -250,7 +404,10 @@ async function main() {
   }
 
   // Transfer every Ownable administrative surface to ADMIN_OWNER_ADDRESS only after setup is complete.
-  const ownableContracts = [manager, vault, land, sale, avatarNFT, avatarSale, progression, adminAssets];
+  const ownableContracts = [
+    manager, vault, land, sale, avatarNFT, avatarSale, consumables, progression, adminAssets,
+    ...(liquidityManager ? [liquidityManager] : [])
+  ];
   for (const contract of ownableContracts) {
     await (await contract.transferOwnership(adminOwnerAddress)).wait();
     if ((await contract.owner()).toLowerCase() !== adminOwnerAddress.toLowerCase()) {
@@ -275,7 +432,9 @@ async function main() {
     mockWldAddress,
     seasonId: seasonId.toString(),
     seasonStart: seasonStart.toString(),
-    seasonDurationSeconds: 15 * 24 * 60 * 60,
+    seasonDurationSeconds: Number(seasonDurationDays * 86400n),
+    landPresaleDurationSeconds: landPresaleDurationSeconds.toString(),
+    pricesWld: { land: landPriceWld, avatar: avatarPriceWld, shield: shieldPriceWld, attackBoost: attackBoostPriceWld },
     deploymentBlock,
     playerRegistry: await registry.getAddress(),
     adminAssetController: await adminAssets.getAddress(),
@@ -283,21 +442,27 @@ async function main() {
     landSale: await sale.getAddress(),
     combatAvatarNFT: await avatarNFT.getAddress(),
     combatAvatarSale: await avatarSale.getAddress(),
-    avatarPriceWld: "2.5",
+    avatarPriceWld,
     seasonManager: await manager.getAddress(),
     seasonToken: (await manager.seasons(seasonId)).token,
     productionEngine: await production.getAddress(),
     seasonEventEngine: await eventEngine.getAddress(),
-    rankingEngine: await ranking.getAddress(),
+    rankingMode: "external-indexer-merkle",
+    rankingEngine: ethers.ZeroAddress,
     prizeVault: await vault.getAddress(),
     combatEngine: await combat.getAddress(),
+    combatConsumables: await consumables.getAddress(),
+    seasonLiquidityManager: liquidityManager ? await liquidityManager.getAddress() : ethers.ZeroAddress,
+    liquidityTreasury: liquidityTreasuryAddress || ethers.ZeroAddress,
+    liquidityClyMintCap: liquidityClyMintCap.toString(),
+    liquidityClyMintAmount: liquidityClyMintAmount.toString(),
     landProgression: await progression.getAddress(),
     combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : localWorldChainSepoliaFork ? "SIMULATED ON LOCAL WORLD CHAIN SEPOLIA FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : chainId === 11155111 ? "DEPLOYED TO ETHEREUM SEPOLIA" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
-    avatarSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
+    avatarSaleStatus: "AUTOMATIC: opens at phase two when the AvatarSales module is configured and not paused",
     provisionalParameters: {
-      landPriceWld: process.env.LAND_PRICE_WLD || "10",
-      tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
+      landPriceWld,
+      tokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
       prizeScheduleBps: schedule,
       maxWinners
     }
@@ -460,9 +625,95 @@ async function main() {
     feeBreakdown: serializedFeeBreakdown,
     transactionFees,
     note: localWorldChainFork
-      ? `Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain ${localWorldChainMainnetFork ? "Mainnet" : "Sepolia"}. L1 data fees and operator fees were queried from the chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live eth_feeHistory from the matching public network. No signed transaction was broadcast to the public chain.`
+      ? `Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain ${localWorldChainMainnetFork ? "Mainnet" : "Sepolia"}. L1 data fees and operator fees were queried from the chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live eth_feeHistory from the matching public network. The separate Uniswap v4 mock-token integration smoke test is reported independently and excluded from deployment fee totals. No signed transaction was broadcast to the public chain.`
       : "Ethereum Sepolia local-fork simulation report; this report does not estimate World Chain fees."
   };
+  // Exercise the actual Uniswap v4 contracts on a local World Chain Mainnet fork.
+  // This uses temporary mock ERC-20s and test-only parameters; it never touches live WLD/CLY or public chain state.
+  if (localWorldChainMainnetFork) {
+    const forkWld = await deployContract("MockWLD");
+    const forkCly = await deployContract("MockSeasonLiquidityToken");
+    const forkClock = await deployContract("MockSeasonLiquidityClock", [
+      deployer.address,
+      await forkCly.getAddress()
+    ]);
+    await (await forkClock.setActive(true)).wait();
+
+    const forkLiquidity = await deployContract("SeasonLiquidityManager", [
+      deployer.address,
+      await forkWld.getAddress(),
+      await forkCly.getAddress(),
+      await forkClock.getAddress(),
+      1,
+      WORLDCHAIN_V4_MAINNET.poolManager,
+      WORLDCHAIN_V4_MAINNET.positionManager,
+      WORLDCHAIN_V4_MAINNET.permit2
+    ]);
+    // The broad tick range and the approved 20,000 CLY/WLD price require
+    // more than 10 mock tokens for 1e18 liquidity. Keep this isolated fork
+    // integration generously funded; these are not production capital values.
+    const initialMockFunding = ethers.parseEther("200");
+    await (await forkWld.mint(await forkLiquidity.getAddress(), initialMockFunding)).wait();
+    await (await forkCly.configureLiquidityTreasury(await forkLiquidity.getAddress(), initialMockFunding)).wait();
+    // Mark only this isolated mock funding as parcel-derived so the real pool guard remains exercised.
+    await (await forkLiquidity.setParcelSale(deployer.address)).wait();
+    await (await forkLiquidity.recordParcelLiquidity(initialMockFunding)).wait();
+
+    const forkDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
+    const forkWldAddress = (await forkWld.getAddress()).toLowerCase();
+    const forkClyAddress = (await forkCly.getAddress()).toLowerCase();
+    const forkExpectedSqrtPriceX96 = forkWldAddress < forkClyAddress
+      ? 11204554194957227983746387645491n
+      : 560227709747861399187319382n;
+    await (await forkLiquidity.seedPool(
+      3000, 60, -887220, 887220, forkExpectedSqrtPriceX96, ethers.parseEther("1"),
+      initialMockFunding, initialMockFunding, forkDeadline
+    )).wait();
+
+    const forkPositionManager = new ethers.Contract(
+      WORLDCHAIN_V4_MAINNET.positionManager,
+      [
+        "function ownerOf(uint256) view returns (address)",
+        "function getPositionLiquidity(uint256) view returns (uint128)"
+      ],
+      ethers.provider
+    );
+    const forkPositionId = await forkLiquidity.positionTokenId();
+    if ((await forkPositionManager.ownerOf(forkPositionId)).toLowerCase() !== (await forkLiquidity.getAddress()).toLowerCase()) {
+      throw new Error("Real Uniswap v4 PositionManager did not mint the fork test NFT to SeasonLiquidityManager.");
+    }
+    if ((await forkPositionManager.getPositionLiquidity(forkPositionId)) !== ethers.parseEther("1")) {
+      throw new Error("Real Uniswap v4 position liquidity did not match the requested fork test amount.");
+    }
+
+    const topUpMockFunding = ethers.parseEther("20");
+    await (await forkWld.mint(await forkLiquidity.getAddress(), topUpMockFunding)).wait();
+    await (await forkCly.mint(await forkLiquidity.getAddress(), topUpMockFunding)).wait();
+    await (await forkLiquidity.increaseLiquidity(
+      ethers.parseEther("0.1"), topUpMockFunding, topUpMockFunding, forkDeadline
+    )).wait();
+    await (await forkLiquidity.decreaseLiquidity(
+      ethers.parseEther("0.05"), 0, 0, deployer.address, forkDeadline
+    )).wait();
+    await (await forkLiquidity.collectFees(deployer.address, forkDeadline)).wait();
+
+    const finalForkLiquidity = await forkPositionManager.getPositionLiquidity(forkPositionId);
+    if (finalForkLiquidity !== ethers.parseEther("1.05")) {
+      throw new Error("Real Uniswap v4 top-up/withdrawal integration returned an unexpected liquidity balance.");
+    }
+    addresses.uniswapV4ForkIntegration = {
+      status: "success",
+      poolManager: WORLDCHAIN_V4_MAINNET.poolManager,
+      positionManager: WORLDCHAIN_V4_MAINNET.positionManager,
+      permit2: WORLDCHAIN_V4_MAINNET.permit2,
+      positionTokenId: forkPositionId.toString(),
+      liquidityAfterTopUpAndPartialWithdrawal: finalForkLiquidity.toString(),
+      tokenPair: "temporary MockWLD/MockWLD",
+      note: "Actual v4 contracts exercised on a local World Chain Mainnet fork only; temporary mock tokens, approved 0.00005 WLD/CLY reference price, 0.3% fee and full usable tick range. Mock funding is test-only and is not a production liquidity amount."
+    };
+    console.log("Uniswap v4 fork integration: seed, top-up, partial withdrawal and fee collection succeeded using temporary mock tokens.");
+  }
+
   if (liveWorldChainProvider) await liveWorldChainProvider.destroy();
 
   if (process.env.DEPLOYMENT_REPORT_PATH) {
@@ -473,7 +724,9 @@ async function main() {
   }
 
   console.log(JSON.stringify(addresses, null, 2));
-  console.log("Deployment is incomplete by design: both sales remain paused/not started; no mainnet deployment.");
+  console.log(publicWorldChainMainnet
+    ? "Mainnet contracts deployed and wired. Parcel sales remain closed until the administrator opens the configured presale; avatar sales open automatically in phase 2."
+    : "Deployment is incomplete by design: both sales remain paused/not started; no public Mainnet deployment.");
 }
 
 main().catch(error => {

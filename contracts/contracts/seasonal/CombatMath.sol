@@ -10,7 +10,7 @@ library CombatMath {
     error ZeroAttackForce();
     error ZeroForceUnits();
 
-    /// @notice Converts an explicitly assigned combat reserve into force per avatar or parcel.
+    /// @notice Divides a wallet's available CLY balance evenly across avatars or parcels.
     /// @dev Token amounts use 18 decimals. One whole token contributes one percentage point;
     ///      the returned value is percentage points scaled by 1e18. Dividing by unitCount
     ///      distributes the wallet's total force evenly across avatars or parcels without
@@ -22,6 +22,21 @@ library CombatMath {
     {
         if (unitCount == 0) revert ZeroForceUnits();
         return assignedReserve / unitCount;
+    }
+
+    /// @notice Maps each avatar's current wallet allocation to the approved attack threshold table.
+    function attackPercentageForTokens(uint256 tokensPerAvatar) internal pure returns (uint256) {
+        if (tokensPerAvatar >= 6_400 ether) return 100 ether;
+        if (tokensPerAvatar >= 3_200 ether) return 90 ether;
+        if (tokensPerAvatar >= 1_600 ether) return 80 ether;
+        if (tokensPerAvatar >= 800 ether) return 70 ether;
+        if (tokensPerAvatar >= 400 ether) return 60 ether;
+        if (tokensPerAvatar >= 200 ether) return 50 ether;
+        if (tokensPerAvatar >= 100 ether) return 40 ether;
+        if (tokensPerAvatar >= 50 ether) return 30 ether;
+        if (tokensPerAvatar >= 25 ether) return 20 ether;
+        if (tokensPerAvatar >= 12.5 ether) return 10 ether;
+        return 0;
     }
 
     /// @notice Calculates loot from the production still available at attack time.

@@ -1,3 +1,5 @@
+> **ARCHIVADO — primera versión no vigente.** Describe el juego anterior de edificios/recursos y no corresponde a WORLD COLONIES por temporadas. La especificación vigente está en [SEASONAL_GAMEPLAY_SPEC.md](SEASONAL_GAMEPLAY_SPEC.md).
+
 # World Colonies — Primera versión
 
 ## Estado

@@ -22,17 +22,20 @@ test("overall status prioritizes failures and does not call missing modules heal
 test("administrative health dashboard covers every player-facing and operational module",()=>{
  const keys=health.MODULES.map(item=>item.key);
  assert.equal(new Set(keys).size,keys.length,"module keys must be unique");
- for(const key of ["rpc","wallet","tokens","players","adminAssets","season","parcels","avatars","production","refresh","globe","attacks","ranking","finalization","rewards","prizes"]) {
+ for(const key of ["rpc","wallet","tokens","players","adminAssets","season","parcels","avatars","production","refresh","globe","attacks","consumables","ranking","finalization","rewards","prizes"]) {
   assert.ok(keys.includes(key),"missing health indicator for "+key);
  }
 });
 
-test("ranking health probe checks token linkage, top-30 eligibility and pause state",()=>{
+test("ranking health probe compares the heap with persistent historical ranking scores, not transferable provenance",()=>{
  const fs=require("node:fs");
  const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
- assert.match(admin,/ranking\.topEntries\(30\)/);
- assert.match(admin,/eligibleBalanceOf\(account\)/);
+ assert.match(admin,/ranking\.topEntries\(100\)/);
+ assert.match(admin,/rankingScoreOf\(account\)/);
+ assert.doesNotMatch(admin,/tokenRead\.eligibleBalanceOf\(account\)/);
  assert.match(admin,/ranking\.seasonToken\(\)/);
+ assert.match(admin,/snapshot\.entries\.slice\(0,100\)/);
+ assert.match(admin,/Puntuación CLY/);
  assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,5\)/);
  assert.match(admin,/managerCheck\.emergencyPaused\(\)/);
 });
@@ -101,4 +104,22 @@ test("reward claim health degrades when the claims module or global state blocks
  const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
  assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,7\)/);
  assert.match(admin,/claimsBlocked/);
+});
+
+
+test("player and Sepolia rules display persistent ranking points and the 100-position prize schedule",()=>{
+ const fs=require("node:fs");
+ const root=require("node:path").resolve(__dirname,"../..");
+ const mainHtml=fs.readFileSync(require("node:path").join(root,"web","index.html"),"utf8");
+ const sepoliaHtml=fs.readFileSync(require("node:path").join(root,"web","sepolia-game.html"),"utf8");
+ const parcels=fs.readFileSync(require("node:path").join(__dirname,"parcels.js"),"utf8");
+ assert.match(mainHtml,/Puntuación de ranking/);
+ assert.match(mainHtml,/hasta 100 ganadores/);
+ assert.match(mainHtml,/pesos de las posiciones ocupadas se normalizan/);
+ assert.doesNotMatch(mainHtml,/conservar el saldo elegible completo|primeros 100:/i);
+ assert.match(sepoliaHtml,/Puntuación de ranking/);
+ assert.match(sepoliaHtml,/Hasta 100 ganadores/);
+ assert.doesNotMatch(sepoliaHtml,/conservar íntegro el saldo elegible exacto|puestos vacantes no se redistribuyen/i);
+ assert.match(parcels,/rankingScoreOf\(requestedWallet\)/);
+ assert.doesNotMatch(parcels,/eligibleBalanceOf\(requestedWallet\)/);
 });

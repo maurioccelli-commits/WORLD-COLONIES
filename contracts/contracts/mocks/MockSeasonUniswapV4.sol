@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+
+interface IMockPermit2 {
+    function transferFrom(address from, address to, uint160 amount, address token) external;
+}
+
+struct MockSeasonV4PoolKey {
+    address currency0;
+    address currency1;
+    uint24 fee;
+    int24 tickSpacing;
+    address hooks;
+}
+
+contract MockSeasonV4PoolManager {
+    bool public initialized;
+    MockSeasonV4PoolKey public poolKey;
+    uint160 public sqrtPriceX96;
+
+    function initialize(MockSeasonV4PoolKey calldata key, uint160 sqrtPrice) external returns (int24) {
+        require(!initialized, "ALREADY_INITIALIZED");
+        initialized = true;
+        poolKey = key;
+        sqrtPriceX96 = sqrtPrice;
+        return 0;
+    }
+}
+
+contract MockSeasonLiquidityPermit2 {
+    struct Allowance { uint160 amount; uint48 expiration; }
+    mapping(address => mapping(address => mapping(address => Allowance))) public allowance;
+
+    function approve(address token, address spender, uint160 amount, uint48 expiration) external {
+        allowance[msg.sender][token][spender] = Allowance(amount, expiration);
+    }
+
+    function transferFrom(address from, address to, uint160 amount, address token) external {
+        Allowance storage permitted = allowance[from][token][msg.sender];
+        require(permitted.expiration >= block.timestamp && permitted.amount >= amount, "PERMIT2_ALLOWANCE");
+        if (permitted.amount != type(uint160).max) permitted.amount -= amount;
+        require(IERC20(token).transferFrom(from, to, amount), "TRANSFER_FAILED");
+    }
+}
+
+contract MockSeasonV4PositionManager {
+    IMockPermit2 public immutable permit2;
+    uint256 public nextTokenId = 1;
+    mapping(uint256 => address) private _owners;
+    mapping(uint256 => uint128) private _liquidity;
+    mapping(uint256 => address) private _currency0;
+    mapping(uint256 => address) private _currency1;
+
+    constructor(address permit2_) { permit2 = IMockPermit2(permit2_); }
+
+    function ownerOf(uint256 tokenId) external view returns (address) {
+        address tokenOwner = _owners[tokenId];
+        require(tokenOwner != address(0), "NOT_MINTED");
+        return tokenOwner;
+    }
+
+    function getPositionLiquidity(uint256 tokenId) external view returns (uint128) {
+        require(_owners[tokenId] != address(0), "NOT_MINTED");
+        return _liquidity[tokenId];
+    }
+
+    function modifyLiquidities(bytes calldata unlockData, uint256 deadline) external payable {
+        require(block.timestamp <= deadline, "DEADLINE");
+        (bytes memory actions, bytes[] memory params) = abi.decode(unlockData, (bytes, bytes[]));
+        require(actions.length == 2, "ACTIONS");
+
+        if (uint8(actions[0]) == 0x02 && uint8(actions[1]) == 0x0d) {
+            (
+                MockSeasonV4PoolKey memory key,
+                int24 ignoredLowerTick,
+                int24 ignoredUpperTick,
+                uint256 liquidity,
+                uint128 amount0Max,
+                uint128 amount1Max,
+                address recipient,
+                bytes memory ignoredHookData
+            ) = abi.decode(params[0], (MockSeasonV4PoolKey, int24, int24, uint256, uint128, uint128, address, bytes));
+            require(recipient != address(0), "RECIPIENT");
+            permit2.transferFrom(msg.sender, address(this), amount0Max / 2, key.currency0);
+            permit2.transferFrom(msg.sender, address(this), amount1Max / 2, key.currency1);
+            _owners[nextTokenId] = recipient;
+            _liquidity[nextTokenId] = uint128(liquidity);
+            _currency0[nextTokenId] = key.currency0;
+            _currency1[nextTokenId] = key.currency1;
+            nextTokenId += 1;
+            return;
+        }
+
+        if (uint8(actions[0]) == 0x00 && uint8(actions[1]) == 0x0d) {
+            (
+                uint256 tokenId,
+                uint256 liquidityAdded,
+                uint128 amount0Max,
+                uint128 amount1Max,
+                bytes memory ignoredHookData
+            ) = abi.decode(params[0], (uint256, uint256, uint128, uint128, bytes));
+            require(_owners[tokenId] == msg.sender, "NOT_POSITION_OWNER");
+            permit2.transferFrom(msg.sender, address(this), amount0Max / 2, _currency0[tokenId]);
+            permit2.transferFrom(msg.sender, address(this), amount1Max / 2, _currency1[tokenId]);
+            _liquidity[tokenId] += uint128(liquidityAdded);
+            return;
+        }
+
+        if (uint8(actions[0]) == 0x01 && uint8(actions[1]) == 0x11) {
+            (
+                uint256 tokenId,
+                uint256 liquidityRemoved,
+                uint128 ignoredAmount0Min,
+                uint128 ignoredAmount1Min,
+                bytes memory ignoredHookData
+            ) = abi.decode(params[0], (uint256, uint256, uint128, uint128, bytes));
+            require(_owners[tokenId] == msg.sender, "NOT_POSITION_OWNER");
+            uint128 current = _liquidity[tokenId];
+            require(liquidityRemoved <= current, "INSUFFICIENT_POSITION");
+            (address token0, address token1, address recipient) = abi.decode(params[1], (address, address, address));
+            require(token0 == _currency0[tokenId] && token1 == _currency1[tokenId], "WRONG_CURRENCIES");
+            uint256 balance0 = IERC20(token0).balanceOf(address(this));
+            uint256 balance1 = IERC20(token1).balanceOf(address(this));
+            uint256 amount0 = current == 0 ? 0 : balance0 * liquidityRemoved / current;
+            uint256 amount1 = current == 0 ? 0 : balance1 * liquidityRemoved / current;
+            _liquidity[tokenId] = current - uint128(liquidityRemoved);
+            if (amount0 != 0) require(IERC20(token0).transfer(recipient, amount0), "TAKE0_FAILED");
+            if (amount1 != 0) require(IERC20(token1).transfer(recipient, amount1), "TAKE1_FAILED");
+            return;
+        }
+
+        revert("UNSUPPORTED_ACTIONS");
+    }
+}
+
+contract MockSeasonLiquidityClock {
+    address public owner;
+    address public seasonToken;
+    uint64 public startTime;
+    uint64 public endTime;
+    bool public active;
+    bool public presaleOpen;
+
+    constructor(address owner_, address seasonToken_) {
+        owner = owner_;
+        seasonToken = seasonToken_;
+    }
+
+    function seasons(uint256) external view returns (address token, uint64 start, uint64 end) {
+        return (seasonToken, startTime, endTime);
+    }
+
+    function isSeasonActive(uint256) external view returns (bool) { return active; }
+    function isLandSalesWindowOpen(uint256) external view returns (bool) { return presaleOpen || active; }
+    function setPresaleOpen(bool value) external { presaleOpen = value; }
+    function setActive(bool value) external { active = value; }
+    function setStartTime(uint64 value) external { startTime = value; }
+    function setEndTime(uint64 value) external { endTime = value; }
+}

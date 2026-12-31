@@ -38,6 +38,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     uint256 public constant BPS = 10_000;
     uint256 public constant MAX_POSITIONS = 30;
     uint256 public constant MAX_PROCESS_BATCH = 100;
+    uint256 public constant PRIZE_CLAIM_WINDOW = 30 days;
 
     struct AllocationState {
         uint256 nextGroupStart;
@@ -47,8 +48,6 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         uint256 groupEnd;
         uint256 payoutCursor;
         uint256 perWinner;
-        uint256 groupRemainder;
-        uint256 vacantRemainder;
         uint256 allocated;
         bool groupReady;
     }
@@ -62,6 +61,9 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     mapping(uint256 => uint16[]) private _prizeSchedule;
     mapping(uint256 => uint256) public prizePool;
     mapping(uint256 => bool) public seasonFinalized;
+    mapping(uint256 => uint64) public finalizedAt;
+    mapping(uint256 => uint256) public claimedAmount;
+    mapping(uint256 => bool) public expiredPrizesSwept;
     mapping(uint256 => mapping(address => uint256)) public prizeAmount;
     mapping(uint256 => mapping(address => bool)) public prizeClaimed;
     mapping(uint256 => AllocationState) private _allocation;
@@ -88,6 +90,8 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     error AlreadyClaimed();
     error InvalidBatchSize();
     error ModulePaused();
+    error ClaimWindowExpired();
+    error PrizesAlreadySwept();
 
     event SaleAuthorizationChanged(address indexed sale, bool authorized);
     event RankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
@@ -97,6 +101,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     event SeasonFinalizationProgress(uint256 indexed seasonId, uint256 rankingWinnerCount, bool rankingComplete, uint256 allocationCursor, bool complete);
     event PrizeClaimed(uint256 indexed seasonId, address indexed winner, uint256 amount);
     event AdminPrizeClaimed(uint256 indexed seasonId, address indexed administrator, address indexed winner, uint256 amount);
+    event ExpiredPrizesAssignedToAdmin(uint256 indexed seasonId, address indexed administrator, uint256 amount);
 
     modifier onlySeasonAdmin() {
         _checkOwner();
@@ -154,7 +159,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     }
 
     /// @notice Fixes the per-position prize schedule before the season starts.
-    /// @dev The approved 30-position schedule totals 100%; vacant-position shares are redistributed equally to actual participants.
+    /// @dev Vacant position shares are not redistributed; they remain in the vault until the 30-day sweep.
     function setPrizeSchedule(uint256 seasonId, uint16[] calldata sharesBps) external onlySeasonAdmin {
         _requireBeforeSeasonStart(seasonId);
         if (scheduleConfigured[seasonId]) revert ScheduleAlreadyConfigured();
@@ -256,6 +261,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         bool complete = state.nextGroupStart >= count || state.nextGroupStart >= MAX_POSITIONS;
         if (complete) {
             seasonFinalized[seasonId] = true;
+            finalizedAt[seasonId] = endTime;
             emit SeasonPrizesFinalized(seasonId, count, state.allocated);
         }
         emit SeasonFinalizationProgress(seasonId, count, true, state.nextGroupStart, complete);
@@ -292,7 +298,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         uint256 paidPositionsEnd = state.groupEnd < MAX_POSITIONS
             ? state.groupEnd
             : MAX_POSITIONS;
-        _prepareGroupAllocation(seasonId, state, count, paidPositionsEnd);
+        _prepareGroupAllocation(seasonId, state, paidPositionsEnd);
         state.payoutCursor = state.nextGroupStart;
         state.groupReady = true;
     }
@@ -300,7 +306,6 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function _prepareGroupAllocation(
         uint256 seasonId,
         AllocationState storage state,
-        uint256 winnerCount,
         uint256 paidPositionsEnd
     ) internal {
         uint256 groupBudget = _groupPrizeBudget(
@@ -308,11 +313,8 @@ contract PrizeVault is Ownable, ReentrancyGuard {
             state.nextGroupStart,
             paidPositionsEnd
         );
-        uint256 vacantBudget = _vacantPrizeBudget(seasonId, winnerCount);
-
-        state.perWinner = groupBudget / state.groupCount + vacantBudget / winnerCount;
-        state.groupRemainder = groupBudget % state.groupCount;
-        state.vacantRemainder = vacantBudget % winnerCount;
+        // Equal shares only. Division residue remains in the vault for the 30-day sweep.
+        state.perWinner = groupBudget / state.groupCount;
     }
 
     function _groupPrizeBudget(uint256 seasonId, uint256 groupStart, uint256 groupEnd)
@@ -334,21 +336,6 @@ contract PrizeVault is Ownable, ReentrancyGuard {
             - Math.mulDiv(prizePool[seasonId], sharesBefore, BPS);
     }
 
-    function _vacantPrizeBudget(uint256 seasonId, uint256 winnerCount)
-        internal
-        view
-        returns (uint256)
-    {
-        uint256 occupiedPositions = winnerCount < MAX_POSITIONS ? winnerCount : MAX_POSITIONS;
-        uint256 occupiedShareBps;
-        for (uint256 position; position < occupiedPositions; ++position) {
-            occupiedShareBps += _prizeSchedule[seasonId][position];
-        }
-        // Vacant-position shares and any final rounding remainder are shared by all actual winners.
-        return prizePool[seasonId]
-            - Math.mulDiv(prizePool[seasonId], occupiedShareBps, BPS);
-    }
-
     function _payPreparedGroup(
         uint256 seasonId,
         IPrizeRanking ranking,
@@ -358,8 +345,6 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         while (state.payoutCursor < state.groupEnd && processed < maxSteps) {
             (address winner,) = ranking.winnerAt(state.payoutCursor);
             uint256 amount = state.perWinner;
-            if (state.payoutCursor - state.nextGroupStart < state.groupRemainder) ++amount;
-            if (state.payoutCursor < state.vacantRemainder) ++amount;
             prizeAmount[seasonId][winner] += amount;
             state.allocated += amount;
             ++state.payoutCursor;
@@ -391,11 +376,13 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function claimPrize(uint256 seasonId) external nonReentrant {
         if (!seasonManager.isModuleOperational(seasonId, 7)) revert ModulePaused();
         if (!seasonFinalized[seasonId]) revert SeasonNotEnded();
+        if (expiredPrizesSwept[seasonId] || block.timestamp > uint256(finalizedAt[seasonId]) + PRIZE_CLAIM_WINDOW) revert ClaimWindowExpired();
         if (prizeClaimed[seasonId][msg.sender]) revert AlreadyClaimed();
         uint256 amount = prizeAmount[seasonId][msg.sender];
         if (amount == 0) revert NoPrize();
 
         prizeClaimed[seasonId][msg.sender] = true;
+        claimedAmount[seasonId] += amount;
         totalAccounted -= amount;
         wld.safeTransfer(msg.sender, amount);
         emit PrizeClaimed(seasonId, msg.sender, amount);
@@ -406,16 +393,33 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function claimPrizeFor(uint256 seasonId, address winner) external onlySeasonAdmin nonReentrant {
         if (!seasonManager.isModuleOperational(seasonId, 7)) revert ModulePaused();
         if (!seasonFinalized[seasonId]) revert SeasonNotEnded();
+        if (expiredPrizesSwept[seasonId] || block.timestamp > uint256(finalizedAt[seasonId]) + PRIZE_CLAIM_WINDOW) revert ClaimWindowExpired();
         if (winner == address(0)) revert ZeroAddress();
         if (prizeClaimed[seasonId][winner]) revert AlreadyClaimed();
         uint256 amount = prizeAmount[seasonId][winner];
         if (amount == 0) revert NoPrize();
 
         prizeClaimed[seasonId][winner] = true;
+        claimedAmount[seasonId] += amount;
         totalAccounted -= amount;
         wld.safeTransfer(winner, amount);
         emit PrizeClaimed(seasonId, winner, amount);
         emit AdminPrizeClaimed(seasonId, msg.sender, winner, amount);
+    }
+
+    /// @notice Assigns all unpaid and unallocated prize-pool funds to administration 30 days after season close.
+    function sweepExpiredPrizes(uint256 seasonId) external nonReentrant {
+        if (!seasonFinalized[seasonId]) revert SeasonNotEnded();
+        if (expiredPrizesSwept[seasonId]) revert PrizesAlreadySwept();
+        if (block.timestamp <= uint256(finalizedAt[seasonId]) + PRIZE_CLAIM_WINDOW) revert ClaimWindowExpired();
+        expiredPrizesSwept[seasonId] = true;
+        uint256 unclaimed = prizePool[seasonId] - claimedAmount[seasonId];
+        if (unclaimed != 0) {
+            totalAccounted -= unclaimed;
+            address administrator = seasonManager.owner();
+            wld.safeTransfer(administrator, unclaimed);
+            emit ExpiredPrizesAssignedToAdmin(seasonId, administrator, unclaimed);
+        }
     }
 
     function prizeScheduleLength(uint256 seasonId) external view returns (uint256) {
@@ -424,16 +428,6 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
     function prizeShareBps(uint256 seasonId, uint256 position) external view returns (uint16) {
         return _prizeSchedule[seasonId][position];
-    }
-
-    /// @dev Shares for unoccupied places are pooled and divided equally among every actual participant.
-    function _vacantBonusPerWinner(uint256 seasonId, uint256 winnerCount) internal view returns (uint256) {
-        if (winnerCount == 0 || winnerCount >= MAX_POSITIONS) return 0;
-        uint256 vacantShareBps;
-        for (uint256 position = winnerCount; position < MAX_POSITIONS; ++position) {
-            vacantShareBps += _prizeSchedule[seasonId][position];
-        }
-        return Math.mulDiv(prizePool[seasonId], vacantShareBps, BPS) / winnerCount;
     }
 
     function _approvedPrizeShareBps(uint256 position) internal pure returns (uint16) {

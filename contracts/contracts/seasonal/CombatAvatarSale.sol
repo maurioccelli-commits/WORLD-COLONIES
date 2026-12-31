@@ -14,6 +14,7 @@ interface IAvatarSaleSeasonRouter {
     function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
     function isAvatarSalesWindowOpen(uint256 seasonId) external view returns (bool);
     function seasonAvatarNFT(uint256 seasonId) external view returns (address);
+    function avatarPriceOf(uint256 seasonId) external view returns (uint256);
 }
 
 interface IAvatarPrizeVaultRecorder {
@@ -28,13 +29,14 @@ interface ICombatAvatarNFT {
     function seasonIdentityConfigured() external view returns (bool);
 }
 
-/// @notice Primary soulbound-avatar sale. Fixed price and immutable 70/20/10 destinations.
+/// @notice Primary soulbound-avatar sale. Opens automatically in phase two and follows the pausable SeasonManager module.
 contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
-    uint256 public constant AVATAR_PRICE = 2_500_000_000_000_000_000; // 2.50 WLD (18 decimals)
-    uint256 public constant PRIZE_BPS = 7_000;
-    uint256 public constant DEVELOPMENT_BPS = 2_000;
+    uint256 public immutable initialAvatarPrice;
+    uint256 public constant PRIZE_BPS = 7_250;
+    uint256 public constant DEVELOPMENT_BPS = 1_250;
+    uint256 public constant LIQUIDITY_BPS = 500;
     uint256 public constant BPS_DENOMINATOR = 10_000;
 
     IERC20 public immutable wld;
@@ -43,18 +45,20 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     address public immutable prizeVault;
     address public immutable developmentTreasury;
     address public immutable creatorTreasury;
+    address public liquidityTreasury;
+    uint256 public liquidityReserveAccrued;
+    bool public liquidityTreasuryConfigured;
 
-    bool public saleStarted;
 
     error ZeroAddress();
-    error SaleAlreadyStarted();
-    error SaleNotStarted();
     error InvalidQuantity();
+    error InvalidPrice();
     error InvalidPrizeSeason();
     error SaleWindowClosed();
     error AdminOwnerMismatch();
+    error InvalidLiquidityTreasury();
+    error LiquidityTreasuryAlreadyConfigured();
 
-    event SaleStarted(uint256 avatarPrice);
     modifier onlySeasonAdmin() {
         _checkOwner();
         if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
@@ -68,6 +72,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         uint256 totalPaid,
         uint256 prizeAmount,
         uint256 developmentAmount,
+        uint256 liquidityAmount,
         uint256 creatorAmount,
         uint256 firstTokenId
     );
@@ -79,8 +84,10 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         address seasonManager_,
         address prizeVault_,
         address developmentTreasury_,
-        address creatorTreasury_
+        address creatorTreasury_,
+        uint256 avatarPrice_
     ) Ownable(initialOwner) {
+        if (avatarPrice_ == 0) revert InvalidPrice();
         if (
             initialOwner == address(0) ||
             wld_ == address(0) ||
@@ -98,12 +105,23 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         prizeVault = prizeVault_;
         developmentTreasury = developmentTreasury_;
         creatorTreasury = creatorTreasury_;
+        initialAvatarPrice = avatarPrice_;
+        liquidityTreasury = address(this);
     }
 
-    function startSale() external onlySeasonAdmin {
-        if (saleStarted) revert SaleAlreadyStarted();
-        saleStarted = true;
-        emit SaleStarted(AVATAR_PRICE);
+    event LiquidityTreasuryConfigured(address indexed treasury);
+
+    function setLiquidityTreasury(address treasury) external onlySeasonAdmin {
+        if (liquidityTreasuryConfigured) revert LiquidityTreasuryAlreadyConfigured();
+        if (treasury == address(0) || treasury == address(this) || treasury.code.length == 0) revert InvalidLiquidityTreasury();
+        liquidityTreasuryConfigured = true;
+        liquidityTreasury = treasury;
+        emit LiquidityTreasuryConfigured(treasury);
+        uint256 accrued = liquidityReserveAccrued;
+        if (accrued != 0) {
+            liquidityReserveAccrued = 0;
+            wld.safeTransfer(treasury, accrued);
+        }
     }
 
     function pauseSale() external onlySeasonAdmin {
@@ -114,6 +132,19 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         _unpause();
     }
 
+    /// @notice Backward-compatible status view; true only while the automatic phase-two window is open.
+    function saleStarted() external view returns (bool) {
+        uint256 activeSeason = seasonManager.activeAvatarSalesSeason();
+        return activeSeason != 0 &&
+            seasonManager.seasonAvatarNFT(activeSeason) == address(avatarNFT) &&
+            seasonManager.isAvatarSalesWindowOpen(activeSeason);
+    }
+
+    function AVATAR_PRICE() public view returns (uint256) {
+        uint256 activeSeason = seasonManager.activeAvatarSalesSeason();
+        return activeSeason == 0 ? 0 : seasonManager.avatarPriceOf(activeSeason);
+    }
+
     /// @notice Buys any positive quantity; there is no per-wallet avatar cap.
     /// @dev Payment split, prize accounting and soulbound mint are atomic.
     function buyAvatars(uint256 quantity)
@@ -122,7 +153,6 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         whenNotPaused
         returns (uint256 firstTokenId)
     {
-        if (!saleStarted) revert SaleNotStarted();
         if (quantity == 0) revert InvalidQuantity();
 
         uint256 prizeSeasonId = seasonManager.activeAvatarSalesSeason();
@@ -131,16 +161,21 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         if (!seasonManager.isModuleOperational(prizeSeasonId, 1) || !seasonManager.isAvatarSalesWindowOpen(prizeSeasonId)) revert SaleWindowClosed();
         if (!IAvatarPrizeVaultRecorder(prizeVault).isSeasonReady(prizeSeasonId)) revert InvalidPrizeSeason();
 
-        uint256 amount = AVATAR_PRICE * quantity;
+        uint256 unitPrice = seasonManager.avatarPriceOf(prizeSeasonId);
+        if (unitPrice == 0) revert InvalidPrice();
+        uint256 amount = unitPrice * quantity;
         uint256 prizeAmount = Math.mulDiv(amount, PRIZE_BPS, BPS_DENOMINATOR);
         uint256 developmentAmount = Math.mulDiv(amount, DEVELOPMENT_BPS, BPS_DENOMINATOR);
-        uint256 creatorAmount = amount - prizeAmount - developmentAmount;
+        uint256 liquidityAmount = Math.mulDiv(amount, LIQUIDITY_BPS, BPS_DENOMINATOR);
+        uint256 creatorAmount = amount - prizeAmount - developmentAmount - liquidityAmount;
         firstTokenId = 0;
 
         wld.safeTransferFrom(msg.sender, address(this), amount);
         wld.safeTransfer(prizeVault, prizeAmount);
         IAvatarPrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
         wld.safeTransfer(developmentTreasury, developmentAmount);
+        if (liquidityTreasury == address(this)) liquidityReserveAccrued += liquidityAmount;
+        else wld.safeTransfer(liquidityTreasury, liquidityAmount);
         wld.safeTransfer(creatorTreasury, creatorAmount);
 
         // The first ID is derived from the monotonic counter before minting.
@@ -154,6 +189,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
             amount,
             prizeAmount,
             developmentAmount,
+            liquidityAmount,
             creatorAmount,
             firstTokenId
         );

@@ -53,6 +53,60 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
   });
 
+  it("opens parcel sales exactly three days before the season start", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const start = now + 5 * 24 * 60 * 60;
+    await manager.createSeason("Presale", "PRE", start);
+    await manager.openLandSales(1);
+
+    expect(await manager.LAND_PRESALE_DURATION()).to.equal(3n * 24n * 60n * 60n);
+    await moveTo(start - 3 * 24 * 60 * 60 - 1);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
+
+    await moveTo(start - 3 * 24 * 60 * 60);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+
+    await moveTo(start);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+
+    const season = await manager.seasons(1);
+    await moveTo(Number(season.endTime));
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
+  });
+
+  it("configures an independent parcel presale duration for each season", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const startOne = now + 10 * 86400;
+    await manager["createSeason(string,string,uint64,uint64)"]("Custom Presale 1", "CP1", startOne, 12);
+    await manager.setLandPresaleDuration(1, 12 * 3600);
+    expect(await manager.landPresaleDurationOf(1)).to.equal(12n * 3600n);
+    await manager.openLandSales(1);
+
+    await moveTo(startOne - 12 * 3600 - 2);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
+    await manager.setSeasonPrices(1, 11, 12, 13, 14);
+    await moveTo(startOne - 12 * 3600);
+    expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
+    await expect(manager.setSeasonPrices(1, 21, 22, 23, 24))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
+    await expect(manager.setLandPresaleDuration(1, 86400))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
+
+    const startTwo = startOne + 12 * 86400;
+    await manager["createSeason(string,string,uint64,uint64)"]("Custom Presale 2", "CP2", startTwo, 30);
+    await manager.setLandPresaleDuration(2, 0);
+    expect(await manager.landPresaleDurationOf(2)).to.equal(0n);
+    await moveTo(startOne);
+    await expect(manager.setLandPresaleDuration(1, 86400))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
+  });
+
   it("routes sale proceeds to the current season, then the next scheduled season", async function () {
     const [owner] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
@@ -98,6 +152,31 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "InvalidModule");
     await expect(manager.setSeasonModule(1, eoa.address, false, true))
       .to.be.revertedWithCustomError(manager, "InvalidModule");
+  });
+
+  it("allows only a capped pre-season administrative mint to the fixed liquidity treasury", async function () {
+    const { owner, playerA, outsider, manager, token, start } = await deployFixture();
+    const cap = ethers.parseUnits("1000000", 18);
+    await expect(manager.connect(outsider).configureLiquidityTreasury(1, playerA.address, cap))
+      .to.be.revertedWithCustomError(manager, "OwnableUnauthorizedAccount");
+
+    await manager.configureLiquidityTreasury(1, playerA.address, cap);
+    await manager.mintLiquidityTreasury(1, ethers.parseUnits("400000", 18));
+    expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseUnits("400000", 18));
+    expect(await token.liquidityTreasury()).to.equal(playerA.address);
+    expect(await token.liquidityMinted()).to.equal(ethers.parseUnits("400000", 18));
+    expect(await token.totalSupply()).to.equal(ethers.parseUnits("400000", 18));
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(0n);
+    expect(await token.rankingScoreOf(playerA.address)).to.equal(0n);
+    await expect(manager.mintLiquidityTreasury(1, ethers.parseUnits("600001", 18)))
+      .to.be.revertedWithCustomError(token, "LiquidityMintCapExceeded");
+
+    await moveTo(start);
+    await expect(manager.mintLiquidityTreasury(1, 1))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
+    await expect(manager.configureLiquidityTreasury(1, outsider.address, cap))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
+    expect(await token.balanceOf(outsider.address)).to.equal(0n);
   });
 
   it("mints eligible tokens only through an authorized production module", async function () {
@@ -163,62 +242,32 @@ describe("SeasonManager and SeasonToken", function () {
       .to.equal(supplyBefore);
   });
 
-  it("prevents transfers of locked eligible tokens and preserves eligibility through unlock", async function () {
-    const { producer, combat, playerA, playerB, token, start } = await deployFixture();
+  it("allows the full wallet balance to be transferred without changing historical ranking score", async function () {
+    const { producer, playerA, playerB, token, start } = await deployFixture();
     await moveTo(start);
     await producer.mintEligible(await token.getAddress(), playerA.address, 100);
-    await combat.lockEligible(await token.getAddress(), playerA.address, 60);
 
-    await expect(token.connect(playerA).transfer(playerB.address, 41))
-      .to.be.revertedWithCustomError(token, "LockedTokens");
-    await token.connect(playerA).transfer(playerB.address, 40);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
-    expect(await token.lockedEligibleOf(playerA.address)).to.equal(60);
-
-    await combat.unlockEligible(await token.getAddress(), playerA.address, 60);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(60);
-    expect(await token.lockedEligibleOf(playerA.address)).to.equal(0);
-    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(0);
+    await token.connect(playerA).transfer(playerB.address, 75);
+    expect(await token.balanceOf(playerA.address)).to.equal(25);
+    expect(await token.freeBalanceOf(playerA.address)).to.equal(25);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(25);
+    expect(await token.balanceOf(playerB.address)).to.equal(75);
+    expect(await token.rankingScoreOf(playerA.address)).to.equal(100);
+    expect(await token.rankingScoreOf(playerB.address)).to.equal(0);
   });
 
-  it("moves locked eligibility without minting and releases only the remaining lock", async function () {
-    const { producer, combat, playerA, playerB, token, start } = await deployFixture();
-    await moveTo(start);
-    await producer.mintEligible(await token.getAddress(), playerA.address, 100);
-    const supplyBefore = await token.totalSupply();
-    await combat.lockEligible(await token.getAddress(), playerA.address, 80);
-    await combat.moveLockedEligible(await token.getAddress(), playerA.address, playerB.address, 30);
-
-    expect(await token.totalSupply()).to.equal(supplyBefore);
-    expect(await token.balanceOf(playerA.address)).to.equal(70);
-    expect(await token.balanceOf(playerB.address)).to.equal(30);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(70);
-    expect(await token.eligibleBalanceOf(playerB.address)).to.equal(30);
-    expect(await token.lockedEligibleOf(playerA.address)).to.equal(50);
-
-    await combat.unlockEligible(await token.getAddress(), playerA.address, 50);
-    expect(await token.lockedEligibleOf(playerA.address)).to.equal(0);
-    expect(await token.eligibleBalanceOf(playerA.address) + await token.eligibleBalanceOf(playerB.address))
-      .to.equal(supplyBefore);
-  });
-
-  it("keeps the end-time historical balance stable after later transfers", async function () {
+  it("keeps ERC-20 transfers open after season end without changing historical ranking score", async function () {
     const { producer, playerA, playerB, manager, token, start } = await deployFixture();
     await moveTo(start);
     await producer.mintEligible(await token.getAddress(), playerA.address, 100);
     const season = await manager.seasons(1);
-    await moveTo(Number(season.endTime) - 2);
-    await token.connect(playerA).transfer(playerB.address, 10);
     await moveTo(Number(season.endTime));
-    await expect(token.connect(playerA).transfer(playerB.address, 10))
-      .to.be.revertedWithCustomError(token, "SeasonClosing");
-    await producer.markProductionFinalized(await token.getAddress());
-    const ranking = await ethers.getContractAt("RankingEngine", await token.rankingEngine());
-    await ranking.finalize();
     await token.connect(playerA).transfer(playerB.address, 10);
-    expect(await token.eligibleBalanceAtTime(playerA.address, season.endTime)).to.equal(90);
-    expect(await token.eligibleBalanceAtTime(playerB.address, season.endTime)).to.equal(0);
-    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(80);
+    expect(await token.balanceOf(playerA.address)).to.equal(90);
+    expect(await token.balanceOf(playerB.address)).to.equal(10);
+    expect(await token.rankingScoreOf(playerA.address)).to.equal(100);
+    expect(await token.rankingScoreOf(playerB.address)).to.equal(0);
+    expect(await token.eligibleBalanceOf(playerA.address)).to.equal(90);
   });
 
   it("blocks production minting and combat eligibility movement after season end", async function () {
@@ -275,5 +324,46 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.phaseAt(1, startTime + phase * 2)).to.equal(3);
   });
 
+
+  it("configures independent WLD prices per season until presale begins, then freezes them", async function () {
+    const [owner, outsider] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const startOne = now + 10 * 86400;
+    await manager["createSeason(string,string,uint64,uint64)"]("Prices 1", "P1", startOne, 20);
+    await manager["createSeason(string,string,uint64,uint64)"]("Prices 2", "P2", startOne + 20 * 86400, 10);
+    await expect(manager.setLandPresaleDuration(1, 11 * 86400))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
+
+    expect(await manager.landPriceOf(1)).to.equal(ethers.parseEther("1"));
+    expect(await manager.avatarPriceOf(1)).to.equal(ethers.parseEther("2.5"));
+    expect(await manager.shieldPriceOf(1)).to.equal(ethers.parseEther("0.05"));
+    expect(await manager.attackBoostPriceOf(1)).to.equal(ethers.parseEther("0.05"));
+
+    await manager.setSeasonPrices(1, ethers.parseEther("1.25"), ethers.parseEther("3"), ethers.parseEther("0.1"), ethers.parseEther("0.2"));
+    await manager.setSeasonPrices(2, ethers.parseEther("2"), ethers.parseEther("4"), ethers.parseEther("0.15"), ethers.parseEther("0.25"));
+    expect(await manager.landPriceOf(1)).to.equal(ethers.parseEther("1.25"));
+    expect(await manager.landPriceOf(2)).to.equal(ethers.parseEther("2"));
+    expect(await manager.avatarPriceOf(1)).to.equal(ethers.parseEther("3"));
+    expect(await manager.avatarPriceOf(2)).to.equal(ethers.parseEther("4"));
+
+    await expect(manager.connect(outsider).setSeasonPrices(1, 1, 1, 1, 1)).to.be.reverted;
+    await ethers.provider.send("evm_setNextBlockTimestamp", [startOne - 3 * 86400]);
+    await ethers.provider.send("evm_mine", []);
+    await expect(manager.setSeasonPrices(1, 1, 1, 1, 1))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
+    expect(await manager.landPriceOf(1)).to.equal(ethers.parseEther("1.25"));
+  });
+
+  it("rejects zero season prices", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager.createSeason("No zero", "NZ", now + 10 * 86400);
+    await expect(manager.setSeasonPrices(1, 0, 1, 1, 1))
+      .to.be.revertedWithCustomError(manager, "InvalidSeasonPrices");
+  });
 
 });

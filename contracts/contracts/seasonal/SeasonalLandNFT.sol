@@ -19,6 +19,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
     uint256 public seasonId;
     bool public seasonIdentityConfigured;
     uint16[] private _existingLandIds;
+    mapping(address => uint16[]) private _ownedLandIds;
 
     address public sale;
     address public playerRegistry;
@@ -85,6 +86,10 @@ contract SeasonalLandNFT is ERC721, Ownable {
         return _existingLandIds[index];
     }
 
+    function landIdOfOwnerAt(address account, uint256 index) external view returns (uint16) {
+        return _ownedLandIds[account][index];
+    }
+
     function tokenURI(uint256 landId) public view override returns (string memory) {
         if (_ownerOf(landId) == address(0)) revert ERC721NonexistentToken(landId);
         if (!seasonIdentityConfigured) revert InvalidSeasonIdentity();
@@ -144,6 +149,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
         _registerLandId(landId);
         mintedAt[landId] = uint64(block.timestamp);
         landCountOf[recipient] += 1;
+        _ownedLandIds[recipient].push(uint16(landId));
         _safeMint(recipient, landId);
         emit LandMinted(landId, recipient, uint64(block.timestamp));
         emit AdminLandGranted(msg.sender, recipient, landId);
@@ -184,6 +190,7 @@ contract SeasonalLandNFT is ERC721, Ownable {
         _registerLandId(landId);
         mintedAt[landId] = uint64(block.timestamp);
         landCountOf[recipient] += 1;
+        _ownedLandIds[recipient].push(uint16(landId));
         purchasedLandCountOf[recipient] += 1;
         _safeMint(recipient, landId);
         emit LandMinted(landId, recipient, uint64(block.timestamp));

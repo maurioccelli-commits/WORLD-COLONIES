@@ -38,14 +38,14 @@ describe("Combat avatar soulbound sale", function () {
       await manager.getAddress(),
       await vault.getAddress(),
       development.address,
-      creator.address
+      creator.address,
+      ethers.parseUnits("2.5", 18)
     );
 
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await avatarNFT.setSale(await sale.getAddress());
-    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 7 * 24 * 60 * 60]);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) + 5 * 24 * 60 * 60]);
     await ethers.provider.send("evm_mine", []);
-    await manager.openAvatarSales(1);
 
     const price = ethers.parseUnits("2.5", 18);
     await wld.mint(buyer.address, ethers.parseUnits("1000", 18));
@@ -64,19 +64,26 @@ describe("Combat avatar soulbound sale", function () {
     expect(await sale.paused()).to.equal(true);
   });
 
-  it("sells multiple avatars at 2.50 WLD each and splits payment 70/20/10", async function () {
-    const { owner, buyer, development, creator, wld, vault, avatarNFT, sale, price } = await deployFixture();
-    await expect(sale.connect(buyer).buyAvatars(2)).to.be.revertedWithCustomError(sale, "SaleNotStarted");
-    await sale.connect(owner).startSale();
+  it("reports the automatic phase-two window as saleStarted without an owner transaction", async function () {
+    const { sale, manager } = await deployFixture();
+    expect(await manager.activeAvatarSalesSeason()).to.equal(1n);
+    expect(await sale.saleStarted()).to.equal(true);
+    await manager.setModuleState(1, 1, 1, ethers.id("pause avatar sales"));
+    expect(await sale.saleStarted()).to.equal(false);
+  });
 
+  it("sells multiple avatars at 2.50 WLD each and splits payment 72.5/12.5/10/5", async function () {
+    const { owner, buyer, development, creator, wld, vault, avatarNFT, sale, price } = await deployFixture();
+    
     const total = price * 2n;
-    const prize = total * 7000n / 10000n;
-    const developmentAmount = total * 2000n / 10000n;
-    const creatorAmount = total - prize - developmentAmount;
+    const prize = total * 7250n / 10000n;
+    const developmentAmount = total * 1250n / 10000n;
+    const liquidityAmount = total * 500n / 10000n;
+    const creatorAmount = total - prize - developmentAmount - liquidityAmount;
 
     await expect(sale.connect(buyer).buyAvatars(2))
       .to.emit(sale, "AvatarsPurchased")
-      .withArgs(buyer.address, 1, 2, total, prize, developmentAmount, creatorAmount, 1);
+      .withArgs(buyer.address, 1, 2, total, prize, developmentAmount, liquidityAmount, creatorAmount, 1);
 
     expect(await avatarNFT.ownerOf(1)).to.equal(buyer.address);
     expect(await avatarNFT.ownerOf(2)).to.equal(buyer.address);
@@ -88,12 +95,12 @@ describe("Combat avatar soulbound sale", function () {
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize);
     expect(await wld.balanceOf(development.address)).to.equal(developmentAmount);
     expect(await wld.balanceOf(creator.address)).to.equal(creatorAmount);
-    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
+    expect(await sale.liquidityReserveAccrued()).to.equal(liquidityAmount);
+    expect(await wld.balanceOf(await sale.getAddress())).to.equal(liquidityAmount);
   });
 
   it("has no per-wallet purchase cap and increments the on-chain count exactly", async function () {
     const { owner, buyer, avatarNFT, sale } = await deployFixture();
-    await sale.connect(owner).startSale();
     await sale.connect(buyer).buyAvatars(20);
     await sale.connect(buyer).buyAvatars(25);
 
@@ -104,7 +111,6 @@ describe("Combat avatar soulbound sale", function () {
 
   it("blocks transfers, safe transfers and approvals permanently", async function () {
     const { owner, buyer, outsider, avatarNFT, sale } = await deployFixture();
-    await sale.connect(owner).startSale();
     await sale.connect(buyer).buyAvatars(1);
 
     await expect(avatarNFT.connect(buyer).transferFrom(buyer.address, outsider.address, 1))
@@ -127,19 +133,16 @@ describe("Combat avatar soulbound sale", function () {
       .to.be.revertedWithCustomError(avatarNFT, "OnlySale");
     await expect(avatarNFT.connect(owner).setSale(outsider.address))
       .to.be.revertedWithCustomError(avatarNFT, "SaleAlreadyConfigured");
-    await expect(sale.connect(owner).startSale()).not.to.be.reverted;
   });
 
   it("rejects zero quantity and rolls back when the prize season is unavailable", async function () {
     const { owner, buyer, sale } = await deployFixture();
-    await sale.connect(owner).startSale();
     await expect(sale.connect(buyer).buyAvatars(0))
       .to.be.revertedWithCustomError(sale, "InvalidQuantity");
   });
 
   it("reverts oversized quantities atomically before taking payment or minting", async function () {
     const { owner, buyer, wld, avatarNFT, sale } = await deployFixture();
-    await sale.connect(owner).startSale();
 
     const buyerBalanceBefore = await wld.balanceOf(buyer.address);
     await expect(sale.connect(buyer).buyAvatars(ethers.MaxUint256)).to.be.reverted;
@@ -150,16 +153,14 @@ describe("Combat avatar soulbound sale", function () {
     expect(await avatarNFT.avatarCountOf(buyer.address)).to.equal(0);
   });
 
-  it("restricts sale administration to the owner", async function () {
+  it("restricts pause and resume administration to the owner", async function () {
     const { outsider, sale } = await deployFixture();
-    await expect(sale.connect(outsider).startSale()).to.be.reverted;
     await expect(sale.connect(outsider).pauseSale()).to.be.reverted;
     await expect(sale.connect(outsider).resumeSale()).to.be.reverted;
   });
 
   it("pauses purchases without allowing funds to remain in the sale", async function () {
     const { owner, buyer, sale, wld } = await deployFixture();
-    await sale.connect(owner).startSale();
     await sale.connect(owner).pauseSale();
     await expect(sale.connect(buyer).buyAvatars(1)).to.be.revertedWithCustomError(sale, "EnforcedPause");
     expect(await wld.balanceOf(await sale.getAddress())).to.equal(0);
