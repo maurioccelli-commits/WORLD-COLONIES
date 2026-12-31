@@ -74,7 +74,7 @@ Provision Railway PostgreSQL in the same project/environment. Use its private `D
   - `MAX_TX_GAS`: reviewed positive decimal integer
   - `INDEXER_CONFIRMATIONS=6`
 - Optional `SEASON_ID` to restrict processing to one season.
-- Do not enable this Cron Job until the contracts are deployed, the finalizer address has been granted its limited per-season permission by the Safe, and the EOA has a reviewed gas budget. The script may submit production-finalization and Merkle-root-publication transactions after a season ends. It does not launch prize claims; the administrator retains the separate review and finality decision.
+- Do not enable this Cron Job until the contracts are deployed, the finalizer address has been granted its limited per-season permission by the Safe, and the EOA has a reviewed **native ETH** gas budget (World Chain gas is paid in ETH, not WLD). The script may submit production-finalization and Merkle-root-publication transactions after a season ends. It does not launch prize claims; the administrator retains the separate review and finality decision.
 
 ## Activation order
 
