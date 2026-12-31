@@ -40,6 +40,7 @@
 
 Implemented in the feature branch:
 - GasReserve core with USD 2 trigger, Safe ownership, Development-only WLD funding, exact WLD spend accounting, minimum ETH output sufficient to reach target, and operator-only native ETH forwarding.
+- Witnet ETH/USD-6 integration: validates successful status, positive price, timestamp and a 26-hour maximum age. The 26-hour limit is matched to Witnet's published 24-hour heartbeat (plus its deviation-triggered updates).
 - Uniswap V3 adapter for WLD → WETH → native ETH using the official World Chain SwapRouter02 and WETH9 unwrap.
 - Local mocks and unit tests for both contracts.
 
@@ -53,6 +54,10 @@ Still required before activation:
 
 This is not deployed or active. No Mainnet deployment, approvals, swaps, transfers, or Safe operations have been performed.
 
+
+## Oracle configuration
+
+Set the GasReserve oracle address to the World Chain Witnet Price Router above. The contract reads `valueFor(ETH_USD_FEED_ID)` and expects a successful status (`200`) and a 6-decimal ETH/USD price. It rejects invalid status, zero/negative prices, future timestamps and data older than 26 hours. The feed's published heartbeat is 24 hours with a 3.5% deviation trigger; this is why the contract does not use a 1-hour stale cutoff.
 
 ## Keeper service configuration
 
