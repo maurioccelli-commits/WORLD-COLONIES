@@ -72,7 +72,7 @@ La vista Render de desarrollo es una vista previa técnica y no equivale a una M
 
 ## Estado de validación y seguridad
 
-- La rama candidata incluye contratos, interfaz y documentación actualizados, pero la CI no se ha vuelto a ejecutar sobre el último commit. No debe fusionarse hasta obtener una ejecución verde y revisar sus resultados.
+- La CI está ejecutándose sobre el último commit. La prueba de escala de 1.000 parcelas en el fork Mainnet debe completar y validar su informe antes de considerar aprobada la candidata.
 - Falta validar end-to-end las operaciones agrupadas con World App/MiniKit. El flag `WC_WORLD_APP_BATCH_READY` permanece desactivado.
 - El indexador no está alojado y `rankingApiUrl` sigue vacío. El worker Merkle y su workflow están incorporados, con permiso de publicación limitado y revocable por temporada; permanecen desactivados hasta configurar y autorizar la wallet.
 - No se contratará auditoría externa paga; la validación continúa mediante pruebas automatizadas, análisis estático y revisión interna.
@@ -89,3 +89,4 @@ La vista Render de desarrollo es una vista previa técnica y no equivale a una M
 - [Comisiones del AMM y tesorería del creador](docs/AMM_FEES_AND_TREASURY.md)
 - [Estado del proyecto](docs/PROJECT_STATUS.md)
 - [Runbook de despliegue](docs/DEPLOYMENT_RUNBOOK.md)
+- [Manual de administración y acceso](docs/ADMINISTRATOR_MANUAL.md)
