@@ -3,21 +3,6 @@ pragma solidity ^0.8.24;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-contract MockEthUsdFeed {
-    int256 public answer;
-    uint256 public updatedAt;
-    uint256 public status = 200;
-    constructor(int256 initialAnswer) {
-        answer = initialAnswer;
-        updatedAt = block.timestamp;
-    }
-    function setUpdatedAt(uint256 value) external { updatedAt = value; }
-    function setStatus(uint256 value) external { status = value; }
-    function valueFor(bytes32) external view returns (int256, uint256, uint256) {
-        return (answer, updatedAt, status);
-    }
-}
-
 contract MockWldNativeEthAdapter {
     address public immutable token;
     address public lastRecipient;
