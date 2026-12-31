@@ -14,7 +14,7 @@ El panel no debe ofrecer un botón único de «lanzar todo». Cada una de las si
 - Para las siguientes, consultar el estado on-chain de la temporada anterior.
 - Exigir producción completamente liquidada, raíz Merkle publicada y reconstruida de forma independiente, período de revisión terminado y MerklePrizeVault.seasonFinalized(previousSeason) == true.
 - Mostrar bloque de snapshot, raíz, total asignado, cantidad de ganadores y hashes de las transacciones.
-- No permitir avanzar si falta una condición. No existe un período de espera de 24 horas: la habilitación de claims depende exclusivamente de las tres verificaciones administrativas.
+- No permitir avanzar si falta una condición. El período de 24 horas, por sí solo, no se presenta como prueba de que el ranking sea correcto.
 
 ### 2. Crear la temporada
 
@@ -68,7 +68,7 @@ Cada suboperación muestra «pendiente», «confirmada» o «error», además de
 ### 5. Preparar token y liquidez
 
 - Verificar el WLD oficial y el SeasonToken de la temporada, junto con las direcciones y balances de `SeasonLiquidityManager`.
-- La primera posición se financia exclusivamente con el 5% WLD acumulado de las ventas de parcelas. Ese 5% se transfiere al gestor por lotes de 10 parcelas; al terminar la preventa configurada para esa temporada se procesa también el remanente parcial (72 horas por defecto). No se usan fondos personales ni se cuenta con el 5% de otros productos para financiar esa primera posición.
+- La primera posición se financia exclusivamente con el 5% WLD acumulado de las ventas de parcelas. Ese 5% se transfiere al gestor por lotes de 10 parcelas; al terminar la preventa de 3 días se procesa también el remanente parcial. No se usan fondos personales ni se cuenta con el 5% de otros productos para financiar esa primera posición.
 - La contraparte CLY procede de la tesorería del proyecto mediante mint administrativo previo, con destino fijo y cap explícito aprobado para esa temporada. El mint no crea elegibilidad ni ranking y no es la emisión automática del máximo de temporada.
 - Parámetros aprobados: precio inicial 0,00005 WLD por CLY, fee Uniswap v4 0,30% (`3000`) y tick spacing 60. El rango amplio `-887220` a `887220` fue validado en simulación; el capital y tamaño efectivo de la posición aún requieren aprobación.
 - La inicialización del pool y la creación de la primera posición son atómicas. La recepción de WLD por el gestor no añade liquidez automáticamente: la llamada `increaseLiquidity` requiere ambos activos y una operación explícita owner/Safe.
@@ -100,7 +100,7 @@ Un resultado «correcto» debe provenir de una comprobación real; no basta con 
 
 ## Reglas económicas y de combate que deben reflejar los contratos y la interfaz
 
-- Cada temporada configura su duración total en días enteros; las tres fases se dividen automáticamente en partes iguales: producción; producción y ataques; guerra total. El valor predeterminado es 15 días (5 por fase), pero cada temporada puede usar otro valor. La preventa de parcelas también se configura de forma independiente por temporada (72 horas por defecto), igual que los precios de parcelas, avatares, escudos y potenciadores. Las ventas de parcelas permanecen abiertas durante toda la temporada; la venta de avatares se abre automáticamente al comienzo de la fase 2 y puede pausarse desde administración.
+- Cada temporada tiene tres fases iguales: producción; producción y ataques; guerra total. Con el valor predeterminado de 15 días, cada fase dura 5 días. Las ventas de parcelas permanecen abiertas durante toda la temporada; la venta de avatares se abre automáticamente al comienzo de la fase 2 y puede pausarse desde administración.
 - La producción base por parcela comienza en 1 CLY/h en nivel 1 y duplica por nivel hasta 512 CLY/h en nivel 10. La especialización minera agrega hasta 25% en nivel 10 (+2,5 puntos porcentuales por nivel); la defensiva agrega hasta 10% de defensa (+1 punto por nivel), hasta 110% de defensa total.
 - Costos de mejora común L1→L10: 10, 20, 40, 80, 160, 320, 640, 1.280 y 2.560 CLY (5.110 CLY acumulados). Las parcelas mineras y defensivas pagan un recargo de 25% en cada mejora: 12,5, 25, 50, 100, 200, 400, 800, 1.600 y 3.200 CLY (6.387,5 CLY acumulados).
 - Umbrales de ataque por avatar: 10% = 12,5 CLY; 20% = 25; 30% = 50; 40% = 100; 50% = 200; 60% = 400; 70% = 800; 80% = 1.600; 90% = 3.200; 100% = 6.400. El saldo disponible en billetera se divide equitativamente entre todos los avatares del jugador. Ese CLY no se reserva ni se quema por atacar.
@@ -109,7 +109,7 @@ Un resultado «correcto» debe provenir de una comprobación real; no basta con 
 - El reclamo de producción es global: el jugador reclama todas las parcelas en una sola transacción, con un intervalo de 3 horas entre reclamos. El primer reclamo se habilita 3 horas después de acuñar su primera parcela. Los reclamos quedan bloqueados durante la guerra total; al cierre se liquida también la fracción final.
 - Solo se puede robar la producción que permanece sin reclamar en la parcela. El CLY ya reclamado y acreditado en la billetera no puede ser robado. Cada ataque calcula sobre el saldo pendiente real al instante de ejecutarse.
 - Cada avatar permite un ataque por ronda global de 6 horas. Un mismo jugador no puede atacar dos veces la misma parcela durante esa ronda. El CLY disponible de la billetera se divide entre sus avatares; atacar no bloquea ni quema CLY.
-- Escudo: cada activación protege una parcela durante 3 horas; máximo 2 usos por parcela y día calendario de Argentina. Los precios iniciales de escudo y potenciador son 0,05 WLD cada uno, pero ambos son configurables de forma independiente por temporada antes de la preventa. El potenciador suma 25 puntos porcentuales fijos por ataque. Ambos usan el mismo reparto aprobado para parcelas y avatares: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% tesorería de liquidez. Los cuatro precios se fijan por temporada y quedan bloqueados al comenzar la preventa; el reparto 72,5/12,5/10/5 es una regla contractual fija.
+- Escudo: cada activación protege una parcela durante 3 horas; máximo 2 usos por parcela y día calendario de Argentina. Escudo y potenciador cuestan 0,05 WLD cada uno. El potenciador suma 25 puntos porcentuales fijos por ataque. Ambos usan el mismo reparto aprobado para parcelas y avatares: 72,5% premios, 12,5% desarrollo/operación, 10% creador y 5% tesorería de liquidez. Los precios y cuatro porcentajes se pasan como parámetros inmutables al desplegar cada temporada.
 
 ## Persistencia y recuperación
 
@@ -143,11 +143,11 @@ El asistente de lanzamiento es manual y administrativo. El cierre de temporada e
 
 Hoy finalize-merkle-season.js es un script manual. MerklePrizeVault.publishMerkleRoot usa onlySeasonAdmin y finalizeSeason no tiene un rol de automatización dedicado. Por eso, alojar el indexador no alcanza para automatizar el cierre: la publicación y finalización todavía dependen de la cuenta propietaria.
 
-La solución debe añadir una autoridad operativa limitada y revocable, separada del owner, para liquidar y finalizar únicamente cuando se cumplan condiciones verificables. No se debe entregar la clave del owner al worker ni habilitar permisos administrativos generales. El diseño también debe resolver la verificación independiente y el tratamiento de disputas: el contrato actual verifica proofs, pero no recalcula el ranking ni ofrece un mecanismo on-chain de fraude/desafío. No se aplica una espera de 24 horas: la liberación de claims depende de las tres verificaciones administrativas y de la acción manual del owner.
+La solución debe añadir una autoridad operativa limitada y revocable, separada del owner, para liquidar y finalizar únicamente cuando se cumplan condiciones verificables. No se debe entregar la clave del owner al worker ni habilitar permisos administrativos generales. El diseño también debe resolver la verificación independiente y el tratamiento de disputas: el contrato actual verifica proofs, pero no recalcula el ranking ni ofrece un mecanismo on-chain de fraude/desafío. La revisión de 24 horas no sustituye esa protección.
 
 ## Diferencias y parámetros que deben corregirse antes de implementar
 
-- La ruta de preparación Mainnet ya está habilitada en una rama de trabajo con confirmaciones explícitas. Debe completar CI, fork simulation, validación de WLD/tesorerías, precios y parámetros de liquidez antes de desplegar; no ejecutar transacciones públicas desde los scripts de prueba.
+- El script actual deploy-season-modules.js está bloqueado explícitamente a World Chain Sepolia (chain ID 4801), mientras web/config.js apunta a World Chain Mainnet (chain ID 480). El panel web de creación también rechaza cualquier red distinta de Sepolia. Hay que separar los entornos y no cambiar la red objetivo por accidente.
 - El script usa por defecto 10 WLD por parcela, 1 CLY por parcela/hora y 2,5 WLD por avatar. El precio de parcela de 10 WLD sigue siendo un valor provisional del script, no un precio aprobado para Mainnet. Esos defaults no deben convertirse silenciosamente en parámetros de temporada; el panel debe mostrar y exigir confirmación de los valores aprobados antes de desplegar.
 - La integración de Uniswap v4 está implementada y validada en fork local; no existe todavía una posición productiva. La primera siembra espera aprobación del cap CLY y del tamaño de posición, disponibilidad de fondos y ejecución explícita owner/Safe.
 - El indexador está implementado, pero no está alojado y rankingApiUrl continúa vacío.

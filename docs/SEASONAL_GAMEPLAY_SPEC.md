@@ -1,7 +1,7 @@
 # Especificación canónica de juego por temporadas — WORLD COLONIES
 
-**Versión candidata:** `mainnet-season-readiness`  
-**PR:** [#29](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/29). Esta especificación reemplaza las reglas históricas contradictorias de versiones anteriores. La aprobación de CI no autoriza un despliegue Mainnet ni apertura de ventas.
+**Versión candidata:** `optimization/atomic-sales-merkle-ranking`  
+**PR:** #26 (draft). Esta especificación reemplaza las reglas históricas contradictorias de versiones anteriores. No autoriza merge ni despliegue.
 
 ## 1. Principios
 
@@ -180,7 +180,7 @@ Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores)
 - El indexador reconstruye candidatos desde eventos y consulta `rankingScoreOf`, `productionScoreOf`, `theftScoreOf`, `validTheftCountOf`, `lastScoreAccruedAt` y la posesión de al menos una parcela comprada en el bloque snapshot.
 - La puntuación principal y las variables A/B se comparan a seis decimales; los balances ERC-20 conservan sus 18 decimales.
 - La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, `rankingScore`, `rank` y `amount`.
-- La raíz se publica y queda disponible inmediatamente para las tres verificaciones internas de administración: ranking, billeteras elegibles y cálculos. No existe espera pública obligatoria ni challenge automático on-chain; el claim se habilita manualmente cuando las tres verificaciones están en OK.
+- La raíz se publica tras una ventana de revisión pública de 24 horas. Esa revisión es operativa; no es un challenge automático on-chain.
 - El contrato valida el claim individual, pero no demuestra matemáticamente que el indexador incluyó a todos los participantes.
 
 ### Condición de cobro
@@ -240,5 +240,5 @@ La fuente de CLY, el precio inicial, rango, capital objetivo y política de gest
 
 - Existe un despliegue de prueba en World Chain Sepolia con MockWLD y ventas detenidas. Esta candidata no lo modifica.
 - No hay despliegue Mainnet ni pool Uniswap financiado.
-- PR #29 permanece sin fusionar. No se ha desplegado esta candidata ni se han enviado transacciones públicas.
+- PR #26 permanece en draft. No se ha fusionado ni desplegado.
 - Falta validación end-to-end de World App/MiniKit, CI verde sobre el último commit y auditoría externa.

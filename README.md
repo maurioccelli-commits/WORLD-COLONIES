@@ -4,17 +4,12 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 
 ## Estado de la candidata
 
-- Rama candidata: `mainnet-season-readiness`.
-- PR #29: [candidata de integración](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/29), aún sin fusionar.
-- HEAD validado antes de esta actualización documental: `548d96c3efc3fd6430ad62caaf479f477aa2687f`.
-- La candidata no se ha desplegado ni ha enviado transacciones. No hay despliegue de juego en Mainnet ni ventas con WLD real.
-- El despliegue y los clientes Sepolia anteriores son legado técnico: no reproducen WLD real, Smart Account, patrocinio de gas ni MiniKit de World App. Sepolia no es requisito de prueba, aprobación ni lanzamiento.
+- Rama de trabajo: `optimization/atomic-sales-merkle-ranking`.
+- PR #26: [candidata en revisión](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/26), todavía en draft.
+- Esta rama no se ha fusionado ni desplegado. No modifica el despliegue de World Chain Sepolia existente y no ha enviado transacciones.
+- World Chain Sepolia tiene un despliegue de prueba técnico con MockWLD y ventas detenidas. No hay despliegue de juego en Mainnet ni ventas con WLD real.
 - La Mini App de producción está diseñada exclusivamente para World App en World Chain Mainnet (chain ID 480). No hay soporte de producción para MetaMask, WalletConnect ni billeteras externas.
 - World ID es opcional y solo verifica humanidad: no otorga ventajas en economía, combate, ranking, elegibilidad ni premios.
-
-## Criterio de validación y lanzamiento
-
-Los contratos se validan mediante compilación, pruebas unitarias, pruebas de estrés, simulaciones locales sobre un fork de World Chain Mainnet y revisión de salvaguardas. La integración de producto se valida directamente con World App/MiniKit y World Chain Mainnet, con ventas detenidas y autorización explícita. No se utilizará Sepolia como paso intermedio: no representa el entorno real de World App.
 
 ## Reglas principales vigentes
 
@@ -58,11 +53,7 @@ Si A ≤ D, el robo es cero. El límite del 50% aplica a cada ataque individual;
 - El ranking final se calcula mediante un indexador externo y se publica con una raíz Merkle.
 - Para cobrar, el ganador debe poseer al menos una parcela comprada en esa temporada y quemar CLY por un importe exactamente igual a su puntuación final. No necesita conservar el saldo del snapshot; puede reunir CLY después. La quema y el pago WLD son atómicos.
 - Hay hasta 100 posiciones premiadas. Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo.
-- No hay espera de 24 horas para los claims: el administrador verifica ranking, billeteras elegibles y cálculos; con las tres comprobaciones OK habilita manualmente los claims. Los premios no reclamados pasan a administración 30 días después del cierre. La distribución completa está en `docs/PRIZE_POOL_AND_RANKING.md`.
-
-### Configuración de temporadas
-
-Cada temporada admite configuración independiente de duración total (días enteros), duración de preventa de parcelas (segundos; 72 horas predeterminadas), y precios WLD de parcelas, avatares, escudos y potenciadores. Los valores predeterminados son solo valores iniciales; no se fuerzan a temporadas posteriores. Los seis parámetros se configuran antes de la preventa y quedan bloqueados al comenzar esta.
+- La revisión pública de la raíz dura 24 horas. Los premios no reclamados pasan a administración 30 días después del cierre. La distribución completa está en `docs/PRIZE_POOL_AND_RANKING.md`.
 
 ### Ingresos y liquidez
 
@@ -81,10 +72,7 @@ La vista Render de desarrollo es una vista previa técnica y no equivale a una M
 
 ## Estado de validación y seguridad
 
-- CI aprobada en el HEAD `548d96c3efc3fd6430ad62caaf479f477aa2687f`: Contracts CI, Devnet CI, World Colonies contracts y preview checks.
-- La simulación local de World Chain Mainnet y su validación pasaron. El benchmark de 1.000 parcelas (10 jugadores × 100 parcelas) pasó y guardó informe; también pasaron los escenarios de 100 y 1.000 jugadores. El escenario de 1.000 jugadores usa EVM local y no es una cotización de gas de World Chain.
-- La simulación Sepolia y la verificación read-only del despliegue Sepolia existente pasaron. Ninguna simulación local envía transacciones a una red pública.
-- Importante para pruebas manuales: `web/sepolia-game.html` y su configuración son un cliente legado conectado al despliegue anterior; no constituyen una interfaz validada para los contratos de esta candidata. El workflow histórico de despliegue Sepolia sigue fijado a una revisión anterior. No usar esos dos componentes como despliegue de esta versión.
+- La CI está ejecutándose sobre el último commit. La prueba de escala de 1.000 parcelas en el fork Mainnet debe completar y validar su informe antes de considerar aprobada la candidata.
 - Falta validar end-to-end las operaciones agrupadas con World App/MiniKit. El flag `WC_WORLD_APP_BATCH_READY` permanece desactivado.
 - El indexador no está alojado y `rankingApiUrl` sigue vacío. El worker Merkle y su workflow están incorporados, con permiso de publicación limitado y revocable por temporada; permanecen desactivados hasta configurar y autorizar la wallet.
 - No se contratará auditoría externa paga; la validación continúa mediante pruebas automatizadas, análisis estático y revisión interna.

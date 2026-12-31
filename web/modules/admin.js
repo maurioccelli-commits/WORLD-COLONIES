@@ -112,16 +112,12 @@ async function previewSeasonCreation(){
   if(!provider||!configured("seasonManager"))throw Error("SeasonManager o proveedor RPC no configurados.");
   const network=await provider.getNetwork();
   if(Number(network.chainId)!==480)throw Error("El creador administrativo está habilitado solo en World Chain Mainnet (480). Red actual: "+network.chainId+".");
-  const c=new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)","function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)","function LAND_PRESALE_DURATION() view returns(uint64)"],readProvider||provider);
-  const [owner,count,block,defaultPresaleDuration]=await Promise.all([c.owner(),c.seasonCount(),(readProvider||provider).getBlock("latest"),c.LAND_PRESALE_DURATION()]);
+  const c=new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)","function seasonCount() view returns(uint256)","function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"],readProvider||provider);
+  const [owner,count,block]=await Promise.all([c.owner(),c.seasonCount(),(readProvider||provider).getBlock("latest")]);
   if(!block)throw Error("No se pudo consultar el último bloque.");
   if(!adminOwnerAddress||owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("El propietario de SeasonManager cambió. Volvé a verificar el acceso administrativo.");
   const previous=count>0n?await c.seasons(count):null;
-  const presaleHours=BigInt(($("seasonPresaleHours")?.value||"72").trim());
-  if(presaleHours<0n||presaleHours>0xffffffffffffffffn/3600n)throw Error("La preventa debe ser una cantidad válida de horas no negativa.");
-  const presaleSeconds=presaleHours*3600n;
-  const configurationLead=presaleSeconds>BigInt(defaultPresaleDuration)?presaleSeconds:BigInt(defaultPresaleDuration);
-   const schedule=WCSeasonCreator.buildSchedule(BigInt(block.timestamp),previous?BigInt(previous.endTime):0n,selectedSeasonDuration(),configurationLead+86400n);
+  const schedule=WCSeasonCreator.buildSchedule(BigInt(block.timestamp),previous?BigInt(previous.endTime):0n,selectedSeasonDuration());
   const id=BigInt(count)+1n,phase=formatPhaseDuration(schedule.phaseDurationSeconds);
   seasonCreationPreview={id,schedule,owner,chainId:BigInt(network.chainId)};
   const name=$("seasonTokenName"),symbol=$("seasonTokenSymbol");
@@ -134,9 +130,8 @@ async function previewSeasonCreation(){
    "Fase 2 · Producción + ataques: "+formatSeasonTimestamp(schedule.phaseOneEnd)+" → "+formatSeasonTimestamp(schedule.phaseTwoEnd)+" ("+phase+").",
    "Fase 3 · Guerra total: "+formatSeasonTimestamp(schedule.phaseTwoEnd)+" → "+formatSeasonTimestamp(schedule.endTime)+" ("+phase+").",
    "Cierre: "+formatSeasonTimestamp(schedule.endTime)+".",
-   "Preventa de parcelas: "+presaleHours+" horas, desde "+formatSeasonTimestamp(schedule.startTime-presaleSeconds)+".",
    "Precios iniciales: parcela "+$("seasonLandPrice")?.value+" WLD · avatar "+$("seasonAvatarPrice")?.value+" WLD · escudo "+$("seasonShieldPrice")?.value+" WLD · potenciador "+$("seasonAttackBoostPrice")?.value+" WLD.",
-   "Inicio calculado con 24 h de preparación y margen suficiente para configurar los parámetros antes de la preventa vigente; sin solapamiento con la temporada anterior."
+   "Inicio calculado con 24 h de preparación y sin solapamiento con la temporada anterior."
   ].join("\n"));
   if(button){button.disabled=!adminExecutionReady;button.textContent=adminSafeMode?"Preparar operación en Safe":"Crear temporada";}
   return seasonCreationPreview;
@@ -169,16 +164,12 @@ async function prepareSeasonCreation(){
   const managerAddress=addr("seasonManager");
   const descriptor={to:managerAddress,abi:["function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)"],method:"createSeason(string,string,uint64,uint64)",args:[tokenName,tokenSymbol,preview.schedule.startTime.toString(),duration]};
   const pricesDescriptor={to:managerAddress,abi:["function setSeasonPrices(uint256 seasonId,uint256 landPrice,uint256 avatarPrice,uint256 shieldPrice,uint256 attackBoostPrice)"],method:"setSeasonPrices",args:[preview.id,...prices]};
-  const presaleHours=BigInt(($("seasonPresaleHours")?.value||"72").trim());
-  if(presaleHours<0n||presaleHours>0xffffffffffffffffn/3600n)throw Error("La preventa debe ser una cantidad válida de horas no negativa.");
-  const presaleSeconds=presaleHours*3600n;
-  const presaleDescriptor={to:managerAddress,abi:["function setLandPresaleDuration(uint256 seasonId,uint64 durationSeconds)"],method:"setLandPresaleDuration",args:[preview.id,presaleSeconds]};
-  const mode=adminSafeMode?"preparar el lote Safe 1/1 para revisión y firma en Safe":"crear la temporada y fijar sus precios y preventa con la billetera propietaria";
-  if(!window.confirm("Se propone la temporada #"+preview.id+" de "+duration+" días, preventa de "+presaleHours+" horas, inicio "+formatSeasonTimestamp(preview.schedule.startTime)+" y cierre "+formatSeasonTimestamp(preview.schedule.endTime)+". Precios configurables: parcela "+$("seasonLandPrice")?.value+", avatar "+$("seasonAvatarPrice")?.value+", escudo "+$("seasonShieldPrice")?.value+" y potenciador "+$("seasonAttackBoostPrice")?.value+" WLD. No se abrirán ventas ni se desplegarán módulos. ¿Confirmás "+mode+"?"))return;
+  const mode=adminSafeMode?"preparar el lote Safe 1/1 para revisión y firma en Safe":"crear la temporada y fijar sus precios con la billetera propietaria";
+  if(!window.confirm("Se propone la temporada #"+preview.id+" de "+duration+" días, inicio "+formatSeasonTimestamp(preview.schedule.startTime)+" y cierre "+formatSeasonTimestamp(preview.schedule.endTime)+". No se abrirán ventas ni se desplegarán módulos. ¿Confirmás "+mode+"?"))return;
   setDisabled("prepareSeasonCreationBtn",true);
-  await submitAdminOperations([descriptor,pricesDescriptor,presaleDescriptor],"WORLD COLONIES · Crear temporada "+preview.id,"Crear token propio y temporada #"+preview.id+" de "+duration+" días, configurar preventa de "+presaleHours+" horas y precios WLD de parcela/avatar/escudo/potenciador antes del inicio de la preventa. Inicio "+preview.schedule.startTime+"; cierre "+preview.schedule.endTime+". Revisar calendario y precios antes de firmar.");
+  await submitAdminOperations([descriptor,pricesDescriptor],"WORLD COLONIES · Crear temporada "+preview.id,"Crear token propio y temporada #"+preview.id+" de "+duration+" días y configurar precios WLD de parcela/avatar/escudo/potenciador antes del inicio. Inicio "+preview.schedule.startTime+"; cierre "+preview.schedule.endTime+". Revisar calendario y precios antes de firmar.");
   if(adminSafeMode){
-   setText("seasonCreatorPreview","Lote Safe 1/1 preparado para la temporada #"+preview.id+". Todavía no se creó la temporada. Descargá el JSON, abrí Safe Transaction Builder, importalo y ejecutalo con la firma de la EOA propietaria.");
+   setText("seasonCreatorPreview","Lote Safe preparado para la temporada #"+preview.id+". No se creó la temporada: descargá el JSON del panel de firma Safe, importalo y ejecutalo con dos firmas.");
   }else{
    setText("seasonCreatorPreview","Transacción enviada. Esperando confirmación y verificando el ID y token creados…");
    const c=new ethers.Contract(addr("seasonManager"),[
@@ -187,18 +178,16 @@ async function prepareSeasonCreation(){
     "function landPriceOf(uint256) view returns(uint256)",
     "function avatarPriceOf(uint256) view returns(uint256)",
     "function shieldPriceOf(uint256) view returns(uint256)",
-    "function attackBoostPriceOf(uint256) view returns(uint256)",
-    "function landPresaleDurationOf(uint256) view returns(uint64)"
+    "function attackBoostPriceOf(uint256) view returns(uint256)"
    ],readProvider||provider);
    const countAfter=await c.seasonCount();
    if(BigInt(countAfter)!==preview.id)throw Error("La transacción se confirmó, pero seasonCount no coincide con el ID propuesto. Revisá el evento SeasonCreated antes de continuar.");
-   const [created,configuredPrices,configuredPresale]=await Promise.all([
+   const [created,configuredPrices]=await Promise.all([
     c.seasons(preview.id),
-    Promise.all([c.landPriceOf(preview.id),c.avatarPriceOf(preview.id),c.shieldPriceOf(preview.id),c.attackBoostPriceOf(preview.id)]),
-    c.landPresaleDurationOf(preview.id)
+    Promise.all([c.landPriceOf(preview.id),c.avatarPriceOf(preview.id),c.shieldPriceOf(preview.id),c.attackBoostPriceOf(preview.id)])
    ]);
-   if(configuredPrices.some((value,index)=>value!==prices[index])||configuredPresale!==presaleSeconds)throw Error("La temporada fue creada, pero la verificación on-chain de precios o preventa no coincide. No habilites las ventas; revisá la configuración.");
-   setText("seasonCreatorPreview","Temporada #"+preview.id+" creada. Duración "+duration+" días · preventa "+presaleHours+" horas. Token: "+created.token+" · inicio: "+formatSeasonTimestamp(created.startTime)+" · cierre: "+formatSeasonTimestamp(created.endTime)+". Precios: parcela "+ethers.formatEther(configuredPrices[0])+" WLD · avatar "+ethers.formatEther(configuredPrices[1])+" WLD · escudo "+ethers.formatEther(configuredPrices[2])+" WLD · potenciador "+ethers.formatEther(configuredPrices[3])+" WLD. Los parámetros están verificados on-chain. Las ventas siguen cerradas y faltan desplegar/configurar los módulos.");
+   if(configuredPrices.some((value,index)=>value!==prices[index]))throw Error("La temporada fue creada, pero la verificación de precios on-chain no coincide. No habilites las ventas; revisá la configuración.");
+   setText("seasonCreatorPreview","Temporada #"+preview.id+" creada y precios verificados on-chain. Token: "+created.token+" · inicio: "+formatSeasonTimestamp(created.startTime)+" · cierre: "+formatSeasonTimestamp(created.endTime)+". Precios: parcela "+ethers.formatEther(configuredPrices[0])+" WLD · avatar "+ethers.formatEther(configuredPrices[1])+" WLD · escudo "+ethers.formatEther(configuredPrices[2])+" WLD · potenciador "+ethers.formatEther(configuredPrices[3])+" WLD. Las ventas siguen cerradas y faltan desplegar/configurar los módulos.");
    log("Temporada #"+preview.id+" creada. Confirmar el token y continuar la preparación de módulos.");
   }
  }catch(error){setText("seasonCreatorPreview",error.shortMessage||error.message||String(error));setDisabled("prepareSeasonCreationBtn",false);}
@@ -305,7 +294,6 @@ async function runHealthProbe(key){
   const owner=await timeout(c.owner());
   const code=await timeout((readProvider||provider).getCode(owner));
   if(code==="0x")return {ok:false,detail:"El owner de SeasonManager no es una Safe desplegada; se esperaba la Safe administrativa 1/1."};
-  if(cfg.admin?.safeAddress&&owner.toLowerCase()!==cfg.admin.safeAddress.toLowerCase())throw Error("SeasonManager.owner() no coincide con la Safe WORLD COLONIES configurada.");
   const safe=new ethers.Contract(owner,[
    "function getOwners() view returns(address[])",
    "function getThreshold() view returns(uint256)",
@@ -316,6 +304,7 @@ async function runHealthProbe(key){
   ]));
   const unique=new Set(owners.map(x=>x.toLowerCase())).size===owners.length;
   if(owners.length!==1||!unique||BigInt(threshold)!==1n||modules[0].length!==0)throw Error("La Safe administrativa debe tener un propietario único, umbral 1/1 y ningún módulo habilitado.");
+  if(cfg.admin?.safeAddress&&owner.toLowerCase()!==cfg.admin.safeAddress.toLowerCase())throw Error("SeasonManager.owner() no coincide con la Safe WORLD COLONIES configurada.");
   if(!owners.some(x=>x.toLowerCase()===wallet?.toLowerCase()))throw Error("La MetaMask conectada no es la propietaria de la Safe.");
   return {ok:true,detail:"Safe WORLD COLONIES verificada: propietario MetaMask autorizado, umbral 1/1 y sin módulos habilitados."};
  }
@@ -772,53 +761,8 @@ async function runPrizeAuditCheck(id){
   if(s.root.toLowerCase()!==root.toLowerCase()||BigInt(s.snapshotBlock)!==BigInt(snapshotBlock)||BigInt(s.entries.length)!==BigInt(winners))throw Error("Snapshot, raíz o cantidad de ganadores no coincide con la cadena.");
   if(id===0){
    if(s.entries.some((e,i)=>Number(e.rank)!==i+1))throw Error("Ranking con puestos faltantes o fuera de orden.");
-   const rankingAbi=[
-    "function productionFinalized() view returns(bool)",
-    "function rankingScoreOf(address) view returns(uint256)",
-    "function productionScoreOf(address) view returns(uint256)",
-    "function theftScoreOf(address) view returns(uint256)",
-    "function validTheftCountOf(address) view returns(uint256)",
-    "function lastScoreAccruedAt(address) view returns(uint64)"
-   ];
-   const t=new ethers.Contract(s.token,rankingAbi,readProvider||provider);
+   const t=new ethers.Contract(s.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
    if(!(await t.productionFinalized()))throw Error("La producción no está finalizada.");
-   const rows=[];
-   for(let i=0;i<s.entries.length;i+=8){
-    const batch=await Promise.all(s.entries.slice(i,i+8).map(async e=>{
-     const account=ethers.getAddress(e.account);
-     const [score,production,theft,count,last]=await Promise.all([
-      t.rankingScoreOf(account,{blockTag:s.snapshotBlock}),
-      t.productionScoreOf(account,{blockTag:s.snapshotBlock}),
-      t.theftScoreOf(account,{blockTag:s.snapshotBlock}),
-      t.validTheftCountOf(account,{blockTag:s.snapshotBlock}),
-      t.lastScoreAccruedAt(account,{blockTag:s.snapshotBlock})
-     ]);
-     const scale=10n**12n;
-     if(BigInt(e.score)!==BigInt(score)||
-        BigInt(e.score6)!==BigInt(score)/scale||
-        BigInt(e.productionScore6)!==BigInt(production)/scale||
-        BigInt(e.theftScore6)!==BigInt(theft)/scale||
-        BigInt(e.validTheftCount)!==BigInt(count)||
-        BigInt(e.lastScoreAccruedAt)!==BigInt(last)){
-      throw Error("Las métricas del ranking no coinciden con el estado on-chain: "+account);
-     }
-     return {account,score:BigInt(score)/scale,production:BigInt(production)/scale,
-      theft:BigInt(theft)/scale,count:BigInt(count),last:BigInt(last)};
-    }));
-    rows.push(...batch);
-   }
-   const compare=(a,b)=>{
-    if(a.score!==b.score)return a.score>b.score?-1:1;
-    if(a.production!==b.production)return a.production>b.production?-1:1;
-    if(a.theft!==b.theft)return a.theft>b.theft?-1:1;
-    if(a.count!==b.count)return a.count>b.count?-1:1;
-    if(a.last!==b.last)return a.last<b.last?-1:1;
-    const aa=a.account.toLowerCase(),bb=b.account.toLowerCase();
-    return aa<bb?-1:aa>bb?1:0;
-   };
-   for(let i=1;i<rows.length;i++){
-    if(compare(rows[i-1],rows[i])>0)throw Error("El orden del ranking no respeta la puntuación y los desempates lexicográficos en la posición "+(i+1)+".");
-   }
   }else if(id===1){
    const t=new ethers.Contract(s.token,["function rankingScoreOf(address) view returns(uint256)"],readProvider||provider);
    const managerRead=new ethers.Contract(addr("seasonManager"),["function seasonLandNFT(uint256) view returns(address)"],readProvider||provider);
@@ -1034,7 +978,7 @@ async function readAdminSaleStatus(configKey){
   const address=addr(configKey);
   if(!ethers.isAddress(address)||address.toLowerCase()===zero.toLowerCase())return {configured:false,paused:true};
   const isLand=configKey==="landSale";
-  const abi=ADMIN_SALE_CONTROL_ABI;
+  const abi=isLand?ADMIN_SALE_CONTROL_ABI:["function paused() view returns(bool)","function resumeSale()"];
   const sale=new ethers.Contract(address,abi,readProvider||provider);
   const paused=await sale.paused();
   const started=await sale.saleStarted();

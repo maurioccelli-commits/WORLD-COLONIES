@@ -51,6 +51,7 @@ function scoredAccountsFromLogs(logs) {
 }
 
 function compareTieMetrics(a, b) {
+  if (a.tieBreakPoints !== b.tieBreakPoints) return b.tieBreakPoints - a.tieBreakPoints;
   const aProduction = BigInt(a.productionScore) / RANKING_SCALE;
   const bProduction = BigInt(b.productionScore) / RANKING_SCALE;
   if (aProduction !== bProduction) return aProduction > bProduction ? -1 : 1;
@@ -78,8 +79,23 @@ function rankCandidates(rows) {
     let end = start + 1;
     const score6 = BigInt(byScore[start].score) / RANKING_SCALE;
     while (end < byScore.length && BigInt(byScore[end].score) / RANKING_SCALE === score6) end++;
-    const group = byScore.slice(start,end);
-    if (group.length > 1) group.sort(compareTieMetrics);
+    const group = byScore.slice(start,end).map(row => ({...row,tieBreakPoints:0}));
+    if (group.length > 1) {
+      const metrics = [
+        { value: row => BigInt(row.productionScore) / RANKING_SCALE, higher: true },
+        { value: row => BigInt(row.theftScore) / RANKING_SCALE, higher: true },
+        { value: row => BigInt(row.validTheftCount), higher: true },
+        { value: row => BigInt(row.lastScoreAccruedAt), higher: false }
+      ];
+      for (const metric of metrics) {
+        const values = group.map(metric.value);
+        const best = values.reduce((current,value) =>
+          metric.higher ? (value > current ? value : current) : (value < current ? value : current)
+        );
+        for (let i=0;i<group.length;i++) if (values[i] === best) group[i].tieBreakPoints++;
+      }
+      group.sort(compareTieMetrics);
+    }
     output.push(...group);
     start=end;
   }
@@ -247,7 +263,7 @@ async function buildSeasonSnapshot({provider,seasonManagerAddress,seasonId,fromB
     theftScore6:(entry.theftScore/RANKING_SCALE).toString(),
     validTheftCount:entry.validTheftCount.toString(),
     lastScoreAccruedAt:entry.lastScoreAccruedAt.toString(),
-    rank:entry.rank,amount:entry.amount.toString(),
+    tieBreakPoints:entry.tieBreakPoints,rank:entry.rank,amount:entry.amount.toString(),
     leaf:leaves[index],proof:tree.proofs[index]
   }));
   return {

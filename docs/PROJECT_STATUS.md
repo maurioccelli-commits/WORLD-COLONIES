@@ -1,12 +1,12 @@
 # Estado del proyecto — WORLD COLONIES
 
-**Actualizado: 31-12-2026.** Esta sección describe la candidata actual; los documentos y notas históricos no prevalecen sobre las reglas canónicas de `PLAYER_RULES.md` y `SEASONAL_GAMEPLAY_SPEC.md`.
+**Actualizado: 28-12-2026.** Esta sección describe la candidata actual; los documentos y notas históricos no prevalecen sobre las reglas canónicas de `PLAYER_RULES.md` y `SEASONAL_GAMEPLAY_SPEC.md`.
 
 ## 1. Rama y despliegues
 
-- Rama candidata: `mainnet-season-readiness`.
-- PR #29: abierto, aún sin fusionar.
-- HEAD validado antes de esta actualización documental: `548d96c3efc3fd6430ad62caaf479f477aa2687f`.
+- Rama candidata: `optimization/atomic-sales-merkle-ranking`.
+- PR #26: abierto como draft.
+- El commit vigente se consulta directamente en el encabezado del PR #26.
 - No se ha fusionado ni desplegado esta rama. No se enviaron transacciones desde esta candidata.
 - World Chain Sepolia (chain ID 4801) tiene un despliegue técnico anterior con MockWLD y ventas detenidas. Esta rama no modifica ese despliegue.
 - No hay despliegue Mainnet ni pool Uniswap financiado.
@@ -50,7 +50,7 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 
 ## 5. Economía y liquidez
 
-- El reparto contractual documentado para las ventas de parcelas, avatares y consumibles es 72,5/12,5/10/5; la presentación pública de reglas informa 72,5% al pozo de premios y 27,5% a otros destinos del proyecto, sin desglosar el destino del creador.
+- El reparto contractual documentado para las ventas de parcelas, avatares y consumibles es 72,5/12,5/10/5; la interfaz pública de reglas muestra 75% premios y 25% desarrollo/operación cuando así lo exige la especificación pública, sin exponer el destino del creador.
 - Para la primera posición Uniswap v4, el WLD procede exclusivamente del 5% acumulado de las ventas de parcelas. Se transfiere por lotes de 10 ventas; al cierre de la preventa de 3 días se procesa también el remanente parcial. No se utiliza capital personal.
 - La contraparte CLY procede de la tesorería del proyecto mediante la ruta administrativa limitada, previa al inicio de temporada, con destino fijo y cap explícito aún pendiente de aprobación. No es una emisión automática del máximo de temporada.
 - Existe SeasonLiquidityManager integrado con Uniswap v4. Precio de referencia aprobado: 0,00005 WLD por CLY; fee 0,30% (3000); tick spacing 60. El contrato valida el precio exacto y permite cancelar un pool aún no sembrado para recuperar fondos no utilizados.
@@ -62,12 +62,11 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 - El indexador no está alojado y `rankingApiUrl` sigue vacío.
 - `finalize-merkle-season.js` recorre todas las temporadas configuradas y resuelve los módulos desde SeasonManager; puede publicar la raíz con la wallet administradora o una wallet autorizada por temporada.
 - El worker de GitHub Actions está implementado y desactivado por defecto. La wallet operativa solo puede publicar la raíz de las temporadas autorizadas; el administrador puede revocar el permiso y cancelar una raíz no finalizada.
-- No existe una ventana temporal obligatoria de revisión. Tras publicar la raíz, administración ejecuta inmediatamente las tres verificaciones internas y habilita manualmente el claim cuando todas están en OK.
+- La ventana de revisión de 24 horas es operativa, no un mecanismo on-chain de challenge.
 
 ## 7. Validación y pendientes
 
 - Falta prueba end-to-end real de World App/MiniKit; WC_WORLD_APP_BATCH_READY=false debe permanecer así hasta validar aprobación + compra agrupada en dispositivo real.
-- El cliente `web/sepolia-game.html` es legado y apunta al despliegue Sepolia anterior; el workflow histórico de despliegue está fijado al commit `1b6dac455d2acde53f47447062fcc55a42da95ec`. No es una vía de despliegue de esta candidata.
 - Falta alojar el indexador y configurar rankingApiUrl. El worker Merkle está incorporado pero desactivado por defecto; falta configurar su wallet, conceder el permiso limitado y revocable por temporada y activar el workflow expresamente.
 - La integración Uniswap v4 está implementada y validada en fork local de World Chain Mainnet. No hay pool productivo sembrado. Antes de hacerlo faltan la aprobación del cap CLY, capital/tamaño de la primera posición y ejecución administrativa explícita. El precio 0,00005 WLD/CLY, fee 0,30% y tick spacing 60 ya están fijados.
 - El CI completo de Contracts CI, Devnet CI y World Colonies contracts está aprobado para HEAD 3aef845c7dc6b0ba0d6c049906f4118cc72230ba. La simulación de fork usa tokens mock y no equivale a desplegar ni mover fondos reales.
@@ -75,4 +74,4 @@ La candidata incluye selección de parcelas en el contrato y compra agrupada at�
 - No crear infraestructura paga ni desplegar Mainnet sin autorización expresa.
 ## 8. Seguridad
 
-PR #29 permanece sin fusionar. No se ha desplegado esta candidata, no se han enviado transacciones desde ella y no se ha modificado el despliegue Sepolia existente.
+PR #26 permanece en draft. No se ha fusionado, no se ha desplegado esta candidata, no se han enviado transacciones desde ella y no se ha modificado el despliegue Sepolia existente.

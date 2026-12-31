@@ -208,6 +208,23 @@ const server=http.createServer(async(req,res)=>{
 });
 
 async function start(){
+ if(!Number.isSafeInteger(PORT)||PORT<1||PORT>65535)throw new Error("PORT must be a valid TCP port.");
+ if(!Number.isSafeInteger(DEFAULT_FROM_BLOCK)||DEFAULT_FROM_BLOCK<0)throw new Error("DEPLOYMENT_BLOCK must be a non-negative safe integer.");
+ for(const [name,value] of Object.entries(process.env)) {
+  if(/^DEPLOYMENT_BLOCK_\d+$/.test(name)) {
+   const block=Number(value);
+   if(!Number.isSafeInteger(block)||block<0)throw new Error(`${name} must be a non-negative safe integer.`);
+  }
+ }
+ if(process.env.NODE_ENV==="production"&&(!process.env.ALLOWED_ORIGIN||ALLOWED_ORIGIN==="*")) {
+  throw new Error("ALLOWED_ORIGIN must be set to the exact Mini App origin in production; wildcard CORS is forbidden.");
+ }
+ const network=await provider.getNetwork();
+ if(process.env.NODE_ENV==="production"&&network.chainId!==480n) {
+  throw new Error(`Wrong RPC chain ID: expected World Chain Mainnet 480, received ${network.chainId}.`);
+ }
+ const managerCode=await provider.getCode(MANAGER_ADDRESS);
+ if(managerCode==="0x")throw new Error("SEASON_MANAGER_ADDRESS has no contract code on the configured RPC.");
  if(rankingStore)await rankingStore.initialize();
  server.listen(PORT,"0.0.0.0",()=>process.stdout.write("WORLD COLONIES ranking indexer listening on "+PORT+"\n"));
 }

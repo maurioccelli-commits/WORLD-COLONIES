@@ -1,6 +1,6 @@
 # Operaciones administrativas — WORLD COLONIES
 
-La administración opera mediante el owner de los contratos de temporada. La cuenta administrativa prevista es una Safe independiente en World Chain con un propietario y umbral 1/1; la cuenta personal World Money permanece separada. Ninguna acción administrativa puede alterar retroactivamente saldos, producción, botines, elegibilidad ni premios.
+La administración opera mediante la Safe independiente WORLD COLONIES `0x9980305c44450fC469b307640F6861eCE6Ec2cA2`, configurada 1/1 y controlada por su EOA propietaria MetaMask. Los contratos deben asignarse a esta Safe como owner en un despliegue Mainnet autorizado. Ninguna acción administrativa puede alterar retroactivamente saldos, producción, botines, elegibilidad ni premios.
 
 ## 1. Módulos de temporada
 

@@ -11,7 +11,7 @@ describe("Seasonal land sale", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Season 1", "S1", now + (options.startDelay ?? 5 * 24 * 60 * 60));
+    await manager.createSeason("Season 1", "S1", now + (options.startDelay ?? 1000));
     // Preserve this fixture's historical 10 WLD scenario explicitly; production defaults are 1 WLD.
     const price = options.landPrice ?? ethers.parseUnits("10", 18);
     await manager.setSeasonPrices(1, price, ethers.parseUnits("2.5", 18), ethers.parseUnits("0.05", 18), ethers.parseUnits("0.05", 18));
@@ -92,17 +92,15 @@ describe("Seasonal land sale", function () {
     expect(await wld.balanceOf(await sale.getAddress())).to.equal(0n);
   });
 
-  it("flushes the partial parcel-liquidity remainder only when the presale closes at season start", async function () {
+  it("flushes the partial parcel-liquidity remainder once the three-day presale closes", async function () {
     const { buyer, wld, vault, manager, sale, price } = await deployFixture({
       startDelay: 5 * 24 * 60 * 60,
       startAtSeasonStart: false
     });
     const season = await manager.seasons(1);
-    const configuredPresaleSeconds = 12 * 60 * 60;
-    await manager.setLandPresaleDuration(1, configuredPresaleSeconds);
     await sale.setLiquidityTreasury(await vault.getAddress());
     await sale.startSale();
-    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) - configuredPresaleSeconds]);
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) - 3 * 24 * 60 * 60]);
     await ethers.provider.send("evm_mine", []);
     await sale.connect(buyer).buyLand(1);
 

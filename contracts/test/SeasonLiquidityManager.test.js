@@ -6,8 +6,7 @@ describe("SeasonLiquidityManager", function () {
     const [owner, outsider, treasury] = await ethers.getSigners();
     const Token = await ethers.getContractFactory("MockWLD");
     const wld = await Token.deploy();
-    const Cly = await ethers.getContractFactory("MockSeasonLiquidityToken");
-    const cly = await Cly.deploy();
+    const cly = await Token.deploy();
 
     const Clock = await ethers.getContractFactory("MockSeasonLiquidityClock");
     const clock = await Clock.deploy(owner.address, await cly.getAddress());
@@ -36,9 +35,7 @@ describe("SeasonLiquidityManager", function () {
 
     const amount = ethers.parseEther("100");
     await wld.mint(await liquidity.getAddress(), amount);
-    await cly.configureLiquidityTreasury(await liquidity.getAddress(), amount);
-    await liquidity.setParcelSale(owner.address);
-    await liquidity.recordParcelLiquidity(amount);
+    await cly.mint(await liquidity.getAddress(), amount);
 
     return { owner, outsider, treasury, wld, cly, clock, poolManager, permit2, positionManager, liquidity, amount };
   }
@@ -82,38 +79,6 @@ describe("SeasonLiquidityManager", function () {
     await ethers.provider.send("evm_setNextBlockTimestamp", [Number(await clock.endTime())]);
     await liquidity.recoverUnseededFunds(await wld.getAddress(), treasury.address, amount);
     expect(await wld.balanceOf(treasury.address)).to.equal(amount);
-  });
-
-  it("cannot seed the first position with WLD outside the parcel-sales allocation", async function () {
-    const { wld, cly, clock, liquidity } = await fixture();
-    await wld.mint(await liquidity.getAddress(), ethers.parseEther("10"));
-    await clock.setActive(true);
-    const wldMax = ethers.parseEther("101");
-    const clyMax = ethers.parseEther("1");
-    const wldIsToken0 = (await wld.getAddress()).toLowerCase() < (await cly.getAddress()).toLowerCase();
-    const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await expect(liquidity.seedPool(
-      3000, 60, -887220, 887220, await expectedPrice(liquidity), 100000,
-      wldIsToken0 ? wldMax : clyMax,
-      wldIsToken0 ? clyMax : wldMax,
-      now + 3600
-    )).to.be.revertedWithCustomError(liquidity, "InsufficientParcelLiquidity");
-  });
-
-  it("cannot seed the first position with CLY outside the approved treasury mint", async function () {
-    const { wld, cly, clock, liquidity } = await fixture();
-    await cly.mint(await liquidity.getAddress(), ethers.parseEther("10"));
-    await clock.setActive(true);
-    const wldMax = ethers.parseEther("1");
-    const clyMax = ethers.parseEther("101");
-    const wldIsToken0 = (await wld.getAddress()).toLowerCase() < (await cly.getAddress()).toLowerCase();
-    const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await expect(liquidity.seedPool(
-      3000, 60, -887220, 887220, await expectedPrice(liquidity), 100000,
-      wldIsToken0 ? wldMax : clyMax,
-      wldIsToken0 ? clyMax : wldMax,
-      now + 3600
-    )).to.be.revertedWithCustomError(liquidity, "InsufficientTreasuryCLY");
   });
 
   it("seeds the initial pool during the open presale before the season becomes active", async function () {

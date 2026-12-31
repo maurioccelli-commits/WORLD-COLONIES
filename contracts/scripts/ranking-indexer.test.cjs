@@ -20,15 +20,16 @@ test("ranking score scan discovers only accounts with accrued production or thef
  assert.deepEqual(scoredAccountsFromLogs(logs),accounts);
 });
 
-test("tie-breaks are strictly lexicographic: production before theft, theft count and timestamp",()=>{
+test("four tie-break variables order equal six-decimal ranking scores",()=>{
  const scale=RANKING_SCALE;
- const productionFirst="0x0000000000000000000000000000000000000001";
- const secondaryMetricsFirst="0x0000000000000000000000000000000000000002";
- const ranked=rankCandidates([
-  {account:productionFirst,score:10n*scale,productionScore:9n*scale,theftScore:1n*scale,validTheftCount:1n,lastScoreAccruedAt:300n},
-  {account:secondaryMetricsFirst,score:10n*scale,productionScore:8n*scale,theftScore:100n*scale,validTheftCount:100n,lastScoreAccruedAt:100n}
- ]);
- assert.deepEqual(ranked.map(row=>row.account),[productionFirst,secondaryMetricsFirst]);
+ const rows=[
+  {account:"0x0000000000000000000000000000000000000001",score:10n*scale+1n,productionScore:9n*scale,theftScore:4n*scale,validTheftCount:3n,lastScoreAccruedAt:100n},
+  {account:"0x0000000000000000000000000000000000000002",score:10n*scale+2n,productionScore:8n*scale,theftScore:3n*scale,validTheftCount:4n,lastScoreAccruedAt:200n},
+  {account:"0x0000000000000000000000000000000000000003",score:10n*scale+3n,productionScore:7n*scale,theftScore:2n*scale,validTheftCount:1n,lastScoreAccruedAt:300n}
+ ];
+ const ranked=rankCandidates(rows);
+ assert.deepEqual(ranked.map(row=>row.account),rows.map(row=>row.account));
+ assert.deepEqual(ranked.map(row=>row.tieBreakPoints),[3,1,0]);
 });
 
 test("a zero-WLD prize pool produces no Merkle prize winners",()=>{
