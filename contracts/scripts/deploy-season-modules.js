@@ -64,18 +64,18 @@ const WORLDCHAIN_V4_MAINNET = {
   permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3"
 };
 
-function parseConsumableRevenueSplit() {
-  const names = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
+function parseRevenueSplit() {
+  const names = ["REVENUE_PRIZE_BPS", "REVENUE_DEVELOPMENT_BPS", "REVENUE_CREATOR_BPS", "REVENUE_LIQUIDITY_BPS"];
   const defaults = [null, null, null, null];
   const values = names.map((name, index) => {
     const raw = process.env[name];
     const value = raw === undefined ? defaults[index] : Number(raw);
-    if (value === null || !Number.isInteger(value) || value < 0) throw new Error(name + " must be explicitly configured; the approved consumables split must be passed explicitly at deployment.");
+    if (value === null || !Number.isInteger(value) || value < 0) throw new Error(name + " must be explicitly configured; the single approved DApp revenue split must be passed explicitly at deployment.");
     return value;
   });
   const approved = [7250, 1250, 1000, 500];
   if (values.some((value, index) => value !== approved[index])) {
-    throw new Error("Consumables revenue split must exactly match the approved 72.5/12.5/10/5 distribution.");
+    throw new Error("All DApp revenue must exactly match the approved 72.5/12.5/10/5 distribution.");
   }
   return values;
 }
@@ -141,7 +141,7 @@ async function main() {
   const developmentTreasury = process.env.DEVELOPMENT_TREASURY_ADDRESS;
   const creatorTreasury = process.env.CREATOR_TREASURY_ADDRESS;
   const seasonId = BigInt(process.env.SEASON_ID || "0");
-  const consumableRevenueSplit = parseConsumableRevenueSplit();
+  const revenueSplit = parseRevenueSplit();
   const avatarPriceWld = publicWorldChainMainnet ? process.env.COMBAT_AVATAR_PRICE_WLD : (process.env.COMBAT_AVATAR_PRICE_WLD || "2.5");
   if (publicWorldChainMainnet && (!process.env.LAND_PRICE_WLD || !avatarPriceWld)) {
     throw new Error("Mainnet requiere precios explícitos LAND_PRICE_WLD y COMBAT_AVATAR_PRICE_WLD aprobados para la temporada de prueba.");
@@ -250,7 +250,7 @@ async function main() {
     developmentTreasury, creatorTreasury, seasonId,
     shieldPrice,
     attackBoostPrice,
-    ...consumableRevenueSplit
+    ...revenueSplit
   ]);
 
   // Optional per-season Uniswap v4 manager. World Chain Sepolia has no official v4 deployment;
