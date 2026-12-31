@@ -17,7 +17,7 @@ Este runbook describe el camino de integración y despliegue en World Chain Main
 1. Confirmar que la rama y el commit que se van a desplegar son los aprobados.
 2. Revisar PR, estado de CI, pruebas Solidity y diferencias de contratos.
 3. Confirmar chain ID, RPC, WLD oficial, direcciones de tesorerías y saldo de gas.
-4. Confirmar el owner/administrador de temporada. Para World Chain Mainnet, el único owner aprobado es la World App Smart Account `0x308794581982374cf34d91494cb9f7fdd1e2c856`; configurar `ADMIN_OWNER_ADDRESS` exactamente con esa dirección y `ADMIN_OWNER_TYPE=smart-account`. El script rechaza cualquier otra dirección o tipo antes de desplegar y transferir ownership. No sustituirla por la EOA del deployer ni por la wallet MetaMask usada en pruebas.
+4. Confirmar el owner/administrador de temporada. La cuenta administrativa prevista es la Safe independiente `0x9980305c44450fC469b307640F6861eCE6Ec2cA2`, configurada como `ADMIN_OWNER_ADDRESS` y `ADMIN_OWNER_TYPE=safe`. Antes de desplegar, verificar en World Chain su bytecode, propietario EOA, umbral 1/1 y ausencia de módulos. No usar la Smart Account personal World Money ni transferir fondos para esta comprobación.
 5. Configurar por temporada la duración total, la duración de la preventa de parcelas y los precios de parcelas, avatares, escudos y potenciadores. La temporada anterior debe estar liquidada y finalizada.
 6. Verificar que los cuatro precios on-chain coincidan con los valores elegidos para esa temporada; no imponer los valores predeterminados de otras temporadas.
 7. Confirmar direcciones de `DevelopmentTreasury`, `CreatorTreasury`, `MerklePrizeVault` y gestor de liquidez.
