@@ -26,7 +26,7 @@ The Keeper EOA has been created and funded with 0.0005 native ETH from the Opera
 ## Refill path
 
 1. The keeper monitor reads the operator's native ETH balance and the on-chain fixed minimum/target.
-2. If the operator balance is below `minimumOperatorEth`, the keeper quotes the WLD input needed to reach `targetOperatorEth`.
+2. If the operator balance is below `minimumOperatorEth`, the keeper quotes the WLD input needed to exceed `targetOperatorEth` by a configurable quote buffer (default 1%, bounded to 0–5%). The on-chain minimum output remains the exact ETH shortfall, so the buffer protects against quote/router rounding and small price movement without weakening the target.
 3. GasReserve pulls only the exact WLD shortfall from the fixed Development treasury using a finite allowance and on-chain caps.
 4. The reviewed adapter swaps WLD → WETH through World Chain Uniswap V3 SwapRouter02 and unwraps WETH → native ETH.
 5. GasReserve forwards native ETH only to the immutable Operator EOA.
