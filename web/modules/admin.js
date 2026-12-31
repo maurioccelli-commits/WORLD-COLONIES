@@ -420,11 +420,11 @@ async function runHealthProbe(key){
  if(key==="ranking"){
   if(!ranking||!manager)return {configured:false,detail:"RankingEngine no está configurado para esta temporada."};
   const [finalized,started,top,seasonData,rankToken,rankSeasonId,maxWinners]=await timeout(Promise.all([
-   ranking.finalized(),ranking.finalizationStarted(),ranking.topEntries(30),manager.seasons(seasonId),
+   ranking.finalized(),ranking.finalizationStarted(),ranking.topEntries(100),manager.seasons(seasonId),
    ranking.seasonToken(),ranking.seasonId(),ranking.maxWinners()
   ]));
   if(rankToken.toLowerCase()!==seasonData.token.toLowerCase()||BigInt(rankSeasonId)!==BigInt(seasonId))throw Error("RankingEngine está vinculado a un token o temporada distintos de SeasonManager.");
-  if(Number(maxWinners)!==30)throw Error("RankingEngine no tiene configuradas las 30 posiciones aprobadas.");
+  if(Number(maxWinners)!==100)throw Error("RankingEngine no tiene configuradas las 100 posiciones aprobadas.");
   const tokenRead=new ethers.Contract(seasonData.token,["function rankingScoreOf(address) view returns(uint256)","function productionFinalized() view returns(bool)"],readProvider||provider);
   const [historicalScores,productionFinalized]=await timeout(Promise.all([
    Promise.all(top.accounts.map(account=>tokenRead.rankingScoreOf(account))),tokenRead.productionFinalized()
@@ -485,7 +485,7 @@ async function runHealthProbe(key){
   if(!vault||!manager)return {configured:false,detail:"PrizeVault o SeasonManager no están configurados."};
   const [pool,finalized,schedule,progress,seasonData,rankingAddress]=await timeout(Promise.all([vault.prizePool(seasonId),vault.seasonFinalized(seasonId),vault.prizeScheduleLength(seasonId),vault.allocationProgress(seasonId),manager.seasons(seasonId),vault.rankingEngineOf(seasonId)]));
   if(rankingAddress===zero)throw Error("PrizeVault no tiene un RankingEngine configurado para esta temporada.");
-  if(Number(schedule)!==30)throw Error("El reparto de premios no tiene las 30 posiciones aprobadas.");
+  if(Number(schedule)!==100)throw Error("El reparto de premios no tiene las 100 posiciones aprobadas.");
   const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
   const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
   const rank=new ethers.Contract(rankingAddress,["function finalized() view returns(bool)"],readProvider||provider);
@@ -749,7 +749,7 @@ async function refreshSeasonWinnersReview(){
   if(!ranking||!vault){container.textContent="RankingEngine o PrizeVault no están configurados para esta temporada.";return;}
   const [rankFinalized,winnerCount,prizesFinalized]=await Promise.all([ranking.finalized(),ranking.winnerCount(),vault.seasonFinalized(seasonId)]);
   if(!rankFinalized){container.textContent="El ranking todavía no está finalizado. Continuá el cierre cuando termine la temporada.";return;}
-  const count=Number(winnerCount),visible=Math.min(count,30);
+  const count=Number(winnerCount),visible=Math.min(count,100);
   if(!visible){container.textContent="El ranking finalizó sin ganadores registrados.";return;}
   const rows=await Promise.all(Array.from({length:visible},async(_,index)=>{
    const winner=await ranking.winnerAt(index);
@@ -769,7 +769,7 @@ async function refreshSeasonWinnersReview(){
   }
   table.append(body);container.append(table);
   const note=document.createElement("p");note.className="small muted";
-  note.textContent="Ganadores registrados: "+count+". Se muestran los primeros "+visible+". "+(count>30?"Hay un empate que amplía el grupo de ganadores; para consultar un beneficiario no visible, usá la verificación individual de premio. ":"")+(prizesFinalized?"Asignación finalizada on-chain.":"La asignación de premios aún está en proceso.");
+  note.textContent="Ganadores registrados: "+count+". Se muestran los primeros "+visible+". "+(count>100?"Hay un empate que amplía el grupo de ganadores; para consultar un beneficiario no visible, usá la verificación individual de premio. ":"")+(prizesFinalized?"Asignación finalizada on-chain.":"La asignación de premios aún está en proceso.");
   container.append(note);
  }catch(e){container.textContent=e.shortMessage||e.message||String(e);}
 }
