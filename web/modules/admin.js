@@ -767,7 +767,8 @@ async function runPrizeAuditCheck(id){
    if(!(await t.productionFinalized()))throw Error("La producción no está finalizada.");
   }else if(id===1){
    const t=new ethers.Contract(s.token,["function rankingScoreOf(address) view returns(uint256)"],readProvider||provider);
-   const landAddress=await manager.seasonLandNFT(seasonId),land=new ethers.Contract(landAddress,["function purchasedLandCountOf(address) view returns(uint256)"],readProvider||provider);
+   const managerRead=new ethers.Contract(addr("seasonManager"),["function seasonLandNFT(uint256) view returns(address)"],readProvider||provider);
+   const landAddress=await managerRead.seasonLandNFT(seasonId),land=new ethers.Contract(landAddress,["function purchasedLandCountOf(address) view returns(uint256)"],readProvider||provider);
    const seen=new Set();
    for(let i=0;i<s.entries.length;i+=8)await Promise.all(s.entries.slice(i,i+8).map(async e=>{
     const account=ethers.getAddress(e.account),key=account.toLowerCase();
