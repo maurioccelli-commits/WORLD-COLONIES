@@ -83,6 +83,9 @@ async function main() {
   if (process.env.REQUIRE_ADMIN_OWNER_ADDRESS === "true" && !process.env.ADMIN_OWNER_ADDRESS) {
     throw new Error("ADMIN_OWNER_ADDRESS is required for the Ethereum Sepolia deployment.");
   }
+  if (chainId === 480 && !process.env.ADMIN_OWNER_ADDRESS) {
+    throw new Error("ADMIN_OWNER_ADDRESS must explicitly identify the verified Mainnet Safe; deployer fallback is forbidden.");
+  }
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || deployer.address;
   const adminOwnerType = process.env.ADMIN_OWNER_TYPE || "auto";
   if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
@@ -103,7 +106,7 @@ async function main() {
     throw new Error("MAX_WINNERS must be 100 and the prize schedule must contain exactly 100 positions.");
   }
 
-  const requireTreasuryAddresses = process.env.REQUIRE_TREASURY_ADDRESSES === "true";
+  const requireTreasuryAddresses = chainId === 480 || process.env.REQUIRE_TREASURY_ADDRESSES === "true";
   if (requireTreasuryAddresses && (!process.env.DEVELOPMENT_TREASURY_ADDRESS || !process.env.CREATOR_TREASURY_ADDRESS)) {
     throw new Error("DEVELOPMENT_TREASURY_ADDRESS and CREATOR_TREASURY_ADDRESS are required for this deployment.");
   }
@@ -123,10 +126,16 @@ async function main() {
 
   const simulationStartBlock = await ethers.provider.getBlockNumber();
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
+  if (chainId === 480 && !wldAddress) {
+    throw new Error("WLD_TOKEN_ADDRESS must identify the real World Chain Mainnet WLD contract; MockWLD deployment is forbidden.");
+  }
   let wld;
   let mockWldAddress = null;
   if (wldAddress) {
     if (!ethers.isAddress(wldAddress)) throw new Error("WLD_TOKEN_ADDRESS is not a valid address.");
+    if (wldAddress.toLowerCase() === ethers.ZeroAddress.toLowerCase()) throw new Error("WLD_TOKEN_ADDRESS must not be the zero address.");
+    const wldCode = await ethers.provider.getCode(wldAddress);
+    if (wldCode === "0x") throw new Error("WLD_TOKEN_ADDRESS has no contract bytecode on the target chain.");
     wld = wldAddress;
   } else {
     const mock = await deployContract("MockWLD");
