@@ -100,6 +100,7 @@ contract WorldChainWldToNativeEthAdapter is Ownable, ReentrancyGuard {
 
         uint256 wethReceived = weth.balanceOf(address(this)) - wethBefore;
         if (wethReceived != amountOut || amountOut < minEthOut) revert IncorrectWethReceipt();
+        if (wld.balanceOf(address(this)) != wldBefore) revert IncorrectWldSpend();
         weth.withdraw(wethReceived);
 
         ethOut = wethReceived;
