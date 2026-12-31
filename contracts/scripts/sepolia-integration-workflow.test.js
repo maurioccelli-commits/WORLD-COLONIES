@@ -49,7 +49,7 @@ test("initial deployment validates explicit EOA, Safe or Smart Account owner typ
   assert.match(deploy, /validateAdminOwner/);
   assert.match(deploy, /ADMIN_OWNER_TYPE/);
   assert.match(deploy, /ownerType: adminOwnerType/);
-  assert.match(deploy, /chainId === 480 && !process\\.env\\.ADMIN_OWNER_TYPE/);
+  assert.match(deploy, /chainId === 480 && !process\.env\.ADMIN_OWNER_TYPE/);
 });
 
 test("initial Sepolia deployment creates and binds the season event engine", () => {
