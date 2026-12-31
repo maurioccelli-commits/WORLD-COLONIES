@@ -77,7 +77,7 @@ contract GasReserve is Ownable, ReentrancyGuard {
         address keeperAddress,
         address swapAdapter,
         uint256 minOperatorEth,
-        uint256 targetOperatorEth,
+        uint256 targetOperatorEth_,
         uint256 maxWldRefill,
         uint256 maxWldDaily,
         uint256 cooldown
@@ -86,7 +86,7 @@ contract GasReserve is Ownable, ReentrancyGuard {
             operatorEoa == address(0) || keeperAddress == address(0) || swapAdapter == address(0)) {
             revert ZeroAddress();
         }
-        if (minOperatorEth == 0 || targetOperatorEth <= minOperatorEth ||
+        if (minOperatorEth == 0 || targetOperatorEth_ <= minOperatorEth ||
             maxWldRefill == 0 || maxWldDaily < maxWldRefill || cooldown == 0) {
             revert InvalidConfiguration();
         }
@@ -96,7 +96,7 @@ contract GasReserve is Ownable, ReentrancyGuard {
         keeper = keeperAddress;
         adapter = IWorldChainWldToNativeEthAdapter(swapAdapter);
         minimumOperatorEth = minOperatorEth;
-        targetOperatorEth = targetOperatorEth;
+        targetOperatorEth = targetOperatorEth_;
         maxWldPerRefill = maxWldRefill;
         maxWldPerDay = maxWldDaily;
         cooldownSeconds = cooldown;
@@ -164,7 +164,7 @@ contract GasReserve is Ownable, ReentrancyGuard {
         address newKeeper,
         address newAdapter,
         uint256 minOperatorEth,
-        uint256 targetOperatorEth,
+        uint256 targetOperatorEth_,
         uint256 maxWldRefill,
         uint256 maxWldDaily,
         uint256 cooldown
@@ -177,7 +177,7 @@ contract GasReserve is Ownable, ReentrancyGuard {
         keeper = newKeeper;
         adapter = IWorldChainWldToNativeEthAdapter(newAdapter);
         minimumOperatorEth = minOperatorEth;
-        targetOperatorEth = targetOperatorEth;
+        targetOperatorEth = targetOperatorEth_;
         maxWldPerRefill = maxWldRefill;
         maxWldPerDay = maxWldDaily;
         cooldownSeconds = cooldown;
