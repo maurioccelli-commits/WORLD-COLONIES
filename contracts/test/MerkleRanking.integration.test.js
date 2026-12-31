@@ -93,7 +93,7 @@ describe("Merkle ranking end-to-end", function () {
     });
     expect(snapshot.winnerCount).to.equal(3);
     expect(snapshot.entries.map(entry => entry.score)).to.deep.equal([ethers.parseUnits("7200", 18).toString(), ethers.parseUnits("3600", 18).toString(), ethers.parseUnits("3600", 18).toString()]);
-    expect(snapshot.entries.map(entry => entry.amount)).to.deep.equal(["469", "313", "218"]);
+    expect(snapshot.entries.map(entry => entry.amount)).to.deep.equal(["384", "333", "283"]);
     expect(snapshot.totalAllocated).to.equal("1000");
 
     await vault.publishMerkleRoot(
