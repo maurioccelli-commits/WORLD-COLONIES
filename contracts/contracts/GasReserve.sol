@@ -225,7 +225,7 @@ contract GasReserve is Ownable, ReentrancyGuard {
         // and has a 24-hour heartbeat (plus deviation-triggered updates).
         decimals_ = 6;
         if (answer <= 0 || updatedAt == 0 || updatedAt > block.timestamp ||
-            block.timestamp - updatedAt > MAX_ORACLE_AGE || status != 200) {
+            block.timestamp - updatedAt > MAX_ORACLE_AGE || (status != 200 && status != 400 && status != 404)) {
             revert StaleOrInvalidOracle();
         }
         price = uint256(answer);
