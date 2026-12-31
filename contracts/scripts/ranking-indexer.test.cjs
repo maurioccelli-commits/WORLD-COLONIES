@@ -37,29 +37,33 @@ test("a zero-WLD prize pool produces no Merkle prize winners",()=>{
  assert.deepEqual(allocatePrizes(ranked,0n),[]);
 });
 
-test("30-position prize schedule matches the published table and pays all 30 occupied ranks",()=>{
- assert.equal(MAX_WINNERS,30);
- assert.equal(PRIZE_SCHEDULE_BPS.length,30);
+test("100-position prize schedule matches the configured table and pays all 100 occupied ranks",()=>{
+ assert.equal(MAX_WINNERS,100);
+ assert.equal(PRIZE_SCHEDULE_BPS.length,100);
  assert.equal(PRIZE_SCHEDULE_BPS.reduce((a,b)=>a+b,0),10000);
- const ranked=Array.from({length:30},(_,i)=>({account:"0x"+(i+1).toString(16).padStart(40,"0"),score:BigInt(1000-i)}));
+ const ranked=Array.from({length:100},(_,i)=>({account:"0x"+(i+1).toString(16).padStart(40,"0"),score:BigInt(1000-i)}));
  const winners=allocatePrizes(ranked,100000n);
- assert.equal(winners.length,30);
- const expected=[20000n,15000n,10000n,8000n,7000n,6000n,5000n,4000n,3000n,2000n];
- for(let i=0;i<10;i++) assert.equal(winners[i].amount,expected[i]);
- for(let i=10;i<20;i++) assert.equal(winners[i].amount,1500n);
- for(let i=20;i<30;i++) assert.equal(winners[i].amount,500n);
+ assert.equal(winners.length,100);
+ assert.equal(winners[0].amount,15000n);
+ assert.equal(winners[1].amount,10000n);
+ assert.equal(winners[2].amount,7000n);
+ assert.equal(winners[9].amount,1500n);
+ assert.equal(winners[10].amount,1000n);
+ assert.equal(winners[30].amount,500n);
+ assert.equal(winners[50].amount,330n);
+ assert.equal(winners[99].amount,330n);
  assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),100000n);
- assert.deepEqual(winners.map(row=>row.rank),Array.from({length:30},(_,i)=>i+1));
+ assert.deepEqual(winners.map(row=>row.rank),Array.from({length:100},(_,i)=>i+1));
 });
 
-test("vacant top-30 prize weights are normalized proportionally among actual winners",()=>{
+test("vacant top-100 prize weights are normalized proportionally among actual winners",()=>{
  const ranked=Array.from({length:10},(_,i)=>({account:"0x"+(i+1).toString(16).padStart(40,"0"),score:BigInt(1000-i)}));
  const winners=allocatePrizes(ranked,100000n);
  assert.equal(winners.length,10);
- // Normalize the first ten published weights (8,000 BPS) to distribute the full pool.
- assert.equal(winners[0].amount,25000n);
- assert.equal(winners[1].amount,18750n);
- assert.equal(winners[9].amount,2500n);
+ // Normalize the first ten published weights (5,350 BPS) to distribute the full pool.
+ assert.equal(winners[0].amount,28038n);
+ assert.equal(winners[1].amount,18692n);
+ assert.equal(winners[9].amount,2803n);
  assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),100000n);
  assert.equal(winners[0].rank,1);
  assert.equal(winners[9].rank,10);
@@ -75,8 +79,8 @@ test("equal primary scores are assigned consecutive ranks after tie-break orderi
  assert.notEqual(winners[0].amount,winners[1].amount);
 });
 
-test("35-way cutoff tie is deterministic and allocates exactly the top 30",()=>{
- const rows=Array.from({length:35},(_,i)=>({
+test("105-way cutoff tie is deterministic and allocates exactly the top 100",()=>{
+ const rows=Array.from({length:105},(_,i)=>({
   account:"0x"+(i+1).toString(16).padStart(40,"0"),
   score:50n*RANKING_SCALE,
   productionScore:30n*RANKING_SCALE,
@@ -86,11 +90,11 @@ test("35-way cutoff tie is deterministic and allocates exactly the top 30",()=>{
  })).reverse();
  const ranked=rankCandidates(rows);
  const winners=allocatePrizes(ranked,100000n);
- assert.equal(ranked.length,35);
- assert.equal(winners.length,30);
+ assert.equal(ranked.length,105);
+ assert.equal(winners.length,100);
  assert.equal(winners[0].account,"0x"+(1).toString(16).padStart(40,"0"));
- assert.equal(winners[29].account,"0x"+(30).toString(16).padStart(40,"0"));
- assert.deepEqual(winners.map(row=>row.rank),Array.from({length:30},(_,i)=>i+1));
+ assert.equal(winners[99].account,"0x"+(100).toString(16).padStart(40,"0"));
+ assert.deepEqual(winners.map(row=>row.rank),Array.from({length:100},(_,i)=>i+1));
  assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),100000n);
 });
 
