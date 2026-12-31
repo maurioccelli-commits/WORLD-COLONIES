@@ -38,8 +38,8 @@ Los scripts aceptan parámetros de entorno y contemplan World Chain Mainnet (480
 | `LAND_PRESALE_DURATION_SECONDS` | 259200 | Duración configurable de la preventa por temporada (predeterminado 72 h) |
 | `SEASON_DURATION_DAYS` | 15 | Duración configurable de la temporada; tres fases iguales |
 | `SEASON_START_DELAY_SECONDS` | máximo(preventa configurada, 72 h) + 3600 s | Debe cubrir la ventana contractual vigente y el margen de preparación |
-| `LIQUIDITY_CLY_MINT_CAP` | requerido Mainnet | Cap de emisión CLY aprobado para la tesorería de liquidez |
-| `LIQUIDITY_CLY_MINT_AMOUNT` | requerido Mainnet | CLY semilla aprobado, no superior al cap |
+| `LIQUIDITY_CLY_MINT_CAP` | requerido al desplegar `SeasonLiquidityManager` (obligatorio Mainnet) | Cap de emisión CLY aprobado para la tesorería de liquidez |
+| `LIQUIDITY_CLY_MINT_AMOUNT` | requerido al desplegar `SeasonLiquidityManager` (obligatorio Mainnet) | CLY semilla aprobado, no superior al cap |
 | `LIQUIDITY_TREASURY_ADDRESS` | vacío | No apuntar a un router/EOA sin gestor probado |
 | `DEVELOPMENT_TREASURY_ADDRESS` | requerido | Dirección verificada |
 | `CREATOR_TREASURY_ADDRESS` | requerido | Dirección verificada |
@@ -78,8 +78,9 @@ El módulo `Consumables` corresponde al ID 9 de `SeasonManager`. Antes de inicia
 El reparto contractual de las ventas mantiene los porcentajes fijados en los contratos. Para la primera posición de liquidez, la fuente de WLD queda limitada exclusivamente al 5% acumulado de las ventas de parcelas; no se presupuestan aportes personales ni se presume que las ventas de avatares o consumibles financien esa posición.
 
 - El 5% de WLD de parcelas se acumula y se transfiere al SeasonLiquidityManager en lotes cada 10 parcelas vendidas. Si una compra agrupada cruza varios umbrales, se realiza una sola transferencia agregada en esa transacción.
-- Al finalizar la preventa configurada para esa temporada se procesa también el remanente, aunque no complete un lote de 10. Durante la temporada continúa la acumulación por lotes; el remanente final puede procesarse al cierre.
-- La contraparte CLY procede de la tesorería del proyecto. El mint administrativo para esa tesorería es una ruta separada, previa al inicio y limitada a un destino fijo y a un cap explícito aún pendiente de aprobación; no crea elegibilidad ni ranking.
+- Al cerrarse la preventa, exactamente al inicio de la temporada, se procesa también el remanente acumulado aunque no complete un lote de 10. Durante la temporada continúa la acumulación por lotes; el remanente final puede procesarse al cierre.
+- `SeasonalLandSale` registra cada transferencia de esa reserva en `SeasonLiquidityManager`. `seedPool` rechaza cualquier máximo de WLD superior al importe efectivamente registrado por ventas de parcelas, por lo que el 5% de avatares/consumibles no puede financiar la primera posición.
+- La contraparte CLY procede de la tesorería del proyecto. `seedPool` verifica que el destino de la asignación CLY sea el propio manager y que el máximo usado no supere `SeasonToken.liquidityMinted`. El mint administrativo es una ruta separada, previa al inicio y limitada a un destino fijo y a un cap explícito; no crea elegibilidad ni ranking.
 - Precio inicial aprobado: 0,00005 WLD por CLY (1 WLD = 20.000 CLY). Fee Uniswap v4: 0,30% (3000); tick spacing: 60.
 - La inicialización del pool y la creación de la primera posición son atómicas. El contrato exige el precio Q64.96 exacto correspondiente al orden de tokens. El rango amplio de ticks usado en la simulación es -887220 a 887220, múltiplos de 60; no constituye una decisión de capital.
 - El SeasonLiquidityManager no añade liquidez automáticamente al recibir WLD. El owner/Safe debe ejecutar explícitamente increaseLiquidity con ambos activos disponibles y parámetros revisados.
