@@ -61,7 +61,7 @@ From `contracts/`:
 
 Keeper environment:
 - Required: `GAS_RESERVE_ADDRESS`, `GAS_RESERVE_KEEPER_PRIVATE_KEY`, `WORLDCHAIN_RPC_URL`.
-- Optional: `WORLDCHAIN_UNISWAP_V3_QUOTER`, `GAS_RESERVE_ALERT_WEBHOOK`.
+- Optional: `WORLDCHAIN_UNISWAP_V3_QUOTER`, `GAS_RESERVE_ALERT_WEBHOOK`, `GAS_RESERVE_QUOTE_BUFFER_BPS` (integer 0–500; default 100 = 1%).
 - Store the Keeper private key only in the hosting provider's secret manager. Never use the Safe signer's or Operator's key.
 
 ## Status
