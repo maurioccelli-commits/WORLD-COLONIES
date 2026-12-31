@@ -122,12 +122,21 @@ async function main() {
     provider.getBalance(operator),
     new ethers.Contract(feedAddress, FEED_ABI, provider).valueFor(ETH_USD_FEED_ID),
     new ethers.Contract(adapterAddress, ADAPTER_ABI, provider).weth(),
-    new ethers.Contract(adapterAddress, ADAPTER_ABI, provider).poolFee()
+    new ethers.Contract(adapterAddress, ADAPTER_ABI, provider).poolFee(),
+    new ethers.Contract(adapterAddress, ADAPTER_ABI, provider).router()
   ]);
   const [answer, updatedAt, status] = round;
   if (answer <= 0n || updatedAt === 0n || updatedAt > BigInt(block.timestamp) ||
       BigInt(block.timestamp) - updatedAt > BigInt(MAX_ORACLE_AGE) || status !== 200n) {
     throw new Error("Witnet ETH/USD oracle is stale or invalid");
+  }
+
+  if (ethers.getAddress(wldAddress) !== ethers.getAddress(DEFAULT_WLD) ||
+      ethers.getAddress(adapterWeth) !== ethers.getAddress(DEFAULT_WETH) ||
+      ethers.getAddress(adapterRouter) !== ethers.getAddress(DEFAULT_ROUTER) ||
+      ethers.getAddress(feedAddress) !== ethers.getAddress(DEFAULT_WITNET_ROUTER) ||
+      fee !== EXPECTED_POOL_FEE) {
+    throw new Error("GasReserve token, oracle or Uniswap adapter does not match the verified World Chain configuration");
   }
 
   const price = answer;
