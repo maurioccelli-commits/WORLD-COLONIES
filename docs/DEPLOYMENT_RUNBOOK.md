@@ -4,11 +4,11 @@ Este runbook separa el despliegue de prueba ya existente de cualquier despliegue
 
 ## 1. Estado actual
 
-- PR #26, rama `optimization/atomic-sales-merkle-ranking`, permanece en draft.
-- World Chain Sepolia (chain ID 4801) tiene un despliegue de prueba técnico anterior con MockWLD y ventas detenidas.
-- Esta candidata no modifica Sepolia y no ha enviado transacciones.
-- No hay despliegue Mainnet ni pool Uniswap financiado.
-- No fusionar el PR hasta que la CI del último commit sea verde, MiniKit esté validado y los parámetros económicos estén confirmados.
+- PR #29, rama `mainnet-season-readiness`, contiene la candidata actual.
+- Contracts CI, Devnet CI, World Colonies contracts y preview checks aprobaron el HEAD `548d96c3efc3fd6430ad62caaf479f477aa2687f`.
+- Pasaron la simulación local Mainnet, el benchmark de 1.000 parcelas, los escenarios de 100 y 1.000 jugadores, la simulación Sepolia y la verificación read-only del despliegue Sepolia.
+- Esta candidata no modifica el despliegue Sepolia existente y no ha enviado transacciones públicas. No hay despliegue Mainnet ni pool Uniswap financiado.
+- La fusión de código para una versión de prueba es independiente de la autorización de despliegue. MiniKit real, indexador/API y parámetros económicos deben seguir bloqueando la apertura de ventas y cualquier lanzamiento productivo.
 
 ## 2. Preflight obligatorio
 
