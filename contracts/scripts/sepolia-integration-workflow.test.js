@@ -65,6 +65,8 @@ test("World Chain Mainnet deployment is guarded while every season keeps configu
   assert.match(moduleSetup, /requiredLeadTime/);
   assert.match(moduleSetup, /landPriceOf\(seasonId\)/);
   assert.match(moduleSetup, /avatarPriceOf\(seasonId\)/);
+  assert.match(moduleSetup, /shieldPriceOf\(seasonId\)/);
+  assert.match(moduleSetup, /attackBoostPriceOf\(seasonId\)/);
 });
 
 test("initial Sepolia deployment creates and binds the season event engine", () => {
