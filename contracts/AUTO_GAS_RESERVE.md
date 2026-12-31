@@ -6,23 +6,29 @@
 - Gas asset: native ETH only. The operator is an EOA and receives native ETH.
 - Operator EOA: `0x289Eb5E14F2679c1824E2FcE51Ebee6f033f4e6f`.
 - Administrative Safe: `0x9980305c44450fC469b307640F6861eCE6Ec2cA2`.
-- Funding source: only the Development & Operations allocation (12.5% of eligible game revenue); never prize funds (72.5%), creator funds (10%), or the separate CLY/WLD liquidity allocation (5%).
-- Refill trigger: operator native-ETH balance falls below USD 2 equivalent.
-- Production refill target: not yet approved; it remains a constructor/Safe-configurable value strictly above USD 2. USD 3 is used only in automated tests, not as a production decision.
+- Administrative signer EOA: `0xB893c1812872C9fAae545c58212b26b5929B96f8`.
+- Development treasury EOA: `0x25c587dD6a9bF67711f8Aa79Fcd5B7690C39F73b`.
+- Creator treasury EOA: `0xf22CdB442E02d6131dEF099fa8f0DA59fEd62564`.
+- Funding source: only the Development & Operations allocation (12.5% of eligible game revenue); never prize funds (72.5%), creator funds (10%), or liquidity allocation (5%).
+- The dedicated keeper EOA is not yet selected; it must be distinct from the operator and administrative signer.
+- Full wallet inventory: `docs/WALLET_REGISTRY.md`.
+- Refill trigger: operator native-ETH balance falls below a fixed `minimumOperatorEth` amount. At deployment, calculate the ETH amount equivalent to USD 2 using the then-current ETH/USD quote and pass that wei amount to the constructor. Store the amount; do not query an oracle at runtime.
+- The administrative Safe can later change the minimum ETH amount. Because it is fixed in ETH, its USD equivalent will move with the market price.
+- Refill target is a separate fixed ETH amount, greater than the minimum, configurable by the Safe. The production value remains to be selected.
 - Initial pilot operator funding has already been sent separately: 0.00375 ETH (transaction `0x261bf62d378b372726697f7f54dad6aa89c17ac2542e05f8e48319719db925ea`).
 
 ## Required transaction path
 
-1. A permissionless/keeper monitor reads the operator's native ETH balance and a trusted ETH/USD price feed.
-2. When balance is below USD 2, the keeper requests a refill.
+1. A permissionless/keeper monitor reads the operator's native ETH balance and the fixed minimum/target ETH values from GasReserve.
+2. When balance is below the fixed minimum ETH threshold, the keeper requests a refill.
 3. GasReserve automatically pulls only the exact WLD shortfall from the fixed Development treasury using a pre-approved, capped ERC-20 allowance. The keeper never holds or transfers Development WLD.
 4. A reviewed Uniswap adapter swaps WLD for **native ETH** (not WETH). The adapter must use the canonical World Chain Uniswap deployment and a verified WLD/ETH pool/router path; it must not assume that a WLD/WETH pool returns native ETH.
 5. The GasReserve contract forwards native ETH to the single allowlisted operator EOA.
-6. The contract enforces per-refill and rolling daily limits, minimum output/slippage, stale-oracle rejection, a cooldown, pause, and non-reentrancy. Safe controls configuration and emergency pause; keeper cannot change destinations, limits, treasury, oracle, or adapter.
+6. The contract enforces per-refill and rolling daily limits, minimum native-ETH output/slippage, a cooldown, pause, and non-reentrancy. No price oracle is required. Safe controls configuration and emergency pause; keeper cannot change destinations, limits, treasury, oracle, or adapter.
 
 ## Important implementation constraints
 
-- The USD threshold is a value, not a fixed ETH amount. Compute the required ETH from a trusted, fresh ETH/USD oracle. Do not hardcode an ETH quantity because the USD/ETH price changes.
+- The minimum is intentionally fixed in ETH after deployment. The deployment process computes the initial wei amount equivalent to USD 2 at that moment. The Safe may update it later. Do not add a runtime oracle dependency.
 - Never route through WETH unless an explicit unwrap step is part of the reviewed adapter. Preferred output is native ETH in one swap path.
 - The keeper only triggers the contract. It must not custody Development WLD or have authority to redirect the ETH recipient.
 - Keep the 12.5% allocation's ledger separate: the Development treasury grants GasReserve a finite WLD allowance for the approved gas budget. Each refill pulls only the exact WLD amount needed, bounded by per-refill and daily caps. Never grant an unlimited allowance or sweep the entire development balance.
@@ -40,17 +46,16 @@
 ## Status
 
 Implemented in the feature branch:
-- GasReserve core with USD 2 trigger, Safe ownership, automatic exact-shortfall WLD pulls from the fixed Development treasury, exact WLD spend accounting, minimum ETH output sufficient to reach target, and operator-only native ETH forwarding.
+- GasReserve core is being revised to use a fixed ETH-denominated minimum initialized to the USD 2 equivalent at deployment, Safe ownership, automatic exact-shortfall WLD pulls from the fixed Development treasury, exact WLD spend accounting, minimum ETH output sufficient to reach target, and operator-only native ETH forwarding.
 - Safe-only emergency recovery while paused: unused WLD can return only to Development treasury; retained native ETH can go only to the fixed operator.
 - Keeper monitor that checks the Development treasury's WLD balance and finite allowance before quoting a refill.
-- Witnet ETH/USD-6 integration: validates successful status, positive price, timestamp and a 26-hour maximum age. The 26-hour limit is matched to Witnet's published 24-hour heartbeat (plus its deviation-triggered updates).
+- Witnet is not part of the approved design and must be removed from the contract, keeper, tests, deployment configuration and documentation.
 - Uniswap V3 adapter for WLD → WETH → native ETH using the official World Chain SwapRouter02 and WETH9 unwrap.
 - Local mocks and unit tests for both contracts.
 
 Still required before activation:
 - Run and pass full CI after these changes.
 - World Chain Mainnet fork verification of Factory.getPool, the candidate pool, exact fee tier, router swap, WETH unwrap and native ETH receipt.
-- Verify the Witnet router response, ETH/USD-6 pair and timestamp/status on a World Chain Mainnet fork.
 - Deploy the keeper script as a scheduled service (for example, once per minute), provide its environment variables securely, and fund its separate keeper EOA with a small native-ETH operating balance. The keeper is distinct from the operator and Safe owner so the refill can still run if the operator reaches zero.
 - Add deployment scripts/Safe transaction builder wiring and operational runbook, including one-time Safe configuration of the adapter's GasReserve address.
 - Review and test all limits, slippage bounds, reentrancy, emergency behavior and gas costs.
@@ -67,7 +72,7 @@ Set the GasReserve oracle address to the World Chain Witnet Price Router above. 
 Run from the `contracts/` directory with Node.js 22+:
 
 - Local unit tests: `npm test`.
-- Opt-in live World Chain fork integration test: `npm run test:gas-reserve-worldchain-fork`. It checks Factory.getPool against the candidate WLD/WETH 0.30% pool, reads the Witnet ETH/USD-6 feed, uses an impersonated pool account with a finite allowance to let GasReserve pull WLD automatically from Development, executes WLD → WETH → native ETH, and verifies the operator reaches the USD 3 test target. It does not send transactions to Mainnet.
+- Opt-in live World Chain fork integration test: `npm run test:gas-reserve-worldchain-fork`. It checks Factory.getPool against the candidate WLD/WETH 0.30% pool, uses an impersonated treasury account with a finite allowance to let GasReserve pull WLD automatically from Development, executes WLD → WETH → native ETH, and verifies the operator reaches the configured fixed-ETH test target. It does not send transactions to Mainnet.
 - Safe transaction preparation: `npm run prepare:gas-reserve-safe-batches`. It outputs an importable Safe batch for one-time adapter binding and a separate finite WLD allowance approval for the Development treasury. It does not sign or broadcast transactions.
 
 ```bash
@@ -93,9 +98,14 @@ Set the following environment values before running `npm run prepare:gas-reserve
 - `ADMIN_SAFE_ADDRESS`: the administrative Safe that owns the adapter.
 - `GAS_RESERVE_ADDRESS`: deployed GasReserve contract.
 - `GAS_RESERVE_ADAPTER_ADDRESS`: deployed Uniswap adapter.
-- `DEVELOPMENT_TREASURY_ADDRESS`: the fixed Development treasury address.
+- `DEVELOPMENT_TREASURY_ADDRESS`: `0x25c587dD6a9bF67711f8Aa79Fcd5B7690C39F73b`.
 - `WLD_TOKEN_ADDRESS`: official World Chain WLD token.
 - `GAS_RESERVE_WLD_ALLOWANCE`: finite approved WLD amount in human-readable WLD units (18 decimals).
 - Optional `DEVELOPMENT_TREASURY_SAFE_ADDRESS`: set when the Development treasury itself is a Safe, to generate its own importable Safe batch.
 
 The generated JSON only prepares transactions. The administrative Safe must sign the adapter binding. The Development treasury owner must separately sign the finite WLD allowance approval. Review both before signing; nothing is submitted automatically.
+
+
+## Confirmed wallet roles
+
+See [`docs/WALLET_REGISTRY.md`](../docs/WALLET_REGISTRY.md) for the full confirmed registry. In particular, the Development treasury is `0x25c587dD6a9bF67711f8Aa79Fcd5B7690C39F73b`, the Creator treasury is `0xf22CdB442E02d6131dEF099fa8f0DA59fEd62564`, the sole administrative Safe is `0x9980305c44450fC469b307640F6861eCE6Ec2cA2`, its signer EOA is `0xB893c1812872C9fAae545c58212b26b5929B96f8`, and the Operator EOA is `0x289Eb5E14F2679c1824E2FcE51Ebee6f033f4e6f`.
