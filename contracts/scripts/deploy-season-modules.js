@@ -13,6 +13,9 @@ const SAFE_ABI = [
 const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
+  "function landPresaleDurationOf(uint256) view returns(uint64)",
+  "function landPriceOf(uint256) view returns(uint256)",
+  "function avatarPriceOf(uint256) view returns(uint256)",
   "function seasonLandNFT(uint256) view returns(address)",
   "function seasonAvatarNFT(uint256) view returns(address)",
   "function eventEngineForSeason(uint256) view returns(address)",
@@ -160,7 +163,8 @@ async function main() {
   const [managerOwner, vaultOwner, registryOwner, vaultWld, season, registeredLandNFT, registeredAvatarNFT, existingEventEngine] = await Promise.all([
     manager.owner(), vault.owner(), new ethers.Contract(registryAddress, REGISTRY_ABI, ethers.provider).owner(),
     vault.wld(), manager.seasons(seasonId), manager.seasonLandNFT(seasonId), manager.seasonAvatarNFT(seasonId),
-    manager.eventEngineForSeason(seasonId)
+    manager.eventEngineForSeason(seasonId), manager.landPriceOf(seasonId), manager.avatarPriceOf(seasonId),
+    manager.landPresaleDurationOf(seasonId)
   ]);
   for (const [label, owner] of [["SeasonManager", managerOwner], ["PrizeVault", vaultOwner], ["PlayerRegistry", registryOwner]]) {
     if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a ADMIN_OWNER_ADDRESS.");
@@ -173,12 +177,9 @@ async function main() {
   const latest = await ethers.provider.getBlock("latest");
   const minimumRemaining = BigInt(process.env.MIN_SEASON_SETUP_REMAINING_SECONDS || "3600");
   if (minimumRemaining < 900n) throw new Error("MIN_SEASON_SETUP_REMAINING_SECONDS no puede ser inferior a 15 minutos.");
-  if (publicWorldChainMainnet && BigInt(season.endTime) - BigInt(season.startTime) !== 259200n) {
-    throw new Error("La temporada Mainnet de prueba debe durar exactamente 3 días.");
-  }
-  const requiredLeadTime = minimumRemaining + (publicWorldChainMainnet ? 259200n : 0n);
+  const requiredLeadTime = minimumRemaining + BigInt(configuredPresaleDuration);
   if (!latest || BigInt(season.startTime) <= BigInt(latest.timestamp) + requiredLeadTime) {
-    throw new Error("No queda margen suficiente para completar el despliegue y los 3 días de preventa antes del inicio. Se requieren " + requiredLeadTime + " segundos.");
+    throw new Error("No queda margen suficiente para completar el despliegue y la preventa configurada antes del inicio. Se requieren " + requiredLeadTime + " segundos.");
   }
   const token = new ethers.Contract(season.token, TOKEN_ABI, ethers.provider);
   const [tokenSeasonId, tokenManager, currentRanking, currentProduction, productionFinalized] = await Promise.all([
@@ -191,8 +192,12 @@ async function main() {
   }
 
   const landPrice = ethers.parseUnits(process.env.LAND_PRICE_WLD || "1", 18);
+  const avatarPrice = ethers.parseUnits(avatarPriceWld || "2.5", 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
-  if (landPrice <= 0n || productionRate <= 0n) throw new Error("LAND_PRICE_WLD y TOKENS_PER_LAND_PER_HOUR deben ser mayores que cero.");
+  if (landPrice <= 0n || avatarPrice <= 0n || productionRate <= 0n) throw new Error("Los precios de venta y la tasa de producción deben ser mayores que cero.");
+  if (BigInt(configuredLandPrice) !== landPrice || BigInt(configuredAvatarPrice) !== avatarPrice) {
+    throw new Error("Los precios de LAND_PRICE_WLD/COMBAT_AVATAR_PRICE_WLD no coinciden con los precios ya configurados on-chain para esta temporada.");
+  }
 
   console.log("Preflight correcto. Se desplegarán colecciones NFT, ventas y módulos exclusivos de la temporada.", {
     chainId, seasonId: seasonId.toString(), adminOwner: adminOwnerAddress,
@@ -387,7 +392,7 @@ async function main() {
       landNFT: landAddress, avatarNFT: avatarAddress,
       landCollection: "PLOT S" + seasonId, avatarCollection: "AVATAR S" + seasonId
     },
-    sales: { landSale: landSaleAddress, avatarSale: avatarSaleAddress, landPriceWld: process.env.LAND_PRICE_WLD || "1", avatarPriceWld },
+    sales: { landSale: landSaleAddress, avatarSale: avatarSaleAddress, landPriceWld: process.env.LAND_PRICE_WLD || "1", avatarPriceWld, landPresaleDurationSeconds: configuredPresaleDuration.toString() },
     adminAssetController: controllerAddress,
     contracts: {
       rankingEngine: rankingAddress, productionEngine: productionAddress,
