@@ -88,6 +88,9 @@ async function main() {
   if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
     throw new Error("ADMIN_OWNER_TYPE must be explicit for World Chain Mainnet.");
   }
+  if (chainId === 480 && !["safe", "smart-account"].includes(adminOwnerType)) {
+    throw new Error("World Chain Mainnet requires a verified Safe or ERC-4337 Smart Account administrator.");
+  }
   const adminOwnerValidation = await validateAdminOwner({
     address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType
   });
