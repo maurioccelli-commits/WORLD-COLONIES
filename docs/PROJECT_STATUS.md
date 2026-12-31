@@ -52,9 +52,9 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 ## 6. Indexador, ranking y hosting
 
 - El indexador Node/PostgreSQL valida chain ID 480, bytecode de SeasonManager, conexión de base de datos y configuración de producción; `/health` comprueba DB y RPC.
-- La topología Railway está documentada: PostgreSQL privado, servicio web del indexador, Cron Keeper cada cinco minutos y Cron finalizador Merkle independiente.
-- No se ha creado proyecto/servicio Railway, base de datos, dominio ni secreto; no se han incurrido cargos de hosting.
-- Falta desplegar el indexador, comprobar su API y configurar `rankingApiUrl`.
+- El Blueprint Render `world-colonies-production` está preparado con PostgreSQL privado y servicio web del indexador; `autoSync=false`. Keeper y finalizador Merkle quedan fuera del Blueprint inicial.
+- El Blueprint existe, pero no se han provisionado recursos, base de datos ni dominio; no se han incurrido cargos de hosting.
+- Falta aprobar/provisionar el Blueprint Render, desplegar el indexador, comprobar su API y configurar `rankingApiUrl`.
 - Falta configurar la wallet finalizadora, conceder permiso revocable por temporada y activar el Cron solo tras revisar el presupuesto de ETH.
 
 ## 7. Pendientes antes de una temporada real
