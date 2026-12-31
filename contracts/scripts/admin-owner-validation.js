@@ -27,7 +27,7 @@ async function validateAdminOwner({address,provider,ethers,ownerType="auto"}){
  }catch{
   throw new Error("ADMIN_OWNER_ADDRESS contiene bytecode pero no se pudo verificar como Safe. Si es una World App Smart Account, configura ADMIN_OWNER_TYPE=smart-account y valida su sender ERC-4337.");
  }
- if(owners.length!==3||new Set(owners.map(owner=>owner.toLowerCase())).size!==3||BigInt(threshold)!==2n||modules.length!==0){
+ if(owners.length<1||new Set(owners.map(owner=>owner.toLowerCase())).size!==owners.length||BigInt(threshold)<1n||BigInt(threshold)>BigInt(owners.length)||modules.length!==0){
   throw new Error("La Safe administradora debe tener propietarios únicos, un umbral válido entre 1 y el total de propietarios, y ningún módulo habilitado.");
  }
  return {type:"safe",codeHash:ethers.keccak256(code)};
