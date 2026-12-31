@@ -102,6 +102,15 @@ async function main() {
   if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
     throw new Error("ADMIN_OWNER_TYPE must be explicit for World Chain Mainnet.");
   }
+  if (publicWorldChainMainnet) {
+    const approvedAdminSmartAccount = "0x308794581982374cf34d91494cb9f7fdd1e2c856";
+    if (adminOwnerAddress.toLowerCase() !== approvedAdminSmartAccount.toLowerCase()) {
+      throw new Error("Mainnet administrator must be the explicitly approved World App Smart Account; refusing to transfer ownership to another address.");
+    }
+    if (adminOwnerType !== "smart-account") {
+      throw new Error("Mainnet administrator must use ADMIN_OWNER_TYPE=smart-account.");
+    }
+  }
   const adminOwnerValidation = await validateAdminOwner({
     address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType
   });
