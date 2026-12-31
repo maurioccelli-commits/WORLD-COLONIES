@@ -52,6 +52,29 @@ describe("GasReserve", function () {
     expect(await wld.balanceOf(await reserve.getAddress())).to.equal(ethers.parseEther("19"));
   });
 
+
+  it("lets the Safe return unused WLD only to the original Development treasury", async function () {
+    const { reserve, safe, dev, outsider, wld } = await fixture();
+    const amount = ethers.parseEther("2");
+    const devBefore = await wld.balanceOf(dev.address);
+    const reserveBefore = await wld.balanceOf(await reserve.getAddress());
+    await reserve.connect(safe).recoverWldToDevelopment(amount);
+    expect(await wld.balanceOf(dev.address)).to.equal(devBefore + amount);
+    expect(await wld.balanceOf(await reserve.getAddress())).to.equal(reserveBefore - amount);
+    await expect(reserve.connect(outsider).recoverWldToDevelopment(amount))
+      .to.be.revertedWithCustomError(reserve, "OwnableUnauthorizedAccount");
+  });
+
+  it("lets the Safe sweep retained native ETH only to the fixed operator", async function () {
+    const { reserve, safe, operator } = await fixture();
+    const amount = ethers.parseEther("0.01");
+    await safe.sendTransaction({ to: await reserve.getAddress(), value: amount });
+    const before = await ethers.provider.getBalance(operator);
+    await reserve.connect(safe).sweepNativeEthToOperator();
+    expect(await ethers.provider.getBalance(operator)).to.equal(before + amount);
+    expect(await ethers.provider.getBalance(await reserve.getAddress())).to.equal(0n);
+  });
+
   it("rejects unauthorized keepers and paused execution", async function () {
     const { reserve, outsider, safe, keeper } = await fixture();
     const now = (await ethers.provider.getBlock("latest")).timestamp;
