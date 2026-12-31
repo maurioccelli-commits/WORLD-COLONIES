@@ -88,7 +88,7 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.landPresaleDurationOf(1)).to.equal(12n * 3600n);
     await manager.openLandSales(1);
 
-    await moveTo(startOne - 12 * 3600 - 1);
+    await moveTo(startOne - 12 * 3600 - 2);
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
     await manager.setSeasonPrices(1, 11, 12, 13, 14);
     await moveTo(startOne - 12 * 3600);
@@ -333,6 +333,8 @@ describe("SeasonManager and SeasonToken", function () {
     const startOne = now + 10 * 86400;
     await manager["createSeason(string,string,uint64,uint64)"]("Prices 1", "P1", startOne, 20);
     await manager["createSeason(string,string,uint64,uint64)"]("Prices 2", "P2", startOne + 20 * 86400, 10);
+    await expect(manager.setLandPresaleDuration(1, 11 * 86400))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
 
     expect(await manager.landPriceOf(1)).to.equal(ethers.parseEther("1"));
     expect(await manager.avatarPriceOf(1)).to.equal(ethers.parseEther("2.5"));
