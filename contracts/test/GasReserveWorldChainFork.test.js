@@ -23,11 +23,18 @@ const ETH_USD_ID = ethers.id("Price-ETH/USD-6");
     expect(ethers.getAddress(poolAddress)).to.equal(ethers.getAddress(CANDIDATE_POOL));
 
     const feed = new ethers.Contract(WITNET, [
+      "function currencyPairId(string caption) pure returns (bytes32)",
+      "function supportsCurrencyPair(bytes32 id) view returns (bool)",
       "function valueFor(bytes32 id) view returns (int256,uint256,uint256)"
     ], provider);
-    const [price, updatedAt, status] = await feed.valueFor(ETH_USD_ID);
+    const canonicalFeedId = await feed.currencyPairId("Price-ETH/USD-6");
+    expect(ETH_USD_ID).to.equal(canonicalFeedId);
+    expect(await feed.supportsCurrencyPair(canonicalFeedId)).to.equal(true);
+    const [price, updatedAt, status] = await feed.valueFor(canonicalFeedId);
     const block = await provider.getBlock("latest");
-    expect(price).to.be.greaterThan(0n);
+    if (price <= 0n) {
+      throw new Error(`Witnet ETH/USD feed returned no price: timestamp=${updatedAt}, status=${status}`);
+    }
     expect(status).to.equal(200n);
     expect(BigInt(block.timestamp) - updatedAt).to.be.at.most(26n * 60n * 60n);
 
