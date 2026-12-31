@@ -17,8 +17,6 @@ describe("WorldChainWldToNativeEthAdapter", function () {
     await adapter.connect(safe).configureGasReserve(reserve.address);
     await wld.mint(reserve.address, ethers.parseEther("5"));
     await wld.connect(reserve).approve(await adapter.getAddress(), ethers.parseEther("5"));
-    await weth.deposit?.();
-    await weth.connect(safe).transfer?.(safe.address, 0);
     await safe.sendTransaction({ to: await weth.getAddress(), value: ethers.parseEther("2") });
     await router.setOutput(ethers.parseEther("0.002"));
     return { safe, reserve, outsider, wld, weth, router, adapter };
