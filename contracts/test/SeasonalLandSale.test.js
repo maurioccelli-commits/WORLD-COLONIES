@@ -24,7 +24,7 @@ describe("Seasonal land sale", function () {
     const Vault = await ethers.getContractFactory("PrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await vault.setRankingEngine(1, await ranking.getAddress());
-    await vault.setPrizeSchedule(1, [2000, 10, 1000, 800, 700, 600, 0, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)]);
+    await vault.setPrizeSchedule(1, [2000, 1500, 1000, 800, 700, 600, 0, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)]);
 
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);
@@ -78,7 +78,7 @@ describe("Seasonal land sale", function () {
     await sale.setLiquidityTreasury(await vault.getAddress());
     await sale.startSale();
     const liquidity = price * 0n / 10000n;
-    const prize = price * 70n / 10000n;
+    const prize = price * 7500n / 10000n;
 
     await sale.connect(buyer).buyLand(1);
     expect(await sale.liquidityReserveAccrued()).to.equal(liquidity);
@@ -105,7 +105,7 @@ describe("Seasonal land sale", function () {
     await sale.connect(buyer).buyLand(1);
 
     const liquidity = price * 0n / 10000n;
-    const prize = price * 70n / 10000n;
+    const prize = price * 7500n / 10000n;
     expect(await sale.liquidityReserveAccrued()).to.equal(liquidity);
     await expect(sale.flushLiquidityReserve()).to.be.revertedWithCustomError(sale, "LiquidityBatchNotReady");
 
@@ -128,7 +128,7 @@ describe("Seasonal land sale", function () {
     const liquidity = price * 0n / 10000n;
     await sale.flushLiquidityReserve(); // Flushes the presale remainder at startTime.
     expect(await sale.presaleRemainderFlushed()).to.equal(true);
-    expect(await wld.balanceOf(await vault.getAddress())).to.equal(price * 70n / 10000n + liquidity);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(price * 7500n / 10000n + liquidity);
 
     await sale.connect(buyer).buyLand(2);
     expect(await sale.liquidityReserveAccrued()).to.equal(liquidity);
@@ -139,7 +139,7 @@ describe("Seasonal land sale", function () {
     await sale.flushLiquidityReserve();
     expect(await sale.liquidityReserveAccrued()).to.equal(0n);
     expect(await sale.parcelSalesSinceLiquidityBatch()).to.equal(0n);
-    expect(await wld.balanceOf(await vault.getAddress())).to.equal(price * 70n / 10000n * 2n + liquidity * 2n);
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(price * 7500n / 10000n * 2n + liquidity * 2n);
   });
 
   it("keeps parcel sales open after day seven and closes them at the exact season end", async function () {
@@ -168,14 +168,14 @@ describe("Seasonal land sale", function () {
     expect(await sale.paused()).to.equal(true);
   });
 
-  it("splits every purchase 75/15/0/10, records the season pool and mints the selected parcel", async function () {
+  it("splits every purchase 75/15/10, records the season pool and mints the selected parcel", async function () {
     const { owner, buyer, development, creator, wld, vault, land, sale, price } = await deployFixture();
 
     await expect(sale.connect(buyer).buyLand(1)).to.be.revertedWithCustomError(sale, "SaleNotStarted");
     await sale.connect(owner).startSale();
 
-    const prizeAmount = price * 70n / 10000n;
-    const developmentAmount = price * 10n / 10000n;
+    const prizeAmount = price * 7500n / 10000n;
+    const developmentAmount = price * 1500n / 10000n;
     const liquidityAmount = price * 0n / 10000n;
     const creatorAmount = price - prizeAmount - developmentAmount - liquidityAmount;
 
@@ -235,11 +235,11 @@ describe("Seasonal land sale", function () {
     expect(await land.totalMinted()).to.equal(101n);
     expect(await land.ownerOf(7)).to.equal(buyer.address);
     for (let i = 1; i <= 100; i++) expect(await land.ownerOf(i)).to.equal(buyer.address);
-    const prize=total*70n/10000n,dev=total*10n/10000n,liquidity=total*0n/10000n,creatorShare=total-prize-dev-liquidity;
-    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize+price*70n/10000n);
-    expect(await vault.prizePool(1)).to.equal(prize+price*70n/10000n);
-    expect(await wld.balanceOf(development.address)).to.equal(dev+price*10n/10000n);
-    expect(await wld.balanceOf(creator.address)).to.equal(creatorShare+price-price*70n/10000n-price*10n/10000n-price*0n/10000n);
+    const prize=total*7500n/10000n,dev=total*1500n/10000n,liquidity=total*0n/10000n,creatorShare=total-prize-dev-liquidity;
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize+price*7500n/10000n);
+    expect(await vault.prizePool(1)).to.equal(prize+price*7500n/10000n);
+    expect(await wld.balanceOf(development.address)).to.equal(dev+price*1500n/10000n);
+    expect(await wld.balanceOf(creator.address)).to.equal(creatorShare+price-price*7500n/10000n-price*1500n/10000n-price*0n/10000n);
     const events=receipt.logs.flatMap(log=>{try{const parsed=sale.interface.parseLog(log);return parsed?[parsed]:[]}catch{return[]}});
     expect(events.filter(event=>event.name==="LandPurchased")).to.have.length(100);
     expect(events.filter(event=>event.name==="LandsPurchased")).to.have.length(1);
@@ -260,7 +260,7 @@ describe("Seasonal land sale", function () {
       expect(receipt.status).to.equal(1);
       expect(await wld.balanceOf(buyer.address)).to.equal(balanceBefore - total);
       expectedMinted += BigInt(quantity);
-      expectedPrizePool += total * 70n / 10000n;
+      expectedPrizePool += total * 7500n / 10000n;
       expect(await land.totalMinted()).to.equal(expectedMinted);
       expect(await vault.prizePool(1)).to.equal(expectedPrizePool);
 
@@ -331,13 +331,13 @@ describe("Seasonal land sale", function () {
     expect(saleEvents.filter(event => event.name === "LandPurchased")).to.have.length(3);
     expect(saleEvents.filter(event => event.name === "LandsPurchased")).to.have.length(1);
 
-    const prize = total * 70n / 10000n;
-    const dev = total * 10n / 10000n;
+    const prize = total * 7500n / 10000n;
+    const dev = total * 1500n / 10000n;
     const liquidity = total * 0n / 10000n;
-    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize + (price * 70n / 10000n));
-    expect(await vault.prizePool(1)).to.equal(prize + (price * 70n / 10000n));
-    expect(await wld.balanceOf(development.address)).to.equal(dev + (price * 10n / 10000n));
-    expect(await wld.balanceOf(creator.address)).to.equal((total - prize - dev - liquidity) + (price - (price * 70n / 10000n) - (price * 10n / 10000n) - (price * 0n / 10000n)));
+    expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize + (price * 7500n / 10000n));
+    expect(await vault.prizePool(1)).to.equal(prize + (price * 7500n / 10000n));
+    expect(await wld.balanceOf(development.address)).to.equal(dev + (price * 1500n / 10000n));
+    expect(await wld.balanceOf(creator.address)).to.equal((total - prize - dev - liquidity) + (price - (price * 7500n / 10000n) - (price * 1500n / 10000n) - (price * 0n / 10000n)));
     expect(await sale.liquidityReserveAccrued()).to.equal(liquidity + (price * 0n / 10000n));
     expect(await wld.balanceOf(await sale.getAddress())).to.equal(liquidity + (price * 0n / 10000n));
   });
@@ -388,9 +388,9 @@ describe("Seasonal land sale", function () {
     await sale.connect(owner).startSale();
 
     expect(await land.MAX_LANDS()).to.equal(18_000n);
-    expect(await sale.saleParcelsRemaining()).to.equal(16_0n);
+    expect(await sale.saleParcelsRemaining()).to.equal(16_500n);
 
-    await sale.connect(buyer).buyLand(16_0);
+    await sale.connect(buyer).buyLand(16_500);
     expect(await sale.saleParcelsRemaining()).to.equal(16_499n);
 
     await sale.connect(buyer).buyAvailableLands(2);
@@ -401,10 +401,10 @@ describe("Seasonal land sale", function () {
   it("allows purchases only from the 1–16,0 sale range", async function () {
     const { owner, buyer, outsider, land, sale } = await deployFixture();
     await sale.connect(owner).startSale();
-    await sale.connect(buyer).buyLand(160);
-    expect(await land.ownerOf(160)).to.equal(buyer.address);
+    await sale.connect(buyer).buyLand(16500);
+    expect(await land.ownerOf(16500)).to.equal(buyer.address);
     expect(await land.totalMinted()).to.equal(1);
-    await expect(sale.connect(outsider).buyLand(160)).to.be.revertedWithCustomError(sale, "ParcelAlreadySold");
+    await expect(sale.connect(outsider).buyLand(16500)).to.be.revertedWithCustomError(sale, "ParcelAlreadySold");
     await expect(sale.connect(outsider).buyLand(16501)).to.be.revertedWithCustomError(sale, "InvalidLandId");
     await expect(sale.connect(outsider).buyLand(18000)).to.be.revertedWithCustomError(sale, "InvalidLandId");
   });
@@ -422,19 +422,19 @@ describe("Seasonal land sale", function () {
     await expect(land.mintTo(buyer.address, 18000))
       .to.be.revertedWithCustomError(land, "InvalidLandId");
 
-    await land.mintTo(buyer.address, 160);
-    expect(await land.ownerOf(160)).to.equal(buyer.address);
+    await land.mintTo(buyer.address, 16500);
+    expect(await land.ownerOf(16500)).to.equal(buyer.address);
   });
 
   it("indexes only minted parcel IDs once and keeps the visible ID local to its season", async function () {
     const { owner, buyer, land, sale } = await deployFixture();
     await sale.connect(owner).startSale();
     await sale.connect(buyer).buyLand(1);
-    await sale.connect(buyer).buyLand(160);
+    await sale.connect(buyer).buyLand(16500);
     expect(await land.existingLandIdsLength()).to.equal(2n);
     expect(await land.existingLandIdAt(0)).to.equal(1n);
-    expect(await land.existingLandIdAt(1)).to.equal(160n);
-    expect(await land.highestMintedLandId()).to.equal(160n);
+    expect(await land.existingLandIdAt(1)).to.equal(16500n);
+    expect(await land.highestMintedLandId()).to.equal(16500n);
   });
 
   it("locks the sale destination and cannot reconfigure the NFT sale", async function () {
