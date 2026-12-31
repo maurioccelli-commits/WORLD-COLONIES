@@ -28,7 +28,9 @@
     "finalize:merkle-season": "hardhat run scripts/finalize-merkle-season.js",
     "start:indexer": "node scripts/ranking-indexer-server.js",
     "benchmark:season": "hardhat run scripts/benchmark-season.js",
-    "test:auto-gas-batch": "node --test scripts/auto-gas-batch.test.js"
+    "test:auto-gas-batch": "node --test scripts/auto-gas-batch.test.js",
+    "keeper:gas-reserve": "node scripts/gas-reserve-keeper.js",
+    "test:gas-reserve-keeper": "node --test test/GasReserveKeeper.test.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
