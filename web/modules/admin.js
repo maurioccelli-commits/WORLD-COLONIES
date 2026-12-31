@@ -985,7 +985,7 @@ async function readAdminSaleStatus(configKey){
   const address=addr(configKey);
   if(!ethers.isAddress(address)||address.toLowerCase()===zero.toLowerCase())return {configured:false,paused:true};
   const isLand=configKey==="landSale";
-  const abi=isLand?ADMIN_SALE_CONTROL_ABI:["function paused() view returns(bool)","function resumeSale()"];
+  const abi=ADMIN_SALE_CONTROL_ABI;
   const sale=new ethers.Contract(address,abi,readProvider||provider);
   const paused=await sale.paused();
   const started=await sale.saleStarted();
