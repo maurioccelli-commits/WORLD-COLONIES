@@ -193,8 +193,9 @@ jobs:
             echo "1,000-plot benchmark attempt ${attempt}/3"
             if npm run benchmark:season; then
               exit 0
+            else
+              status=$?
             fi
-            status=$?
             if [ "$attempt" -eq 3 ]; then
               exit "$status"
             fi
