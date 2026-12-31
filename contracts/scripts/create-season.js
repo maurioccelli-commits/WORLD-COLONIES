@@ -14,8 +14,10 @@ const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasonCount() view returns(uint256)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
+  "function LAND_PRESALE_DURATION() view returns(uint64)",
   "function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)",
-  "function setSeasonPrices(uint256 seasonId,uint256 landPrice,uint256 avatarPrice,uint256 shieldPrice,uint256 attackBoostPrice)"
+  "function setSeasonPrices(uint256 seasonId,uint256 landPrice,uint256 avatarPrice,uint256 shieldPrice,uint256 attackBoostPrice)",
+  "function setLandPresaleDuration(uint256 seasonId,uint64 durationSeconds)"
 ];
 
 async function assertSafe(provider, safeAddress) {
@@ -45,12 +47,24 @@ function writeBatch(batch, defaultName) {
 
 async function main() {
   const network = await ethers.provider.getNetwork();
-  if (Number(network.chainId) !== 4801) {
-    throw new Error("Este preparador solo consulta World Chain Sepolia (4801). No envía transacciones y no permite Mainnet.");
+  const chainId = Number(network.chainId);
+  const publicWorldChainMainnet = chainId === 480;
+  if (![480, 4801].includes(chainId)) throw new Error("Solo se admite World Chain Mainnet (480) o Sepolia (4801).");
+  if (publicWorldChainMainnet &&
+      (process.env.ALLOW_WORLDCHAIN_MAINNET_DEPLOYMENT !== "YES" ||
+       process.env.WORLDCHAIN_MAINNET_DEPLOYMENT_CONFIRMATION !== "WORLD-COLONIES-REAL-SEASON")) {
+    throw new Error("Mainnet bloqueada: faltan las dos confirmaciones explícitas de despliegue.");
   }
 
   const [operator] = await ethers.getSigners();
+  if (publicWorldChainMainnet && !process.env.ADMIN_OWNER_ADDRESS) {
+    throw new Error("World Chain Mainnet requires explicit ADMIN_OWNER_ADDRESS; refusing to fall back to the deployer.");
+  }
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || operator.address;
+  const adminOwnerType = process.env.ADMIN_OWNER_TYPE || "auto";
+  if (publicWorldChainMainnet && !["safe", "smart-account"].includes(adminOwnerType)) {
+    throw new Error("World Chain Mainnet season creation requires ADMIN_OWNER_TYPE=safe or smart-account.");
+  }
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   for (const [name, address] of [["ADMIN_OWNER_ADDRESS", adminOwnerAddress], ["SEASON_MANAGER_ADDRESS", managerAddress]]) {
     if (!address || !ethers.isAddress(address)) throw new Error(name + " debe ser una dirección EVM válida.");
@@ -64,7 +78,13 @@ async function main() {
     throw new Error("La SeasonManager no pertenece a ADMIN_OWNER_ADDRESS.");
   }
   const ownerCode = await ethers.provider.getCode(adminOwnerAddress);
-  const ownerIsSafe = ownerCode !== "0x";
+  const ownerIsSafe = ownerCode !== "0x" && adminOwnerType === "safe";
+  if (publicWorldChainMainnet && adminOwnerType === "smart-account") {
+    if (ownerCode === "0x") throw new Error("La Smart Account administradora no tiene bytecode en World Chain Mainnet.");
+    // ERC-4337 World App Smart Accounts must be operated from the authenticated MiniKit flow.
+    throw new Error("La Smart Account ERC-4337 debe firmar desde el flujo autenticado de World App/MiniKit.");
+  }
+  if (publicWorldChainMainnet && !ownerIsSafe) throw new Error("La administración Mainnet requiere una Safe desplegada y verificada.");
   if (ownerIsSafe) await assertSafe(ethers.provider, adminOwnerAddress);
   else if (operator.address.toLowerCase() !== adminOwnerAddress.toLowerCase()) {
     throw new Error("Para administración individual, conectá la cuenta propietaria indicada por ADMIN_OWNER_ADDRESS.");
@@ -73,8 +93,16 @@ async function main() {
   const count = await manager.seasonCount();
   const latest = await ethers.provider.getBlock("latest");
   if (!latest) throw new Error("No se pudo leer el último bloque.");
-  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
-  if (delay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS debe ser al menos 3600 segundos.");
+  const presaleDurationSeconds = BigInt(process.env.LAND_PRESALE_DURATION_SECONDS || "259200");
+  const defaultPresaleDurationSeconds = BigInt(await manager.LAND_PRESALE_DURATION());
+  const configurationLeadSeconds = presaleDurationSeconds > defaultPresaleDurationSeconds ? presaleDurationSeconds : defaultPresaleDurationSeconds;
+  const minimumSetupLeadSeconds = BigInt(process.env.MIN_SEASON_SETUP_LEAD_SECONDS || "3600");
+  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || (configurationLeadSeconds + minimumSetupLeadSeconds).toString());
+  if (presaleDurationSeconds < 0n || presaleDurationSeconds > 0xffffffffffffffffn) throw new Error("LAND_PRESALE_DURATION_SECONDS debe ser un uint64 no negativo.");
+  if (minimumSetupLeadSeconds < 900n) throw new Error("MIN_SEASON_SETUP_LEAD_SECONDS debe ser al menos 900 segundos.");
+  if (delay < configurationLeadSeconds + minimumSetupLeadSeconds) {
+    throw new Error("SEASON_START_DELAY_SECONDS debe cubrir el mayor entre la preventa configurada y la preventa predeterminada vigente, más el margen de preparación.");
+  }
   let startTime = BigInt(latest.timestamp) + delay;
   if (count > 0n) {
     const previous = await manager.seasons(count);
@@ -102,36 +130,41 @@ async function main() {
     const confirmedSeasonId = await manager.seasonCount();
     const priceTx = await manager.connect(operator).setSeasonPrices(confirmedSeasonId, prices.land, prices.avatar, prices.shield, prices.boost);
     const priceReceipt = await priceTx.wait();
+    const presaleTx = await manager.connect(operator).setLandPresaleDuration(confirmedSeasonId, presaleDurationSeconds);
+    const presaleReceipt = await presaleTx.wait();
     console.log(JSON.stringify({
-      chainId: 4801, adminOwner: adminOwnerAddress, seasonManager: managerAddress,
+      chainId, adminOwner: adminOwnerAddress, seasonManager: managerAddress,
       seasonId: confirmedSeasonId.toString(), tokenName, tokenSymbol,
       startTime: startTime.toString(), durationDays: durationDays.toString(),
+      landPresaleDurationSeconds: presaleDurationSeconds.toString(),
       pricesWld: { land: process.env.LAND_PRICE_WLD || "1", avatar: process.env.COMBAT_AVATAR_PRICE_WLD || "2.5", shield: process.env.SHIELD_PRICE_WLD || "0.05", attackBoost: process.env.ATTACK_BOOST_PRICE_WLD || "0.05" },
-      transactionHash: receipt.hash, priceConfigurationTransactionHash: priceReceipt.hash,
+      transactionHash: receipt.hash, priceConfigurationTransactionHash: priceReceipt.hash, presaleConfigurationTransactionHash: presaleReceipt.hash,
       broadcast: true, adminMode: "single-owner"
     }, null, 2));
     console.log("Temporada creada por la billetera administradora. Confirmá el token y el ID en cadena antes de preparar sus módulos.");
   } else {
     const creatorAddress = process.env.SAFE_TX_CREATOR_ADDRESS || "";
     const batch = createSafeBatch({
-      chainId: 4801,
+      chainId,
       safeAddress: adminOwnerAddress,
       creatorAddress,
       name: "WORLD COLONIES · Crear temporada " + seasonId,
-      description: "Única operación: SeasonManager.createSeason. Revisar nombre, símbolo y timestamp antes de solicitar las dos firmas.",
+      description: "Crear temporada y configurar duración, preventa y precios por temporada. Revisar todos los parámetros antes de solicitar firmas.",
       transactions: [
         createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "createSeason", [tokenName, tokenSymbol, startTime.toString(), durationDays.toString()]),
-        createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "setSeasonPrices", [seasonId.toString(), prices.land.toString(), prices.avatar.toString(), prices.shield.toString(), prices.boost.toString()])
+        createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "setSeasonPrices", [seasonId.toString(), prices.land.toString(), prices.avatar.toString(), prices.shield.toString(), prices.boost.toString()]),
+        createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "setLandPresaleDuration", [seasonId.toString(), presaleDurationSeconds.toString()])
       ]
     });
     writeBatch(batch, "create-season-" + seasonId + ".json");
     console.log(JSON.stringify({
-      chainId: 4801, safe: adminOwnerAddress, seasonManager: managerAddress,
+      chainId, safe: adminOwnerAddress, seasonManager: managerAddress,
       proposedSeasonId: seasonId.toString(), tokenName, tokenSymbol,
       startTime: startTime.toString(), startTimeUtc: new Date(Number(startTime) * 1000).toISOString(),
       durationDays: durationDays.toString(),
+      landPresaleDurationSeconds: presaleDurationSeconds.toString(),
       pricesWld: { land: process.env.LAND_PRICE_WLD || "1", avatar: process.env.COMBAT_AVATAR_PRICE_WLD || "2.5", shield: process.env.SHIELD_PRICE_WLD || "0.05", attackBoost: process.env.ATTACK_BOOST_PRICE_WLD || "0.05" },
-      transactionCount: 2, broadcast: false
+      transactionCount: 3, broadcast: false
     }, null, 2));
     console.log("IMPORTANTE: este script NO crea la temporada. Importá el JSON en la Safe, revisá la llamada y ejecutá con el umbral configurado. Después confirmá en cadena el seasonId y el token antes de desplegar módulos.");
   }
