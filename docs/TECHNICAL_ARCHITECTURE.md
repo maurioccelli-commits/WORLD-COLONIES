@@ -5,7 +5,6 @@ Este documento describe la arquitectura de la candidata actual. Para las reglas 
 ## 1. Plataforma
 
 - EVM sobre World Chain; objetivo de producción: chain ID 480 y World App Mini App.
-- World Chain Sepolia (4801) se utiliza solo para verificación técnica. Esta rama no modifica ese despliegue.
 - Solidity y Hardhat para contratos y pruebas.
 - Mini App web estática, con MiniKit como única vía de firma en el cliente principal.
 - World ID opcional, sin efecto en economía ni elegibilidad.
@@ -98,8 +97,7 @@ El 5% WLD puede acumularse o enviarse a una tesorería configurada. No hay todav
 
 ## 7. Estado de la candidata
 
-- PR #26 sigue en draft.
-- World Chain Sepolia tiene un despliegue técnico anterior con MockWLD y ventas detenidas; esta rama no lo modifica.
+- PR #32 sigue abierto y en draft.
 - No hay despliegue Mainnet ni pool Uniswap financiado.
 - En el head `a1f24d40ac705101e2b86a36a94a47f9ad6e7a68`, los tres workflows de CI finalizaron correctamente. Esto no sustituye la prueba end-to-end dentro de World App.
 - Falta prueba end-to-end real de World App/MiniKit (incluido el máximo de parcelas por UserOperation), indexador alojado, automatización del cierre Merkle, gestor de liquidez y confirmación de precios. No se ha contratado auditoría externa.
