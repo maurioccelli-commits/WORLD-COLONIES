@@ -24,12 +24,13 @@ const VAULT_ABI = ["function prizePool(uint256) view returns (uint256)"];
 const EVENT_IFACE = new Interface(TOKEN_ABI);
 const SCORE_TOPICS = ["ScoreAccrued"].map(name=>EVENT_IFACE.getEvent(name).topicHash);
 const ABI = AbiCoder.defaultAbiCoder();
-const MAX_WINNERS = 30;
+const MAX_WINNERS = 100;
 const RANKING_SCALE = 10n ** 12n; // CLY has 18 decimals; ranking comparisons use six.
 const PRIZE_SCHEDULE_BPS = [
-  2000,1500,1000,800,700,600,500,400,300,200,
-  ...Array(10).fill(150),
-  ...Array(10).fill(50)
+  1500,1000,700,500,400,350,300,250,200,150,
+  ...Array(20).fill(100),
+  ...Array(20).fill(50),
+  ...Array(50).fill(33)
 ];
 const BPS = 10000n;
 
