@@ -53,7 +53,11 @@ Si A ≤ D, el robo es cero. El límite del 50% aplica a cada ataque individual;
 - El ranking final se calcula mediante un indexador externo y se publica con una raíz Merkle.
 - Para cobrar, el ganador debe poseer al menos una parcela comprada en esa temporada y quemar CLY por un importe exactamente igual a su puntuación final. No necesita conservar el saldo del snapshot; puede reunir CLY después. La quema y el pago WLD son atómicos.
 - Hay hasta 100 posiciones premiadas. Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo.
-- La revisión pública de la raíz dura 24 horas. Los premios no reclamados pasan a administración 30 días después del cierre. La distribución completa está en `docs/PRIZE_POOL_AND_RANKING.md`.
+- No hay espera de 24 horas para los claims: el administrador verifica ranking, billeteras elegibles y cálculos; con las tres comprobaciones OK habilita manualmente los claims. Los premios no reclamados pasan a administración 30 días después del cierre. La distribución completa está en `docs/PRIZE_POOL_AND_RANKING.md`.
+
+### Configuración de temporadas
+
+Cada temporada admite configuración independiente de duración total (días enteros), duración de preventa de parcelas (segundos; 72 horas predeterminadas), y precios WLD de parcelas, avatares, escudos y potenciadores. Los valores predeterminados son solo valores iniciales; no se fuerzan a temporadas posteriores. Los parámetros se fijan antes del inicio y los precios quedan congelados al comenzar.
 
 ### Ingresos y liquidez
 
