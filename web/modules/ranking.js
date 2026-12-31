@@ -24,7 +24,7 @@ async function refreshMerkleRanking(signal,sessionEpoch,requestedWallet,currentT
   const hasAllocation=!!entry&&entry.amount!==undefined;
   const score=entry?(entry.score6!==undefined?BigInt(entry.score6):BigInt(entry.score)/1000000000000n):balance/1000000000000n;
   setText("myScore",fmt(score,6));
-  setText("rankingState",finalized?"Finalizado":rootPublished?"Raíz publicada · revisión pública":"En curso · indexador externo");
+  setText("rankingState",finalized?"Finalizado":rootPublished?"Raíz publicada · revisión interna":"En curso · indexador externo");
   setText("rankingLiveStatus",snapshot.mode==="merkle-final"?"MERKLE · "+snapshot.root.slice(0,10)+"…":"LIVE · bloque #"+snapshot.snapshotBlock);
   setText("prizePool",fmt(pool,18)+" WLD");
   setText("myPrize",hasAllocation?fmt(BigInt(entry.amount),18)+" WLD":"0 WLD");
