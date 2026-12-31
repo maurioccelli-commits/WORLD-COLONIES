@@ -88,7 +88,7 @@ Después de 30 días desde el cierre, cualquier cuenta puede ejecutar el barrido
 
 ## Límites y controles de verificación
 
-La prueba Merkle garantiza que wallet, snapshot, puntuación, puesto e importe pertenecen a la raíz publicada. **El contrato no recalcula el ranking completo ni demuestra que el indexador haya incluido a todos los candidatos.** Tampoco existe un challenge on-chain que permita disputar automáticamente una raíz incorrecta. Las 24 horas son una ventana pública de revisión operativa.
+La prueba Merkle garantiza que wallet, snapshot, puntuación, puesto e importe pertenecen a la raíz publicada. **El contrato no recalcula el ranking completo ni demuestra que el indexador haya incluido a todos los candidatos.** Tampoco existe un challenge on-chain que permita disputar automáticamente una raíz incorrecta. Las 24 horas son una ventana de revisión operativa exclusivamente interna.
 
 Antes de dejar que la raíz se finalice, un operador independiente debe reconstruir el snapshot desde la misma red, SeasonManager, bloque de despliegue y bloque snapshot, y comparar como mínimo:
 - chainId y direcciones de SeasonManager, SeasonToken, LandNFT y MerklePrizeVault;
@@ -99,12 +99,12 @@ Antes de dejar que la raíz se finalice, un operador independiente debe reconstr
 - cantidad de ganadores (máximo 100), importes individuales y suma exacta igual al pozo;
 - raíz Merkle y pruebas de una muestra de ganadores, además de los extremos del ranking.
 
-La publicación por un finalizador autorizado no sustituye esta revisión independiente. Si se detecta un error antes de finalizar, el administrador debe cancelar la raíz y publicar una corregida. No se debe habilitar la automatización de finalización hasta tener monitorización, snapshot accesible y procedimiento operativo de revisión.
+La publicación por un finalizador autorizado no sustituye esta revisión independiente. Si se detecta un error antes de finalizar, el administrador debe cancelar la raíz y publicar una corregida. No se debe automatizar la habilitación de claims: la publicación puede automatizarse, pero el cierre final exige las tres comprobaciones internas y la acción manual del administrador.
 
 ## Ejecución del indexador y finalizador
 
 Configurar `RPC_URL`, `SEASON_MANAGER_ADDRESS`, `DATABASE_URL` y `DEPLOYMENT_BLOCK`. Para varias temporadas, usar `DEPLOYMENT_BLOCK_<seasonId>`. PostgreSQL conserva candidatos y cursor; la blockchain sigue siendo fuente de verdad y el snapshot final debe reconstruirse desde eventos y lecturas on-chain.
 
-`finalize-merkle-season.js` obtiene ProductionEngine y MerklePrizeVault desde SeasonManager. La wallet finalizadora requiere autorización por temporada mediante `setAuthorizedFinalizer(seasonId, wallet, true)`; ese permiso solo permite publicar la raíz y puede revocarse. El workflow de GitHub Actions está desactivado por defecto: solo se ejecuta en `main` cuando `ENABLE_MERKLE_FINALIZER=YES` y sus secretos/variables están configurados. Cuando se habilita, revisa temporadas cada cinco minutos y puede finalizar una raíz tras vencer las 24 horas.
+`finalize-merkle-season.js` obtiene ProductionEngine y MerklePrizeVault desde SeasonManager. La wallet finalizadora requiere autorización por temporada mediante `setAuthorizedFinalizer(seasonId, wallet, true)`; ese permiso solo permite publicar la raíz y puede revocarse. El workflow de GitHub Actions está desactivado por defecto: solo se ejecuta en `main` cuando `ENABLE_MERKLE_FINALIZER=YES` y sus secretos/variables están configurados. Cuando se habilita, revisa temporadas cada cinco minutos, liquida producción y publica raíces; no ejecuta `finalizeSeason` ni habilita claims. Esa acción queda reservada al administrador tras la triple comprobación.
 
 El snapshot local generado por el finalizador debe conservarse y estar disponible para revisión; la raíz publicada por sí sola no permite reconstruir la lista completa de participantes.
