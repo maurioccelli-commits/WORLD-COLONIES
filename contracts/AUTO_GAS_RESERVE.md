@@ -8,6 +8,7 @@
 - Administrative Safe: `0x9980305c44450fC469b307640F6861eCE6Ec2cA2`.
 - Funding source: only the Development & Operations allocation (12.5% of eligible game revenue); never prize funds (72.5%), creator funds (10%), or the separate CLY/WLD liquidity allocation (5%).
 - Refill trigger: operator native-ETH balance falls below USD 2 equivalent.
+- Production refill target: not yet approved; it remains a constructor/Safe-configurable value strictly above USD 2. USD 3 is used only in automated tests, not as a production decision.
 - Initial pilot operator funding has already been sent separately: 0.00375 ETH (transaction `0x261bf62d378b372726697f7f54dad6aa89c17ac2542e05f8e48319719db925ea`).
 
 ## Required transaction path
