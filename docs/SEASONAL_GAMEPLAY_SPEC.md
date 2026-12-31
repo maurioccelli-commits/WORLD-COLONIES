@@ -164,7 +164,7 @@ Contrato independiente `CombatConsumables` por temporada, vinculado al `CombatEn
 - Se consume al ejecutar el ataque, incluso si el defensor resiste y no hay botín.
 - Precio inicial aprobado: 0,05 WLD por escudo y 0,05 WLD por potenciador; cada precio puede configurarse por temporada antes del inicio.
 
-Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores) se configuran en `SeasonManager` antes del inicio y quedan congelados al comenzar. El reparto de ventas es fijo e idéntico para parcelas, avatares y consumibles: 72,5/12,5/10/5; los contratos y scripts rechazan cualquier variante.
+Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores) se configuran en `SeasonManager` antes del inicio y quedan congelados al comenzar. Todos los ingresos de la DApp siguen una única distribución fija de 72,5/12,5/10/5, sin variantes por tipo de producto; los contratos y scripts rechazan cualquier otra configuración.
 
 ## 7. Elegibilidad, ranking y premios
 
