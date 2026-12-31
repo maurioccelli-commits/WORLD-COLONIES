@@ -776,8 +776,11 @@ async function runPrizeAuditCheck(id){
     if(BigInt(count)===0n||BigInt(score)!==BigInt(e.score)||!valid)throw Error("Elegibilidad, score o prueba Merkle inválida: "+account);
    }));
   }else if(id===2){
-   const prizePool=BigInt(pool),occupied=PRIZE_AUDIT_SCHEDULE.slice(0,s.entries.length).reduce((sum,n)=>sum+BigInt(n),0n);
-   if(BigInt(s.prizePool)!==prizePool||BigInt(s.totalAllocated)!==prizePool||BigInt(total)!==prizePool)throw Error("La asignación total no coincide con el pozo.");
+   const prizePool=BigInt(pool),entries=s.entries;
+   if(BigInt(s.prizePool)!==prizePool)throw Error("El snapshot no coincide con el pozo on-chain.");
+   if(entries.length===0){if(BigInt(s.totalAllocated)!==0n||BigInt(total)!==0n)throw Error("Una temporada sin ganadores no puede declarar premios asignados.");}
+   else if(BigInt(s.totalAllocated)!==prizePool||BigInt(total)!==prizePool)throw Error("La asignación total no coincide con el pozo.");
+   const occupied=entries.length?PRIZE_AUDIT_SCHEDULE.slice(0,entries.length).reduce((sum,n)=>sum+BigInt(n),0n):1n;
    let used=0n;const expected=s.entries.map((e,i)=>{const amount=prizePool*BigInt(PRIZE_AUDIT_SCHEDULE[i])/occupied;used+=amount;return amount});
    let rest=prizePool-used;for(let i=0;rest>0n;i++,rest--)expected[i]+=1n;
    for(let i=0;i<s.entries.length;i++)if(Number(s.entries[i].rank)!==i+1||BigInt(s.entries[i].amount)!==expected[i])throw Error("Importe o puesto incorrecto en posición "+(i+1)+".");
