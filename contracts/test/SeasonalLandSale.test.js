@@ -333,7 +333,7 @@ describe("Seasonal land sale", function () {
 
     const prize = total * 7250n / 10000n;
     const dev = total * 1250n / 10000n;
-    const liquidity = total * 0n / 10000n;
+    const liquidity = total * 500n / 10000n;
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize + (price * 7250n / 10000n));
     expect(await vault.prizePool(1)).to.equal(prize + (price * 7250n / 10000n));
     expect(await wld.balanceOf(development.address)).to.equal(dev + (price * 1250n / 10000n));
