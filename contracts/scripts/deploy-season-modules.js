@@ -121,7 +121,7 @@ async function main() {
   const network = await ethers.provider.getNetwork();
   const chainId = Number(network.chainId);
   const publicWorldChainMainnet = chainId === 480;
-  if (![480, 4801].includes(chainId)) throw new Error("Solo se admite World Chain Mainnet (480) o Sepolia (4801).");
+  if (chainId !== 480) throw new Error("La preparación de módulos de temporada está limitada a World Chain Mainnet (480).");
   if (publicWorldChainMainnet &&
       (process.env.ALLOW_WORLDCHAIN_MAINNET_DEPLOYMENT !== "YES" ||
        process.env.WORLDCHAIN_MAINNET_DEPLOYMENT_CONFIRMATION !== "WORLD-COLONIES-REAL-SEASON")) {
@@ -253,8 +253,7 @@ async function main() {
     ...revenueSplit
   ]);
 
-  // Optional per-season Uniswap v4 manager. World Chain Sepolia has no official v4 deployment;
-  // this mode therefore requires explicit contracts already deployed on the selected test network.
+  // Optional per-season Uniswap v4 manager on World Chain Mainnet.
   const deployLiquidityManager = process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER === "true";
   let liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
   let liquidityManager = null;
