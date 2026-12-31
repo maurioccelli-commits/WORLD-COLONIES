@@ -15,7 +15,8 @@ const MANAGER_ABI = [
   "function seasonCount() view returns(uint256)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
   "function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)",
-  "function setSeasonPrices(uint256 seasonId,uint256 landPrice,uint256 avatarPrice,uint256 shieldPrice,uint256 attackBoostPrice)"
+  "function setSeasonPrices(uint256 seasonId,uint256 landPrice,uint256 avatarPrice,uint256 shieldPrice,uint256 attackBoostPrice)",
+  "function setLandPresaleDuration(uint256 seasonId,uint64 durationSeconds)"
 ];
 
 async function assertSafe(provider, safeAddress) {
@@ -78,10 +79,13 @@ async function main() {
   const count = await manager.seasonCount();
   const latest = await ethers.provider.getBlock("latest");
   if (!latest) throw new Error("No se pudo leer el último bloque.");
-  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || (publicWorldChainMainnet ? "345600" : "86400"));
-  if (delay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS debe ser al menos 3600 segundos.");
-  if (publicWorldChainMainnet && delay < 262800n) {
-    throw new Error("Mainnet requiere 3 días completos de preventa más 1 hora de margen antes del inicio de temporada.");
+  const presaleDurationSeconds = BigInt(process.env.LAND_PRESALE_DURATION_SECONDS || "259200");
+  const minimumSetupLeadSeconds = BigInt(process.env.MIN_SEASON_SETUP_LEAD_SECONDS || "3600");
+  const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || (presaleDurationSeconds + minimumSetupLeadSeconds).toString());
+  if (presaleDurationSeconds < 0n || presaleDurationSeconds > 0xffffffffffffffffn) throw new Error("LAND_PRESALE_DURATION_SECONDS debe ser un uint64 no negativo.");
+  if (minimumSetupLeadSeconds < 900n) throw new Error("MIN_SEASON_SETUP_LEAD_SECONDS debe ser al menos 900 segundos.");
+  if (delay < presaleDurationSeconds + minimumSetupLeadSeconds) {
+    throw new Error("SEASON_START_DELAY_SECONDS debe cubrir la preventa configurada más el margen de preparación.");
   }
   let startTime = BigInt(latest.timestamp) + delay;
   if (count > 0n) {
@@ -90,9 +94,8 @@ async function main() {
   }
   if (startTime > 0xffffffffffffffffn) throw new Error("La fecha de inicio excede el límite uint64.");
 
-  const durationDays = BigInt(process.env.SEASON_DURATION_DAYS || (publicWorldChainMainnet ? "3" : "15"));
+  const durationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
   if (durationDays < 1n || durationDays > 0xffffffffffffffffn / 86400n) throw new Error("SEASON_DURATION_DAYS debe ser un entero positivo que quepa en el calendario uint64.");
-  if (publicWorldChainMainnet && durationDays !== 3n) throw new Error("La temporada de prueba Mainnet acordada dura exactamente 3 días.");
   const seasonId = count + 1n;
   const tokenName = process.env.SEASON_TOKEN_NAME || "WORLD COLONIES Season " + seasonId;
   const tokenSymbol = process.env.SEASON_TOKEN_SYMBOL || "WC-S" + seasonId;
@@ -111,26 +114,30 @@ async function main() {
     const confirmedSeasonId = await manager.seasonCount();
     const priceTx = await manager.connect(operator).setSeasonPrices(confirmedSeasonId, prices.land, prices.avatar, prices.shield, prices.boost);
     const priceReceipt = await priceTx.wait();
+    const presaleTx = await manager.connect(operator).setLandPresaleDuration(confirmedSeasonId, presaleDurationSeconds);
+    const presaleReceipt = await presaleTx.wait();
     console.log(JSON.stringify({
       chainId, adminOwner: adminOwnerAddress, seasonManager: managerAddress,
       seasonId: confirmedSeasonId.toString(), tokenName, tokenSymbol,
       startTime: startTime.toString(), durationDays: durationDays.toString(),
+      landPresaleDurationSeconds: presaleDurationSeconds.toString(),
       pricesWld: { land: process.env.LAND_PRICE_WLD || "1", avatar: process.env.COMBAT_AVATAR_PRICE_WLD || "2.5", shield: process.env.SHIELD_PRICE_WLD || "0.05", attackBoost: process.env.ATTACK_BOOST_PRICE_WLD || "0.05" },
-      transactionHash: receipt.hash, priceConfigurationTransactionHash: priceReceipt.hash,
+      transactionHash: receipt.hash, priceConfigurationTransactionHash: priceReceipt.hash, presaleConfigurationTransactionHash: presaleReceipt.hash,
       broadcast: true, adminMode: "single-owner"
     }, null, 2));
     console.log("Temporada creada por la billetera administradora. Confirmá el token y el ID en cadena antes de preparar sus módulos.");
   } else {
     const creatorAddress = process.env.SAFE_TX_CREATOR_ADDRESS || "";
     const batch = createSafeBatch({
-      chainId: 4801,
+      chainId,
       safeAddress: adminOwnerAddress,
       creatorAddress,
       name: "WORLD COLONIES · Crear temporada " + seasonId,
-      description: "Única operación: SeasonManager.createSeason. Revisar nombre, símbolo y timestamp antes de solicitar las dos firmas.",
+      description: "Crear temporada y configurar duración, preventa y precios por temporada. Revisar todos los parámetros antes de solicitar firmas.",
       transactions: [
         createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "createSeason", [tokenName, tokenSymbol, startTime.toString(), durationDays.toString()]),
-        createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "setSeasonPrices", [seasonId.toString(), prices.land.toString(), prices.avatar.toString(), prices.shield.toString(), prices.boost.toString()])
+        createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "setSeasonPrices", [seasonId.toString(), prices.land.toString(), prices.avatar.toString(), prices.shield.toString(), prices.boost.toString()]),
+        createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "setLandPresaleDuration", [seasonId.toString(), presaleDurationSeconds.toString()])
       ]
     });
     writeBatch(batch, "create-season-" + seasonId + ".json");
@@ -139,8 +146,9 @@ async function main() {
       proposedSeasonId: seasonId.toString(), tokenName, tokenSymbol,
       startTime: startTime.toString(), startTimeUtc: new Date(Number(startTime) * 1000).toISOString(),
       durationDays: durationDays.toString(),
+      landPresaleDurationSeconds: presaleDurationSeconds.toString(),
       pricesWld: { land: process.env.LAND_PRICE_WLD || "1", avatar: process.env.COMBAT_AVATAR_PRICE_WLD || "2.5", shield: process.env.SHIELD_PRICE_WLD || "0.05", attackBoost: process.env.ATTACK_BOOST_PRICE_WLD || "0.05" },
-      transactionCount: 2, broadcast: false
+      transactionCount: 3, broadcast: false
     }, null, 2));
     console.log("IMPORTANTE: este script NO crea la temporada. Importá el JSON en la Safe, revisá la llamada y ejecutá con el umbral configurado. Después confirmá en cadena el seasonId y el token antes de desplegar módulos.");
   }
