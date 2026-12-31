@@ -15,7 +15,7 @@ El reparto contractual de ingresos por ventas de parcelas, avatares y consumible
 - 10% al creador.
 - 5% a liquidez.
 
-El 5% de WLD de las ventas se acumula y se incorpora al pool por lotes, nunca por cada compra individual. Para las parcelas, se procesa un lote cada 10 parcelas vendidas; con el precio inicial predeterminado de 1 WLD por parcela, cada lote acumula 0,50 WLD. Al terminar la preventa de tres días se procesa también el remanente, aunque no complete otras 10 ventas. Las entradas posteriores siguen acumulándose y se procesan por lotes de 10 parcelas. Los fondos permanecen contabilizados y protegidos hasta su incorporación. La contraparte CLY sale de la tesorería de liquidez mediante transferencia, no mediante un mint por operación. No se usa el pozo de premios ni los fondos de desarrollo/creador como contraparte.
+El 5% de WLD de todos los ingresos de la DApp se destina a liquidez. Las ventas de parcelas acumulan esa parte y la procesan por lotes de 10 parcelas; con el precio inicial predeterminado de 1 WLD por parcela, cada lote acumula 0,50 WLD. Al terminar la preventa de tres días se procesa también el remanente, aunque no complete otras 10 ventas. Las ventas de avatares y consumibles envían su parte de liquidez al mismo destino configurado. Los fondos permanecen contabilizados y protegidos hasta su incorporación. La contraparte CLY sale de la tesorería de liquidez mediante transferencia, no mediante un mint por operación. No se usa el pozo de premios ni los fondos de desarrollo/creador como contraparte.
 
 La puntuación histórica es independiente del mercado: comprar, vender o transferir CLY no crea ni reduce puntos de ranking. Los puntos solo provienen de producción efectivamente reclamada y robos válidos con botín positivo. Para reclamar un premio, el ganador reúne CLY suficiente y quema exactamente su puntuación final.
 
@@ -83,7 +83,7 @@ La tesorería de liquidez se abastece antes de la temporada mediante un **mint a
 
 Cada aporte posterior utiliza CLY ya existentes en esa tesorería mediante transferencia. **No se hace mint por cada aporte de WLD ni por las compras de CLY de los usuarios**: las compras son swaps contra las reservas que ya existen en el pool. La producción de parcelas es la única otra fuente de emisión y conserva su propio límite productivo.
 
-El precio de referencia para las simulaciones y la planificación inicial es **0,00005 WLD por CLY**. No es una garantía de precio de mercado ni una orden de reequilibrio automático: al agregar liquidez, el gestor debe validar el precio/rango vigente, los importes y los límites de slippage. Los escenarios numéricos históricos de tamaño de posición no constituyen una obligación de aportar capital personal ni una cantidad aprobada de emisión. La primera posición se financiará exclusivamente con el 5% WLD acumulado de las ventas de parcelas y la contraparte CLY de la tesorería del proyecto; no se presupone ningún aporte personal.
+El precio de referencia para las simulaciones y la planificación inicial es **0,00005 WLD por CLY**. No es una garantía de precio de mercado ni una orden de reequilibrio automático: al agregar liquidez, el gestor debe validar el precio/rango vigente, los importes y los límites de slippage. Los escenarios numéricos históricos de tamaño de posición no constituyen una obligación de aportar capital personal ni una cantidad aprobada de emisión. La primera posición se financiará exclusivamente con el 5% WLD acumulado de todos los ingresos de la DApp y la contraparte CLY de la tesorería del proyecto; no se presupone ningún aporte personal.
 
 ## Limitación de testnet
 
@@ -94,7 +94,7 @@ Los listados oficiales consultados publican direcciones para World Chain Mainnet
 1. Desplegar y verificar SeasonToken en World Chain Mainnet solo después de la revisión interna de seguridad y autorización explícita.
 2. Confirmar la dirección oficial de WLD en World Chain y verificar ambos tokens por chain ID.
 3. El precio inicial 0,00005 WLD/CLY, fee tier 0,30% (`3000`) y tick spacing 60 ya están aprobados. Confirmar la configuración operativa del rango y aprobar cap CLY y tamaño de la primera posición.
-4. Procesar el 5% WLD de ventas de parcelas en lotes de 10; al cierre de la preventa de 3 días procesar también el remanente parcial. La contraparte CLY se transfiere desde la tesorería del proyecto.
+4. Procesar el 5% WLD de todos los ingresos de la DApp. Las parcelas se procesan en lotes de 10; al cierre de la preventa de 3 días se procesa también el remanente parcial. Avatares y consumibles envían su parte al mismo destino. La contraparte CLY se transfiere desde la tesorería del proyecto.
 5. Habilitar la preparación y creación inicial del pool durante la preventa, antes del inicio oficial de producción, con ambos activos disponibles.
 6. Configurar y verificar el mint administrativo previo al inicio, restringido a la tesorería fija y al cap CLY aprobado para la temporada; no genera elegibilidad ni ranking.
 7. Aportar la contraparte CLY aprobada, sin crear elegibilidad artificial.
