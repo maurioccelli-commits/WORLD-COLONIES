@@ -25,7 +25,8 @@ const MANAGER_ABI = [
   "function setSeasonRankingEngine(uint256 seasonId,address rankingEngine)",
   "function setSeasonEventEngine(uint256 seasonId,address eventEngine)",
   "function setSeasonModule(uint256 seasonId,address module,bool canMint,bool canMoveEligible)",
-  "function setSeasonClosureModules(uint256 seasonId,address productionEngine,address prizeVault)"
+  "function setSeasonClosureModules(uint256 seasonId,address productionEngine,address prizeVault)",
+  "function setParcelSale(address sale)"
 ];
 const VAULT_ABI = [
   "function owner() view returns(address)",
@@ -347,6 +348,7 @@ async function main() {
   ];
   if (liquidityTreasuryAddress) {
     const liquidityInterface = new ethers.Interface(["function setLiquidityTreasury(address)"]);
+    if (liquidityManager) transactions.push(createSafeTransaction(await liquidityManager.getAddress(), new ethers.Interface(["function setParcelSale(address)"]), "setParcelSale", [landSaleAddress]));
     transactions.push(createSafeTransaction(landSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(avatarSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(consumablesAddress, consumablesInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
@@ -379,6 +381,7 @@ async function main() {
     await (await combat.setConsumables(consumablesAddress)).wait();
     await (await manager.setSeasonClosureModules(seasonId, productionAddress, vaultAddress)).wait();
     if (liquidityTreasuryAddress) {
+      if (liquidityManager) await (await liquidityManager.setParcelSale(landSaleAddress)).wait();
       await (await landSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
