@@ -128,7 +128,7 @@ async function main() {
     throw new Error("Mainnet bloqueada: faltan las dos confirmaciones explícitas de despliegue.");
   }
   if (publicWorldChainMainnet && process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER !== "true") {
-    throw new Error("Mainnet requiere desplegar SeasonLiquidityManager y enrutar el 5% de ventas de parcelas.");
+    throw new Error("Mainnet requiere desplegar SeasonLiquidityManager y enrutar el 5% de todos los ingresos de la DApp.");
   }
   const [operator] = await ethers.getSigners();
   if (!operator) throw new Error("Falta DEPLOYER_PRIVATE_KEY para desplegar los contratos.");
