@@ -4,17 +4,17 @@ pragma solidity ^0.8.24;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 contract MockEthUsdFeed {
-    uint8 public immutable decimals;
     int256 public answer;
     uint256 public updatedAt;
-    constructor(int256 initialAnswer, uint8 feedDecimals) {
+    uint256 public status = 200;
+    constructor(int256 initialAnswer) {
         answer = initialAnswer;
-        decimals = feedDecimals;
         updatedAt = block.timestamp;
     }
     function setUpdatedAt(uint256 value) external { updatedAt = value; }
-    function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80) {
-        return (1, answer, updatedAt, updatedAt, 1);
+    function setStatus(uint256 value) external { status = value; }
+    function valueFor(bytes32) external view returns (int256, uint256, uint256) {
+        return (answer, updatedAt, status);
     }
 }
 
