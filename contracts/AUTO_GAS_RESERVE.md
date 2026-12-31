@@ -54,6 +54,8 @@ From `contracts/`:
 - `npm test`
 - `npm run test:gas-reserve-keeper`
 - `npm run test:gas-reserve-worldchain-fork` (requires the opt-in Mainnet fork RPC configuration).
+- `npm run prepare:gas-reserve-deployment` (requires the one-time `ETH_USD_PRICE_USD` quote plus explicit thresholds/limits and addresses; prints constructor arguments only).
+- `npm run test:gas-reserve-deployment`
 - `npm run prepare:gas-reserve-safe-batches` (prepares transactions only; does not sign or broadcast).
 - `npm run keeper:gas-reserve`
 
@@ -65,3 +67,8 @@ Keeper environment:
 ## Status
 
 The Keeper EOA is confirmed and funded. The fixed-ETH implementation has been committed to the feature branch, but the system is not deployed or active. Constructor deployment parameters, adapter binding, finite WLD approval, full CI and Mainnet fork verification remain outstanding. No live transaction is authorized by this specification.
+
+
+## Deployment argument preparation
+
+The deployment preparation script converts the one-time `ETH_USD_PRICE_USD` input into the fixed USD 2-equivalent wei minimum. It requires explicit `GAS_RESERVE_TARGET_ETH`, per-refill and daily WLD caps, cooldown, Safe, WLD, Development treasury, Operator, Keeper and adapter addresses. It prints the constructor arguments but never deploys, signs or broadcasts. The quote source and timestamp must be reviewed and recorded by the operator preparing the deployment.
