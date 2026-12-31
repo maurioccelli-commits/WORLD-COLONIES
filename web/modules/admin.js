@@ -304,7 +304,8 @@ async function runHealthProbe(key){
   const c=manager||adminHealthContract(addr("seasonManager"),["function owner() view returns(address)"]);
   const owner=await timeout(c.owner());
   const code=await timeout((readProvider||provider).getCode(owner));
-  if(code==="0x")return {ok:true,degraded:true,detail:"El propietario de SeasonManager es una cuenta individual. No está configurada la protección multifirma 2-de-3."};
+  if(code==="0x")return {ok:false,detail:"El owner de SeasonManager no es una Safe desplegada; se esperaba la Safe administrativa 1/1."};
+  if(cfg.admin?.safeAddress&&owner.toLowerCase()!==cfg.admin.safeAddress.toLowerCase())throw Error("SeasonManager.owner() no coincide con la Safe WORLD COLONIES configurada.");
   const safe=new ethers.Contract(owner,[
    "function getOwners() view returns(address[])",
    "function getThreshold() view returns(uint256)",
@@ -313,9 +314,10 @@ async function runHealthProbe(key){
   const [owners,threshold,modules]=await timeout(Promise.all([
    safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)
   ]));
-  const unique=new Set(owners.map(x=>x.toLowerCase())).size===3;
-  if(owners.length!==3||!unique||BigInt(threshold)!==2n||modules[0].length!==0)throw Error("La Safe debe tener 3 propietarios distintos, umbral 2 y ningún módulo habilitado.");
-  return {ok:true,detail:"Safe compatible verificada: 3 propietarios, umbral 2-de-3 y sin módulos habilitados."};
+  const unique=new Set(owners.map(x=>x.toLowerCase())).size===owners.length;
+  if(owners.length!==1||!unique||BigInt(threshold)!==1n||modules[0].length!==0)throw Error("La Safe administrativa debe tener un propietario único, umbral 1/1 y ningún módulo habilitado.");
+  if(!owners.some(x=>x.toLowerCase()===wallet?.toLowerCase()))throw Error("La MetaMask conectada no es la propietaria de la Safe.");
+  return {ok:true,detail:"Safe WORLD COLONIES verificada: propietario MetaMask autorizado, umbral 1/1 y sin módulos habilitados."};
  }
  if(key==="players"){
   if(!configured("playerRegistry"))return {configured:false,detail:"PlayerRegistry no está configurado."};
@@ -1084,7 +1086,7 @@ function renderAdminOperations(){
  setText("adminOperationsStatus","Temporada "+seasonId+" · pausa global "+(adminOperationsSnapshot.emergencyPaused?"ACTIVA":"inactiva")+
   " · parcelas "+(adminOperationsSnapshot.landSalesSeason||"sin abrir")+" · avatares "+(adminOperationsSnapshot.avatarSalesSeason||"sin abrir")+
   " · consultado "+new Date(adminOperationsSnapshot.checkedAt).toLocaleString("es-AR")+
-  (adminSafeMode?" · Safe 2-de-3: las acciones generan un lote para importar y firmar.":adminExecutionReady?" · ejecución directa del propietario habilitada.":" · solo lectura; conectá una cuenta autorizada para operar."));
+  (adminSafeMode?" · Safe 1/1: las acciones generan un lote para importar y firmar.":adminExecutionReady?" · ejecución directa del propietario habilitada.":" · solo lectura; conectá una cuenta autorizada para operar."));
 }
 async function refreshAdminOperations(){
  if(!wallet||!provider||!configured("seasonManager")||!seasonId)return false;
