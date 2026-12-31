@@ -14,7 +14,6 @@ interface ISaleSeasonRouter {
     function isModuleOperational(uint256 seasonId, uint8 module) external view returns (bool);
     function isLandSalesWindowOpen(uint256 seasonId) external view returns (bool);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
-    function landPresaleDurationOf(uint256 seasonId) external view returns (uint64);
     function seasonLandNFT(uint256 seasonId) external view returns (address);
     function landPriceOf(uint256 seasonId) external view returns (uint256);
 }
