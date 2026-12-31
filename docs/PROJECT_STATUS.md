@@ -4,14 +4,14 @@
 
 ## 1. Rama, integración y CI
 
-- PR #30 (Safe administrativa/GasReserve) y PR #26 (ventas atómicas, temporada, ranking Merkle, indexador y preparación Railway) están integrados en `main`.
-- PR #26 se fusionó mediante merge commit `9e301337ad45e17abf5b9ca54676dc9453a79440`.
-- El HEAD probado antes de fusionar fue `7ee3604097b50106a83407e4b915acc3d1f83e2d`. Los cuatro workflows asociados terminaron correctamente: Contracts CI, World Colonies contracts, Devnet CI y World Colonies preview checks.
-- Contracts CI completó compilación, suite Hardhat, indexador/PostgreSQL, validación web y de scripts, ranking stress, simulación de despliegue Mainnet en fork, benchmark de temporada, benchmark de 1.000 parcelas, benchmark de 1.000 jugadores y simulación World Chain Sepolia.
-- Los benchmarks y forks se ejecutaron localmente en CI. No equivalen a despliegues ni transacciones públicas.
-- World Chain Sepolia (chain ID 4801) conserva su despliegue técnico previo con MockWLD y ventas detenidas. No se reemplazó.
+- Rama activa: `infra/render-production-blueprint`; PR #32 está abierto, en draft y sin fusionar.
+- Los últimos cambios retiraron los flujos de testnet, convirtieron los comandos operativos a Mainnet y añadieron pruebas de regresión de los keepers.
+- La CI del nuevo HEAD está en ejecución; no se declara aprobada hasta que termine.
+- Se conserva la simulación de despliegue World Chain Mainnet en fork y el benchmark de 1.000 parcelas. Los benchmarks de 100/1.000 jugadores son opcionales y ya no bloquean CI.
+- Los forks y benchmarks se ejecutan localmente en CI; no equivalen a despliegues ni transacciones públicas.
+
 - No hay despliegue de los contratos de esta versión en World Chain Mainnet ni pool productivo sembrado.
-- Mini App de producción: World App sobre World Chain Mainnet (chain ID 480). MetaMask/Sepolia no sustituye la validación de MiniKit.
+- Mini App de producción: World App sobre World Chain Mainnet (chain ID 480). La aceptación real de MiniKit sigue pendiente.
 
 ## 2. Reglas vigentes
 
