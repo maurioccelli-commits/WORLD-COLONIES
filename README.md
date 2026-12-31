@@ -80,6 +80,7 @@ La vista Render de desarrollo es una vista previa técnica y no equivale a una M
 - CI aprobada en el HEAD `548d96c3efc3fd6430ad62caaf479f477aa2687f`: Contracts CI, Devnet CI, World Colonies contracts y preview checks.
 - La simulación local de World Chain Mainnet y su validación pasaron. El benchmark de 1.000 parcelas (10 jugadores × 100 parcelas) pasó y guardó informe; también pasaron los escenarios de 100 y 1.000 jugadores. El escenario de 1.000 jugadores usa EVM local y no es una cotización de gas de World Chain.
 - La simulación Sepolia y la verificación read-only del despliegue Sepolia existente pasaron. Ninguna simulación local envía transacciones a una red pública.
+- Importante para pruebas manuales: `web/sepolia-game.html` y su configuración son un cliente legado conectado al despliegue anterior; no constituyen una interfaz validada para los contratos de esta candidata. El workflow histórico de despliegue Sepolia sigue fijado a una revisión anterior. No usar esos dos componentes como despliegue de esta versión.
 - Falta validar end-to-end las operaciones agrupadas con World App/MiniKit. El flag `WC_WORLD_APP_BATCH_READY` permanece desactivado.
 - El indexador no está alojado y `rankingApiUrl` sigue vacío. El worker Merkle y su workflow están incorporados, con permiso de publicación limitado y revocable por temporada; permanecen desactivados hasta configurar y autorizar la wallet.
 - No se contratará auditoría externa paga; la validación continúa mediante pruebas automatizadas, análisis estático y revisión interna.
