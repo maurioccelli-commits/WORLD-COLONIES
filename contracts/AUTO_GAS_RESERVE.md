@@ -67,12 +67,13 @@ Run from the `contracts/` directory with Node.js 22+:
 
 - Local unit tests: `npm test`.
 - Opt-in live World Chain fork integration test: `npm run test:gas-reserve-worldchain-fork`. It checks Factory.getPool against the candidate WLD/WETH 0.30% pool, reads the Witnet ETH/USD-6 feed, uses an impersonated pool account with a finite allowance to let GasReserve pull WLD automatically from Development, executes WLD → WETH → native ETH, and verifies the operator reaches the USD 3 test target. It does not send transactions to Mainnet.
+- Safe transaction preparation: `npm run prepare:gas-reserve-safe-batches`. It outputs an importable Safe batch for one-time adapter binding and a separate finite WLD allowance approval for the Development treasury. It does not sign or broadcast transactions.
 
 ```bash
 npm run keeper:gas-reserve
 ```
 
-Required secret/environment values:
+Required keeper secret/environment values:
 - `GAS_RESERVE_ADDRESS`: deployed GasReserve address.
 - `GAS_RESERVE_KEEPER_PRIVATE_KEY`: private key for the dedicated keeper EOA; store only in the hosting provider's secret manager.
 - `WORLDCHAIN_RPC_URL`: World Chain Mainnet RPC.
@@ -82,3 +83,18 @@ Optional:
 - `GAS_RESERVE_ALERT_WEBHOOK`: webhook for operational alerts.
 
 Before activation, the Development treasury owner must approve a finite WLD allowance to GasReserve through the Safe/treasury's normal signing flow. Set that allowance to the approved gas budget; the contract's daily and per-refill limits remain additional on-chain caps. Schedule the keeper at a short interval (recommended: once per minute). The separate keeper wallet must be funded with a small native-ETH operating balance to pay transaction gas; this funding is not taken from prize, creator, liquidity or Development WLD allocations. Do not reuse the operator's private key or the Safe owner's private key.
+
+
+### Safe setup batch preparation
+
+Set the following environment values before running `npm run prepare:gas-reserve-safe-batches`:
+
+- `ADMIN_SAFE_ADDRESS`: the administrative Safe that owns the adapter.
+- `GAS_RESERVE_ADDRESS`: deployed GasReserve contract.
+- `GAS_RESERVE_ADAPTER_ADDRESS`: deployed Uniswap adapter.
+- `DEVELOPMENT_TREASURY_ADDRESS`: the fixed Development treasury address.
+- `WLD_TOKEN_ADDRESS`: official World Chain WLD token.
+- `GAS_RESERVE_WLD_ALLOWANCE`: finite approved WLD amount in human-readable WLD units (18 decimals).
+- Optional `DEVELOPMENT_TREASURY_SAFE_ADDRESS`: set when the Development treasury itself is a Safe, to generate its own importable Safe batch.
+
+The generated JSON only prepares transactions. The administrative Safe must sign the adapter binding. The Development treasury owner must separately sign the finite WLD allowance approval. Review both before signing; nothing is submitted automatically.
