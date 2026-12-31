@@ -1,0 +1,44 @@
+name: Ranking indexer checks
+
+on:
+  pull_request:
+    paths:
+      - "contracts/**"
+      - "render/production.yaml"
+      - ".github/workflows/ranking-indexer-checks.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "contracts/**"
+      - "render/production.yaml"
+      - ".github/workflows/ranking-indexer-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  ranking-indexer:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --include=optional --no-audit --no-fund
+
+      - name: Run ranking indexer unit and integration tests
+        run: npm run test:indexer
+
+      - name: Validate indexer server syntax
+        run: node --check scripts/ranking-indexer-server.js
