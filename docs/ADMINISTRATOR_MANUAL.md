@@ -14,7 +14,6 @@ A la fecha de esta versión:
 - El despliegue de fork de CI es una simulación local: que el informe muestre la billetera designada como owner **no le concede permisos en Mainnet**.
 - La Safe independiente `0x9980305c44450fC469b307640F6861eCE6Ec2cA2` fue creada en World Chain con un propietario y umbral 1/1, controlada por la EOA MetaMask independiente. La cuenta personal World Money queda fuera de la administración del proyecto.
 - El usuario confirmó en Safe la dirección, la EOA propietaria, umbral 1/1, ausencia de módulos y versión de contrato; también compartió la ficha de dirección en WorldScan. Esta confirmación valida la configuración operativa de la Safe, pero no la convierte todavía en owner de contratos WORLD COLONIES, porque esos contratos aún no están desplegados.
-- El workflow histórico de Sepolia y su dirección EOA MetaMask no representan el owner administrativo Mainnet.
 - La administración prevista utiliza la Safe independiente 1/1, controlada por la EOA MetaMask independiente. El flujo de firma y la interfaz administrativa deben conectarse a esa Safe; no se debe tratar la cuenta personal World Money como owner ni asumir que MiniKit administra directamente esta Safe.
 
 **Conclusión:** todavía no es un problema de que estés conectando mal la billetera. Faltan el despliegue/configuración Mainnet y una ruta de firma compatible con la billetera administradora elegida. No importes ni compartas tu frase semilla o clave privada en World App, GitHub, Render ni conmigo para intentar resolverlo.
