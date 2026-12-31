@@ -14,7 +14,11 @@ async function run(){
  await assert.rejects(validateAdminOwner({address,provider:provider("0x"),ethers,ownerType:"safe"}),/no tiene bytecode/);
  const safe=await validateAdminOwner({address,provider:provider(code),ethers:safeEthers(),ownerType:"safe"});
  assert.equal(safe.type,"safe");
- await assert.rejects(validateAdminOwner({address,provider:provider(code),ethers:safeEthers([address],1n),ownerType:"safe"}),/tres propietarios/);
+ const singleOwnerSafe=await validateAdminOwner({address,provider:provider(code),ethers:safeEthers([address],1n),ownerType:"safe"});
+ assert.equal(singleOwnerSafe.type,"safe");
+ await assert.rejects(validateAdminOwner({address,provider:provider(code),ethers:safeEthers([address,address],1n),ownerType:"safe"}),/propietarios únicos/);
+ await assert.rejects(validateAdminOwner({address,provider:provider(code),ethers:safeEthers([address],2n),ownerType:"safe"}),/umbral válido/);
+ await assert.rejects(validateAdminOwner({address,provider:provider(code),ethers:safeEthers([address],1n,["0x"+"4".repeat(40)]),ownerType:"safe"}),/ningún módulo/);
  await assert.rejects(validateAdminOwner({address,provider:provider(code),ethers,ownerType:"auto"}),/no se pudo verificar como Safe/);
  await assert.rejects(validateAdminOwner({address:zero,provider:provider("0x"),ethers,ownerType:"eoa"}),/válida y no nula/);
  console.log("Admin owner validation tests passed.");
