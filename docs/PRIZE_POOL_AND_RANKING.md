@@ -119,3 +119,9 @@ Al ejecutar un ataque, el contrato actualiza la producción pendiente hasta el t
 - Alojar y monitorear el indexador y configurar `rankingApiUrl`.
 - Completar revisión interna de seguridad y simulaciones. No se contratará auditoría externa paga.
 - No fusionar ni desplegar sin autorización expresa.
+
+## 7. Fuente oficial de clasificación y premios
+
+La clasificación que determina los puestos y los importes de premios es exclusivamente la generada por el indexador externo, a partir de un snapshot on-chain verificable y publicada mediante una raíz Merkle en `MerklePrizeVault`. El indexador aplica los desempates A–D definidos en la sección 3 y limita la asignación a las primeras 100 posiciones.
+
+`RankingEngine.sol` es un componente on-chain heredado de un modo alternativo. Su ordenamiento por puntuación y dirección de wallet no implementa los desempates A–D, y su política histórica de incluir todo un empate en el corte podía superar las 100 entradas. Por eso no es una fuente válida para la clasificación oficial ni para distribuir premios. La interfaz administrativa y pública debe utilizar el indexador Merkle; si este no está configurado, debe mostrar el ranking oficial como no disponible y bloquear el cierre y los pagos alternativos.
