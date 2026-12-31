@@ -23,13 +23,13 @@ Este runbook separa el despliegue de prueba ya existente de cualquier despliegue
 
 ## 3. Parámetros de despliegue
 
-Los scripts aceptan parámetros de entorno y contemplan World Chain Mainnet (480) con confirmaciones explícitas. `SEASON_DURATION_DAYS`, `LAND_PRESALE_DURATION_SECONDS`, `LAND_PRICE_WLD`, `COMBAT_AVATAR_PRICE_WLD`, `SHIELD_PRICE_WLD` y `ATTACK_BOOST_PRICE_WLD` se configuran de forma independiente en cada temporada. La duración de preventa predeterminada es 72 horas, pero puede cambiarse; la duración de temporada predeterminada es 15 días, pero también es configurable. El margen de inicio se calcula como preventa configurada más tiempo de preparación. Los precios quedan congelados al comenzar la temporada. `deploy-season-modules.js` verifica los parámetros guardados on-chain y exige margen suficiente para completar el despliegue antes de que empiece la preventa.
+Los scripts aceptan parámetros de entorno y contemplan World Chain Mainnet (480) con confirmaciones explícitas. `SEASON_DURATION_DAYS`, `LAND_PRESALE_DURATION_SECONDS`, `LAND_PRICE_WLD`, `COMBAT_AVATAR_PRICE_WLD`, `SHIELD_PRICE_WLD` y `ATTACK_BOOST_PRICE_WLD` se configuran de forma independiente en cada temporada. La duración de preventa predeterminada es 72 horas, pero puede cambiarse; la duración de temporada predeterminada es 15 días, pero también es configurable. El margen de inicio se calcula como preventa configurada más tiempo de preparación. Los precios y la duración de preventa quedan congelados al comenzar la preventa; el contrato impide modificar los parámetros desde ese instante. `deploy-season-modules.js` verifica los parámetros guardados on-chain y exige margen suficiente para completar el despliegue antes de que empiece la preventa.
 
 | Variable | Default | Estado |
 |---|---:|---|
 | `LAND_PRICE_WLD` | 1 en testnet | Configurable por temporada; Mainnet exige valor explícito |
-| `COMBAT_AVATAR_PRICE_WLD` | 2.5 en testnet | Configurable por temporada antes del inicio |
-| `SHIELD_PRICE_WLD` | 0.05 | Configurable por temporada antes del inicio |
+| `COMBAT_AVATAR_PRICE_WLD` | 2.5 en testnet | Configurable por temporada antes del inicio de la preventa |
+| `SHIELD_PRICE_WLD` | 0.05 | Configurable por temporada antes del inicio de la preventa |
 | `ATTACK_BOOST_PRICE_WLD` | 0.05 | Configurable por temporada antes del inicio |
 | `CONSUMABLE_PRIZE_BPS` | 7250 | Reparto fijo aprobado |
 | `CONSUMABLE_DEVELOPMENT_BPS` | 1250 | Reparto fijo aprobado |
@@ -44,7 +44,7 @@ Los scripts aceptan parámetros de entorno y contemplan World Chain Mainnet (480
 | `DEVELOPMENT_TREASURY_ADDRESS` | requerido | Dirección verificada |
 | `CREATOR_TREASURY_ADDRESS` | requerido | Dirección verificada |
 
-La duración de preventa se guarda por temporada en `SeasonManager` mediante `setLandPresaleDuration`; su valor predeterminado es 72 horas, pero puede ser cualquier cantidad de segundos uint64, incluso cero. La duración total se configura en días enteros al crear cada temporada. Los precios de parcelas, avatares, escudos y potenciadores se configuran por temporada en `SeasonManager` antes del inicio y quedan congelados al comenzar. El reparto de parcelas, avatares y consumibles es fijo: 72,5/12,5/10/5. `CombatConsumables` y los scripts rechazan cualquier reparto alternativo. Mainnet exige que el despliegue proporcione explícitamente los precios económicos aprobados.
+La duración de preventa se guarda por temporada en `SeasonManager` mediante `setLandPresaleDuration`; su valor predeterminado es 72 horas, pero puede ser cualquier cantidad de segundos uint64, incluso cero. La duración total se configura en días enteros al crear cada temporada. Los precios de parcelas, avatares, escudos y potenciadores se configuran por temporada en `SeasonManager` y quedan congelados al comenzar la preventa. La duración de preventa también se congela en ese momento; el panel programa el inicio con margen suficiente para configurar los valores antes de esa fecha. El reparto de parcelas, avatares y consumibles es fijo: 72,5/12,5/10/5. `CombatConsumables` y los scripts rechazan cualquier reparto alternativo. Mainnet exige que el despliegue proporcione explícitamente los precios económicos aprobados.
 
 ## 4. Despliegue de una temporada nueva
 
