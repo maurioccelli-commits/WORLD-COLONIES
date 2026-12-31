@@ -59,7 +59,7 @@ test("vacant top-30 prize positions are redistributed equally among actual winne
  // The vacant 20 positions represent 20% of the pool, redistributed equally: +2% per winner.
  assert.equal(winners[0].amount,22000n);
  assert.equal(winners[1].amount,17000n);
- assert.equal(winners[9].amount,2200n);
+ assert.equal(winners[9].amount,4000n);
  assert.equal(winners.reduce((sum,row)=>sum+row.amount,0n),100000n);
  assert.equal(winners[0].rank,1);
  assert.equal(winners[9].rank,10);
