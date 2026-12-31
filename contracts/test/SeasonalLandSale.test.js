@@ -241,7 +241,7 @@ describe("Seasonal land sale", function () {
     expect(await wld.balanceOf(await vault.getAddress())).to.equal(prize+price*7250n/10000n);
     expect(await vault.prizePool(1)).to.equal(prize+price*7250n/10000n);
     expect(await wld.balanceOf(development.address)).to.equal(dev+price*1250n/10000n);
-    expect(await wld.balanceOf(creator.address)).to.equal(creatorShare+price-price*7250n/10000n-price*1250n/10000n-price*0n/10000n);
+    expect(await wld.balanceOf(creator.address)).to.equal(creatorShare+price-price*7250n/10000n-price*1250n/10000n-price*500n/10000n);
     const events=receipt.logs.flatMap(log=>{try{const parsed=sale.interface.parseLog(log);return parsed?[parsed]:[]}catch{return[]}});
     expect(events.filter(event=>event.name==="LandPurchased")).to.have.length(100);
     expect(events.filter(event=>event.name==="LandsPurchased")).to.have.length(1);
