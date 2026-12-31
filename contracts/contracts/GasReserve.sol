@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+
+interface IEthUsdFeed {
+    function decimals() external view returns (uint8);
+    function latestRoundData() external view returns (
+        uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound
+    );
+}
+
+/// @dev Adapter must swap exactly the requested WLD and return native ETH to this contract.
+interface IWorldChainWldToNativeEthAdapter {
+    function swapWldForNativeEth(uint256 amountIn, uint256 minEthOut, uint256 deadline)
+        external returns (uint256 ethOut);
+}
+
+/// @title GasReserve
+/// @notice Holds a separately-budgeted WLD gas reserve and replenishes one EOA with native ETH.
+/// @dev Keeper can trigger only. Safe owner controls funding, adapter, oracle, limits and pause.
+contract GasReserve is Ownable, ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
+    error ZeroAddress();
+    error InvalidConfiguration();
+    error NotDevelopmentTreasury();
+    error NotKeeper();
+    error Paused();
+    error StaleOrInvalidOracle();
+    error BelowThresholdNotMet();
+    error CooldownActive();
+    error DailyLimitExceeded();
+    error RefillLimitExceeded();
+    error InsufficientWldBudget();
+    error AdapterReturnedWrongAmount();
+    error NativeTransferFailed();
+    error DeadlineExpired();
+
+    IERC20 public immutable wld;
+    address public immutable developmentTreasury;
+    address public immutable operator;
+    IEthUsdFeed public ethUsdFeed;
+    IWorldChainWldToNativeEthAdapter public adapter;
+    address public keeper;
+
+    uint256 public minimumOperatorUsd; // 6 decimals
+    uint256 public targetOperatorUsd;  // 6 decimals
+    uint256 public maxWldPerRefill;
+    uint256 public maxWldPerDay;
+    uint256 public cooldownSeconds;
+    uint256 public lastRefillAt;
+    uint256 public spentToday;
+    uint256 public spendingDay;
+    bool public paused;
+
+    event Funded(address indexed treasury, uint256 amount);
+    event Refilled(uint256 wldSpent, uint256 ethReceived, uint256 operatorBalance, uint256 ethUsdPrice);
+    event ConfigurationChanged();
+    event PauseChanged(bool paused);
+
+    modifier onlyKeeper() {
+        if (msg.sender != keeper && msg.sender != owner()) revert NotKeeper();
+        _;
+    }
+
+    modifier whenNotPaused() {
+        if (paused) revert Paused();
+        _;
+    }
+
+    constructor(
+        address safeOwner,
+        address wldToken,
+        address devTreasury,
+        address operatorEoa,
+        address keeperAddress,
+        address ethUsdOracle,
+        address swapAdapter,
+        uint256 minUsd6,
+        uint256 targetUsd6,
+        uint256 maxWldRefill,
+        uint256 maxWldDaily,
+        uint256 cooldown
+    ) Ownable(safeOwner) {
+        if (safeOwner == address(0) || wldToken == address(0) || devTreasury == address(0) ||
+            operatorEoa == address(0) || keeperAddress == address(0) || ethUsdOracle == address(0) ||
+            swapAdapter == address(0)) revert ZeroAddress();
+        if (minUsd6 == 0 || targetUsd6 <= minUsd6 || maxWldRefill == 0 ||
+            maxWldDaily < maxWldRefill || cooldown == 0) revert InvalidConfiguration();
+        wld = IERC20(wldToken);
+        developmentTreasury = devTreasury;
+        operator = operatorEoa;
+        keeper = keeperAddress;
+        ethUsdFeed = IEthUsdFeed(ethUsdOracle);
+        adapter = IWorldChainWldToNativeEthAdapter(swapAdapter);
+        minimumOperatorUsd = minUsd6;
+        targetOperatorUsd = targetUsd6;
+        maxWldPerRefill = maxWldRefill;
+        maxWldPerDay = maxWldDaily;
+        cooldownSeconds = cooldown;
+    }
+
+    receive() external payable {}
+
+    /// @notice Development treasury explicitly funds this contract; no other treasury is accepted.
+    function fundFromDevelopment(uint256 amount) external {
+        if (msg.sender != developmentTreasury) revert NotDevelopmentTreasury();
+        if (amount == 0) revert InvalidConfiguration();
+        wld.safeTransferFrom(msg.sender, address(this), amount);
+        emit Funded(msg.sender, amount);
+    }
+
+    function refill(uint256 amountWldIn, uint256 minEthOut, uint256 deadline)
+        external onlyKeeper whenNotPaused nonReentrant returns (uint256 ethOut)
+    {
+        if (deadline < block.timestamp) revert DeadlineExpired();
+        if (amountWldIn == 0 || amountWldIn > maxWldPerRefill) revert RefillLimitExceeded();
+        if (block.timestamp < lastRefillAt + cooldownSeconds) revert CooldownActive();
+
+        (uint256 price, uint8 decimals_) = _readEthUsdPrice();
+        uint256 operatorBalance = operator.balance;
+        uint256 operatorUsd6 = _ethToUsd6(operatorBalance, price, decimals_);
+        if (operatorUsd6 >= minimumOperatorUsd) revert BelowThresholdNotMet();
+
+        uint256 day = block.timestamp / 1 days;
+        if (day != spendingDay) {
+            spendingDay = day;
+            spentToday = 0;
+        }
+        if (spentToday + amountWldIn > maxWldPerDay) revert DailyLimitExceeded();
+        if (wld.balanceOf(address(this)) < amountWldIn) revert InsufficientWldBudget();
+
+        uint256 targetWei = _usd6ToEth(targetOperatorUsd, price, decimals_);
+        uint256 desiredEth = targetWei > operatorBalance ? targetWei - operatorBalance : 0;
+        if (desiredEth == 0 || minEthOut == 0) revert InvalidConfiguration();
+
+        wld.forceApprove(address(adapter), amountWldIn);
+        uint256 beforeEth = address(this).balance;
+        ethOut = adapter.swapWldForNativeEth(amountWldIn, minEthOut, deadline);
+        wld.forceApprove(address(adapter), 0);
+        uint256 received = address(this).balance - beforeEth;
+        if (received != ethOut || received < minEthOut) revert AdapterReturnedWrongAmount();
+        // Never forward more than needed to reach the configured USD target.
+        uint256 forwardAmount = received > desiredEth ? desiredEth : received;
+        (bool ok,) = payable(operator).call{value: forwardAmount}("");
+        if (!ok) revert NativeTransferFailed();
+
+        lastRefillAt = block.timestamp;
+        spentToday += amountWldIn;
+        emit Refilled(amountWldIn, forwardAmount, operator.balance, price);
+        return forwardAmount;
+    }
+
+    function setConfiguration(
+        address newKeeper,
+        address newOracle,
+        address newAdapter,
+        uint256 minUsd6,
+        uint256 targetUsd6,
+        uint256 maxWldRefill,
+        uint256 maxWldDaily,
+        uint256 cooldown
+    ) external onlyOwner {
+        if (newKeeper == address(0) || newOracle == address(0) || newAdapter == address(0)) revert ZeroAddress();
+        if (minUsd6 == 0 || targetUsd6 <= minUsd6 || maxWldRefill == 0 ||
+            maxWldDaily < maxWldRefill || cooldown == 0) revert InvalidConfiguration();
+        keeper = newKeeper;
+        ethUsdFeed = IEthUsdFeed(newOracle);
+        adapter = IWorldChainWldToNativeEthAdapter(newAdapter);
+        minimumOperatorUsd = minUsd6;
+        targetOperatorUsd = targetUsd6;
+        maxWldPerRefill = maxWldRefill;
+        maxWldPerDay = maxWldDaily;
+        cooldownSeconds = cooldown;
+        emit ConfigurationChanged();
+    }
+
+    function setPaused(bool value) external onlyOwner {
+        paused = value;
+        emit PauseChanged(value);
+    }
+
+    function _readEthUsdPrice() internal view returns (uint256 price, uint8 decimals_) {
+        (uint80 roundId, int256 answer,, uint256 updatedAt, uint80 answeredInRound) =
+            ethUsdFeed.latestRoundData();
+        decimals_ = ethUsdFeed.decimals();
+        if (answer <= 0 || updatedAt == 0 || updatedAt > block.timestamp ||
+            block.timestamp - updatedAt > 1 hours || answeredInRound < roundId || decimals_ > 18) {
+            revert StaleOrInvalidOracle();
+        }
+        price = uint256(answer);
+    }
+
+    function _ethToUsd6(uint256 ethAmount, uint256 price, uint8 feedDecimals) internal pure returns (uint256) {
+        return ethAmount * price * 1e6 / (1 ether * (10 ** feedDecimals));
+    }
+
+    function _usd6ToEth(uint256 usd6, uint256 price, uint8 feedDecimals) internal pure returns (uint256) {
+        return usd6 * 1 ether * (10 ** feedDecimals) / (price * 1e6);
+    }
+}
