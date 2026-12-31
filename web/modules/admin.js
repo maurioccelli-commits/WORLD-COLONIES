@@ -797,7 +797,7 @@ async function runPrizeAuditCheck(id){
   setText("prizeAuditCheck"+id+"Status","FALLO · "+(e.shortMessage||e.message||String(e)));
   try{const a=prizeAuditContract();if(await a.auditCheckPassed(seasonId,id))await submitAdminOperations([{to:addr("prizeVault"),abi:PRIZE_AUDIT_ABI,method:"setAuditCheck",args:[seasonId,id,false]}],"WORLD COLONIES · Invalidar auditoría","Invalidar la comprobación fallida "+labels[id]+" de temporada "+seasonId+".")}catch(reset){setText("prizeAuditSummary","Error de comprobación y de invalidación: "+(reset.message||String(reset)))}
   await refreshPrizeAuditPanel();
- }finally{setDisabled("prizeAuditCheck"+id+"Btn",!adminExecutionReady)}
+ }finally{await refreshPrizeAuditPanel()}
 }
 async function cancelPrizeRoot(){
  try{
