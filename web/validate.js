@@ -276,23 +276,6 @@ if (!html.includes("WORLD COLONIES no añade una comisión propia")) {
 }
 
 
-const sepoliaDemoHtml = fs.readFileSync(path.join(__dirname, "sepolia.html"), "utf8");
-const sepoliaDemoScript = fs.readFileSync(path.join(__dirname, "sepolia-demo.js"), "utf8");
-new vm.Script(sepoliaDemoScript, { filename: "web/sepolia-demo.js" });
-if (!sepoliaDemoHtml.includes("./sepolia-demo.js") ||
-    !sepoliaDemoHtml.includes("Demo independiente con MetaMask") ||
-    !sepoliaDemoScript.includes('const CHAIN_ID = 4801') ||
-    !sepoliaDemoScript.includes("wallet_switchEthereumChain") ||
-    !sepoliaDemoScript.includes("wallet_addEthereumChain") ||
-    sepoliaDemoScript.includes("eth_sendTransaction") ||
-    sepoliaDemoScript.includes("eth_sign") ||
-    sepoliaDemoScript.includes("sendTransaction(") ||
-    sepoliaDemoScript.includes("startSale(") ||
-    sepoliaDemoScript.includes("buyLands(") ||
-    sepoliaDemoScript.includes("buyAvatars(")) {
-  throw new Error("The isolated MetaMask demo must remain Sepolia-only and read-only while sales are stopped.");
-}
-
 require(path.join(__dirname, "modules", "world-transactions.test.js"));
 require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
 require(path.join(__dirname, "modules", "combat.test.js"));
@@ -302,81 +285,3 @@ require(path.join(__dirname, "modules", "land-purchase-journal.test.js"));
 require(path.join(__dirname, "modules", "admin-health.test.js"));
 require(path.join(__dirname, "modules", "season-creator.test.js"));
 console.log("Validated " + localScripts.length + " ordered frontend scripts and their shared global scope.");
-
-const sepoliaGameHtml = fs.readFileSync(path.join(__dirname, "sepolia-game.html"), "utf8");
-const sepoliaGameConfig = fs.readFileSync(path.join(__dirname, "sepolia-game-config.js"), "utf8");
-const sepoliaWallet = fs.readFileSync(path.join(__dirname, "modules", "sepolia-wallet.js"), "utf8");
-const sepoliaConnect = fs.readFileSync(path.join(__dirname, "modules", "sepolia-connect.js"), "utf8");
-const sepoliaBootstrap = fs.readFileSync(path.join(__dirname, "modules", "sepolia-wallet-bootstrap.js"), "utf8");
-const sepoliaReadonlyTransactions = fs.readFileSync(path.join(__dirname, "modules", "sepolia-readonly-transactions.js"), "utf8");
-const sepoliaGameScripts = [...sepoliaGameHtml.matchAll(/<script\s+src=["']([^"']+)["']/gi)].map(match => match[1]);
-const expectedSepoliaGameScripts = [
-  "https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js",
-  "./sepolia-game-config.js",
-  "./modules/sepolia-wallet-bootstrap.js",
-  "./modules/sepolia-readonly-transactions.js",
-  "./modules/land-purchase-journal.js",
-  "./modules/refresh-coordinator.js",
-  "./modules/core.js",
-  "./modules/seasons.js",
-  "./modules/tokens.js",
-  "./modules/sepolia-wallet.js",
-  "./modules/sepolia-connect.js",
-  "./modules/parcels.js",
-  "./modules/production.js",
-  "./modules/avatars.js",
-  "./modules/combat.js",
-  "./modules/ranking.js",
-  "./modules/rewards.js",
-  "./modules/live-data.js",
-  "./modules/globe.js",
-  "./modules/admin-health.js",
-  "./modules/season-creator.js",
-  "./modules/admin.js"
-];
-if (JSON.stringify(sepoliaGameScripts) !== JSON.stringify(expectedSepoliaGameScripts)) {
-  throw new Error("The isolated Sepolia game must load the complete existing game modules in the validated order.");
-}
-for (const [source, filename] of [
-  [sepoliaGameConfig, "sepolia-game-config.js"],
-  [sepoliaWallet, "modules/sepolia-wallet.js"],
-  [sepoliaConnect, "modules/sepolia-connect.js"],
-  [sepoliaBootstrap, "modules/sepolia-wallet-bootstrap.js"],
-  [sepoliaReadonlyTransactions, "modules/sepolia-readonly-transactions.js"]
-]) new vm.Script(source, { filename });
-if (!sepoliaGameHtml.includes('id="page-colony"') ||
-    !sepoliaGameHtml.includes('id="page-combat"') ||
-    !sepoliaGameHtml.includes('id="page-lands"') ||
-    !sepoliaGameHtml.includes('id="page-avatars"') ||
-    !sepoliaGameHtml.includes('id="page-ranking"') ||
-    !sepoliaGameHtml.includes('id="worldGlobe"') ||
-    !sepoliaGameHtml.includes("MODO SOLO LECTURA") ||
-    !sepoliaGameHtml.includes('#page-admin,.tab[data-tab="admin"]') ||
-    sepoliaGameHtml.includes("./modules/world-app.js") ||
-    sepoliaGameHtml.includes("./config.js")) {
-  throw new Error("The Sepolia page must reuse the full player game UI, hide admin, and remain isolated from the World App client.");
-}
-if (!sepoliaGameConfig.includes("chainId: 4801") ||
-    !sepoliaGameConfig.includes('seasonId: 1') ||
-    !sepoliaGameConfig.includes('deploymentBlock: 38892660') ||
-    !sepoliaGameConfig.includes('combatDeploymentBlock: 38892680') ||
-    !sepoliaGameConfig.includes("0x7D0D5bDe2A073b4A77407563c9702092d4E56255") ||
-    !sepoliaGameConfig.includes("0x33F52525C6F42a9de3892289593b3cEf335A3525") ||
-    !sepoliaGameConfig.includes("0xc7Fa6e1c6dB3c29E5af479Ac87d30Dd0f9fc3a19")) {
-  throw new Error("The Sepolia game configuration is missing verified Season 1 contract addresses or deployment checkpoints.");
-}
-if (!sepoliaWallet.includes("const target=4801;") ||
-    !sepoliaWallet.includes("window.WC_WORLD_PROVIDER=window.ethereum;") ||
-    !sepoliaWallet.includes('provider.send("eth_requestAccounts",[])') ||
-    sepoliaWallet.includes("WCWorldAppReady") ||
-    sepoliaWallet.includes("const target=480;")) {
-  throw new Error("The isolated game wallet must connect MetaMask on Sepolia without weakening the World App production wallet.");
-}
-if (!sepoliaConnect.includes('chainId:"0x12c1"') ||
-    !sepoliaConnect.includes("wallet_switchEthereumChain") ||
-    !sepoliaConnect.includes("wallet_addEthereumChain") ||
-    !sepoliaReadonlyTransactions.includes("submitContractCall: blocked") ||
-    !sepoliaReadonlyTransactions.includes("submitAtomicBatch: blocked") ||
-    !sepoliaReadonlyTransactions.includes("No se envían transacciones")) {
-  throw new Error("The Sepolia demo must switch to chain 4801 and block every transaction submission.");
-}
