@@ -128,15 +128,17 @@ async function main() {
   const price = ethers.parseUnits(landPriceWld, 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
   const landPresaleDurationSeconds = BigInt(process.env.LAND_PRESALE_DURATION_SECONDS || "259200");
+  const defaultPresaleDurationSeconds = 3n * 86400n; // Must match SeasonManager.LAND_PRESALE_DURATION.
+  const configurationLeadSeconds = landPresaleDurationSeconds > defaultPresaleDurationSeconds ? landPresaleDurationSeconds : defaultPresaleDurationSeconds;
   const minimumSetupLeadSeconds = BigInt(process.env.MIN_SEASON_SETUP_LEAD_SECONDS || "3600");
-  const defaultSeasonDelay = (landPresaleDurationSeconds + minimumSetupLeadSeconds).toString();
+  const defaultSeasonDelay = (configurationLeadSeconds + minimumSetupLeadSeconds).toString();
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || defaultSeasonDelay);
   const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
   if (landPresaleDurationSeconds < 0n || landPresaleDurationSeconds > 0xffffffffffffffffn) throw new Error("LAND_PRESALE_DURATION_SECONDS must be a non-negative uint64.");
   if (minimumSetupLeadSeconds < 900n) throw new Error("MIN_SEASON_SETUP_LEAD_SECONDS must be at least 900 seconds.");
   if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
-  if (seasonDelay < landPresaleDurationSeconds + minimumSetupLeadSeconds) {
-    throw new Error("SEASON_START_DELAY_SECONDS must cover the configured parcel presale duration plus the setup lead time.");
+  if (seasonDelay < configurationLeadSeconds + minimumSetupLeadSeconds) {
+    throw new Error("SEASON_START_DELAY_SECONDS must cover the larger of the configured and default parcel presale durations plus the setup lead time.");
   }
 
   const simulationStartBlock = await ethers.provider.getBlockNumber();
