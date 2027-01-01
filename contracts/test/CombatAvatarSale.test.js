@@ -13,7 +13,8 @@ describe("Combat avatar soulbound sale", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Season 1", "S1", now + 1000);
+    await manager.createSeason("Season 1", "S1", now + 1000, 15);
+    await manager.setSeasonPrices(1, ethers.parseEther("1"), ethers.parseEther("2.5"), ethers.parseEther("0.05"), ethers.parseEther("0.05"));
     const season = await manager.seasons(1);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
