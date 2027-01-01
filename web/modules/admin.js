@@ -116,18 +116,22 @@ async function previewSeasonCreation(){
   if(!block)throw Error("No se pudo consultar el último bloque.");
   if(!adminOwnerAddress||owner.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("El propietario de SeasonManager cambió. Volvé a verificar el acceso administrativo.");
   const previous=count>0n?await c.seasons(count):null;
-  const schedule=WCSeasonCreator.buildSchedule(BigInt(block.timestamp),previous?BigInt(previous.endTime):0n,selectedSeasonDuration());
+  const presaleDurationSeconds=WCSeasonCreator.parsePresaleDurationDays($("seasonPresaleDurationDays")?.value);
+  const schedule=WCSeasonCreator.buildSchedule(
+   BigInt(block.timestamp),previous?BigInt(previous.endTime):0n,selectedSeasonDuration(),86400n,presaleDurationSeconds
+  );
   const id=BigInt(count)+1n,phase=formatPhaseDuration(schedule.phaseDurationSeconds);
-  seasonCreationPreview={id,schedule,owner,chainId:BigInt(network.chainId)};
+  seasonCreationPreview={id,schedule,owner,chainId:BigInt(network.chainId),presaleDurationSeconds};
   setText("seasonCreatorPreview",[
    "Temporada propuesta: #"+id+" · duración: "+schedule.durationDays+" días.",
-   "Inicio: "+formatSeasonTimestamp(schedule.startTime)+".",
+   "Preventa: "+(presaleDurationSeconds/WCSeasonCreator.DAY)+" días · apertura: "+formatSeasonTimestamp(schedule.presaleStartTime)+".",
+   "Inicio de temporada: "+formatSeasonTimestamp(schedule.startTime)+".",
    "Fase 1 · Producción: "+formatSeasonTimestamp(schedule.startTime)+" → "+formatSeasonTimestamp(schedule.phaseOneEnd)+" ("+phase+").",
    "Fase 2 · Producción + ataques: "+formatSeasonTimestamp(schedule.phaseOneEnd)+" → "+formatSeasonTimestamp(schedule.phaseTwoEnd)+" ("+phase+").",
    "Fase 3 · Guerra total: "+formatSeasonTimestamp(schedule.phaseTwoEnd)+" → "+formatSeasonTimestamp(schedule.endTime)+" ("+phase+").",
    "Cierre: "+formatSeasonTimestamp(schedule.endTime)+".",
    "Precios iniciales: parcela "+$("seasonLandPrice")?.value+" WLD · avatar "+$("seasonAvatarPrice")?.value+" WLD · escudo "+$("seasonShieldPrice")?.value+" WLD · potenciador "+$("seasonAttackBoostPrice")?.value+" WLD.",
-   "Inicio calculado con 24 h de preparación y sin solapamiento con la temporada anterior."
+   "El calendario reserva 24 h de preparación antes de la apertura de preventa y evita solapamientos con la temporada anterior."
   ].join("\n"));
   if(button){button.disabled=!adminExecutionReady;button.textContent=adminSafeMode?"Preparar operación en Safe":"Crear temporada";}
   return seasonCreationPreview;
