@@ -1,79 +1,57 @@
-# WORLD COLONIES — registro de continuidad
+# Estado de desarrollo — WORLD COLONIES
 
-Última actualización: 2026-12-28 (UTC-03:00)
-Repositorio: maurioccelli-commits/WORLD-COLONIES
-PR de trabajo: [#26](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/26)
-Rama: `optimization/atomic-sales-merkle-ranking`
+## Trabajo activo
 
-## Estado de control
+- Revisión e implementación integral de liquidez estacional en la rama `feature/seasonal-unilateral-liquidity`.
+- PR #39 permanece abierta, en draft y sin fusionar.
+- La integración incluye `SeasonLiquidityManager`, `SeasonLiquidityHook`, despliegue CREATE2 y pruebas de callback.
+- No se ha ejecutado ninguna transacción de despliegue, inicialización de pool ni aporte LP en Mainnet o Sepolia.
 
-- PR #26: abierto, en borrador (`draft=true`), no fusionado.
-- No desplegar esta candidata ni enviar transacciones reales desde ella sin autorización expresa.
-- No activar, reanudar, crear ni ampliar recursos de Render/Railway sin autorización expresa.
-- Render se mantiene para desarrollo. Railway queda como destino de producción cuando el usuario active/pague Hobby.
-- No contratar auditoría externa paga; la revisión será interna mediante pruebas, análisis estático y revisión de permisos e invariantes.
+## Decisiones económicas vigentes
 
-## Último commit y CI
+- Reparto único de todos los ingresos comerciales: 72,5% pozo de premios / 12,5% desarrollo y operación / 10% creador / 5% liquidez.
+- Cada temporada despliega su propio ERC-20. No existe un token global fijo CLY ni un precio de mercado garantizado.
+- El pool inicial se crea con 1 WLD + 20.000 tokens de la temporada. La proporción determina el precio de apertura y no fija el precio posterior.
+- El WLD inicial debe estar provisionado explícitamente en `SeasonLiquidityManager`; no se toma del 5% de ventas ni se transfiere automáticamente desde el deployer.
+- La reserva de hasta 20.000.000 de tokens por temporada es separada del seed inicial.
+- `SEASON_TOKEN_MIN_POOL_RESERVE` es un parámetro explícito de cada temporada. No hay un mínimo económico predeterminado ni un límite arbitrario por wallet.
 
-Último HEAD comprobado: `5d2fa5f4e77e09a57d13bdacb337408ba5fd432d`.
+## Contador global y liquidez automática
 
-Para ese commit:
-- `World Colonies contracts`: success.
-- `Devnet CI`: success.
-- `Contracts CI`: in_progress en la última consulta; el contenedor PostgreSQL temporal inició correctamente, instalación y verificaciones de dependencias pasaron, y compilación estaba ejecutándose.
-- Job `ranking-stress`: success.
-- La prueba PostgreSQL de integración todavía no había comenzado en esa consulta. No declarar validada la persistencia hasta que el step **Test external eligibility indexer and Merkle allocation** termine con éxito.
+- Parcelas, avatares, escudos, potenciadores y demás productos comerciales comparten el contador global de unidades vendidas.
+- Cada 10 unidades genera un lote de aporte LP.
+- El conteo continúa desde la apertura de la preventa hasta el segundo exacto del snapshot final de temporada.
+- El cierre de preventa no liquida ni reinicia el contador. El remanente inferior a 10 se procesa solo en el snapshot final.
+- Los aportes secundarios usan el precio vigente del pool mediante `StateLibrary`, sin swaps; el WLD no emparejado queda pendiente.
+- La posición secundaria es una NFT separada de la posición inicial, fee 3000, tick spacing 60 y rango `-887220` a `+887220`.
 
-La ejecución de Contracts CI es run ID `52353197790`; job Hardhat ID `161925912354`; job ranking-stress ID `161925912967`.
+## Regulación Uniswap v4
 
-## Trabajo PostgreSQL del indexador ya incorporado
+- `SeasonLiquidityHook` forma parte del `PoolKey` desde la inicialización.
+- El Hook se despliega mediante CREATE2 y valida los bits exactos de permisos `0x3550`.
+- Registra el inventario del token de temporada en alta/baja de liquidez, swaps y donaciones.
+- Revierte atómicamente swaps y retiros que dejarían el inventario por debajo del mínimo configurado.
+- `SeasonLiquidityManager` valida que el Hook corresponde al PoolManager, WLD y token de temporada correctos, y que el propio gestor está autorizado como creador del pool.
+- La posición inicial y la secundaria tienen operaciones separadas de aumento, retiro y cobro de comisiones.
 
-Archivos principales:
-- `contracts/scripts/ranking-indexer-store.js`
-- `contracts/scripts/ranking-indexer-server.js`
-- `contracts/scripts/ranking-indexer-postgres.integration.test.cjs`
-- `contracts/scripts/ranking-indexer-postgres.md`
-- `contracts/package.json` y lockfile
-- `.github/workflows/contracts-ci.yml`
+## Administración y despliegue
 
-Comportamientos implementados:
-1. Inserción de candidatos por lotes.
-2. Escritura transaccional de candidatos y cursor por chunk.
-3. Protección contra escrituras antiguas que sobrescriban el cursor/hash más reciente.
-4. Serialización de escaneos concurrentes dentro del proceso por temporada.
-5. En producción, el servidor exige `DATABASE_URL`; no permite iniciar silenciosamente con memoria volátil.
-6. Verifica que el RPC entregue el hash del bloque antes de persistir el cursor.
-7. Prueba opt-in de integración PostgreSQL: recuperación tras reinicio, orden de escrituras/cursor/hash, recuperación de candidatos, rewind y health check.
-8. Contracts CI levanta PostgreSQL 16 efímero para ejecutar la prueba real sin depender de Render/Railway y sin generar gasto de hosting.
-
-Limitación conocida: todavía se requiere una sola instancia del indexador por chain/SeasonManager/season. Falta implementar distributed scan leasing para concurrencia multi-instancia.
-
-## Próximo paso exacto
-
-1. Consultar run `52353197790` y job `161925912354`.
-2. Esperar a que termine compilación, tests unitarios y step de integración PostgreSQL.
-3. Si falla, obtener logs del job, corregir únicamente la causa y esperar CI nuevo.
-4. Si pasa, registrar SHA y resultado exacto del step; después seguir con la siguiente tarea pendiente del proyecto.
-5. Mantener PR #26 en draft, sin merge ni despliegue, hasta autorización explícita.
-
-## Decisiones ya cerradas — no volver a plantearlas como pendientes
-
-- Reparto de ventas: 72,5% premios / 12,5% desarrollo y operación / 10% creador / 5% tesorería de liquidez.
-- Los precios iniciales de referencia son parcela 1 WLD, avatar 2,50 WLD, escudo 0,05 WLD y potenciador 0,05 WLD; precios configurables por temporada antes de iniciar y congelados al comenzar.
-- token de temporada para emparejar liquidez AMM proviene de la tesorería del proyecto. El gestor AMM todavía debe implementarse; no volver a preguntar por la fuente de token de temporada.
-- Las parcelas se venden durante toda la temporada.
-- Los avatares se habilitan automáticamente al comenzar fase 2 según reloj on-chain.
-- El robo afecta únicamente la producción pendiente no reclamada que sigue en la parcela; nunca el token de temporada ya reclamado/acreditado en la wallet.
-- El ataque no bloquea ni quema el token de temporada asignado a los avatares.
-- Defensa y ataque se asignan manualmente por ronda de seis horas; el token de temporada asignado no se quema.
-- Escudo: 0,05 WLD, 3 horas, máximo dos usos diarios por parcela.
-- Potenciador: 0,05 WLD, +25 puntos porcentuales fijos por ataque, máximo 125%.
-- Ranking: indexador externo de hasta 100 ganadores; puntuación histórica on-chain como fuente de verdad; snapshot/Merkle al cierre; claim exige parcela de la temporada y quema token de temporada equivalente a la puntuación exacta antes de pagar.
-- Los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo; premios no reclamados siguen la regla de 30 días.
+- `ADMIN_OWNER_ADDRESS` es la EOA controladora de la Safe; no es la dirección del contrato Safe.
+- La Safe se valida por separado como 1/1, con la EOA aprobada como único owner y sin módulos habilitados.
+- El script no transfiere WLD automáticamente ni inicializa el pool por defecto. `SEED_INITIAL_POOL=false` hasta que exista fondeo explícito y autorización.
+- No fusionar la PR ni desplegar Mainnet sin autorización expresa.
 - No habrá auditoría externa paga.
+
+## Validación pendiente
+
+1. Obtener CI verde en el HEAD más reciente.
+2. Validar los tests de `SeasonLiquidityManager` y `SeasonLiquidityHook`, incluido el cambio de precio entre seed y aporte secundario.
+3. Ejecutar el smoke test real de Uniswap v4 en un fork local de World Chain Mainnet: CREATE2 Hook, seed dual y posición secundaria.
+4. Revisar todos los módulos de venta y el cierre de temporada contra el contador global y el split 72,5/12,5/10/5.
+5. Mantener la PR #39 en draft hasta completar la validación y recibir autorización de merge/despliegue.
 
 ## Infraestructura y gastos
 
 - CI PostgreSQL usa un contenedor temporal de GitHub Actions; no usa Render ni Railway.
-- No se ha creado una base de datos de producción ni se han activado servicios.
+- No se ha creado una base de datos de producción ni se han activado servicios pagos.
 - No almacenar secretos, URLs privadas con credenciales, claves RPC privadas ni claves de wallet en este documento.
