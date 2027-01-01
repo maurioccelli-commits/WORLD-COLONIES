@@ -102,7 +102,7 @@ describe("SeasonLiquidityManager", function () {
     await expect(liquidity.finalizeSeasonSales())
       .to.be.revertedWithCustomError(liquidity, "SalesAlreadyFinalized");
     await expect(parcels.report(1, 0))
-      .to.be.revertedWithCustomError(liquidity, "InvalidSaleAccounting");
+      .to.be.revertedWithCustomError(liquidity, "SalesAlreadyFinalized");
   });
 
   it("allows the owner to cancel after presale and recover unseeded WLD before season end", async function () {
