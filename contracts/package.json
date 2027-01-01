@@ -22,7 +22,6 @@
     "keeper:gas-reserve": "node scripts/gas-reserve-keeper.js",
     "test:gas-reserve-keeper": "hardhat test test/GasReserveKeeper.test.js",
     "test:gas-reserve-worldchain-fork": "HARDHAT_FORK_WORLDCHAIN_MAINNET=true hardhat test test/GasReserveWorldChainFork.test.js",
-    "prepare:gas-reserve-safe-batches": "node scripts/prepare-gas-reserve-safe-batches.js",
     "prepare:gas-reserve-deployment": "node scripts/prepare-gas-reserve-deployment.js",
     "prepare:gas-reserve-safe-batches": "node scripts/prepare-gas-reserve-safe-batches.js",
     "test:gas-reserve-deployment": "hardhat test test/GasReserveDeploymentPreparation.test.js",
