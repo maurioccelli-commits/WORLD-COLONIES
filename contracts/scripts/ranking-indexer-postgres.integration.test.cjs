@@ -51,12 +51,16 @@ test("PostgreSQL ranking state survives reload and protects cursor/hash ordering
       [account]
     );
 
-    await store.rewindSeason({ chainId, managerAddress, seasonId: 1, cursor: 80 });
+    await store.rewindSeason({ chainId, managerAddress, seasonId: 1, cursor: 10 });
     const rewound = await store.loadSeason({
       chainId, managerAddress, seasonId: 1, tokenAddress, fromBlock: 10
     });
-    assert.equal(rewound.cursor, 80);
+    assert.equal(rewound.cursor, 10);
     assert.equal(rewound.lastBlockHash, null);
+    assert.deepEqual(
+      await store.getCandidates({ chainId, managerAddress, seasonId: 1 }),
+      []
+    );
     assert.equal(await store.healthCheck(), true);
   } finally {
     await sql`DELETE FROM ranking_indexer_seasons

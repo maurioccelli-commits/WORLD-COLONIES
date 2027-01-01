@@ -37,7 +37,7 @@ test("a zero-WLD prize pool produces no Merkle prize winners",()=>{
  assert.deepEqual(allocatePrizes(ranked,0n),[]);
 });
 
-test("100-position prize schedule matches the published table and pays all 100 occupied ranks",()=>{
+test("100-position prize schedule matches the configured table and pays all 100 occupied ranks",()=>{
  assert.equal(MAX_WINNERS,100);
  assert.equal(PRIZE_SCHEDULE_BPS.length,100);
  assert.equal(PRIZE_SCHEDULE_BPS.reduce((a,b)=>a+b,0),10000);

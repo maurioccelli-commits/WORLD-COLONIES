@@ -147,7 +147,7 @@ La solución debe añadir una autoridad operativa limitada y revocable, separada
 
 ## Diferencias y parámetros que deben corregirse antes de implementar
 
-- El script actual deploy-season-modules.js está bloqueado explícitamente a World Chain Sepolia (chain ID 4801), mientras web/config.js apunta a World Chain Mainnet (chain ID 480). El panel web de creación también rechaza cualquier red distinta de Sepolia. Hay que separar los entornos y no cambiar la red objetivo por accidente.
+- Los scripts operativos `create-season.js`, `deploy-season-modules.js`, `finalize-season.js` y el verificador están restringidos a World Chain Mainnet (chain ID 480). El frontend de producción también apunta a chain ID 480; no hay fallback a otras redes.
 - El script usa por defecto 10 WLD por parcela, 1 CLY por parcela/hora y 2,5 WLD por avatar. El precio de parcela de 10 WLD sigue siendo un valor provisional del script, no un precio aprobado para Mainnet. Esos defaults no deben convertirse silenciosamente en parámetros de temporada; el panel debe mostrar y exigir confirmación de los valores aprobados antes de desplegar.
 - La integración de Uniswap v4 está implementada y validada en fork local; no existe todavía una posición productiva. La primera siembra espera aprobación del cap CLY y del tamaño de posición, disponibilidad de fondos y ejecución explícita owner/Safe.
 - El indexador está implementado, pero no está alojado y rankingApiUrl continúa vacío.
@@ -155,4 +155,4 @@ La solución debe añadir una autoridad operativa limitada y revocable, separada
 
 ## Límites de seguridad
 
-Preparar o probar este flujo en la rama no autoriza a fusionar el PR, cambiar contratos desplegados, ejecutar transacciones administrativas, provisionar servicios pagos, abrir ventas ni desplegar en Sepolia o Mainnet. Esas acciones requieren autorización separada.
+Preparar o probar este flujo en la rama no autoriza a fusionar el PR, cambiar contratos desplegados, ejecutar transacciones administrativas, provisionar servicios pagos, abrir ventas ni desplegar en Mainnet. Esas acciones requieren autorización separada.

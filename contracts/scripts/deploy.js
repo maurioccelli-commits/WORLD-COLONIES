@@ -30,8 +30,8 @@ function mainnetEconomicValue(name, fallback, chainId) {
   return configured || fallback;
 }
 
-function parseConsumableRevenueSplit(chainId) {
-  const names = ["CONSUMABLE_PRIZE_BPS", "CONSUMABLE_DEVELOPMENT_BPS", "CONSUMABLE_CREATOR_BPS", "CONSUMABLE_LIQUIDITY_BPS"];
+function parseRevenueSplit(chainId) {
+  const names = ["REVENUE_PRIZE_BPS", "REVENUE_DEVELOPMENT_BPS", "REVENUE_CREATOR_BPS", "REVENUE_LIQUIDITY_BPS"];
   const defaults = [7250, 1250, 1000, 500];
   const values = names.map((name, index) => {
     const raw = process.env[name];
@@ -42,7 +42,7 @@ function parseConsumableRevenueSplit(chainId) {
   });
   const approved = [7250, 1250, 1000, 500];
   if (values.some((value, index) => value !== approved[index])) {
-    throw new Error("Consumables revenue split must exactly match the approved 72.5/12.5/10/5 distribution.");
+    throw new Error("All DApp revenue must exactly match the approved 72.5/12.5/10/5 distribution.");
   }
   return values;
 }
@@ -62,26 +62,27 @@ async function main() {
   const avatarPriceWld = mainnetEconomicValue("COMBAT_AVATAR_PRICE_WLD", "2.5", chainId);
   const attackBoostPriceWld = mainnetEconomicValue("ATTACK_BOOST_PRICE_WLD", "0.05", chainId);
   const shieldPriceWld = mainnetEconomicValue("SHIELD_PRICE_WLD", "0.05", chainId);
-  const consumableRevenueSplit = parseConsumableRevenueSplit(chainId);
+  const revenueSplit = parseRevenueSplit(chainId);
 
   const localWorldChainMainnetFork = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true" && network.name === "hardhat" && chainId === 480;
-  const localWorldChainSepoliaFork = process.env.HARDHAT_FORK_WORLDCHAIN_SEPOLIA === "true" && network.name === "hardhat" && chainId === 4801;
-  const localWorldChainFork = localWorldChainMainnetFork || localWorldChainSepoliaFork;
+  const localWorldChainFork = localWorldChainMainnetFork;
   if (chainId === 480 && !localWorldChainMainnetFork) {
     throw new Error(
       "MAINNET BLOCKED: public deployment remains disabled pending explicit authorization, verified Mainnet configuration, current CI and gas validation. " +
       "Do not deploy or accept real WLD."
     );
   }
-  const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
-  if (!localWorldChainFork && (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId)) {
-    throw new Error(`Unsupported chain ID ${chainId}. Expected Sepolia chain ID ${expectedSepoliaChainId}.`);
+  if (!localWorldChainFork && chainId !== 480) {
+    throw new Error(`Unsupported chain ID ${chainId}. WORLD COLONIES production requires World Chain Mainnet (480).`);
   }
 
   // Contract owners may be EOAs, project Safes, or ERC-4337 Smart Accounts.
   // Mainnet simulations/deployments must explicitly state the expected owner type.
   if (process.env.REQUIRE_ADMIN_OWNER_ADDRESS === "true" && !process.env.ADMIN_OWNER_ADDRESS) {
-    throw new Error("ADMIN_OWNER_ADDRESS is required for the Ethereum Sepolia deployment.");
+    throw new Error("ADMIN_OWNER_ADDRESS is required for this deployment.");
+  }
+  if (chainId === 480 && !process.env.ADMIN_OWNER_ADDRESS) {
+    throw new Error("ADMIN_OWNER_ADDRESS must explicitly identify the verified Mainnet Safe; deployer fallback is forbidden.");
   }
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || deployer.address;
   const adminOwnerType = process.env.ADMIN_OWNER_TYPE || "auto";
@@ -103,7 +104,7 @@ async function main() {
     throw new Error("MAX_WINNERS must be 100 and the prize schedule must contain exactly 100 positions.");
   }
 
-  const requireTreasuryAddresses = process.env.REQUIRE_TREASURY_ADDRESSES === "true";
+  const requireTreasuryAddresses = chainId === 480 || process.env.REQUIRE_TREASURY_ADDRESSES === "true";
   if (requireTreasuryAddresses && (!process.env.DEVELOPMENT_TREASURY_ADDRESS || !process.env.CREATOR_TREASURY_ADDRESS)) {
     throw new Error("DEVELOPMENT_TREASURY_ADDRESS and CREATOR_TREASURY_ADDRESS are required for this deployment.");
   }
@@ -123,10 +124,16 @@ async function main() {
 
   const simulationStartBlock = await ethers.provider.getBlockNumber();
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
+  if (chainId === 480 && !wldAddress) {
+    throw new Error("WLD_TOKEN_ADDRESS must identify the real World Chain Mainnet WLD contract; MockWLD deployment is forbidden.");
+  }
   let wld;
   let mockWldAddress = null;
   if (wldAddress) {
     if (!ethers.isAddress(wldAddress)) throw new Error("WLD_TOKEN_ADDRESS is not a valid address.");
+    if (wldAddress.toLowerCase() === ethers.ZeroAddress.toLowerCase()) throw new Error("WLD_TOKEN_ADDRESS must not be the zero address.");
+    const wldCode = await ethers.provider.getCode(wldAddress);
+    if (wldCode === "0x") throw new Error("WLD_TOKEN_ADDRESS has no contract bytecode on the target chain.");
     wld = wldAddress;
   } else {
     const mock = await deployContract("MockWLD");
@@ -140,9 +147,7 @@ async function main() {
 
   console.log("Deploying WORLD COLONIES seasonal core to", localWorldChainMainnetFork
     ? "LOCAL World Chain Mainnet fork (no public transactions)"
-    : localWorldChainSepoliaFork
-      ? "LOCAL World Chain Sepolia fork (no public transactions)"
-      : (chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia"), {
+    : "World Chain Mainnet", {
     chainId,
     deployer: deployer.address,
     adminOwner: adminOwnerAddress,
@@ -214,19 +219,22 @@ async function main() {
     developmentTreasury, creatorTreasury, seasonId,
     ethers.parseEther(shieldPriceWld),
     ethers.parseEther(attackBoostPriceWld),
-    ...consumableRevenueSplit
+    ...revenueSplit
   ]);
 
   let liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
   let liquidityManager = null;
   const deploySeasonLiquidityManager =
     localWorldChainMainnetFork || process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER === "true";
+  if (chainId === 480 && !liquidityTreasuryAddress && !deploySeasonLiquidityManager) {
+    throw new Error("World Chain Mainnet requires a liquidity treasury contract for the approved 5% revenue allocation.");
+  }
   if (deploySeasonLiquidityManager && liquidityTreasuryAddress) {
     throw new Error("Do not combine DEPLOY_SEASON_LIQUIDITY_MANAGER with LIQUIDITY_TREASURY_ADDRESS.");
   }
   if (deploySeasonLiquidityManager) {
-    if (![480, 4801].includes(chainId)) {
-      throw new Error("SeasonLiquidityManager is supported only on World Chain mainnet or World Chain Sepolia.");
+    if (chainId !== 480) {
+      throw new Error("SeasonLiquidityManager is supported only on World Chain Mainnet.");
     }
     const poolManagerAddress = process.env.UNISWAP_V4_POOL_MANAGER_ADDRESS ||
       (chainId === 480 ? WORLDCHAIN_V4_MAINNET.poolManager : "");
@@ -380,7 +388,7 @@ async function main() {
     seasonLiquidityManager: liquidityManager ? await liquidityManager.getAddress() : ethers.ZeroAddress,
     liquidityTreasury: liquidityTreasuryAddress || ethers.ZeroAddress,
     landProgression: await progression.getAddress(),
-    combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : localWorldChainSepoliaFork ? "SIMULATED ON LOCAL WORLD CHAIN SEPOLIA FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : chainId === 11155111 ? "DEPLOYED TO ETHEREUM SEPOLIA" : "DEPLOYED TO WORLD CHAIN SEPOLIA"}; deterministic combat is active only during the configured season window`,
+    combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : "WORLD CHAIN MAINNET"}; deterministic combat is active only during the configured season window`,
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
     avatarSaleStatus: "AUTOMATIC: opens at phase two when the AvatarSales module is configured and not paused",
     provisionalParameters: {
@@ -403,10 +411,8 @@ async function main() {
   let gasOracle = null;
 
   if (localWorldChainFork) {
-    const forkChainId = localWorldChainMainnetFork ? 480 : 4801;
-    const forkRpcUrl = localWorldChainMainnetFork
-      ? (process.env.WORLDCHAIN_MAINNET_FORK_URL || process.env.WORLDCHAIN_RPC_URL || "https://worldchain-mainnet.g.alchemy.com/public")
-      : (process.env.WORLDCHAIN_SEPOLIA_FORK_URL || process.env.WORLDCHAIN_SEPOLIA_RPC_URL || "https://worldchain-sepolia.g.alchemy.com/public");
+    const forkChainId = 480;
+    const forkRpcUrl = process.env.WORLDCHAIN_MAINNET_FORK_URL || process.env.WORLDCHAIN_RPC_URL || "https://worldchain-mainnet.g.alchemy.com/public";
     liveWorldChainProvider = new ethers.JsonRpcProvider(forkRpcUrl, forkChainId);
     const feeHistory = await liveWorldChainProvider.send("eth_feeHistory", ["0xA", "latest", [50]]);
     nextBaseFeeWei = BigInt(feeHistory.baseFeePerGas[feeHistory.baseFeePerGas.length - 1]);
@@ -548,8 +554,8 @@ async function main() {
     feeBreakdown: serializedFeeBreakdown,
     transactionFees,
     note: localWorldChainFork
-      ? `Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain ${localWorldChainMainnetFork ? "Mainnet" : "Sepolia"}. L1 data fees and operator fees were queried from the chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live eth_feeHistory from the matching public network. The separate Uniswap v4 mock-token integration smoke test is reported independently and excluded from deployment fee totals. No signed transaction was broadcast to the public chain.`
-      : "Ethereum Sepolia local-fork simulation report; this report does not estimate World Chain fees."
+      ? "Contract deployments and configuration transactions were mined only inside a local Hardhat fork of World Chain Mainnet. L1 data fees and operator fees were queried from the chain GasPriceOracle predeploy for every transaction; execution gas was repriced using live eth_feeHistory from the matching public network. The separate Uniswap v4 mock-token integration smoke test is reported independently and excluded from deployment fee totals. No signed transaction was broadcast to the public chain."
+      : "World Chain Mainnet deployment report."
   };
   // Exercise the actual Uniswap v4 contracts on a local World Chain Mainnet fork.
   // This uses temporary mock ERC-20s and test-only parameters; it never touches live WLD/CLY or public chain state.

@@ -44,8 +44,8 @@ const PRIZE_VAULT_ABI = [
 
 async function main() {
   const network = await ethers.provider.getNetwork();
-  if (Number(network.chainId) !== 4801) {
-    throw new Error("Este ejecutor de cierre está limitado a World Chain Sepolia (4801). No permite Mainnet.");
+  if (Number(network.chainId) !== 480) {
+    throw new Error("El cierre de temporadas está limitado a World Chain Mainnet (480).");
   }
   if (process.env.CONFIRM_SEASON_FINALIZATION !== "YES") {
     throw new Error("Para enviar las transacciones, configurá CONFIRM_SEASON_FINALIZATION=YES después de revisar temporada y direcciones.");
@@ -109,8 +109,8 @@ async function main() {
   if (
     vaultManager.toLowerCase() !== managerAddress.toLowerCase() ||
     vaultRanking.toLowerCase() !== rankingAddress.toLowerCase() ||
-    !scheduleConfigured || BigInt(scheduleLength) !== 30n
-  ) throw new Error("PrizeVault no está vinculado al manager/ranking de esta temporada o no tiene la tabla aprobada de 30 puestos.");
+    !scheduleConfigured || BigInt(scheduleLength) !== 100n
+  ) throw new Error("PrizeVault no está vinculado al manager/ranking de esta temporada o no tiene la tabla aprobada de 100 puestos.");
 
   const tokenProduction = await token.productionFinalized();
   if (tokenProduction !== await production.productionFinalized()) {

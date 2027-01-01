@@ -41,7 +41,7 @@ A client-side "verified" flag is never proof. Backend verification must succeed 
 
 ## 4. World Chain transaction flow
 
-- Production chain is World Chain Mainnet, chainId 480. Do not silently switch the player to Sepolia or another chain.
+- Production chain is World Chain Mainnet, chainId 480. The player client must reject any other chain and must not offer network switching.
 - Use MiniKit native transaction submission inside World App.
 - For parcel purchases, encode the exact WLD allowance and `buyLands(ids)` call in the same native atomic batch: approve only the exact total, then call the sale contract once.
 - Keep the contract-side `buyLands` maximum of 100 IDs and all existing validation/revert semantics.
@@ -139,7 +139,7 @@ The static web validator now checks the MiniKit wiring for player registration, 
 
 ### Developer Portal permission preparation
 
-After the contracts are deployed and their Mainnet addresses are independently verified, configure the Mini App on World Chain Mainnet (chain ID 480) with the following contract entrypoints. Do not whitelist zero addresses, Sepolia addresses, or unverified addresses.
+After the contracts are deployed and their Mainnet addresses are independently verified, configure the Mini App on World Chain Mainnet (chain ID 480) with the following contract entrypoints. Do not whitelist zero addresses or unverified contract addresses.
 
 | Contract | Entry points used by the Mini App |
 |---|---|

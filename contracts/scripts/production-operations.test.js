@@ -6,38 +6,16 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "../..");
-const workflow = fs.readFileSync(path.join(root, ".github/workflows/sepolia-integration.yml"), "utf8");
 const deploy = fs.readFileSync(path.join(__dirname, "deploy.js"), "utf8");
 const moduleSetup = fs.readFileSync(path.join(__dirname, "deploy-season-modules.js"), "utf8");
-const verifier = fs.readFileSync(path.join(__dirname, "verify-sepolia.js"), "utf8");
 const finalizer = fs.readFileSync(path.join(__dirname, "finalize-season.js"), "utf8");
+const productionVerifier = fs.readFileSync(path.join(__dirname, "verify-mainnet.js"), "utf8");
+const hardhatConfig = fs.readFileSync(path.join(root, "contracts/hardhat.config.js"), "utf8");
+const createSeason = fs.readFileSync(path.join(__dirname, "create-season.js"), "utf8");
 const keeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/season-finalizer.yml"), "utf8");
 const merkleFinalizer = fs.readFileSync(path.join(__dirname, "finalize-merkle-season.js"), "utf8");
 const merkleWorkerWorkflow = fs.readFileSync(path.join(root, ".github/workflows/merkle-season-finalizer.yml"), "utf8");
 const merkleVault = fs.readFileSync(path.join(__dirname, "../contracts/seasonal/MerklePrizeVault.sol"), "utf8");
-
-test("Sepolia workflow passes every required verifier address from the deployment report", () => {
-  const required = [
-    "SEASON_ID", "SEASON_MANAGER_ADDRESS", "PRIZE_VAULT_ADDRESS",
-    "PLAYER_REGISTRY_ADDRESS", "ADMIN_ASSET_CONTROLLER_ADDRESS",
-    "LAND_NFT_ADDRESS", "LAND_SALE_ADDRESS", "AVATAR_NFT_ADDRESS",
-    "AVATAR_SALE_ADDRESS", "PRODUCTION_ENGINE_ADDRESS",
-    "RANKING_ENGINE_ADDRESS", "COMBAT_ENGINE_ADDRESS",
-    "LAND_PROGRESSION_ADDRESS", "SEASON_EVENT_ENGINE_ADDRESS",
-    "EXPECTED_ADMIN_OWNER_ADDRESS", "EXPECTED_WLD_TOKEN_ADDRESS"
-  ];
-  for (const key of required) {
-    if (key === "SEASON_ID") {
-      assert.ok(verifier.includes("process.env.SEASON_ID"), "verifier requires SEASON_ID");
-    } else {
-      assert.ok(
-        verifier.includes('requiredAddress("' + key + '")') || verifier.includes("requiredAddress('" + key + "')"),
-        "verifier requires " + key
-      );
-    }
-    assert.ok(workflow.includes(key + ": data."), "workflow must populate " + key);
-  }
-});
 
 test("season module setup accepts only the approved consumables revenue split", () => {
   assert.match(moduleSetup, /const approved = \[7250, 1250, 1000, 500\]/);
@@ -52,7 +30,7 @@ test("initial deployment validates explicit EOA, Safe or Smart Account owner typ
   assert.match(deploy, /chainId === 480 && !process\.env\.ADMIN_OWNER_TYPE/);
 });
 
-test("initial Sepolia deployment creates and binds the season event engine", () => {
+test("production deployment creates and binds the season event engine", () => {
   assert.match(deploy, /deployContract\("SeasonEventEngine"/);
   assert.match(deploy, /manager\.setSeasonEventEngine\(seasonId, await eventEngine\.getAddress\(\)\)/);
   assert.match(deploy, /seasonEventEngine: await eventEngine\.getAddress\(\)/);
@@ -63,7 +41,50 @@ test("keeper refuses a mismatched production engine and requires the configured 
   assert.match(finalizer, /PRODUCTION_ENGINE_ADDRESS no coincide/);
   assert.match(finalizer, /PRIZE_VAULT_ADDRESS debe ser un contrato desplegado/);
   assert.match(finalizer, /prizeVault\.rankingEngineOf\(seasonId\)/);
-  assert.match(finalizer, /BigInt\(scheduleLength\) !== 30n/);
+  assert.match(finalizer, /BigInt\(scheduleLength\) !== 100n/);
+});
+
+
+
+test("active production configuration and operator documentation contain no testnet path", () => {
+  const files = [
+    ".env.example",
+    "../README.md",
+    "../.github/workflows/contracts-ci.yml",
+    "../.github/workflows/season-finalizer.yml",
+    "../.github/workflows/merkle-season-finalizer.yml",
+    "../docs/DEPLOYMENT_RUNBOOK.md",
+    "../docs/PROJECT_STATUS.md",
+    "SAFE_SEASON_WORKFLOW.md",
+    "../docs/SEASONAL_GAMEPLAY_SPEC.md",
+    "../docs/TECHNICAL_ARCHITECTURE.md",
+    "../docs/IMPLEMENTATION_PROGRESS.md"
+  ];
+  for (const relative of files) {
+    const content = fs.readFileSync(path.resolve(__dirname, "..", relative), "utf8");
+    assert.doesNotMatch(content, /Sepolia|sepolia|4801|11155111/, relative);
+  }
+  const packageJson = fs.readFileSync(path.resolve(__dirname, "../package.json"), "utf8");
+  assert.doesNotMatch(packageJson, /sepolia|4801|11155111/i);
+});
+
+test("operational Hardhat networks and season creation are restricted to World Chain Mainnet", () => {
+  assert.match(hardhatConfig, /chainId:\s*480/);
+  assert.match(hardhatConfig, /worldchain:\s*\{/);
+  assert.doesNotMatch(hardhatConfig, /Sepolia|sepolia|4801|11155111/);
+  assert.match(createSeason, /chainId !== 480/);
+  assert.match(moduleSetup, /chainId !== 480/);
+  assert.match(finalizer, /chainId\) !== 480/);
+  assert.doesNotMatch(deploy, /Sepolia|sepolia|4801|11155111/);
+});
+
+test("Mainnet verifier enforces the approved 100-position prize schedule", () => {
+  assert.match(productionVerifier, /chainId !== 480/);
+  assert.match(productionVerifier, /Array\(20\)\.fill\(100\)/);
+  assert.match(productionVerifier, /Array\(20\)\.fill\(50\)/);
+  assert.match(productionVerifier, /Array\(50\)\.fill\(33\)/);
+  assert.match(productionVerifier, /ranking\.maxWinners\(\)\) === 100n/);
+  assert.match(productionVerifier, /scheduleLength === 100/);
 });
 
 test("future season setup deploys fresh per-season NFT collections, sales and controller and prevents duplicates", () => {
@@ -82,20 +103,19 @@ test("future season setup deploys fresh per-season NFT collections, sales and co
   assert.ok(moduleSetup.includes("existingEventEngine"));
 });
 
-test("scheduled keepers require an explicit provider transaction gas cap", () => {
-  assert.ok(keeperWorkflow.includes("WORLDCHAIN_SEPOLIA_MAX_TX_GAS"));
+test("scheduled keepers require an explicit Mainnet transaction gas cap", () => {
+  assert.ok(keeperWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
   assert.ok(keeperWorkflow.includes('test "$MAX_TX_GAS" -gt 0'));
   assert.ok(merkleWorkerWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
-  assert.ok(merkleWorkerWorkflow.includes("WORLDCHAIN_SEPOLIA_MAX_TX_GAS"));
   assert.ok(merkleWorkerWorkflow.includes("MAX_TX_GAS:"));
 });
 
-test("scheduled keeper is main-only and disabled without explicit confirmation", () => {
+test("scheduled Mainnet keeper is main-only and disabled without explicit confirmation", () => {
   assert.ok(keeperWorkflow.includes("if: github.ref == 'refs/heads/main'"));
   assert.ok(keeperWorkflow.includes("CONFIRM_SEASON_FINALIZATION: ${{ secrets.CONFIRM_SEASON_FINALIZATION }}"));
   assert.ok(keeperWorkflow.includes('cron: "*/5 * * * *"'));
   assert.ok(finalizer.includes('process.env.CONFIRM_SEASON_FINALIZATION !== "YES"'));
-  assert.ok(finalizer.includes("chainId) !== 4801"));
+  assert.ok(finalizer.includes("chainId) !== 480"));
 });
 
 test("Merkle worker scans configured seasons and has only revocable per-season root publication authority", () => {
@@ -110,6 +130,6 @@ test("Merkle worker scans configured seasons and has only revocable per-season r
   assert.match(merkleVault, /authorizedFinalizers\[seasonId\]\[msg\.sender\]/);
   assert.match(merkleWorkerWorkflow, /vars\.ENABLE_MERKLE_FINALIZER == 'YES'/);
   assert.match(merkleWorkerWorkflow, /MERKLE_FINALIZER_PRIVATE_KEY/);
-  assert.match(merkleWorkerWorkflow, /MERKLE_FINALIZER_NETWORK/);
+  assert.match(merkleWorkerWorkflow, /FINALIZER_NETWORK: worldchain/);
   assert.doesNotMatch(merkleWorkerWorkflow, /PRODUCTION_ENGINE_ADDRESS|PRIZE_VAULT_ADDRESS/);
 });

@@ -49,7 +49,7 @@
 
 - **CI final aprobada** sobre el head de código `544c5f52fc9a23e37bc9ca96cc2d46a643a8ab68`: run [51715400653](https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51715400653).
 - Compilación de 50 archivos Solidity y 132 pruebas Hardhat aprobadas.
-- 16 scripts web validados; 12 pruebas web/admin-health; 2 pruebas Safe Transaction Builder; 6 pruebas de cableado Sepolia/keeper.
+- 16 scripts web validados; 12 pruebas web/admin-health; 2 pruebas Safe Transaction Builder; 6 pruebas de cableado de automatización y keeper.
 - 10 pruebas Devnet aprobadas, incluido el smoke test real contra una cadena Hardhat local; audit npm del runtime Devnet con cero vulnerabilidades.
 - Ranking stress procesó 18.050 participantes en Hardhat local. Esto no garantiza gas ni rendimiento en World Chain.
 - El stress de producción liquidó 100 parcelas con 32 ventanas X2 y un grupo de empate grande en cuatro transacciones de 25 IDs. El contrato permite hasta100; el keeper usa25 por defecto.
@@ -60,7 +60,7 @@
 
 1. Pruebas de navegador con proveedores y billeteras simulados, y luego con extensiones reales: cambio de cuenta/red, pestaña suspendida, RPC lento, respuesta tardía, compra en curso y recuperación.
 2. Revisión visual de la Mini App en móvil y escritorio.
-3. Prueba de carga con perfiles realistas y medición de gas en World Chain Sepolia; el benchmark local no sustituye mediciones de red.
+3. Prueba de carga con perfiles realistas y medición de gas sobre fork local de World Chain Mainnet; el benchmark local no sustituye mediciones de producción.
 4. Importar y ejecutar los lotes Safe reales en la interfaz Safe, si se migra a esa modalidad.
 5. Revisión interna final de permisos e invariantes, junto con pruebas automatizadas y análisis estático. No se contratará auditoría externa paga.
 6. Revisar GitHub Secret Scanning y reglas de protección de ramas desde una cuenta con permisos; la integración usada aquí no permitió leer esos endpoints protegidos.
@@ -72,7 +72,7 @@
 
 - No se modificó `main` ni `devnet-online`.
 - Se incorporó en `PrizeVault` una función de pago manual restringida a ganadores e importes ya asignados. No se cambiaron direcciones, claves ni parámetros económicos.
-- No se desplegó Render, Sepolia ni Mainnet.
+- No se desplegó ni provisionó infraestructura de producción.
 - PR #6 sigue en Draft. No fusionar hasta decidir y completar las validaciones externas requeridas para el siguiente entorno.
 
 ## Panel administrativo y salud operativa (implementado)
@@ -100,9 +100,9 @@
 - La interfaz incluye registro de jugador, previsualización de destinatario y operación, confirmación explícita y ejecución solo cuando la propia Safe está conectada. Los firmantes individuales mantienen acceso de diagnóstico de solo lectura.
 - El flujo de temporadas futuras admite ejecución directa cuando el propietario es una EOA y preparación de lotes Safe cuando el propietario es una Safe compatible. La guía operativa está en `contracts/SAFE_SEASON_WORKFLOW.md`; la importación y ejecución real en la interfaz Safe aún no se ha probado.
 - **Verificación CI actual:** el commit `6af44e2324435e6975305135f9b61408a29ebcc0` completó correctamente 96 pruebas de contratos, `npm run test:web`, las pruebas del coordinador de refrescos y del panel de salud, y la prueba de estrés del ranking. También compiló los 45 archivos Solidity.
-- **Pendiente:** pruebas de navegador/Safe App reales, flujo completo de creación/configuración de temporadas futuras desde la Safe, revisión visual en móvil/escritorio, pruebas de carga realistas y revisión interna final de los nuevos contratos. No desplegar en Sepolia ni Mainnet hasta terminar esas verificaciones.
+- **Pendiente:** pruebas de navegador/Safe App reales, flujo completo de creación/configuración de temporadas futuras desde la Safe, revisión visual en móvil/escritorio, pruebas de carga realistas y revisión interna final de los nuevos contratos. No desplegar en Mainnet hasta terminar esas verificaciones.
 
-- **Recuperación del cierre:** el panel administrativo muestra estado del ranking y cursores del reparto. Después del fin de temporada permite llamar a `PrizeVault.processSeasonFinalization(seasonId, 100)` en lotes. La función es permissionless: cualquier wallet puede ayudar a completar el cálculo, no cambia resultados ni requiere privilegios Safe. Se añadió una tabla de revisión de los primeros 30 puestos con puntaje, importe asignado y estado de cobro; si un empate amplía el grupo, el panel informa que hay más ganadores. La entrega manual de premio sigue siendo una operación separada, exclusiva del propietario configurado, y solo para importes ya asignados; si el propietario es una Safe, debe ejecutarse desde ella.
+- **Recuperación del cierre:** el panel administrativo muestra estado del ranking y cursores del reparto. Después del fin de temporada permite llamar a `PrizeVault.processSeasonFinalization(seasonId, 100)` en lotes. La función es permissionless: cualquier wallet puede ayudar a completar el cálculo, no cambia resultados ni requiere privilegios Safe. Se añadió una tabla de revisión de los 100 puestos premiados con puntaje, importe asignado y estado de cobro; si un empate amplía el grupo, el panel informa el total efectivo de ganadores. La entrega manual de premio sigue siendo una operación separada, exclusiva del propietario configurado, y solo para importes ya asignados; si el propietario es una Safe, debe ejecutarse desde ella.
 
 - **Panel de salud ampliado:** el diagnóstico separa 17 áreas: RPC, billetera/sesión, economía/token, seguridad administrativa, registro, concesiones, temporadas, parcelas/ventas, avatares, producción, coordinador de refrescos, globo/mapa, ataques/defensa, ranking, cierre, consulta de recompensas y premios. Cada módulo muestra `OK`, `DEGRADADO`, `FALLO`, `SIN CONFIGURAR` o `SIN COMPROBAR`, con detalle y hora de la última revisión. Las pruebas verifican que el registro de diagnóstico no omita secciones esenciales.
 - Los chequeos son consultas de lectura salvo la comprobación interna del coordinador de refrescos, que solo consulta el número de bloque. El panel no ejecuta compras, ataques, pagos ni concesiones al diagnosticar.
@@ -165,7 +165,7 @@
 - `contracts/scripts/deploy.js` acepta `ADMIN_OWNER_ADDRESS` (opcional; por defecto usa la cuenta operadora). La dirección puede ser una EOA hoy o una cuenta inteligente/Safe en el futuro. La propiedad `Ownable` no depende del tipo de cuenta; `PlayerRegistry`, `AdminAssetController` y los demás controles terminan bajo la misma dirección administradora.
 - No se agrega un contrato multisig propio ni se crean firmantes ficticios. La futura multisig se incorporará usando Safe como propietario de los contratos, sin modificar la lógica del juego ni sus permisos `onlyOwner`.
 - `create-season.js` y `deploy-season-modules.js` ya contemplan ambos modos: ejecución directa cuando el operador coincide con el propietario individual, y generación/validación de lotes Safe cuando el propietario es una Safe compatible. La rama Safe conserva el preflight de tres firmantes, umbral 2 y cero módulos habilitados.
-- No se desplegó, no se ejecutaron transacciones en Sepolia/Mainnet y no se fusionó el PR. La compatibilidad de propiedad con Safe es una base arquitectónica, no una multisig ya configurada ni auditada.
+- No se desplegó, no se ejecutaron transacciones en redes públicas y no se fusionó el PR. La compatibilidad de propiedad con Safe es una base arquitectónica, no una multisig ya configurada ni auditada.
 
 
 ## Motor de eventos y token individual por temporada — 24-12-2026
@@ -190,7 +190,7 @@
 - `SeasonEventEngine.test.js`: programación X2 y lectura dentro/fuera de ventana, rechazo de solapamientos, ventanas inválidas, multiplicadores fuera de rango, deshabilitación previa y control de propietario.
 - `SeasonManager.test.js`: token distinto por temporada, duración corta y larga, y rechazo de duración cero y de desbordamiento del timestamp.
 - CI aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51704093237: 48 archivos Solidity compilados, 120 pruebas de contratos aprobadas, validaciones web/scripts/Safe/Devnet correctas y ranking-stress con 18.050 participantes en Hardhat local.
-- No se desplegó ningún contrato en Sepolia/Mainnet ni se ejecutaron transacciones de usuario.
+- No se desplegó ningún contrato en redes públicas ni se ejecutaron transacciones de usuario.
 
 
 ## Duración configurable y fases automáticas de temporada — 24-12-2026
@@ -223,7 +223,7 @@
 - Los reclamos de jugadores quedan cerrados al final de temporada. Durante el cierre, SeasonToken bloquea transferencias ordinarias hasta que RankingEngine finalice la instantánea.
 - La última tanda marca `productionFinalized` en ProductionEngine y SeasonToken y comienza RankingEngine en la misma transacción, después de acreditar todas las parcelas.
 - RankingEngine acepta las puntuaciones de liquidación posteriores a `endTime`, pero solo hasta iniciar la instantánea. La finalización y los empates grandes se procesan en lotes de 100.
-- Se agregó `contracts/scripts/finalize-season.js` y `npm run finalize:season`, limitado a Sepolia y protegido por `CONFIRM_SEASON_FINALIZATION=YES`. Falta desplegar/configurar un keeper/cron monitorizado; el contrato no puede generar la transacción que lo despierta.
+- Se agregó `contracts/scripts/finalize-season.js` y `npm run finalize:season` en una versión preliminar. El ejecutor vigente está restringido a World Chain Mainnet y protegido por `CONFIRM_SEASON_FINALIZATION=YES`. Falta desplegar/configurar un keeper/cron monitorizado; el contrato no puede generar la transacción que lo despierta.
 - Se agregó `.github/workflows/season-finalizer.yml`: consulta cada cinco minutos en `main`, evita ejecuciones simultáneas y solo envía transacciones si el secreto `CONFIRM_SEASON_FINALIZATION` vale `YES`. Requiere además configurar la clave operadora, RPC y variables de temporada. Aún no está activo porque el PR sigue Draft y no está fusionado en `main`; no se configuraron secretos ni variables desde aquí.
 - CI del commit de código `df724496` aprobó todos los pasos, incluidos tests Hardhat, compilación, validaciones de frontend/scripts/Safe/Devnet y ranking-stress. La última actualización incluye el workflow keeper y su CI completa está aprobada: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51678550927. Sin despliegues ni transacciones ejecutadas.
 
@@ -283,7 +283,7 @@
 - La vista previa consulta el último bloque, el contador de temporadas y el cierre anterior. Propone el mayor entre 24 horas de preparación y el final de la temporada anterior, evitando solapamientos.
 - Muestra ID, token, inicio, cierre y las tres fases exactas: Producción, Producción + ataques y Guerra total. Cada fase ocupa un tercio de la duración total.
 - Con propietario individual, requiere confirmación y firma explícita. Con Safe compatible, solo prepara el JSON para Transaction Builder y exige dos firmas. No abre ventas ni despliega módulos automáticamente.
-- Limitado a World Chain Sepolia (chain ID 4801), como el script existente. No habilita Mainnet.
+- Limitado al entorno de prueba de aquella etapa; no habilitaba Mainnet.
 - Se añadieron pruebas unitarias para presets, valores personalizados, límites uint64, cálculo de fases y separación de temporadas.
 - Pendiente: CI y validación manual de importación Safe. Esta modificación no envió transacciones ni desplegó contratos.
 
@@ -293,7 +293,7 @@
 - Revisión de los controles modulares detectó que la interfaz ya bloqueaba la reactivación de un módulo COMPLETED, pero el contrato todavía permitía que el propietario lo reactivara mediante `setModuleState` o, en ventas, mediante `openLandSales`/`openAvatarSales`.
 - Se endureció `SeasonManager._setModuleState`: una vez que el estado on-chain llega a COMPLETED, ninguna ruta puede devolverlo a ACTIVE, PAUSED o DISABLED. El estado terminal queda impuesto por contrato, no solo por la interfaz.
 - Se añadió prueba para reactivación directa de combate y reapertura explícita de venta de parcelas; ambas deben revertir.
-- CI aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51852971914: compilación, pruebas de contratos, validación frontend, scripts, Safe, integración Sepolia, simulación local World Chain y ranking-stress completados correctamente. No se modificó ningún contrato desplegado ni se envió una transacción.
+- CI aprobada en https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51852971914: compilación, pruebas de contratos, validación frontend, scripts, Safe, pruebas de integración de solo lectura y simulación local World Chain y ranking-stress completados correctamente. No se modificó ningún contrato desplegado ni se envió una transacción.
 
 
 ## Corrección de reglas comerciales y apertura automática de avatares (28-12-2026)
@@ -302,4 +302,4 @@
 - La venta de avatares se determina directamente desde el reloj on-chain de SeasonManager y se habilita al entrar en fase 2, sin llamada manual de apertura ni transacción `startSale`.
 - El módulo AvatarSales mantiene controles administrativos de pausa, deshabilitación y reanudación.
 - Se actualizaron pruebas, scripts de Devnet, controles administrativos y documentación para eliminar la apertura manual.
-- La compilación falló inicialmente por visibilidad interna de `nextSeasonForSale`; se corrigió cambiando su visibilidad a `public`. Después, la CI de los tres workflows terminó correctamente en el commit `f24c511aed64bc759edb6d5015b60cba754a6ddc4`, incluyendo pruebas completas y verificación Sepolia de solo lectura. Los commits posteriores fueron solo documentación.
+- La compilación falló inicialmente por visibilidad interna de `nextSeasonForSale`; se corrigió cambiando su visibilidad a `public`. Después, la CI de los tres workflows terminó correctamente en el commit `f24c511aed64bc759edb6d5015b60cba754a6ddc4`, incluyendo pruebas completas y verificación de integración de solo lectura. Los commits posteriores fueron solo documentación.

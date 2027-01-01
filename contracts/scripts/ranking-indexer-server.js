@@ -111,7 +111,9 @@ async function updateCandidateIndexUnlocked(seasonId,tokenAddress,fromBlock,toBl
   if(state.cursor>Number(fromBlock)&&state.lastBlockHash) {
    const previous=await provider.getBlock(state.cursor-1);
    if(!previous||previous.hash.toLowerCase()!==state.lastBlockHash.toLowerCase()) {
-    const rewindTo=Math.max(Number(fromBlock),state.cursor-1-INDEXER_CONFIRMATIONS*2);
+    // Candidate rows do not track individual event blocks. Rebuild from
+    // deployment so a reorg cannot retain orphaned-chain candidates.
+    const rewindTo=Number(fromBlock);
     await rankingStore.rewindSeason({chainId,managerAddress:MANAGER_ADDRESS,seasonId,cursor:rewindTo});
     state.cursor=rewindTo;
    }
@@ -209,6 +211,9 @@ const server=http.createServer(async(req,res)=>{
 
 async function start(){
  if(!Number.isSafeInteger(PORT)||PORT<1||PORT>65535)throw new Error("PORT must be a valid TCP port.");
+ if(process.env.NODE_ENV==="production"&&(typeof process.env.DEPLOYMENT_BLOCK!=="string"||process.env.DEPLOYMENT_BLOCK.trim()==="")) {
+  throw new Error("DEPLOYMENT_BLOCK is required in production; refusing to scan from block zero.");
+ }
  if(!Number.isSafeInteger(DEFAULT_FROM_BLOCK)||DEFAULT_FROM_BLOCK<0)throw new Error("DEPLOYMENT_BLOCK must be a non-negative safe integer.");
  for(const [name,value] of Object.entries(process.env)) {
   if(/^DEPLOYMENT_BLOCK_\d+$/.test(name)) {

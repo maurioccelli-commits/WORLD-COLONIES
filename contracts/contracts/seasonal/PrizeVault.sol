@@ -36,7 +36,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 public constant BPS = 10_000;
-    uint256 public constant MAX_POSITIONS = 30;
+    uint256 public constant MAX_POSITIONS = 100;
     uint256 public constant MAX_PROCESS_BATCH = 100;
     uint256 public constant PRIZE_CLAIM_WINDOW = 30 days;
 
@@ -159,7 +159,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     }
 
     /// @notice Fixes the per-position prize schedule before the season starts.
-    /// @dev Vacant position shares are not redistributed; they remain in the vault until the 30-day sweep.
+    /// @dev Occupied position weights are normalized across the actual winner count.
     function setPrizeSchedule(uint256 seasonId, uint16[] calldata sharesBps) external onlySeasonAdmin {
         _requireBeforeSeasonStart(seasonId);
         if (scheduleConfigured[seasonId]) revert ScheduleAlreadyConfigured();
@@ -230,6 +230,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
 
         AllocationState storage state = _allocation[seasonId];
         uint256 count = ranking.winnerCount();
+        uint256 totalWeight = count == 0 ? BPS : _occupiedPrizeWeight(seasonId, count);
         uint256 steps;
 
         while (
@@ -243,7 +244,8 @@ contract PrizeVault is Ownable, ReentrancyGuard {
                     ranking,
                     state,
                     count,
-                    maxSteps - steps
+                    maxSteps - steps,
+                    totalWeight
                 );
                 steps += scanned;
                 if (!groupComplete) break;
@@ -272,7 +274,8 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         IPrizeRanking ranking,
         AllocationState storage state,
         uint256 count,
-        uint256 maxSteps
+        uint256 maxSteps,
+        uint256 totalWeight
     ) internal returns (uint256 processed, bool groupComplete) {
         if (state.groupCount == 0) {
             (, state.groupScore) = ranking.winnerAt(state.nextGroupStart);
@@ -298,7 +301,7 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         uint256 paidPositionsEnd = state.groupEnd < MAX_POSITIONS
             ? state.groupEnd
             : MAX_POSITIONS;
-        _prepareGroupAllocation(seasonId, state, paidPositionsEnd);
+        _prepareGroupAllocation(seasonId, state, paidPositionsEnd, totalWeight);
         state.payoutCursor = state.nextGroupStart;
         state.groupReady = true;
     }
@@ -306,18 +309,20 @@ contract PrizeVault is Ownable, ReentrancyGuard {
     function _prepareGroupAllocation(
         uint256 seasonId,
         AllocationState storage state,
-        uint256 paidPositionsEnd
+        uint256 paidPositionsEnd,
+        uint256 totalWeight
     ) internal {
         uint256 groupBudget = _groupPrizeBudget(
             seasonId,
             state.nextGroupStart,
-            paidPositionsEnd
+            paidPositionsEnd,
+            totalWeight
         );
-        // Equal shares only. Division residue remains in the vault for the 30-day sweep.
+        // Winners tied across occupied ranks split their normalized group budget equally; integer residue remains accounted in the vault.
         state.perWinner = groupBudget / state.groupCount;
     }
 
-    function _groupPrizeBudget(uint256 seasonId, uint256 groupStart, uint256 groupEnd)
+    function _groupPrizeBudget(uint256 seasonId, uint256 groupStart, uint256 groupEnd, uint256 totalWeight)
         internal
         view
         returns (uint256)
@@ -331,9 +336,9 @@ contract PrizeVault is Ownable, ReentrancyGuard {
             sharesAfter += _prizeSchedule[seasonId][position];
         }
 
-        // Cumulative floors prevent rounding between rank groups from stranding pool units.
-        return Math.mulDiv(prizePool[seasonId], sharesAfter, BPS)
-            - Math.mulDiv(prizePool[seasonId], sharesBefore, BPS);
+        // Normalize occupied rank weights so the actual winner set receives the full pool.
+        return Math.mulDiv(prizePool[seasonId], sharesAfter, totalWeight)
+            - Math.mulDiv(prizePool[seasonId], sharesBefore, totalWeight);
     }
 
     function _payPreparedGroup(
@@ -430,19 +435,27 @@ contract PrizeVault is Ownable, ReentrancyGuard {
         return _prizeSchedule[seasonId][position];
     }
 
+    function _occupiedPrizeWeight(uint256 seasonId, uint256 winnerCount) internal view returns (uint256 totalWeight) {
+        uint256 occupied = winnerCount < MAX_POSITIONS ? winnerCount : MAX_POSITIONS;
+        for (uint256 position; position < occupied; ++position) {
+            totalWeight += _prizeSchedule[seasonId][position];
+        }
+    }
+
     function _approvedPrizeShareBps(uint256 position) internal pure returns (uint16) {
-        if (position == 0) return 2000;
-        if (position == 1) return 1500;
-        if (position == 2) return 1000;
-        if (position == 3) return 800;
-        if (position == 4) return 700;
-        if (position == 5) return 600;
-        if (position == 6) return 500;
-        if (position == 7) return 400;
-        if (position == 8) return 300;
-        if (position == 9) return 200;
-        if (position < 20) return 150;
-        if (position < 30) return 50;
+        if (position == 0) return 1500;
+        if (position == 1) return 1000;
+        if (position == 2) return 700;
+        if (position == 3) return 500;
+        if (position == 4) return 400;
+        if (position == 5) return 350;
+        if (position == 6) return 300;
+        if (position == 7) return 250;
+        if (position == 8) return 200;
+        if (position == 9) return 150;
+        if (position < 30) return 100;
+        if (position < 50) return 50;
+        if (position < 100) return 33;
         revert InvalidSchedule();
     }
 

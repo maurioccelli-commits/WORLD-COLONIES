@@ -10,10 +10,7 @@ function requiredAddress(name) {
 
 async function main() {
   const chainId = Number((await ethers.provider.getNetwork()).chainId);
-  const expectedSepoliaChainId = Number(process.env.EXPECTED_SEPOLIA_CHAIN_ID || 4801);
-  if (![4801, 11155111].includes(expectedSepoliaChainId) || chainId !== expectedSepoliaChainId) {
-    throw new Error("Read-only integration verification refused: unexpected Sepolia chain ID " + chainId + ".");
-  }
+  if (chainId !== 480) throw new Error("Read-only production verification requires World Chain Mainnet (480).");
 
   const seasonId = BigInt(process.env.SEASON_ID || "1");
   const addresses = {
@@ -58,7 +55,7 @@ async function main() {
     scheduleBps += share;
   }
 
-  const approvedSchedule = [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)];
+  const approvedSchedule = [1500, 1000, 700, 500, 400, 350, 300, 250, 200, 150, ...Array(20).fill(100), ...Array(20).fill(50), ...Array(50).fill(33)];
   const adminOwner = await manager.owner();
   const expectedAdminOwner = requiredAddress("EXPECTED_ADMIN_OWNER_ADDRESS");
   const expectedWldToken = requiredAddress("EXPECTED_WLD_TOKEN_ADDRESS");
@@ -75,15 +72,15 @@ async function main() {
     ["avatar sale belongs to admin owner", (await avatarSale.owner()).toLowerCase() === adminOwner.toLowerCase()],
     ["admin asset controller belongs to admin owner", (await adminAssets.owner()).toLowerCase() === adminOwner.toLowerCase()],
     ["land progression belongs to admin owner", (await progression.owner()).toLowerCase() === adminOwner.toLowerCase()],
-    ["prize schedule matches approved 30-place allocation", schedule.length === approvedSchedule.length && schedule.every((share, index) => share === approvedSchedule[index])],
+    ["prize schedule matches approved 100-place allocation", schedule.length === approvedSchedule.length && schedule.every((share, index) => share === approvedSchedule[index])],
     ["ranking season id", (await ranking.seasonId()) === seasonId],
     ["ranking season manager", (await ranking.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
     ["ranking season end", (await ranking.seasonEnd()) === season.endTime],
-    ["ranking has 30 positions", (await ranking.maxWinners()) === 30n],
+    ["ranking has 100 positions", (await ranking.maxWinners()) === 100n],
     ["token points to ranking", (await token.rankingEngine()).toLowerCase() === addresses.ranking.toLowerCase()],
     ["vault points to ranking", (await vault.rankingEngineOf(seasonId)).toLowerCase() === addresses.ranking.toLowerCase()],
     ["vault schedule configured", await vault.scheduleConfigured(seasonId)],
-    ["vault schedule has 30 entries", scheduleLength === 30],
+    ["vault schedule has 100 entries", scheduleLength === 100],
     ["schedule does not exceed 100%", scheduleBps <= 10000n],
     ["land inventory cap is 18000", (await land.MAX_LANDS()) === 18000n],
     ["sale inventory ends at parcel 16500", (await land.MAX_SALE_LAND_ID()) === 16500n],
@@ -136,7 +133,7 @@ async function main() {
 
   const failures = checks.filter(([, ok]) => !ok);
   console.log(JSON.stringify({
-    network: chainId === 11155111 ? "Ethereum Sepolia" : "World Chain Sepolia",
+    network: "World Chain Mainnet",
     chainId,
     seasonId: seasonId.toString(),
     seasonToken: season.token,
@@ -149,7 +146,7 @@ async function main() {
   }, null, 2));
 
   if (failures.length !== 0) {
-    throw new Error("Sepolia integration verification failed: " + failures.map(([name]) => name).join(", "));
+    throw new Error("World Chain Mainnet verification failed: " + failures.map(([name]) => name).join(", "));
   }
 }
 

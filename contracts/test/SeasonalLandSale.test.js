@@ -1,6 +1,8 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
+const APPROVED_PRIZE_SCHEDULE_BPS = [1500, 1000, 700, 500, 400, 350, 300, 250, 200, 150, ...Array(20).fill(100), ...Array(20).fill(50), ...Array(50).fill(33)];
+
 describe("Seasonal land sale", function () {
   async function deployFixture(options = {}) {
     const [owner, buyer, development, creator, outsider] = await ethers.getSigners();
@@ -18,13 +20,13 @@ describe("Seasonal land sale", function () {
     const season = await manager.seasons(1);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
-    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 30);
+    const ranking = await Ranking.deploy(await manager.getAddress(), 1, 100);
     await manager.setSeasonRankingEngine(1, await ranking.getAddress());
 
     const Vault = await ethers.getContractFactory("PrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await vault.setRankingEngine(1, await ranking.getAddress());
-    await vault.setPrizeSchedule(1, [2000, 1500, 1000, 800, 700, 600, 500, 400, 300, 200, ...Array(10).fill(150), ...Array(10).fill(50)]);
+    await vault.setPrizeSchedule(1, APPROVED_PRIZE_SCHEDULE_BPS);
 
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await LandNFT.deploy(owner.address);

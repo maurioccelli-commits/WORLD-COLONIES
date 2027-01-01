@@ -50,13 +50,13 @@ jobs:
         if: steps.gate.outputs.enabled == 'true'
         env:
           DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
-          WORLDCHAIN_SEPOLIA_RPC_URL: ${{ secrets.WORLDCHAIN_SEPOLIA_RPC_URL }}
+          WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
           PRODUCTION_ENGINE_ADDRESS: ${{ vars.PRODUCTION_ENGINE_ADDRESS }}
           PRIZE_VAULT_ADDRESS: ${{ vars.PRIZE_VAULT_ADDRESS }}
           SEASON_ID: ${{ vars.SEASON_ID }}
           CONFIRM_SEASON_FINALIZATION: ${{ secrets.CONFIRM_SEASON_FINALIZATION }}
-          MAX_TX_GAS: ${{ vars.WORLDCHAIN_SEPOLIA_MAX_TX_GAS }}
+          MAX_TX_GAS: ${{ vars.WORLDCHAIN_MAX_TX_GAS }}
         run: |
-          test "$MAX_TX_GAS" -gt 0 2>/dev/null || { echo "WORLDCHAIN_SEPOLIA_MAX_TX_GAS must be a positive decimal integer."; exit 1; }
+          test "$MAX_TX_GAS" -gt 0 2>/dev/null || { echo "WORLDCHAIN_MAX_TX_GAS must be a positive decimal integer."; exit 1; }
           npm run finalize:season

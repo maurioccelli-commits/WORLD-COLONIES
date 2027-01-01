@@ -40,14 +40,14 @@ Antes del inicio de una temporada, verificar:
 
 ## 4. Economía y tesorerías
 
-Reparto aprobado de ventas de parcelas y avatares:
+Distribución contractual única de todos los ingresos de la DApp —parcelas, avatares, escudos, potenciadores y cualquier venta futura—:
 
 - 72,5% pozo de premios.
-- 12,5% desarrollo y operación.
+- 12,5% desarrollo y operación, incluido el gas necesario para operar la DApp.
 - 10% creador.
 - 5% liquidez.
 
-El 5% de WLD de parcelas, avatares y consumibles puede acumularse o enviarse a una tesorería de liquidez configurada. Todos usan el reparto fijo 72,5/12,5/10/5. La contraparte CLY proviene de la tesorería del proyecto. El gestor AMM aún no está implementado; no apuntar la tesorería directamente a un router sin un gestor probado.
+No existe un reparto separado para consumibles ni para otra categoría de ingresos. La tesorería de desarrollo recibe el 12,5%; de esa misma tesorería se financia el GasReserve mediante autorización WLD limitada y controles de importe por recarga, gasto diario y cooldown. El GasReserve convierte WLD en ETH nativo para la cuenta operadora. El 5% de todos los ingresos de la DApp llega al mismo destino de liquidez; las parcelas lo acumulan por lotes y avatares/consumibles lo envían al destino configurado. La contraparte CLY proviene de la tesorería del proyecto.
 
 ## 5. Cierre y premios
 

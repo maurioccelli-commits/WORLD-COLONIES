@@ -14,7 +14,6 @@ A la fecha de esta versión:
 - El despliegue de fork de CI es una simulación local: que el informe muestre la billetera designada como owner **no le concede permisos en Mainnet**.
 - La Safe independiente `0x9980305c44450fC469b307640F6861eCE6Ec2cA2` fue creada en World Chain con un propietario y umbral 1/1, controlada por la EOA MetaMask independiente. La cuenta personal World Money queda fuera de la administración del proyecto.
 - El usuario confirmó en Safe la dirección, la EOA propietaria, umbral 1/1, ausencia de módulos y versión de contrato; también compartió la ficha de dirección en WorldScan. Esta confirmación valida la configuración operativa de la Safe, pero no la convierte todavía en owner de contratos WORLD COLONIES, porque esos contratos aún no están desplegados.
-- El workflow histórico de Sepolia y su dirección EOA MetaMask no representan el owner administrativo Mainnet.
 - La administración prevista utiliza la Safe independiente 1/1, controlada por la EOA MetaMask independiente. El flujo de firma y la interfaz administrativa deben conectarse a esa Safe; no se debe tratar la cuenta personal World Money como owner ni asumir que MiniKit administra directamente esta Safe.
 
 **Conclusión:** todavía no es un problema de que estés conectando mal la billetera. Faltan el despliegue/configuración Mainnet y una ruta de firma compatible con la billetera administradora elegida. No importes ni compartas tu frase semilla o clave privada en World App, GitHub, Render ni conmigo para intentar resolverlo.
@@ -99,7 +98,7 @@ La pausa de módulos de juego no debe bloquear transferencias ERC-20 ni swaps DE
 
 ### Tesorería y liquidez
 
-El reparto contractual de ventas es 72,5% pozo de premios, 12,5% desarrollo/operación, 10% creador y 5% liquidez. La primera posición de liquidez debe usar exclusivamente el WLD acumulado del 5% de ventas de parcelas y su contraparte CLY proveniente de la tesorería del proyecto. No aportar fondos personales ni enviar fondos directamente a un router.
+La distribución contractual única se aplica a todos los ingresos de la DApp: 72,5% pozo de premios, 12,5% desarrollo/operación (incluido el gas de la DApp), 10% creador y 5% liquidez. La tesorería de desarrollo recibe el 12,5% y financia el GasReserve mediante una autorización WLD limitada; el GasReserve convierte WLD en ETH nativo para la cuenta operadora, sujeto a límites por recarga, gasto diario y cooldown. El 5% de parcelas, avatares y consumibles debe llegar al mismo destino de liquidez; las parcelas lo acumulan y procesan por lotes de 10, mientras que avatares y consumibles envían su parte al destino configurado. La primera posición de liquidez utiliza el WLD acumulado de todas las ventas y su contraparte CLY proveniente de la tesorería del proyecto. No aportar fondos personales ni enviar fondos directamente a un router.
 
 El gestor AMM de producción y su operación completa aún no están listos. Hasta que estén implementados y probados, no ejecutar inicializaciones, aumentos ni retiros de liquidez desde el panel.
 

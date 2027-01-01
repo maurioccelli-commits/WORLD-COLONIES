@@ -39,7 +39,7 @@ describe("CombatConsumables", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
-  it("rejects any consumables revenue split other than the approved 72.5/12.5/10/5", async function () {
+  it("rejects any revenue split other than the approved 72.5/12.5/10/5", async function () {
     const { owner, development, creator, wld, manager, land, vault, consumables } = await fixture();
     const Consumables = await ethers.getContractFactory("CombatConsumables");
     await expect(Consumables.deploy(

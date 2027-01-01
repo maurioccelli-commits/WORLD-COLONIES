@@ -296,7 +296,7 @@ La carga objetivo se definirá con perfiles realistas (sesiones concurrentes, fr
 - Esta reorganización se trabaja en `architecture/modular-foundation`, creada desde `devnet-online`.
 - `main` y `devnet-online` permanecen intactas.
 - PR #5 permanece Draft y separado; no se fusiona como parte de esta tarea.
-- No ejecutar deploys de Render, Sepolia ni Mainnet como parte de la reorganización.
+- No ejecutar despliegues Mainnet ni provisionar infraestructura paga como parte de la reorganización.
 - Cada fase se entrega mediante commits pequeños y revisables.
 - No cambiar direcciones, claves, parámetros económicos, ventas ni permisos de contratos.
 

@@ -1,0 +1,59 @@
+name: Ranking indexer checks
+
+on:
+  pull_request:
+    paths:
+      - "contracts/**"
+      - "render/production.yaml"
+      - ".github/workflows/ranking-indexer-checks.yml"
+  push:
+    paths:
+      - "contracts/**"
+      - "render/production.yaml"
+      - ".github/workflows/ranking-indexer-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  ranking-indexer:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: world_colonies_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d world_colonies_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/world_colonies_test
+      TEST_DATABASE_SSL: disable
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --include=optional --no-audit --no-fund
+
+      - name: Run ranking indexer unit and PostgreSQL integration tests
+        run: npm run test:indexer
+
+      - name: Validate indexer server syntax
+        run: node --check scripts/ranking-indexer-server.js
