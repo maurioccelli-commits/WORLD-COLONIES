@@ -40,7 +40,7 @@ describe("SeasonLiquidityManager", function () {
 
     const amount = ethers.parseEther("100");
     await wld.mint(await liquidity.getAddress(), amount);
-    await cly.mint(await liquidity.getAddress(), amount);
+    await cly.mint(await liquidity.getAddress(), ethers.parseEther("20000"));
 
     return { owner, outsider, treasury, wld, cly, clock, poolManager, permit2, positionManager, liquidity, amount };
   }
@@ -57,6 +57,53 @@ describe("SeasonLiquidityManager", function () {
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     return liquidity.seedPool(now + 3600);
   }
+
+
+  it("aggregates parcel, avatar and consumable units in one global ten-unit counter", async function () {
+    const { owner, wld, clock, liquidity } = await fixture();
+    const Reporter = await ethers.getContractFactory("MockLiquiditySaleModule");
+    const parcels = await Reporter.deploy(await wld.getAddress(), await liquidity.getAddress());
+    const avatars = await Reporter.deploy(await wld.getAddress(), await liquidity.getAddress());
+    const consumables = await Reporter.deploy(await wld.getAddress(), await liquidity.getAddress());
+    for (const reporter of [parcels, avatars, consumables]) {
+      await liquidity.setSaleModule(await reporter.getAddress(), true);
+      await wld.mint(await reporter.getAddress(), ethers.parseEther("10"));
+    }
+
+    await parcels.report(4, ethers.parseEther("0.20"));
+    await avatars.report(3, ethers.parseEther("0.15"));
+    await consumables.report(3, ethers.parseEther("0.15"));
+
+    expect(await liquidity.totalSalesUnits()).to.equal(10n);
+    expect(await liquidity.completedSalesBatches()).to.equal(1n);
+    expect(await liquidity.liquidityWldAccrued()).to.equal(0n);
+    expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.50"));
+    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("0.50"));
+  });
+
+  it("keeps the partial remainder until final season closure, not presale completion", async function () {
+    const { wld, clock, liquidity } = await fixture();
+    const Reporter = await ethers.getContractFactory("MockLiquiditySaleModule");
+    const parcels = await Reporter.deploy(await wld.getAddress(), await liquidity.getAddress());
+    await liquidity.setSaleModule(await parcels.getAddress(), true);
+    await wld.mint(await parcels.getAddress(), ethers.parseEther("1"));
+    await parcels.report(6, ethers.parseEther("0.30"));
+
+    await expect(liquidity.finalizeSeasonSales())
+      .to.be.revertedWithCustomError(liquidity, "SeasonSalesNotEnded");
+    expect(await liquidity.totalSalesUnits()).to.equal(6n);
+    expect(await liquidity.liquidityWldAccrued()).to.equal(ethers.parseEther("0.30"));
+
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(await clock.endTime())]);
+    await liquidity.finalizeSeasonSales();
+    expect(await liquidity.salesFinalized()).to.equal(true);
+    expect(await liquidity.finalRemainderUnits()).to.equal(6n);
+    expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.30"));
+    await expect(liquidity.finalizeSeasonSales())
+      .to.be.revertedWithCustomError(liquidity, "SalesAlreadyFinalized");
+    await expect(parcels.report(1, 0))
+      .to.be.revertedWithCustomError(liquidity, "InvalidSaleAccounting");
+  });
 
   it("allows the owner to cancel after presale and recover unseeded WLD before season end", async function () {
     const { treasury, wld, clock, liquidity } = await fixture();
@@ -126,7 +173,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await liquidity.tickLower()).to.equal(-99000n);
     expect(await liquidity.tickUpper()).to.equal(-93000n);
     expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("100"));
-    expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("50"));
+    expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("10000"));
   });
 
   it("routes token approvals through Permit2 and records the unspent balances", async function () {
