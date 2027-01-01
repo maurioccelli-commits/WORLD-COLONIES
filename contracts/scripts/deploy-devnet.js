@@ -169,6 +169,8 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
   await (await manager.setSeasonClosureModules(seasonId, await production.getAddress(), await vault.getAddress())).wait();
+  // Isolated devnet fixture: configure its presale window explicitly from the configured season delay.
+  await (await manager.setSeasonLandPresaleDuration(seasonId, Number(seasonDelay))).wait();
   await manager.openLandSales(seasonId);
   await (await sale.startSale()).wait();
   const latestBeforeLandSales = await ethers.provider.getBlock("latest");
