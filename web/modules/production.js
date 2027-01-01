@@ -141,7 +141,7 @@ async function claimAllProduction(){
    }
    if(!claimed||BigInt(claimed.tokensMinted)===0n)throw Object.assign(new Error("La transacción se confirmó, pero no se encontró el evento ProductionClaimed esperado."),{code:"CLAIM_EVENT_MISSING",transactionHash:result.transactionHash});
    const after=await currentToken.balanceOf(requestedWallet);
-   if(after-before!==BigInt(claimed.tokensMinted))throw Object.assign(new Error("El saldo CLY acreditado no coincide con el evento del lote."),{code:"CLAIM_BALANCE_MISMATCH",transactionHash:result.transactionHash});
+   if(after-before!==BigInt(claimed.tokensMinted))throw Object.assign(new Error("El saldo de token de temporada acreditado no coincide con el evento del lote."),{code:"CLAIM_BALANCE_MISMATCH",transactionHash:result.transactionHash});
    confirmedBatches++;
    totalClaimed+=BigInt(claimed.tokensMinted);
    totalParcels+=claimed.landIds.length;
