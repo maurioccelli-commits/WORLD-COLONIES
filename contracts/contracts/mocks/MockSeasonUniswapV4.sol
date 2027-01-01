@@ -57,6 +57,12 @@ contract MockSeasonV4PoolManager {
     bool public initialized;
     MockSeasonV4PoolKey public poolKey;
     uint160 public sqrtPriceX96;
+    address public lastSwapCurrency0;
+    address public lastSwapCurrency1;
+    address public lastSwapHook;
+    uint24 public lastSwapFee;
+    int24 public lastSwapTickSpacing;
+    bool public lastSwapZeroForOne;
     bytes32 private slot0StorageKey;
 
     function initialize(MockSeasonV4PoolKey calldata key, uint160 sqrtPrice) external returns (int24) {
@@ -82,7 +88,13 @@ contract MockSeasonV4PoolManager {
         return IUnlockCallback(msg.sender).unlockCallback(data);
     }
 
-    function swap(PoolKey memory, SwapParams memory params, bytes calldata) external pure returns (BalanceDelta) {
+    function swap(PoolKey memory key, SwapParams memory params, bytes calldata) external returns (BalanceDelta) {
+        lastSwapCurrency0 = Currency.unwrap(key.currency0);
+        lastSwapCurrency1 = Currency.unwrap(key.currency1);
+        lastSwapHook = address(key.hooks);
+        lastSwapFee = key.fee;
+        lastSwapTickSpacing = key.tickSpacing;
+        lastSwapZeroForOne = params.zeroForOne;
         uint128 amountIn = uint128(uint256(-params.amountSpecified));
         uint128 amountOut = amountIn;
         if (params.zeroForOne) return toBalanceDelta(-int128(amountIn), int128(amountOut));
