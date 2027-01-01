@@ -47,7 +47,7 @@ Distribución contractual única de todos los ingresos de la DApp —parcelas, a
 - 10% creador.
 - 5% liquidez.
 
-No existe un reparto separado para consumibles ni para otra categoría de ingresos. La tesorería de desarrollo recibe el 12,5%; de esa misma tesorería se financia el GasReserve mediante autorización WLD limitada y controles de importe por recarga, gasto diario y cooldown. El GasReserve convierte WLD en ETH nativo para la cuenta operadora. El 5% de todos los ingresos de la DApp llega al mismo destino de liquidez; las parcelas lo acumulan por lotes y avatares/consumibles lo envían al destino configurado. La contraparte CLY proviene de la tesorería del proyecto.
+No existe un reparto separado para consumibles ni para otra categoría de ingresos. La tesorería de desarrollo recibe el 12,5%; de esa misma tesorería se financia el GasReserve mediante autorización WLD limitada y controles de importe por recarga, gasto diario y cooldown. El GasReserve convierte WLD en ETH nativo para la cuenta operadora. El 5% de todos los ingresos de la DApp llega al mismo destino de liquidez; las parcelas lo acumulan por lotes y avatares/consumibles lo envían al destino configurado. La contraparte token de temporada proviene de la tesorería del proyecto.
 
 ## 5. Cierre y premios
 
@@ -59,7 +59,7 @@ No existe un reparto separado para consumibles ni para otra categoría de ingres
 - Cada resultado OK se registra on-chain. `MerklePrizeVault.finalizeSeason` solo acepta a la administración propietaria y exige las tres marcas OK. El worker puede liquidar producción y publicar la raíz, pero nunca habilita los claims.
 - Si una comprobación falla, se vuelve a ejecutar; la marca anterior se invalida. Si se cancela y republica una raíz corregida, el contrato reinicia las tres marcas. No existe un bypass de emergencia para lanzar claims con verificaciones pendientes.
 - Solo administración pulsa «Lanzar claim de premios» cuando las tres verificaciones están OK. El claim no se habilita automáticamente por vencimiento del plazo.
-- Para cobrar, el ganador debe poseer una parcela comprada esa temporada y quemar CLY igual a su puntuación final; no necesita conservar el saldo del snapshot.
+- Para cobrar, el ganador debe poseer una parcela comprada esa temporada y quemar token de temporada igual a su puntuación final; no necesita conservar el saldo del snapshot.
 - El plazo de reclamo es de 30 días desde el cierre; luego pueden barrerse premios no reclamados a administración.
 
 ## 6. Automatización pendiente
