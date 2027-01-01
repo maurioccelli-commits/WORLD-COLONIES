@@ -69,6 +69,15 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     ISeasonLiquidityPermit2 public immutable permit2;
     uint256 public immutable seasonId;
 
+    // Global commercial sales accounting shared by every sale module in this season.
+    uint256 public totalSalesUnits;
+    uint256 public completedSalesBatches;
+    uint256 public liquidityWldAccrued;
+    uint256 public pendingBatchWld;
+    uint256 public finalRemainderUnits;
+    bool public salesFinalized;
+    mapping(address => bool) public authorizedSaleModule;
+
     bool public poolSeeded;
     bool public seedCancelled;
     uint256 public positionTokenId;
@@ -92,6 +101,11 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     error InsufficientLiquidityFunds();
     error PositionMintFailed();
     error InvalidResidualToken();
+    error UnauthorizedSaleModule();
+    error SalesAlreadyFinalized();
+    error SeasonSalesNotEnded();
+    error InvalidSaleAccounting();
+
 
     event LiquidityPositionSeeded(
         uint256 indexed seasonId,
@@ -108,6 +122,11 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         uint256 amount1Spent
     );
     event ResidualWithdrawn(address indexed token, address indexed recipient, uint256 amount);
+    event SaleModuleAuthorizationChanged(address indexed module, bool authorized);
+    event SaleUnitsRegistered(address indexed module, uint256 units, uint256 totalUnits, uint256 liquidityWldReceived);
+    event LiquidityBatchReady(uint256 indexed batchNumber, uint256 cumulativeUnits, uint256 wldAmount);
+    event SeasonSalesFinalized(uint256 totalUnits, uint256 remainderUnits, uint256 wldAmount);
+
     event LiquidityPositionIncreased(uint256 indexed positionTokenId, uint256 liquidityAdded, uint256 amount0Spent, uint256 amount1Spent);
     event LiquidityPositionDecreased(uint256 indexed positionTokenId, address indexed recipient, uint256 liquidityRemoved, uint256 amount0Received, uint256 amount1Received);
     event LiquidityFeesCollected(uint256 indexed positionTokenId, address indexed recipient, uint256 amount0Received, uint256 amount1Received);
@@ -147,6 +166,51 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         permit2 = ISeasonLiquidityPermit2(permit2_);
     }
 
+    /// @notice Authorizes one season-bound sales contract to report completed unit sales.
+    function setSaleModule(address module, bool authorized) external onlyOwner {
+        if (module == address(0) || module.code.length == 0) revert InvalidPoolConfiguration();
+        authorizedSaleModule[module] = authorized;
+        emit SaleModuleAuthorizationChanged(module, authorized);
+    }
+
+    /// @notice Records units sold across parcels, avatars, shields and attack boosts.
+    /// @dev The sale module must transfer the corresponding 5% WLD to this contract first, in the same transaction.
+    function recordSaleUnits(uint256 units, uint256 liquidityWldAmount) external {
+        if (!authorizedSaleModule[msg.sender]) revert UnauthorizedSaleModule();
+        if (salesFinalized) revert SalesAlreadyFinalized();
+        (, , uint64 endTime) = seasonManager.seasons(seasonId);
+        if (units == 0 || block.timestamp >= endTime) revert InvalidSaleAccounting();
+        if (wld.balanceOf(address(this)) < liquidityWldAccrued + pendingBatchWld + liquidityWldAmount) {
+            revert InsufficientLiquidityFunds();
+        }
+
+        totalSalesUnits += units;
+        liquidityWldAccrued += liquidityWldAmount;
+        uint256 newBatches = totalSalesUnits / 10 - completedSalesBatches;
+        if (newBatches != 0) {
+            completedSalesBatches += newBatches;
+            uint256 batchWld = liquidityWldAccrued;
+            liquidityWldAccrued = 0;
+            pendingBatchWld += batchWld;
+            emit LiquidityBatchReady(completedSalesBatches, totalSalesUnits, batchWld);
+        }
+        emit SaleUnitsRegistered(msg.sender, units, totalSalesUnits, liquidityWldAmount);
+    }
+
+    /// @notice Closes the global sales counter at the season's exact end timestamp and records the final partial batch.
+    /// @dev Called at/after the snapshot boundary; idempotence is enforced by salesFinalized.
+    function finalizeSeasonSales() external onlyOwner nonReentrant {
+        if (salesFinalized) revert SalesAlreadyFinalized();
+        (, , uint64 endTime) = seasonManager.seasons(seasonId);
+        if (endTime == 0 || block.timestamp < endTime) revert SeasonSalesNotEnded();
+        salesFinalized = true;
+        finalRemainderUnits = totalSalesUnits % 10;
+        uint256 remainderWld = liquidityWldAccrued;
+        liquidityWldAccrued = 0;
+        pendingBatchWld += remainderWld;
+        emit SeasonSalesFinalized(totalSalesUnits, finalRemainderUnits, remainderWld);
+    }
+
     /// @notice Initializes the WLD/season-token pool and seeds a one-sided position atomically.
     /// @dev The contract fixes the reference price, fee tier and 6,000-tick range. Only the season token is supplied.
     function seedPool(uint256 deadline) external onlyOwner nonReentrant returns (uint256 tokenId) {
@@ -155,7 +219,9 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         if (!seasonManager.isLandSalesWindowOpen(seasonId)) revert SeasonNotActive();
         if (deadline < block.timestamp) revert InvalidPoolConfiguration();
 
-        uint256 seasonTokenBalance = cly.balanceOf(address(this));
+        // The initial unilateral seed is fixed at exactly 20,000 seasonal tokens.
+        uint256 seasonTokenBalance = 20_000 ether;
+        if (cly.balanceOf(address(this)) < seasonTokenBalance) revert InsufficientLiquidityFunds();
         if (seasonTokenBalance == 0 || seasonTokenBalance > type(uint128).max) {
             revert InsufficientLiquidityFunds();
         }
