@@ -7,6 +7,12 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/utils/math/Math.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
+import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockCallback.sol";
+import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {BalanceDelta, BalanceDeltaLibrary} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
+import {SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {PoolId} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
@@ -50,8 +56,9 @@ interface ISeasonV4PositionManager {
 
 /// @notice Holds the season's WLD liquidity allocation and treasury-supplied season token, then seeds a Hook-regulated dual-asset Uniswap v4 position.
 /// @dev No token is minted here. SEASON_TOKEN must be transferred in from the project's existing season-token treasury balance.
-contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
+contract SeasonLiquidityManager is Ownable, ReentrancyGuard, IUnlockCallback {
     using SafeERC20 for IERC20;
+    using BalanceDeltaLibrary for BalanceDelta;
 
     uint24 public constant UNISWAP_FEE = 3000;
     int24 public constant UNISWAP_TICK_SPACING = 60;
@@ -77,6 +84,10 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     int24 public immutable initialTickLower;
     int24 public immutable initialTickUpper;
     uint256 public immutable seasonId;
+
+    address public creatorTreasury;
+    uint64 public lastFeeCollectionAt;
+    uint64 public constant FEE_COLLECTION_INTERVAL = 1 days;
 
     // Global commercial sales accounting shared by every sale module in this season.
     uint256 public totalSalesUnits;
@@ -122,6 +133,12 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     error InvalidSaleAccounting();
     error ActivePositionNotReady();
     error InvalidActivePosition();
+    error CreatorTreasuryNotConfigured();
+    error CreatorTreasuryAlreadyConfigured();
+    error FeeCollectionTooEarly(uint256 nextAvailableAt);
+    error FeeSwapExpired();
+    error UnauthorizedPoolManager();
+    error InvalidFeeSwap();
 
 
     event LiquidityPositionSeeded(
@@ -150,6 +167,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     event LiquidityPositionIncreased(uint256 indexed positionTokenId, uint256 liquidityAdded, uint256 amount0Spent, uint256 amount1Spent);
     event LiquidityPositionDecreased(uint256 indexed positionTokenId, address indexed recipient, uint256 liquidityRemoved, uint256 amount0Received, uint256 amount1Received);
     event LiquidityFeesCollected(uint256 indexed positionTokenId, address indexed recipient, uint256 amount0Received, uint256 amount1Received);
+    event CreatorTreasuryConfigured(address indexed creatorTreasury);
+    event DailyLiquidityFeesSettled(uint256 indexed seasonId, uint256 indexed timestamp, uint256 wldFeesCollected, uint256 seasonTokenFeesCollected, uint256 wldFromSwap, uint256 wldTransferred);
 
     constructor(
         address initialOwner,
@@ -199,6 +218,15 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
             hookConfig.wld() != wld_ ||
             hookConfig.seasonToken() != seasonTokenAddress
         ) revert InvalidSeason();
+    }
+
+    /// @notice Fixes the creator treasury used by the automatic daily LP-fee settlement.
+    /// @dev It can be configured only once so fee proceeds cannot be redirected later.
+    function setCreatorTreasury(address creatorTreasury_) external onlyOwner {
+        if (creatorTreasury != address(0)) revert CreatorTreasuryAlreadyConfigured();
+        if (creatorTreasury_ == address(0) || creatorTreasury_ == address(this)) revert ZeroAddress();
+        creatorTreasury = creatorTreasury_;
+        emit CreatorTreasuryConfigured(creatorTreasury_);
     }
 
     /// @notice Authorizes one season-bound sales contract to report completed unit sales.
@@ -586,15 +614,95 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         );
     }
 
-    /// @notice Collects fees from the initial LP NFT without changing its liquidity.
-    function collectFees(address recipient, uint256 deadline) external onlyOwner nonReentrant {
-        _collectPositionFees(positionTokenId, recipient, deadline);
+    /// @notice Collects both protocol LP positions once per 24 hours, swaps seasonal-token fees in this pool,
+    /// and transfers all resulting WLD to the fixed creator treasury.
+    /// @dev Anyone may trigger the daily operation; the interval and destination are enforced on-chain.
+    function collectDailyFees(uint256 deadline)
+        external
+        nonReentrant
+        returns (uint256 wldFeesCollected, uint256 seasonTokenFeesCollected, uint256 wldFromSwap)
+    {
+        if (!poolSeeded) revert PoolNotSeeded();
+        if (creatorTreasury == address(0)) revert CreatorTreasuryNotConfigured();
+        if (deadline < block.timestamp) revert InvalidPoolConfiguration();
+        uint256 nextAvailableAt = uint256(lastFeeCollectionAt) + FEE_COLLECTION_INTERVAL;
+        if (lastFeeCollectionAt != 0 && block.timestamp < nextAvailableAt) {
+            revert FeeCollectionTooEarly(nextAvailableAt);
+        }
+
+        IERC20 seasonAsset = IERC20(address(seasonToken));
+        uint256 beforeWld = wld.balanceOf(address(this));
+        uint256 beforeSeasonToken = seasonAsset.balanceOf(address(this));
+        lastFeeCollectionAt = uint64(block.timestamp);
+
+        _collectPositionFees(positionTokenId, address(this), deadline);
+        if (activePositionTokenId != 0) {
+            _collectPositionFees(activePositionTokenId, address(this), deadline);
+        }
+
+        wldFeesCollected = wld.balanceOf(address(this)) - beforeWld;
+        seasonTokenFeesCollected = seasonAsset.balanceOf(address(this)) - beforeSeasonToken;
+        if (seasonTokenFeesCollected != 0) {
+            bytes memory result = IPoolManager(address(poolManager)).unlock(
+                abi.encode(seasonTokenFeesCollected, deadline)
+            );
+            wldFromSwap = abi.decode(result, (uint256));
+        }
+
+        uint256 totalWld = wldFeesCollected + wldFromSwap;
+        if (totalWld != 0) wld.safeTransfer(creatorTreasury, totalWld);
+
+        emit DailyLiquidityFeesSettled(
+            seasonId,
+            block.timestamp,
+            wldFeesCollected,
+            seasonTokenFeesCollected,
+            wldFromSwap,
+            totalWld
+        );
     }
 
-    /// @notice Collects fees from the separate sales-funded secondary LP NFT.
-    function collectActiveFees(address recipient, uint256 deadline) external onlyOwner nonReentrant {
-        if (activePositionTokenId == 0) revert ActivePositionNotReady();
-        _collectPositionFees(activePositionTokenId, recipient, deadline);
+    /// @inheritdoc IUnlockCallback
+    function unlockCallback(bytes calldata data) external override returns (bytes memory) {
+        if (msg.sender != address(poolManager)) revert UnauthorizedPoolManager();
+        (uint256 amountIn, uint256 deadline) = abi.decode(data, (uint256, uint256));
+        if (deadline < block.timestamp || amountIn == 0 || amountIn > uint256(type(int256).max)) {
+            revert FeeSwapExpired();
+        }
+
+        bool zeroForOne = currency0 == address(seasonToken);
+        PoolKey memory key = PoolKey({
+            currency0: Currency.wrap(currency0),
+            currency1: Currency.wrap(currency1),
+            fee: poolFee,
+            tickSpacing: poolTickSpacing,
+            hooks: IHooks(liquidityHook)
+        });
+        SwapParams memory params = SwapParams({
+            zeroForOne: zeroForOne,
+            amountSpecified: -int256(amountIn),
+            sqrtPriceLimitX96: zeroForOne
+                ? TickMath.getSqrtPriceAtTick(TickMath.MIN_TICK + 1)
+                : TickMath.getSqrtPriceAtTick(TickMath.MAX_TICK - 1)
+        });
+
+        BalanceDelta delta = IPoolManager(address(poolManager)).swap(key, params, bytes(""));
+        int128 inputDelta = zeroForOne ? delta.amount0() : delta.amount1();
+        int128 outputDelta = zeroForOne ? delta.amount1() : delta.amount0();
+        if (inputDelta >= 0 || outputDelta <= 0 || uint256(uint128(-inputDelta)) != amountIn) {
+            revert InvalidFeeSwap();
+        }
+        uint256 amountOut = uint256(uint128(outputDelta));
+        if (amountOut == 0) revert InvalidFeeSwap();
+
+        Currency inputCurrency = Currency.wrap(address(seasonToken));
+        Currency outputCurrency = Currency.wrap(address(wld));
+        IPoolManager manager = IPoolManager(address(poolManager));
+        manager.sync(inputCurrency);
+        seasonToken.safeTransfer(address(poolManager), amountIn);
+        manager.settle();
+        manager.take(outputCurrency, address(this), amountOut);
+        return abi.encode(amountOut);
     }
 
     function _collectPositionFees(uint256 tokenId, address recipient, uint256 deadline) internal {
