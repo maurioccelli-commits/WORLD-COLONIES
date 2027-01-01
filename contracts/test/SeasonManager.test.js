@@ -107,7 +107,7 @@ describe("SeasonManager and SeasonToken", function () {
     const firstStart = now + 10 * 24 * 60 * 60;
     await manager.createSeason("Presale 1", "P1", firstStart, 15);
     const first = await manager.seasons(1);
-    await manager.createSeason("Presale 2", "P2", Number(first.endTime), 15);
+    await manager.createSeason("Presale 2", "P2", Number(first.endTime) + 5 * 24 * 60 * 60, 15);
     await manager.setSeasonLandPresaleDuration(1, 1 * 24 * 60 * 60);
     await manager.setSeasonLandPresaleDuration(2, 5 * 24 * 60 * 60);
 
@@ -120,6 +120,27 @@ describe("SeasonManager and SeasonToken", function () {
     await expect(manager.setSeasonLandPresaleDuration(1, 7))
       .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
     expect(await manager.landPresaleDuration(1)).to.equal(1n * 24n * 60n * 60n);
+  });
+
+  it("rejects presale windows that start before now or overlap the previous season", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const day = 24 * 60 * 60;
+    await manager.createSeason("Previous", "PREV", now + 10 * day, 15);
+    const previous = await manager.seasons(1);
+    await manager.createSeason("Next", "NEXT", Number(previous.endTime) + 2 * day, 15);
+
+    await expect(manager.setSeasonLandPresaleDuration(2, 3 * day))
+      .to.be.revertedWithCustomError(manager, "InvalidLandPresaleDuration");
+    await manager.setSeasonLandPresaleDuration(2, 2 * day);
+    expect(await manager.landPresaleDuration(2)).to.equal(BigInt(2 * day));
+
+    await manager.createSeason("Late Config", "LATE", now + 20 * day, 15);
+    await moveTo(now + 19 * day + 1);
+    await expect(manager.setSeasonLandPresaleDuration(3, 2 * day))
+      .to.be.revertedWithCustomError(manager, "InvalidLandPresaleDuration");
   });
 
   it("routes sale proceeds to the current season, then the next scheduled season", async function () {
