@@ -46,6 +46,7 @@ describe("SeasonLiquidityManager", function () {
       887220
     );
     await hookConfig.setPoolCreator(await liquidity.getAddress());
+    await liquidity.setCreatorTreasury(treasury.address);
 
     const amount = initialWldAmount;
     if (amount !== 0n) await wld.mint(await liquidity.getAddress(), amount);
@@ -101,7 +102,7 @@ describe("SeasonLiquidityManager", function () {
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await liquidity.decreaseActiveLiquidity(activeLiquidity / 2n, 0, 0, owner.address, now + 3600);
     expect(await positionManager.getPositionLiquidity(activeId)).to.equal(activeLiquidity - activeLiquidity / 2n);
-    await liquidity.collectActiveFees(owner.address, now + 3600);
+    await liquidity.collectDailyFees(now + 3600);
   });
 
   it("pairs later LP contributions at the live pool price rather than the initial seed ratio", async function () {
@@ -327,10 +328,37 @@ describe("SeasonLiquidityManager", function () {
     expect(await cly.balanceOf(treasury.address)).to.be.greaterThan(beforeSeasonToken);
     expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
 
-    await liquidity.collectFees(treasury.address, now + 3600);
+    await liquidity.collectDailyFees(now + 3600);
     expect(await positionManager.getPositionLiquidity(1)).to.equal(initialLiquidity);
   });
 
+  it("collects both LP fee assets daily, swaps only newly collected season-token fees in the same pool, and pays the creator", async function () {
+    const { treasury, outsider, wld, cly, poolManager, positionManager, liquidity } = await fixture();
+    await seed(liquidity);
+    const wldFees = ethers.parseEther("0.25");
+    const seasonFees = ethers.parseEther("100");
+    await wld.mint(await positionManager.getAddress(), wldFees);
+    await cly.mint(await positionManager.getAddress(), seasonFees);
+    const wldIsCurrency0 = (await liquidity.currency0()).toLowerCase() === (await wld.getAddress()).toLowerCase();
+    await positionManager.accrueFees(1, wldIsCurrency0 ? wldFees : seasonFees, wldIsCurrency0 ? seasonFees : wldFees);
+    await wld.mint(await poolManager.getAddress(), seasonFees);
+    const beforeCreator = await wld.balanceOf(treasury.address);
+    const beforeManagerSeasonToken = await cly.balanceOf(await liquidity.getAddress());
+    const deadline = (await ethers.provider.getBlock("latest")).timestamp + 3600;
+    const preview = await liquidity.connect(outsider).collectDailyFees.staticCall(deadline);
+    expect(preview[0]).to.equal(wldFees);
+    expect(preview[1]).to.equal(seasonFees);
+    expect(preview[2]).to.equal(seasonFees);
+    await liquidity.connect(outsider).collectDailyFees(deadline);
+    expect(await wld.balanceOf(treasury.address)).to.equal(beforeCreator + wldFees + seasonFees);
+    expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(beforeManagerSeasonToken);
+    expect(await liquidity.lastFeeCollectionAt()).to.be.greaterThan(0n);
+    await expect(liquidity.collectDailyFees(deadline)).to.be.revertedWithCustomError(liquidity, "FeeCollectionTooEarly");
+    await ethers.provider.send("evm_increaseTime", [24 * 60 * 60]);
+    await ethers.provider.send("evm_mine", []);
+    const nextDeadline = (await ethers.provider.getBlock("latest")).timestamp + 3600;
+    await liquidity.collectDailyFees(nextDeadline);
+  });
   it("rejects non-owner seeding and a second pool initialization", async function () {
     const { outsider, clock, liquidity } = await fixture();
     await clock.setActive(true);
