@@ -107,6 +107,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     error SalesAlreadyFinalized();
     error SeasonSalesNotEnded();
     error InvalidSaleAccounting();
+    error InitialPositionCannotUseWld();
 
 
     event LiquidityPositionSeeded(
@@ -359,8 +360,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         );
     }
 
-    /// @notice Adds liquidity to the existing position using seasonal tokens, WLD, or both.
-    /// @dev The initial seed is one-sided; subsequent contributions may supply either or both pool currencies.
+    /// @notice Adds seasonal tokens only to the original unilateral seed position.
+    /// @dev WLD-funded batch contributions must use a separate active position, never this out-of-range seed NFT.
     function increaseLiquidity(
         uint256 liquidity,
         uint128 amount0Max,
@@ -372,6 +373,11 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
             positionManager.ownerOf(positionTokenId) != address(this) ||
             liquidity == 0 || (amount0Max == 0 && amount1Max == 0) || deadline < block.timestamp
         ) revert InvalidPoolConfiguration();
+
+        if (
+            (currency0 == address(wld) && amount0Max != 0) ||
+            (currency1 == address(wld) && amount1Max != 0)
+        ) revert InitialPositionCannotUseWld();
 
         IERC20 asset0 = IERC20(currency0);
         IERC20 asset1 = IERC20(currency1);

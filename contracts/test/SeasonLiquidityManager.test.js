@@ -200,7 +200,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("10000"));
   });
 
-  it("keeps custody of the LP NFT and supports future top-ups, withdrawals and fee collection", async function () {
+  it("keeps the initial unilateral position token-only and supports withdrawals and fee collection", async function () {
     const { owner, treasury, wld, cly, clock, positionManager, liquidity } = await fixture();
     await clock.setActive(true);
     await seed(liquidity);
@@ -211,15 +211,27 @@ describe("SeasonLiquidityManager", function () {
     await wld.mint(await liquidity.getAddress(), 1000);
     await cly.mint(await liquidity.getAddress(), 1000);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    // Subsequent contributions may use WLD alone, seasonal token alone, or both currencies.
     const seasonTokenIsCurrency0 = (await liquidity.currency0()).toLowerCase() === (await cly.getAddress()).toLowerCase();
+    const wldBalanceBefore = await wld.balanceOf(await liquidity.getAddress());
+    await expect(liquidity.increaseLiquidity(
+      25000,
+      seasonTokenIsCurrency0 ? 1000 : 0,
+      seasonTokenIsCurrency0 ? 0 : 1000,
+      now + 3600
+    )).to.be.revertedWithCustomError(liquidity, "InitialPositionCannotUseWld");
+    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(wldBalanceBefore);
     await liquidity.increaseLiquidity(
       25000,
       seasonTokenIsCurrency0 ? 0 : 1000,
       seasonTokenIsCurrency0 ? 1000 : 0,
       now + 3600
     );
-    await liquidity.increaseLiquidity(25000, 1000, 1000, now + 3600);
+    await liquidity.increaseLiquidity(
+      25000,
+      seasonTokenIsCurrency0 ? 0 : 1000,
+      seasonTokenIsCurrency0 ? 1000 : 0,
+      now + 3600
+    );
     expect(await positionManager.getPositionLiquidity(1)).to.equal(initialLiquidity + 50000n);
 
     const beforeWld = await wld.balanceOf(treasury.address);
