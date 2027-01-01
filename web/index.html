@@ -49,7 +49,7 @@ button,input{font:inherit}button{border:0;border-radius:11px;padding:11px 15px;b
 #worldGlobe.dragging{cursor:grabbing}
 .globeHud{position:absolute;left:14px;top:13px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}
 .globeHud span{background:#071522d9;border:1px solid #2a586b;border-radius:99px;padding:5px 9px;font-size:11px;color:#bce6ee}
-.globeControls{position:absolute;right:13px;bottom:13px;display:flex;gap:7px}
+.worldSalesStats{position:absolute;right:12px;bottom:58px;z-index:5;display:flex;gap:7px;flex-wrap:wrap;padding:7px 9px;border:1px solid #31566a;border-radius:11px;background:#071522df;box-shadow:0 4px 16px #0007;backdrop-filter:blur(10px);pointer-events:none;color:#a9bfce;font-size:10px;line-height:1.25}.worldSalesStats span{white-space:nowrap}.worldSalesStats b{color:#e6fff6;font-variant-numeric:tabular-nums;margin-left:3px}.globeControls{position:absolute;right:13px;bottom:13px;display:flex;gap:7px}
 .globeControls button{width:39px;height:39px;padding:0;font-size:19px}
 .globeHint{position:absolute;left:14px;bottom:17px;color:#a9c4d2;font-size:11px;text-shadow:0 1px 4px #000;pointer-events:none}
 .targetPanel{display:flex;flex-direction:column;gap:11px}
@@ -118,6 +118,10 @@ body{padding-bottom:104px}
 .world-view .wrap>.hud{display:grid!important}
 
 .world-view #page-combat .globeHint{bottom:92px}
+.world-view #page-combat .worldSalesStats{position:fixed;left:12px;right:auto;bottom:145px;max-width:calc(100vw - 24px);gap:6px;padding:6px 8px;font-size:9px}
+.world-view .phasePermissionGroups{display:none!important}
+.world-view .phaseHud{padding:7px 10px}
+.world-view .phaseSaleStatus{margin-top:5px;padding-top:5px;font-size:10px}
 .world-view #page-combat .globeControls{bottom:88px}
 @media(max-width:700px){
 
@@ -337,6 +341,11 @@ body.home-page .wallet #walletState{display:inline!important}
         <div class="globeStage">
           <canvas id="worldGlobe" aria-label="Globo interactivo con las 18.000 parcelas seleccionables"></canvas>
           <div class="globeHud"><span id="globeZoomLabel">Zoom 1.0×</span><span id="globeSelectionLabel">Ninguna parcela seleccionada</span></div>
+          <aside id="worldSalesStats" class="worldSalesStats" aria-label="Estadísticas globales de ventas">
+            <span>Parcelas <b id="worldLandTotal">—</b></span>
+            <span>Vendidas <b id="worldLandSold">—</b></span>
+            <span>Avatares <b id="worldAvatarSold">—</b></span>
+          </aside>
           <div class="globeHint">Arrastrá para girar · Tocá una parcela para inspeccionarla</div>
           <div class="globeControls"><button class="secondary" id="globeZoomOut" aria-label="Alejar">−</button><button class="secondary" id="globeZoomIn" aria-label="Acercar">+</button><button class="secondary" id="globeReset" aria-label="Restablecer vista">↺</button></div>
         </div>
