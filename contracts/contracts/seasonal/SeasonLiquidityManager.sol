@@ -48,7 +48,7 @@ interface ISeasonV4PositionManager {
     function modifyLiquidities(bytes calldata unlockData, uint256 deadline) external payable;
 }
 
-/// @notice Holds the season's WLD liquidity allocation and treasury-supplied SEASON_TOKEN, then seeds one hookless Uniswap v4 position.
+/// @notice Holds the season's WLD liquidity allocation and treasury-supplied season token, then seeds a Hook-regulated dual-asset Uniswap v4 position.
 /// @dev No token is minted here. SEASON_TOKEN must be transferred in from the project's existing season-token treasury balance.
 contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
@@ -484,7 +484,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
         emit LiquidityPositionSeeded(
             seasonId, tokenId, address(this), token0, token1, UNISWAP_FEE,
-            UNISWAP_TICK_SPACING, ACTIVE_TICK_LOWER, ACTIVE_TICK_UPPER,
+            UNISWAP_TICK_SPACING, initialTickLower, initialTickUpper,
             sqrtPriceX96, amount0Spent, amount1Spent
         );
     }
