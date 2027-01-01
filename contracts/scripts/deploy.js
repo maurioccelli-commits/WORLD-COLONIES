@@ -63,6 +63,39 @@ async function deployContract(name, args = []) {
   return contract;
 }
 
+async function deploySeasonLiquidityHook({ poolManagerAddress, wldAddress, seasonTokenAddress, ownerAddress, minimumReserve }) {
+  const create2Deployer = await deployContract("SeasonLiquidityHookDeployer");
+  const factory = await ethers.getContractFactory("SeasonLiquidityHook");
+  const encodedConstructor = ethers.AbiCoder.defaultAbiCoder().encode(
+    ["address", "address", "address", "address", "uint256"],
+    [poolManagerAddress, wldAddress, seasonTokenAddress, ownerAddress, minimumReserve]
+  );
+  const initCode = ethers.concat([factory.bytecode, encodedConstructor]);
+  const initCodeHash = ethers.keccak256(initCode);
+  // beforeInitialize | afterInitialize | afterAddLiquidity | afterRemoveLiquidity | afterSwap | afterDonate
+  const requiredFlags = 0x3550n;
+  const flagMask = 0x3fffn;
+  const deployerAddress = await create2Deployer.getAddress();
+  let salt;
+  let hookAddress;
+  for (let nonce = 0n; nonce < 1_000_000n; nonce++) {
+    const candidateSalt = ethers.zeroPadValue(ethers.toBeHex(nonce), 32);
+    const candidate = ethers.getCreate2Address(deployerAddress, candidateSalt, initCodeHash);
+    if ((BigInt(candidate) & flagMask) === requiredFlags) {
+      salt = candidateSalt;
+      hookAddress = candidate;
+      break;
+    }
+  }
+  if (!salt || !hookAddress) throw new Error("Could not mine a CREATE2 address for the exact SeasonLiquidityHook permissions.");
+  await (await create2Deployer.deploy(salt, initCode)).wait();
+  if ((await ethers.provider.getCode(hookAddress)) === "0x") {
+    throw new Error("CREATE2 SeasonLiquidityHook deployment did not create bytecode at the mined address.");
+  }
+  const hook = await ethers.getContractAt("SeasonLiquidityHook", hookAddress);
+  return { hook, create2Deployer, salt };
+}
+
 async function main() {
   const [deployer] = await ethers.getSigners();
   const network = await ethers.provider.getNetwork();
