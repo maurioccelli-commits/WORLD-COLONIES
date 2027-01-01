@@ -30,12 +30,12 @@ La automatización debe evitar ejecuciones repetidas, fallidas o innecesarias. E
 La distribución se realiza únicamente después de que la temporada haya finalizado y su liquidación esté confirmada.
 
 1. **Comisiones WLD:** el total acumulado en WLD se transfiere al destinatario del creador configurado para esa temporada.
-2. **Comisiones CLY:** el total acumulado en CLY se intercambia por WLD contra el pool de liquidez de la temporada. El WLD recibido, neto de la comisión de swap y costes aplicables, se transfiere al destinatario del creador.
+2. **Comisiones token de temporada:** el total acumulado en token de temporada se intercambia por WLD contra el pool de liquidez de la temporada. El WLD recibido, neto de la comisión de swap y costes aplicables, se transfiere al destinatario del creador.
 3. **Cierre contable:** se registra por separado el importe original de cada token, el resultado del swap, el WLD transferido y cualquier saldo pendiente.
 
-No se vende CLY ni se distribuyen las comisiones durante una temporada activa. No se utiliza el capital principal de la posición para completar la conversión o el pago.
+No se vende token de temporada ni se distribuyen las comisiones durante una temporada activa. No se utiliza el capital principal de la posición para completar la conversión o el pago.
 
-## 4. Protección de la conversión CLY → WLD
+## 4. Protección de la conversión token de temporada → WLD
 
 La conversión del token de temporada debe ejecutarse con protecciones contractuales y parámetros explícitos:
 - Slippage máximo configurable y mínimo de WLD aceptable.
@@ -44,13 +44,13 @@ La conversión del token de temporada debe ejecutarse con protecciones contractu
 - Rechazo de la operación si el precio, la liquidez o el resultado no cumplen los límites.
 - No dividir una venta en múltiples swaps pequeños si eso aumenta el coste o empeora la ejecución.
 
-Si no se puede vender con condiciones seguras, el CLY permanece en la tesorería de comisiones, identificado como saldo pendiente de liquidación. Se podrá reintentar posteriormente; no se fuerza una venta ni se toma WLD del capital principal.
+Si no se puede vender con condiciones seguras, el token de temporada permanece en la tesorería de comisiones, identificado como saldo pendiente de liquidación. Se podrá reintentar posteriormente; no se fuerza una venta ni se toma WLD del capital principal.
 
-El fee tier aprobado para el pool Uniswap v4 WLD/CLY es **0,30% (`3000`)**, con **tick spacing 60**. La ruta, el slippage máximo, el impacto máximo y la referencia de precio deben definirse antes de cada operación; no se presuponen automáticamente.
+El fee tier aprobado para el pool Uniswap v4 WLD/token de temporada es **0,30% (`3000`)**, con **tick spacing 60**. La ruta, el slippage máximo, el impacto máximo y la referencia de precio deben definirse antes de cada operación; no se presuponen automáticamente.
 
 ## 5. Seguridad e idempotencia
 
-- La liquidación debe poder ejecutarse una sola vez por temporada, con estado explícito para cada etapa: recolección final, conversión CLY, transferencia WLD y cierre.
+- La liquidación debe poder ejecutarse una sola vez por temporada, con estado explícito para cada etapa: recolección final, conversión token de temporada, transferencia WLD y cierre.
 - Reintentar una etapa fallida no debe duplicar swaps ni pagos.
 - El destinatario del creador queda fijado/configurado bajo control administrativo antes de la liquidación; los cambios deben quedar auditados y no permitir redirigir fondos ya liquidados.
 - Las llamadas externas/keepers no pueden decidir el importe transferido ni saltarse los límites: el contrato calcula y valida los saldos y resultados.
