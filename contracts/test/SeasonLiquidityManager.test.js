@@ -47,6 +47,7 @@ describe("SeasonLiquidityManager", function () {
     );
     await hookConfig.setPoolCreator(await liquidity.getAddress());
     await liquidity.setCreatorTreasury(treasury.address);
+    await liquidity.setFeeAutomationKeeper(outsider.address);
 
     const amount = initialWldAmount;
     if (amount !== 0n) await wld.mint(await liquidity.getAddress(), amount);
@@ -102,7 +103,7 @@ describe("SeasonLiquidityManager", function () {
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await liquidity.decreaseActiveLiquidity(activeLiquidity / 2n, 0, 0, owner.address, now + 3600);
     expect(await positionManager.getPositionLiquidity(activeId)).to.equal(activeLiquidity - activeLiquidity / 2n);
-    await liquidity.collectDailyFees(now + 3600);
+    await liquidity.connect(outsider).collectDailyFees(now + 3600);
   });
 
   it("pairs later LP contributions at the live pool price rather than the initial seed ratio", async function () {
@@ -328,7 +329,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await cly.balanceOf(treasury.address)).to.be.greaterThan(beforeSeasonToken);
     expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
 
-    await liquidity.collectDailyFees(now + 3600);
+    await liquidity.connect(outsider).collectDailyFees(now + 3600);
     expect(await positionManager.getPositionLiquidity(1)).to.equal(initialLiquidity);
   });
 
@@ -353,11 +354,11 @@ describe("SeasonLiquidityManager", function () {
     expect(await wld.balanceOf(treasury.address)).to.equal(beforeCreator + wldFees + seasonFees);
     expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(beforeManagerSeasonToken);
     expect(await liquidity.lastFeeCollectionAt()).to.be.greaterThan(0n);
-    await expect(liquidity.collectDailyFees(deadline)).to.be.revertedWithCustomError(liquidity, "FeeCollectionTooEarly");
+    await expect(liquidity.connect(outsider).collectDailyFees(deadline)).to.be.revertedWithCustomError(liquidity, "FeeCollectionTooEarly");
     await ethers.provider.send("evm_increaseTime", [24 * 60 * 60]);
     await ethers.provider.send("evm_mine", []);
     const nextDeadline = (await ethers.provider.getBlock("latest")).timestamp + 3600;
-    await liquidity.collectDailyFees(nextDeadline);
+    await liquidity.connect(outsider).collectDailyFees(nextDeadline);
   });
   it("rejects non-owner seeding and a second pool initialization", async function () {
     const { outsider, clock, liquidity } = await fixture();
