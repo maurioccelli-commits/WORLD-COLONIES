@@ -79,6 +79,13 @@ describe("SeasonLiquidityManager", function () {
     expect(await liquidity.liquidityWldAccrued()).to.equal(0n);
     expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.50"));
     expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("100.50"));
+
+    await wld.mint(await parcels.getAddress(), ethers.parseEther("0.75"));
+    await parcels.report(15, ethers.parseEther("0.75"));
+    expect(await liquidity.totalSalesUnits()).to.equal(25n);
+    expect(await liquidity.completedSalesBatches()).to.equal(2n);
+    expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("1.00"));
+    expect(await liquidity.liquidityWldAccrued()).to.equal(ethers.parseEther("0.25"));
   });
 
   it("keeps the partial remainder until final season closure, not presale completion", async function () {
