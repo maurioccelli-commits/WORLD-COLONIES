@@ -16,7 +16,6 @@ on:
       - ".github/workflows/merkle-season-finalizer.yml"
       - ".github/workflows/gas-reserve-keeper.yml"
       - ".github/workflows/season-lp-fee-keeper.yml"
-      - ".github/workflows/season-lp-fee-keeper.yml"
   pull_request:
     paths:
       - "contracts/**"
