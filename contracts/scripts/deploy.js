@@ -876,7 +876,7 @@ async function main() {
     ]);
     await (await hookDeployment.hook.setPoolCreator(await forkLiquidity.getAddress())).wait();
     await (await forkWld.mint(await forkLiquidity.getAddress(), ethers.parseEther("1"))).wait();
-    await (await forkSeasonToken.mint(await forkLiquidity.getAddress(), ethers.parseEther("20000"))).wait();
+    await (await forkSeasonToken.mint(await forkLiquidity.getAddress(), ethers.parseEther("20000000"))).wait();
 
     const forkDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
     await (await forkLiquidity.seedPool(forkDeadline)).wait();
