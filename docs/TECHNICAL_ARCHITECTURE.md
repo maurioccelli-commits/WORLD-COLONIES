@@ -24,7 +24,7 @@ Este documento describe la arquitectura de la candidata actual. Para las reglas 
 ### Combate y consumibles
 
 - `CombatEngine`: rondas fijas de seis horas, intentos por avatar, límite de un objetivo por jugador/ronda, fuerza derivada del saldo de wallet y robo determinista.
-- El CLY no se reserva ni se quema por atacar; se divide por la cantidad de avatares.
+- El token de temporada no se reserva ni se quema por atacar; se divide por la cantidad de avatares.
 - La defensa se calcula por nivel y especialización; no hay reserva defensiva.
 - `CombatConsumables`: escudos de tres horas y potenciadores de +25 puntos porcentuales. Se vincula al mismo `SeasonManager`, `CombatEngine`, `seasonId` y NFT de parcelas.
 - El módulo `Consumables` es el módulo 9 de `SeasonManager`.
@@ -35,7 +35,7 @@ Este documento describe la arquitectura de la candidata actual. Para las reglas 
 - `RankingEngine` puede existir como componente legacy/compatibilidad, pero no es la fuente autoritativa del ranking final.
 - El indexador externo reconstruye el ranking en el bloque snapshot usando `rankingScoreOf`, métricas de desempate y `purchasedLandCountOf`. La puntuación histórica on-chain es la fuente de verdad.
 - La hoja Merkle liga temporada, bloque, wallet, puntuación histórica, posición e importe.
-- Para cobrar, el ganador debe poseer una parcela comprada en esa temporada y quemar CLY igual a su puntuación final; no necesita conservar los tokens del snapshot.
+- Para cobrar, el ganador debe poseer una parcela comprada en esa temporada y quemar token de temporada igual a su puntuación final; no necesita conservar los tokens del snapshot.
 - La quema y el pago WLD son atómicos. La revisión de 24 horas es operativa, no un mecanismo de challenge on-chain.
 
 ## 3. Flujos atómicos
@@ -69,13 +69,13 @@ La compra cobra WLD, aplica el reparto BPS inmutable configurado para esa tempor
 
 ### Claim de premio
 
-El contrato verifica prueba Merkle, puntuación histórica on-chain, parcela comprada y estado de claim; quema CLY equivalente a la puntuación y transfiere WLD en la misma transacción.
+El contrato verifica prueba Merkle, puntuación histórica on-chain, parcela comprada y estado de claim; quema token de temporada equivalente a la puntuación y transfiere WLD en la misma transacción.
 
 ## 4. Reparto de ventas y mercado
 
 Parcelas, avatares y consumibles distribuyen 72,5% al pozo de premios, 12,5% a desarrollo/operación, 10% al creador y 5% a liquidez. Los cuatro destinos son fijos y el contrato de consumibles rechaza cualquier reparto alternativo.
 
-El 5% WLD puede acumularse o enviarse a una tesorería configurada. No hay todavía un gestor que cree el pool Uniswap y aporte automáticamente CLY como contraparte. La elección de fee tier, rango, capital y fuente de CLY sigue pendiente.
+El 5% WLD puede acumularse o enviarse a una tesorería configurada. No hay todavía un gestor que cree el pool Uniswap y aporte automáticamente token de temporada como contraparte. La elección de fee tier, rango, capital y fuente de token de temporada sigue pendiente.
 
 ## 5. Cliente Mini App
 
