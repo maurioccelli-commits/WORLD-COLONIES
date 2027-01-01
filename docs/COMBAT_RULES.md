@@ -1,6 +1,6 @@
 # Reglas de combate — WORLD COLONIES
 
-Este documento refleja las reglas vigentes de la candidata. Las reglas históricas de reservas explícitas de ataque y defensa están obsoletas: el combate actual no bloquea CLY en reservas.
+Este documento refleja las reglas vigentes de la candidata. Las reglas históricas de reservas explícitas de ataque y defensa están obsoletas: el combate actual no bloquea token de temporada en reservas.
 
 ## 1. Rondas y capacidad
 
@@ -13,9 +13,9 @@ Este documento refleja las reglas vigentes de la candidata. Las reglas históric
 
 ## 2. Fuerza de ataque
 
-En cada ataque, el contrato consulta el saldo CLY actual de la wallet y lo divide equitativamente entre todos los avatares del jugador. No existe una asignación fija por ronda: vender o transferir CLY después de un ataque reduce la fuerza de los ataques posteriores; recibir o comprar CLY puede aumentarla. La fuerza ya registrada en un ataque ejecutado no cambia retroactivamente. El CLY nunca se bloquea, reserva ni quema por atacar.
+En cada ataque, el contrato consulta el saldo token de temporada actual de la wallet y lo divide equitativamente entre todos los avatares del jugador. No existe una asignación fija por ronda: vender o transferir token de temporada después de un ataque reduce la fuerza de los ataques posteriores; recibir o comprar token de temporada puede aumentarla. La fuerza ya registrada en un ataque ejecutado no cambia retroactivamente. El token de temporada nunca se bloquea, reserva ni quema por atacar.
 
-| Fuerza base | CLY por avatar |
+| Fuerza base | token de temporada por avatar |
 |---:|---:|
 | 10% | 12,5 |
 | 20% | 25 |
@@ -32,7 +32,7 @@ Los tokens comprados o recibidos pueden contribuir a la fuerza, pero no crean el
 
 ## 3. Defensa
 
-La defensa es automática y no consume CLY:
+La defensa es automática y no consume token de temporada:
 
 - Defensa base: 10 puntos porcentuales por nivel, hasta 100% en nivel 10.
 - Especialización defensiva: +1 punto porcentual por nivel, hasta 110% en nivel 10.
@@ -41,7 +41,7 @@ La defensa es automática y no consume CLY:
 
 ## 4. Producción expuesta
 
-Solo puede robarse el CLY que sigue acumulado y no reclamado en la parcela. El CLY reclamado y acreditado en la wallet queda fuera del alcance de los ataques. Cada ataque liquida la producción pendiente real y calcula sobre el saldo actualizado, evitando doble conteo entre atacantes.
+Solo puede robarse el token de temporada que sigue acumulado y no reclamado en la parcela. El token de temporada reclamado y acreditado en la wallet queda fuera del alcance de los ataques. Cada ataque liquida la producción pendiente real y calcula sobre el saldo actualizado, evitando doble conteo entre atacantes.
 
 ## 5. Fórmula de botín
 
@@ -56,7 +56,7 @@ Si `A ≤ D`, el botín es cero.
 - `D`: defensa de la parcela.
 - El 50% es el máximo por ataque individual, no un límite agregado de toda la ronda.
 - Los ataques de jugadores distintos se liquidan secuencialmente; cada uno opera sobre el saldo que queda.
-- El botín se descuenta de la producción pendiente del defensor y se acredita como CLY al atacante en la misma operación; no se duplica la producción ni queda disponible para reclamar por el defensor.
+- El botín se descuenta de la producción pendiente del defensor y se acredita como token de temporada al atacante en la misma operación; no se duplica la producción ni queda disponible para reclamar por el defensor.
 
 ## 6. Potenciador
 
@@ -74,4 +74,4 @@ Si `A ≤ D`, el botín es cero.
 
 ## 8. Relación con puntuación y premios
 
-La producción reclamada y los robos válidos actualizan la puntuación histórica. Los tokens comprados o recibidos no crean puntos. Gastar, vender o transferir CLY no reduce la puntuación acumulada, pero sí puede reducir la fuerza de los ataques siguientes porque el combate consulta el saldo actual de la wallet. Para reclamar un premio Merkle, el ganador debe disponer en ese momento de CLY libre suficiente para quemar exactamente el importe de su puntuación; no existe saldo bloqueado ni reserva de CLY para combate.
+La producción reclamada y los robos válidos actualizan la puntuación histórica. Los tokens comprados o recibidos no crean puntos. Gastar, vender o transferir token de temporada no reduce la puntuación acumulada, pero sí puede reducir la fuerza de los ataques siguientes porque el combate consulta el saldo actual de la wallet. Para reclamar un premio Merkle, el ganador debe disponer en ese momento de token de temporada libre suficiente para quemar exactamente el importe de su puntuación; no existe saldo bloqueado ni reserva de token de temporada para combate.
