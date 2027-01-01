@@ -158,12 +158,11 @@ jobs:
           name: worldchain-mainnet-season-benchmark
           path: contracts/worldchain-mainnet-season-benchmark.json
           if-no-files-found: error
-      # Exercises 1,000 plots and the ten production-finalization batches on a local Mainnet fork.
-      # Player wallets are synthetic; all transactions remain local and none are broadcast.
-      - name: Benchmark 1000 plots on a local World Chain Mainnet fork
+      # High-volume scalability workload runs on a standalone local EVM.
+      # The separate 10-player Mainnet-fork benchmark above supplies live World Chain fee inputs.
+      # This 1,000-plot workload tests contract execution and finalization without public-RPC traffic.
+      - name: Benchmark 1000 plots on standalone local EVM
         env:
-          HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
-          WORLDCHAIN_MAINNET_FORK_URL: "https://worldchain-mainnet.g.alchemy.com/public"
           PLAYERS: "10"
           PLOTS_PER_PLAYER: "100"
           AVATARS_PER_PLAYER: "1"
@@ -175,13 +174,13 @@ jobs:
           SEASON_DAYS: "3"
           SEASON_BENCHMARK_REPORT_PATH: "worldchain-mainnet-season-benchmark-1000plots.json"
         run: npm run benchmark:season
-      - name: Validate 1000-plot Mainnet fork benchmark report
+      - name: Validate 1000-plot standalone scalability benchmark report
         run: |
           node - <<'NODE'
           const fs = require("node:fs");
           const report = JSON.parse(fs.readFileSync("worldchain-mainnet-season-benchmark-1000plots.json", "utf8"));
-          if (report.network?.chainId !== 480 || report.network?.worldChainMainnetFork !== true) {
-            throw new Error("The 1,000-plot report must come from the local World Chain Mainnet fork.");
+          if (report.network?.chainId !== 31337 || report.network?.worldChainMainnetFork !== false) {
+            throw new Error("The 1,000-plot scalability report must come from the standalone local EVM.");
           }
           if (report.parameters?.players !== 10 || report.parameters?.plotsPerPlayer !== 100 || report.parameters?.totalPlots !== 1000) {
             throw new Error("The benchmark did not execute the configured 10-player / 1,000-plot workload.");
@@ -191,14 +190,15 @@ jobs:
           }
           const totals = report.gas?.totals;
           const groups = report.gas?.groups;
-          if (!totals || !/^[0-9]+$/.test(totals.estimatedFeeWei || "") || BigInt(totals.estimatedFeeWei) <= 0n ||
+          if (!totals || !/^[0-9]+$/.test(totals.gasUsed || "") || BigInt(totals.gasUsed) <= 0n ||
               !groups?.keeperAndAdmin || !groups?.infrastructure || !groups?.playerOperations) {
-            throw new Error("The 1,000-plot report is missing complete gas and fee accounting.");
+            throw new Error("The 1,000-plot report is missing complete local gas accounting.");
           }
-          console.log("Validated 1,000 purchased plots, ten 100-plot finalization batches, Mainnet fork fee data and separated cost groups.");
-          console.log("Keeper/admin:", groups.keeperAndAdmin.estimatedFeeEth, "ETH");
-          console.log("Infrastructure:", groups.infrastructure.estimatedFeeEth, "ETH");
-          console.log("Player-paid:", groups.playerOperations.estimatedFeeEth, "ETH");
+          console.log("Validated 1,000 purchased plots and ten 100-plot finalization batches on standalone local EVM.");
+          console.log("Gas is a local scalability measurement, not a World Chain fee quote.");
+          console.log("Keeper/admin gas:", groups.keeperAndAdmin.gasUsed);
+          console.log("Infrastructure gas:", groups.infrastructure.gasUsed);
+          console.log("Player-operation gas:", groups.playerOperations.gasUsed);
           NODE
       - name: Upload 1000-plot World Chain Mainnet fork benchmark
         uses: actions/upload-artifact@v4
