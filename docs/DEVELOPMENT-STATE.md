@@ -1,11 +1,13 @@
 # Estado de desarrollo — WORLD COLONIES
 
-## Trabajo activo
+## Estado actual
 
-- Revisión e implementación integral de liquidez estacional en la rama `feature/seasonal-unilateral-liquidity`.
-- PR #39 permanece abierta, en draft y sin fusionar.
+- La integración de liquidez estacional fue fusionada a `main` mediante PR #39.
+- Commit de integración: `e8bc15c4018b48bc71fcc07b984372f196530c6a`.
+- CI posterior a la fusión: `Contracts CI`, `Ranking indexer checks` y `World Colonies contracts`, los tres completados con éxito.
 - La integración incluye `SeasonLiquidityManager`, `SeasonLiquidityHook`, despliegue CREATE2 y pruebas de callback.
-- No se ha ejecutado ninguna transacción de despliegue, inicialización de pool ni aporte LP en Mainnet o Sepolia.
+- La simulación de despliegue, smoke test de Uniswap v4 y benchmarks sobre fork local de World Chain Mainnet pasaron en CI.
+- No se ha ejecutado ninguna transacción de despliegue, inicialización de pool ni aporte LP en Mainnet o Sepolia. La validación en fork no equivale a despliegue productivo.
 
 ## Decisiones económicas vigentes
 
@@ -44,13 +46,15 @@
 - No fusionar la PR ni desplegar Mainnet sin autorización expresa.
 - No habrá auditoría externa paga.
 
-## Validación pendiente
+## Próximas validaciones operativas
 
-1. Obtener CI verde en el HEAD más reciente.
-2. Validar los tests de `SeasonLiquidityManager` y `SeasonLiquidityHook`, incluido el cambio de precio entre seed y aporte secundario.
-3. Ejecutar el smoke test real de Uniswap v4 en un fork local de World Chain Mainnet: CREATE2 Hook, seed dual y posición secundaria.
-4. Revisar todos los módulos de venta y el cierre de temporada contra el contador global y el split 72,5/12,5/10/5.
-5. Mantener la PR #39 en draft hasta completar la validación y recibir autorización de merge/despliegue.
+1. Confirmar el HEAD actual de `main` y que los checks del commit documental posterior sigan verdes.
+2. Completar el preflight Mainnet: chain ID 480, RPC, direcciones oficiales, bytecode, roles, permisos y saldo de gas de cada EOA operativa.
+3. Definir explícitamente por temporada duración, preventa, precios, `SEASON_TOKEN_MIN_POOL_RESERVE` y rango inicial `INITIAL_POOL_TICK_LOWER` / `INITIAL_POOL_TICK_UPPER`.
+4. Preparar indexador/API y validar el flujo real World App/MiniKit; mantener `WC_WORLD_APP_BATCH_READY=false` hasta completar la matriz end-to-end.
+5. Verificar fondeo explícito de 1 WLD + 20.000 tokens de temporada para el seed dual. Mantener `SEED_INITIAL_POOL=false` hasta autorización expresa.
+6. Revisar módulos de venta y cierre de temporada contra el contador global y el reparto 72,5/12,5/10/5.
+7. No desplegar, aprobar allowances, inicializar pool, aportar liquidez, activar Keeper ni abrir ventas sin autorización explícita.
 
 ## Infraestructura y gastos
 
