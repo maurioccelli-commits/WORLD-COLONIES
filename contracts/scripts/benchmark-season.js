@@ -308,8 +308,16 @@ async function main() {
   await measure("infrastructure.configuration", async () =>
     manager.setSeasonPrices(seasonId, WAD, ethers.parseEther("2.5"), ethers.parseEther("0.05"), ethers.parseEther("0.05"))
   );
-  // Benchmark-only configuration: this explicit per-season duration is not a production default.
-  await measure("infrastructure.configuration", async () => manager.setSeasonLandPresaleDuration(seasonId, startTime - now));
+  // Benchmark-only configuration: align the presale opening with the next mined block.
+  // Use the latest chain timestamp, not the stale timestamp captured before deployment/configuration.
+  const presaleConfigurationBlock = await ethers.provider.getBlock("latest");
+  const presaleDurationSeconds = BigInt(startTime) - BigInt(presaleConfigurationBlock.timestamp) - 1n;
+  if (presaleDurationSeconds < 0n) {
+    throw new Error("Benchmark presale window elapsed before its per-season duration could be configured.");
+  }
+  await measure("infrastructure.configuration", async () =>
+    manager.setSeasonLandPresaleDuration(seasonId, presaleDurationSeconds)
+  );
   await measure("infrastructure.configuration", async () => manager.openLandSales(seasonId));
   await measure("infrastructure.configuration", async () => landSale.startSale());
 
