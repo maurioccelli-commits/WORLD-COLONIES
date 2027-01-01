@@ -38,6 +38,10 @@ interface IProductionSeasonToken {
     function markProductionFinalized() external;
 }
 
+interface IProductionLiquidityFinalizer {
+    function finalizeSeasonSales() external;
+}
+
 interface IProductionProgression {
     function landNFT() external view returns (address);
     function seasonId() external view returns (uint256);
@@ -75,6 +79,8 @@ contract ProductionEngine is ReentrancyGuard {
     uint256 public finalizationMaxIndex;
     bool public finalizationSnapshotTaken;
     bool public productionFinalized;
+    IProductionLiquidityFinalizer public liquidityManager;
+    bool public liquidityManagerConfigured;
 
     error ZeroAddress();
     error InvalidRate();
@@ -98,8 +104,11 @@ contract ProductionEngine is ReentrancyGuard {
     error InvalidFinalizationBatch();
     error UseClaimBatch();
     error ModulePaused();
+    error InvalidLiquidityManager();
+    error LiquidityManagerAlreadyConfigured();
 
     event LandProgressionConfigured(address indexed progression);
+    event LiquidityManagerConfigured(address indexed liquidityManager);
     event ProductionClaimed(
         address indexed owner,
         uint256 indexed seasonId,
@@ -157,6 +166,16 @@ contract ProductionEngine is ReentrancyGuard {
         landProgression = candidate;
         progressionConfigured = true;
         emit LandProgressionConfigured(progression_);
+    }
+
+    /// @notice Binds the season liquidity manager before the season starts.
+    function setLiquidityManager(address manager_) external {
+        if (msg.sender != seasonManager.owner()) revert InvalidLiquidityManager();
+        if (liquidityManagerConfigured || block.timestamp >= seasonStartTime) revert LiquidityManagerAlreadyConfigured();
+        if (manager_ == address(0) || manager_.code.length == 0) revert InvalidLiquidityManager();
+        liquidityManager = IProductionLiquidityFinalizer(manager_);
+        liquidityManagerConfigured = true;
+        emit LiquidityManagerConfigured(manager_);
     }
 
     /// @notice Checkpoints production immediately before a parcel level or specialization changes.
@@ -318,6 +337,9 @@ contract ProductionEngine is ReentrancyGuard {
         if (maxLandIds == 0 || maxLandIds > MAX_LAND_IDS_PER_FINALIZATION) revert InvalidFinalizationBatch();
 
         if (!finalizationSnapshotTaken) {
+            // The sales cutoff and liquidity remainder are finalized in the same transaction
+            // that takes the exact end-of-season production snapshot.
+            if (liquidityManagerConfigured) liquidityManager.finalizeSeasonSales();
             finalizationMaxIndex = landNFT.existingLandIdsLength();
             finalizationSnapshotTaken = true;
         }
