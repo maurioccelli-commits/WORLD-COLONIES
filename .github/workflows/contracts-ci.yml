@@ -162,6 +162,11 @@ jobs:
               v4.initialSeed?.wld !== "1" || v4.initialSeed?.seasonToken !== "20000") {
             throw new Error("The v4 fork smoke test must prove CREATE2 Hook deployment, dual seed and separate secondary LP while leaving the production deployment unseeded.");
           }
+          if (!nonzero(report.seasonLiquidityFeeSettler) ||
+              report.seasonLiquidityFeeKeeper?.toLowerCase() !== "0x05db2339b2c885cdfb3d8d3b3119653f1e9c4102" ||
+              report.creatorTreasury?.toLowerCase() !== "0x000000000000000000000000000000000000beef") {
+            throw new Error("Daily LP fee settler, fixed creator treasury or dedicated Keeper was not configured in the fork deployment.");
+          }
           if (!nonzero(report.gasReserve) || !nonzero(report.gasReserveAdapter) ||
               report.gasReserveConfiguration?.operator?.toLowerCase() !== "0x289eb5e14f2679c1824e2fce51ebee6f033f4e6f" ||
               report.gasReserveConfiguration?.keeper?.toLowerCase() !== "0x05db2339b2c885cdfb3d8d3b3119653f1e9c4102" ||
