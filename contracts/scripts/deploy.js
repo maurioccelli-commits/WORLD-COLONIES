@@ -102,17 +102,20 @@ async function main() {
   if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
     throw new Error("ADMIN_OWNER_TYPE must be explicit for World Chain Mainnet.");
   }
+  const expectedSafeAddress = "0x9980305c44450fC469b307640F6861eCE6Ec2cA2";
+  const expectedSafeSigner = "0xB8930000000000000000000000000000000096f8";
   if (publicWorldChainMainnet) {
-    const approvedAdminSmartAccount = "0x308794581982374cf34d91494cb9f7fdd1e2c856";
-    if (adminOwnerAddress.toLowerCase() !== approvedAdminSmartAccount.toLowerCase()) {
-      throw new Error("Mainnet administrator must be the explicitly approved World App Smart Account; refusing to transfer ownership to another address.");
+    if (adminOwnerAddress.toLowerCase() !== expectedSafeAddress.toLowerCase() || adminOwnerType !== "safe") {
+      throw new Error("Mainnet ADMIN_OWNER_ADDRESS must be the approved Safe contract and ADMIN_OWNER_TYPE=safe.");
     }
-    if (adminOwnerType !== "smart-account") {
-      throw new Error("Mainnet administrator must use ADMIN_OWNER_TYPE=smart-account.");
+    if (!process.env.ADMIN_SAFE_SIGNER_ADDRESS ||
+        process.env.ADMIN_SAFE_SIGNER_ADDRESS.toLowerCase() !== expectedSafeSigner.toLowerCase()) {
+      throw new Error("ADMIN_SAFE_SIGNER_ADDRESS must explicitly match the approved MetaMask Safe signer.");
     }
   }
   const adminOwnerValidation = await validateAdminOwner({
-    address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType
+    address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType,
+    expectedSafeOwner: publicWorldChainMainnet ? process.env.ADMIN_SAFE_SIGNER_ADDRESS : undefined
   });
   console.log("Administrator owner validation:", adminOwnerValidation.type,
     adminOwnerValidation.codeHash || "EOA (no contract bytecode)");
@@ -136,13 +139,16 @@ async function main() {
 
   const price = ethers.parseUnits(landPriceWld, 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
-  const landPresaleDurationSeconds = BigInt(process.env.LAND_PRESALE_DURATION_SECONDS || "259200");
-  const defaultPresaleDurationSeconds = 3n * 86400n; // Must match SeasonManager.LAND_PRESALE_DURATION.
+  if (publicWorldChainMainnet && (!process.env.LAND_PRESALE_DURATION_SECONDS || !process.env.SEASON_DURATION_DAYS)) {
+    throw new Error("Mainnet requires explicit LAND_PRESALE_DURATION_SECONDS and SEASON_DURATION_DAYS for Season 1.");
+  }
+  const landPresaleDurationSeconds = BigInt(process.env.LAND_PRESALE_DURATION_SECONDS || "86400");
+  const defaultPresaleDurationSeconds = 86400n; // First-season presale example; each season remains configurable.
   const configurationLeadSeconds = landPresaleDurationSeconds > defaultPresaleDurationSeconds ? landPresaleDurationSeconds : defaultPresaleDurationSeconds;
   const minimumSetupLeadSeconds = BigInt(process.env.MIN_SEASON_SETUP_LEAD_SECONDS || "3600");
   const defaultSeasonDelay = (configurationLeadSeconds + minimumSetupLeadSeconds).toString();
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || defaultSeasonDelay);
-  const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
+  const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS || "3");
   if (landPresaleDurationSeconds < 0n || landPresaleDurationSeconds > 0xffffffffffffffffn) throw new Error("LAND_PRESALE_DURATION_SECONDS must be a non-negative uint64.");
   if (minimumSetupLeadSeconds < 900n) throw new Error("MIN_SEASON_SETUP_LEAD_SECONDS must be at least 900 seconds.");
   if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
