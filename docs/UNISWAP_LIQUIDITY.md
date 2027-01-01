@@ -9,7 +9,7 @@
 - Fee tier: **0,30% (`3000`)**; tick spacing: **60**.
 - La posición LP secundaria de aportes automáticos es una NFT distinta, propiedad de tesorería, en rango **−887.220 a +887.220**. No se mezcla con la posición inicial.
 - Los aportes secundarios no hacen swaps ni aplican un ratio fijo token/WLD. Deben consultar el precio actual del pool, calcular la cantidad emparejada y contabilizar exactamente lo gastado; cualquier WLD no utilizado queda pendiente.
-- Un Hook regulador de Uniswap v4 forma parte del `PoolKey` desde la inicialización. Debe impedir que los swaps agoten el inventario de token de temporada. No fija el precio ni sustituye la liquidez del pool.
+- El contrato `SeasonLiquidityHook` forma parte del `PoolKey` desde la inicialización. Lleva una contabilidad por pool de entradas y salidas del token de temporada mediante callbacks de liquidez, swap y donación. Revierte atómicamente swaps y retiros que dejen el inventario por debajo del mínimo configurado. No fija el precio ni sustituye la liquidez del pool.
 - La reserva mínima del regulador debe ser un parámetro explícito y configurable; no se inventa un umbral económico ni un límite arbitrario por wallet.
 
 ## Distribución de ingresos
@@ -39,9 +39,9 @@ Cada módulo de venta transfiere el 5% WLD y registra sus unidades de forma ató
 
 ## Requisitos técnicos de Uniswap v4
 
-El Hook debe usar las interfaces oficiales de la versión fijada de `v4-core` / `v4-periphery`. Sus permisos deben coincidir exactamente con los bits bajos de su dirección; el despliegue requiere minería CREATE2 y verificación de que la dirección desplegada coincide con la calculada. El Hook queda asociado al pool en el `PoolKey` y no puede añadirse a un pool ya inicializado sin Hook.
+`SeasonLiquidityHook` usa `IHooks`, `Hooks`, `BalanceDelta` y las estructuras oficiales de `@uniswap/v4-core` 1.0.2. Sus permisos (`beforeInitialize`, `afterInitialize`, `afterAddLiquidity`, `afterRemoveLiquidity`, `afterSwap` y `afterDonate`) coinciden con los bits bajos `0x3550` de su dirección. `SeasonLiquidityHookDeployer` ejecuta CREATE2 y el script verifica la dirección calculada antes de continuar. El Hook queda asociado al pool en el `PoolKey` y no puede añadirse a un pool ya inicializado sin Hook.
 
-La lógica debe llevar contabilidad coherente del inventario ante swaps, creación de liquidez y retiros de liquidez. Los signos de `BalanceDelta` y la semántica de cada callback deben validarse contra el código oficial y tests de integración; no se aceptan aproximaciones de signo ni ABI inventadas.
+La lógica actual interpreta `BalanceDelta` desde el punto de vista del caller: delta negativo significa que el pool recibe token de temporada; delta positivo significa que el pool lo entrega. Los callbacks de alta/baja de liquidez y swap actualizan el inventario de forma atómica; `afterDonate` suma donaciones. Los tests unitarios verifican entradas, salidas, retiros, donaciones y reversión por debajo del mínimo. La integración real debe seguir validándose en el fork de World Chain con `PoolManager` y `PositionManager` oficiales.
 
 Para leer el estado del pool en lógica on-chain, usar `StateLibrary` sobre `PoolManager`; `StateView` es principalmente una interfaz de lectura externa/off-chain. La lectura de `sqrtPriceX96` debe respetar el orden `currency0/currency1` y la conversión de unidades. El precio vigente no se reemplaza por un ratio histórico fijo.
 
@@ -53,9 +53,9 @@ La tesorería de desarrollo y la tesorería del creador son independientes. El `
 
 ## Estado de implementación y bloqueo de producción
 
-La rama actual contiene contador global, reporting desde ventas y un seed dual en el contrato, pero **no está lista para producción**. En el estado revisado todavía hay una PoolKey sin Hook, cálculo de aportes secundarios basado en un ratio fijo, pruebas heredadas del seed unilateral y documentación histórica que no estaba alineada.
+La rama actual ya incorpora el Hook regulador CREATE2, el `PoolKey` enlazado al Hook, consulta de precio vigente mediante `StateLibrary` para aportes secundarios, seed dual y configuración explícita del mínimo de reserva. **Sigue sin estar lista para producción hasta que compile, pasen los tests unitarios y el smoke test real de v4 en fork, y todos los checks de CI estén verdes.**
 
-No se debe desplegar, inicializar un pool productivo, aportar liquidez ni habilitar ventas hasta que estén implementados e integrados el Hook regulador, el cálculo de aportes a precio vigente, la configuración de fondeo explícito del seed, la validación EOA/Safe, las pruebas completas y CI verde.
+No se debe desplegar, inicializar un pool productivo, aportar liquidez ni habilitar ventas hasta verificar el mínimo de reserva elegido para esa temporada, provisionar explícitamente 1 WLD al `SeasonLiquidityManager`, ejecutar la inicialización solo con autorización expresa, completar el smoke test de fork, validar EOA/Safe, y obtener CI verde.
 
 ## Referencias oficiales
 
