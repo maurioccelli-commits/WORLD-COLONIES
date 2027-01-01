@@ -268,14 +268,14 @@ describe("SeasonLiquidityManager", function () {
     expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(wldBalanceBefore);
     await liquidity.increaseLiquidity(
       25000,
-      seasonTokenIsCurrency0 ? 0 : 1000,
       seasonTokenIsCurrency0 ? 1000 : 0,
+      seasonTokenIsCurrency0 ? 0 : 1000,
       now + 3600
     );
     await liquidity.increaseLiquidity(
       25000,
-      seasonTokenIsCurrency0 ? 0 : 1000,
       seasonTokenIsCurrency0 ? 1000 : 0,
+      seasonTokenIsCurrency0 ? 0 : 1000,
       now + 3600
     );
     expect(await positionManager.getPositionLiquidity(1)).to.equal(initialLiquidity + 50000n);
