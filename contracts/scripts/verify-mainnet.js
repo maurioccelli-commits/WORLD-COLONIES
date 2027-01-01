@@ -1,4 +1,5 @@
 const { ethers } = require("hardhat");
+const { validateAdminOwner, validateSafeController } = require("./admin-owner-validation");
 
 function requiredAddress(name) {
   const value = process.env[name];
@@ -6,6 +7,11 @@ function requiredAddress(name) {
     throw new Error(name + " must be a deployed contract address.");
   }
   return value;
+}
+function requiredValue(name) {
+  const value = process.env[name];
+  if (value === undefined || value.trim() === "") throw new Error(name + " must be explicitly configured.");
+  return value.trim();
 }
 
 async function main() {
@@ -58,7 +64,28 @@ async function main() {
   const approvedSchedule = [1500, 1000, 700, 500, 400, 350, 300, 250, 200, 150, ...Array(20).fill(100), ...Array(20).fill(50), ...Array(50).fill(33)];
   const adminOwner = await manager.owner();
   const expectedAdminOwner = requiredAddress("EXPECTED_ADMIN_OWNER_ADDRESS");
+  const expectedAdminSafe = requiredAddress("EXPECTED_ADMIN_SAFE_ADDRESS");
+  const expectedSafeSigner = requiredAddress("EXPECTED_ADMIN_SAFE_SIGNER_ADDRESS");
+  if (expectedSafeSigner.toLowerCase() !== expectedAdminOwner.toLowerCase()) throw new Error("EXPECTED_ADMIN_SAFE_SIGNER_ADDRESS must equal EXPECTED_ADMIN_OWNER_ADDRESS.");
+  await validateAdminOwner({address:expectedAdminOwner,provider:ethers.provider,ethers,ownerType:"eoa"});
+  await validateSafeController({safeAddress:expectedAdminSafe,expectedSigner:expectedAdminOwner,provider:ethers.provider,ethers});
   const expectedWldToken = requiredAddress("EXPECTED_WLD_TOKEN_ADDRESS");
+  const expectedPrices = {
+    land: ethers.parseEther(requiredValue("EXPECTED_LAND_PRICE_WLD")),
+    avatar: ethers.parseEther(requiredValue("EXPECTED_AVATAR_PRICE_WLD")),
+    shield: ethers.parseEther(requiredValue("EXPECTED_SHIELD_PRICE_WLD")),
+    boost: ethers.parseEther(requiredValue("EXPECTED_ATTACK_BOOST_PRICE_WLD"))
+  };
+  const expectedDurationDays = BigInt(requiredValue("EXPECTED_SEASON_DURATION_DAYS"));
+  const expectedPresaleSeconds = BigInt(requiredValue("EXPECTED_LAND_PRESALE_DURATION_SECONDS"));
+  const actualDurationSeconds = BigInt(season.endTime) - BigInt(season.startTime);
+  const actualPresaleSeconds = await manager.landPresaleDuration(seasonId);
+  const presaleConfigured = await manager.landPresaleDurationConfigured(seasonId);
+  let previousSeasonPresaleNonOverlap = true;
+  if (seasonId > 1n) {
+    const previousSeason = await manager.seasons(seasonId - 1n);
+    previousSeasonPresaleNonOverlap = BigInt(season.startTime) - BigInt(actualPresaleSeconds) >= BigInt(previousSeason.endTime);
+  }
   const checks = [
     ["manager has configured admin owner", ethers.isAddress(adminOwner) && adminOwner !== ethers.ZeroAddress],
     ["manager owner matches deployment configuration", adminOwner.toLowerCase() === expectedAdminOwner.toLowerCase()],
@@ -106,7 +133,15 @@ async function main() {
     ["land sale uses expected vault", (await landSale.prizeVault()).toLowerCase() === addresses.vault.toLowerCase()],
     ["avatar sale is wired to avatar NFT", (await avatar.sale()).toLowerCase() === addresses.avatarSale.toLowerCase()],
     ["avatar sale uses expected NFT", (await avatarSale.avatarNFT()).toLowerCase() === addresses.avatar.toLowerCase()],
-    ["avatar sale price is 2.50 WLD", (await avatarSale.AVATAR_PRICE()) === ethers.parseUnits("2.5", 18)],
+    ["avatar sale price matches configured season price", (await avatarSale.AVATAR_PRICE()) === expectedPrices.avatar],
+    ["all season prices match explicit verification configuration",
+      (await manager.landPriceOf(seasonId)) === expectedPrices.land &&
+      (await manager.avatarPriceOf(seasonId)) === expectedPrices.avatar &&
+      (await manager.shieldPriceOf(seasonId)) === expectedPrices.shield &&
+      (await manager.attackBoostPriceOf(seasonId)) === expectedPrices.boost],
+    ["season duration matches explicit configuration", actualDurationSeconds === expectedDurationDays * 86400n],
+    ["presale duration matches explicit configuration", presaleConfigured && actualPresaleSeconds === expectedPresaleSeconds],
+    ["presale does not overlap previous season", previousSeasonPresaleNonOverlap],
     ["avatar sale uses expected vault", (await avatarSale.prizeVault()).toLowerCase() === addresses.vault.toLowerCase()],
     ["PrizeVault authorizes land sale", await vault.authorizedSales(addresses.landSale)],
     ["PrizeVault authorizes avatar sale", await vault.authorizedSales(addresses.avatarSale)],
