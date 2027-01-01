@@ -83,7 +83,7 @@ La tesorería de liquidez se abastece antes de la temporada mediante un **mint a
 
 Cada aporte posterior utiliza CLY ya existentes en esa tesorería mediante transferencia. **No se hace mint por cada aporte de WLD ni por las compras de CLY de los usuarios**: las compras son swaps contra las reservas que ya existen en el pool. La producción de parcelas es la única otra fuente de emisión y conserva su propio límite productivo.
 
-El precio de referencia para las simulaciones y la planificación inicial es **0,00005 WLD por CLY**. No es una garantía de precio de mercado ni una orden de reequilibrio automático: al agregar liquidez, el gestor debe validar el precio/rango vigente, los importes y los límites de slippage. Los escenarios numéricos históricos de tamaño de posición no constituyen una obligación de aportar capital personal ni una cantidad aprobada de emisión. La primera posición se financiará exclusivamente con el 5% WLD acumulado de todos los ingresos de la DApp y la contraparte CLY de la tesorería del proyecto; no se presupone ningún aporte personal.
+El precio de referencia para las simulaciones y la planificación inicial es **0,00005 WLD por CLY**. No es una garantía de precio de mercado ni una orden de reequilibrio automático: al agregar liquidez, el gestor debe validar el precio/rango vigente, los importes y los límites de slippage. Los escenarios numéricos históricos de tamaño de posición no constituyen una obligación de aportar capital personal ni una cantidad aprobada de emisión. La posición unilateral inicial se financia exclusivamente con 20.000 tokens de temporada, sin WLD. El 5% WLD acumulado de las ventas de la DApp queda en `SeasonLiquidityManager` para los aportes posteriores, junto con la contraparte de tokens de temporada de la reserva; no se presupone ningún aporte personal.
 
 ## Limitación de testnet
 
@@ -95,7 +95,7 @@ La integración productiva utiliza exclusivamente los contratos oficiales de Uni
 2. Confirmar la dirección oficial de WLD en World Chain y verificar ambos tokens por chain ID.
 3. El precio inicial 0,00005 WLD/CLY, fee tier 0,30% (`3000`) y tick spacing 60 ya están aprobados. Confirmar la configuración operativa del rango y aprobar cap CLY y tamaño de la primera posición.
 4. Conectar las ventas de parcelas, avatares, escudos y potenciadores a un contador global por temporada en `SeasonLiquidityManager`: cada unidad vendida suma una, cada 10 unidades activa un aporte y el remanente se procesa únicamente en el snapshot final. El 5% WLD de cada venta se transfiere al gestor en la misma transacción. La contraparte de tokens de temporada se toma de la reserva existente.
-5. Habilitar la preparación y creación inicial del pool durante la preventa, antes del inicio oficial de producción, con ambos activos disponibles.
+5. Inicializar el pool y crear la posición unilateral inicial durante la preventa con exactamente 20.000 tokens de temporada y cero WLD. La posición activa posterior que consuma WLD debe ser una posición/rango compatible independiente.
 6. Configurar y verificar el mint administrativo previo al inicio, restringido a la tesorería fija y al cap CLY aprobado para la temporada; no genera elegibilidad ni ranking.
 7. Aportar la contraparte CLY aprobada, sin crear elegibilidad artificial.
 8. Verificar el pool con Factory.getPool y consultar su liquidez.
