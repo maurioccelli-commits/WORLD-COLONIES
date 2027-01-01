@@ -1,6 +1,6 @@
 # Operaciones administrativas — WORLD COLONIES
 
-La administración opera mediante la Safe independiente WORLD COLONIES `0x9980305c44450fC469b307640F6861eCE6Ec2cA2`, configurada 1/1 y controlada por su EOA propietaria MetaMask. Los contratos deben asignarse a esta Safe como owner en un despliegue Mainnet autorizado. Ninguna acción administrativa puede alterar retroactivamente saldos, producción, botines, elegibilidad ni premios.
+La administración de los contratos del juego pertenece a la EOA controladora `0xB893...96f8`, configurada también como único owner de la Safe independiente WORLD COLONIES `0x9980305c44450fC469b307640F6861eCE6Ec2cA2` (1/1, sin módulos). `ADMIN_OWNER_ADDRESS` debe ser la EOA, no la dirección Safe. La Safe se valida por separado y es propietaria del subsistema GasReserve cuando corresponda. Ninguna acción administrativa puede alterar retroactivamente saldos, producción, botines, elegibilidad ni premios.
 
 ## 1. Módulos de temporada
 
