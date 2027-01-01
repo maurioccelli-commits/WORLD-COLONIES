@@ -449,11 +449,7 @@ async function main() {
     }
 
     // Never transfer WLD implicitly. Production seed requires explicit funding and opt-in.
-    if (localWorldChainMainnetFork) {
-      const mockWld = new ethers.Contract(wld, ["function mint(address,uint256)"], await ethers.getSigner());
-      await (await mockWld.mint(liquidityTreasuryAddress, ethers.parseEther("1"))).wait();
-      await (await liquidityManager.seedPool(BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600))).wait();
-    } else if (process.env.SEED_INITIAL_POOL === "true") {
+    if (!localWorldChainMainnetFork && process.env.SEED_INITIAL_POOL === "true") {
       const wldBalance = await new ethers.Contract(
         wld, ["function balanceOf(address) view returns(uint256)"], ethers.provider
       ).balanceOf(liquidityTreasuryAddress);
@@ -824,77 +820,84 @@ async function main() {
   // This uses temporary mock ERC-20s and test-only parameters; it never touches live WLD/CLY or public chain state.
   if (localWorldChainMainnetFork) {
     const forkWld = await deployContract("MockWLD");
-    const forkCly = await deployContract("MockWLD");
+    const forkSeasonToken = await deployContract("MockWLD");
     const forkClock = await deployContract("MockSeasonLiquidityClock", [
       deployer.address,
-      await forkCly.getAddress()
+      await forkSeasonToken.getAddress()
     ]);
+    const forkNow = (await ethers.provider.getBlock("latest")).timestamp;
+    await (await forkClock.setStartTime(forkNow - 1)).wait();
+    await (await forkClock.setEndTime(forkNow + 3600)).wait();
     await (await forkClock.setActive(true)).wait();
 
+    const minimumReserve = ethers.parseUnits(process.env.SEASON_TOKEN_MIN_POOL_RESERVE, 18);
+    const hookDeployment = await deploySeasonLiquidityHook({
+      poolManagerAddress: WORLDCHAIN_V4_MAINNET.poolManager,
+      wldAddress: await forkWld.getAddress(),
+      seasonTokenAddress: await forkSeasonToken.getAddress(),
+      ownerAddress: deployer.address,
+      minimumReserve
+    });
     const forkLiquidity = await deployContract("SeasonLiquidityManager", [
       deployer.address,
       await forkWld.getAddress(),
-      await forkCly.getAddress(),
       await forkClock.getAddress(),
       1,
       WORLDCHAIN_V4_MAINNET.poolManager,
       WORLDCHAIN_V4_MAINNET.positionManager,
-      WORLDCHAIN_V4_MAINNET.permit2
+      WORLDCHAIN_V4_MAINNET.permit2,
+      await hookDeployment.hook.getAddress()
     ]);
-    // Seed only the seasonal token. WLD is deliberately not funded or required.
-    const initialMockFunding = ethers.parseEther("20000");
-    await (await forkCly.mint(await forkLiquidity.getAddress(), initialMockFunding)).wait();
+    await (await hookDeployment.hook.setPoolCreator(await forkLiquidity.getAddress())).wait();
+    await (await forkWld.mint(await forkLiquidity.getAddress(), ethers.parseEther("1"))).wait();
+    await (await forkSeasonToken.mint(await forkLiquidity.getAddress(), ethers.parseEther("20000"))).wait();
 
     const forkDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
     await (await forkLiquidity.seedPool(forkDeadline)).wait();
-
+    const forkPositionId = await forkLiquidity.positionTokenId();
     const forkPositionManager = new ethers.Contract(
       WORLDCHAIN_V4_MAINNET.positionManager,
-      [
-        "function ownerOf(uint256) view returns (address)",
-        "function getPositionLiquidity(uint256) view returns (uint128)"
-      ],
+      ["function ownerOf(uint256) view returns (address)", "function getPositionLiquidity(uint256) view returns (uint128)"],
       ethers.provider
     );
-    const forkPositionId = await forkLiquidity.positionTokenId();
-    if ((await forkPositionManager.ownerOf(forkPositionId)).toLowerCase() !== (await forkLiquidity.getAddress()).toLowerCase()) {
-      throw new Error("Real Uniswap v4 PositionManager did not mint the fork test NFT to SeasonLiquidityManager.");
-    }
-    const initialForkLiquidity = await forkPositionManager.getPositionLiquidity(forkPositionId);
-    if (initialForkLiquidity === 0n || (await forkWld.balanceOf(await forkLiquidity.getAddress())) !== 0n) {
-      throw new Error("Unilateral liquidity seed unexpectedly required or spent WLD.");
+    if (
+      (await forkPositionManager.ownerOf(forkPositionId)).toLowerCase() !== (await forkLiquidity.getAddress()).toLowerCase() ||
+      (await forkPositionManager.getPositionLiquidity(forkPositionId)) === 0n ||
+      (await hookDeployment.hook.trackedSeasonTokenInventory()) < minimumReserve
+    ) {
+      throw new Error("Dual-asset v4 seed or Hook inventory accounting failed on the local World Chain Mainnet fork.");
     }
 
-    const topUpMockFunding = ethers.parseEther("20");
-    await (await forkCly.mint(await forkLiquidity.getAddress(), topUpMockFunding)).wait();
-    const seasonTokenIsCurrency0 =
-      (await forkLiquidity.currency0()).toLowerCase() === (await forkCly.getAddress()).toLowerCase();
-    await (await forkLiquidity.increaseLiquidity(
-      ethers.parseEther("0.1"),
-      seasonTokenIsCurrency0 ? topUpMockFunding : 0,
-      seasonTokenIsCurrency0 ? 0 : topUpMockFunding,
-      forkDeadline
-    )).wait();
-    await (await forkLiquidity.decreaseLiquidity(
-      ethers.parseEther("0.05"), 0, 0, deployer.address, forkDeadline
-    )).wait();
-    await (await forkLiquidity.collectFees(deployer.address, forkDeadline)).wait();
-
-    const finalForkLiquidity = await forkPositionManager.getPositionLiquidity(forkPositionId);
-    if (finalForkLiquidity !== initialForkLiquidity + ethers.parseEther("0.05")) {
-      throw new Error("Real Uniswap v4 unilateral top-up/withdrawal integration returned an unexpected liquidity balance.");
+    const reporter = await deployContract("MockLiquiditySaleModule", [
+      await forkWld.getAddress(),
+      await forkLiquidity.getAddress()
+    ]);
+    await (await forkLiquidity.setSaleModule(await reporter.getAddress(), true)).wait();
+    await (await forkWld.mint(await reporter.getAddress(), ethers.parseEther("0.50"))).wait();
+    await (await reporter.report(10, ethers.parseEther("0.50"))).wait();
+    const activePositionId = await forkLiquidity.activePositionTokenId();
+    if (
+      activePositionId === 0n ||
+      (await forkPositionManager.ownerOf(activePositionId)).toLowerCase() !== (await forkLiquidity.getAddress()).toLowerCase() ||
+      (await hookDeployment.hook.trackedSeasonTokenInventory()) < minimumReserve
+    ) {
+      throw new Error("Secondary LP contribution or Hook reserve accounting failed on the local World Chain Mainnet fork.");
     }
+
     addresses.uniswapV4ForkIntegration = {
       status: "success",
       poolManager: WORLDCHAIN_V4_MAINNET.poolManager,
       positionManager: WORLDCHAIN_V4_MAINNET.positionManager,
       permit2: WORLDCHAIN_V4_MAINNET.permit2,
-      positionTokenId: forkPositionId.toString(),
-      liquidityAfterTopUpAndPartialWithdrawal: finalForkLiquidity.toString(),
-      tokenPair: "temporary MockWLD/MockWLD",
-      note: "Actual v4 contracts exercised on a local World Chain Mainnet fork only; temporary mock tokens, approved 0.00005 WLD/season-token reference price, 0.3% fee and automatic 6,000-tick one-sided range. Only the season token is funded; no WLD is supplied."
+      hook: await hookDeployment.hook.getAddress(),
+      initialPositionTokenId: forkPositionId.toString(),
+      secondaryPositionTokenId: activePositionId.toString(),
+      initialSeed: { wld: "1", seasonToken: "20000" },
+      minimumSeasonTokenReserve: minimumReserve.toString(),
+      trackedSeasonTokenInventory: (await hookDeployment.hook.trackedSeasonTokenInventory()).toString(),
+      note: "Actual Uniswap v4 PoolManager and PositionManager exercised on a local World Chain Mainnet fork with a CREATE2-mined reserve Hook, dual-asset initial seed and separate sales-driven secondary position. No public-chain transaction was broadcast."
     };
-    console.log("Uniswap v4 fork integration: unilateral season-token seed, top-up, partial withdrawal and fee collection succeeded without WLD funding.");
+    console.log("Uniswap v4 fork integration: CREATE2 reserve Hook, dual seed and separate secondary LP contribution succeeded.");
   }
 
   if (liveWorldChainProvider) await liveWorldChainProvider.destroy();
