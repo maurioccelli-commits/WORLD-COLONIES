@@ -53,20 +53,24 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
   });
 
-  it("opens parcel sales exactly three days before the season start", async function () {
+  it("opens parcel sales using the administrator-configured presale duration for that season", async function () {
     const [owner] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const start = now + 5 * 24 * 60 * 60;
+    const duration = 2 * 24 * 60 * 60;
     await manager.createSeason("Presale", "PRE", start);
+    await expect(manager.openLandSales(1))
+      .to.be.revertedWithCustomError(manager, "LandPresaleDurationNotConfigured");
+    await manager.setSeasonLandPresaleDuration(1, duration);
     await manager.openLandSales(1);
 
-    expect(await manager.LAND_PRESALE_DURATION()).to.equal(3n * 24n * 60n * 60n);
-    await moveTo(start - 3 * 24 * 60 * 60 - 1);
+    expect(await manager.landPresaleDuration(1)).to.equal(BigInt(duration));
+    await moveTo(start - duration - 1);
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
 
-    await moveTo(start - 3 * 24 * 60 * 60);
+    await moveTo(start - duration);
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
 
     await moveTo(start);
@@ -75,6 +79,29 @@ describe("SeasonManager and SeasonToken", function () {
     const season = await manager.seasons(1);
     await moveTo(Number(season.endTime));
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(false);
+  });
+
+  it("stores independent presale durations per season and freezes each at its start", async function () {
+    const [owner, outsider] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const firstStart = now + 10 * 24 * 60 * 60;
+    await manager.createSeason("Presale 1", "P1", firstStart);
+    const first = await manager.seasons(1);
+    await manager.createSeason("Presale 2", "P2", Number(first.endTime));
+    await manager.setSeasonLandPresaleDuration(1, 1 * 24 * 60 * 60);
+    await manager.setSeasonLandPresaleDuration(2, 5 * 24 * 60 * 60);
+
+    expect(await manager.landPresaleDuration(1)).to.equal(1n * 24n * 60n * 60n);
+    expect(await manager.landPresaleDuration(2)).to.equal(5n * 24n * 60n * 60n);
+    await expect(manager.connect(outsider).setSeasonLandPresaleDuration(1, 7))
+      .to.be.revertedWithCustomError(manager, "OwnableUnauthorizedAccount");
+
+    await moveTo(firstStart);
+    await expect(manager.setSeasonLandPresaleDuration(1, 7))
+      .to.be.revertedWithCustomError(manager, "ConfigurationLocked");
+    expect(await manager.landPresaleDuration(1)).to.equal(1n * 24n * 60n * 60n);
   });
 
   it("routes sale proceeds to the current season, then the next scheduled season", async function () {

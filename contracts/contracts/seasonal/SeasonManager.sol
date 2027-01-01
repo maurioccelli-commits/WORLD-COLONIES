@@ -37,7 +37,6 @@ interface ISeasonPrizeClosure {
 contract SeasonManager is Ownable {
     uint64 public constant DEFAULT_SEASON_DURATION_DAYS = 15;
     uint64 public constant SECONDS_PER_DAY = 1 days;
-    uint64 public constant LAND_PRESALE_DURATION = 3 days;
 
     enum SeasonState { None, Scheduled, Active, Ended }
     enum SeasonPhase { NotStarted, Production, ProductionAndAttacks, TotalWar, Ended }
@@ -66,6 +65,8 @@ contract SeasonManager is Ownable {
 
     uint256 public seasonCount;
     mapping(uint256 => SeasonPrices) private _seasonPrices;
+    mapping(uint256 => uint64) public landPresaleDuration;
+    mapping(uint256 => bool) public landPresaleDurationConfigured;
     mapping(uint256 => Season) public seasons;
     mapping(uint256 => address) public eventEngineForSeason;
 
@@ -82,6 +83,8 @@ contract SeasonManager is Ownable {
     error InvalidStartTime();
     error InvalidSeasonDuration();
     error InvalidSeasonPrices();
+    error InvalidLandPresaleDuration();
+    error LandPresaleDurationNotConfigured();
     error SeasonDurationOverflow();
     error SeasonOverlap();
     error UnknownSeason();
@@ -100,6 +103,7 @@ contract SeasonManager is Ownable {
 
     event SeasonCreated(uint256 indexed seasonId, address indexed token, uint64 startTime, uint64 endTime);
     event SeasonPricesConfigured(uint256 indexed seasonId, uint256 landPrice, uint256 avatarPrice, uint256 shieldPrice, uint256 attackBoostPrice);
+    event SeasonLandPresaleDurationConfigured(uint256 indexed seasonId, uint64 durationSeconds);
     event SeasonRankingEngineConfigured(uint256 indexed seasonId, address indexed rankingEngine);
     event SeasonAvatarNFTConfigured(uint256 indexed seasonId, address indexed avatarNFT);
     event SeasonEventEngineConfigured(uint256 indexed seasonId, address indexed eventEngine);
@@ -156,6 +160,18 @@ contract SeasonManager is Ownable {
         if (landPrice == 0 || avatarPrice == 0 || shieldPrice == 0 || attackBoostPrice == 0) revert InvalidSeasonPrices();
         _seasonPrices[seasonId] = SeasonPrices(landPrice, avatarPrice, shieldPrice, attackBoostPrice);
         emit SeasonPricesConfigured(seasonId, landPrice, avatarPrice, shieldPrice, attackBoostPrice);
+    }
+
+    /// @notice Configures this season's land presale duration in seconds; zero means no pre-season window.
+    /// @dev Must be explicitly configured by the administrator before the season starts.
+    function setSeasonLandPresaleDuration(uint256 seasonId, uint64 durationSeconds) external onlyOwner {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0)) revert UnknownSeason();
+        if (block.timestamp >= season.startTime) revert ConfigurationLocked();
+        if (durationSeconds > season.startTime) revert InvalidLandPresaleDuration();
+        landPresaleDuration[seasonId] = durationSeconds;
+        landPresaleDurationConfigured[seasonId] = true;
+        emit SeasonLandPresaleDurationConfigured(seasonId, durationSeconds);
     }
 
     function landPriceOf(uint256 seasonId) external view returns (uint256) { return _seasonPrices[seasonId].landPrice; }
@@ -307,6 +323,7 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.endTime) revert SaleWindowClosed();
+        if (!landPresaleDurationConfigured[seasonId]) revert LandPresaleDurationNotConfigured();
         _requirePreviousSeasonFinalized(seasonId);
         uint256 previousOpen = activeLandSalesSeason;
         if (previousOpen != 0 && previousOpen != seasonId && block.timestamp < seasons[previousOpen].endTime) {
@@ -353,9 +370,10 @@ contract SeasonManager is Ownable {
 
     function isLandSalesWindowOpen(uint256 seasonId) external view returns (bool) {
         Season storage season = seasons[seasonId];
-        return activeLandSalesSeason == seasonId && !emergencyPaused &&
+        return season.token != address(0) && landPresaleDurationConfigured[seasonId] &&
+            activeLandSalesSeason == seasonId && !emergencyPaused &&
             getModuleState(seasonId, Module.LandSales) == ModuleState.Active &&
-            block.timestamp >= uint256(season.startTime) - LAND_PRESALE_DURATION && block.timestamp < season.endTime;
+            block.timestamp >= uint256(season.startTime) - landPresaleDuration[seasonId] && block.timestamp < season.endTime;
     }
 
     /// @notice Resolves the active avatar sale from the season clock; no keeper or admin transaction is needed.

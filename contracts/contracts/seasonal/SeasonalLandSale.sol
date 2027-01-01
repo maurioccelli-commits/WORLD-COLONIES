@@ -162,7 +162,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         }
     }
 
-    /// @notice Forwards the partial parcel-liquidity remainder after the 3-day presale closes (or after season end).
+    /// @notice Forwards the partial parcel-liquidity remainder when the configured presale period ends (or after season end).
     /// @dev Anyone may trigger it; funds and destination are fixed by the sale contract.
     function flushLiquidityReserve() external nonReentrant {
         uint256 seasonId = landNFT.seasonId();
