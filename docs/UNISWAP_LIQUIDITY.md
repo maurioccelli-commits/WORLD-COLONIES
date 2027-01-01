@@ -7,6 +7,7 @@
 - La inicialización y la primera posición LP se realizan conjuntamente con **1 WLD + 20.000 tokens de esa temporada**. Ambos activos son necesarios. La proporción solo establece el precio de apertura; no garantiza ni fija el precio de mercado posterior.
 - No ejecutar seed, inicialización ni transferencia de fondos automáticamente desde el script de despliegue. La fuente del WLD inicial debe estar provisionada explícitamente y verificarse antes de habilitar el lanzamiento.
 - Fee tier: **0,30% (`3000`)**; tick spacing: **60**.
+- El rango de la posición inicial debe configurarse expresamente por temporada mediante `INITIAL_POOL_TICK_LOWER` y `INITIAL_POOL_TICK_UPPER`; no se asume un rango inicial no aprobado.
 - La posición LP secundaria de aportes automáticos es una NFT distinta, propiedad de tesorería, en rango **−887.220 a +887.220**. No se mezcla con la posición inicial.
 - Los aportes secundarios no hacen swaps ni aplican un ratio fijo token/WLD. Deben consultar el precio actual del pool, calcular la cantidad emparejada y contabilizar exactamente lo gastado; cualquier WLD no utilizado queda pendiente.
 - El contrato `SeasonLiquidityHook` forma parte del `PoolKey` desde la inicialización. Lleva una contabilidad por pool de entradas y salidas del token de temporada mediante callbacks de liquidez, swap y donación. Revierte atómicamente swaps y retiros que dejen el inventario por debajo del mínimo configurado. No fija el precio ni sustituye la liquidez del pool.
