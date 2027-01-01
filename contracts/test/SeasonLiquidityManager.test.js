@@ -88,6 +88,25 @@ describe("SeasonLiquidityManager", function () {
     expect(await liquidity.pendingBatchWld()).to.be.lessThan(ethers.parseEther("0.125") + 10n);
   });
 
+  it("pairs later LP contributions at the live pool price rather than the initial seed ratio", async function () {
+    const { wld, clock, poolManager, liquidity } = await fixture();
+    await clock.setActive(true);
+    await seed(liquidity);
+    const initialSqrtPrice = await poolManager.sqrtPriceX96();
+    await poolManager.setSqrtPriceX96(initialSqrtPrice * 2n);
+
+    const Reporter = await ethers.getContractFactory("MockLiquiditySaleModule");
+    const sales = await Reporter.deploy(await wld.getAddress(), await liquidity.getAddress());
+    await liquidity.setSaleModule(await sales.getAddress(), true);
+    await wld.mint(await sales.getAddress(), ethers.parseEther("0.50"));
+    await sales.report(10, ethers.parseEther("0.50"));
+
+    expect(await liquidity.activePositionTokenId()).to.equal(2n);
+    // At four times the initial price, the same token inventory pairs with materially less WLD.
+    // The unspent WLD remains pending instead of forcing the original 20,000:1 ratio.
+    expect(await liquidity.pendingBatchWld()).to.be.greaterThan(ethers.parseEther("0.4"));
+  });
+
   it("processes the final partial remainder at season close into the active position", async function () {
     const { wld, clock, positionManager, liquidity } = await fixture();
     await clock.setActive(true);
