@@ -365,8 +365,9 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
         uint256 wldSeed = 1 ether;
         uint256 seasonTokenSeed = 20_000 ether;
+        uint256 protectedSalesWld = liquidityWldAccrued + pendingBatchWld;
         if (
-            wld.balanceOf(address(this)) < wldSeed ||
+            wld.balanceOf(address(this)) < wldSeed + protectedSalesWld ||
             seasonToken.balanceOf(address(this)) < seasonTokenSeed
         ) revert InsufficientLiquidityFunds();
 
