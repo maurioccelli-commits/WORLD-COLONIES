@@ -34,6 +34,7 @@
 - Revierte atómicamente swaps y retiros que dejarían el inventario por debajo del mínimo configurado.
 - `SeasonLiquidityManager` valida que el Hook corresponde al PoolManager, WLD y token de temporada correctos, y que el propio gestor está autorizado como creador del pool.
 - La posición inicial y la secundaria tienen operaciones separadas de aumento, retiro y cobro de comisiones.
+- Las comisiones de ambas posiciones deben cobrarse automáticamente una vez al día: WLD directo a la cuenta del creador y token de temporada convertido en el mismo pool a WLD para esa misma cuenta. `collectDailyFees` aplica el intervalo on-chain de 24 horas y solo puede ejecutarlo la EOA Keeper configurada; el workflow diario queda deshabilitado hasta habilitación explícita y validación de CI/fork.
 
 ## Administración y despliegue
 
