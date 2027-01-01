@@ -691,7 +691,11 @@ async function main() {
       await ethers.provider.send("hardhat_setBalance", [adminOwnerAddress, "0x56BC75E2D63100000"]);
       const adminSigner = await ethers.getSigner(adminOwnerAddress);
       const latestBeforeSecondSeason = await ethers.provider.getBlock("latest");
-      const secondSeasonStart = BigInt(latestBeforeSecondSeason.timestamp) + 86400n + e2ePresaleDuration + 7200n;
+      const firstSeasonState = await manager.seasons(seasonId);
+      const secondSeasonStart = BigInt(firstSeasonState.endTime) + 86400n + e2ePresaleDuration + 7200n;
+      if (secondSeasonStart <= BigInt(latestBeforeSecondSeason.timestamp) + 3600n + e2ePresaleDuration) {
+        throw new Error("Second-season E2E cannot satisfy the non-overlap and deployment lead-time requirements.");
+      }
       const createSecondSeasonTx = await manager.connect(adminSigner)[
         "createSeason(string,string,uint64,uint64)"
       ](e2eTokenName, e2eTokenSymbol, secondSeasonStart, e2eDurationDays);
