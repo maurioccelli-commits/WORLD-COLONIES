@@ -2,11 +2,18 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("SeasonLiquidityManager", function () {
-  async function fixture() {
+  async function fixture(seasonTokenFirst = false) {
     const [owner, outsider, treasury] = await ethers.getSigners();
     const Token = await ethers.getContractFactory("MockWLD");
-    const wld = await Token.deploy();
-    const cly = await Token.deploy();
+    let wld;
+    let cly;
+    if (seasonTokenFirst) {
+      cly = await Token.deploy();
+      wld = await Token.deploy();
+    } else {
+      wld = await Token.deploy();
+      cly = await Token.deploy();
+    }
 
     const Clock = await ethers.getContractFactory("MockSeasonLiquidityClock");
     const clock = await Clock.deploy(owner.address, await cly.getAddress());
@@ -110,6 +117,18 @@ describe("SeasonLiquidityManager", function () {
     expect(await liquidity.currency1()).to.equal(key.currency1);
     expect(await liquidity.poolFee()).to.equal(3000n);
     expect(await liquidity.poolTickSpacing()).to.equal(60n);
+  });
+
+  it("also seeds one-sided when the season token sorts before WLD", async function () {
+    const { wld, cly, clock, liquidity } = await fixture(true);
+    await clock.setActive(true);
+    await seed(liquidity);
+
+    expect((await liquidity.currency0()).toLowerCase()).to.equal((await cly.getAddress()).toLowerCase());
+    expect(await liquidity.tickLower()).to.equal(-99000n);
+    expect(await liquidity.tickUpper()).to.equal(-93000n);
+    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("100"));
+    expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("50"));
   });
 
   it("routes token approvals through Permit2 and records the unspent balances", async function () {
