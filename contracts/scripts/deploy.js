@@ -364,8 +364,8 @@ async function main() {
     ]);
     liquidityTreasuryAddress = await liquidityManager.getAddress();
 
-    // The agreed 20m seasonal-token reserve is minted directly to the liquidity contract.
-    // This is a token allocation only: no WLD is required or transferred for the initial position.
+    // The separate 20m seasonal-token liquidity reserve is minted to the manager.
+    // The initial unilateral seed consumes exactly 20,000 tokens; the remaining reserve is held for later contributions.
     const seasonalLiquidityReserve = ethers.parseEther("20000000");
     await (await manager.configureLiquidityTreasury(
       seasonId,
@@ -394,7 +394,8 @@ async function main() {
       throw new Error("Season token's 20,000,000-token liquidity reserve was not configured and minted to SeasonLiquidityManager.");
     }
 
-    // If the configured presale window is already open, seed the position during deployment.
+    const initialLiquiditySeed = ethers.parseEther("20000");
+    // If the configured presale window is already open, seed exactly 20,000 tokens during deployment.
     // The contract chooses the one-sided 6,000-tick range and spends only the seasonal token.
     if (await manager.isLandSalesWindowOpen(seasonId)) {
       const seedDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
@@ -408,9 +409,9 @@ async function main() {
       if (
         !(await liquidityManager.poolSeeded()) ||
         (await positionManagerView.ownerOf(seededPositionId)).toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
-        (await seasonTokenContract.balanceOf(liquidityTreasuryAddress)) >= seasonalLiquidityReserve
+        (await seasonTokenContract.balanceOf(liquidityTreasuryAddress)) !== seasonalLiquidityReserve - initialLiquiditySeed
       ) {
-        throw new Error("The seasonal one-sided Uniswap v4 liquidity position was not seeded and verified.");
+        throw new Error("The seasonal one-sided Uniswap v4 position was not seeded with exactly 20,000 tokens or the remaining reserve is incorrect.");
       }
       if ((await ethers.provider.getBalance(liquidityTreasuryAddress)) !== 0n) {
         throw new Error("SeasonLiquidityManager unexpectedly received native ETH during unilateral seeding.");
@@ -424,6 +425,10 @@ async function main() {
     await (await sale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
     await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
     await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+    // All commercial products feed one season-wide sales-unit counter.
+    await (await liquidityManager.setSaleModule(await sale.getAddress(), true)).wait();
+    await (await liquidityManager.setSaleModule(await avatarSale.getAddress(), true)).wait();
+    await (await liquidityManager.setSaleModule(await consumables.getAddress(), true)).wait();
   }
 
   const production = await deployContract("ProductionEngine", [
@@ -757,7 +762,7 @@ async function main() {
       WORLDCHAIN_V4_MAINNET.permit2
     ]);
     // Seed only the seasonal token. WLD is deliberately not funded or required.
-    const initialMockFunding = ethers.parseEther("200");
+    const initialMockFunding = ethers.parseEther("20000");
     await (await forkCly.mint(await forkLiquidity.getAddress(), initialMockFunding)).wait();
 
     const forkDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
