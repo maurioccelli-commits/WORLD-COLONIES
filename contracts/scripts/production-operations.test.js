@@ -13,6 +13,7 @@ const productionVerifier = fs.readFileSync(path.join(__dirname, "verify-mainnet.
 const hardhatConfig = fs.readFileSync(path.join(root, "contracts/hardhat.config.js"), "utf8");
 const createSeason = fs.readFileSync(path.join(__dirname, "create-season.js"), "utf8");
 const keeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/season-finalizer.yml"), "utf8");
+const gasReserveKeeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/gas-reserve-keeper.yml"), "utf8");
 const merkleFinalizer = fs.readFileSync(path.join(__dirname, "finalize-merkle-season.js"), "utf8");
 const merkleWorkerWorkflow = fs.readFileSync(path.join(root, ".github/workflows/merkle-season-finalizer.yml"), "utf8");
 const merkleVault = fs.readFileSync(path.join(__dirname, "../contracts/seasonal/MerklePrizeVault.sol"), "utf8");
@@ -132,4 +133,23 @@ test("Merkle worker scans configured seasons and has only revocable per-season r
   assert.match(merkleWorkerWorkflow, /MERKLE_FINALIZER_PRIVATE_KEY/);
   assert.match(merkleWorkerWorkflow, /FINALIZER_NETWORK: worldchain/);
   assert.doesNotMatch(merkleWorkerWorkflow, /PRODUCTION_ENGINE_ADDRESS|PRIZE_VAULT_ADDRESS/);
+});
+
+test("Mainnet deployment creates GasReserve and adapter under the approved Safe and pins the real operator and Keeper EOAs", () => {
+  assert.match(deploy, /deployContract\("WorldChainWldToNativeEthAdapter"/);
+  assert.match(deploy, /deployContract\("GasReserve"/);
+  assert.match(deploy, /WORLDCHAIN_GAS_RESERVE\.operator/);
+  assert.match(deploy, /WORLDCHAIN_GAS_RESERVE\.keeper/);
+  assert.match(deploy, /DEPLOYER_EXPECTED_ADDRESS/);
+  assert.match(deploy, /gasReserveConfiguration/);
+  assert.match(deploy, /PENDING: Safe must call configureGasReserve/);
+  assert.match(deploy, /PENDING: Development treasury EOA must approve/);
+});
+
+test("GasReserve automation is isolated to its own encrypted Keeper key and explicitly gated on Mainnet", () => {
+  assert.match(gasReserveKeeperWorkflow, /vars\.GAS_RESERVE_KEEPER_ENABLED == 'YES'/);
+  assert.match(gasReserveKeeperWorkflow, /secrets\.GAS_RESERVE_KEEPER_PRIVATE_KEY/);
+  assert.match(gasReserveKeeperWorkflow, /secrets\.GAS_RESERVE_ADDRESS/);
+  assert.match(gasReserveKeeperWorkflow, /refs\/heads\/main/);
+  assert.match(gasReserveKeeperWorkflow, /npm run keeper:gas-reserve/);
 });
