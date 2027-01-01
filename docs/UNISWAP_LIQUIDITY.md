@@ -47,7 +47,7 @@ Para leer el estado del pool en lógica on-chain, usar `StateLibrary` sobre `Poo
 
 ## Parámetros y tesorerías
 
-La reserva de hasta 20.000.000 de tokens por temporada es una reserva de tesorería separada del seed inicial de 20.000 tokens. No equivale a aportar 1.000 WLD ni implica un precio garantizado. Los tokens de la reserva se usan solo mediante operaciones explícitas y autorizadas del gestor.
+La reserva de tesorería tiene un cupo máximo de 20.000.000 de tokens por temporada. El seed inicial de 20.000 tokens sale de ese saldo disponible; no debe sumarse automáticamente como una reserva adicional ni confundirse con el monto inicial del pool. El cupo no equivale a aportar 1.000 WLD ni implica un precio garantizado.
 
 La tesorería de desarrollo y la tesorería del creador son independientes. El `ADMIN_OWNER_ADDRESS` del despliegue debe ser la EOA firmante/controladora de la Safe, no la dirección de la Safe; la Safe se valida por separado verificando su owner y threshold.
 
