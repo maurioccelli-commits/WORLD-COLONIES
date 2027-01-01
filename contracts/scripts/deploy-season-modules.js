@@ -321,7 +321,7 @@ async function main() {
     ]) await requireCode(ethers.provider, address, name);
 
     const minimumReserveText = process.env.SEASON_TOKEN_MIN_POOL_RESERVE;
-    if (!minimumReserveText || !/^\d+(?:\\.\d{1,18})?$/.test(minimumReserveText)) {
+    if (!minimumReserveText || !/^\d+(?:\.\d{1,18})?$/.test(minimumReserveText)) {
       throw new Error("SEASON_TOKEN_MIN_POOL_RESERVE debe configurarse explícitamente para esta temporada.");
     }
     const minimumReserve = ethers.parseEther(minimumReserveText);
