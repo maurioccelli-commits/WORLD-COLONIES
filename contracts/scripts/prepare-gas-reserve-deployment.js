@@ -60,10 +60,11 @@ function main() {
   const prepared = buildConstructorArgs();
   const output = {
     chainId: 480,
-    note: "Preparation only. The USD 2 quote is converted once into a fixed wei threshold; no runtime oracle is configured. Review all constructor arguments before deployment.",
+    note: "Preparation only. The USD 2 minimum and configured USD target are converted once using the same quote into fixed wei thresholds; no runtime oracle is configured. Review all constructor arguments before deployment.",
     ethUsdQuoteAtPreparation: prepared.ethUsdPrice,
     minimumOperatorEthWei: prepared.minimumWei.toString(),
     targetOperatorEthWei: prepared.targetWei.toString(),
+    targetOperatorUsdAtPreparation: prepared.targetUsd,
     constructorArgs: prepared.args.map(value => typeof value === "bigint" ? value.toString() : value)
   };
   process.stdout.write(JSON.stringify(output, null, 2) + "\n");
