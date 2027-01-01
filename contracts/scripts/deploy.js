@@ -210,7 +210,7 @@ async function main() {
   }
 
   const latest = await ethers.provider.getBlock("latest");
-  const seasonStart = BigInt(latest.timestamp) + seasonDelay;
+  const seasonStart = BigInt(latest.timestamp) + seasonDelay + landPresaleDurationSeconds;
 
   console.log("Deploying WORLD COLONIES seasonal core to", localWorldChainMainnetFork
     ? "LOCAL World Chain Mainnet fork (no public transactions)"
