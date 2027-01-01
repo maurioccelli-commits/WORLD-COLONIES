@@ -259,7 +259,7 @@ describe("PrizeVault", function () {
     const WrongManager = await ethers.getContractFactory("SeasonManager");
     const wrongManager = await WrongManager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await wrongManager.createSeason("Different Season 1", "DS1", now + 200);
+    await wrongManager.createSeason("Different Season 1", "DS1", now + 200, 15);
 
     const Ranking = await ethers.getContractFactory("RankingEngine");
     const wrongRanking = await Ranking.deploy(await wrongManager.getAddress(), 1, 100);
