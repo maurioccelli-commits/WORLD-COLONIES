@@ -27,6 +27,18 @@ test("administrative health dashboard covers every player-facing and operational
  }
 });
 
+test("season creation UI has no implicit duration, prices or fixed token identity",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ const html=fs.readFileSync(require.resolve("../index.html"),"utf8");
+ assert.doesNotMatch(admin,/preset\?\.value\|\|"15"/);
+ assert.doesNotMatch(admin,/WORLD COLONIES Season|WC-S/);
+ assert.match(html,/Seleccioná la duración/);
+ assert.doesNotMatch(html,/15 días \(predeterminada\)/);
+ assert.doesNotMatch(html,/season(?:Land|Avatar|Shield|AttackBoost)Price[^>]*value=/);
+ assert.doesNotMatch(html,/id="seasonToken(?:Name|Symbol)"[^>]*value=/);
+});
+
 test("ranking health probe compares the heap with persistent historical ranking scores, not transferable provenance",()=>{
  const fs=require("node:fs");
  const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
