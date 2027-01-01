@@ -20,13 +20,13 @@ The approved operating policy is:
 - Minimum Operator balance: **USD 2 equivalent in native ETH**.
 - Refill target: **USD 5 equivalent in native ETH**.
 - Maximum WLD per refill: **5 WLD**.
-- Maximum WLD spend per rolling 24-hour window: **10 WLD**.
+- Maximum WLD spend per UTC calendar day: **10 WLD**.
 - Minimum cooldown between refills: **21,600 seconds (6 hours)**.
 - Finite Development treasury WLD allowance: **30 WLD**.
 
 At deployment preparation, use one trusted ETH/USD quote and convert both USD thresholds into fixed wei values. The contract stores those values; it never calls an oracle or converts USD at runtime. Their USD equivalents naturally float with the ETH market price. The preparation script accepts `ETH_USD_PRICE_USD` and `GAS_RESERVE_TARGET_USD=5`, and computes the USD 2 minimum and USD 5 target from the same quote. The administrative Safe can later update the thresholds and caps.
 
-The 30 WLD allowance is a finite approval ceiling, not a transfer or an immediate spend. Actual refills remain bounded by 5 WLD per refill and 10 WLD per 24 hours. No live oracle, Witnet router, feed ID, heartbeat or oracle secret is required.
+The 30 WLD allowance is a finite approval ceiling, not a transfer or an immediate spend. Actual refills remain bounded by 5 WLD per refill and 10 WLD per UTC calendar day; the contract resets this counter at UTC day boundaries, not on a rolling 24-hour basis. No live oracle, Witnet router, feed ID, heartbeat or oracle secret is required.
 
 The Keeper EOA has been created and funded with 0.0005 native ETH from the Operator EOA:
 - Tx: `0x4fe262b72d187c40821e943c935cdfc91730ea09cf33d4bb9ef92e723c12c3f6`.
