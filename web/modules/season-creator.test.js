@@ -17,6 +17,20 @@ test("uses the 24-hour preparation delay when the previous season already ended"
  const now=1_800_000_000n,s=creator.buildSchedule(now,now-100n,"15");
  assert.equal(s.startTime,now+86400n);assert.equal(s.phaseDurationSeconds,5n*86400n);
 });
+test("requires an explicit per-season presale duration, allowing zero to disable it",()=>{
+ assert.equal(creator.parsePresaleDurationDays("0"),0n);
+ assert.equal(creator.parsePresaleDurationDays("3"),3n*86400n);
+ for(const value of ["","-1","1.5","abc"])assert.throws(()=>creator.parsePresaleDurationDays(value));
+});
+test("schedules presale after the preparation delay and after the previous season ends",()=>{
+ const now=1_800_000_000n,day=86400n;
+ const first=creator.buildSchedule(now,0n,"5",day,3n*day);
+ assert.equal(first.presaleStartTime,now);
+ assert.equal(first.startTime,now+3n*day);
+ const next=creator.buildSchedule(now,now+10n*day,"5",day,3n*day);
+ assert.equal(next.presaleStartTime,now+10n*day);
+ assert.equal(next.startTime,now+13n*day);
+});
 test("supports long durations and rejects uint64 end-time overflow",()=>{
  const s=creator.buildSchedule(1_800_000_000n,0n,"365");
  assert.equal(s.totalDurationSeconds,365n*86400n);assert.equal(s.phaseDurationSeconds,121n*86400n+16n*3600n);
