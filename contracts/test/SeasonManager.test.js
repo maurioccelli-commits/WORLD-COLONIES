@@ -306,7 +306,7 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.seasonCount()).to.equal(4);
   });
 
-  it("keeps the 15-day default while deriving three equal phases", async function () {
+  it("uses an explicitly supplied duration to derive three equal phases", async function () {
     const [owner] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
@@ -330,12 +330,14 @@ describe("SeasonManager and SeasonToken", function () {
     await manager["createSeason(string,string,uint64,uint64)"]("Prices 1", "P1", now + 1000, 20);
     await manager["createSeason(string,string,uint64,uint64)"]("Prices 2", "P2", now + 1000 + 20 * 86400, 10);
 
-    expect(await manager.landPriceOf(1)).to.equal(ethers.parseEther("1"));
-    expect(await manager.avatarPriceOf(1)).to.equal(ethers.parseEther("2.5"));
-    expect(await manager.shieldPriceOf(1)).to.equal(ethers.parseEther("0.05"));
-    expect(await manager.attackBoostPriceOf(1)).to.equal(ethers.parseEther("0.05"));
+    expect(await manager.seasonPricesConfigured(1)).to.equal(false);
+    expect(await manager.landPriceOf(1)).to.equal(0n);
+    expect(await manager.avatarPriceOf(1)).to.equal(0n);
+    expect(await manager.shieldPriceOf(1)).to.equal(0n);
+    expect(await manager.attackBoostPriceOf(1)).to.equal(0n);
 
     await manager.setSeasonPrices(1, ethers.parseEther("1.25"), ethers.parseEther("3"), ethers.parseEther("0.1"), ethers.parseEther("0.2"));
+    expect(await manager.seasonPricesConfigured(1)).to.equal(true);
     await manager.setSeasonPrices(2, ethers.parseEther("2"), ethers.parseEther("4"), ethers.parseEther("0.15"), ethers.parseEther("0.25"));
     expect(await manager.landPriceOf(1)).to.equal(ethers.parseEther("1.25"));
     expect(await manager.landPriceOf(2)).to.equal(ethers.parseEther("2"));
