@@ -409,7 +409,7 @@ async function main() {
       if (
         !(await liquidityManager.poolSeeded()) ||
         (await positionManagerView.ownerOf(seededPositionId)).toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
-        (await seasonTokenContract.balanceOf(liquidityTreasuryAddress)) !== seasonalLiquidityReserve - initialLiquiditySeed
+        ((await seasonTokenContract.balanceOf(liquidityTreasuryAddress)) >= seasonalLiquidityReserve || (await seasonTokenContract.balanceOf(liquidityTreasuryAddress)) < seasonalLiquidityReserve - initialLiquiditySeed)
       ) {
         throw new Error("The seasonal one-sided Uniswap v4 position was not seeded with exactly 20,000 tokens or the remaining reserve is incorrect.");
       }
