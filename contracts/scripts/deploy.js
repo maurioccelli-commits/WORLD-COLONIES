@@ -393,6 +393,9 @@ async function main() {
     }
     const minimumReserve = ethers.parseUnits(minimumReserveText, 18);
     if (minimumReserve === 0n) throw new Error("SEASON_TOKEN_MIN_POOL_RESERVE must be greater than zero.");
+    if (minimumReserve >= ethers.parseEther("20000")) {
+      throw new Error("SEASON_TOKEN_MIN_POOL_RESERVE must be below the 20,000-token initial seed; the seed itself must be able to satisfy the configured minimum.");
+    }
 
     const seasonalTokenAddress = (await manager.seasons(seasonId)).token;
     const hookDeployment = await deploySeasonLiquidityHook({
