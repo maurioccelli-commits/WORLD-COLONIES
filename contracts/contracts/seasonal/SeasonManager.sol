@@ -35,7 +35,6 @@ interface ISeasonPrizeClosure {
 /// @notice Creates sequential, non-overlapping seasons with configurable whole-day durations.
 /// @dev Each season is divided into three equal, timestamp-based gameplay phases.
 contract SeasonManager is Ownable {
-    uint64 public constant DEFAULT_SEASON_DURATION_DAYS = 15;
     uint64 public constant SECONDS_PER_DAY = 1 days;
 
     enum SeasonState { None, Scheduled, Active, Ended }
@@ -58,13 +57,9 @@ contract SeasonManager is Ownable {
         uint256 attackBoostPrice;
     }
 
-    uint256 public constant DEFAULT_LAND_PRICE = 1 ether;
-    uint256 public constant DEFAULT_AVATAR_PRICE = 2.5 ether;
-    uint256 public constant DEFAULT_SHIELD_PRICE = 0.05 ether;
-    uint256 public constant DEFAULT_ATTACK_BOOST_PRICE = 0.05 ether;
-
     uint256 public seasonCount;
     mapping(uint256 => SeasonPrices) private _seasonPrices;
+    mapping(uint256 => bool) public seasonPricesConfigured;
     mapping(uint256 => uint64) public landPresaleDuration;
     mapping(uint256 => bool) public landPresaleDurationConfigured;
     mapping(uint256 => Season) public seasons;
@@ -83,6 +78,7 @@ contract SeasonManager is Ownable {
     error InvalidStartTime();
     error InvalidSeasonDuration();
     error InvalidSeasonPrices();
+    error SeasonPricesNotConfigured();
     error InvalidLandPresaleDuration();
     error LandPresaleDurationNotConfigured();
     error SeasonDurationOverflow();
@@ -117,13 +113,6 @@ contract SeasonManager is Ownable {
         if (initialOwner == address(0)) revert ZeroAddress();
     }
 
-    /// @notice Creates a season with the default 15-day duration.
-    function createSeason(string calldata tokenName, string calldata tokenSymbol, uint64 startTime)
-        external onlyOwner returns (uint256 seasonId, address tokenAddress)
-    {
-        return _createSeason(tokenName, tokenSymbol, startTime, DEFAULT_SEASON_DURATION_DAYS);
-    }
-
     /// @notice Creates a season with any positive whole-day duration; its three phases are equal.
     function createSeason(string calldata tokenName, string calldata tokenSymbol, uint64 startTime, uint64 durationDays)
         external onlyOwner returns (uint256 seasonId, address tokenAddress)
@@ -147,8 +136,6 @@ contract SeasonManager is Ownable {
         SeasonToken token = new SeasonToken(address(this), seasonId, tokenName, tokenSymbol);
         tokenAddress = address(token);
         seasons[seasonId] = Season({token: tokenAddress, startTime: startTime, endTime: endTime});
-        _seasonPrices[seasonId] = SeasonPrices(DEFAULT_LAND_PRICE, DEFAULT_AVATAR_PRICE, DEFAULT_SHIELD_PRICE, DEFAULT_ATTACK_BOOST_PRICE);
-        emit SeasonPricesConfigured(seasonId, DEFAULT_LAND_PRICE, DEFAULT_AVATAR_PRICE, DEFAULT_SHIELD_PRICE, DEFAULT_ATTACK_BOOST_PRICE);
         emit SeasonCreated(seasonId, tokenAddress, startTime, endTime);
     }
 
@@ -159,6 +146,7 @@ contract SeasonManager is Ownable {
         if (block.timestamp >= season.startTime) revert ConfigurationLocked();
         if (landPrice == 0 || avatarPrice == 0 || shieldPrice == 0 || attackBoostPrice == 0) revert InvalidSeasonPrices();
         _seasonPrices[seasonId] = SeasonPrices(landPrice, avatarPrice, shieldPrice, attackBoostPrice);
+        seasonPricesConfigured[seasonId] = true;
         emit SeasonPricesConfigured(seasonId, landPrice, avatarPrice, shieldPrice, attackBoostPrice);
     }
 
@@ -323,6 +311,7 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.endTime) revert SaleWindowClosed();
+        if (!seasonPricesConfigured[seasonId]) revert SeasonPricesNotConfigured();
         if (!landPresaleDurationConfigured[seasonId]) revert LandPresaleDurationNotConfigured();
         _requirePreviousSeasonFinalized(seasonId);
         uint256 previousOpen = activeLandSalesSeason;
@@ -388,6 +377,7 @@ contract SeasonManager is Ownable {
             if (!ISeasonProductionClosure(previousProduction).productionFinalized() ||
                 !ISeasonPrizeClosure(previousVault).seasonFinalized(seasonId - 1)) return 0;
         }
+        if (!seasonPricesConfigured[seasonId]) return 0;
         Season storage season = seasons[seasonId];
         uint256 phaseTwoStart = uint256(season.startTime) + (season.endTime - season.startTime) / 3;
         if (block.timestamp < phaseTwoStart || block.timestamp >= season.endTime) return 0;
