@@ -119,11 +119,11 @@
 
 ## Costos de mejora y protección de parcelas documentados (24-12-2026)
 
-- Costos base de mejora por subida: nivel 1→2 = 10 CLY; 2→3 = 20 CLY; 3→4 = 40 CLY; 4→5 = 80 CLY.
-- Si la parcela es minera o defensiva, cada mejora suma un 25% sobre su costo base: 12,5; 25; 50 y 100 CLY respectivamente. Se calcula de forma independiente en cada subida, sin acumulación ni capitalización.
+- Costos base de mejora por subida: nivel 1→2 = 10 token de temporada; 2→3 = 20 token de temporada; 3→4 = 40 token de temporada; 4→5 = 80 token de temporada.
+- Si la parcela es minera o defensiva, cada mejora suma un 25% sobre su costo base: 12,5; 25; 50 y 100 token de temporada respectivamente. Se calcula de forma independiente en cada subida, sin acumulación ni capitalización.
 - Los tokens necesarios para alcanzar el 100% de protección dependen únicamente del nivel de la parcela y son iguales para parcelas comunes, mineras y defensivas: niveles 1–5 = 100/200/400/800/1.600 tokens.
 - La especialización defensiva puede habilitar un máximo de 110%; la minera no. Ese límite no altera el costo de mejora ni aplica un recargo a los tokens de protección.
-- `LandProgression.sol` calcula el costo base de cada subida (10/20/40/80 CLY) y agrega el 25% cuando la parcela tiene especialización minera o defensiva. La tarifa queda registrada en `LandUpgraded` y se quema mediante `SeasonToken.burnFree` en la misma transacción.
+- `LandProgression.sol` calcula el costo base de cada subida (10/20/40/80 token de temporada) y agrega el 25% cuando la parcela tiene especialización minera o defensiva. La tarifa queda registrada en `LandUpgraded` y se quema mediante `SeasonToken.burnFree` en la misma transacción.
 - Se añadieron pruebas en `AdminAssetController.test.js` para verificar las cuatro tarifas especializadas en ambas especializaciones y las cuatro tarifas base de parcelas comunes. Se actualizaron dos pruebas de combate que necesitaban más saldo al aplicarse el nuevo costo especializado.
 - **CI aprobada en el commit `d300a48`:** compilación de 45 archivos Solidity; 98 pruebas de contratos aprobadas; validación frontend, scripts de despliegue, Safe Transaction Builder y Devnet aprobadas; prueba de estrés del ranking con 18.050 participantes aprobada. El benchmark es local de Hardhat, no una garantía de gas/rendimiento en World Chain.
 - No se desplegó ni se ejecutaron transacciones en redes.
