@@ -7,6 +7,10 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/utils/math/Math.sol";
 
+interface ISeasonGlobalLiquidityRecorder {
+    function recordSaleUnits(uint256 units, uint256 liquidityWldAmount) external;
+}
+
 interface IConsumableSeasonManager {
     function owner() external view returns (address);
     function isSeasonActive(uint256 seasonId) external view returns (bool);
@@ -60,6 +64,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
     address public combatEngine;
     address public liquidityTreasury;
     uint256 public liquidityReserveAccrued;
+    uint256 public pendingLiquiditySalesUnits;
     bool public liquidityTreasuryConfigured;
     mapping(address => uint256) public shieldBalanceOf;
     mapping(address => uint256) public attackBoostBalanceOf;
@@ -156,10 +161,11 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         liquidityTreasury = treasury;
         emit LiquidityTreasuryConfigured(treasury);
         uint256 accrued = liquidityReserveAccrued;
-        if (accrued != 0) {
-            liquidityReserveAccrued = 0;
-            wld.safeTransfer(treasury, accrued);
-        }
+        uint256 units = pendingLiquiditySalesUnits;
+        liquidityReserveAccrued = 0;
+        pendingLiquiditySalesUnits = 0;
+        if (accrued != 0) wld.safeTransfer(treasury, accrued);
+        if (units != 0) ISeasonGlobalLiquidityRecorder(treasury).recordSaleUnits(units, accrued);
     }
 
     function SHIELD_PRICE() public view returns (uint256) { return seasonManager.shieldPriceOf(seasonId); }
@@ -238,8 +244,13 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         wld.safeTransfer(address(prizeVault), prize);
         prizeVault.recordDeposit(seasonId, prize);
         wld.safeTransfer(developmentTreasury, development);
-        if (liquidityTreasury == address(this)) liquidityReserveAccrued += liquidity;
-        else wld.safeTransfer(liquidityTreasury, liquidity);
+        if (liquidityTreasury == address(this)) {
+            liquidityReserveAccrued += liquidity;
+            pendingLiquiditySalesUnits += 1;
+        } else {
+            wld.safeTransfer(liquidityTreasury, liquidity);
+            ISeasonGlobalLiquidityRecorder(liquidityTreasury).recordSaleUnits(1, liquidity);
+        }
         wld.safeTransfer(creatorTreasury, creator);
     }
 
