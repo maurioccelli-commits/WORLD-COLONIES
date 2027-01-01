@@ -365,9 +365,12 @@ async function main() {
   if (deploySeasonLiquidityManager && liquidityTreasuryAddress) {
     throw new Error("Do not combine DEPLOY_SEASON_LIQUIDITY_MANAGER with LIQUIDITY_TREASURY_ADDRESS.");
   }
+  let liquidityHook = null;
+  let liquidityHookDeployer = null;
+  let liquidityHookSalt = null;
   if (deploySeasonLiquidityManager) {
     if (chainId !== 480) {
-      throw new Error("SeasonLiquidityManager is supported only on World Chain Mainnet.");
+      throw new Error("SeasonLiquidityManager is supported only on World Chain Mainnet or its local fork.");
     }
     const poolManagerAddress = process.env.UNISWAP_V4_POOL_MANAGER_ADDRESS ||
       (chainId === 480 ? WORLDCHAIN_V4_MAINNET.poolManager : "");
@@ -384,6 +387,25 @@ async function main() {
         throw new Error(name + " must be a deployed contract on the selected World Chain network.");
       }
     }
+    const minimumReserveText = process.env.SEASON_TOKEN_MIN_POOL_RESERVE;
+    if (!minimumReserveText || !/^\d+(?:\.\d{1,18})?$/.test(minimumReserveText)) {
+      throw new Error("SEASON_TOKEN_MIN_POOL_RESERVE must be explicitly configured as a positive seasonal-token amount; no economic reserve default is assumed.");
+    }
+    const minimumReserve = ethers.parseUnits(minimumReserveText, 18);
+    if (minimumReserve === 0n) throw new Error("SEASON_TOKEN_MIN_POOL_RESERVE must be greater than zero.");
+
+    const seasonalTokenAddress = (await manager.seasons(seasonId)).token;
+    const hookDeployment = await deploySeasonLiquidityHook({
+      poolManagerAddress,
+      wldAddress: wld,
+      seasonTokenAddress,
+      ownerAddress: deployer.address,
+      minimumReserve
+    });
+    liquidityHook = hookDeployment.hook;
+    liquidityHookDeployer = hookDeployment.create2Deployer;
+    liquidityHookSalt = hookDeployment.salt;
+
     liquidityManager = await deployContract("SeasonLiquidityManager", [
       deployer.address,
       wld,
@@ -391,12 +413,13 @@ async function main() {
       seasonId,
       poolManagerAddress,
       positionManagerAddress,
-      permit2Address
+      permit2Address,
+      await liquidityHook.getAddress()
     ]);
     liquidityTreasuryAddress = await liquidityManager.getAddress();
+    await (await liquidityHook.setPoolCreator(liquidityTreasuryAddress)).wait();
 
-    // The separate 20m seasonal-token liquidity reserve is minted to the manager.
-    // The initial unilateral seed consumes exactly 20,000 tokens; the remaining reserve is held for later contributions.
+    // The 20m seasonal-token treasury reserve is separate from the 20,000-token initial pool seed.
     const seasonalLiquidityReserve = ethers.parseEther("20000000");
     await (await manager.configureLiquidityTreasury(
       seasonId,
@@ -405,9 +428,9 @@ async function main() {
     )).wait();
     await (await manager.mintLiquidityTreasury(seasonId, seasonalLiquidityReserve)).wait();
 
-    const configuredLiquidityTreasury = await (await manager.seasons(seasonId)).token;
+    const configuredSeasonToken = (await manager.seasons(seasonId)).token;
     const seasonTokenContract = new ethers.Contract(
-      configuredLiquidityTreasury,
+      configuredSeasonToken,
       [
         "function liquidityTreasury() view returns (address)",
         "function liquidityMintCap() view returns (uint256)",
@@ -422,15 +445,26 @@ async function main() {
       (await seasonTokenContract.liquidityMinted()) !== seasonalLiquidityReserve ||
       (await seasonTokenContract.balanceOf(liquidityTreasuryAddress)) !== seasonalLiquidityReserve
     ) {
-      throw new Error("Season token's 20,000,000-token liquidity reserve was not configured and minted to SeasonLiquidityManager.");
+      throw new Error("Season token's 20,000,000-token treasury reserve was not configured and minted to SeasonLiquidityManager.");
     }
 
-    const initialLiquiditySeed = ethers.parseEther("20000");
-    // If the configured presale window is already open, seed exactly 20,000 tokens during deployment.
-    // The contract chooses the one-sided 6,000-tick range and spends only the seasonal token.
-    if (await manager.isLandSalesWindowOpen(seasonId)) {
-      const seedDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
-      await (await liquidityManager.seedPool(seedDeadline)).wait();
+    // Never transfer WLD implicitly. Production seed requires explicit funding and opt-in.
+    if (localWorldChainMainnetFork) {
+      const mockWld = new ethers.Contract(wld, ["function mint(address,uint256)"], await ethers.getSigner());
+      await (await mockWld.mint(liquidityTreasuryAddress, ethers.parseEther("1"))).wait();
+      await (await liquidityManager.seedPool(BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600))).wait();
+    } else if (process.env.SEED_INITIAL_POOL === "true") {
+      const wldBalance = await new ethers.Contract(
+        wld, ["function balanceOf(address) view returns(uint256)"], ethers.provider
+      ).balanceOf(liquidityTreasuryAddress);
+      const reservedWld = (await liquidityManager.liquidityWldAccrued()) + (await liquidityManager.pendingBatchWld());
+      if (wldBalance < ethers.parseEther("1") + reservedWld) {
+        throw new Error("Initial seed blocked: provision 1 WLD directly to SeasonLiquidityManager without consuming accrued 5% sales funds.");
+      }
+      await (await liquidityManager.seedPool(BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600))).wait();
+    }
+
+    if (await liquidityManager.poolSeeded()) {
       const positionManagerView = new ethers.Contract(
         positionManagerAddress,
         ["function ownerOf(uint256) view returns (address)"],
@@ -438,14 +472,10 @@ async function main() {
       );
       const seededPositionId = await liquidityManager.positionTokenId();
       if (
-        !(await liquidityManager.poolSeeded()) ||
         (await positionManagerView.ownerOf(seededPositionId)).toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
-        ((await seasonTokenContract.balanceOf(liquidityTreasuryAddress)) >= seasonalLiquidityReserve || (await seasonTokenContract.balanceOf(liquidityTreasuryAddress)) < seasonalLiquidityReserve - initialLiquiditySeed)
+        (await liquidityHook.trackedSeasonTokenInventory()) < minimumReserve
       ) {
-        throw new Error("The seasonal one-sided Uniswap v4 position was not seeded with exactly 20,000 tokens or the remaining reserve is incorrect.");
-      }
-      if ((await ethers.provider.getBalance(liquidityTreasuryAddress)) !== 0n) {
-        throw new Error("SeasonLiquidityManager unexpectedly received native ETH during unilateral seeding.");
+        throw new Error("The dual-asset v4 seed or configured seasonal-token reserve could not be verified.");
       }
     }
   }
@@ -548,6 +578,13 @@ async function main() {
     }
   }
 
+  if (liquidityHook) {
+    await (await liquidityHook.transferOwnership(adminOwnerAddress)).wait();
+    if ((await liquidityHook.owner()).toLowerCase() !== adminOwnerAddress.toLowerCase()) {
+      throw new Error("SeasonLiquidityHook ownership did not finish under ADMIN_OWNER_ADDRESS.");
+    }
+  }
+
   const [finalRegistryOwner, finalControllerOwner, finalProgressionOwner] = await Promise.all([
     registry.owner(), adminAssets.owner(), progression.owner()
   ]);
@@ -590,6 +627,10 @@ async function main() {
     combatEngine: await combat.getAddress(),
     combatConsumables: await consumables.getAddress(),
     seasonLiquidityManager: liquidityManager ? await liquidityManager.getAddress() : ethers.ZeroAddress,
+    seasonLiquidityHook: liquidityHook ? await liquidityHook.getAddress() : ethers.ZeroAddress,
+    seasonLiquidityHookDeployer: liquidityHookDeployer ? await liquidityHookDeployer.getAddress() : ethers.ZeroAddress,
+    seasonLiquidityHookCreate2Salt: liquidityHookSalt || null,
+    initialPoolSeedStatus: liquidityManager ? (await liquidityManager.poolSeeded() ? "SEEDED_DUAL_ASSET_1_WLD_PLUS_20000_SEASON_TOKEN" : "PENDING_EXPLICIT_1_WLD_FUNDING_AND_SEED_CALL") : "NOT_DEPLOYED",
     liquidityTreasury: liquidityTreasuryAddress || ethers.ZeroAddress,
     gasReserve: gasReserve ? await gasReserve.getAddress() : ethers.ZeroAddress,
     gasReserveAdapter: gasReserveAdapter ? await gasReserveAdapter.getAddress() : ethers.ZeroAddress,
