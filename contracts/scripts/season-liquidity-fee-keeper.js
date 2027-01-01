@@ -13,7 +13,7 @@ const ABI = [
   "function creatorTreasury() view returns(address)",
   "function feeAutomationKeeper() view returns(address)",
   "function lastFeeCollectionAt() view returns(uint64)",
-  "function collectDailyFees(uint256 deadline) returns(uint256 wldFeesCollected,uint256 seasonTokenFeesCollected,uint256 wldFromSwap)",
+  "function collectDailyFees(uint256 minWldOut,uint256 deadline) returns(uint256 wldFeesCollected,uint256 seasonTokenFeesCollected,uint256 wldFromSwap)",
   "event DailyLiquidityFeesSettled(uint256 indexed seasonId,uint256 indexed timestamp,uint256 wldFeesCollected,uint256 seasonTokenFeesCollected,uint256 wldFromSwap,uint256 wldTransferred)"
 ];
 
@@ -56,8 +56,20 @@ async function main() {
       return;
     }
 
+    const slippageRaw = process.env.SEASON_LP_FEE_MAX_SLIPPAGE_BPS;
+    if (!/^\\d+$/.test(String(slippageRaw ?? ""))) {
+      throw new Error("SEASON_LP_FEE_MAX_SLIPPAGE_BPS must be explicitly configured as an integer from 0 to 9999.");
+    }
+    const slippageBps = BigInt(slippageRaw);
+    if (slippageBps < 0n || slippageBps >= 10_000n) throw new Error("SEASON_LP_FEE_MAX_SLIPPAGE_BPS must be between 0 and 9999.");
     const deadline = now + 180n;
-    const tx = await manager.collectDailyFees(deadline);
+    const preview = await manager.collectDailyFees.staticCall(1n, deadline);
+    const quotedWldFromSwap = BigInt(preview[2]);
+    const minWldOut = quotedWldFromSwap === 0n
+      ? 0n
+      : quotedWldFromSwap * (10_000n - slippageBps) / 10_000n;
+    if (quotedWldFromSwap > 0n && minWldOut === 0n) throw new Error("Configured slippage would allow a zero-WLD minimum output.");
+    const tx = await manager.collectDailyFees(minWldOut, deadline);
     const receipt = await tx.wait();
     if (!receipt || receipt.status !== 1) throw new Error("Daily LP fee settlement transaction did not succeed.");
     const parsed = receipt.logs.map(log => {
@@ -71,7 +83,9 @@ async function main() {
       wldFeesCollected: parsed.args.wldFeesCollected.toString(),
       seasonTokenFeesCollected: parsed.args.seasonTokenFeesCollected.toString(),
       wldFromSwap: parsed.args.wldFromSwap.toString(),
-      wldTransferred: parsed.args.wldTransferred.toString()
+      wldTransferred: parsed.args.wldTransferred.toString(),
+      minWldOut: minWldOut.toString(),
+      maxSlippageBps: slippageBps.toString()
     }));
   } finally {
     await provider.destroy();
