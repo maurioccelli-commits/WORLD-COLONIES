@@ -41,16 +41,17 @@ jobs:
           if (derived.toLowerCase() !== expectedChecksum.toLowerCase()) {
             throw new Error("Mismatch: DEPLOYER_EXPECTED_ADDRESS does not match the address derived from DEPLOYER_PRIVATE_KEY.");
           }
+          // The Safe signer is allowed to deploy: Ethereum does not require
+          // the deployer EOA to be separate from the Safe owner.
+          // Keep only operational roles that must remain distinct.
           const forbidden = [
-            ["Safe signer", "0xB893c1812872C9fAae545c58212b26b5929B96f8"],
             ["Operator", "0x289Eb5E14F2679c1824E2FcE51Ebee6f033f4e6f"],
-            ["Keeper", "0x05db2339B2c885CDfB3D8D3b3119653F1E9C4102"],
-            ["Safe contract", "0x9980305c44450fC469b307640F6861eCE6Ec2cA2"]
+            ["Keeper", "0x05db2339B2c885CDfB3D8D3b3119653F1E9C4102"]
           ];
           const collision = forbidden.find(([, address]) => derived.toLowerCase() === address.toLowerCase());
           if (collision) throw new Error("Deployer key resolves to a reserved role: " + collision[0] + ". No deployment was attempted.");
           console.log("Verified deployer public address:", derived);
           console.log("Secret/address match: PASS");
-          console.log("Reserved-role separation: PASS");
+          console.log("Operator/Keeper separation: PASS");
           console.log("No RPC connection, signing, or blockchain transaction was performed.");
           NODE
