@@ -1,6 +1,6 @@
 # Comisiones del AMM y tesorería del creador — WORLD COLONIES
 
-**Estado:** decisión económica aprobada para el diseño del gestor AMM. Esta especificación no implica que el gestor, los swaps ni las transferencias estén implementados.
+**Estado:** política de liquidación de comisiones del AMM. El `SeasonLiquidityManager` y el Hook regulador de reservas son componentes separados; esta política de comisiones no autoriza swaps ni transferencias automáticas durante una temporada.
 
 ## 1. Separación contable
 
@@ -8,7 +8,7 @@ Las comisiones generadas por la posición de liquidez propiedad del protocolo se
 
 Deben mantenerse separadas de:
 - El pozo de premios de la temporada.
-- Los ingresos de ventas distribuidos según el reparto contractual (72,5% premios, 12,5% desarrollo y operación, 10% creador y 5% reserva de liquidez).
+- Los ingresos de ventas distribuidos según el reparto contractual (72,5% premios, 12,5% desarrollo y operación, 10% creador y 5% liquidez).
 - El capital principal aportado a la posición de liquidez.
 - Cualquier otra tesorería o saldo operativo.
 
@@ -20,7 +20,7 @@ El gestor AMM puede ejecutar la recolección de comisiones como máximo una vez 
 
 - La operación diaria agrupa la recolección de los tokens de comisión disponibles y actualiza el registro contable.
 - No se envían transacciones si no hay comisiones cobrables o si el importe no justifica la operación.
-- La recolección diaria no distribuye fondos al creador ni vende CLY.
+- La recolección diaria no distribuye fondos al creador ni vende token de temporada.
 - Al finalizar la temporada se permite una recolección final de todo lo pendiente, aunque no hayan transcurrido 24 horas desde la última recolección ordinaria, para cerrar correctamente la contabilidad.
 
 La automatización debe evitar ejecuciones repetidas, fallidas o innecesarias. El intervalo se controla con estado verificable, no solo con el reloj de un servicio externo.
@@ -37,7 +37,7 @@ No se vende CLY ni se distribuyen las comisiones durante una temporada activa. N
 
 ## 4. Protección de la conversión CLY → WLD
 
-La conversión debe ejecutarse con protecciones contractuales y parámetros explícitos:
+La conversión del token de temporada debe ejecutarse con protecciones contractuales y parámetros explícitos:
 - Slippage máximo configurable y mínimo de WLD aceptable.
 - Límite de impacto de precio / desviación frente a una referencia robusta.
 - Verificación de liquidez y de que la ruta corresponde al pool autorizado de la temporada.
