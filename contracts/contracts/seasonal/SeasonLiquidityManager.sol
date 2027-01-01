@@ -37,8 +37,8 @@ interface ISeasonV4PositionManager {
     function modifyLiquidities(bytes calldata unlockData, uint256 deadline) external payable;
 }
 
-/// @notice Holds the season's WLD liquidity allocation and treasury-supplied CLY, then seeds one hookless Uniswap v4 position.
-/// @dev No token is minted here. CLY must be transferred in from the project's existing season-token treasury balance.
+/// @notice Holds the season's WLD liquidity allocation and treasury-supplied SEASON_TOKEN, then seeds one hookless Uniswap v4 position.
+/// @dev No token is minted here. SEASON_TOKEN must be transferred in from the project's existing season-token treasury balance.
 contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -48,7 +48,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     int24 public constant LIQUIDITY_TICK_WIDTH = 6000;
     int24 public constant ACTIVE_TICK_LOWER = -887220;
     int24 public constant ACTIVE_TICK_UPPER = 887220;
-    uint256 public constant CLY_PER_WLD = 20_000;
+    uint256 public constant SEASON_TOKEN_PER_WLD = 20_000;
     uint160 private constant SQRT_AT_ACTIVE_LOWER = 4306310044;
     uint160 private constant SQRT_AT_ACTIVE_UPPER = 1457652066949847389969617340386294118487833376468;
     uint256 private constant Q96 = 0x1000000000000000000000000;
@@ -56,9 +56,9 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     uint160 private constant SQRT_AT_NEG_93000 = 757724290327910499339534843;
     uint160 private constant SQRT_AT_93000 = 8284150073465667804633817457384;
     uint160 private constant SQRT_AT_99000 = 11182265215894369642182094599515;
-    // Q64.96 encodings (rounded down to the nearest integer) of 0.00005 WLD per CLY; both tokens use 18 decimals.
+    // Q64.96 encodings (rounded down to the nearest integer) of 0.00005 WLD per SEASON_TOKEN; both tokens use 18 decimals.
     uint160 public constant EXPECTED_SQRT_PRICE_WLD_TOKEN0 = 11204554194957227983746387645491;
-    uint160 public constant EXPECTED_SQRT_PRICE_CLY_TOKEN0 = 560227709747861399187319382;
+    uint160 public constant EXPECTED_SQRT_PRICE_SEASON_TOKEN_TOKEN0 = 560227709747861399187319382;
 
     uint8 private constant ACTION_INCREASE_LIQUIDITY = 0x00;
     uint8 private constant ACTION_DECREASE_LIQUIDITY = 0x01;
@@ -67,7 +67,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     uint8 private constant ACTION_TAKE_PAIR = 0x11;
 
     IERC20 public immutable wld;
-    IERC20 public immutable cly;
+    IERC20 public immutable seasonToken;
     ISeasonLiquidityClock public immutable seasonManager;
     ISeasonV4PoolManager public immutable poolManager;
     ISeasonV4PositionManager public immutable positionManager;
@@ -140,7 +140,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     event SaleUnitsRegistered(address indexed module, uint256 units, uint256 totalUnits, uint256 liquidityWldReceived);
     event LiquidityBatchReady(uint256 indexed batchNumber, uint256 cumulativeUnits, uint256 wldAmount);
     event SeasonSalesFinalized(uint256 totalUnits, uint256 remainderUnits, uint256 wldAmount);
-    event ActiveLiquidityContribution(uint256 indexed positionTokenId, uint256 wldSpent, uint256 clySpent, uint256 liquidityAdded, bool positionCreated);
+    event ActiveLiquidityContribution(uint256 indexed positionTokenId, uint256 wldSpent, uint256 seasonTokenSpent, uint256 liquidityAdded, bool positionCreated);
     event LiquidityContributionDeferred(uint256 pendingWld, uint256 availableCly);
 
     event LiquidityPositionIncreased(uint256 indexed positionTokenId, uint256 liquidityAdded, uint256 amount0Spent, uint256 amount1Spent);
@@ -150,7 +150,6 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     constructor(
         address initialOwner,
         address wld_,
-        address cly_,
         address seasonManager_,
         uint256 seasonId_,
         address poolManager_,
@@ -158,23 +157,24 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         address permit2_
     ) Ownable(initialOwner) {
         if (
-            initialOwner == address(0) || wld_ == address(0) || cly_ == address(0) ||
+            initialOwner == address(0) || wld_ == address(0) ||
             seasonManager_ == address(0) || poolManager_ == address(0) ||
             positionManager_ == address(0) || permit2_ == address(0)
         ) revert ZeroAddress();
         if (
-            wld_ == cly_ || seasonId_ == 0 ||
-            wld_.code.length == 0 || cly_.code.length == 0 ||
+            wld_ == address(0) || seasonId_ == 0 ||
+            wld_.code.length == 0 ||
             seasonManager_.code.length == 0 || poolManager_.code.length == 0 ||
             positionManager_.code.length == 0 || permit2_.code.length == 0
         ) revert InvalidSeason();
 
         ISeasonLiquidityClock manager = ISeasonLiquidityClock(seasonManager_);
-        (address seasonToken,,) = manager.seasons(seasonId_);
-        if (seasonToken != cly_ || manager.owner() != initialOwner) revert InvalidSeason();
+        (address seasonTokenAddress,,) = manager.seasons(seasonId_);
+        if (seasonTokenAddress == address(0) || seasonTokenAddress.code.length == 0 ||
+            seasonTokenAddress == wld_ || manager.owner() != initialOwner) revert InvalidSeason();
 
         wld = IERC20(wld_);
-        cly = IERC20(cly_);
+        seasonToken = IERC20(seasonTokenAddress);
         seasonManager = manager;
         seasonId = seasonId_;
         poolManager = ISeasonV4PoolManager(poolManager_);
@@ -230,7 +230,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
             emit LiquidityBatchReady(completedSalesBatches, totalSalesUnits, batchWld);
             // A failed LP operation is isolated from the purchase; funds remain pending for retry.
             try this.processPendingLiquidity(block.timestamp + 60) {} catch {
-                emit LiquidityContributionDeferred(pendingBatchWld, cly.balanceOf(address(this)));
+                emit LiquidityContributionDeferred(pendingBatchWld, seasonToken.balanceOf(address(this)));
             }
         } else {
             liquidityWldAccrued += liquidityWldAmount;
@@ -253,20 +253,20 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         emit SeasonSalesFinalized(totalSalesUnits, finalRemainderUnits, remainderWld);
         if (pendingBatchWld != 0) {
             try this.processPendingLiquidity(block.timestamp + 60) {} catch {
-                emit LiquidityContributionDeferred(pendingBatchWld, cly.balanceOf(address(this)));
+                emit LiquidityContributionDeferred(pendingBatchWld, seasonToken.balanceOf(address(this)));
             }
         }
     }
 
     /// @notice Processes accumulated WLD into a separate, full-range active v4 position.
     /// @dev Anyone may retry a deferred contribution. The initial unilateral NFT is never modified here.
-    function processPendingLiquidity(uint256 deadline) external nonReentrant returns (uint256 wldSpent, uint256 clySpent) {
+    function processPendingLiquidity(uint256 deadline) external nonReentrant returns (uint256 wldSpent, uint256 seasonTokenSpent) {
         if (!poolSeeded) revert PoolNotSeeded();
         if (pendingBatchWld == 0 || deadline < block.timestamp) revert ActivePositionNotReady();
-        uint256 availableCly = cly.balanceOf(address(this));
-        uint256 pairedWld = Math.min(pendingBatchWld, availableCly / CLY_PER_WLD);
+        uint256 availableCly = seasonToken.balanceOf(address(this));
+        uint256 pairedWld = Math.min(pendingBatchWld, availableCly / SEASON_TOKEN_PER_WLD);
         if (pairedWld == 0) revert InsufficientLiquidityFunds();
-        uint256 pairedCly = pairedWld * CLY_PER_WLD;
+        uint256 pairedCly = pairedWld * SEASON_TOKEN_PER_WLD;
         if (pairedWld > type(uint128).max || pairedCly > type(uint128).max) revert InsufficientLiquidityFunds();
 
         uint256 amount0 = currency0 == address(wld) ? pairedWld : pairedCly;
@@ -277,7 +277,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         IERC20 asset0 = IERC20(currency0);
         IERC20 asset1 = IERC20(currency1);
         uint256 beforeWld = wld.balanceOf(address(this));
-        uint256 beforeCly = cly.balanceOf(address(this));
+        uint256 beforeCly = seasonToken.balanceOf(address(this));
         _approveForPositionManager(asset0, uint128(amount0));
         _approveForPositionManager(asset1, uint128(amount1));
 
@@ -318,14 +318,14 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         }
 
         wldSpent = beforeWld - wld.balanceOf(address(this));
-        clySpent = beforeCly - cly.balanceOf(address(this));
-        if (wldSpent == 0 || clySpent == 0 || wldSpent > pendingBatchWld || clySpent > pairedCly) {
+        seasonTokenSpent = beforeCly - seasonToken.balanceOf(address(this));
+        if (wldSpent == 0 || seasonTokenSpent == 0 || wldSpent > pendingBatchWld || seasonTokenSpent > pairedCly) {
             revert InsufficientLiquidityFunds();
         }
         pendingBatchWld -= wldSpent;
         totalWldDeployedToLiquidity += wldSpent;
-        totalClyDeployedToLiquidity += clySpent;
-        emit ActiveLiquidityContribution(tokenId, wldSpent, clySpent, liquidity, created);
+        totalClyDeployedToLiquidity += seasonTokenSpent;
+        emit ActiveLiquidityContribution(tokenId, wldSpent, seasonTokenSpent, liquidity, created);
     }
 
     function _liquidityForAmounts(uint256 amount0, uint256 amount1) internal view returns (uint256) {
@@ -349,16 +349,16 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
         // The initial unilateral seed is fixed at exactly 20,000 seasonal tokens.
         uint256 seasonTokenBalance = 20_000 ether;
-        if (cly.balanceOf(address(this)) < seasonTokenBalance) revert InsufficientLiquidityFunds();
+        if (seasonToken.balanceOf(address(this)) < seasonTokenBalance) revert InsufficientLiquidityFunds();
         if (seasonTokenBalance == 0 || seasonTokenBalance > type(uint128).max) {
             revert InsufficientLiquidityFunds();
         }
 
-        address token0 = address(wld) < address(cly) ? address(wld) : address(cly);
-        address token1 = address(wld) < address(cly) ? address(cly) : address(wld);
-        bool seasonTokenIsCurrency0 = token0 == address(cly);
+        address token0 = address(wld) < address(seasonToken) ? address(wld) : address(seasonToken);
+        address token1 = address(wld) < address(seasonToken) ? address(seasonToken) : address(wld);
+        bool seasonTokenIsCurrency0 = token0 == address(seasonToken);
         uint160 sqrtPriceX96 = seasonTokenIsCurrency0
-            ? EXPECTED_SQRT_PRICE_CLY_TOKEN0
+            ? EXPECTED_SQRT_PRICE_SEASON_TOKEN_TOKEN0
             : EXPECTED_SQRT_PRICE_WLD_TOKEN0;
 
         int24 lowerTick;
@@ -581,18 +581,18 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     /// @notice Recovers WLD/season tokens after explicit post-presale cancellation or season end, if never seeded.
     function recoverUnseededFunds(address token, address recipient, uint256 amount) external onlyOwner nonReentrant {
         if (poolSeeded) revert PoolAlreadySeeded();
-        if (recipient == address(0) || (token != address(wld) && token != address(cly))) revert InvalidResidualToken();
+        if (recipient == address(0) || (token != address(wld) && token != address(seasonToken))) revert InvalidResidualToken();
         (, , uint64 endTime) = seasonManager.seasons(seasonId);
         if (!seedCancelled && block.timestamp < endTime) revert SeasonNotEnded();
         IERC20(token).safeTransfer(recipient, amount);
         emit ResidualWithdrawn(token, recipient, amount);
     }
 
-    /// @notice Transfers only unspent WLD/CLY remaining in this manager after the initial position is seeded.
+    /// @notice Transfers only unspent WLD/SEASON_TOKEN remaining in this manager after the initial position is seeded.
     /// @dev The LP position NFT stays in this contract; only the owner can add/remove liquidity or collect fees.
     function withdrawResidual(address token, address recipient, uint256 amount) external onlyOwner nonReentrant {
         if (!poolSeeded) revert PoolNotSeeded();
-        if (recipient == address(0) || (token != address(wld) && token != address(cly))) revert InvalidResidualToken();
+        if (recipient == address(0) || (token != address(wld) && token != address(seasonToken))) revert InvalidResidualToken();
         (, , uint64 endTime) = seasonManager.seasons(seasonId);
         if (block.timestamp < endTime) revert SeasonNotEnded();
         IERC20(token).safeTransfer(recipient, amount);
