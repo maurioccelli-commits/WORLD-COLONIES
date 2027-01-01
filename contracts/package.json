@@ -19,6 +19,7 @@
     "start:indexer": "node scripts/ranking-indexer-server.js",
     "benchmark:season": "hardhat run scripts/benchmark-season.js",
     "test:auto-gas-batch": "node --test scripts/auto-gas-batch.test.js",
+    "test:season-modules": "node --test scripts/deploy-season-modules.test.cjs",
     "keeper:gas-reserve": "node scripts/gas-reserve-keeper.js",
     "keeper:lp-fees": "node scripts/season-liquidity-fee-keeper.js",
     "test:lp-fee-keeper": "node --test scripts/season-liquidity-fee-keeper.test.js",
