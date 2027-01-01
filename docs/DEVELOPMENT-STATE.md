@@ -13,7 +13,7 @@
 - Cada temporada despliega su propio ERC-20. No existe un token global fijo CLY ni un precio de mercado garantizado.
 - El pool inicial se crea con 1 WLD + 20.000 tokens de la temporada. La proporción determina el precio de apertura y no fija el precio posterior.
 - El WLD inicial debe estar provisionado explícitamente en `SeasonLiquidityManager`; no se toma del 5% de ventas ni se transfiere automáticamente desde el deployer.
-- La reserva de hasta 20.000.000 de tokens por temporada es separada del seed inicial.
+- La reserva de tesorería tiene un cupo máximo de 20.000.000 de tokens por temporada; los 20.000 tokens del seed inicial se descuentan de ese saldo.
 - `SEASON_TOKEN_MIN_POOL_RESERVE` es un parámetro explícito de cada temporada. No hay un mínimo económico predeterminado ni un límite arbitrario por wallet.
 
 ## Contador global y liquidez automática
