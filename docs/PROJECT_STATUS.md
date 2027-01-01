@@ -49,6 +49,7 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 - El 5% WLD de todas las categorías comerciales se registra en el contador global. Cada 10 unidades vendidas generan un lote; el contador continúa desde la preventa hasta el snapshot exacto. El remanente menor a 10 solo se procesa en ese snapshot, nunca al cierre de preventa.
 - Los aportes secundarios consultan el precio vigente mediante `StateLibrary`, no hacen swaps y conservan el WLD no utilizado como pendiente.
 - La reserva de tesorería tiene un cupo máximo de 20.000.000 de tokens por temporada; los 20.000 tokens del seed inicial se descuentan del saldo de ese cupo.
+- La duración de preventa se configura explícitamente por temporada, en segundos, sin valor predeterminado. `SeasonManager` impide que la ventana de preventa empiece antes de la fecha actual o se solape con la temporada anterior.
 - El script no transfiere WLD desde el deployer ni inicializa el pool automáticamente. El seed exige que 1 WLD esté provisionado explícitamente en `SeasonLiquidityManager` y una autorización operativa expresa.
 - No se ha creado ni financiado un pool productivo en Mainnet. La PR #39 sigue en draft y su integración requiere CI verde y validación de fork antes de cualquier despliegue.
 
