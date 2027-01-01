@@ -3,7 +3,7 @@ const SAFE_ABI=[
  "function getThreshold() view returns(uint256)",
  "function getModulesPaginated(address,uint256) view returns(address[],address)"
 ];
-async function validateAdminOwner({address,provider,ethers,ownerType="auto"}){
+async function validateAdminOwner({address,provider,ethers,ownerType="auto",expectedSafeOwner}){
  if(!ethers.isAddress(address)||address===ethers.ZeroAddress)throw new Error("ADMIN_OWNER_ADDRESS debe ser una dirección EVM válida y no nula.");
  if(!["auto","eoa","safe","smart-account"].includes(ownerType))throw new Error("ADMIN_OWNER_TYPE debe ser auto, eoa, safe o smart-account.");
  const code=await provider.getCode(address),hasCode=code!=="0x";
@@ -27,8 +27,13 @@ async function validateAdminOwner({address,provider,ethers,ownerType="auto"}){
  }catch{
   throw new Error("ADMIN_OWNER_ADDRESS contiene bytecode pero no se pudo verificar como Safe. Si es una World App Smart Account, configura ADMIN_OWNER_TYPE=smart-account y valida su sender ERC-4337.");
  }
- if(owners.length!==3||new Set(owners.map(owner=>owner.toLowerCase())).size!==3||BigInt(threshold)!==2n||modules.length!==0){
-  throw new Error("La Safe administradora debe tener tres propietarios distintos, umbral 2 y ningún módulo habilitado.");
+ if(owners.length!==1||new Set(owners.map(owner=>owner.toLowerCase())).size!==1||BigInt(threshold)!==1n||modules.length!==0){
+  throw new Error("La Safe administradora debe tener exactamente un propietario, umbral 1 y ningún módulo habilitado.");
+ }
+ if(expectedSafeOwner){
+  if(!ethers.isAddress(expectedSafeOwner)||owners[0].toLowerCase()!==expectedSafeOwner.toLowerCase()){
+   throw new Error("El único propietario de la Safe no coincide con ADMIN_SAFE_SIGNER_ADDRESS.");
+  }
  }
  return {type:"safe",codeHash:ethers.keccak256(code)};
 }
