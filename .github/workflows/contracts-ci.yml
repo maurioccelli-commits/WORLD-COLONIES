@@ -100,8 +100,9 @@ jobs:
           WORLDCHAIN_MAINNET_FORK_URL: "https://worldchain-mainnet.g.alchemy.com/public"
           REQUIRE_ADMIN_OWNER_ADDRESS: "true"
           REQUIRE_TREASURY_ADDRESSES: "true"
-          ADMIN_OWNER_ADDRESS: "0x9980305c44450fC469b307640F6861eCE6Ec2cA2"
-          ADMIN_OWNER_TYPE: "safe"
+          ADMIN_OWNER_ADDRESS: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
+          ADMIN_OWNER_TYPE: "eoa"
+          ADMIN_SAFE_ADDRESS: "0x9980305c44450fC469b307640F6861eCE6Ec2cA2"
           ADMIN_SAFE_SIGNER_ADDRESS: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
           DEPLOYER_EXPECTED_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
           DEVELOPMENT_TREASURY_ADDRESS: "0x000000000000000000000000000000000000dEaD"
@@ -117,6 +118,11 @@ jobs:
           SEASON_DURATION_DAYS: "3"
           SEASON_START_DELAY_SECONDS: "86400"
           LAND_PRESALE_DURATION_SECONDS: "86400"
+          # Explicit local-fork-only test fixture; not a production reserve or initial-position range.
+          SEASON_TOKEN_MIN_POOL_RESERVE: "1000"
+          INITIAL_POOL_TICK_LOWER: "-887220"
+          INITIAL_POOL_TICK_UPPER: "887220"
+          SEED_INITIAL_POOL: "false"
           WLD_TOKEN_ADDRESS: "0x2cFc85d8E48F8EAB294be644d9E25C3030863003"
           # Local fork simulation values only; not a Mainnet deployment configuration.
           LAND_PRICE_WLD: "0.0001"
@@ -136,7 +142,7 @@ jobs:
           const fs = require("node:fs");
           const report = JSON.parse(fs.readFileSync("worldchain-mainnet-fork-simulation.json", "utf8"));
           if (report.deploymentMode !== "local-fork-simulation") throw new Error("The CI artifact must be explicitly marked as a local fork simulation, never as a production deployment.");
-          const expectedOwner = "0x9980305c44450fC469b307640F6861eCE6Ec2cA2";
+          const expectedOwner = "0xB893c1812872C9fAae545c58212b26b5929B96f8";
           if (report.adminOwner?.toLowerCase() !== expectedOwner.toLowerCase()) throw new Error("Fork report admin owner does not match the designated wallet.");
           if (Number(report.seasonDurationSeconds) !== 3 * 24 * 60 * 60) throw new Error("Fork report season duration is not 3 days.");
           if (String(report.landPresaleDurationSeconds) !== "86400") throw new Error("Fork report land presale duration is not the approved 1 day.");
