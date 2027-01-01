@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { ethers } = require("hardhat");
 const { createSafeBatch, createSafeTransaction } = require("./safe-transaction-builder");
+const { validateAdminOwner, validateSafeController } = require("./admin-owner-validation");
 
 const SAFE_ABI = [
   "function getOwners() view returns(address[])",
@@ -133,7 +134,20 @@ async function main() {
   const [operator] = await ethers.getSigners();
   if (!operator) throw new Error("Falta DEPLOYER_PRIVATE_KEY para desplegar los contratos.");
 
-  const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || operator.address;
+  const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS;
+  const adminOwnerType = process.env.ADMIN_OWNER_TYPE;
+  const adminSafeAddress = process.env.ADMIN_SAFE_ADDRESS;
+  const adminSafeSignerAddress = process.env.ADMIN_SAFE_SIGNER_ADDRESS;
+  if (publicWorldChainMainnet && (!adminOwnerAddress || adminOwnerType !== "eoa" || !adminSafeAddress || !adminSafeSignerAddress)) {
+    throw new Error("Mainnet requiere ADMIN_OWNER_ADDRESS como EOA, ADMIN_OWNER_TYPE=eoa y la Safe/firmante configurados por separado.");
+  }
+  if (adminOwnerType !== "eoa" || !adminOwnerAddress) throw new Error("ADMIN_OWNER_ADDRESS debe ser la EOA controladora y ADMIN_OWNER_TYPE=eoa.");
+  if (adminSafeSignerAddress?.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error("ADMIN_SAFE_SIGNER_ADDRESS debe coincidir con ADMIN_OWNER_ADDRESS.");
+  await validateAdminOwner({address:adminOwnerAddress,provider:ethers.provider,ethers,ownerType:"eoa"});
+  await validateSafeController({safeAddress:adminSafeAddress,expectedSigner:adminOwnerAddress,provider:ethers.provider,ethers});
+  if (operator.address.toLowerCase() !== adminOwnerAddress.toLowerCase()) {
+    throw new Error("La clave operadora debe ser la EOA indicada en ADMIN_OWNER_ADDRESS.");
+  }
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   const vaultAddress = process.env.PRIZE_VAULT_ADDRESS;
   const registryAddress = process.env.PLAYER_REGISTRY_ADDRESS;
@@ -159,11 +173,7 @@ async function main() {
   for (const [name, address] of [["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress], ["WLD_TOKEN_ADDRESS", wldAddress]]) {
     await requireCode(ethers.provider, address, name);
   }
-  const ownerIsSafe = (await ethers.provider.getCode(adminOwnerAddress)) !== "0x";
-  if (ownerIsSafe) await assertSafe(ethers.provider, adminOwnerAddress);
-  else if (operator.address.toLowerCase() !== adminOwnerAddress.toLowerCase()) {
-    throw new Error("Para administración individual, el operador debe ser la billetera propietaria indicada por ADMIN_OWNER_ADDRESS.");
-  }
+  const ownerIsSafe = false; // Contracts are owned by the controlling EOA; the Safe is validated separately.
   if (seasonId <= 0n) throw new Error("SEASON_ID debe ser el identificador confirmado de la temporada recién creada.");
 
   const batchOutput = ownerIsSafe ? assertOutputAvailable("configure-season-" + seasonId + ".json") : null;
