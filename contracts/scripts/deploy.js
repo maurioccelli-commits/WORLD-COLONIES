@@ -132,6 +132,9 @@ async function main() {
   if (process.env.REQUIRE_ADMIN_OWNER_ADDRESS === "true" && !process.env.ADMIN_OWNER_ADDRESS) {
     throw new Error("ADMIN_OWNER_ADDRESS is required for this deployment.");
   }
+  if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
+    throw new Error("ADMIN_OWNER_TYPE must be explicitly configured for World Chain Mainnet.");
+  }
   if (chainId === 480 && (!process.env.ADMIN_OWNER_ADDRESS || !process.env.ADMIN_SAFE_ADDRESS ||
       !process.env.ADMIN_SAFE_SIGNER_ADDRESS || !process.env.ADMIN_OWNER_TYPE)) {
     throw new Error("World Chain Mainnet requires ADMIN_OWNER_ADDRESS (controlling EOA), ADMIN_SAFE_ADDRESS, ADMIN_SAFE_SIGNER_ADDRESS and explicit ADMIN_OWNER_TYPE.");
