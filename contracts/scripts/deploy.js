@@ -89,11 +89,20 @@ async function main() {
   if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
     throw new Error("ADMIN_OWNER_TYPE must be explicit for World Chain Mainnet.");
   }
-  if (chainId === 480 && !["safe", "smart-account"].includes(adminOwnerType)) {
-    throw new Error("World Chain Mainnet requires a verified Safe or ERC-4337 Smart Account administrator.");
+  const expectedSafeAddress = "0x9980305c44450fC469b307640F6861eCE6Ec2cA2";
+  const expectedSafeSigner = "0xB893c1812872C9fAae545c58212b26b5929B96f8";
+  if (chainId === 480) {
+    if (adminOwnerAddress.toLowerCase() !== expectedSafeAddress.toLowerCase() || adminOwnerType !== "safe") {
+      throw new Error("World Chain Mainnet ADMIN_OWNER_ADDRESS must be the approved Safe contract and ADMIN_OWNER_TYPE=safe.");
+    }
+    if (!process.env.ADMIN_SAFE_SIGNER_ADDRESS ||
+        process.env.ADMIN_SAFE_SIGNER_ADDRESS.toLowerCase() !== expectedSafeSigner.toLowerCase()) {
+      throw new Error("ADMIN_SAFE_SIGNER_ADDRESS must match the approved MetaMask Safe signer.");
+    }
   }
   const adminOwnerValidation = await validateAdminOwner({
-    address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType
+    address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType,
+    expectedSafeOwner: chainId === 480 ? process.env.ADMIN_SAFE_SIGNER_ADDRESS : undefined
   });
   console.log("Administrator owner validation:", adminOwnerValidation.type,
     adminOwnerValidation.codeHash || "EOA (no contract bytecode)");
