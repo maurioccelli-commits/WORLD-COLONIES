@@ -439,6 +439,14 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
   await (await manager.setSeasonClosureModules(seasonId, await production.getAddress(), await vault.getAddress())).wait();
+  if (liquidityManager) {
+    await (await liquidityManager.setSeasonFinalizer(await production.getAddress())).wait();
+    await (await production.setLiquidityManager(await liquidityManager.getAddress())).wait();
+    if ((await liquidityManager.authorizedSeasonFinalizer()).toLowerCase() !== (await production.getAddress()).toLowerCase() ||
+        !(await production.liquidityManagerConfigured())) {
+      throw new Error("The exact production snapshot is not wired to finalize the global liquidity sales counter.");
+    }
+  }
 
   // Every deployment includes the season's immutable event calendar. It is
   // bound before ownership is transferred, and its authority follows manager.owner().
