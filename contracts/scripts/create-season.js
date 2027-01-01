@@ -79,8 +79,8 @@ async function main() {
   const presaleDurationSeconds = BigInt(requiredEnv("LAND_PRESALE_DURATION_SECONDS"));
   const minimumSetupLeadSeconds = BigInt(process.env.MIN_SEASON_SETUP_LEAD_SECONDS || "86400");
   const configuredDelay = process.env.SEASON_START_DELAY_SECONDS;
-  const delay = configuredDelay === undefined || configuredDelay.trim() === ""
-    ? presaleDurationSeconds + minimumSetupLeadSeconds
+  const presaleStartDelaySeconds = configuredDelay === undefined || configuredDelay.trim() === ""
+    ? minimumSetupLeadSeconds
     : BigInt(configuredDelay);
   if (presaleDurationSeconds < 0n || presaleDurationSeconds > 0xffffffffffffffffn) {
     throw new Error("LAND_PRESALE_DURATION_SECONDS debe ser un uint64 no negativo.");
@@ -88,11 +88,11 @@ async function main() {
   if (minimumSetupLeadSeconds < 900n) {
     throw new Error("MIN_SEASON_SETUP_LEAD_SECONDS debe ser al menos 900 segundos.");
   }
-  if (delay < presaleDurationSeconds + minimumSetupLeadSeconds) {
-    throw new Error("SEASON_START_DELAY_SECONDS debe cubrir la preventa configurada más el margen de preparación.");
+  if (presaleStartDelaySeconds < minimumSetupLeadSeconds) {
+    throw new Error("SEASON_START_DELAY_SECONDS debe dejar el margen mínimo de preparación antes de abrir la preventa.");
   }
 
-  let presaleStartTime = BigInt(latest.timestamp) + delay - presaleDurationSeconds;
+  let presaleStartTime = BigInt(latest.timestamp) + presaleStartDelaySeconds;
   if (count > 0n) {
     const previous = await manager.seasons(count);
     if (BigInt(previous.endTime) > presaleStartTime) presaleStartTime = BigInt(previous.endTime);
