@@ -179,7 +179,7 @@ jobs:
           node - <<'NODE'
           const fs = require("node:fs");
           const report = JSON.parse(fs.readFileSync("worldchain-mainnet-season-benchmark-1000plots.json", "utf8"));
-          if (report.network?.chainId !== 31337 || report.network?.worldChainMainnetFork !== false) {
+          if (report.network?.chainId !== 31338 || report.network?.worldChainMainnetFork !== false) {
             throw new Error("The 1,000-plot scalability report must come from the standalone local EVM.");
           }
           if (report.parameters?.players !== 10 || report.parameters?.plotsPerPlayer !== 100 || report.parameters?.totalPlots !== 1000) {
