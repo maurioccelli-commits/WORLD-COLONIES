@@ -49,6 +49,8 @@ describe("Seasonal land sale", function () {
     await vault.setSaleAuthorization(await sale.getAddress(), true);
     await land.setSale(await sale.getAddress());
     await manager.setSeasonLandNFT(1, await land.getAddress());
+    // This fixture explicitly chooses a three-day presale; production has no fixed default.
+    await manager.setSeasonLandPresaleDuration(1, 3 * 24 * 60 * 60);
     await manager.openLandSales(1);
     if (options.startAtSeasonStart !== false) {
       await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);
