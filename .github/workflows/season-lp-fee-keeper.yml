@@ -29,12 +29,15 @@ jobs:
         env:
           SEASON_LIQUIDITY_MANAGER_ADDRESS: ${{ vars.SEASON_LIQUIDITY_MANAGER_ADDRESS }}
           SEASON_LP_FEE_KEEPER_ADDRESS: ${{ vars.SEASON_LP_FEE_KEEPER_ADDRESS }}
+          SEASON_LP_FEE_MAX_SLIPPAGE_BPS: ${{ vars.SEASON_LP_FEE_MAX_SLIPPAGE_BPS }}
           SEASON_LP_FEE_KEEPER_PRIVATE_KEY: ${{ secrets.SEASON_LP_FEE_KEEPER_PRIVATE_KEY }}
           WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
         run: |
           set -euo pipefail
           test -n "$SEASON_LIQUIDITY_MANAGER_ADDRESS" || { echo "Missing SEASON_LIQUIDITY_MANAGER_ADDRESS"; exit 1; }
           test -n "$SEASON_LP_FEE_KEEPER_ADDRESS" || { echo "Missing SEASON_LP_FEE_KEEPER_ADDRESS"; exit 1; }
+          [[ "$SEASON_LP_FEE_MAX_SLIPPAGE_BPS" =~ ^[0-9]+$ ]] || { echo "SEASON_LP_FEE_MAX_SLIPPAGE_BPS must be an explicit integer"; exit 1; }
+          (( SEASON_LP_FEE_MAX_SLIPPAGE_BPS < 10000 )) || { echo "SEASON_LP_FEE_MAX_SLIPPAGE_BPS must be below 10000"; exit 1; }
           test -n "$SEASON_LP_FEE_KEEPER_PRIVATE_KEY" || { echo "Missing encrypted SEASON_LP_FEE_KEEPER_PRIVATE_KEY"; exit 1; }
           test -n "$WORLDCHAIN_RPC_URL" || { echo "Missing encrypted WORLDCHAIN_RPC_URL"; exit 1; }
 
