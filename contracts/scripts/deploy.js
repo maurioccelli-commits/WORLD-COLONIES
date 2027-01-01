@@ -703,23 +703,12 @@ async function main() {
       WORLDCHAIN_V4_MAINNET.positionManager,
       WORLDCHAIN_V4_MAINNET.permit2
     ]);
-    // The broad tick range and the approved 20,000 CLY/WLD price require
-    // more than 10 mock tokens for 1e18 liquidity. Keep this isolated fork
-    // integration generously funded; these are not production capital values.
+    // Seed only the seasonal token. WLD is deliberately not funded or required.
     const initialMockFunding = ethers.parseEther("200");
-    await (await forkWld.mint(await forkLiquidity.getAddress(), initialMockFunding)).wait();
     await (await forkCly.mint(await forkLiquidity.getAddress(), initialMockFunding)).wait();
 
     const forkDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
-    const forkWldAddress = (await forkWld.getAddress()).toLowerCase();
-    const forkClyAddress = (await forkCly.getAddress()).toLowerCase();
-    const forkExpectedSqrtPriceX96 = forkWldAddress < forkClyAddress
-      ? 11204554194957227983746387645491n
-      : 560227709747861399187319382n;
-    await (await forkLiquidity.seedPool(
-      3000, 60, -887220, 887220, forkExpectedSqrtPriceX96, ethers.parseEther("1"),
-      initialMockFunding, initialMockFunding, forkDeadline
-    )).wait();
+    await (await forkLiquidity.seedPool(forkDeadline)).wait();
 
     const forkPositionManager = new ethers.Contract(
       WORLDCHAIN_V4_MAINNET.positionManager,
@@ -733,15 +722,20 @@ async function main() {
     if ((await forkPositionManager.ownerOf(forkPositionId)).toLowerCase() !== (await forkLiquidity.getAddress()).toLowerCase()) {
       throw new Error("Real Uniswap v4 PositionManager did not mint the fork test NFT to SeasonLiquidityManager.");
     }
-    if ((await forkPositionManager.getPositionLiquidity(forkPositionId)) !== ethers.parseEther("1")) {
-      throw new Error("Real Uniswap v4 position liquidity did not match the requested fork test amount.");
+    const initialForkLiquidity = await forkPositionManager.getPositionLiquidity(forkPositionId);
+    if (initialForkLiquidity === 0n || (await forkWld.balanceOf(await forkLiquidity.getAddress())) !== 0n) {
+      throw new Error("Unilateral liquidity seed unexpectedly required or spent WLD.");
     }
 
     const topUpMockFunding = ethers.parseEther("20");
-    await (await forkWld.mint(await forkLiquidity.getAddress(), topUpMockFunding)).wait();
     await (await forkCly.mint(await forkLiquidity.getAddress(), topUpMockFunding)).wait();
+    const seasonTokenIsCurrency0 =
+      (await forkLiquidity.currency0()).toLowerCase() === (await forkCly.getAddress()).toLowerCase();
     await (await forkLiquidity.increaseLiquidity(
-      ethers.parseEther("0.1"), topUpMockFunding, topUpMockFunding, forkDeadline
+      ethers.parseEther("0.1"),
+      seasonTokenIsCurrency0 ? topUpMockFunding : 0,
+      seasonTokenIsCurrency0 ? 0 : topUpMockFunding,
+      forkDeadline
     )).wait();
     await (await forkLiquidity.decreaseLiquidity(
       ethers.parseEther("0.05"), 0, 0, deployer.address, forkDeadline
@@ -749,8 +743,8 @@ async function main() {
     await (await forkLiquidity.collectFees(deployer.address, forkDeadline)).wait();
 
     const finalForkLiquidity = await forkPositionManager.getPositionLiquidity(forkPositionId);
-    if (finalForkLiquidity !== ethers.parseEther("1.05")) {
-      throw new Error("Real Uniswap v4 top-up/withdrawal integration returned an unexpected liquidity balance.");
+    if (finalForkLiquidity !== initialForkLiquidity + ethers.parseEther("0.05")) {
+      throw new Error("Real Uniswap v4 unilateral top-up/withdrawal integration returned an unexpected liquidity balance.");
     }
     addresses.uniswapV4ForkIntegration = {
       status: "success",
@@ -760,9 +754,9 @@ async function main() {
       positionTokenId: forkPositionId.toString(),
       liquidityAfterTopUpAndPartialWithdrawal: finalForkLiquidity.toString(),
       tokenPair: "temporary MockWLD/MockWLD",
-      note: "Actual v4 contracts exercised on a local World Chain Mainnet fork only; temporary mock tokens, approved 0.00005 WLD/CLY reference price, 0.3% fee and full usable tick range. Mock funding is test-only and is not a production liquidity amount."
+      note: "Actual v4 contracts exercised on a local World Chain Mainnet fork only; temporary mock tokens, approved 0.00005 WLD/season-token reference price, 0.3% fee and automatic 6,000-tick one-sided range. Only the season token is funded; no WLD is supplied."
     };
-    console.log("Uniswap v4 fork integration: seed, top-up, partial withdrawal and fee collection succeeded using temporary mock tokens.");
+    console.log("Uniswap v4 fork integration: unilateral season-token seed, top-up, partial withdrawal and fee collection succeeded without WLD funding.");
   }
 
   if (liveWorldChainProvider) await liveWorldChainProvider.destroy();
