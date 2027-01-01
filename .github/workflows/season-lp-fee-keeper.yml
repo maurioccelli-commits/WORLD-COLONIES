@@ -2,7 +2,8 @@ name: Seasonal LP fee keeper
 
 on:
   schedule:
-    - cron: "17 0 * * *"
+    # Hourly polling retries failed swaps promptly; collectDailyFees enforces one successful settlement per 24 hours.
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
