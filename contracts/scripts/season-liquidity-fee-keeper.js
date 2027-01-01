@@ -4,6 +4,11 @@ const { ethers } = require("ethers");
 
 const WORLD_CHAIN_ID = 480n;
 const FEE_INTERVAL_SECONDS = 24 * 60 * 60;
+
+function isCollectionDue(lastCollection, now) {
+  const last = BigInt(lastCollection);
+  return last === 0n || BigInt(now) >= last + BigInt(FEE_INTERVAL_SECONDS);
+}
 const ABI = [
   "function creatorTreasury() view returns(address)",
   "function feeAutomationKeeper() view returns(address)",
@@ -46,7 +51,7 @@ async function main() {
 
     const now = BigInt(latest.timestamp);
     const nextCollection = BigInt(lastCollection) + BigInt(FEE_INTERVAL_SECONDS);
-    if (BigInt(lastCollection) !== 0n && now < nextCollection) {
+    if (!isCollectionDue(lastCollection, now)) {
       console.log(JSON.stringify({ status: "not-due", nextCollectionAt: nextCollection.toString() }));
       return;
     }
@@ -80,4 +85,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { FEE_INTERVAL_SECONDS };
+module.exports = { FEE_INTERVAL_SECONDS, isCollectionDue };
