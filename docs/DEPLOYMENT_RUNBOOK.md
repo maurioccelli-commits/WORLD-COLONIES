@@ -95,7 +95,7 @@ No activar Keeper ni finalizador solo por crear los servicios. Mantener secretos
 - El indexador debe reconstruir score, métricas, parcelas y snapshot al bloque exacto.
 - El finalizador opera después del cierre y liquidación de producción; la raíz Merkle requiere revisión operativa.
 - La wallet finalizadora tiene permiso limitado por temporada y revocable por Safe; no puede administrar ventas, módulos ni tesorerías.
-- El ganador debe cumplir la elegibilidad, quemar CLY equivalente a su puntuación exacta y recibir WLD en la misma transacción atómica.
+- El ganador debe cumplir la elegibilidad, quemar el token de la temporada equivalente a su puntuación exacta y recibir WLD en la misma transacción atómica.
 - La wallet finalizadora necesita ETH nativo suficiente para gas. No usar la Safe ni la Keeper como wallet finalizadora.
 
 ## 9. Condiciones de no-go
