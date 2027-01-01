@@ -39,7 +39,7 @@ La conversión no debe utilizar el capital principal aportado a la liquidez, los
 
 El pool aprobado utiliza fee tier **0,30% (`3000`)** y tick spacing **60**. La operación debe respetar los límites de ejecución configurados para la conversión; no se deben introducir ratios fijos ni precios garantizados.
 
-Si una conversión no puede completarse, no debe venderse el capital principal ni transferirse token de temporada como si fuera WLD. El importe no convertido debe permanecer identificable como comisión pendiente, con un mecanismo seguro de reintento. El tratamiento exacto de un ciclo parcialmente ejecutado debe garantizar que no se repitan cobros ni pagos.
+La recolección, conversión y transferencia se ejecutan en una única transacción atómica. Si el swap no puede completarse, toda la transacción revierte: las comisiones permanecen en las posiciones LP y el Keeper puede reintentar el ciclo sin duplicar cobros ni pagos.
 
 ## 4. Separación contable
 
@@ -54,6 +54,8 @@ Las comisiones LP no se incorporan automáticamente a la liquidez ni al pozo de 
 
 ## 5. Estado de implementación
 
-La implementación actual permite que el owner recolecte las comisiones de las posiciones inicial y secundaria indicando un destinatario. **Eso no implementa la decisión aprobada:** faltan el cobro diario automático con intervalo on-chain, la contabilización aislada de las comisiones, el intercambio del token de temporada en el mismo pool, la transferencia del WLD a la cuenta del creador y el disparador de automatización con permisos limitados.
+La rama incorpora ahora el método on-chain `collectDailyFees`, el intervalo de 24 horas, el cobro de ambas posiciones, el swap exact-input del token de temporada contra el mismo PoolManager/PoolKey y la transferencia del WLD al destinatario fijo del creador. El disparador está limitado a la EOA Keeper configurada.
 
-Hasta completar y probar todo ese ciclo, no debe presentarse como implementado ni listo para producción.
+También se agregó un workflow diario de GitHub Actions y un script Keeper. El workflow queda deshabilitado por defecto y solo opera en `main` cuando `SEASON_LP_FEE_KEEPER_ENABLED=YES`; requiere los secretos/variables documentados en el workflow. La validación CI y el smoke test de fork deben confirmar la implementación antes de habilitarlo.
+
+No se debe presentar como listo para producción hasta que pasen las pruebas del contrato, la integración real de swap en fork y CI. El workflow no debe habilitarse antes de desplegar el contrato actualizado y configurar la dirección del manager y la clave Keeper dedicada.
