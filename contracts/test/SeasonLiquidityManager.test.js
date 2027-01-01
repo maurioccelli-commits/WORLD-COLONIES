@@ -94,6 +94,12 @@ describe("SeasonLiquidityManager", function () {
     expect(await positionManager.getPositionLiquidity(activeId)).to.be.greaterThan(liquidityBefore);
     expect(await liquidity.pendingBatchWld()).to.be.greaterThanOrEqual(ethers.parseEther("0.125"));
     expect(await liquidity.pendingBatchWld()).to.be.lessThan(ethers.parseEther("0.125") + 10n);
+
+    const activeLiquidity = await positionManager.getPositionLiquidity(activeId);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await liquidity.decreaseActiveLiquidity(activeLiquidity / 2n, 0, 0, owner.address, now + 3600);
+    expect(await positionManager.getPositionLiquidity(activeId)).to.equal(activeLiquidity - activeLiquidity / 2n);
+    await liquidity.collectActiveFees(owner.address, now + 3600);
   });
 
   it("pairs later LP contributions at the live pool price rather than the initial seed ratio", async function () {
