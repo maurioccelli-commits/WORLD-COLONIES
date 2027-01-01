@@ -432,7 +432,7 @@ async function main() {
       throw new Error("Initial LP ticks must be ordered, within Uniswap v4 tick bounds and multiples of 60.");
     }
 
-    const seasonalTokenAddress = (await manager.seasons(seasonId)).token;
+    const seasonTokenAddress = (await manager.seasons(seasonId)).token;
     const hookDeployment = await deploySeasonLiquidityHook({
       poolManagerAddress,
       wldAddress: wld,
