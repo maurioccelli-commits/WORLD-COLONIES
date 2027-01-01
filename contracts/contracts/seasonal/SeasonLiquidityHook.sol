@@ -23,7 +23,7 @@ contract SeasonLiquidityHook is IHooks {
     IPoolManager public immutable poolManager;
     address public immutable wld;
     address public immutable seasonToken;
-    address public immutable owner;
+    address public owner;
     address public poolCreator;
     bytes32 public poolId;
     uint256 public minimumSeasonTokenReserve;
@@ -43,6 +43,7 @@ contract SeasonLiquidityHook is IHooks {
     error HookCallbackDisabled();
 
     event PoolCreatorConfigured(address indexed creator);
+    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
     event MinimumReserveUpdated(uint256 previousMinimum, uint256 newMinimum);
     event InventoryUpdated(uint256 previousInventory, uint256 newInventory, int256 delta, bytes32 indexed poolId);
 
@@ -91,6 +92,13 @@ contract SeasonLiquidityHook is IHooks {
         if (poolCreator != address(0) || creator == address(0) || creator.code.length == 0) revert InvalidConfiguration();
         poolCreator = creator;
         emit PoolCreatorConfigured(creator);
+    }
+
+    function transferOwnership(address newOwner) external onlyOwner {
+        if (newOwner == address(0)) revert ZeroAddress();
+        address previous = owner;
+        owner = newOwner;
+        emit OwnershipTransferred(previous, newOwner);
     }
 
     function setMinimumSeasonTokenReserve(uint256 newMinimum) external onlyOwner {
@@ -214,6 +222,7 @@ contract SeasonLiquidityHook is IHooks {
     function _increaseInventory(uint256 amount) internal {
         uint256 previous = trackedSeasonTokenInventory;
         uint256 next = previous + amount;
+        if (next < minimumSeasonTokenReserve) revert ReserveWouldBeBreached(next, minimumSeasonTokenReserve);
         trackedSeasonTokenInventory = next;
         emit InventoryUpdated(previous, next, -int256(amount), poolId);
     }
