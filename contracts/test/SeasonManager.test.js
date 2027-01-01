@@ -137,8 +137,10 @@ describe("SeasonManager and SeasonToken", function () {
     await manager.setSeasonLandPresaleDuration(2, 2 * day);
     expect(await manager.landPresaleDuration(2)).to.equal(BigInt(2 * day));
 
-    await manager.createSeason("Late Config", "LATE", now + 20 * day, 15);
-    await moveTo(now + 19 * day + 1);
+    const second = await manager.seasons(2);
+    const lateStart = Number(second.endTime) + 5 * day;
+    await manager.createSeason("Late Config", "LATE", lateStart, 15);
+    await moveTo(lateStart - day + 1);
     await expect(manager.setSeasonLandPresaleDuration(3, 2 * day))
       .to.be.revertedWithCustomError(manager, "InvalidLandPresaleDuration");
   });
