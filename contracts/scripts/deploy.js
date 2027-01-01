@@ -63,6 +63,10 @@ async function deployContract(name, args = []) {
   return contract;
 }
 
+async function forkHookInventoryCheck(hook) {
+  return hook.trackedSeasonTokenInventory();
+}
+
 async function deploySeasonLiquidityHook({ poolManagerAddress, wldAddress, seasonTokenAddress, ownerAddress, minimumReserve }) {
   const create2Deployer = await deployContract("SeasonLiquidityHookDeployer");
   const factory = await ethers.getContractFactory("SeasonLiquidityHook");
@@ -899,6 +903,38 @@ async function main() {
       (await hookDeployment.hook.trackedSeasonTokenInventory()) < minimumReserve
     ) {
       throw new Error("Dual-asset v4 seed or Hook inventory accounting failed on the local World Chain Mainnet fork.");
+    }
+
+    // Exercise the real PoolManager afterRemoveLiquidity callback: draining the
+    // initial position must revert atomically while the reserve is configured.
+    const initialPositionLiquidity = await forkPositionManager.getPositionLiquidity(forkPositionId);
+    const reserveErrorSelector = ethers.id("ReserveWouldBeBreached(uint256,uint256)").slice(0, 10).toLowerCase();
+    let reserveRevertData = null;
+    try {
+      const removalTx = await forkLiquidity.decreaseLiquidity(
+        initialPositionLiquidity, 0, 0, deployer.address, forkDeadline
+      );
+      await removalTx.wait();
+      throw new Error("Hook reserve protection failed: full initial LP withdrawal unexpectedly succeeded.");
+    } catch (error) {
+      const candidates = [
+        error.data,
+        error.info?.error?.data,
+        error.info?.error?.data?.data,
+        error.error?.data,
+        error.cause?.data
+      ];
+      reserveRevertData = candidates.find(value =>
+        typeof value === "string" && value.toLowerCase().startsWith(reserveErrorSelector)
+      ) || null;
+      if (!reserveRevertData) throw error;
+    }
+    if (
+      !reserveRevertData ||
+      (await forkHookInventoryCheck(hookDeployment.hook)) < minimumReserve ||
+      (await forkPositionManager.getPositionLiquidity(forkPositionId)) !== initialPositionLiquidity
+    ) {
+      throw new Error("The real v4 Hook did not atomically preserve the initial LP position and configured reserve.");
     }
 
     const reporter = await deployContract("MockLiquiditySaleModule", [
