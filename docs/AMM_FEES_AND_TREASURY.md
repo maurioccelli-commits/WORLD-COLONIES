@@ -1,61 +1,59 @@
 # Comisiones del AMM y tesorería del creador — WORLD COLONIES
 
-**Estado:** política objetivo aprobada, pero su ciclo completo aún no está implementado. `SeasonLiquidityManager` ya puede recolectar comisiones por separado desde las posiciones inicial y secundaria, pero hoy las envía al destinatario indicado por el owner; todavía no aplica el intervalo mínimo de 24 horas, no las contabiliza en una tesorería de comisiones separada ni ejecuta la liquidación final protegida a WLD. No tratar este flujo como listo para producción.
+**Decisión aprobada:** las comisiones generadas por las posiciones LP del protocolo se cobran automáticamente una vez al día y se liquidan a favor de la cuenta del creador. Esta política se aplica durante la temporada; no se posterga hasta el cierre.
 
-## 1. Separación contable
+## 1. Flujo diario obligatorio
 
-Las comisiones generadas por la posición de liquidez propiedad del protocolo se contabilizan en una tesorería de comisiones independiente.
+Una ejecución diaria debe recolectar las comisiones disponibles de las dos posiciones LP propiedad del protocolo:
 
-Deben mantenerse separadas de:
+- Posición inicial, identificada por `positionTokenId`.
+- Posición secundaria financiada por las ventas, identificada por `activePositionTokenId`, cuando exista.
+
+El cobro debe mantener intacta la liquidez principal de ambas posiciones. La operación de recolección retira únicamente las comisiones acumuladas, sin reducir la liquidez de los NFT.
+
+En cada ciclo diario:
+
+1. Las comisiones cobradas en **WLD** se transfieren a la cuenta del creador configurada para el proyecto.
+2. Las comisiones cobradas en **token de temporada** se intercambian por WLD **en el mismo pool Uniswap v4 WLD/token de esa temporada**.
+3. El WLD obtenido en ese intercambio se transfiere a la misma cuenta del creador.
+4. Se registra on-chain el ciclo, las cantidades cobradas por activo, el resultado del intercambio y el importe total de WLD enviado al creador.
+
+El destinatario es la tesorería del creador configurada para el proyecto. No se elige libremente en cada llamada de cobro.
+
+## 2. Automatización y frecuencia
+
+- La frecuencia aprobada es **una vez al día**.
+- El control del intervalo debe ser on-chain y verificable; no puede depender únicamente del reloj de un servicio externo.
+- La ejecución debe poder ser disparada por un keeper/servicio de automatización sin entregar la clave del owner ni permisos administrativos generales.
+- El contrato debe impedir cobros duplicados dentro del mismo intervalo diario.
+- La automatización debe comprobar si existe una posición secundaria antes de intentar recolectar sus comisiones.
+- La ejecución debe ser idempotente y registrar el resultado para permitir monitoreo y recuperación.
+
+La cadena no inicia transacciones por sí sola: el componente de automatización debe enviar la llamada diaria al método público y restringido por el intervalo on-chain. La operación no requiere una acción manual diaria del administrador.
+
+## 3. Conversión en el mismo pool
+
+El token de temporada se convierte directamente contra el pool WLD/token de esa misma temporada. No se utiliza un pool externo ni una ruta alternativa.
+
+La conversión no debe utilizar el capital principal aportado a la liquidez, los fondos pendientes de aportes secundarios ni los saldos reservados para otras funciones. Solo puede vender los tokens identificados como comisiones LP cobradas.
+
+El pool aprobado utiliza fee tier **0,30% (`3000`)** y tick spacing **60**. La operación debe respetar los límites de ejecución configurados para la conversión; no se deben introducir ratios fijos ni precios garantizados.
+
+Si una conversión no puede completarse, no debe venderse el capital principal ni transferirse token de temporada como si fuera WLD. El importe no convertido debe permanecer identificable como comisión pendiente, con un mecanismo seguro de reintento. El tratamiento exacto de un ciclo parcialmente ejecutado debe garantizar que no se repitan cobros ni pagos.
+
+## 4. Separación contable
+
+Las comisiones LP son independientes de:
+
 - El pozo de premios de la temporada.
-- Los ingresos de ventas distribuidos según el reparto contractual (72,5% premios, 12,5% desarrollo y operación, 10% creador y 5% liquidez).
-- El capital principal aportado a la posición de liquidez.
-- Cualquier otra tesorería o saldo operativo.
+- Los ingresos comerciales distribuidos según el reparto contractual: 72,5% premios, 12,5% desarrollo y operación, 10% creador y 5% liquidez.
+- El capital principal aportado a las posiciones LP.
+- El 5% de WLD de ventas que recibe `SeasonLiquidityManager` para financiar aportes de liquidez.
 
-Las comisiones LP pertenecen al protocolo/tesorería que controla la posición. No se incorporan automáticamente a la liquidez ni al pozo de premios.
+Las comisiones LP no se incorporan automáticamente a la liquidez ni al pozo de premios: se liquidan a favor del creador mediante el flujo diario descrito.
 
-## 2. Frecuencia de cobro
+## 5. Estado de implementación
 
-El gestor AMM puede ejecutar la recolección de comisiones como máximo una vez por día por posición/temporada (intervalo mínimo de 24 horas entre cobros ordinarios).
+La implementación actual permite que el owner recolecte las comisiones de las posiciones inicial y secundaria indicando un destinatario. **Eso no implementa la decisión aprobada:** faltan el cobro diario automático con intervalo on-chain, la contabilización aislada de las comisiones, el intercambio del token de temporada en el mismo pool, la transferencia del WLD a la cuenta del creador y el disparador de automatización con permisos limitados.
 
-- La operación diaria agrupa la recolección de los tokens de comisión disponibles y actualiza el registro contable.
-- No se envían transacciones si no hay comisiones cobrables o si el importe no justifica la operación.
-- La recolección diaria no distribuye fondos al creador ni vende token de temporada.
-- Al finalizar la temporada se permite una recolección final de todo lo pendiente, aunque no hayan transcurrido 24 horas desde la última recolección ordinaria, para cerrar correctamente la contabilidad.
-
-La automatización debe evitar ejecuciones repetidas, fallidas o innecesarias. El intervalo se controla con estado verificable, no solo con el reloj de un servicio externo.
-
-## 3. Liquidación al finalizar la temporada
-
-La distribución se realiza únicamente después de que la temporada haya finalizado y su liquidación esté confirmada.
-
-1. **Comisiones WLD:** el total acumulado en WLD se transfiere al destinatario del creador configurado para esa temporada.
-2. **Comisiones token de temporada:** el total acumulado en token de temporada se intercambia por WLD contra el pool de liquidez de la temporada. El WLD recibido, neto de la comisión de swap y costes aplicables, se transfiere al destinatario del creador.
-3. **Cierre contable:** se registra por separado el importe original de cada token, el resultado del swap, el WLD transferido y cualquier saldo pendiente.
-
-No se vende token de temporada ni se distribuyen las comisiones durante una temporada activa. No se utiliza el capital principal de la posición para completar la conversión o el pago.
-
-## 4. Protección de la conversión token de temporada → WLD
-
-La conversión del token de temporada debe ejecutarse con protecciones contractuales y parámetros explícitos:
-- Slippage máximo configurable y mínimo de WLD aceptable.
-- Límite de impacto de precio / desviación frente a una referencia robusta.
-- Verificación de liquidez y de que la ruta corresponde al pool autorizado de la temporada.
-- Rechazo de la operación si el precio, la liquidez o el resultado no cumplen los límites.
-- No dividir una venta en múltiples swaps pequeños si eso aumenta el coste o empeora la ejecución.
-
-Si no se puede vender con condiciones seguras, el token de temporada permanece en la tesorería de comisiones, identificado como saldo pendiente de liquidación. Se podrá reintentar posteriormente; no se fuerza una venta ni se toma WLD del capital principal.
-
-El fee tier aprobado para el pool Uniswap v4 WLD/token de temporada es **0,30% (`3000`)**, con **tick spacing 60**. La ruta, el slippage máximo, el impacto máximo y la referencia de precio deben definirse antes de cada operación; no se presuponen automáticamente.
-
-## 5. Seguridad e idempotencia
-
-- La liquidación debe poder ejecutarse una sola vez por temporada, con estado explícito para cada etapa: recolección final, conversión token de temporada, transferencia WLD y cierre.
-- Reintentar una etapa fallida no debe duplicar swaps ni pagos.
-- El destinatario del creador queda fijado/configurado bajo control administrativo antes de la liquidación; los cambios deben quedar auditados y no permitir redirigir fondos ya liquidados.
-- Las llamadas externas/keepers no pueden decidir el importe transferido ni saltarse los límites: el contrato calcula y valida los saldos y resultados.
-- Una falta de liquidez o un swap revertido no debe bloquear la consulta ni la contabilidad de la temporada; deja la etapa pendiente de reintento.
-
-## 6. Distinción respecto del 5% de ventas
-
-Esta tesorería solo recibe las comisiones de swap generadas por la posición LP del protocolo. No reemplaza ni modifica el 5% de ventas destinado a la reserva de liquidez. Tampoco altera el reparto de premios ni el porcentaje del creador aplicado directamente a las ventas.
+Hasta completar y probar todo ese ciclo, no debe presentarse como implementado ni listo para producción.
