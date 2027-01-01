@@ -26,6 +26,12 @@ describe("SeasonLiquidityManager", function () {
     const PositionManager = await ethers.getContractFactory("MockSeasonV4PositionManager");
     const positionManager = await PositionManager.deploy(await permit2.getAddress());
 
+    const HookConfig = await ethers.getContractFactory("MockSeasonLiquidityHookConfig");
+    const hookConfig = await HookConfig.deploy(
+      await poolManager.getAddress(),
+      await wld.getAddress(),
+      await cly.getAddress()
+    );
     const Liquidity = await ethers.getContractFactory("SeasonLiquidityManager");
     const liquidity = await Liquidity.deploy(
       owner.address,
@@ -35,8 +41,9 @@ describe("SeasonLiquidityManager", function () {
       await poolManager.getAddress(),
       await positionManager.getAddress(),
       await permit2.getAddress(),
-      await positionManager.getAddress()
+      await hookConfig.getAddress()
     );
+    await hookConfig.setPoolCreator(await liquidity.getAddress());
 
     const amount = initialWldAmount;
     if (amount !== 0n) await wld.mint(await liquidity.getAddress(), amount);
