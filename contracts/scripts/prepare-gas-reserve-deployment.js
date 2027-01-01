@@ -8,17 +8,25 @@ function required(name) {
   return value;
 }
 
-function usdTwoToWei(ethUsdPrice) {
+function usdToWei(usdAmount, ethUsdPrice) {
   const price18 = parseUnits(String(ethUsdPrice), 18);
-  if (price18 <= 0n) throw new Error("ETH_USD_PRICE_USD must be greater than zero.");
-  return parseUnits("2", 18) * 10n ** 18n / price18;
+  const amount18 = parseUnits(String(usdAmount), 18);
+  if (price18 <= 0n || amount18 <= 0n) throw new Error("USD amount and ETH/USD quote must be greater than zero.");
+  return amount18 * 10n ** 18n / price18;
+}
+
+function usdTwoToWei(ethUsdPrice) {
+  return usdToWei("2", ethUsdPrice);
 }
 
 function buildConstructorArgs(env = process.env) {
   const price = env.ETH_USD_PRICE_USD;
   if (!price) throw new Error("ETH_USD_PRICE_USD is required (trusted quote at preparation time).");
-  const minimumWei = usdTwoToWei(price);
-  const targetWei = parseEther(requiredFrom(env, "GAS_RESERVE_TARGET_ETH"));
+  const minimumWei = usdToWei("2", price);
+  const targetUsd = env.GAS_RESERVE_TARGET_USD || "5";
+  const targetWei = env.GAS_RESERVE_TARGET_ETH
+    ? parseEther(env.GAS_RESERVE_TARGET_ETH)
+    : usdToWei(targetUsd, price);
   const maxPerRefill = parseEther(requiredFrom(env, "GAS_RESERVE_MAX_WLD_PER_REFILL"));
   const maxPerDay = parseEther(requiredFrom(env, "GAS_RESERVE_MAX_WLD_PER_DAY"));
   const cooldown = BigInt(requiredFrom(env, "GAS_RESERVE_COOLDOWN_SECONDS"));
@@ -39,7 +47,7 @@ function buildConstructorArgs(env = process.env) {
     maxPerDay,
     cooldown
   ];
-  return { args, minimumWei, targetWei, ethUsdPrice: String(price) };
+  return { args, minimumWei, targetWei, targetUsd: String(targetUsd), ethUsdPrice: String(price) };
 }
 
 function requiredFrom(env, name) {
@@ -69,4 +77,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { usdTwoToWei, buildConstructorArgs };
+module.exports = { usdToWei, usdTwoToWei, buildConstructorArgs };
