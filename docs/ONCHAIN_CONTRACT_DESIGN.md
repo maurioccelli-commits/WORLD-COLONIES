@@ -97,7 +97,7 @@ Reparto aprobado de ventas de parcelas y avatares:
 
 Los consumibles usan el mismo reparto contractual 72,5/12,5/10/5 que parcelas y avatares.
 
-El 5% WLD puede acumularse o enviarse a una tesorería configurada. No existe todavía un gestor que añada automáticamente la contraparte token de temporada al pool Uniswap.
+El 5% WLD de todas las ventas se registra en `SeasonLiquidityManager` con un contador global de unidades. Cada 10 unidades genera un lote secundario hasta el snapshot exacto; el remanente menor a 10 se procesa únicamente al cierre final. El pool inicial se crea con 1 WLD + 20.000 tokens de temporada y un `SeasonLiquidityHook` en `PoolKey` que bloquea swaps y retiros por debajo del mínimo configurado. Los aportes secundarios usan el precio vigente mediante `StateLibrary`, sin swaps ni ratios fijos; WLD no emparejado queda pendiente.
 
 ## 9. Atomicidad y controles de seguridad
 
