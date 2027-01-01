@@ -35,7 +35,7 @@ test("ranking health probe compares the heap with persistent historical ranking 
  assert.doesNotMatch(admin,/tokenRead\.eligibleBalanceOf\(account\)/);
  assert.match(admin,/ranking\.seasonToken\(\)/);
  assert.match(admin,/snapshot\.entries\.slice\(0,100\)/);
- assert.match(admin,/Puntuación CLY/);
+ assert.match(admin,/Puntuación \"\+tokenSymbol/);
  assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,5\)/);
  assert.match(admin,/managerCheck\.emergencyPaused\(\)/);
 });
