@@ -299,6 +299,14 @@ async function main() {
     if ((await liquidityManager.creatorTreasury()).toLowerCase() !== creatorTreasury.toLowerCase()) {
       throw new Error("SeasonLiquidityManager creator treasury was not configured and verified.");
     }
+    const feeAutomationKeeper = process.env.KEEPER_ADDRESS;
+    if (!feeAutomationKeeper || !ethers.isAddress(feeAutomationKeeper) || feeAutomationKeeper === ethers.ZeroAddress) {
+      throw new Error("KEEPER_ADDRESS debe identificar la EOA dedicada a la automatización de comisiones LP.");
+    }
+    await (await liquidityManager.setFeeAutomationKeeper(feeAutomationKeeper)).wait();
+    if ((await liquidityManager.feeAutomationKeeper()).toLowerCase() !== feeAutomationKeeper.toLowerCase()) {
+      throw new Error("SeasonLiquidityManager no verificó la EOA keeper de comisiones LP.");
+    }
   }
   const controller = await deploy("AdminAssetController", [
     adminOwnerAddress, registryAddress, await land.getAddress(), await avatarNFT.getAddress(),
