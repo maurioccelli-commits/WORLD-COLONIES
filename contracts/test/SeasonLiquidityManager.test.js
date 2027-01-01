@@ -132,7 +132,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await liquidity.authorizedSeasonFinalizer()).to.equal(await production.getAddress());
     expect(await production.liquidityManager()).to.equal(await liquidity.getAddress());
     expect(await production.liquidityManagerConfigured()).to.equal(true);
-    expect(await seasonManager.seasons(seasonId).then(s => s.token)).to.equal(season.token);
+    expect((await seasonManager.seasons(seasonId)).token).to.equal(season.token);
     expect(await (await ethers.getContractAt("SeasonToken", season.token)).liquidityTreasury()).to.equal(await liquidity.getAddress());
     expect(await (await ethers.getContractAt("SeasonToken", season.token)).liquidityMintCap()).to.equal(reserve);
     expect(await (await ethers.getContractAt("SeasonToken", season.token)).balanceOf(await liquidity.getAddress())).to.equal(reserve);
