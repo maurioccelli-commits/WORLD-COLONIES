@@ -333,27 +333,49 @@ describe("SeasonLiquidityManager", function () {
     expect(await positionManager.getPositionLiquidity(1)).to.equal(initialLiquidity);
   });
 
-  it("collects both LP fee assets daily, swaps only newly collected season-token fees in the same pool, and pays the creator", async function () {
-    const { treasury, outsider, wld, cly, poolManager, positionManager, liquidity } = await fixture();
+  it("collects both LP fee assets from both positions daily, swaps season-token fees in the same pool, and pays the creator", async function () {
+    const { treasury, outsider, wld, cly, clock, poolManager, positionManager, liquidity } = await fixture();
+    await clock.setActive(true);
     await seed(liquidity);
-    const wldFees = ethers.parseEther("0.25");
-    const seasonFees = ethers.parseEther("100");
-    await wld.mint(await positionManager.getAddress(), wldFees);
-    await cly.mint(await positionManager.getAddress(), seasonFees);
+
+    const Reporter = await ethers.getContractFactory("MockLiquiditySaleModule");
+    const sales = await Reporter.deploy(await wld.getAddress(), await liquidity.getAddress());
+    await liquidity.setSaleModule(await sales.getAddress(), true);
+    await wld.mint(await sales.getAddress(), ethers.parseEther("0.50"));
+    await sales.report(10, ethers.parseEther("0.50"));
+    const activeId = await liquidity.activePositionTokenId();
+    expect(activeId).to.equal(2n);
+
+    const initialWldFees = ethers.parseEther("0.25");
+    const initialSeasonFees = ethers.parseEther("100");
+    const activeWldFees = ethers.parseEther("0.10");
+    const activeSeasonFees = ethers.parseEther("50");
+    const totalWldFees = initialWldFees + activeWldFees;
+    const totalSeasonFees = initialSeasonFees + activeSeasonFees;
+    await wld.mint(await positionManager.getAddress(), totalWldFees);
+    await cly.mint(await positionManager.getAddress(), totalSeasonFees);
     const wldIsCurrency0 = (await liquidity.currency0()).toLowerCase() === (await wld.getAddress()).toLowerCase();
-    await positionManager.accrueFees(1, wldIsCurrency0 ? wldFees : seasonFees, wldIsCurrency0 ? seasonFees : wldFees);
-    await wld.mint(await poolManager.getAddress(), seasonFees);
+    await positionManager.accrueFees(1, wldIsCurrency0 ? initialWldFees : initialSeasonFees, wldIsCurrency0 ? initialSeasonFees : initialWldFees);
+    await positionManager.accrueFees(activeId, wldIsCurrency0 ? activeWldFees : activeSeasonFees, wldIsCurrency0 ? activeSeasonFees : activeWldFees);
+    await wld.mint(await poolManager.getAddress(), totalSeasonFees);
+
     const beforeCreator = await wld.balanceOf(treasury.address);
     const beforeManagerSeasonToken = await cly.balanceOf(await liquidity.getAddress());
     const deadline = (await ethers.provider.getBlock("latest")).timestamp + 3600;
     const preview = await liquidity.connect(outsider).collectDailyFees.staticCall(deadline);
-    expect(preview[0]).to.equal(wldFees);
-    expect(preview[1]).to.equal(seasonFees);
-    expect(preview[2]).to.equal(seasonFees);
+    expect(preview[0]).to.equal(totalWldFees);
+    expect(preview[1]).to.equal(totalSeasonFees);
+    expect(preview[2]).to.equal(totalSeasonFees);
+    await expect(liquidity.collectDailyFees(deadline)).to.be.revertedWithCustomError(liquidity, "UnauthorizedFeeAutomationKeeper");
     await liquidity.connect(outsider).collectDailyFees(deadline);
-    expect(await wld.balanceOf(treasury.address)).to.equal(beforeCreator + wldFees + seasonFees);
+    expect(await wld.balanceOf(treasury.address)).to.equal(beforeCreator + totalWldFees + totalSeasonFees);
     expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(beforeManagerSeasonToken);
     expect(await liquidity.lastFeeCollectionAt()).to.be.greaterThan(0n);
+    expect(await poolManager.lastSwapCurrency0()).to.equal(await liquidity.currency0());
+    expect(await poolManager.lastSwapCurrency1()).to.equal(await liquidity.currency1());
+    expect(await poolManager.lastSwapHook()).to.equal(await liquidity.liquidityHook());
+    expect(await poolManager.lastSwapFee()).to.equal(3000n);
+    expect(await poolManager.lastSwapTickSpacing()).to.equal(60n);
     await expect(liquidity.connect(outsider).collectDailyFees(deadline)).to.be.revertedWithCustomError(liquidity, "FeeCollectionTooEarly");
     await ethers.provider.send("evm_increaseTime", [24 * 60 * 60]);
     await ethers.provider.send("evm_mine", []);
