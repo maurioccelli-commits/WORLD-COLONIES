@@ -177,7 +177,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         uint256 unitPrice = seasonManager.shieldPriceOf(seasonId);
         if (unitPrice == 0) revert InvalidPrice();
         uint256 total = unitPrice * quantity;
-        (uint256 prize, uint256 development, uint256 liquidity, uint256 creator) = _collect(total);
+        (uint256 prize, uint256 development, uint256 liquidity, uint256 creator) = _collect(total, quantity);
         shieldBalanceOf[msg.sender] += quantity;
         emit ShieldsPurchased(msg.sender, quantity, total, prize, development, liquidity, creator);
     }
@@ -229,7 +229,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
             !seasonManager.isModuleOperational(seasonId, CONSUMABLES_MODULE)) revert SaleUnavailable();
     }
 
-    function _collect(uint256 total)
+    function _collect(uint256 total, uint256 units)
         internal
         returns (uint256 prize, uint256 development, uint256 liquidity, uint256 creator)
     {
@@ -246,10 +246,10 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         wld.safeTransfer(developmentTreasury, development);
         if (liquidityTreasury == address(this)) {
             liquidityReserveAccrued += liquidity;
-            pendingLiquiditySalesUnits += 1;
+            pendingLiquiditySalesUnits += units;
         } else {
             wld.safeTransfer(liquidityTreasury, liquidity);
-            ISeasonGlobalLiquidityRecorder(liquidityTreasury).recordSaleUnits(1, liquidity);
+            ISeasonGlobalLiquidityRecorder(liquidityTreasury).recordSaleUnits(units, liquidity);
         }
         wld.safeTransfer(creatorTreasury, creator);
     }
