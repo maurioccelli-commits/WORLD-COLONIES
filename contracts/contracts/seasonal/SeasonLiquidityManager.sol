@@ -268,8 +268,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         );
     }
 
-    /// @notice Adds liquidity to the existing position using only the seasonal token.
-    /// @dev The position NFT stays in this contract; WLD is never accepted as a top-up asset.
+    /// @notice Adds liquidity to the existing position using seasonal tokens, WLD, or both.
+    /// @dev The initial seed is one-sided; subsequent contributions may supply either or both pool currencies.
     function increaseLiquidity(
         uint256 liquidity,
         uint128 amount0Max,
@@ -280,12 +280,6 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         if (
             positionManager.ownerOf(positionTokenId) != address(this) ||
             liquidity == 0 || (amount0Max == 0 && amount1Max == 0) || deadline < block.timestamp
-        ) revert InvalidPoolConfiguration();
-
-        bool seasonTokenIsCurrency0 = currency0 == address(cly);
-        if (
-            (seasonTokenIsCurrency0 && (amount0Max == 0 || amount1Max != 0)) ||
-            (!seasonTokenIsCurrency0 && (amount1Max == 0 || amount0Max != 0))
         ) revert InvalidPoolConfiguration();
 
         IERC20 asset0 = IERC20(currency0);
