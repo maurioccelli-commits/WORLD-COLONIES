@@ -48,8 +48,8 @@ test("admin panel checks EOA contract ownership and the Safe separately",()=>{
  const config=fs.readFileSync(require.resolve("../config.js"),"utf8");
  assert.match(config,/ownerAddress: "0xB893/);
  assert.match(config,/safeAddress: "0x998/);
- assert.match(admin,/expectedOwner=cfg.admin?.ownerAddress/);
- assert.match(admin,/expectedSafe=cfg.admin?.safeAddress/);
+ assert.match(admin,/expectedOwner=cfg\\.admin\\?\\.ownerAddress/);
+ assert.match(admin,/expectedSafe=cfg\\.admin\\?\\.safeAddress/);
  assert.match(admin,/safeOwners.length!==1/);
  assert.doesNotMatch(admin,/owner.toLowerCase()!==cfg.admin.safeAddress/);
 });
