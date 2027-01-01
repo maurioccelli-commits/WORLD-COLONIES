@@ -400,7 +400,7 @@ async function main() {
     }
     const lowerTickText = process.env.INITIAL_POOL_TICK_LOWER;
     const upperTickText = process.env.INITIAL_POOL_TICK_UPPER;
-    if (!/^-?\\d+$/.test(lowerTickText || "") || !/^-?\\d+$/.test(upperTickText || "")) {
+    if (!/^-?\d+$/.test(lowerTickText || "") || !/^-?\d+$/.test(upperTickText || "")) {
       throw new Error("INITIAL_POOL_TICK_LOWER and INITIAL_POOL_TICK_UPPER must be explicitly configured as integer ticks; no initial-position range is assumed.");
     }
     initialPoolTickLower = Number(lowerTickText);
