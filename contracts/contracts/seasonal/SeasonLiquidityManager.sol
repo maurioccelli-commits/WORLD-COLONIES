@@ -623,7 +623,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     /// @notice Collects both protocol LP positions once per 24 hours, swaps seasonal-token fees in this pool,
     /// and transfers all resulting WLD to the fixed creator treasury.
     /// @dev Anyone may trigger the daily operation; the interval and destination are enforced on-chain.
-    function collectDailyFees(uint256 deadline)
+    function collectDailyFees(uint256 minWldOut, uint256 deadline)
         external
         nonReentrant
         returns (uint256 wldFeesCollected, uint256 seasonTokenFeesCollected, uint256 wldFromSwap)
@@ -652,7 +652,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         seasonTokenFeesCollected = seasonAsset.balanceOf(address(this)) - beforeSeasonToken;
         if (seasonTokenFeesCollected != 0) {
             seasonAsset.safeTransfer(feeSettler, seasonTokenFeesCollected);
-            wldFromSwap = SeasonLiquidityFeeSettler(feeSettler).swapSeasonTokenForWld(seasonTokenFeesCollected, deadline);
+            wldFromSwap = SeasonLiquidityFeeSettler(feeSettler).swapSeasonTokenForWld(seasonTokenFeesCollected, minWldOut, deadline);
         }
 
         uint256 totalWld = wldFeesCollected + wldFromSwap;
