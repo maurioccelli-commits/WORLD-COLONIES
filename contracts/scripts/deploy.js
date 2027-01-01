@@ -118,6 +118,9 @@ async function main() {
   const price = ethers.parseUnits(landPriceWld, 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
+  if (chainId === 480 && (process.env.SEASON_DURATION_DAYS === undefined || process.env.SEASON_DURATION_DAYS.trim() === "")) {
+    throw new Error("SEASON_DURATION_DAYS must be explicitly configured before creating a World Chain Mainnet season.");
+  }
   const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
   if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
   if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
