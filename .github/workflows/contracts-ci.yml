@@ -122,6 +122,7 @@ jobs:
           node - <<'NODE'
           const fs = require("node:fs");
           const report = JSON.parse(fs.readFileSync("worldchain-mainnet-fork-simulation.json", "utf8"));
+          if (report.deploymentMode !== "local-fork-simulation") throw new Error("The CI artifact must be explicitly marked as a local fork simulation, never as a production deployment.");
           const expectedOwner = "0x9980305c44450fC469b307640F6861eCE6Ec2cA2";
           if (report.adminOwner?.toLowerCase() !== expectedOwner.toLowerCase()) throw new Error("Fork report admin owner does not match the designated wallet.");
           if (Number(report.seasonDurationSeconds) !== 3 * 24 * 60 * 60) throw new Error("Fork report season duration is not 3 days.");
