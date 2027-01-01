@@ -8,6 +8,10 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/utils/math/Math.sol";
 
+interface ISeasonGlobalLiquidityRecorder {
+    function recordSaleUnits(uint256 units, uint256 liquidityWldAmount) external;
+}
+
 interface IAvatarSaleSeasonRouter {
     function owner() external view returns (address);
     function activeAvatarSalesSeason() external view returns (uint256);
@@ -47,6 +51,7 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
     address public immutable creatorTreasury;
     address public liquidityTreasury;
     uint256 public liquidityReserveAccrued;
+    uint256 public pendingLiquiditySalesUnits;
     bool public liquidityTreasuryConfigured;
 
 
@@ -118,10 +123,11 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         liquidityTreasury = treasury;
         emit LiquidityTreasuryConfigured(treasury);
         uint256 accrued = liquidityReserveAccrued;
-        if (accrued != 0) {
-            liquidityReserveAccrued = 0;
-            wld.safeTransfer(treasury, accrued);
-        }
+        uint256 units = pendingLiquiditySalesUnits;
+        liquidityReserveAccrued = 0;
+        pendingLiquiditySalesUnits = 0;
+        if (accrued != 0) wld.safeTransfer(treasury, accrued);
+        if (units != 0) ISeasonGlobalLiquidityRecorder(treasury).recordSaleUnits(units, accrued);
     }
 
     function pauseSale() external onlySeasonAdmin {
@@ -174,8 +180,13 @@ contract CombatAvatarSale is Ownable, ReentrancyGuard, Pausable {
         wld.safeTransfer(prizeVault, prizeAmount);
         IAvatarPrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
         wld.safeTransfer(developmentTreasury, developmentAmount);
-        if (liquidityTreasury == address(this)) liquidityReserveAccrued += liquidityAmount;
-        else wld.safeTransfer(liquidityTreasury, liquidityAmount);
+        if (liquidityTreasury == address(this)) {
+            liquidityReserveAccrued += liquidityAmount;
+            pendingLiquiditySalesUnits += quantity;
+        } else {
+            wld.safeTransfer(liquidityTreasury, liquidityAmount);
+            ISeasonGlobalLiquidityRecorder(liquidityTreasury).recordSaleUnits(quantity, liquidityAmount);
+        }
         wld.safeTransfer(creatorTreasury, creatorAmount);
 
         // The first ID is derived from the monotonic counter before minting.
