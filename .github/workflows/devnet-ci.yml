@@ -31,6 +31,11 @@ jobs:
       - name: Smoke-test isolated fake-token deployment
         env:
           SEASON_START_DELAY_SECONDS: 300
+          SEASON_DURATION_DAYS: 15
+          LAND_PRICE_WLD: "1"
+          COMBAT_AVATAR_PRICE_WLD: "2.5"
+          SHIELD_PRICE_WLD: "0.05"
+          ATTACK_BOOST_PRICE_WLD: "0.05"
         run: npx hardhat run scripts/deploy-devnet.js && node -e 'const a=require("/tmp/devnet-deployment.json"); if(a.chainId!==31338||a.botAccounts.length!==8||!a.seasonToken) process.exit(1); console.log("devnet bootstrap ok")'
       - run: node --check scripts/deploy-devnet.js && node --check scripts/devnet-bots.js
       - run: node --check ../devnet/server.js
