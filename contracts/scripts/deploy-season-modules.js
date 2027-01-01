@@ -153,7 +153,7 @@ async function deploySeasonLiquidityHook({ poolManagerAddress, wldAddress, seaso
   };
 }
 
-async function main() {
+async function main({ operator: operatorOverride } = {}) {
   const network = await ethers.provider.getNetwork();
   const chainId = Number(network.chainId);
   const publicWorldChainMainnet = chainId === 480;
@@ -163,8 +163,9 @@ async function main() {
        process.env.WORLDCHAIN_MAINNET_DEPLOYMENT_CONFIRMATION !== "WORLD-COLONIES-REAL-SEASON")) {
     throw new Error("Mainnet bloqueada: faltan las dos confirmaciones explícitas de despliegue.");
   }
-  const [operator] = await ethers.getSigners();
-  if (!operator) throw new Error("Falta DEPLOYER_PRIVATE_KEY para desplegar los contratos.");
+  const [defaultOperator] = await ethers.getSigners();
+  const operator = operatorOverride || defaultOperator;
+  if (!operator) throw new Error("Falta un signer operador para desplegar los contratos.");
 
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS;
   const adminOwnerType = process.env.ADMIN_OWNER_TYPE;
@@ -600,7 +601,11 @@ async function main() {
   else console.log("Los contratos de la temporada quedaron desplegados y configurados. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
 }
 
-main().catch(error => {
-  console.error("No se pudo desplegar/preparar la temporada:", error.shortMessage || error.message || error);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch(error => {
+    console.error("No se pudo desplegar/preparar la temporada:", error.shortMessage || error.message || error);
+    process.exitCode = 1;
+  });
+} else {
+  module.exports = { main };
+}
