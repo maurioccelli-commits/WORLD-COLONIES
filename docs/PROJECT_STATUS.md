@@ -1,12 +1,12 @@
 # Estado del proyecto — WORLD COLONIES
 
-**Actualizado: 31-12-2026.** Este documento refleja el estado posterior a la integración en `main`. Las reglas canónicas del juego siguen siendo `PLAYER_RULES.md` y `SEASONAL_GAMEPLAY_SPEC.md`.
+**Actualizado: 31-12-2026.** Este documento refleja el estado de la candidata en revisión; PR #32 aún no está integrado. Las reglas canónicas del juego siguen siendo `PLAYER_RULES.md` y `SEASONAL_GAMEPLAY_SPEC.md`.
 
 ## 1. Rama, integración y CI
 
 - Rama activa: `infra/render-production-blueprint`; PR #32 está abierto, en draft y sin fusionar.
 - Los últimos cambios retiraron los flujos de testnet, convirtieron los comandos operativos a Mainnet y añadieron pruebas de regresión de los keepers.
-- La CI del nuevo HEAD está en ejecución; no se declara aprobada hasta que termine.
+- CI aprobada en el HEAD `1923ed381459d2706ddcc9432999958567e846f5`: Contracts CI y los otros cuatro workflows terminaron correctamente. La revisión del PR continúa.
 - Se conserva la simulación de despliegue World Chain Mainnet en fork y el benchmark de 1.000 parcelas. Los benchmarks de 100/1.000 jugadores son opcionales y ya no bloquean CI.
 - Los forks y benchmarks se ejecutan localmente en CI; no equivalen a despliegues ni transacciones públicas.
 
@@ -60,8 +60,8 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 ## 7. Pendientes antes de una temporada real
 
 1. Completar en un dispositivo real World App/MiniKit el flujo de aprobación + compra agrupada; mantener el flag en `false` hasta entonces.
-2. Contratar/activar Railway Hobby cuando se decida, crear PostgreSQL e indexador, verificar `/health` y API y configurar `rankingApiUrl`.
-3. Configurar Keeper y finalizador en Railway solo después de desplegar contratos, revisar permisos, secretos y presupuestos de ETH.
+2. Aprobar/provisionar el Blueprint de Render cuando se autorice el gasto; crear PostgreSQL e indexador, verificar `/health` y API y configurar `rankingApiUrl`.
+3. Configurar Keeper y finalizador solo después de desplegar contratos, revisar permisos, secretos y presupuestos de ETH; no están incluidos en el Blueprint inicial de Render.
 4. Aprobar cap CLY de tesorería, tamaño/capital de la primera posición LP y ejecutar la siembra desde Safe.
 5. Desplegar la versión Mainnet, transferir propiedad a Safe, verificar roles/módulos/tesorerías y configurar la temporada.
 6. Repetir cálculo de gas con tarifas del día y completar la revisión interna final de permisos e invariantes. No se contratará auditoría externa paga.
