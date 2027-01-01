@@ -119,11 +119,11 @@ async function refreshPhaseHud(){
   [saleStarted,salePaused]=await Promise.all([currentSale.saleStarted(),currentSale.paused()]);
  }
  const landStats=await Promise.allSettled([
-  configured("land")?Promise.all([
-   new ethers.Contract(addr("land"),LAND_ABI,readProvider).MAX_LANDS(),
-   new ethers.Contract(addr("land"),LAND_ABI,readProvider).totalMinted()
+  configured("landNFT")?Promise.all([
+   new ethers.Contract(addr("landNFT"),LAND_ABI,readProvider).MAX_LANDS(),
+   new ethers.Contract(addr("landNFT"),LAND_ABI,readProvider).totalMinted()
   ]):Promise.reject(new Error("NFT de parcelas no configurado")),
-  configured("avatarNFT")?new ethers.Contract(addr("avatarNFT"),AVATAR_NFT_ABI,readProvider).totalMinted():Promise.reject(new Error("NFT de avatares no configurado"))
+  configured("combatAvatarNFT")?new ethers.Contract(addr("combatAvatarNFT"),AVATAR_NFT_ABI,readProvider).totalMinted():Promise.reject(new Error("NFT de avatares no configurado"))
  ]);
  if(landStats[0].status==="fulfilled"){
   setText("worldLandTotal",Number(landStats[0].value[0]).toLocaleString("es-AR"));
