@@ -7,12 +7,7 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/utils/math/Math.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
-import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockCallback.sol";
-import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
-import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
-import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
-import {BalanceDelta, BalanceDeltaLibrary} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
-import {SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {SeasonLiquidityFeeSettler} from "./SeasonLiquidityFeeSettler.sol";
 import {PoolId} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
@@ -56,9 +51,8 @@ interface ISeasonV4PositionManager {
 
 /// @notice Holds the season's WLD liquidity allocation and treasury-supplied season token, then seeds a Hook-regulated dual-asset Uniswap v4 position.
 /// @dev No token is minted here. SEASON_TOKEN must be transferred in from the project's existing season-token treasury balance.
-contract SeasonLiquidityManager is Ownable, ReentrancyGuard, IUnlockCallback {
+contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
-    using BalanceDeltaLibrary for BalanceDelta;
 
     uint24 public constant UNISWAP_FEE = 3000;
     int24 public constant UNISWAP_TICK_SPACING = 60;
@@ -84,6 +78,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard, IUnlockCallback {
     int24 public immutable initialTickLower;
     int24 public immutable initialTickUpper;
     uint256 public immutable seasonId;
+    address public immutable feeSettler;
 
     address public creatorTreasury;
     address public feeAutomationKeeper;
@@ -140,9 +135,6 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard, IUnlockCallback {
     error FeeAutomationKeeperAlreadyConfigured();
     error UnauthorizedFeeAutomationKeeper();
     error FeeCollectionTooEarly(uint256 nextAvailableAt);
-    error FeeSwapExpired();
-    error UnauthorizedPoolManager();
-    error InvalidFeeSwap();
 
 
     event LiquidityPositionSeeded(
@@ -217,6 +209,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard, IUnlockCallback {
         liquidityHook = liquidityHook_;
         initialTickLower = initialTickLower_;
         initialTickUpper = initialTickUpper_;
+        feeSettler = address(new SeasonLiquidityFeeSettler(poolManager_, wld_, seasonTokenAddress, liquidityHook_, address(this)));
         ISeasonLiquidityHookConfig hookConfig = ISeasonLiquidityHookConfig(liquidityHook_);
         if (
             hookConfig.poolManager() != poolManager_ ||
@@ -658,10 +651,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard, IUnlockCallback {
         wldFeesCollected = wld.balanceOf(address(this)) - beforeWld;
         seasonTokenFeesCollected = seasonAsset.balanceOf(address(this)) - beforeSeasonToken;
         if (seasonTokenFeesCollected != 0) {
-            bytes memory result = IPoolManager(address(poolManager)).unlock(
-                abi.encode(seasonTokenFeesCollected, deadline)
-            );
-            wldFromSwap = abi.decode(result, (uint256));
+            seasonAsset.safeTransfer(feeSettler, seasonTokenFeesCollected);
+            wldFromSwap = SeasonLiquidityFeeSettler(feeSettler).swapSeasonTokenForWld(seasonTokenFeesCollected, deadline);
         }
 
         uint256 totalWld = wldFeesCollected + wldFromSwap;
@@ -675,49 +666,6 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard, IUnlockCallback {
             wldFromSwap,
             totalWld
         );
-    }
-
-    /// @inheritdoc IUnlockCallback
-    function unlockCallback(bytes calldata data) external override returns (bytes memory) {
-        if (msg.sender != address(poolManager)) revert UnauthorizedPoolManager();
-        (uint256 amountIn, uint256 deadline) = abi.decode(data, (uint256, uint256));
-        if (deadline < block.timestamp || amountIn == 0 || amountIn > uint256(type(int256).max)) {
-            revert FeeSwapExpired();
-        }
-
-        bool zeroForOne = currency0 == address(seasonToken);
-        PoolKey memory key = PoolKey({
-            currency0: Currency.wrap(currency0),
-            currency1: Currency.wrap(currency1),
-            fee: poolFee,
-            tickSpacing: poolTickSpacing,
-            hooks: IHooks(liquidityHook)
-        });
-        SwapParams memory params = SwapParams({
-            zeroForOne: zeroForOne,
-            amountSpecified: -int256(amountIn),
-            sqrtPriceLimitX96: zeroForOne
-                ? TickMath.getSqrtPriceAtTick(TickMath.MIN_TICK + 1)
-                : TickMath.getSqrtPriceAtTick(TickMath.MAX_TICK - 1)
-        });
-
-        BalanceDelta delta = IPoolManager(address(poolManager)).swap(key, params, bytes(""));
-        int128 inputDelta = zeroForOne ? delta.amount0() : delta.amount1();
-        int128 outputDelta = zeroForOne ? delta.amount1() : delta.amount0();
-        if (inputDelta >= 0 || outputDelta <= 0 || uint256(uint128(-inputDelta)) != amountIn) {
-            revert InvalidFeeSwap();
-        }
-        uint256 amountOut = uint256(uint128(outputDelta));
-        if (amountOut == 0) revert InvalidFeeSwap();
-
-        Currency inputCurrency = Currency.wrap(address(seasonToken));
-        Currency outputCurrency = Currency.wrap(address(wld));
-        IPoolManager manager = IPoolManager(address(poolManager));
-        manager.sync(inputCurrency);
-        seasonToken.safeTransfer(address(poolManager), amountIn);
-        manager.settle();
-        manager.take(outputCurrency, address(this), amountOut);
-        return abi.encode(amountOut);
     }
 
     function _collectPositionFees(uint256 tokenId, address recipient, uint256 deadline) internal {
