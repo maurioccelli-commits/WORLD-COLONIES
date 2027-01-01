@@ -46,7 +46,7 @@ describe("SeasonLiquidityManager", function () {
 
   async function expectedPrice(liquidity) {
     const wldAddress = (await liquidity.wld()).toLowerCase();
-    const clyAddress = (await liquidity.cly()).toLowerCase();
+    const clyAddress = (await liquidity.seasonToken()).toLowerCase();
     return wldAddress < clyAddress
       ? 11204554194957227983746387645491n
       : 560227709747861399187319382n;
