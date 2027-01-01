@@ -790,9 +790,9 @@ async function main() {
         seasonId: secondSeasonId.toString(),
         seasonToken: secondSeason.token,
         liquidityManager: secondSeasonLiquidityAddress,
-        liquidityHook: liquidityHookAddress,
-        feeSettler: feeSettlerAddress,
-        productionFinalizer: finalizerAddress,
+        liquidityHook: secondSeasonDeployment.liquidityHook,
+        feeSettler: secondFeeSettler,
+        productionFinalizer: liquidityFinalizer,
         reservedSeasonTokens: ethers.parseEther("20000000").toString(),
         initialPoolSeeded: false,
         wldTransferredToLiquidityManager: "0"
