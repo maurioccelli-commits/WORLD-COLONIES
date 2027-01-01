@@ -461,6 +461,14 @@ async function main() {
     if ((await liquidityManager.creatorTreasury()).toLowerCase() !== creatorTreasury.toLowerCase()) {
       throw new Error("SeasonLiquidityManager creator treasury was not configured and verified.");
     }
+    const feeAutomationKeeper = process.env.KEEPER_ADDRESS || (chainId === 480 ? "" : deployer.address);
+    if (!ethers.isAddress(feeAutomationKeeper) || feeAutomationKeeper === ethers.ZeroAddress) {
+      throw new Error("KEEPER_ADDRESS must identify the dedicated LP fee automation EOA.");
+    }
+    await (await liquidityManager.setFeeAutomationKeeper(feeAutomationKeeper)).wait();
+    if ((await liquidityManager.feeAutomationKeeper()).toLowerCase() !== feeAutomationKeeper.toLowerCase()) {
+      throw new Error("SeasonLiquidityManager fee automation keeper was not configured and verified.");
+    }
     await (await liquidityHook.setPoolCreator(liquidityTreasuryAddress)).wait();
 
     // The 20m seasonal-token treasury reserve is separate from the 20,000-token initial pool seed.
