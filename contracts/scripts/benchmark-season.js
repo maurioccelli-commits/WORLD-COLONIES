@@ -308,6 +308,8 @@ async function main() {
   await measure("infrastructure.configuration", async () =>
     manager.setSeasonPrices(seasonId, WAD, ethers.parseEther("2.5"), ethers.parseEther("0.05"), ethers.parseEther("0.05"))
   );
+  // Benchmark-only configuration: this explicit per-season duration is not a production default.
+  await measure("infrastructure.configuration", async () => manager.setSeasonLandPresaleDuration(seasonId, startTime - now));
   await measure("infrastructure.configuration", async () => manager.openLandSales(seasonId));
   await measure("infrastructure.configuration", async () => landSale.startSale());
 
