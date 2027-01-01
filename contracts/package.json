@@ -24,6 +24,7 @@
     "test:gas-reserve-worldchain-fork": "HARDHAT_FORK_WORLDCHAIN_MAINNET=true hardhat test test/GasReserveWorldChainFork.test.js",
     "prepare:gas-reserve-safe-batches": "node scripts/prepare-gas-reserve-safe-batches.js",
     "prepare:gas-reserve-deployment": "node scripts/prepare-gas-reserve-deployment.js",
+    "prepare:gas-reserve-safe-batches": "node scripts/prepare-gas-reserve-safe-batches.js",
     "test:gas-reserve-deployment": "hardhat test test/GasReserveDeploymentPreparation.test.js",
     "verify:mainnet": "hardhat run scripts/verify-mainnet.js --network worldchain",
     "test:production-workflow": "node --test scripts/production-operations.test.js scripts/prepare-render-indexer-config.test.js"
