@@ -116,6 +116,7 @@ jobs:
           CREATOR_TREASURY_ADDRESS: "0x000000000000000000000000000000000000bEEF"
           SEASON_DURATION_DAYS: "3"
           SEASON_START_DELAY_SECONDS: "86400"
+          LAND_PRESALE_DURATION_SECONDS: "86400"
           WLD_TOKEN_ADDRESS: "0x2cFc85d8E48F8EAB294be644d9E25C3030863003"
           # Local fork simulation values only; not a Mainnet deployment configuration.
           LAND_PRICE_WLD: "0.0001"
@@ -138,6 +139,7 @@ jobs:
           const expectedOwner = "0x9980305c44450fC469b307640F6861eCE6Ec2cA2";
           if (report.adminOwner?.toLowerCase() !== expectedOwner.toLowerCase()) throw new Error("Fork report admin owner does not match the designated wallet.");
           if (Number(report.seasonDurationSeconds) !== 3 * 24 * 60 * 60) throw new Error("Fork report season duration is not 3 days.");
+          if (String(report.landPresaleDurationSeconds) !== "86400") throw new Error("Fork report land presale duration is not the approved 1 day.");
           const nonzero = value => typeof value === "string" && /^0x[0-9a-fA-F]{40}$/.test(value) && !/^0x0{40}$/i.test(value);
           if (!nonzero(report.gasReserve) || !nonzero(report.gasReserveAdapter) ||
               report.gasReserveConfiguration?.operator?.toLowerCase() !== "0x289eb5e14f2679c1824e2fce51ebee6f033f4e6f" ||
