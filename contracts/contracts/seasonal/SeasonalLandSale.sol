@@ -140,8 +140,10 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     /// @notice Starts the sale once. Price and destinations are immutable.
     function startSale() external onlySeasonAdmin {
         if (saleStarted) revert SaleAlreadyStarted();
+        uint256 configuredPrice = seasonManager.landPriceOf(landNFT.seasonId());
+        if (configuredPrice == 0) revert InvalidPrice();
         saleStarted = true;
-        emit SaleStarted(seasonManager.landPriceOf(landNFT.seasonId()));
+        emit SaleStarted(configuredPrice);
     }
 
     /// @notice Sets the dedicated liquidity manager once; accrued 5% reserves are forwarded atomically.
