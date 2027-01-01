@@ -1,0 +1,56 @@
+name: Verify Mainnet deployer identity
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-deployer:
+    name: Derive and verify deployer address (no transactions)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install ethers dependency
+        working-directory: contracts
+        run: npm ci --ignore-scripts
+
+      - name: Derive and compare public address
+        working-directory: contracts
+        env:
+          DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          DEPLOYER_EXPECTED_ADDRESS: ${{ secrets.DEPLOYER_EXPECTED_ADDRESS }}
+        run: |
+          node <<'NODE'
+          const { Wallet, getAddress } = require("ethers");
+          const key = process.env.DEPLOYER_PRIVATE_KEY;
+          const expected = process.env.DEPLOYER_EXPECTED_ADDRESS;
+          if (!key || !expected) throw new Error("Required deployer secrets are missing.");
+          if (!/^0x[0-9a-fA-F]{64}$/.test(key)) throw new Error("DEPLOYER_PRIVATE_KEY is not a valid 32-byte hex private key.");
+          if (!/^0x[0-9a-fA-F]{40}$/.test(expected)) throw new Error("DEPLOYER_EXPECTED_ADDRESS is not a valid EVM address.");
+          const derived = new Wallet(key).address;
+          const expectedChecksum = getAddress(expected);
+          if (derived.toLowerCase() !== expectedChecksum.toLowerCase()) {
+            throw new Error("Mismatch: DEPLOYER_EXPECTED_ADDRESS does not match the address derived from DEPLOYER_PRIVATE_KEY.");
+          }
+          const forbidden = [
+            ["Safe signer", "0xB893c1812872C9fAae545c58212b26b5929B96f8"],
+            ["Operator", "0x289Eb5E14F2679c1824E2FcE51Ebee6f033f4e6f"],
+            ["Keeper", "0x05db2339B2c885CDfB3D8D3b3119653F1E9C4102"],
+            ["Safe contract", "0x9980305c44450fC469b307640F6861eCE6Ec2cA2"]
+          ];
+          const collision = forbidden.find(([, address]) => derived.toLowerCase() === address.toLowerCase());
+          if (collision) throw new Error("Deployer key resolves to a reserved role: " + collision[0] + ". No deployment was attempted.");
+          console.log("Verified deployer public address:", derived);
+          console.log("Secret/address match: PASS");
+          console.log("Reserved-role separation: PASS");
+          console.log("No RPC connection, signing, or blockchain transaction was performed.");
+          NODE
