@@ -9,6 +9,7 @@ import "@openzeppelin/contracts/utils/math/Math.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {PoolId} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
+import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 
 interface ISeasonLiquidityClock {
     function owner() external view returns (address);
@@ -73,6 +74,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     ISeasonV4PositionManager public immutable positionManager;
     ISeasonLiquidityPermit2 public immutable permit2;
     address public immutable liquidityHook;
+    int24 public immutable initialTickLower;
+    int24 public immutable initialTickUpper;
     uint256 public immutable seasonId;
 
     // Global commercial sales accounting shared by every sale module in this season.
@@ -156,7 +159,9 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         address poolManager_,
         address positionManager_,
         address permit2_,
-        address liquidityHook_
+        address liquidityHook_,
+        int24 initialTickLower_,
+        int24 initialTickUpper_
     ) Ownable(initialOwner) {
         if (
             initialOwner == address(0) || wld_ == address(0) ||
@@ -167,7 +172,10 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
             seasonId_ == 0 ||
             wld_.code.length == 0 ||
             seasonManager_.code.length == 0 || poolManager_.code.length == 0 ||
-            positionManager_.code.length == 0 || permit2_.code.length == 0 || liquidityHook_.code.length == 0
+            positionManager_.code.length == 0 || permit2_.code.length == 0 || liquidityHook_.code.length == 0 ||
+            initialTickLower_ < TickMath.MIN_TICK || initialTickUpper_ > TickMath.MAX_TICK ||
+            initialTickLower_ >= initialTickUpper_ ||
+            initialTickLower_ % UNISWAP_TICK_SPACING != 0 || initialTickUpper_ % UNISWAP_TICK_SPACING != 0
         ) revert InvalidSeason();
 
         ISeasonLiquidityClock manager = ISeasonLiquidityClock(seasonManager_);
@@ -183,6 +191,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         positionManager = ISeasonV4PositionManager(positionManager_);
         permit2 = ISeasonLiquidityPermit2(permit2_);
         liquidityHook = liquidityHook_;
+        initialTickLower = initialTickLower_;
+        initialTickUpper = initialTickUpper_;
         ISeasonLiquidityHookConfig hookConfig = ISeasonLiquidityHookConfig(liquidityHook_);
         if (
             hookConfig.poolManager() != poolManager_ ||
@@ -280,7 +290,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         uint256 maxAmount1 = currency1 == address(wld) ? availableWld : availableSeasonToken;
         uint160 currentSqrtPriceX96 = _currentSqrtPriceX96();
         (uint256 liquidity, uint256 amount0, uint256 amount1) =
-            _liquidityAndAmounts(maxAmount0, maxAmount1, currentSqrtPriceX96);
+            _liquidityAndAmounts(maxAmount0, maxAmount1, currentSqrtPriceX96, SQRT_AT_ACTIVE_LOWER, SQRT_AT_ACTIVE_UPPER);
         if (liquidity == 0 || liquidity > type(uint128).max ||
             amount0 == 0 || amount1 == 0 || amount0 > type(uint128).max || amount1 > type(uint128).max) {
             revert InsufficientLiquidityFunds();
@@ -347,12 +357,16 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
     /// @dev Calculates the maximum matched liquidity at the pool's live price and returns
     /// the exact token amounts required for that liquidity. No historical price ratio is used.
-    function _liquidityAndAmounts(uint256 maxAmount0, uint256 maxAmount1, uint160 sqrtPriceX96)
-        internal pure returns (uint256 liquidity, uint256 amount0, uint256 amount1)
-    {
+    function _liquidityAndAmounts(
+        uint256 maxAmount0,
+        uint256 maxAmount1,
+        uint160 sqrtPriceX96,
+        uint160 sqrtLowerX96,
+        uint160 sqrtUpperX96
+    ) internal pure returns (uint256 liquidity, uint256 amount0, uint256 amount1) {
         uint256 sqrtPrice = uint256(sqrtPriceX96);
-        uint256 sqrtLower = uint256(SQRT_AT_ACTIVE_LOWER);
-        uint256 sqrtUpper = uint256(SQRT_AT_ACTIVE_UPPER);
+        uint256 sqrtLower = uint256(sqrtLowerX96);
+        uint256 sqrtUpper = uint256(sqrtUpperX96);
         if (sqrtPrice <= sqrtLower || sqrtPrice >= sqrtUpper) revert InvalidActivePosition();
         uint256 intermediate = Math.mulDiv(sqrtPrice, sqrtUpper, Q96);
         uint256 liquidity0 = Math.mulDiv(maxAmount0, intermediate, sqrtUpper - sqrtPrice);
@@ -403,10 +417,16 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         currency0 = token0;
         currency1 = token1;
         initialSqrtPriceX96 = sqrtPriceX96;
-        tickLower = ACTIVE_TICK_LOWER;
-        tickUpper = ACTIVE_TICK_UPPER;
+        tickLower = initialTickLower;
+        tickUpper = initialTickUpper;
 
-        (uint256 liquidity,,) = _liquidityAndAmounts(amount0, amount1, sqrtPriceX96);
+        (uint256 liquidity,,) = _liquidityAndAmounts(
+            amount0,
+            amount1,
+            sqrtPriceX96,
+            TickMath.getSqrtPriceAtTick(initialTickLower),
+            TickMath.getSqrtPriceAtTick(initialTickUpper)
+        );
         if (liquidity == 0 || liquidity > type(uint128).max) revert InsufficientLiquidityFunds();
 
         IERC20 asset0 = IERC20(token0);
@@ -418,7 +438,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
         int24 initializedTick = poolManager.initialize(key, sqrtPriceX96);
         poolId = keccak256(abi.encode(key));
-        if (initializedTick <= ACTIVE_TICK_LOWER || initializedTick >= ACTIVE_TICK_UPPER) {
+        if (initializedTick <= initialTickLower || initializedTick >= initialTickUpper) {
             revert InvalidPoolConfiguration();
         }
 
@@ -429,8 +449,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         bytes[] memory params = new bytes[](2);
         params[0] = abi.encode(
             key,
-            ACTIVE_TICK_LOWER,
-            ACTIVE_TICK_UPPER,
+            initialTickLower,
+            initialTickUpper,
             liquidity,
             amount0Max,
             amount1Max,
