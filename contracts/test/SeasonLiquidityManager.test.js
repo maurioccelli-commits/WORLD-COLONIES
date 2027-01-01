@@ -41,7 +41,9 @@ describe("SeasonLiquidityManager", function () {
       await poolManager.getAddress(),
       await positionManager.getAddress(),
       await permit2.getAddress(),
-      await hookConfig.getAddress()
+      await hookConfig.getAddress(),
+      -887220,
+      887220
     );
     await hookConfig.setPoolCreator(await liquidity.getAddress());
 
