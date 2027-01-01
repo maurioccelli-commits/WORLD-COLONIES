@@ -14,6 +14,7 @@ on:
       - ".github/workflows/contracts-ci.yml"
       - ".github/workflows/season-finalizer.yml"
       - ".github/workflows/merkle-season-finalizer.yml"
+      - ".github/workflows/gas-reserve-keeper.yml"
   pull_request:
     paths:
       - "contracts/**"
@@ -22,6 +23,7 @@ on:
       - ".github/workflows/contracts-ci.yml"
       - ".github/workflows/season-finalizer.yml"
       - ".github/workflows/merkle-season-finalizer.yml"
+      - ".github/workflows/gas-reserve-keeper.yml"
 
 jobs:
   hardhat:
@@ -101,7 +103,16 @@ jobs:
           ADMIN_OWNER_ADDRESS: "0x9980305c44450fC469b307640F6861eCE6Ec2cA2"
           ADMIN_OWNER_TYPE: "safe"
           ADMIN_SAFE_SIGNER_ADDRESS: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
+          DEPLOYER_EXPECTED_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
           DEVELOPMENT_TREASURY_ADDRESS: "0x000000000000000000000000000000000000dEaD"
+          OPERATOR_ADDRESS: "0x289Eb5E14F2679c1824E2FcE51Ebee6f033f4e6f"
+          KEEPER_ADDRESS: "0x05db2339B2c885CDfB3D8D3b3119653F1E9C4102"
+          ETH_USD_PRICE_USD: "2000" # Isolated CI fixture only.
+          GAS_RESERVE_TARGET_ETH: "0.002" # Isolated CI fixture only.
+          GAS_RESERVE_MAX_WLD_PER_REFILL: "10" # Isolated CI fixture only.
+          GAS_RESERVE_MAX_WLD_PER_DAY: "30" # Isolated CI fixture only.
+          GAS_RESERVE_COOLDOWN_SECONDS: "60" # Isolated CI fixture only.
+          GAS_RESERVE_WLD_ALLOWANCE: "30" # Isolated CI fixture only.
           CREATOR_TREASURY_ADDRESS: "0x000000000000000000000000000000000000bEEF"
           SEASON_DURATION_DAYS: "3"
           SEASON_START_DELAY_SECONDS: "86400"
@@ -127,6 +138,17 @@ jobs:
           const expectedOwner = "0x9980305c44450fC469b307640F6861eCE6Ec2cA2";
           if (report.adminOwner?.toLowerCase() !== expectedOwner.toLowerCase()) throw new Error("Fork report admin owner does not match the designated wallet.");
           if (Number(report.seasonDurationSeconds) !== 3 * 24 * 60 * 60) throw new Error("Fork report season duration is not 3 days.");
+          const nonzero = value => typeof value === "string" && /^0x[0-9a-fA-F]{40}$/.test(value) && !/^0x0{40}$/i.test(value);
+          if (!nonzero(report.gasReserve) || !nonzero(report.gasReserveAdapter) ||
+              report.gasReserveConfiguration?.operator?.toLowerCase() !== "0x289eb5e14f2679c1824e2fc e51 ebee6f033f4e6f".replaceAll(" ","") ||
+              report.gasReserveConfiguration?.keeper?.toLowerCase() !== "0x05db2339b2c885cdfb3d8d3b3119653f1e9c4102" ||
+              report.gasReserveConfiguration?.adapter?.toLowerCase() !== report.gasReserveAdapter.toLowerCase()) {
+            throw new Error("GasReserve/adapter deployment or approved operator/Keeper wiring is missing.");
+          }
+          if (report.gasReserveConfiguration?.adapterSafeConfiguration !== "PENDING: Safe must call configureGasReserve(reserve)" ||
+              report.gasReserveConfiguration?.developmentTreasuryApproval !== "PENDING: Development treasury EOA must approve the finite WLD allowance") {
+            throw new Error("GasReserve post-deployment signature requirements were not preserved in the report.");
+          }
           const fees = report.executionReport;
           if (!fees || !/^[0-9]+$/.test(fees.totalEstimatedFeeWei || "") || BigInt(fees.totalEstimatedFeeWei) <= 0n) throw new Error("Missing or invalid fork gas report.");
           console.log("Verified designated admin wallet, 3-day season and fork gas report.");
