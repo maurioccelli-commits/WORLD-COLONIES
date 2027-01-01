@@ -355,7 +355,6 @@ async function main() {
     liquidityManager = await deployContract("SeasonLiquidityManager", [
       deployer.address,
       wld,
-      (await manager.seasons(seasonId)).token,
       await manager.getAddress(),
       seasonId,
       poolManagerAddress,
