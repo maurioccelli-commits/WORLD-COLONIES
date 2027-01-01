@@ -300,7 +300,6 @@ async function main() {
   let liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
   let liquidityManager = null;
   let liquidityHook = null;
-  let liquidityClyMintCap = 0n;
   const liquidityClyMintAmount = ethers.parseEther("20000000");
   if (deployLiquidityManager && liquidityTreasuryAddress) {
     throw new Error("No combines DEPLOY_SEASON_LIQUIDITY_MANAGER con LIQUIDITY_TREASURY_ADDRESS.");
@@ -322,7 +321,7 @@ async function main() {
     ]) await requireCode(ethers.provider, address, name);
 
     const minimumReserveText = process.env.SEASON_TOKEN_MIN_POOL_RESERVE;
-    if (!minimumReserveText || !/^\\d+(?:\\.\\d{1,18})?$/.test(minimumReserveText)) {
+    if (!minimumReserveText || !/^\d+(?:\\.\d{1,18})?$/.test(minimumReserveText)) {
       throw new Error("SEASON_TOKEN_MIN_POOL_RESERVE debe configurarse explícitamente para esta temporada.");
     }
     const minimumReserve = ethers.parseEther(minimumReserveText);
@@ -331,7 +330,7 @@ async function main() {
     }
     const lowerText = process.env.INITIAL_POOL_TICK_LOWER;
     const upperText = process.env.INITIAL_POOL_TICK_UPPER;
-    if (!/^-?\\d+$/.test(lowerText || "") || !/^-?\\d+$/.test(upperText || "")) {
+    if (!/^-?\d+$/.test(lowerText || "") || !/^-?\d+$/.test(upperText || "")) {
       throw new Error("INITIAL_POOL_TICK_LOWER y INITIAL_POOL_TICK_UPPER deben configurarse explícitamente.");
     }
     const lowerTick = Number(lowerText);
