@@ -100,7 +100,7 @@ La pausa de módulos de juego no debe bloquear transferencias ERC-20 ni swaps DE
 
 La distribución contractual única se aplica a todos los ingresos de la DApp: 72,5% pozo de premios, 12,5% desarrollo/operación (incluido el gas de la DApp), 10% creador y 5% liquidez. La tesorería de desarrollo recibe el 12,5% y financia el GasReserve mediante una autorización WLD limitada; el GasReserve convierte WLD en ETH nativo para la cuenta operadora, sujeto a límites por recarga, gasto diario y cooldown. El 5% de todas las categorías se acumula en `SeasonLiquidityManager` y se procesa con un contador global de unidades: cada 10 ventas generan un lote, sin detener el conteo al cerrar la preventa. El pool inicial se crea con 1 WLD + 20.000 tokens de temporada y un `SeasonLiquidityHook` que protege el mínimo de inventario. Los aportes secundarios consultan el precio vigente y no ejecutan swaps. El WLD inicial debe fondearse expresamente; no se toma del porcentaje de ventas ni de fondos personales sin autorización.
 
-El gestor AMM de producción y su operación completa aún no están listos. Hasta que estén implementados y probados, no ejecutar inicializaciones, aumentos ni retiros de liquidez desde el panel.
+El gestor y el Hook regulador están implementados en la PR #39, pero siguen pendientes de validación completa y CI verde. No inicializar un pool productivo ni operar posiciones hasta que el smoke test de Uniswap v4 en fork y todos los checks estén aprobados. El mínimo de inventario debe configurarse expresamente para cada temporada; no existe un umbral económico predeterminado.
 
 ### Cierre de temporada y premios
 
