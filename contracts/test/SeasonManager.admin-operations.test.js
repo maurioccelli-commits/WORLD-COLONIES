@@ -27,6 +27,7 @@ describe("SeasonManager modular operations", function () {
     expect(await manager.getModuleState(1, 1)).to.equal(0n);
     await manager.openLandSales(1);
     expect(await manager.activeLandSalesSeason()).to.equal(1n);
+    await moveTo(Number(season.startTime) - 3 * 24 * 60 * 60);
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
     await moveTo(Number(season.startTime));
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
