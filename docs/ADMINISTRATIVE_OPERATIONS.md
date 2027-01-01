@@ -47,7 +47,7 @@ Distribución contractual única de todos los ingresos de la DApp —parcelas, a
 - 10% creador.
 - 5% liquidez.
 
-No existe un reparto separado para consumibles ni para otra categoría de ingresos. La tesorería de desarrollo recibe el 12,5%; de esa misma tesorería se financia el GasReserve mediante autorización WLD limitada y controles de importe por recarga, gasto diario y cooldown. El GasReserve convierte WLD en ETH nativo para la cuenta operadora. El 5% de todos los ingresos de la DApp llega al mismo destino de liquidez; las parcelas lo acumulan por lotes y avatares/consumibles lo envían al destino configurado. La contraparte token de temporada proviene de la tesorería del proyecto.
+No existe un reparto separado para consumibles ni para otra categoría de ingresos. La tesorería de desarrollo recibe el 12,5%; de esa misma tesorería se financia el GasReserve mediante autorización WLD limitada y controles de importe por recarga, gasto diario y cooldown. El GasReserve convierte WLD en ETH nativo para la cuenta operadora. El 5% de todos los ingresos comerciales llega al `SeasonLiquidityManager`; todas las categorías registran sus unidades en el contador global de temporada. La contraparte es el token ERC-20 específico de esa temporada, procedente de la reserva administrada por el contrato. El pool inicial requiere 1 WLD y 20.000 tokens de temporada, aportados conjuntamente; el WLD debe fondearse explícitamente y no se toma de los ingresos de ventas.
 
 ## 5. Cierre y premios
 
