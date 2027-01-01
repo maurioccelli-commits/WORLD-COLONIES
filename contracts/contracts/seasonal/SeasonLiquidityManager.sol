@@ -321,7 +321,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
         wldSpent = beforeWld - wld.balanceOf(address(this));
         seasonTokenSpent = beforeSeasonToken - seasonToken.balanceOf(address(this));
-        if (wldSpent == 0 || seasonTokenSpent == 0 || wldSpent > pendingBatchWld || seasonTokenSpent > pairedCly) {
+        if (wldSpent == 0 || seasonTokenSpent == 0 || wldSpent > pendingBatchWld || seasonTokenSpent > availableSeasonToken) {
             revert InsufficientLiquidityFunds();
         }
         pendingBatchWld -= wldSpent;
