@@ -573,7 +573,7 @@ async function main({ operator: operatorOverride } = {}) {
     console.log("Configuración de temporada ejecutada directamente por la billetera propietaria.");
   }
 
-  console.log(JSON.stringify({
+  const deploymentSummary = {
     chainId, seasonId: seasonId.toString(), seasonToken: season.token,
     seasonStart: Number(season.startTime), seasonEnd: Number(season.endTime),
     adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner",
@@ -596,9 +596,11 @@ async function main({ operator: operatorOverride } = {}) {
     productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
     safeBatchTransactions: ownerIsSafe ? transactions.length : 0,
     broadcastAdministrativeTransactions: !ownerIsSafe
-  }, null, 2));
+  };
+  console.log(JSON.stringify(deploymentSummary, null, 2));
   if (ownerIsSafe) console.log("Los contratos nuevos están desplegados; importá el JSON en Safe Transaction Builder y ejecutalo con el umbral de firmas configurado en la Safe. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
   else console.log("Los contratos de la temporada quedaron desplegados y configurados. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
+  return deploymentSummary;
 }
 
 if (require.main === module) {
