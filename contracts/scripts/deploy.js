@@ -457,6 +457,10 @@ async function main() {
       initialPoolTickUpper
     ]);
     liquidityTreasuryAddress = await liquidityManager.getAddress();
+    await (await liquidityManager.setCreatorTreasury(creatorTreasury)).wait();
+    if ((await liquidityManager.creatorTreasury()).toLowerCase() !== creatorTreasury.toLowerCase()) {
+      throw new Error("SeasonLiquidityManager creator treasury was not configured and verified.");
+    }
     await (await liquidityHook.setPoolCreator(liquidityTreasuryAddress)).wait();
 
     // The 20m seasonal-token treasury reserve is separate from the 20,000-token initial pool seed.
