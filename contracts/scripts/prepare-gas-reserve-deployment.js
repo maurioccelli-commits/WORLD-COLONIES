@@ -23,10 +23,10 @@ function buildConstructorArgs(env = process.env) {
   const price = env.ETH_USD_PRICE_USD;
   if (!price) throw new Error("ETH_USD_PRICE_USD is required (trusted quote at preparation time).");
   const minimumWei = usdToWei("2", price);
-  const targetUsd = env.GAS_RESERVE_TARGET_USD || "5";
+  const targetUsd = env.GAS_RESERVE_TARGET_USD;
   const targetWei = env.GAS_RESERVE_TARGET_ETH
     ? parseEther(env.GAS_RESERVE_TARGET_ETH)
-    : usdToWei(targetUsd, price);
+    : usdToWei(requiredFrom(env, "GAS_RESERVE_TARGET_USD"), price);
   const maxPerRefill = parseEther(requiredFrom(env, "GAS_RESERVE_MAX_WLD_PER_REFILL"));
   const maxPerDay = parseEther(requiredFrom(env, "GAS_RESERVE_MAX_WLD_PER_DAY"));
   const cooldown = BigInt(requiredFrom(env, "GAS_RESERVE_COOLDOWN_SECONDS"));
