@@ -6,7 +6,7 @@ import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
 import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockCallback.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
-import {BalanceDelta, BalanceDeltaLibrary} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
+import {BalanceDelta, BalanceDeltaLibrary, toBalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
 import {ModifyLiquidityParams, SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 
 interface IMockPermit2 {
@@ -85,8 +85,8 @@ contract MockSeasonV4PoolManager {
     function swap(PoolKey memory, SwapParams memory params, bytes calldata) external pure returns (BalanceDelta) {
         uint128 amountIn = uint128(uint256(-params.amountSpecified));
         uint128 amountOut = amountIn;
-        if (params.zeroForOne) return BalanceDeltaLibrary.toBalanceDelta(-int128(amountIn), int128(amountOut));
-        return BalanceDeltaLibrary.toBalanceDelta(int128(amountOut), -int128(amountIn));
+        if (params.zeroForOne) return toBalanceDelta(-int128(amountIn), int128(amountOut));
+        return toBalanceDelta(int128(amountOut), -int128(amountIn));
     }
 
     function sync(Currency) external {}
