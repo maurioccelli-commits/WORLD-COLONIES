@@ -111,16 +111,21 @@ async function main() {
   }
   if (startTime > 0xffffffffffffffffn) throw new Error("La fecha de inicio excede el límite uint64.");
 
-  const durationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
+  if (process.env.SEASON_DURATION_DAYS === undefined || process.env.SEASON_DURATION_DAYS.trim() === "") throw new Error("SEASON_DURATION_DAYS es obligatorio: configurá explícitamente la duración de esta temporada.");
+  const durationDays = BigInt(process.env.SEASON_DURATION_DAYS);
   if (durationDays < 1n || durationDays > 0xffffffffffffffffn / 86400n) throw new Error("SEASON_DURATION_DAYS debe ser un entero positivo que quepa en el calendario uint64.");
   const seasonId = count + 1n;
   const tokenName = process.env.SEASON_TOKEN_NAME || "WORLD COLONIES Season " + seasonId;
   const tokenSymbol = process.env.SEASON_TOKEN_SYMBOL || "WC-S" + seasonId;
+  const priceVariables = ["LAND_PRICE_WLD", "COMBAT_AVATAR_PRICE_WLD", "SHIELD_PRICE_WLD", "ATTACK_BOOST_PRICE_WLD"];
+  for (const name of priceVariables) {
+    if (process.env[name] === undefined || process.env[name].trim() === "") throw new Error(name + " es obligatorio: configurá explícitamente el precio de esta temporada.");
+  }
   const prices = {
-    land: ethers.parseEther(process.env.LAND_PRICE_WLD || "1"),
-    avatar: ethers.parseEther(process.env.COMBAT_AVATAR_PRICE_WLD || "2.5"),
-    shield: ethers.parseEther(process.env.SHIELD_PRICE_WLD || "0.05"),
-    boost: ethers.parseEther(process.env.ATTACK_BOOST_PRICE_WLD || "0.05")
+    land: ethers.parseEther(process.env.LAND_PRICE_WLD),
+    avatar: ethers.parseEther(process.env.COMBAT_AVATAR_PRICE_WLD),
+    shield: ethers.parseEther(process.env.SHIELD_PRICE_WLD),
+    boost: ethers.parseEther(process.env.ATTACK_BOOST_PRICE_WLD)
   };
   if (Object.values(prices).some(value => value <= 0n)) throw new Error("Todos los precios de temporada deben ser mayores que cero.");
   if (!tokenName.trim() || !tokenSymbol.trim()) throw new Error("El nombre y símbolo de la temporada no pueden estar vacíos.");
@@ -138,7 +143,7 @@ async function main() {
       seasonId: confirmedSeasonId.toString(), tokenName, tokenSymbol,
       startTime: startTime.toString(), durationDays: durationDays.toString(),
       landPresaleDurationSeconds: presaleDurationSeconds.toString(),
-      pricesWld: { land: process.env.LAND_PRICE_WLD || "1", avatar: process.env.COMBAT_AVATAR_PRICE_WLD || "2.5", shield: process.env.SHIELD_PRICE_WLD || "0.05", attackBoost: process.env.ATTACK_BOOST_PRICE_WLD || "0.05" },
+      pricesWld: { land: process.env.LAND_PRICE_WLD, avatar: process.env.COMBAT_AVATAR_PRICE_WLD, shield: process.env.SHIELD_PRICE_WLD, attackBoost: process.env.ATTACK_BOOST_PRICE_WLD },
       transactionHash: receipt.hash, priceConfigurationTransactionHash: priceReceipt.hash, presaleConfigurationTransactionHash: presaleReceipt.hash,
       broadcast: true, adminMode: "single-owner"
     }, null, 2));
