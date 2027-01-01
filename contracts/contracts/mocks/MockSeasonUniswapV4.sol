@@ -3,9 +3,10 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
+import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockCallback.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
-import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
+import {BalanceDelta, BalanceDeltaLibrary} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
 import {ModifyLiquidityParams, SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 
 interface IMockPermit2 {
@@ -75,6 +76,23 @@ contract MockSeasonV4PoolManager {
 
     function setSqrtPriceX96(uint160 value) external {
         sqrtPriceX96 = value;
+    }
+
+    function unlock(bytes calldata data) external returns (bytes memory) {
+        return IUnlockCallback(msg.sender).unlockCallback(data);
+    }
+
+    function swap(PoolKey memory, SwapParams memory params, bytes calldata) external pure returns (BalanceDelta) {
+        uint128 amountIn = uint128(uint256(-params.amountSpecified));
+        uint128 amountOut = amountIn;
+        if (params.zeroForOne) return BalanceDeltaLibrary.toBalanceDelta(-int128(amountIn), int128(amountOut));
+        return BalanceDeltaLibrary.toBalanceDelta(int128(amountOut), -int128(amountIn));
+    }
+
+    function sync(Currency) external {}
+    function settle() external payable returns (uint256) { return 0; }
+    function take(Currency currency, address recipient, uint256 amount) external {
+        require(IERC20(Currency.unwrap(currency)).transfer(recipient, amount), "TAKE_FAILED");
     }
 
     function _officialKey(MockSeasonV4PoolKey calldata key) internal pure returns (PoolKey memory) {
@@ -149,8 +167,16 @@ contract MockSeasonV4PositionManager {
     mapping(uint256 => uint128) private _liquidity;
     mapping(uint256 => address) private _currency0;
     mapping(uint256 => address) private _currency1;
+    mapping(uint256 => uint256) private _pendingFee0;
+    mapping(uint256 => uint256) private _pendingFee1;
 
     constructor(address permit2_) { permit2 = IMockPermit2(permit2_); }
+
+    function accrueFees(uint256 tokenId, uint256 amount0, uint256 amount1) external {
+        require(_owners[tokenId] != address(0), "NOT_MINTED");
+        _pendingFee0[tokenId] += amount0;
+        _pendingFee1[tokenId] += amount1;
+    }
 
     function ownerOf(uint256 tokenId) external view returns (address) {
         address tokenOwner = _owners[tokenId];
@@ -218,6 +244,15 @@ contract MockSeasonV4PositionManager {
             require(liquidityRemoved <= current, "INSUFFICIENT_POSITION");
             (address token0, address token1, address recipient) = abi.decode(params[1], (address, address, address));
             require(token0 == _currency0[tokenId] && token1 == _currency1[tokenId], "WRONG_CURRENCIES");
+            if (liquidityRemoved == 0) {
+                uint256 fee0 = _pendingFee0[tokenId];
+                uint256 fee1 = _pendingFee1[tokenId];
+                _pendingFee0[tokenId] = 0;
+                _pendingFee1[tokenId] = 0;
+                if (fee0 != 0) require(IERC20(token0).transfer(recipient, fee0), "FEE0_FAILED");
+                if (fee1 != 0) require(IERC20(token1).transfer(recipient, fee1), "FEE1_FAILED");
+                return;
+            }
             uint256 balance0 = IERC20(token0).balanceOf(address(this));
             uint256 balance1 = IERC20(token1).balanceOf(address(this));
             uint256 amount0 = current == 0 ? 0 : balance0 * liquidityRemoved / current;
