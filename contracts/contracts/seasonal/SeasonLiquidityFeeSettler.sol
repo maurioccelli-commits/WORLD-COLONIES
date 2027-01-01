@@ -48,7 +48,7 @@ contract SeasonLiquidityFeeSettler is IUnlockCallback {
 
     /// @notice Converts exactly the newly collected season-token fees in the configured WLD/season pool.
     /// @dev The parent manager transfers only the fee amount before calling this function.
-    function swapSeasonTokenForWld(uint256 amountIn, uint256 deadline)
+    function swapSeasonTokenForWld(uint256 amountIn, uint256 minWldOut, uint256 deadline)
         external
         returns (uint256 amountOut)
     {
@@ -59,17 +59,17 @@ contract SeasonLiquidityFeeSettler is IUnlockCallback {
         if (seasonToken.balanceOf(address(this)) < amountIn) revert InvalidSwap();
 
         uint256 beforeWld = wld.balanceOf(address(this));
-        bytes memory result = poolManager.unlock(abi.encode(amountIn, deadline));
+        bytes memory result = poolManager.unlock(abi.encode(amountIn, minWldOut, deadline));
         uint256 reportedOut = abi.decode(result, (uint256));
         amountOut = wld.balanceOf(address(this)) - beforeWld;
-        if (amountOut == 0 || amountOut != reportedOut) revert InvalidSwap();
+        if (amountOut == 0 || amountOut != reportedOut || amountOut < minWldOut) revert InvalidSwap();
         wld.safeTransfer(liquidityManager, amountOut);
     }
 
     /// @inheritdoc IUnlockCallback
     function unlockCallback(bytes calldata data) external override returns (bytes memory) {
         if (msg.sender != address(poolManager)) revert UnauthorizedPoolManager();
-        (uint256 amountIn, uint256 deadline) = abi.decode(data, (uint256, uint256));
+        (uint256 amountIn, uint256 minWldOut, uint256 deadline) = abi.decode(data, (uint256, uint256, uint256));
         if (deadline < block.timestamp || amountIn == 0 || amountIn > uint256(type(int256).max)) {
             revert ExpiredDeadline();
         }
@@ -97,7 +97,7 @@ contract SeasonLiquidityFeeSettler is IUnlockCallback {
             revert InvalidSwap();
         }
         uint256 outputAmount = uint256(uint128(outputDelta));
-        if (outputAmount == 0) revert InvalidSwap();
+        if (outputAmount == 0 || outputAmount < minWldOut) revert InvalidSwap();
 
         Currency inputCurrency = Currency.wrap(address(seasonToken));
         Currency outputCurrency = Currency.wrap(address(wld));
