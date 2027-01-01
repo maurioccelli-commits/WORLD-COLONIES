@@ -174,7 +174,7 @@ async function main() {
 
   const price = ethers.parseUnits(landPriceWld, 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
-  const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
+  const presaleStartDelaySeconds = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
   if (chainId === 480 && (process.env.SEASON_DURATION_DAYS === undefined || process.env.SEASON_DURATION_DAYS.trim() === "")) {
     throw new Error("SEASON_DURATION_DAYS must be explicitly configured before creating a World Chain Mainnet season.");
   }
@@ -192,7 +192,7 @@ async function main() {
   if (landPresaleDurationSeconds < 0n || landPresaleDurationSeconds > 0xffffffffffffffffn) {
     throw new Error("LAND_PRESALE_DURATION_SECONDS must be a non-negative uint64 value.");
   }
-  if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
+  if (presaleStartDelaySeconds < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
 
   const simulationStartBlock = await ethers.provider.getBlockNumber();
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
@@ -215,7 +215,7 @@ async function main() {
   }
 
   const latest = await ethers.provider.getBlock("latest");
-  const seasonStart = BigInt(latest.timestamp) + seasonDelay + landPresaleDurationSeconds;
+  const seasonStart = BigInt(latest.timestamp) + presaleStartDelaySeconds + landPresaleDurationSeconds;
 
   console.log("Deploying WORLD COLONIES seasonal core to", localWorldChainMainnetFork
     ? "LOCAL World Chain Mainnet fork (no public transactions)"
