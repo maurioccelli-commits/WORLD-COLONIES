@@ -8,9 +8,9 @@ Este runbook describe los pasos posteriores a la integración en `main`. Ningún
 
 ## 1. Estado actual
 
-- La candidata está en la rama `infra/render-production-blueprint`; PR #32 permanece abierto, en draft y sin fusionar.
-- La CI debe completar sobre el HEAD actualizado antes de considerar aprobada la candidata.
-- Se conserva la simulación de despliegue en fork Mainnet y el benchmark de 1.000 parcelas. Los benchmarks de jugadores no son requisitos de despliegue.
+- La candidata de liquidez estacional está en `feature/seasonal-unilateral-liquidity`, PR #39, abierta en draft y sin fusionar.
+- La CI debe completar sobre el HEAD más reciente antes de considerar aprobada la candidata.
+- El despliegue Mainnet sigue bloqueado; la integración de Uniswap v4 se valida primero en un fork local de World Chain Mainnet.
 
 - No hay despliegue de esta versión en Mainnet ni pool productivo financiado.
 - La prueba real World App/MiniKit, Railway, configuración operativa, parámetros de capital LP y despliegue Mainnet siguen pendientes.
@@ -28,9 +28,8 @@ Este runbook describe los pasos posteriores a la integración en `main`. Ningún
 
 ## 3. Parámetros económicos aprobados
 
-- Tierra: 1 WLD.
-- Avatar: 2,50 WLD.
-- Escudo y potenciador: 0,05 WLD cada uno.
+- Los precios de parcelas, avatares, escudos y potenciadores son parámetros configurables por temporada; no asumir valores por defecto.
+- La duración de temporada y la preventa también se configuran por temporada; no fijar una duración implícita.
 - Reparto contractual único de todos los ingresos de la DApp: 72,5% premios / 12,5% desarrollo y operación (incluido el gas de la DApp) / 10% creador / 5% liquidez.
 - Seed inicial Uniswap v4: 1 WLD + 20.000 tokens de la temporada; el ratio solo determina el precio de apertura, no un precio fijo.
 - Uniswap v4: fee 0,30% (3000), tick spacing 60 y Hook regulador con dirección CREATE2 válida. El Hook impide agotar la reserva de tokens de temporada sin fijar el precio.
@@ -54,7 +53,7 @@ No pegar claves privadas en chat, issues, repositorio ni logs. Las firmas de Saf
 
 ## 5. Liquidez Uniswap v4
 
-La integración no se considera productiva hasta que el Hook regulador y la gestión de liquidez estén integrados y probados.
+La integración ya incluye `SeasonLiquidityHook`, desplegado con CREATE2 y asociado al `PoolKey`; aun así, no se considera productiva hasta que compile, pasen las pruebas unitarias y el smoke test real sobre fork, y CI esté verde.
 
 - La primera posición se inicializa con 1 WLD + 20.000 tokens de la temporada, en una operación atómica. El origen de ambos activos debe estar provisionado y verificado explícitamente; el script no debe transferir fondos de forma implícita.
 - El precio inicial surge de la proporción aportada. No se garantiza ni se fija un precio posterior.
@@ -63,8 +62,9 @@ La integración no se considera productiva hasta que el Hook regulador y la gest
 - El contador sigue activo desde la apertura de preventa hasta el segundo exacto del snapshot final de temporada. El remanente menor a 10 se procesa solo en ese snapshot final, nunca al cierre de preventa.
 - Los aportes secundarios usan el precio vigente del pool, consultado on-chain mediante `StateLibrary`, sin ratio fijo y sin swaps. WLD no utilizado queda pendiente.
 - La posición secundaria es una NFT distinta de la posición inicial y usa fee 3000, tick spacing 60 y rango −887.220/+887.220.
-- El Hook forma parte del `PoolKey` al inicializar el pool. Debe regular el inventario del token de temporada y revertir atómicamente cualquier swap que lo agote por debajo de la reserva configurada. Su dirección debe minarse con CREATE2 y sus permisos deben coincidir con los bits de dirección.
-- No inventar un umbral económico de reserva. Debe ser un parámetro de configuración aprobado antes de producción.
+- El Hook forma parte del `PoolKey` al inicializar el pool. Lleva inventario por pool y revierte swaps o retiros que lo dejen por debajo de `SEASON_TOKEN_MIN_POOL_RESERVE`.
+- `SEASON_TOKEN_MIN_POOL_RESERVE` debe definirse explícitamente por temporada; no existe un mínimo económico predeterminado.
+- `SEED_INITIAL_POOL` debe permanecer en `false` por defecto. El script no transfiere WLD ni inicializa automáticamente el pool. Tras desplegar, provisionar manualmente 1 WLD al `SeasonLiquidityManager`; solo entonces autorizar el seed dual.
 - No utilizar el pozo de premios ni las tesorerías de desarrollo/creador para financiar liquidez.
 
 
@@ -104,7 +104,7 @@ No desplegar ni abrir ventas si:
 - CI del commit elegido no está verde.
 - falta autorización explícita o firma Safe.
 - chain ID, WLD, tesorerías, módulos o roles no están verificados.
-- no está aprobada la configuración CLY/capital de liquidez.
+- no está aprobado el mínimo de reserva de token de temporada o no se provisionó explícitamente el WLD del seed dual.
 - MiniKit no pasó prueba real (mantener flag desactivado).
 - indexador/API no está disponible y verificado.
 - Keeper/finalizador carecen de claves separadas, permiso limitado o presupuesto ETH revisado.
