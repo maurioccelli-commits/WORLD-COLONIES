@@ -180,6 +180,11 @@ async function main() {
   }
   const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
   if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
+  const seasonTokenName = process.env.SEASON_TOKEN_NAME?.trim();
+  const seasonTokenSymbol = process.env.SEASON_TOKEN_SYMBOL?.trim();
+  if (!seasonTokenName || !seasonTokenSymbol) {
+    throw new Error("SEASON_TOKEN_NAME and SEASON_TOKEN_SYMBOL must be explicitly configured for every season.");
+  }
   if (chainId === 480 && (process.env.LAND_PRESALE_DURATION_SECONDS === undefined || process.env.LAND_PRESALE_DURATION_SECONDS.trim() === "")) {
     throw new Error("LAND_PRESALE_DURATION_SECONDS must be explicitly configured before creating a World Chain Mainnet season.");
   }
@@ -228,7 +233,7 @@ async function main() {
   });
 
   const manager = await deployContract("SeasonManager", [deployer.address]);
-  const seasonTx = await manager["createSeason(string,string,uint64,uint64)"]("WORLD COLONIES Season 1", "WC-S1", seasonStart, seasonDurationDays);
+  const seasonTx = await manager["createSeason(string,string,uint64,uint64)"](seasonTokenName, seasonTokenSymbol, seasonStart, seasonDurationDays);
   const seasonTokenCreationReceipt = await seasonTx.wait();
   if (!seasonTokenCreationReceipt || seasonTokenCreationReceipt.status !== 1 ||
       !Number.isSafeInteger(seasonTokenCreationReceipt.blockNumber) || seasonTokenCreationReceipt.blockNumber < 0) {
@@ -620,6 +625,8 @@ async function main() {
     wld,
     mockWldAddress,
     seasonId: seasonId.toString(),
+    seasonTokenName,
+    seasonTokenSymbol,
     seasonStart: seasonStart.toString(),
     seasonDurationSeconds: Number(seasonDurationDays * 86400n),
     landPresaleDurationSeconds: landPresaleDurationSeconds.toString(),
