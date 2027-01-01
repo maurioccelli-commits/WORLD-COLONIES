@@ -992,6 +992,58 @@ async function main() {
       throw new Error("Secondary LP contribution or Hook reserve accounting failed on the local World Chain Mainnet fork.");
     }
 
+    // Configure the isolated fork manager and generate real fees in both pool currencies.
+    await (await forkLiquidity.setCreatorTreasury(deployer.address)).wait();
+    await (await forkLiquidity.setFeeAutomationKeeper(deployer.address)).wait();
+    const feeTrader = await deployContract("MockSeasonV4FeeSwapTrader", [
+      WORLDCHAIN_V4_MAINNET.poolManager,
+      await forkWld.getAddress(),
+      await forkSeasonToken.getAddress(),
+      await hookDeployment.hook.getAddress()
+    ]);
+    const tradeWldAmount = ethers.parseEther("0.001");
+    await (await forkWld.mint(deployer.address, tradeWldAmount)).wait();
+    await (await forkWld.approve(await feeTrader.getAddress(), tradeWldAmount)).wait();
+    const seasonTokensBought = await feeTrader.swapWldForSeasonToken.staticCall(tradeWldAmount, 1, forkDeadline);
+    await (await feeTrader.swapWldForSeasonToken(tradeWldAmount, 1, forkDeadline)).wait();
+    const seasonTokensSold = seasonTokensBought / 2n;
+    if (seasonTokensSold === 0n) throw new Error("The fork fee test did not acquire season tokens for the reverse swap.");
+    await (await forkSeasonToken.approve(await feeTrader.getAddress(), seasonTokensSold)).wait();
+    await (await feeTrader.swapSeasonTokenForWld(seasonTokensSold, 1, forkDeadline)).wait();
+
+    const beforeCreatorWld = await forkWld.balanceOf(deployer.address);
+    const initialLiquidityBeforeFeeCollection = await forkPositionManager.getPositionLiquidity(forkPositionId);
+    const activeLiquidityBeforeFeeCollection = await forkPositionManager.getPositionLiquidity(activePositionId);
+    const feePreview = await forkLiquidity.collectDailyFees.staticCall(1, forkDeadline);
+    if (feePreview[0] === 0n || feePreview[1] === 0n || feePreview[2] === 0n) {
+      throw new Error("The real v4 fork swaps did not accrue both WLD and season-token LP fees.");
+    }
+    const feeCollectionTx = await forkLiquidity.collectDailyFees(1, forkDeadline);
+    const feeCollectionReceipt = await feeCollectionTx.wait();
+    const feeCollectionEvents = feeCollectionReceipt.logs.map(log => {
+      try { return forkLiquidity.interface.parseLog(log); } catch { return null; }
+    }).filter(event => event && event.name === "LiquidityFeesCollected");
+    const expectedCreatorWld = feePreview[0] + feePreview[2];
+    if (
+      feeCollectionEvents.length !== 2 ||
+      (await forkWld.balanceOf(deployer.address)) - beforeCreatorWld !== expectedCreatorWld ||
+      (await forkPositionManager.getPositionLiquidity(forkPositionId)) !== initialLiquidityBeforeFeeCollection ||
+      (await forkPositionManager.getPositionLiquidity(activePositionId)) !== activeLiquidityBeforeFeeCollection ||
+      (await forkSeasonToken.balanceOf(await forkLiquidity.feeSettler())) !== 0n ||
+      (await forkLiquidity.lastFeeCollectionAt()) === 0n
+    ) {
+      throw new Error("Daily LP fee collection, same-pool season-token conversion, creator payout or position preservation failed on the real v4 fork.");
+    }
+    const dailyFeeSettlement = {
+      status: "success",
+      transactionHash: feeCollectionReceipt.hash,
+      wldFeesCollected: feePreview[0].toString(),
+      seasonTokenFeesCollected: feePreview[1].toString(),
+      wldFromSwap: feePreview[2].toString(),
+      wldTransferredToCreator: expectedCreatorWld.toString(),
+      positionsCollected: feeCollectionEvents.length
+    };
+
     addresses.uniswapV4ForkIntegration = {
       status: "success",
       poolManager: WORLDCHAIN_V4_MAINNET.poolManager,
@@ -1001,6 +1053,7 @@ async function main() {
       initialPositionTokenId: forkPositionId.toString(),
       secondaryPositionTokenId: activePositionId.toString(),
       initialSeed: { wld: "1", seasonToken: "20000" },
+      dailyFeeSettlement,
       minimumSeasonTokenReserve: minimumReserve.toString(),
       trackedSeasonTokenInventory: (await hookDeployment.hook.trackedSeasonTokenInventory()).toString(),
       note: "Actual Uniswap v4 PoolManager and PositionManager exercised on a local World Chain Mainnet fork with a CREATE2-mined reserve Hook, dual-asset initial seed and separate sales-driven secondary position. No public-chain transaction was broadcast."
