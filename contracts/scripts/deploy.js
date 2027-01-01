@@ -370,6 +370,7 @@ async function main() {
   }
 
   const addresses = {
+    deploymentMode: localWorldChainMainnetFork ? "local-fork-simulation" : "world-chain-mainnet",
     network: network.name,
     chainId,
     deployer: deployer.address,
