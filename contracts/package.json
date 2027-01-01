@@ -26,7 +26,7 @@
     "prepare:gas-reserve-deployment": "node scripts/prepare-gas-reserve-deployment.js",
     "test:gas-reserve-deployment": "hardhat test test/GasReserveDeploymentPreparation.test.js",
     "verify:mainnet": "hardhat run scripts/verify-mainnet.js --network worldchain",
-    "test:production-workflow": "node --test scripts/production-operations.test.js"
+    "test:production-workflow": "node --test scripts/production-operations.test.js scripts/prepare-render-indexer-config.test.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
