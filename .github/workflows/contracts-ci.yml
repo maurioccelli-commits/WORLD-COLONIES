@@ -167,6 +167,14 @@ jobs:
               report.creatorTreasury?.toLowerCase() !== "0x000000000000000000000000000000000000beef") {
             throw new Error("Daily LP fee settler, fixed creator treasury or dedicated Keeper was not configured in the fork deployment.");
           }
+          const dailyFees = v4?.dailyFeeSettlement;
+          if (dailyFees?.status !== "success" ||
+              BigInt(dailyFees.wldFeesCollected || "0") <= 0n ||
+              BigInt(dailyFees.seasonTokenFeesCollected || "0") <= 0n ||
+              BigInt(dailyFees.wldFromSwap || "0") <= 0n ||
+              Number(dailyFees.positionsCollected) !== 2) {
+            throw new Error("The real v4 fork must collect both LP positions, receive fees in both assets and swap season-token fees to WLD for the creator.");
+          }
           if (!nonzero(report.gasReserve) || !nonzero(report.gasReserveAdapter) ||
               report.gasReserveConfiguration?.operator?.toLowerCase() !== "0x289eb5e14f2679c1824e2fce51ebee6f033f4e6f" ||
               report.gasReserveConfiguration?.keeper?.toLowerCase() !== "0x05db2339b2c885cdfb3d8d3b3119653f1e9c4102" ||
