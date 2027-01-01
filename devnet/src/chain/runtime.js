@@ -46,8 +46,12 @@ function createChainRuntime({ spawn, spawnSync, logger, config, onFatal = () => 
       env: {
         ...process.env,
         WLD_TOKEN_ADDRESS: "",
+        SEASON_DURATION_DAYS: "15",
         SEASON_START_DELAY_SECONDS: "30",
         LAND_PRICE_WLD: "1",
+        COMBAT_AVATAR_PRICE_WLD: "2.5",
+        SHIELD_PRICE_WLD: "0.05",
+        ATTACK_BOOST_PRICE_WLD: "0.05",
         TOKENS_PER_LAND_PER_HOUR: "10"
       }
     });
