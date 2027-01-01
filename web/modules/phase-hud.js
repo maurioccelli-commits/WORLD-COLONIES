@@ -118,6 +118,20 @@ async function refreshPhaseHud(){
   const currentSale=new ethers.Contract(saleAddress,SALE_ABI,readProvider);
   [saleStarted,salePaused]=await Promise.all([currentSale.saleStarted(),currentSale.paused()]);
  }
+ const landStats=await Promise.allSettled([
+  configured("land")?Promise.all([
+   new ethers.Contract(addr("land"),LAND_ABI,readProvider).MAX_LANDS(),
+   new ethers.Contract(addr("land"),LAND_ABI,readProvider).totalMinted()
+  ]):Promise.reject(new Error("NFT de parcelas no configurado")),
+  configured("avatarNFT")?new ethers.Contract(addr("avatarNFT"),AVATAR_NFT_ABI,readProvider).totalMinted():Promise.reject(new Error("NFT de avatares no configurado"))
+ ]);
+ if(landStats[0].status==="fulfilled"){
+  setText("worldLandTotal",Number(landStats[0].value[0]).toLocaleString("es-AR"));
+  setText("worldLandSold",Number(landStats[0].value[1]).toLocaleString("es-AR"));
+ }else{
+  setText("worldLandTotal","—");setText("worldLandSold","—");
+ }
+ setText("worldAvatarSold",landStats[1].status==="fulfilled"?Number(landStats[1].value).toLocaleString("es-AR"):"—");
  const start=Number(info.startTime),end=Number(info.endTime);
  const duration=Number(presaleDuration);
  phaseHudSnapshot={
