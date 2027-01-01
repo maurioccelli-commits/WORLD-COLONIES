@@ -21,6 +21,7 @@ async function refreshPublicLiveViews(){
  if(!readProvider)return {complete:false,skipped:true};
  if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return {complete:false,skipped:true};
  const outcome=await refreshCoordinator.runMany({
+  "fase y permisos":()=>refreshPhaseHud(),
   "ranking público":signal=>refreshPublicRanking(signal),
   "feed de ataques":signal=>pollAttackEvents(signal)
  });
