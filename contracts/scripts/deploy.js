@@ -363,6 +363,36 @@ async function main() {
       permit2Address
     ]);
     liquidityTreasuryAddress = await liquidityManager.getAddress();
+
+    // The agreed 20m seasonal-token reserve is minted directly to the liquidity contract.
+    // This is a token allocation only: no WLD is required or transferred for the initial position.
+    const seasonalLiquidityReserve = ethers.parseEther("20000000");
+    await (await manager.configureLiquidityTreasury(
+      seasonId,
+      liquidityTreasuryAddress,
+      seasonalLiquidityReserve
+    )).wait();
+    await (await manager.mintLiquidityTreasury(seasonId, seasonalLiquidityReserve)).wait();
+
+    const configuredLiquidityTreasury = await (await manager.seasons(seasonId)).token;
+    const seasonTokenContract = new ethers.Contract(
+      configuredLiquidityTreasury,
+      [
+        "function liquidityTreasury() view returns (address)",
+        "function liquidityMintCap() view returns (uint256)",
+        "function liquidityMinted() view returns (uint256)",
+        "function balanceOf(address) view returns (uint256)"
+      ],
+      ethers.provider
+    );
+    if (
+      (await seasonTokenContract.liquidityTreasury()).toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+      (await seasonTokenContract.liquidityMintCap()) !== seasonalLiquidityReserve ||
+      (await seasonTokenContract.liquidityMinted()) !== seasonalLiquidityReserve ||
+      (await seasonTokenContract.balanceOf(liquidityTreasuryAddress)) !== seasonalLiquidityReserve
+    ) {
+      throw new Error("Season token's 20,000,000-token liquidity reserve was not configured and minted to SeasonLiquidityManager.");
+    }
   }
   if (liquidityTreasuryAddress) {
     if (!ethers.isAddress(liquidityTreasuryAddress) || (await ethers.provider.getCode(liquidityTreasuryAddress)) === "0x") {
