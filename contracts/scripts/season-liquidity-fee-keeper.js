@@ -57,7 +57,7 @@ async function main() {
     }
 
     const slippageRaw = process.env.SEASON_LP_FEE_MAX_SLIPPAGE_BPS;
-    if (!/^\\d+$/.test(String(slippageRaw ?? ""))) {
+    if (!/^\d+$/.test(String(slippageRaw ?? ""))) {
       throw new Error("SEASON_LP_FEE_MAX_SLIPPAGE_BPS must be explicitly configured as an integer from 0 to 9999.");
     }
     const slippageBps = BigInt(slippageRaw);
