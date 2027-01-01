@@ -81,7 +81,6 @@ async function initializeAdminPanel(){
   refreshSeasonWinnersReview().catch(e=>log("Ranking final: "+(e.message||String(e))));
   refreshPrizeAuditPanel().catch(e=>log("Auditoría de premios: "+(e.message||String(e))));
   runAllHealthChecks().catch(e=>log("Diagnóstico administrativo: "+(e.message||String(e))));
-  for(const id of ["seasonTokenName","seasonTokenSymbol"]){const field=$(id);if(field&&!field.dataset.editTracking){field.addEventListener("input",()=>{field.dataset.userEdited="true";});field.dataset.editTracking="true";}}
   previewSeasonCreation().catch(()=>{});
   refreshAdminOperations().catch(e=>log("Controles modulares: "+(e.message||String(e))));
   return true;
@@ -94,7 +93,7 @@ function updateSeasonDurationMode(){
 }
 function selectedSeasonDuration(){
  const preset=$("seasonDurationPreset");
- return WCSeasonCreator.parseDurationDays(preset?.value==="custom"?$("seasonCustomDuration")?.value:preset?.value||"15");
+ return WCSeasonCreator.parseDurationDays(preset?.value==="custom"?$("seasonCustomDuration")?.value:preset?.value);
 }
 function formatSeasonTimestamp(value){
  const date=new Date(Number(value)*1000);
@@ -120,9 +119,6 @@ async function previewSeasonCreation(){
   const schedule=WCSeasonCreator.buildSchedule(BigInt(block.timestamp),previous?BigInt(previous.endTime):0n,selectedSeasonDuration());
   const id=BigInt(count)+1n,phase=formatPhaseDuration(schedule.phaseDurationSeconds);
   seasonCreationPreview={id,schedule,owner,chainId:BigInt(network.chainId)};
-  const name=$("seasonTokenName"),symbol=$("seasonTokenSymbol");
-  if(name&&!name.dataset.userEdited)name.value="WORLD COLONIES Season "+id;
-  if(symbol&&!symbol.dataset.userEdited)symbol.value="WC-S"+id;
   setText("seasonCreatorPreview",[
    "Temporada propuesta: #"+id+" · duración: "+schedule.durationDays+" días.",
    "Inicio: "+formatSeasonTimestamp(schedule.startTime)+".",
@@ -835,7 +831,7 @@ async function refreshSeasonWinnersReview(){
    })));
    const table=document.createElement("table");table.className="adminWinnersTable";
    const head=document.createElement("thead"),headRow=document.createElement("tr");
-   for(const label of ["Puesto","Billetera","Puntuación CLY","Premio WLD","Estado"]){const th=document.createElement("th");th.textContent=label;headRow.append(th);}
+   for(const label of ["Puesto","Billetera","Puntuación "+tokenSymbol,"Premio WLD","Estado"]){const th=document.createElement("th");th.textContent=label;headRow.append(th);}
    head.append(headRow);table.append(head);
    const body=document.createElement("tbody");
    for(const item of rows){
