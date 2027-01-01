@@ -393,6 +393,29 @@ async function main() {
     ) {
       throw new Error("Season token's 20,000,000-token liquidity reserve was not configured and minted to SeasonLiquidityManager.");
     }
+
+    // If the configured presale window is already open, seed the position during deployment.
+    // The contract chooses the one-sided 6,000-tick range and spends only the seasonal token.
+    if (await manager.isLandSalesWindowOpen(seasonId)) {
+      const seedDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
+      await (await liquidityManager.seedPool(seedDeadline)).wait();
+      const positionManagerView = new ethers.Contract(
+        positionManagerAddress,
+        ["function ownerOf(uint256) view returns (address)"],
+        ethers.provider
+      );
+      const seededPositionId = await liquidityManager.positionTokenId();
+      if (
+        !(await liquidityManager.poolSeeded()) ||
+        (await positionManagerView.ownerOf(seededPositionId)).toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+        (await seasonTokenContract.balanceOf(liquidityTreasuryAddress)) >= seasonalLiquidityReserve
+      ) {
+        throw new Error("The seasonal one-sided Uniswap v4 liquidity position was not seeded and verified.");
+      }
+      if ((await ethers.provider.getBalance(liquidityTreasuryAddress)) !== 0n) {
+        throw new Error("SeasonLiquidityManager unexpectedly received native ETH during unilateral seeding.");
+      }
+    }
   }
   if (liquidityTreasuryAddress) {
     if (!ethers.isAddress(liquidityTreasuryAddress) || (await ethers.provider.getCode(liquidityTreasuryAddress)) === "0x") {
