@@ -71,7 +71,7 @@ describe("SeasonLiquidityManager", function () {
 
 
   it("automatically creates a separate full-range active position for each ready batch and retains unspent WLD", async function () {
-    const { owner, wld, cly, clock, positionManager, liquidity } = await fixture();
+    const { owner, outsider, wld, cly, clock, positionManager, liquidity } = await fixture();
     await clock.setActive(true);
     await seed(liquidity);
 
@@ -307,7 +307,7 @@ describe("SeasonLiquidityManager", function () {
   });
 
   it("keeps the initial dual-asset position in manager custody and supports increases, withdrawals and fee collection", async function () {
-    const { treasury, wld, cly, clock, positionManager, liquidity } = await fixture();
+    const { treasury, outsider, wld, cly, clock, positionManager, liquidity } = await fixture();
     await clock.setActive(true);
     await seed(liquidity);
     expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
