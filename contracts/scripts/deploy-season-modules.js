@@ -362,6 +362,17 @@ async function main() {
     }
     await (await liquidityManager.setFeeAutomationKeeper(keeper)).wait();
     await (await liquidityHook.setPoolCreator(liquidityTreasuryAddress)).wait();
+    const [configuredCreator, configuredKeeper, configuredHook, configuredPoolCreator, feeSettler] = await Promise.all([
+      liquidityManager.creatorTreasury(), liquidityManager.feeAutomationKeeper(),
+      liquidityManager.liquidityHook(), liquidityHook.poolCreator(), liquidityManager.feeSettler()
+    ]);
+    if (configuredCreator.toLowerCase() !== creatorTreasury.toLowerCase() ||
+        configuredKeeper.toLowerCase() !== keeper.toLowerCase() ||
+        configuredHook.toLowerCase() !== (await liquidityHook.getAddress()).toLowerCase() ||
+        configuredPoolCreator.toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+        (await ethers.provider.getCode(feeSettler)) === "0x") {
+      throw new Error("No se verificó el owner wiring del Hook, el creator treasury, el Keeper o el fee settler.");
+    }
 
     // Separate 20m season-token reserve; the 20k initial pool seed remains a later, explicit operation.
     await (await manager.configureLiquidityTreasury(seasonId, liquidityTreasuryAddress, liquidityClyMintAmount)).wait();
@@ -392,16 +403,26 @@ async function main() {
       "function creatorTreasury() view returns(address)",
       "function feeAutomationKeeper() view returns(address)",
       "function feeSettler() view returns(address)",
+      "function liquidityHook() view returns(address)",
       "function authorizedSaleModule(address) view returns(bool)",
       "function authorizedSeasonFinalizer() view returns(address)",
       "function setSaleModule(address,bool)",
       "function setSeasonFinalizer(address)"
     ], operator);
     const [liquidityOwner, liquidityWld, liquidityToken, liquiditySeasonManager, liquiditySeasonId,
-      configuredCreator, configuredKeeper, feeSettler] = await Promise.all([
+      configuredCreator, configuredKeeper, feeSettler, existingHook] = await Promise.all([
       liquidityManager.owner(), liquidityManager.wld(), liquidityManager.seasonToken(),
       liquidityManager.seasonManager(), liquidityManager.seasonId(), liquidityManager.creatorTreasury(),
-      liquidityManager.feeAutomationKeeper(), liquidityManager.feeSettler()
+      liquidityManager.feeAutomationKeeper(), liquidityManager.feeSettler(), liquidityManager.liquidityHook()
+    ]);
+    const hookConfig = new ethers.Contract(existingHook, [
+      "function poolCreator() view returns(address)",
+      "function wld() view returns(address)",
+      "function seasonToken() view returns(address)"
+    ], ethers.provider);
+    const [existingPoolCreator, hookWld, hookSeasonToken, reserveConfigured, reserveTreasury, reserveCap, reserveMinted] = await Promise.all([
+      hookConfig.poolCreator(), hookConfig.wld(), hookConfig.seasonToken(),
+      token.liquidityTreasuryConfigured(), token.liquidityTreasury(), token.liquidityMintCap(), token.liquidityMinted()
     ]);
     if (liquidityOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() ||
         liquidityWld.toLowerCase() !== wldAddress.toLowerCase() ||
@@ -410,6 +431,12 @@ async function main() {
         BigInt(liquiditySeasonId) !== seasonId ||
         configuredCreator.toLowerCase() !== creatorTreasury.toLowerCase() ||
         !process.env.KEEPER_ADDRESS || configuredKeeper.toLowerCase() !== process.env.KEEPER_ADDRESS.toLowerCase() ||
+        hookWld.toLowerCase() !== wldAddress.toLowerCase() ||
+        hookSeasonToken.toLowerCase() !== season.token.toLowerCase() ||
+        existingPoolCreator.toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+        !reserveConfigured || reserveTreasury.toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+        reserveCap !== ethers.parseEther("20000000") || reserveMinted !== ethers.parseEther("20000000") ||
+        (await ethers.provider.getCode(existingHook)) === "0x" ||
         (await ethers.provider.getCode(feeSettler)) === "0x") {
       throw new Error("El gestor existente no corresponde exactamente a esta temporada, token, WLD, owner, tesorería y Keeper.");
     }
