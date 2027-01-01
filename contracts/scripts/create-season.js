@@ -14,10 +14,9 @@ const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasonCount() view returns(uint256)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
-  "function LAND_PRESALE_DURATION() view returns(uint64)",
   "function createSeason(string tokenName,string tokenSymbol,uint64 startTime,uint64 durationDays) returns(uint256 seasonId,address tokenAddress)",
   "function setSeasonPrices(uint256 seasonId,uint256 landPrice,uint256 avatarPrice,uint256 shieldPrice,uint256 attackBoostPrice)",
-  "function setLandPresaleDuration(uint256 seasonId,uint64 durationSeconds)"
+  "function setSeasonLandPresaleDuration(uint256 seasonId,uint64 durationSeconds)"
 ];
 
 async function assertSafe(provider, safeAddress) {
@@ -93,15 +92,17 @@ async function main() {
   const count = await manager.seasonCount();
   const latest = await ethers.provider.getBlock("latest");
   if (!latest) throw new Error("No se pudo leer el último bloque.");
-  const presaleDurationSeconds = BigInt(process.env.LAND_PRESALE_DURATION_SECONDS || "259200");
-  const defaultPresaleDurationSeconds = BigInt(await manager.LAND_PRESALE_DURATION());
-  const configurationLeadSeconds = presaleDurationSeconds > defaultPresaleDurationSeconds ? presaleDurationSeconds : defaultPresaleDurationSeconds;
+  if (process.env.LAND_PRESALE_DURATION_SECONDS === undefined || process.env.LAND_PRESALE_DURATION_SECONDS.trim() === "") {
+    throw new Error("LAND_PRESALE_DURATION_SECONDS es obligatorio: configurá explícitamente la duración de preventa de esta temporada.");
+  }
+  const presaleDurationSeconds = BigInt(process.env.LAND_PRESALE_DURATION_SECONDS);
+  const configurationLeadSeconds = presaleDurationSeconds;
   const minimumSetupLeadSeconds = BigInt(process.env.MIN_SEASON_SETUP_LEAD_SECONDS || "3600");
   const delay = BigInt(process.env.SEASON_START_DELAY_SECONDS || (configurationLeadSeconds + minimumSetupLeadSeconds).toString());
   if (presaleDurationSeconds < 0n || presaleDurationSeconds > 0xffffffffffffffffn) throw new Error("LAND_PRESALE_DURATION_SECONDS debe ser un uint64 no negativo.");
   if (minimumSetupLeadSeconds < 900n) throw new Error("MIN_SEASON_SETUP_LEAD_SECONDS debe ser al menos 900 segundos.");
   if (delay < configurationLeadSeconds + minimumSetupLeadSeconds) {
-    throw new Error("SEASON_START_DELAY_SECONDS debe cubrir el mayor entre la preventa configurada y la preventa predeterminada vigente, más el margen de preparación.");
+    throw new Error("SEASON_START_DELAY_SECONDS debe cubrir la duración de preventa configurada para esta temporada, más el margen de preparación.");
   }
   let startTime = BigInt(latest.timestamp) + delay;
   if (count > 0n) {
@@ -130,7 +131,7 @@ async function main() {
     const confirmedSeasonId = await manager.seasonCount();
     const priceTx = await manager.connect(operator).setSeasonPrices(confirmedSeasonId, prices.land, prices.avatar, prices.shield, prices.boost);
     const priceReceipt = await priceTx.wait();
-    const presaleTx = await manager.connect(operator).setLandPresaleDuration(confirmedSeasonId, presaleDurationSeconds);
+    const presaleTx = await manager.connect(operator).setSeasonLandPresaleDuration(confirmedSeasonId, presaleDurationSeconds);
     const presaleReceipt = await presaleTx.wait();
     console.log(JSON.stringify({
       chainId, adminOwner: adminOwnerAddress, seasonManager: managerAddress,
@@ -153,7 +154,7 @@ async function main() {
       transactions: [
         createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "createSeason", [tokenName, tokenSymbol, startTime.toString(), durationDays.toString()]),
         createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "setSeasonPrices", [seasonId.toString(), prices.land.toString(), prices.avatar.toString(), prices.shield.toString(), prices.boost.toString()]),
-        createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "setLandPresaleDuration", [seasonId.toString(), presaleDurationSeconds.toString()])
+        createSafeTransaction(managerAddress, new ethers.Interface(MANAGER_ABI), "setSeasonLandPresaleDuration", [seasonId.toString(), presaleDurationSeconds.toString()])
       ]
     });
     writeBatch(batch, "create-season-" + seasonId + ".json");
