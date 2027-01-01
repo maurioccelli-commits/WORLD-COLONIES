@@ -92,9 +92,9 @@ async function main() {
 
   const manager = await deployContract("SeasonManager", [deployer.address]);
   const seasonTx = await manager.createSeason("WORLD COLONIES Devnet CLY", "CLY", seasonStart, Number(seasonDurationDays));
-  await (await manager.setSeasonPrices(await manager.seasonCount(), price, avatarPrice, shieldPrice, attackBoostPrice)).wait();
   await seasonTx.wait();
   const seasonId = await manager.seasonCount();
+  await (await manager.setSeasonPrices(seasonId, price, avatarPrice, shieldPrice, attackBoostPrice)).wait();
 
   const ranking = await deployContract("RankingEngine", [
     await manager.getAddress(),
