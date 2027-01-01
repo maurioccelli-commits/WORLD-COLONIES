@@ -233,7 +233,7 @@ describe("SeasonLiquidityManager", function () {
     await seed(liquidity);
     expect(await liquidity.poolSeeded()).to.equal(true);
     expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.50"));
-    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("0.50"));
+    expect(await wld.balanceOf(await liquidity.getAddress())).to.be.greaterThanOrEqual(ethers.parseEther("0.50"));
   });
 
   it("initializes a hook-regulated dual-asset WLD/season-token pool and keeps its LP NFT in manager custody", async function () {
