@@ -75,7 +75,7 @@ El contrato verifica prueba Merkle, puntuación histórica on-chain, parcela com
 
 Parcelas, avatares y consumibles distribuyen 72,5% al pozo de premios, 12,5% a desarrollo/operación, 10% al creador y 5% a liquidez. Los cuatro destinos son fijos y el contrato de consumibles rechaza cualquier reparto alternativo.
 
-El 5% WLD puede acumularse o enviarse a una tesorería configurada. No hay todavía un gestor que cree el pool Uniswap y aporte automáticamente token de temporada como contraparte. La elección de fee tier, rango, capital y fuente de token de temporada sigue pendiente.
+El 5% WLD de todas las ventas se registra en `SeasonLiquidityManager` mediante un contador global por unidades. Cada 10 unidades genera un lote secundario; el conteo continúa hasta el snapshot exacto y el remanente se procesa solo allí. El pool inicial usa 1 WLD + 20.000 tokens de la temporada y `SeasonLiquidityHook` regula el inventario mínimo sin fijar el precio. Los aportes secundarios consultan el precio vigente con `StateLibrary`, no hacen swaps y conservan WLD no utilizado como pendiente. La reserva mínima es configurable por temporada y debe aprobarse explícitamente.
 
 ## 5. Cliente Mini App
 
