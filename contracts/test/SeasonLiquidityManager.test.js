@@ -170,7 +170,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
 
     await liquidity.collectFees(treasury.address, now + 3600);
-    expect(await positionManager.getPositionLiquidity(1)).to.equal(100000n);
+    expect(await positionManager.getPositionLiquidity(1)).to.equal(initialLiquidity);
   });
 
   it("rejects non-owner seeding and a second pool initialization", async function () {
