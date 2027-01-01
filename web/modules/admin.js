@@ -179,16 +179,21 @@ async function prepareSeasonCreation(){
     "function landPriceOf(uint256) view returns(uint256)",
     "function avatarPriceOf(uint256) view returns(uint256)",
     "function shieldPriceOf(uint256) view returns(uint256)",
-    "function attackBoostPriceOf(uint256) view returns(uint256)"
+    "function attackBoostPriceOf(uint256) view returns(uint256)",
+    "function landPresaleDuration(uint256) view returns(uint64)",
+    "function landPresaleDurationConfigured(uint256) view returns(bool)"
    ],readProvider||provider);
    const countAfter=await c.seasonCount();
    if(BigInt(countAfter)!==preview.id)throw Error("La transacción se confirmó, pero seasonCount no coincide con el ID propuesto. Revisá el evento SeasonCreated antes de continuar.");
-   const [created,configuredPrices]=await Promise.all([
+   const [created,configuredPrices,configuredPresale,presaleConfigured]=await Promise.all([
     c.seasons(preview.id),
-    Promise.all([c.landPriceOf(preview.id),c.avatarPriceOf(preview.id),c.shieldPriceOf(preview.id),c.attackBoostPriceOf(preview.id)])
+    Promise.all([c.landPriceOf(preview.id),c.avatarPriceOf(preview.id),c.shieldPriceOf(preview.id),c.attackBoostPriceOf(preview.id)]),
+    c.landPresaleDuration(preview.id),
+    c.landPresaleDurationConfigured(preview.id)
    ]);
    if(configuredPrices.some((value,index)=>value!==prices[index]))throw Error("La temporada fue creada, pero la verificación de precios on-chain no coincide. No habilites las ventas; revisá la configuración.");
-   setText("seasonCreatorPreview","Temporada #"+preview.id+" creada y precios verificados on-chain. Token: "+created.token+" · inicio: "+formatSeasonTimestamp(created.startTime)+" · cierre: "+formatSeasonTimestamp(created.endTime)+". Precios: parcela "+ethers.formatEther(configuredPrices[0])+" WLD · avatar "+ethers.formatEther(configuredPrices[1])+" WLD · escudo "+ethers.formatEther(configuredPrices[2])+" WLD · potenciador "+ethers.formatEther(configuredPrices[3])+" WLD. Las ventas siguen cerradas y faltan desplegar/configurar los módulos.");
+   if(!presaleConfigured||BigInt(configuredPresale)!==preview.presaleDurationSeconds)throw Error("La temporada fue creada, pero la duración de preventa no coincide on-chain. No habilites las ventas; revisá la configuración.");
+   setText("seasonCreatorPreview","Temporada #"+preview.id+" creada; token, precios y preventa verificados on-chain. Token: "+created.token+" · apertura preventa: "+formatSeasonTimestamp(preview.schedule.presaleStartTime)+" · inicio: "+formatSeasonTimestamp(created.startTime)+" · cierre: "+formatSeasonTimestamp(created.endTime)+". Precios: parcela "+ethers.formatEther(configuredPrices[0])+" WLD · avatar "+ethers.formatEther(configuredPrices[1])+" WLD · escudo "+ethers.formatEther(configuredPrices[2])+" WLD · potenciador "+ethers.formatEther(configuredPrices[3])+" WLD. Las ventas siguen cerradas y faltan desplegar/configurar los módulos.");
    log("Temporada #"+preview.id+" creada. Confirmar el token y continuar la preparación de módulos.");
   }
  }catch(error){setText("seasonCreatorPreview",error.shortMessage||error.message||String(error));setDisabled("prepareSeasonCreationBtn",false);}
