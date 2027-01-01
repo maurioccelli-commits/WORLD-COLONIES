@@ -21,6 +21,13 @@ interface ISeasonLiquidityPermit2 {
     function approve(address token, address spender, uint160 amount, uint48 expiration) external;
 }
 
+interface ISeasonLiquidityHookConfig {
+    function poolManager() external view returns (address);
+    function wld() external view returns (address);
+    function seasonToken() external view returns (address);
+    function poolCreator() external view returns (address);
+}
+
 struct SeasonV4PoolKey {
     address currency0;
     address currency1;
@@ -176,6 +183,12 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         positionManager = ISeasonV4PositionManager(positionManager_);
         permit2 = ISeasonLiquidityPermit2(permit2_);
         liquidityHook = liquidityHook_;
+        ISeasonLiquidityHookConfig hookConfig = ISeasonLiquidityHookConfig(liquidityHook_);
+        if (
+            hookConfig.poolManager() != poolManager_ ||
+            hookConfig.wld() != wld_ ||
+            hookConfig.seasonToken() != seasonTokenAddress
+        ) revert InvalidSeason();
     }
 
     /// @notice Authorizes one season-bound sales contract to report completed unit sales.
@@ -357,6 +370,9 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         if (seedCancelled) revert SeedAlreadyCancelled();
         if (!seasonManager.isLandSalesWindowOpen(seasonId)) revert SeasonNotActive();
         if (deadline < block.timestamp) revert InvalidPoolConfiguration();
+        if (ISeasonLiquidityHookConfig(liquidityHook).poolCreator() != address(this)) {
+            revert InvalidPoolConfiguration();
+        }
 
         uint256 wldSeed = 1 ether;
         uint256 seasonTokenSeed = 20_000 ether;
