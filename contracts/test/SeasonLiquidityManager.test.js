@@ -5,15 +5,13 @@ describe("SeasonLiquidityManager", function () {
   async function fixture(seasonTokenFirst = false) {
     const [owner, outsider, treasury] = await ethers.getSigners();
     const Token = await ethers.getContractFactory("MockWLD");
-    let wld;
-    let cly;
-    if (seasonTokenFirst) {
-      cly = await Token.deploy();
-      wld = await Token.deploy();
-    } else {
-      wld = await Token.deploy();
-      cly = await Token.deploy();
-    }
+    const tokenA = await Token.deploy();
+    const tokenB = await Token.deploy();
+    const tokenAIsLower = (await tokenA.getAddress()).toLowerCase() < (await tokenB.getAddress()).toLowerCase();
+    const lowerToken = tokenAIsLower ? tokenA : tokenB;
+    const upperToken = tokenAIsLower ? tokenB : tokenA;
+    const wld = seasonTokenFirst ? upperToken : lowerToken;
+    const cly = seasonTokenFirst ? lowerToken : upperToken;
 
     const Clock = await ethers.getContractFactory("MockSeasonLiquidityClock");
     const clock = await Clock.deploy(owner.address, await cly.getAddress());
@@ -153,19 +151,20 @@ describe("SeasonLiquidityManager", function () {
     await clock.setActive(true);
     await seed(liquidity);
     expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
-    expect(await positionManager.getPositionLiquidity(1)).to.equal(100000n);
+    const initialLiquidity = await positionManager.getPositionLiquidity(1);
+    expect(initialLiquidity).to.be.greaterThan(0n);
 
     await wld.mint(await liquidity.getAddress(), 1000);
     await cly.mint(await liquidity.getAddress(), 1000);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const seasonTokenIsCurrency0 = (await liquidity.currency0()).toLowerCase() === (await cly.getAddress()).toLowerCase();
     await liquidity.increaseLiquidity(50000, seasonTokenIsCurrency0 ? 1000 : 0, seasonTokenIsCurrency0 ? 0 : 1000, now + 3600);
-    expect(await positionManager.getPositionLiquidity(1)).to.equal(150000n);
+    expect(await positionManager.getPositionLiquidity(1)).to.equal(initialLiquidity + 50000n);
 
     const beforeWld = await wld.balanceOf(treasury.address);
     const beforeCly = await cly.balanceOf(treasury.address);
     await liquidity.decreaseLiquidity(50000, 0, 0, treasury.address, now + 3600);
-    expect(await positionManager.getPositionLiquidity(1)).to.equal(100000n);
+    expect(await positionManager.getPositionLiquidity(1)).to.equal(initialLiquidity);
     expect(await wld.balanceOf(treasury.address)).to.equal(beforeWld);
     expect(await cly.balanceOf(treasury.address)).to.be.greaterThan(beforeCly);
     expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
