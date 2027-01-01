@@ -313,7 +313,7 @@ async function main() {
     const [reserveOwner, adapterOwner, reserveOperator, reserveKeeper, reserveAdapter] = await Promise.all([
       gasReserve.owner(), gasReserveAdapter.owner(), gasReserve.operator(), gasReserve.keeper(), gasReserve.adapter()
     ]);
-    if (reserveOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() ||
+    if (reserveOwner.toLowerCase() !== adminSafeAddress.toLowerCase() ||
         adapterOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() ||
         reserveOperator.toLowerCase() !== operatorAddress.toLowerCase() ||
         reserveKeeper.toLowerCase() !== keeperAddress.toLowerCase() ||
