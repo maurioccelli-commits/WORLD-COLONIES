@@ -147,6 +147,15 @@ jobs:
           if (Number(report.seasonDurationSeconds) !== 3 * 24 * 60 * 60) throw new Error("Fork report season duration is not 3 days.");
           if (String(report.landPresaleDurationSeconds) !== "86400") throw new Error("Fork report land presale duration is not the approved 1 day.");
           const nonzero = value => typeof value === "string" && /^0x[0-9a-fA-F]{40}$/.test(value) && !/^0x0{40}$/i.test(value);
+          const v4 = report.uniswapV4ForkIntegration;
+          if (report.initialPoolSeedStatus !== "PENDING_EXPLICIT_1_WLD_FUNDING_AND_SEED_CALL" ||
+              !nonzero(report.seasonLiquidityManager) || !nonzero(report.seasonLiquidityHook) ||
+              v4?.status !== "success" || !nonzero(v4.hook) ||
+              BigInt(v4.initialPositionTokenId || "0") === 0n ||
+              BigInt(v4.secondaryPositionTokenId || "0") === 0n ||
+              v4.initialSeed?.wld !== "1" || v4.initialSeed?.seasonToken !== "20000") {
+            throw new Error("The v4 fork smoke test must prove CREATE2 Hook deployment, dual seed and separate secondary LP while leaving the production deployment unseeded.");
+          }
           if (!nonzero(report.gasReserve) || !nonzero(report.gasReserveAdapter) ||
               report.gasReserveConfiguration?.operator?.toLowerCase() !== "0x289eb5e14f2679c1824e2fce51ebee6f033f4e6f" ||
               report.gasReserveConfiguration?.keeper?.toLowerCase() !== "0x05db2339b2c885cdfb3d8d3b3119653f1e9c4102" ||
