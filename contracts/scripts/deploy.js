@@ -103,7 +103,7 @@ async function main() {
     throw new Error("ADMIN_OWNER_TYPE must be explicit for World Chain Mainnet.");
   }
   const expectedSafeAddress = "0x9980305c44450fC469b307640F6861eCE6Ec2cA2";
-  const expectedSafeSigner = "0xB8930000000000000000000000000000000096f8";
+  const expectedSafeSigner = "0xB893c1812872C9fAae545c58212b26b5929B96f8";
   if (publicWorldChainMainnet) {
     if (adminOwnerAddress.toLowerCase() !== expectedSafeAddress.toLowerCase() || adminOwnerType !== "safe") {
       throw new Error("Mainnet ADMIN_OWNER_ADDRESS must be the approved Safe contract and ADMIN_OWNER_TYPE=safe.");
