@@ -34,7 +34,8 @@ describe("SeasonLiquidityManager", function () {
       1,
       await poolManager.getAddress(),
       await positionManager.getAddress(),
-      await permit2.getAddress()
+      await permit2.getAddress(),
+      await positionManager.getAddress()
     );
 
     const amount = ethers.parseEther("100");
@@ -75,7 +76,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await positionManager.getPositionLiquidity(activeId)).to.be.greaterThan(0n);
     expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.25"));
     expect(await liquidity.totalWldDeployedToLiquidity()).to.equal(ethers.parseEther("0.25"));
-    expect(await liquidity.totalClyDeployedToLiquidity()).to.equal(ethers.parseEther("5000"));
+    expect(await liquidity.totalSeasonTokenDeployedToLiquidity()).to.equal(ethers.parseEther("15000"));
 
     const liquidityBefore = await positionManager.getPositionLiquidity(activeId);
     await liquidity.processPendingLiquidity((await ethers.provider.getBlock("latest")).timestamp + 60);
@@ -192,7 +193,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await clock.isSeasonActive(1)).to.equal(false);
   });
 
-  it("initializes one hookless WLD/CLY pool and keeps its LP NFT in manager custody", async function () {
+  it("initializes a hook-regulated dual-asset WLD/season-token pool and keeps its LP NFT in manager custody", async function () {
     const { owner, wld, cly, clock, poolManager, positionManager, liquidity } = await fixture();
     await clock.setActive(true);
     await seed(liquidity);
@@ -209,22 +210,22 @@ describe("SeasonLiquidityManager", function () {
         ? (await wld.getAddress()).toLowerCase()
         : (await cly.getAddress()).toLowerCase()
     );
-    expect(key.hooks).to.equal(ethers.ZeroAddress);
+    expect(key.hooks).to.equal(await liquidity.liquidityHook());
     expect(await liquidity.currency0()).to.equal(key.currency0);
     expect(await liquidity.currency1()).to.equal(key.currency1);
     expect(await liquidity.poolFee()).to.equal(3000n);
     expect(await liquidity.poolTickSpacing()).to.equal(60n);
   });
 
-  it("also seeds one-sided when the season token sorts before WLD", async function () {
+  it("also seeds both assets when the season token sorts before WLD", async function () {
     const { wld, cly, clock, liquidity } = await fixture(true);
     await clock.setActive(true);
     await seed(liquidity);
 
     expect((await liquidity.currency0()).toLowerCase()).to.equal((await cly.getAddress()).toLowerCase());
-    expect(await liquidity.tickLower()).to.equal(-99000n);
-    expect(await liquidity.tickUpper()).to.equal(-93000n);
-    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("100"));
+    expect(await liquidity.tickLower()).to.equal(-887220n);
+    expect(await liquidity.tickUpper()).to.equal(887220n);
+    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("99.5"));
     expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("10000"));
   });
 
@@ -245,8 +246,8 @@ describe("SeasonLiquidityManager", function () {
     expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("10000"));
   });
 
-  it("keeps the initial unilateral position token-only and supports withdrawals and fee collection", async function () {
-    const { owner, treasury, wld, cly, clock, positionManager, liquidity } = await fixture();
+  it("keeps the initial dual-asset position in manager custody and supports increases, withdrawals and fee collection", async function () {
+    const { treasury, wld, cly, clock, positionManager, liquidity } = await fixture();
     await clock.setActive(true);
     await seed(liquidity);
     expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
@@ -256,35 +257,16 @@ describe("SeasonLiquidityManager", function () {
     await wld.mint(await liquidity.getAddress(), 1000);
     await cly.mint(await liquidity.getAddress(), 1000);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    const seasonTokenIsCurrency0 = (await liquidity.currency0()).toLowerCase() === (await cly.getAddress()).toLowerCase();
-    const wldBalanceBefore = await wld.balanceOf(await liquidity.getAddress());
-    await expect(liquidity.increaseLiquidity(
-      25000,
-      seasonTokenIsCurrency0 ? 0 : 1000,
-      seasonTokenIsCurrency0 ? 1000 : 0,
-      now + 3600
-    )).to.be.revertedWithCustomError(liquidity, "InitialPositionCannotUseWld");
-    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(wldBalanceBefore);
-    await liquidity.increaseLiquidity(
-      25000,
-      seasonTokenIsCurrency0 ? 1000 : 0,
-      seasonTokenIsCurrency0 ? 0 : 1000,
-      now + 3600
-    );
-    await liquidity.increaseLiquidity(
-      25000,
-      seasonTokenIsCurrency0 ? 1000 : 0,
-      seasonTokenIsCurrency0 ? 0 : 1000,
-      now + 3600
-    );
+    await liquidity.increaseLiquidity(25000, 1000, 1000, now + 3600);
+    await liquidity.increaseLiquidity(25000, 1000, 1000, now + 3600);
     expect(await positionManager.getPositionLiquidity(1)).to.equal(initialLiquidity + 50000n);
 
     const beforeWld = await wld.balanceOf(treasury.address);
-    const beforeCly = await cly.balanceOf(treasury.address);
+    const beforeSeasonToken = await cly.balanceOf(treasury.address);
     await liquidity.decreaseLiquidity(50000, 0, 0, treasury.address, now + 3600);
     expect(await positionManager.getPositionLiquidity(1)).to.equal(initialLiquidity);
-    expect(await wld.balanceOf(treasury.address)).to.equal(beforeWld);
-    expect(await cly.balanceOf(treasury.address)).to.be.greaterThan(beforeCly);
+    expect(await wld.balanceOf(treasury.address)).to.be.greaterThan(beforeWld);
+    expect(await cly.balanceOf(treasury.address)).to.be.greaterThan(beforeSeasonToken);
     expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
 
     await liquidity.collectFees(treasury.address, now + 3600);
