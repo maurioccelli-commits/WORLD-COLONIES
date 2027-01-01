@@ -76,6 +76,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     uint256 public pendingBatchWld;
     uint256 public finalRemainderUnits;
     bool public salesFinalized;
+    address public authorizedSeasonFinalizer;
     mapping(address => bool) public authorizedSaleModule;
 
     bool public poolSeeded;
@@ -102,6 +103,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     error PositionMintFailed();
     error InvalidResidualToken();
     error UnauthorizedSaleModule();
+    error UnauthorizedSeasonFinalizer();
     error SalesAlreadyFinalized();
     error SeasonSalesNotEnded();
     error InvalidSaleAccounting();
@@ -123,6 +125,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     );
     event ResidualWithdrawn(address indexed token, address indexed recipient, uint256 amount);
     event SaleModuleAuthorizationChanged(address indexed module, bool authorized);
+    event SeasonFinalizerConfigured(address indexed finalizer);
     event SaleUnitsRegistered(address indexed module, uint256 units, uint256 totalUnits, uint256 liquidityWldReceived);
     event LiquidityBatchReady(uint256 indexed batchNumber, uint256 cumulativeUnits, uint256 wldAmount);
     event SeasonSalesFinalized(uint256 totalUnits, uint256 remainderUnits, uint256 wldAmount);
@@ -173,6 +176,15 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         emit SaleModuleAuthorizationChanged(module, authorized);
     }
 
+    /// @notice Binds the production snapshot contract as the sole non-owner season finalizer.
+    function setSeasonFinalizer(address finalizer) external onlyOwner {
+        if (authorizedSeasonFinalizer != address(0) || finalizer == address(0) || finalizer.code.length == 0) {
+            revert InvalidPoolConfiguration();
+        }
+        authorizedSeasonFinalizer = finalizer;
+        emit SeasonFinalizerConfigured(finalizer);
+    }
+
     /// @notice Records units sold across parcels, avatars, shields and attack boosts.
     /// @dev The sale module must transfer the corresponding 5% WLD to this contract first, in the same transaction.
     function recordSaleUnits(uint256 units, uint256 liquidityWldAmount) external {
@@ -199,7 +211,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
     /// @notice Closes the global sales counter at the season's exact end timestamp and records the final partial batch.
     /// @dev Called at/after the snapshot boundary; idempotence is enforced by salesFinalized.
-    function finalizeSeasonSales() external onlyOwner nonReentrant {
+    function finalizeSeasonSales() external nonReentrant {
+        if (msg.sender != owner() && msg.sender != authorizedSeasonFinalizer) revert UnauthorizedSeasonFinalizer();
         if (salesFinalized) revert SalesAlreadyFinalized();
         (, , uint64 endTime) = seasonManager.seasons(seasonId);
         if (endTime == 0 || block.timestamp < endTime) revert SeasonSalesNotEnded();
