@@ -25,7 +25,7 @@ contract MockSeasonV4PoolManager {
         initialized = true;
         poolKey = key;
         sqrtPriceX96 = sqrtPrice;
-        return 0;
+        return sqrtPrice > (uint160(1) << 96) ? int24(99039) : int24(-99040);
     }
 }
 
