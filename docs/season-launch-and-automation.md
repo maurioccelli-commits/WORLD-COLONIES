@@ -67,13 +67,14 @@ Cada suboperación muestra «pendiente», «confirmada» o «error», además de
 
 ### 5. Preparar token y liquidez
 
-- Verificar el WLD oficial y el SeasonToken de la temporada, junto con las direcciones y balances de `SeasonLiquidityManager`.
-- La primera posición se financia exclusivamente con el 5% WLD acumulado de las ventas de parcelas. Ese 5% se transfiere al gestor por lotes de 10 parcelas; al terminar la preventa de 3 días se procesa también el remanente parcial. No se usan fondos personales ni se cuenta con el 5% de otros productos para financiar esa primera posición.
-- La contraparte token de temporada procede de la tesorería del proyecto mediante mint administrativo previo, con destino fijo y cap explícito aprobado para esa temporada. El mint no crea elegibilidad ni ranking y no es la emisión automática del máximo de temporada.
-- Parámetros aprobados: precio inicial 0,00005 WLD por token de temporada, fee Uniswap v4 0,30% (`3000`) y tick spacing 60. El rango amplio `-887220` a `887220` fue validado en simulación; el capital y tamaño efectivo de la posición aún requieren aprobación.
-- La inicialización del pool y la creación de la primera posición son atómicas. La recepción de WLD por el gestor no añade liquidez automáticamente: la llamada `increaseLiquidity` requiere ambos activos y una operación explícita owner/Safe.
-- Si la preventa termina sin token de temporada suficiente, el owner puede cancelar irreversiblemente el pool aún no sembrado y recuperar los fondos no utilizados conforme al contrato.
-- No retirar ni reutilizar liquidez de una temporada anterior.
+- Verificar el WLD oficial, el ERC-20 de la temporada y las direcciones/balances de `SeasonLiquidityManager`.
+- El 5% WLD de todas las categorías comerciales se dirige al gestor. El contador global suma parcelas, avatares, escudos, potenciadores y otros artículos; cada 10 unidades genera un lote secundario. El contador sigue activo desde la apertura de preventa hasta el segundo exacto del snapshot final. No se liquida remanente al cierre de preventa; el resto inferior a 10 se procesa solo en el snapshot definitivo.
+- La posición inicial requiere **1 WLD + 20.000 tokens de la temporada**, aportados conjuntamente. La proporción define el precio de apertura, sin garantizar el precio de mercado posterior. La reserva de hasta 20.000.000 de tokens por temporada es independiente del seed inicial.
+- El WLD inicial debe enviarse explícitamente a `SeasonLiquidityManager` desde la fuente autorizada. El script no transfiere WLD desde el deployer ni inicializa el pool por defecto; `SEED_INITIAL_POOL=false` hasta que exista fondeo y autorización expresa.
+- `SeasonLiquidityHook` se incorpora al `PoolKey` desde la inicialización y regula el inventario del token de temporada en swaps, aportes, retiros y donaciones. Configurar `SEASON_TOKEN_MIN_POOL_RESERVE` expresamente para esa temporada; no hay un umbral económico predeterminado.
+- La posición secundaria es una NFT distinta de la inicial, fee 0,30% (`3000`), tick spacing 60 y rango `-887220` a `+887220`. Los lotes consultan el precio vigente mediante `StateLibrary`, no ejecutan swaps y dejan WLD no emparejado como pendiente.
+- No retirar ni reutilizar liquidez de una temporada anterior. No abrir ventas ni ejecutar la siembra productiva hasta que la validación de PR #39, el smoke test de fork y CI estén completos.
+
 ### 6. Pruebas de integridad
 
 Ejecutar verificaciones de solo lectura y pruebas controladas antes de abrir ventas:
@@ -148,8 +149,8 @@ La solución debe añadir una autoridad operativa limitada y revocable, separada
 ## Diferencias y parámetros que deben corregirse antes de implementar
 
 - Los scripts operativos `create-season.js`, `deploy-season-modules.js`, `finalize-season.js` y el verificador están restringidos a World Chain Mainnet (chain ID 480). El frontend de producción también apunta a chain ID 480; no hay fallback a otras redes.
-- El script usa por defecto 10 WLD por parcela, 1 token de temporada por parcela/hora y 2,5 WLD por avatar. El precio de parcela de 10 WLD sigue siendo un valor provisional del script, no un precio aprobado para Mainnet. Esos defaults no deben convertirse silenciosamente en parámetros de temporada; el panel debe mostrar y exigir confirmación de los valores aprobados antes de desplegar.
-- La integración de Uniswap v4 está implementada y validada en fork local; no existe todavía una posición productiva. La primera siembra espera aprobación del cap token de temporada y del tamaño de posición, disponibilidad de fondos y ejecución explícita owner/Safe.
+- Los precios de parcelas, avatares, escudos y potenciadores, la duración de temporada y la duración de preventa deben configurarse explícitamente por temporada. No usar valores de fallback como parámetros de producción.
+- La integración de Uniswap v4 con Hook regulador, seed dual y posición secundaria dinámica está implementada en PR #39; falta completar la validación CI y el smoke test de fork. No existe una posición productiva.
 - El indexador está implementado, pero no está alojado y rankingApiUrl continúa vacío.
 - La rama no contiene todavía el asistente completo de siete etapas ni el worker autónomo de cierre.
 
