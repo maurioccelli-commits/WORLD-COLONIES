@@ -1,6 +1,6 @@
 # Comisiones del AMM y tesorería del creador — WORLD COLONIES
 
-**Estado:** política de liquidación de comisiones del AMM. El `SeasonLiquidityManager` y el Hook regulador de reservas son componentes separados; esta política de comisiones no autoriza swaps ni transferencias automáticas durante una temporada.
+**Estado:** política objetivo aprobada, pero su ciclo completo aún no está implementado. `SeasonLiquidityManager` ya puede recolectar comisiones por separado desde las posiciones inicial y secundaria, pero hoy las envía al destinatario indicado por el owner; todavía no aplica el intervalo mínimo de 24 horas, no las contabiliza en una tesorería de comisiones separada ni ejecuta la liquidación final protegida a WLD. No tratar este flujo como listo para producción.
 
 ## 1. Separación contable
 
