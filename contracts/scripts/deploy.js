@@ -368,6 +368,8 @@ async function main() {
   let liquidityHook = null;
   let liquidityHookDeployer = null;
   let liquidityHookSalt = null;
+  let initialPoolTickLower = null;
+  let initialPoolTickUpper = null;
   if (deploySeasonLiquidityManager) {
     if (chainId !== 480) {
       throw new Error("SeasonLiquidityManager is supported only on World Chain Mainnet or its local fork.");
@@ -396,6 +398,21 @@ async function main() {
     if (minimumReserve >= ethers.parseEther("20000")) {
       throw new Error("SEASON_TOKEN_MIN_POOL_RESERVE must be below the 20,000-token initial seed; the seed itself must be able to satisfy the configured minimum.");
     }
+    const lowerTickText = process.env.INITIAL_POOL_TICK_LOWER;
+    const upperTickText = process.env.INITIAL_POOL_TICK_UPPER;
+    if (!/^-?\\d+$/.test(lowerTickText || "") || !/^-?\\d+$/.test(upperTickText || "")) {
+      throw new Error("INITIAL_POOL_TICK_LOWER and INITIAL_POOL_TICK_UPPER must be explicitly configured as integer ticks; no initial-position range is assumed.");
+    }
+    initialPoolTickLower = Number(lowerTickText);
+    initialPoolTickUpper = Number(upperTickText);
+    if (
+      !Number.isSafeInteger(initialPoolTickLower) || !Number.isSafeInteger(initialPoolTickUpper) ||
+      initialPoolTickLower < -887272 || initialPoolTickUpper > 887272 ||
+      initialPoolTickLower >= initialPoolTickUpper ||
+      initialPoolTickLower % 60 !== 0 || initialPoolTickUpper % 60 !== 0
+    ) {
+      throw new Error("Initial LP ticks must be ordered, within Uniswap v4 tick bounds and multiples of 60.");
+    }
 
     const seasonalTokenAddress = (await manager.seasons(seasonId)).token;
     const hookDeployment = await deploySeasonLiquidityHook({
@@ -417,7 +434,9 @@ async function main() {
       poolManagerAddress,
       positionManagerAddress,
       permit2Address,
-      await liquidityHook.getAddress()
+      await liquidityHook.getAddress(),
+      initialPoolTickLower,
+      initialPoolTickUpper
     ]);
     liquidityTreasuryAddress = await liquidityManager.getAddress();
     await (await liquidityHook.setPoolCreator(liquidityTreasuryAddress)).wait();
@@ -629,6 +648,8 @@ async function main() {
     seasonLiquidityHook: liquidityHook ? await liquidityHook.getAddress() : ethers.ZeroAddress,
     seasonLiquidityHookDeployer: liquidityHookDeployer ? await liquidityHookDeployer.getAddress() : ethers.ZeroAddress,
     seasonLiquidityHookCreate2Salt: liquidityHookSalt || null,
+    initialPoolTickLower,
+    initialPoolTickUpper,
     initialPoolSeedStatus: liquidityManager ? (await liquidityManager.poolSeeded() ? "SEEDED_DUAL_ASSET_1_WLD_PLUS_20000_SEASON_TOKEN" : "PENDING_EXPLICIT_1_WLD_FUNDING_AND_SEED_CALL") : "NOT_DEPLOYED",
     liquidityTreasury: liquidityTreasuryAddress || ethers.ZeroAddress,
     gasReserve: gasReserve ? await gasReserve.getAddress() : ethers.ZeroAddress,
@@ -849,7 +870,9 @@ async function main() {
       WORLDCHAIN_V4_MAINNET.poolManager,
       WORLDCHAIN_V4_MAINNET.positionManager,
       WORLDCHAIN_V4_MAINNET.permit2,
-      await hookDeployment.hook.getAddress()
+      await hookDeployment.hook.getAddress(),
+      initialPoolTickLower,
+      initialPoolTickUpper
     ]);
     await (await hookDeployment.hook.setPoolCreator(await forkLiquidity.getAddress())).wait();
     await (await forkWld.mint(await forkLiquidity.getAddress(), ethers.parseEther("1"))).wait();
