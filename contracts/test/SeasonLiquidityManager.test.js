@@ -261,8 +261,8 @@ describe("SeasonLiquidityManager", function () {
     const wldBalanceBefore = await wld.balanceOf(await liquidity.getAddress());
     await expect(liquidity.increaseLiquidity(
       25000,
-      seasonTokenIsCurrency0 ? 1000 : 0,
       seasonTokenIsCurrency0 ? 0 : 1000,
+      seasonTokenIsCurrency0 ? 1000 : 0,
       now + 3600
     )).to.be.revertedWithCustomError(liquidity, "InitialPositionCannotUseWld");
     expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(wldBalanceBefore);
