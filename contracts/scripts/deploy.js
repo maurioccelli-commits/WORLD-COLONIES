@@ -100,6 +100,16 @@ async function main() {
   const [deployer] = await ethers.getSigners();
   const network = await ethers.provider.getNetwork();
   const chainId = Number(network.chainId);
+  const expectedDeployerAddress = process.env.DEPLOYER_EXPECTED_ADDRESS;
+  if (chainId === 480 && !expectedDeployerAddress) {
+    throw new Error("DEPLOYER_EXPECTED_ADDRESS is required for World Chain Mainnet deployment.");
+  }
+  if (expectedDeployerAddress) {
+    if (!ethers.isAddress(expectedDeployerAddress) ||
+        expectedDeployerAddress.toLowerCase() !== deployer.address.toLowerCase()) {
+      throw new Error("The connected deployer does not match DEPLOYER_EXPECTED_ADDRESS.");
+    }
+  }
   const landPriceWld = mainnetEconomicValue("LAND_PRICE_WLD", "1", chainId);
   const avatarPriceWld = mainnetEconomicValue("COMBAT_AVATAR_PRICE_WLD", "2.5", chainId);
   const attackBoostPriceWld = mainnetEconomicValue("ATTACK_BOOST_PRICE_WLD", "0.05", chainId);
