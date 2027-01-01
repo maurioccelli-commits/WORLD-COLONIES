@@ -46,6 +46,11 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     int24 public constant UNISWAP_TICK_SPACING = 60;
     int24 public constant MAX_TICK = 887272;
     int24 public constant LIQUIDITY_TICK_WIDTH = 6000;
+    int24 public constant ACTIVE_TICK_LOWER = -887220;
+    int24 public constant ACTIVE_TICK_UPPER = 887220;
+    uint256 public constant CLY_PER_WLD = 20_000;
+    uint160 private constant SQRT_AT_ACTIVE_LOWER = 4306310044;
+    uint160 private constant SQRT_AT_ACTIVE_UPPER = 1457652066949847389969617340386294118487833376468;
     uint256 private constant Q96 = 0x1000000000000000000000000;
     uint160 private constant SQRT_AT_NEG_99000 = 561344380069296307733145030;
     uint160 private constant SQRT_AT_NEG_93000 = 757724290327910499339534843;
@@ -82,6 +87,9 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     bool public poolSeeded;
     bool public seedCancelled;
     uint256 public positionTokenId;
+    uint256 public activePositionTokenId;
+    uint256 public totalWldDeployedToLiquidity;
+    uint256 public totalClyDeployedToLiquidity;
     address public currency0;
     address public currency1;
     uint24 public poolFee;
@@ -108,6 +116,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     error SeasonSalesNotEnded();
     error InvalidSaleAccounting();
     error InitialPositionCannotUseWld();
+    error ActivePositionNotReady();
+    error InvalidActivePosition();
 
 
     event LiquidityPositionSeeded(
@@ -130,6 +140,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     event SaleUnitsRegistered(address indexed module, uint256 units, uint256 totalUnits, uint256 liquidityWldReceived);
     event LiquidityBatchReady(uint256 indexed batchNumber, uint256 cumulativeUnits, uint256 wldAmount);
     event SeasonSalesFinalized(uint256 totalUnits, uint256 remainderUnits, uint256 wldAmount);
+    event ActiveLiquidityContribution(uint256 indexed positionTokenId, uint256 wldSpent, uint256 clySpent, uint256 liquidityAdded, bool positionCreated);
+    event LiquidityContributionDeferred(uint256 pendingWld, uint256 availableCly);
 
     event LiquidityPositionIncreased(uint256 indexed positionTokenId, uint256 liquidityAdded, uint256 amount0Spent, uint256 amount1Spent);
     event LiquidityPositionDecreased(uint256 indexed positionTokenId, address indexed recipient, uint256 liquidityRemoved, uint256 amount0Received, uint256 amount1Received);
@@ -216,6 +228,10 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
             pendingBatchWld += batchWld;
             completedSalesBatches += newBatches;
             emit LiquidityBatchReady(completedSalesBatches, totalSalesUnits, batchWld);
+            // A failed LP operation is isolated from the purchase; funds remain pending for retry.
+            try this.processPendingLiquidity(block.timestamp + 60) {} catch {
+                emit LiquidityContributionDeferred(pendingBatchWld, cly.balanceOf(address(this)));
+            }
         } else {
             liquidityWldAccrued += liquidityWldAmount;
         }
@@ -224,7 +240,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
     /// @notice Closes the global sales counter at the season's exact end timestamp and records the final partial batch.
     /// @dev Called at/after the snapshot boundary; idempotence is enforced by salesFinalized.
-    function finalizeSeasonSales() external nonReentrant {
+    function finalizeSeasonSales() external {
         if (msg.sender != owner() && msg.sender != authorizedSeasonFinalizer) revert UnauthorizedSeasonFinalizer();
         if (salesFinalized) revert SalesAlreadyFinalized();
         (, , uint64 endTime) = seasonManager.seasons(seasonId);
@@ -235,6 +251,92 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         liquidityWldAccrued = 0;
         pendingBatchWld += remainderWld;
         emit SeasonSalesFinalized(totalSalesUnits, finalRemainderUnits, remainderWld);
+        if (pendingBatchWld != 0) {
+            try this.processPendingLiquidity(block.timestamp + 60) {} catch {
+                emit LiquidityContributionDeferred(pendingBatchWld, cly.balanceOf(address(this)));
+            }
+        }
+    }
+
+    /// @notice Processes accumulated WLD into a separate, full-range active v4 position.
+    /// @dev Anyone may retry a deferred contribution. The initial unilateral NFT is never modified here.
+    function processPendingLiquidity(uint256 deadline) external nonReentrant returns (uint256 wldSpent, uint256 clySpent) {
+        if (!poolSeeded) revert PoolNotSeeded();
+        if (pendingBatchWld == 0 || deadline < block.timestamp) revert ActivePositionNotReady();
+        uint256 availableCly = cly.balanceOf(address(this));
+        uint256 pairedWld = Math.min(pendingBatchWld, availableCly / CLY_PER_WLD);
+        if (pairedWld == 0) revert InsufficientLiquidityFunds();
+        uint256 pairedCly = pairedWld * CLY_PER_WLD;
+        if (pairedWld > type(uint128).max || pairedCly > type(uint128).max) revert InsufficientLiquidityFunds();
+
+        uint256 amount0 = currency0 == address(wld) ? pairedWld : pairedCly;
+        uint256 amount1 = currency1 == address(wld) ? pairedWld : pairedCly;
+        uint256 liquidity = _liquidityForAmounts(amount0, amount1);
+        if (liquidity == 0 || liquidity > type(uint128).max) revert InsufficientLiquidityFunds();
+
+        IERC20 asset0 = IERC20(currency0);
+        IERC20 asset1 = IERC20(currency1);
+        uint256 beforeWld = wld.balanceOf(address(this));
+        uint256 beforeCly = cly.balanceOf(address(this));
+        _approveForPositionManager(asset0, uint128(amount0));
+        _approveForPositionManager(asset1, uint128(amount1));
+
+        bytes memory actions;
+        bytes[] memory params = new bytes[](2);
+        bool created = activePositionTokenId == 0;
+        uint256 tokenId = activePositionTokenId;
+        if (created) {
+            actions = abi.encodePacked(ACTION_MINT_POSITION, ACTION_SETTLE_PAIR);
+            params[0] = abi.encode(
+                SeasonV4PoolKey({currency0: currency0, currency1: currency1, fee: UNISWAP_FEE, tickSpacing: UNISWAP_TICK_SPACING, hooks: address(0)}),
+                ACTIVE_TICK_LOWER,
+                ACTIVE_TICK_UPPER,
+                liquidity,
+                uint128(amount0),
+                uint128(amount1),
+                address(this),
+                bytes("")
+            );
+            params[1] = abi.encode(currency0, currency1);
+            tokenId = positionManager.nextTokenId();
+        } else {
+            actions = abi.encodePacked(ACTION_INCREASE_LIQUIDITY, ACTION_SETTLE_PAIR);
+            params[0] = abi.encode(tokenId, liquidity, uint128(amount0), uint128(amount1), bytes(""));
+            params[1] = abi.encode(currency0, currency1);
+        }
+
+        positionManager.modifyLiquidities(abi.encode(actions, params), deadline);
+        _revokePositionManagerApproval(asset0);
+        _revokePositionManagerApproval(asset1);
+        if (created) {
+            if (positionManager.nextTokenId() != tokenId + 1 || positionManager.ownerOf(tokenId) != address(this)) {
+                revert PositionMintFailed();
+            }
+            activePositionTokenId = tokenId;
+        } else if (positionManager.ownerOf(tokenId) != address(this)) {
+            revert InvalidActivePosition();
+        }
+
+        wldSpent = beforeWld - wld.balanceOf(address(this));
+        clySpent = beforeCly - cly.balanceOf(address(this));
+        if (wldSpent == 0 || clySpent == 0 || wldSpent > pendingBatchWld || clySpent > pairedCly) {
+            revert InsufficientLiquidityFunds();
+        }
+        pendingBatchWld -= wldSpent;
+        totalWldDeployedToLiquidity += wldSpent;
+        totalClyDeployedToLiquidity += clySpent;
+        emit ActiveLiquidityContribution(tokenId, wldSpent, clySpent, liquidity, created);
+    }
+
+    function _liquidityForAmounts(uint256 amount0, uint256 amount1) internal view returns (uint256) {
+        uint256 sqrtPrice = uint256(initialSqrtPriceX96);
+        uint256 sqrtLower = uint256(SQRT_AT_ACTIVE_LOWER);
+        uint256 sqrtUpper = uint256(SQRT_AT_ACTIVE_UPPER);
+        if (sqrtPrice <= sqrtLower || sqrtPrice >= sqrtUpper) revert InvalidActivePosition();
+        uint256 intermediate = Math.mulDiv(sqrtPrice, sqrtUpper, Q96);
+        uint256 liquidity0 = Math.mulDiv(amount0, intermediate, sqrtUpper - sqrtPrice);
+        uint256 liquidity1 = Math.mulDiv(amount1, Q96, sqrtPrice - sqrtLower);
+        return Math.min(liquidity0, liquidity1);
     }
 
     /// @notice Initializes the WLD/season-token pool and seeds a one-sided position atomically.
