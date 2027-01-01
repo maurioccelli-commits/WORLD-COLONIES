@@ -51,6 +51,22 @@ async function initializeAdminPanel(){
   adminOwnerAddress=owner;
   adminExecutionReady=false;
   adminSafeMode=false;
+  const expectedOwner=cfg.admin?.ownerAddress;
+  const expectedSafe=cfg.admin?.safeAddress;
+  const expectedSafeSigner=cfg.admin?.safeSignerAddress||expectedOwner;
+  if(!expectedOwner||owner.toLowerCase()!==expectedOwner.toLowerCase()||!expectedSafe||!expectedSafeSigner||expectedSafeSigner.toLowerCase()!==owner.toLowerCase()) {
+   setText("adminAccessStatus","La EOA propietaria o la Safe administrativa no coincide con la configuración aprobada.");
+   return false;
+  }
+  const safeCode=await provider.getCode(expectedSafe);
+  if(safeCode==="0x")throw Error("La Safe administrativa configurada no tiene bytecode en World Chain.");
+  const safe=new ethers.Contract(expectedSafe,["function getOwners() view returns(address[])","function getThreshold() view returns(uint256)","function getModulesPaginated(address,uint256) view returns(address[],address)"],provider);
+  const [safeOwners,safeThreshold,safeModules]=await Promise.all([
+   safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)
+  ]);
+  if(safeOwners.length!==1||safeOwners[0].toLowerCase()!==owner.toLowerCase()||BigInt(safeThreshold)!==1n||safeModules[0].length!==0) {
+   throw Error("La Safe debe tener a la EOA propietaria como único owner, threshold 1 y ningún módulo habilitado.");
+  }
   const ownerIsConnected=owner.toLowerCase()===wallet.toLowerCase();
   let accessMode="propietario no autorizado";
   let authorized=false;
@@ -59,7 +75,7 @@ async function initializeAdminPanel(){
    // A World App Smart Account is itself the contract owner; its bytecode
    // must not be mistaken for a project Safe requiring a separate 2-of-3 policy.
    authorized=true;adminExecutionReady=true;
-   accessMode=code!=="0x"?"Smart Account propietaria conectada":"EOA propietaria conectada";
+   accessMode=code!=="0x"?"Smart Account propietaria conectada":"EOA propietaria conectada · Safe 1/1 validada por separado";
   }else if(code!=="0x"){
    try{
     const safe=new ethers.Contract(owner,["function getOwners() view returns(address[])","function getThreshold() view returns(uint256)","function getModulesPaginated(address,uint256) view returns(address[],address)"],provider);
@@ -298,9 +314,16 @@ async function runHealthProbe(key){
   if(!configured("seasonManager"))return {configured:false,detail:"SeasonManager no está configurado."};
   const c=manager||adminHealthContract(addr("seasonManager"),["function owner() view returns(address)"]);
   const owner=await timeout(c.owner());
-  const code=await timeout((readProvider||provider).getCode(owner));
-  if(code==="0x")return {ok:false,detail:"El owner de SeasonManager no es una Safe desplegada; se esperaba la Safe administrativa 1/1."};
-  const safe=new ethers.Contract(owner,[
+  const expectedOwner=cfg.admin?.ownerAddress;
+  const safeAddress=cfg.admin?.safeAddress;
+  const safeSigner=cfg.admin?.safeSignerAddress||expectedOwner;
+  if(!expectedOwner||owner.toLowerCase()!==expectedOwner.toLowerCase()||safeSigner?.toLowerCase()!==owner.toLowerCase()) {
+   throw Error("SeasonManager.owner() debe ser la EOA administradora configurada.");
+  }
+  if(!safeAddress)throw Error("Falta configurar ADMIN_SAFE_ADDRESS en la configuración pública.");
+  const safeCode=await timeout((readProvider||provider).getCode(safeAddress));
+  if(safeCode==="0x")throw Error("La Safe administrativa configurada no tiene bytecode.");
+  const safe=new ethers.Contract(safeAddress,[
    "function getOwners() view returns(address[])",
    "function getThreshold() view returns(uint256)",
    "function getModulesPaginated(address,uint256) view returns(address[],address)"
@@ -308,11 +331,10 @@ async function runHealthProbe(key){
   const [owners,threshold,modules]=await timeout(Promise.all([
    safe.getOwners(),safe.getThreshold(),safe.getModulesPaginated("0x0000000000000000000000000000000000000001",10)
   ]));
-  const unique=new Set(owners.map(x=>x.toLowerCase())).size===owners.length;
-  if(owners.length!==1||!unique||BigInt(threshold)!==1n||modules[0].length!==0)throw Error("La Safe administrativa debe tener un propietario único, umbral 1/1 y ningún módulo habilitado.");
-  if(cfg.admin?.safeAddress&&owner.toLowerCase()!==cfg.admin.safeAddress.toLowerCase())throw Error("SeasonManager.owner() no coincide con la Safe WORLD COLONIES configurada.");
-  if(!owners.some(x=>x.toLowerCase()===wallet?.toLowerCase()))throw Error("La MetaMask conectada no es la propietaria de la Safe.");
-  return {ok:true,detail:"Safe WORLD COLONIES verificada: propietario MetaMask autorizado, umbral 1/1 y sin módulos habilitados."};
+  if(owners.length!==1||owners[0].toLowerCase()!==owner.toLowerCase()||BigInt(threshold)!==1n||modules[0].length!==0) {
+   throw Error("La Safe debe tener a la EOA propietaria como único owner, umbral 1/1 y ningún módulo habilitado.");
+  }
+  return {ok:true,detail:"SeasonManager pertenece a la EOA administradora; Safe 1/1 validada por separado y sin módulos."};
  }
  if(key==="players"){
   if(!configured("playerRegistry"))return {configured:false,detail:"PlayerRegistry no está configurado."};
@@ -338,8 +360,8 @@ async function runHealthProbe(key){
    progressionCheck.seasonManager()
   ]));
   const controllerAddress=await adminAssetController.getAddress();
-  if(registryOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||progressionOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(progressionSeason)!==BigInt(seasonId)||progressionSeasonManager.toLowerCase()!==controllerSeasonManager.toLowerCase()||[landController,avatarController,progressionController].some(value=>value.toLowerCase()!==controllerAddress.toLowerCase()))throw Error("Las autorizaciones entre Safe, registro, NFT y progresión no coinciden.");
-  return {ok:true,detail:"Concesiones atómicas operativas. Registro y contratos bajo Safe; parcelas nivel 1–10 y especialización común/minera/defensiva; avatares con límite por operación."};
+  if(registryOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||progressionOwner.toLowerCase()!==adminOwnerAddress.toLowerCase()||BigInt(progressionSeason)!==BigInt(seasonId)||progressionSeasonManager.toLowerCase()!==controllerSeasonManager.toLowerCase()||[landController,avatarController,progressionController].some(value=>value.toLowerCase()!==controllerAddress.toLowerCase()))throw Error("Las autorizaciones entre la EOA administradora, registro, NFT y progresión no coinciden.");
+  return {ok:true,detail:"Concesiones atómicas operativas. Registro y contratos bajo la EOA administradora; parcelas y avatares bajo el controlador autorizado."};
  }
  if(key==="season"){
   if(!configured("seasonManager"))return {configured:false,detail:"Falta la dirección de SeasonManager."};
