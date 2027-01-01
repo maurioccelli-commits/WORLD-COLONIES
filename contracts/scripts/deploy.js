@@ -918,6 +918,23 @@ async function main() {
     // initial position must revert atomically while the reserve is configured.
     const initialPositionLiquidity = await forkPositionManager.getPositionLiquidity(forkPositionId);
     const reserveErrorSelector = ethers.id("ReserveWouldBeBreached(uint256,uint256)").slice(0, 10).toLowerCase();
+    const wrappedErrorSelector = ethers.id("WrappedError(address,bytes4,bytes,bytes)").slice(0, 10).toLowerCase();
+    const errorAbiCoder = ethers.AbiCoder.defaultAbiCoder();
+    const containsReserveError = (data, depth = 0) => {
+      if (typeof data !== "string" || !data.startsWith("0x") || depth > 4) return false;
+      const selector = data.slice(0, 10).toLowerCase();
+      if (selector === reserveErrorSelector) return true;
+      if (selector !== wrappedErrorSelector) return false;
+      try {
+        const [, , reason, details] = errorAbiCoder.decode(
+          ["address", "bytes4", "bytes", "bytes"],
+          "0x" + data.slice(10)
+        );
+        return containsReserveError(reason, depth + 1) || containsReserveError(details, depth + 1);
+      } catch {
+        return false;
+      }
+    };
     let reserveRevertData = null;
     try {
       const removalTx = await forkLiquidity.decreaseLiquidity(
@@ -933,9 +950,7 @@ async function main() {
         error.error?.data,
         error.cause?.data
       ];
-      reserveRevertData = candidates.find(value =>
-        typeof value === "string" && value.toLowerCase().startsWith(reserveErrorSelector)
-      ) || null;
+      reserveRevertData = candidates.find(containsReserveError) || null;
       if (!reserveRevertData) throw error;
     }
     if (
