@@ -341,56 +341,30 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
     /// @notice Initializes the WLD/season-token pool and seeds a one-sided position atomically.
     /// @dev The contract fixes the reference price, fee tier and 6,000-tick range. Only the season token is supplied.
+    /// @notice Initializes the WLD/season-token pool and seeds an active full-range position atomically.
+    /// @dev The initial price is derived from the actual seed amounts: 1 WLD and 20,000 season tokens.
     function seedPool(uint256 deadline) external onlyOwner nonReentrant returns (uint256 tokenId) {
         if (poolSeeded) revert PoolAlreadySeeded();
         if (seedCancelled) revert SeedAlreadyCancelled();
         if (!seasonManager.isLandSalesWindowOpen(seasonId)) revert SeasonNotActive();
         if (deadline < block.timestamp) revert InvalidPoolConfiguration();
 
-        // The initial unilateral seed is fixed at exactly 20,000 seasonal tokens.
-        uint256 seasonTokenBalance = 20_000 ether;
-        if (seasonToken.balanceOf(address(this)) < seasonTokenBalance) revert InsufficientLiquidityFunds();
-        if (seasonTokenBalance == 0 || seasonTokenBalance > type(uint128).max) {
-            revert InsufficientLiquidityFunds();
-        }
+        uint256 wldSeed = 1 ether;
+        uint256 seasonTokenSeed = 20_000 ether;
+        if (
+            wld.balanceOf(address(this)) < wldSeed ||
+            seasonToken.balanceOf(address(this)) < seasonTokenSeed
+        ) revert InsufficientLiquidityFunds();
 
         address token0 = address(wld) < address(seasonToken) ? address(wld) : address(seasonToken);
         address token1 = address(wld) < address(seasonToken) ? address(seasonToken) : address(wld);
-        bool seasonTokenIsCurrency0 = token0 == address(seasonToken);
-        uint160 sqrtPriceX96 = seasonTokenIsCurrency0
-            ? EXPECTED_SQRT_PRICE_SEASON_TOKEN_TOKEN0
-            : EXPECTED_SQRT_PRICE_WLD_TOKEN0;
+        uint256 amount0 = token0 == address(wld) ? wldSeed : seasonTokenSeed;
+        uint256 amount1 = token1 == address(wld) ? wldSeed : seasonTokenSeed;
 
-        int24 lowerTick;
-        int24 upperTick;
-        uint160 sqrtLower;
-        uint160 sqrtUpper;
-        if (seasonTokenIsCurrency0) {
-            // Price is below the range: the entire position is deposited in currency0 (season token).
-            lowerTick = -99000;
-            upperTick = lowerTick + LIQUIDITY_TICK_WIDTH;
-            sqrtLower = SQRT_AT_NEG_99000;
-            sqrtUpper = SQRT_AT_NEG_93000;
-        } else {
-            // Price is above the range: the entire position is deposited in currency1 (season token).
-            upperTick = 99000;
-            lowerTick = upperTick - LIQUIDITY_TICK_WIDTH;
-            sqrtLower = SQRT_AT_93000;
-            sqrtUpper = SQRT_AT_99000;
-        }
-
-        uint256 liquidity = seasonTokenIsCurrency0
-            ? Math.mulDiv(
-                seasonTokenBalance,
-                Math.mulDiv(uint256(sqrtLower), uint256(sqrtUpper), Q96),
-                uint256(sqrtUpper) - uint256(sqrtLower)
-            )
-            : Math.mulDiv(
-                seasonTokenBalance,
-                Q96,
-                uint256(sqrtUpper) - uint256(sqrtLower)
-            );
-        if (liquidity == 0 || liquidity > type(uint128).max) revert InsufficientLiquidityFunds();
+        // sqrtPriceX96 = sqrt(amount1 / amount0) * 2^96. The seed ratio, not a hardcoded quote, sets launch price.
+        uint256 ratioX192 = Math.mulDiv(amount1, uint256(1) << 192, amount0);
+        uint160 sqrtPriceX96 = uint160(Math.sqrt(ratioX192));
+        if (sqrtPriceX96 == 0) revert InvalidPoolConfiguration();
 
         SeasonV4PoolKey memory key = SeasonV4PoolKey({
             currency0: token0,
@@ -400,18 +374,26 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
             hooks: address(0)
         });
 
+        currency0 = token0;
+        currency1 = token1;
+        initialSqrtPriceX96 = sqrtPriceX96;
+        tickLower = ACTIVE_TICK_LOWER;
+        tickUpper = ACTIVE_TICK_UPPER;
+
+        uint256 liquidity = _liquidityForAmounts(amount0, amount1);
+        if (liquidity == 0 || liquidity > type(uint128).max) revert InsufficientLiquidityFunds();
+
         IERC20 asset0 = IERC20(token0);
         IERC20 asset1 = IERC20(token1);
-        uint128 amount0Max = seasonTokenIsCurrency0 ? uint128(seasonTokenBalance) : 0;
-        uint128 amount1Max = seasonTokenIsCurrency0 ? 0 : uint128(seasonTokenBalance);
         uint256 before0 = asset0.balanceOf(address(this));
         uint256 before1 = asset1.balanceOf(address(this));
+        uint128 amount0Max = uint128(amount0);
+        uint128 amount1Max = uint128(amount1);
 
         int24 initializedTick = poolManager.initialize(key, sqrtPriceX96);
-        if (
-            (seasonTokenIsCurrency0 && initializedTick >= lowerTick) ||
-            (!seasonTokenIsCurrency0 && initializedTick <= upperTick)
-        ) revert InvalidPoolConfiguration();
+        if (initializedTick <= ACTIVE_TICK_LOWER || initializedTick >= ACTIVE_TICK_UPPER) {
+            revert InvalidPoolConfiguration();
+        }
 
         _approveForPositionManager(asset0, amount0Max);
         _approveForPositionManager(asset1, amount1Max);
@@ -420,8 +402,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         bytes[] memory params = new bytes[](2);
         params[0] = abi.encode(
             key,
-            lowerTick,
-            upperTick,
+            ACTIVE_TICK_LOWER,
+            ACTIVE_TICK_UPPER,
             liquidity,
             amount0Max,
             amount1Max,
@@ -441,24 +423,22 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
         uint256 amount0Spent = before0 - asset0.balanceOf(address(this));
         uint256 amount1Spent = before1 - asset1.balanceOf(address(this));
-        if (
-            (seasonTokenIsCurrency0 && (amount0Spent == 0 || amount1Spent != 0)) ||
-            (!seasonTokenIsCurrency0 && (amount1Spent == 0 || amount0Spent != 0))
-        ) revert InsufficientLiquidityFunds();
+        if (amount0Spent == 0 || amount1Spent == 0 ||
+            amount0Spent > amount0 || amount1Spent > amount1) {
+            revert InsufficientLiquidityFunds();
+        }
 
         poolSeeded = true;
         positionTokenId = tokenId;
-        currency0 = token0;
-        currency1 = token1;
         poolFee = UNISWAP_FEE;
         poolTickSpacing = UNISWAP_TICK_SPACING;
-        tickLower = lowerTick;
-        tickUpper = upperTick;
-        initialSqrtPriceX96 = sqrtPriceX96;
+        totalWldDeployedToLiquidity = address(token0) == address(wld) ? amount0Spent : amount1Spent;
+        totalClyDeployedToLiquidity = address(token0) == address(seasonToken) ? amount0Spent : amount1Spent;
 
         emit LiquidityPositionSeeded(
             seasonId, tokenId, address(this), token0, token1, UNISWAP_FEE,
-            UNISWAP_TICK_SPACING, lowerTick, upperTick, sqrtPriceX96, amount0Spent, amount1Spent
+            UNISWAP_TICK_SPACING, ACTIVE_TICK_LOWER, ACTIVE_TICK_UPPER,
+            sqrtPriceX96, amount0Spent, amount1Spent
         );
     }
 
