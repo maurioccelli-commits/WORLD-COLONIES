@@ -1,7 +1,7 @@
 const { ethers } = require("hardhat");
 const fs = require("node:fs");
 const path = require("node:path");
-const { validateAdminOwner } = require("./admin-owner-validation");
+const { validateAdminOwner, validateSafeController } = require("./admin-owner-validation");
 const { buildConstructorArgs: buildGasReserveConstructorArgs } = require("./prepare-gas-reserve-deployment");
 
 const WORLDCHAIN_V4_MAINNET = {
@@ -85,41 +85,40 @@ async function main() {
     throw new Error(`Unsupported chain ID ${chainId}. WORLD COLONIES production requires World Chain Mainnet (480).`);
   }
 
-  // Contract owners may be EOAs, project Safes, or ERC-4337 Smart Accounts.
-  // Mainnet simulations/deployments must explicitly state the expected owner type.
+  // The contract owner is the controlling EOA. The Safe is verified independently.
   if (process.env.REQUIRE_ADMIN_OWNER_ADDRESS === "true" && !process.env.ADMIN_OWNER_ADDRESS) {
     throw new Error("ADMIN_OWNER_ADDRESS is required for this deployment.");
   }
-  if (chainId === 480 && !process.env.ADMIN_OWNER_ADDRESS) {
-    throw new Error("ADMIN_OWNER_ADDRESS must explicitly identify the verified Mainnet Safe; deployer fallback is forbidden.");
-  }
-  if (chainId === 480) {
-    const expectedDeployer = process.env.DEPLOYER_EXPECTED_ADDRESS;
-    if (!expectedDeployer || !ethers.isAddress(expectedDeployer) ||
-        expectedDeployer.toLowerCase() !== deployer.address.toLowerCase()) {
-      throw new Error("DEPLOYER_EXPECTED_ADDRESS must match the funded EOA derived from DEPLOYER_PRIVATE_KEY; refusing to deploy from an unverified account.");
-    }
+  if (chainId === 480 && (!process.env.ADMIN_OWNER_ADDRESS || !process.env.ADMIN_SAFE_ADDRESS ||
+      !process.env.ADMIN_SAFE_SIGNER_ADDRESS || !process.env.ADMIN_OWNER_TYPE)) {
+    throw new Error("World Chain Mainnet requires ADMIN_OWNER_ADDRESS (controlling EOA), ADMIN_SAFE_ADDRESS, ADMIN_SAFE_SIGNER_ADDRESS and explicit ADMIN_OWNER_TYPE.");
   }
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || deployer.address;
   const adminOwnerType = process.env.ADMIN_OWNER_TYPE || "auto";
-  if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
-    throw new Error("ADMIN_OWNER_TYPE must be explicit for World Chain Mainnet.");
-  }
   const expectedSafeAddress = "0x9980305c44450fC469b307640F6861eCE6Ec2cA2";
   const expectedSafeSigner = "0xB893c1812872C9fAae545c58212b26b5929B96f8";
+  let adminSafeAddress = process.env.ADMIN_SAFE_ADDRESS || "";
   if (chainId === 480) {
-    if (adminOwnerAddress.toLowerCase() !== expectedSafeAddress.toLowerCase() || adminOwnerType !== "safe") {
-      throw new Error("World Chain Mainnet ADMIN_OWNER_ADDRESS must be the approved Safe contract and ADMIN_OWNER_TYPE=safe.");
+    if (adminOwnerAddress.toLowerCase() !== expectedSafeSigner.toLowerCase() || adminOwnerType !== "eoa") {
+      throw new Error("ADMIN_OWNER_ADDRESS debe ser la EOA firmante aprobada y ADMIN_OWNER_TYPE=eoa; no debe ser la dirección Safe.");
     }
-    if (!process.env.ADMIN_SAFE_SIGNER_ADDRESS ||
-        process.env.ADMIN_SAFE_SIGNER_ADDRESS.toLowerCase() !== expectedSafeSigner.toLowerCase()) {
-      throw new Error("ADMIN_SAFE_SIGNER_ADDRESS must match the approved MetaMask Safe signer.");
+    if (adminSafeAddress.toLowerCase() !== expectedSafeAddress.toLowerCase() ||
+        process.env.ADMIN_SAFE_SIGNER_ADDRESS.toLowerCase() !== adminOwnerAddress.toLowerCase()) {
+      throw new Error("ADMIN_SAFE_ADDRESS y ADMIN_SAFE_SIGNER_ADDRESS deben coincidir con la Safe aprobada y su EOA controladora.");
     }
   }
   const adminOwnerValidation = await validateAdminOwner({
-    address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType,
-    expectedSafeOwner: chainId === 480 ? process.env.ADMIN_SAFE_SIGNER_ADDRESS : undefined
+    address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType
   });
+  if (chainId === 480) {
+    const safeValidation = await validateSafeController({
+      safeAddress: adminSafeAddress,
+      expectedSigner: adminOwnerAddress,
+      provider: ethers.provider,
+      ethers
+    });
+    console.log("Administrator Safe validation:", safeValidation);
+  }
   console.log("Administrator owner validation:", adminOwnerValidation.type,
     adminOwnerValidation.codeHash || "EOA (no contract bytecode)");
 
@@ -303,7 +302,7 @@ async function main() {
       GAS_RESERVE_MAX_WLD_PER_REFILL: process.env.GAS_RESERVE_MAX_WLD_PER_REFILL,
       GAS_RESERVE_MAX_WLD_PER_DAY: process.env.GAS_RESERVE_MAX_WLD_PER_DAY,
       GAS_RESERVE_COOLDOWN_SECONDS: process.env.GAS_RESERVE_COOLDOWN_SECONDS,
-      ADMIN_SAFE_ADDRESS: adminOwnerAddress,
+      ADMIN_SAFE_ADDRESS: adminSafeAddress,
       WLD_TOKEN_ADDRESS: wld,
       DEVELOPMENT_TREASURY_ADDRESS: developmentTreasury,
       OPERATOR_ADDRESS: operatorAddress,
