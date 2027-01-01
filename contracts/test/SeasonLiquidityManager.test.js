@@ -59,6 +59,52 @@ describe("SeasonLiquidityManager", function () {
   }
 
 
+  it("automatically creates a separate full-range active position for each ready batch and retains unspent WLD", async function () {
+    const { owner, wld, cly, clock, positionManager, liquidity } = await fixture();
+    await clock.setActive(true);
+    await seed(liquidity);
+
+    const Reporter = await ethers.getContractFactory("MockLiquiditySaleModule");
+    const sales = await Reporter.deploy(await wld.getAddress(), await liquidity.getAddress());
+    await liquidity.setSaleModule(await sales.getAddress(), true);
+    await wld.mint(await sales.getAddress(), ethers.parseEther("0.50"));
+    await sales.report(10, ethers.parseEther("0.50"));
+
+    const activeId = await liquidity.activePositionTokenId();
+    expect(activeId).to.equal(2n);
+    expect(await positionManager.ownerOf(activeId)).to.equal(await liquidity.getAddress());
+    expect(await positionManager.getPositionLiquidity(activeId)).to.be.greaterThan(0n);
+    expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.25"));
+    expect(await liquidity.totalWldDeployedToLiquidity()).to.equal(ethers.parseEther("0.25"));
+    expect(await liquidity.totalClyDeployedToLiquidity()).to.equal(ethers.parseEther("5000"));
+
+    const liquidityBefore = await positionManager.getPositionLiquidity(activeId);
+    await liquidity.processPendingLiquidity((await ethers.provider.getBlock("latest")).timestamp + 60);
+    expect(await liquidity.activePositionTokenId()).to.equal(activeId);
+    expect(await positionManager.getPositionLiquidity(activeId)).to.be.greaterThan(liquidityBefore);
+    expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.125"));
+  });
+
+  it("processes the final partial remainder at season close into the active position", async function () {
+    const { wld, clock, positionManager, liquidity } = await fixture();
+    await clock.setActive(true);
+    await seed(liquidity);
+    const Reporter = await ethers.getContractFactory("MockLiquiditySaleModule");
+    const sales = await Reporter.deploy(await wld.getAddress(), await liquidity.getAddress());
+    await liquidity.setSaleModule(await sales.getAddress(), true);
+    await wld.mint(await sales.getAddress(), ethers.parseEther("0.30"));
+    await sales.report(6, ethers.parseEther("0.30"));
+    expect(await liquidity.activePositionTokenId()).to.equal(0n);
+
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(await clock.endTime())]);
+    await liquidity.finalizeSeasonSales();
+    expect(await liquidity.salesFinalized()).to.equal(true);
+    expect(await liquidity.activePositionTokenId()).to.equal(2n);
+    expect(await positionManager.ownerOf(2)).to.equal(await liquidity.getAddress());
+    expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.15"));
+    expect(await liquidity.totalWldDeployedToLiquidity()).to.equal(ethers.parseEther("0.15"));
+  });
+
   it("aggregates parcel, avatar and consumable units in one global ten-unit counter", async function () {
     const { owner, wld, clock, liquidity } = await fixture();
     const Reporter = await ethers.getContractFactory("MockLiquiditySaleModule");
