@@ -98,7 +98,7 @@ La pausa de módulos de juego no debe bloquear transferencias ERC-20 ni swaps DE
 
 ### Tesorería y liquidez
 
-La distribución contractual única se aplica a todos los ingresos de la DApp: 72,5% pozo de premios, 12,5% desarrollo/operación (incluido el gas de la DApp), 10% creador y 5% liquidez. La tesorería de desarrollo recibe el 12,5% y financia el GasReserve mediante una autorización WLD limitada; el GasReserve convierte WLD en ETH nativo para la cuenta operadora, sujeto a límites por recarga, gasto diario y cooldown. El 5% de parcelas, avatares y consumibles debe llegar al mismo destino de liquidez; las parcelas lo acumulan y procesan por lotes de 10, mientras que avatares y consumibles envían su parte al destino configurado. La primera posición de liquidez utiliza el WLD acumulado de todas las ventas y su contraparte CLY proveniente de la tesorería del proyecto. No aportar fondos personales ni enviar fondos directamente a un router.
+La distribución contractual única se aplica a todos los ingresos de la DApp: 72,5% pozo de premios, 12,5% desarrollo/operación (incluido el gas de la DApp), 10% creador y 5% liquidez. La tesorería de desarrollo recibe el 12,5% y financia el GasReserve mediante una autorización WLD limitada; el GasReserve convierte WLD en ETH nativo para la cuenta operadora, sujeto a límites por recarga, gasto diario y cooldown. El 5% de parcelas, avatares y consumibles debe llegar al mismo destino de liquidez; las parcelas lo acumulan y procesan por lotes de 10, mientras que avatares y consumibles envían su parte al destino configurado. La primera posición de liquidez utiliza el WLD acumulado de todas las ventas y su contraparte token de temporada proveniente de la tesorería del proyecto. No aportar fondos personales ni enviar fondos directamente a un router.
 
 El gestor AMM de producción y su operación completa aún no están listos. Hasta que estén implementados y probados, no ejecutar inicializaciones, aumentos ni retiros de liquidez desde el panel.
 
@@ -109,7 +109,7 @@ El gestor AMM de producción y su operación completa aún no están listos. Has
 - El worker de publicación Merkle está implementado, pero permanece deshabilitado hasta configurar su clave operativa separada, RPC, permisos revocables y workflow.
 - Nunca usar la clave owner para el worker. El permiso de finalizador se concede por temporada y debe poder revocarse.
 - No hay espera de 24 horas. Tras publicar la raíz, el administrador ejecuta las verificaciones de ranking, billeteras elegibles y cálculos desde la pestaña administrativa. Solo con las tres en OK puede lanzar manualmente los claims.
-- El ganador debe tener una parcela comprada esa temporada y quemar exactamente tantos CLY como puntos de ranking para cobrar el premio WLD. La quema y el pago son atómicos.
+- El ganador debe tener una parcela comprada esa temporada y quemar exactamente tantos token de temporada como puntos de ranking para cobrar el premio WLD. La quema y el pago son atómicos.
 - El plazo de reclamo es de 30 días desde la finalización.
 
 ## 6. Cómo firmar sin equivocarse
