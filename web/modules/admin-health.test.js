@@ -37,6 +37,21 @@ test("season creation UI has no implicit duration, prices or fixed token identit
  assert.doesNotMatch(html,/15 días \(predeterminada\)/);
  assert.doesNotMatch(html,/season(?:Land|Avatar|Shield|AttackBoost)Price[^>]*value=/);
  assert.doesNotMatch(html,/id="seasonToken(?:Name|Symbol)"[^>]*value=/);
+ assert.match(html,/seasonPresaleDurationDays/);
+ assert.match(admin,/parsePresaleDurationDays/);
+ assert.match(admin,/setSeasonLandPresaleDuration/);
+ assert.match(admin,/landPresaleDurationConfigured/);
+});
+test("admin panel checks EOA contract ownership and the Safe separately",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ const config=fs.readFileSync(require.resolve("../config.js"),"utf8");
+ assert.match(config,/ownerAddress: "0xB893/);
+ assert.match(config,/safeAddress: "0x998/);
+ assert.match(admin,/expectedOwner=cfg.admin?.ownerAddress/);
+ assert.match(admin,/expectedSafe=cfg.admin?.safeAddress/);
+ assert.match(admin,/safeOwners.length!==1/);
+ assert.doesNotMatch(admin,/owner.toLowerCase()!==cfg.admin.safeAddress/);
 });
 
 test("ranking health probe compares the heap with persistent historical ranking scores, not transferable provenance",()=>{
