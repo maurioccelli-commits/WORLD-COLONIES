@@ -93,6 +93,13 @@ async function main() {
   if (chainId === 480 && !process.env.ADMIN_OWNER_ADDRESS) {
     throw new Error("ADMIN_OWNER_ADDRESS must explicitly identify the verified Mainnet Safe; deployer fallback is forbidden.");
   }
+  if (chainId === 480) {
+    const expectedDeployer = process.env.DEPLOYER_EXPECTED_ADDRESS;
+    if (!expectedDeployer || !ethers.isAddress(expectedDeployer) ||
+        expectedDeployer.toLowerCase() !== deployer.address.toLowerCase()) {
+      throw new Error("DEPLOYER_EXPECTED_ADDRESS must match the funded EOA derived from DEPLOYER_PRIVATE_KEY; refusing to deploy from an unverified account.");
+    }
+  }
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || deployer.address;
   const adminOwnerType = process.env.ADMIN_OWNER_TYPE || "auto";
   if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
@@ -267,7 +274,7 @@ async function main() {
       throw new Error("KEEPER_ADDRESS must match the approved dedicated GasReserve Keeper EOA.");
     }
     if (!process.env.GAS_RESERVE_WLD_ALLOWANCE ||
-        !/^\\d+(?:\\.\\d{1,18})?$/.test(process.env.GAS_RESERVE_WLD_ALLOWANCE)) {
+        !/^\d+(?:\.\d{1,18})?$/.test(process.env.GAS_RESERVE_WLD_ALLOWANCE)) {
       throw new Error("GAS_RESERVE_WLD_ALLOWANCE must be an explicit finite positive WLD amount.");
     }
     gasReserveWldAllowance = ethers.parseUnits(process.env.GAS_RESERVE_WLD_ALLOWANCE, 18);
