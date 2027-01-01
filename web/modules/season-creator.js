@@ -20,11 +20,9 @@
   const now=BigInt(nowTimestamp),delay=BigInt(delaySeconds),presale=BigInt(presaleDurationSeconds);
   if(now<0n||delay<0n||presale<0n)throw new Error("Timestamp o demora inválidos.");
   const days=parseDurationDays(durationValue);
-  const startDelay=delay>presale?delay:presale;
-  let start=now+startDelay;const previousEnd=BigInt(previousEndTimestamp||0);
-  const previousStart=previousEnd+presale;
-  if(previousStart>start)start=previousStart;
-  const presaleStart=start-presale;
+  let presaleStart=now+delay;const previousEnd=BigInt(previousEndTimestamp||0);
+  if(previousEnd>presaleStart)presaleStart=previousEnd;
+  const start=presaleStart+presale;
   if(start<=now||presaleStart<now)throw new Error("La preventa debe comenzar ahora o en el futuro y la temporada debe iniciar después.");
   const duration=days*DAY,end=start+duration;
   if(start>MAX_UINT64||end>MAX_UINT64)throw new Error("Las fechas exceden el calendario uint64 del contrato.");
