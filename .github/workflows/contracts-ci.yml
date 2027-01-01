@@ -148,6 +148,7 @@ jobs:
         run: |
           node - <<'NODE'
           const fs = require("node:fs");
+          const { ethers } = require("ethers");
           const report = JSON.parse(fs.readFileSync("worldchain-mainnet-fork-simulation.json", "utf8"));
           if (report.deploymentMode !== "local-fork-simulation") throw new Error("The CI artifact must be explicitly marked as a local fork simulation, never as a production deployment.");
           const expectedOwner = "0xB893c1812872C9fAae545c58212b26b5929B96f8";
@@ -168,6 +169,18 @@ jobs:
               report.seasonLiquidityFeeKeeper?.toLowerCase() !== "0x05db2339b2c885cdfb3d8d3b3119653f1e9c4102" ||
               report.creatorTreasury?.toLowerCase() !== "0x000000000000000000000000000000000000beef") {
             throw new Error("Daily LP fee settler, fixed creator treasury or dedicated Keeper was not configured in the fork deployment.");
+          }
+          const secondSeason = report.secondSeasonE2E;
+          if (secondSeason?.status !== "success" ||
+              BigInt(secondSeason.seasonId || "0") < 2n ||
+              !nonzero(secondSeason.liquidityManager) ||
+              !nonzero(secondSeason.liquidityHook) ||
+              !nonzero(secondSeason.feeSettler) ||
+              !nonzero(secondSeason.productionFinalizer) ||
+              secondSeason.reservedSeasonTokens !== ethers.parseEther("20000000").toString() ||
+              secondSeason.initialPoolSeeded !== false ||
+              secondSeason.wldTransferredToLiquidityManager !== "0") {
+            throw new Error("The second-season end-to-end fork deployment, 20m reserve or no-WLD/no-seed invariant was not verified.");
           }
           const dailyFees = v4?.dailyFeeSettlement;
           if (dailyFees?.status !== "success" ||
