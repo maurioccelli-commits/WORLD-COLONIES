@@ -188,7 +188,7 @@ contract CombatConsumables is Ownable, ReentrancyGuard {
         uint256 unitPrice = seasonManager.attackBoostPriceOf(seasonId);
         if (unitPrice == 0) revert InvalidPrice();
         uint256 total = unitPrice * quantity;
-        (uint256 prize, uint256 development, uint256 liquidity, uint256 creator) = _collect(total);
+        (uint256 prize, uint256 development, uint256 liquidity, uint256 creator) = _collect(total, quantity);
         attackBoostBalanceOf[msg.sender] += quantity;
         emit AttackBoostsPurchased(msg.sender, quantity, total, prize, development, liquidity, creator);
     }
