@@ -148,6 +148,13 @@ async function main() {
   }
   const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
   if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
+  if (chainId === 480 && (process.env.LAND_PRESALE_DURATION_SECONDS === undefined || process.env.LAND_PRESALE_DURATION_SECONDS.trim() === "")) {
+    throw new Error("LAND_PRESALE_DURATION_SECONDS must be explicitly configured before creating a World Chain Mainnet season.");
+  }
+  const landPresaleDurationSeconds = BigInt(process.env.LAND_PRESALE_DURATION_SECONDS || "0");
+  if (landPresaleDurationSeconds < 0n || landPresaleDurationSeconds > 0xffffffffffffffffn) {
+    throw new Error("LAND_PRESALE_DURATION_SECONDS must be a non-negative uint64 value.");
+  }
   if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
 
   const simulationStartBlock = await ethers.provider.getBlockNumber();
@@ -202,6 +209,11 @@ async function main() {
   const deploymentBlock = seasonTokenCreationReceipt.blockNumber;
   const seasonId = await manager.seasonCount();
   await (await manager.setSeasonPrices(seasonId, ethers.parseEther(landPriceWld), ethers.parseEther(avatarPriceWld), ethers.parseEther(shieldPriceWld), ethers.parseEther(attackBoostPriceWld))).wait();
+  const presaleDurationTx = await manager.setSeasonLandPresaleDuration(seasonId, landPresaleDurationSeconds);
+  const presaleDurationReceipt = await presaleDurationTx.wait();
+  if (!presaleDurationReceipt || presaleDurationReceipt.status !== 1) {
+    throw new Error("Could not verify the Season 1 land presale duration configuration receipt.");
+  }
 
   // Ranking is calculated by the external event indexer. The vault stores only
   // a reviewed Merkle root and pays each winner against an individual proof.
@@ -457,6 +469,7 @@ async function main() {
     seasonId: seasonId.toString(),
     seasonStart: seasonStart.toString(),
     seasonDurationSeconds: Number(seasonDurationDays * 86400n),
+    landPresaleDurationSeconds: landPresaleDurationSeconds.toString(),
     deploymentBlock,
     indexerFromBlock: deploymentBlock,
     seasonTokenCreationBlock: deploymentBlock,
