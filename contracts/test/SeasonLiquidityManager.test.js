@@ -157,14 +157,15 @@ describe("SeasonLiquidityManager", function () {
     await wld.mint(await liquidity.getAddress(), 1000);
     await cly.mint(await liquidity.getAddress(), 1000);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
+    // Subsequent contributions may use WLD alone, seasonal token alone, or both currencies.
     const seasonTokenIsCurrency0 = (await liquidity.currency0()).toLowerCase() === (await cly.getAddress()).toLowerCase();
-    await expect(liquidity.increaseLiquidity(
-      50000,
+    await liquidity.increaseLiquidity(
+      25000,
       seasonTokenIsCurrency0 ? 0 : 1000,
       seasonTokenIsCurrency0 ? 1000 : 0,
       now + 3600
-    )).to.be.revertedWithCustomError(liquidity, "InvalidPoolConfiguration");
-    await liquidity.increaseLiquidity(50000, seasonTokenIsCurrency0 ? 1000 : 0, seasonTokenIsCurrency0 ? 0 : 1000, now + 3600);
+    );
+    await liquidity.increaseLiquidity(25000, 1000, 1000, now + 3600);
     expect(await positionManager.getPositionLiquidity(1)).to.equal(initialLiquidity + 50000n);
 
     const beforeWld = await wld.balanceOf(treasury.address);
