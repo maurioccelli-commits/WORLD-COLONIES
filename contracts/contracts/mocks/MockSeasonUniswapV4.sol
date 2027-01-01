@@ -19,13 +19,21 @@ contract MockSeasonV4PoolManager {
     bool public initialized;
     MockSeasonV4PoolKey public poolKey;
     uint160 public sqrtPriceX96;
+    bytes32 private slot0StorageKey;
 
     function initialize(MockSeasonV4PoolKey calldata key, uint160 sqrtPrice) external returns (int24) {
         require(!initialized, "ALREADY_INITIALIZED");
         initialized = true;
         poolKey = key;
         sqrtPriceX96 = sqrtPrice;
+        bytes32 poolId = keccak256(abi.encode(key));
+        slot0StorageKey = keccak256(abi.encodePacked(poolId, bytes32(uint256(6))));
         return sqrtPrice > (uint160(1) << 96) ? int24(99039) : int24(-99040);
+    }
+
+    function extsload(bytes32 slot) external view returns (bytes32) {
+        if (slot == slot0StorageKey) return bytes32(uint256(sqrtPriceX96));
+        return bytes32(0);
     }
 }
 
