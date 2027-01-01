@@ -155,6 +155,33 @@ body.home-page .wallet #walletState{display:inline!important}
 #page-rules .ruleDetail td:first-child{color:#a8e2df;font-weight:800}
 #page-rules .ruleDetail .rulesNote{margin-top:14px;color:#b8cbd7;line-height:1.55}
 @media(max-width:520px){.rulesCards{grid-template-columns:1fr}.rulesCard{min-height:78px;padding:13px}.ruleDetail{padding:12px}.ruleDetail th,.ruleDetail td{padding:9px 7px}}
+/* Persistent phase and action-permission HUD */
+.phaseHud{position:sticky;top:7px;z-index:1100;margin:10px 0 14px;padding:12px 14px;border:1px solid #397184;border-radius:15px;background:#071522f2;box-shadow:0 8px 28px #0008;backdrop-filter:blur(16px)}
+.phaseHudTop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.phaseHudTop strong{display:block;font-size:20px;letter-spacing:.04em;color:#d8fff2}
+.phaseTimers{display:flex;gap:12px;flex-wrap:wrap}
+.phaseTimers>div{min-width:120px;padding:7px 10px;border:1px solid #2b4d61;border-radius:10px;background:#0b1d2b}
+.phaseTimers small,.phaseTimers b{display:block}
+.phaseTimers small{font-size:10px;color:#9db5c5}
+.phaseTimers b{font-size:15px;font-variant-numeric:tabular-nums;color:#f3d28a}
+.phasePermissionGroups{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.phaseGroupLabel{display:block;margin-bottom:5px;font-size:10px;font-weight:900;letter-spacing:.08em;color:#9db5c5}
+.phaseActions{display:flex;gap:5px;flex-wrap:wrap}
+.phaseAction{display:inline-flex;align-items:center;gap:4px;padding:5px 8px;border:1px solid;border-radius:8px;font-size:11px;font-weight:750}
+.phaseAction.allowed{border-color:#28775e;background:#0c2b24;color:#aaf0ce}
+.phaseAction.blocked{border-color:#75434a;background:#301b22;color:#ffc2c2}
+.phaseSaleStatus{margin-top:8px;padding-top:7px;border-top:1px solid #29465a;font-size:11px;color:#b6cfdb}
+@media(max-width:520px){.phaseHud{padding:10px}.phaseHudTop strong{font-size:17px}.phaseTimers{width:100%;gap:6px}.phaseTimers>div{flex:1;min-width:0}.phaseTimers b{font-size:13px}.phasePermissionGroups{grid-template-columns:1fr;gap:7px}.phaseAction{font-size:10px;padding:4px 6px}}
+.world-view .wrap>.phaseHud{position:fixed;top:7px;left:50%;transform:translateX(-50%);width:min(900px,calc(100vw - 20px));margin:0;z-index:1300;padding:8px 10px}
+.world-view .phaseHudTop strong{font-size:15px}
+.world-view .phaseTimers>div{padding:4px 7px}
+.world-view .phaseTimers b{font-size:12px}
+.world-view .phasePermissionGroups{margin-top:5px}
+.world-view .phaseAction{font-size:9px;padding:3px 5px}
+.world-view #page-combat .worldExit{top:150px}
+.world-view #page-combat .globeWallet{top:150px}
+.world-view #page-combat .globeHud{top:195px}
+@media(max-width:520px){.world-view .wrap>.phaseHud{padding:7px}.world-view .phaseHudTop strong{font-size:13px}.world-view .phaseTimers{width:auto}.world-view .phaseTimers>div{min-width:85px}.world-view .phasePermissionGroups{grid-template-columns:1fr 1fr;gap:5px}.world-view .phaseAction{font-size:8px;padding:3px 4px}.world-view #page-combat .worldExit,.world-view #page-combat .globeWallet{top:154px}.world-view #page-combat .globeHud{top:194px}}
 </style>
 </head>
 <body class="home-page">
@@ -181,6 +208,21 @@ body.home-page .wallet #walletState{display:inline!important}
   <button class="tab" data-tab="rules" aria-label="Reglas"><span class="hudIcon" aria-hidden="true">📜</span><span>Reglas</span></button>
   <button class="tab hidden" id="adminTab" data-tab="admin">Administración</button>
 </nav>
+
+<aside id="phaseHud" class="phaseHud hidden" aria-live="polite" aria-label="Fase actual y acciones permitidas">
+  <div class="phaseHudTop">
+    <div><div class="eyebrow">Estado de temporada</div><strong id="phaseHudTitle">Consultando fase…</strong></div>
+    <div class="phaseTimers">
+      <div><small id="phaseNextLabel">Próxima transición</small><b id="phaseNextCountdown">—</b></div>
+      <div><small>Fin de temporada</small><b id="phaseEndCountdown">—</b></div>
+    </div>
+  </div>
+  <div class="phasePermissionGroups">
+    <div><small class="phaseGroupLabel">ACCIONES PERMITIDAS</small><div id="phaseAllowed" class="phaseActions"></div></div>
+    <div><small class="phaseGroupLabel">ACCIONES NO PERMITIDAS</small><div id="phaseBlocked" class="phaseActions"></div></div>
+  </div>
+  <div id="phaseSaleStatus" class="phaseSaleStatus">Verificando disponibilidad de compra…</div>
+</aside>
 
 <section id="page-colony" class="page active">
   <section class="panel" style="margin-bottom:12px">
@@ -603,6 +645,7 @@ body.home-page .wallet #walletState{display:inline!important}
 <script src="./modules/refresh-coordinator.js"></script>
 <script src="./modules/core.js"></script>
 <script src="./modules/seasons.js"></script>
+<script src="./modules/phase-hud.js"></script>
 <script src="./modules/tokens.js"></script>
 <script src="./modules/wallet.js"></script>
 <script src="./modules/parcels.js"></script>
