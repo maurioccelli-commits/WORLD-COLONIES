@@ -60,15 +60,15 @@ Limitación conocida: todavía se requiere una sola instancia del indexador por 
 
 - Reparto de ventas: 72,5% premios / 12,5% desarrollo y operación / 10% creador / 5% tesorería de liquidez.
 - Los precios iniciales de referencia son parcela 1 WLD, avatar 2,50 WLD, escudo 0,05 WLD y potenciador 0,05 WLD; precios configurables por temporada antes de iniciar y congelados al comenzar.
-- CLY para emparejar liquidez AMM proviene de la tesorería del proyecto. El gestor AMM todavía debe implementarse; no volver a preguntar por la fuente de CLY.
+- token de temporada para emparejar liquidez AMM proviene de la tesorería del proyecto. El gestor AMM todavía debe implementarse; no volver a preguntar por la fuente de token de temporada.
 - Las parcelas se venden durante toda la temporada.
 - Los avatares se habilitan automáticamente al comenzar fase 2 según reloj on-chain.
-- El robo afecta únicamente la producción pendiente no reclamada que sigue en la parcela; nunca el CLY ya reclamado/acreditado en la wallet.
-- El ataque no bloquea ni quema el CLY asignado a los avatares.
-- Defensa y ataque se asignan manualmente por ronda de seis horas; el CLY asignado no se quema.
+- El robo afecta únicamente la producción pendiente no reclamada que sigue en la parcela; nunca el token de temporada ya reclamado/acreditado en la wallet.
+- El ataque no bloquea ni quema el token de temporada asignado a los avatares.
+- Defensa y ataque se asignan manualmente por ronda de seis horas; el token de temporada asignado no se quema.
 - Escudo: 0,05 WLD, 3 horas, máximo dos usos diarios por parcela.
 - Potenciador: 0,05 WLD, +25 puntos porcentuales fijos por ataque, máximo 125%.
-- Ranking: indexador externo de hasta 100 ganadores; puntuación histórica on-chain como fuente de verdad; snapshot/Merkle al cierre; claim exige parcela de la temporada y quema CLY equivalente a la puntuación exacta antes de pagar.
+- Ranking: indexador externo de hasta 100 ganadores; puntuación histórica on-chain como fuente de verdad; snapshot/Merkle al cierre; claim exige parcela de la temporada y quema token de temporada equivalente a la puntuación exacta antes de pagar.
 - Los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo; premios no reclamados siguen la regla de 30 días.
 - No habrá auditoría externa paga.
 
