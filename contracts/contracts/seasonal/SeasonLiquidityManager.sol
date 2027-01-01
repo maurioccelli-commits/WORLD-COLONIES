@@ -268,8 +268,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         );
     }
 
-    /// @notice Adds liquidity to the existing position using new WLD and CLY transferred into this manager.
-    /// @dev The position NFT stays in this contract so future top-ups and controlled withdrawals remain possible.
+    /// @notice Adds liquidity to the existing position using only the seasonal token.
+    /// @dev The position NFT stays in this contract; WLD is never accepted as a top-up asset.
     function increaseLiquidity(
         uint256 liquidity,
         uint128 amount0Max,
@@ -280,6 +280,12 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         if (
             positionManager.ownerOf(positionTokenId) != address(this) ||
             liquidity == 0 || (amount0Max == 0 && amount1Max == 0) || deadline < block.timestamp
+        ) revert InvalidPoolConfiguration();
+
+        bool seasonTokenIsCurrency0 = currency0 == address(cly);
+        if (
+            (seasonTokenIsCurrency0 && (amount0Max == 0 || amount1Max != 0)) ||
+            (!seasonTokenIsCurrency0 && (amount1Max == 0 || amount0Max != 0))
         ) revert InvalidPoolConfiguration();
 
         IERC20 asset0 = IERC20(currency0);
@@ -369,8 +375,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         );
     }
 
-    /// @notice Permanently cancels an unseeded pool after the three-day presale has ended.
-    /// @dev Cancellation makes the accumulated WLD and unused CLY recoverable without waiting for season end.
+    /// @notice Permanently cancels an unseeded pool after its configured presale window has ended.
+    /// @dev Cancellation makes any unused WLD and seasonal tokens recoverable without waiting for season end.
     function cancelUnseededPool() external onlyOwner {
         if (poolSeeded) revert PoolAlreadySeeded();
         if (seedCancelled) revert SeedAlreadyCancelled();
@@ -379,7 +385,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         seedCancelled = true;
     }
 
-    /// @notice Recovers WLD/CLY after explicit post-presale cancellation or season end, if never seeded.
+    /// @notice Recovers WLD/season tokens after explicit post-presale cancellation or season end, if never seeded.
     function recoverUnseededFunds(address token, address recipient, uint256 amount) external onlyOwner nonReentrant {
         if (poolSeeded) revert PoolAlreadySeeded();
         if (recipient == address(0) || (token != address(wld) && token != address(cly))) revert InvalidResidualToken();
