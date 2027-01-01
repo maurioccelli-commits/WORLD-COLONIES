@@ -86,6 +86,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard, IUnlockCallback {
     uint256 public immutable seasonId;
 
     address public creatorTreasury;
+    address public feeAutomationKeeper;
     uint64 public lastFeeCollectionAt;
     uint64 public constant FEE_COLLECTION_INTERVAL = 1 days;
 
@@ -135,6 +136,9 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard, IUnlockCallback {
     error InvalidActivePosition();
     error CreatorTreasuryNotConfigured();
     error CreatorTreasuryAlreadyConfigured();
+    error FeeAutomationKeeperNotConfigured();
+    error FeeAutomationKeeperAlreadyConfigured();
+    error UnauthorizedFeeAutomationKeeper();
     error FeeCollectionTooEarly(uint256 nextAvailableAt);
     error FeeSwapExpired();
     error UnauthorizedPoolManager();
@@ -168,6 +172,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard, IUnlockCallback {
     event LiquidityPositionDecreased(uint256 indexed positionTokenId, address indexed recipient, uint256 liquidityRemoved, uint256 amount0Received, uint256 amount1Received);
     event LiquidityFeesCollected(uint256 indexed positionTokenId, address indexed recipient, uint256 amount0Received, uint256 amount1Received);
     event CreatorTreasuryConfigured(address indexed creatorTreasury);
+    event FeeAutomationKeeperConfigured(address indexed keeper);
     event DailyLiquidityFeesSettled(uint256 indexed seasonId, uint256 indexed timestamp, uint256 wldFeesCollected, uint256 seasonTokenFeesCollected, uint256 wldFromSwap, uint256 wldTransferred);
 
     constructor(
@@ -227,6 +232,14 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard, IUnlockCallback {
         if (creatorTreasury_ == address(0) || creatorTreasury_ == address(this)) revert ZeroAddress();
         creatorTreasury = creatorTreasury_;
         emit CreatorTreasuryConfigured(creatorTreasury_);
+    }
+
+    /// @notice Fixes the limited automation EOA that may trigger the daily fee cycle.
+    function setFeeAutomationKeeper(address keeper_) external onlyOwner {
+        if (feeAutomationKeeper != address(0)) revert FeeAutomationKeeperAlreadyConfigured();
+        if (keeper_ == address(0) || keeper_ == address(this)) revert ZeroAddress();
+        feeAutomationKeeper = keeper_;
+        emit FeeAutomationKeeperConfigured(keeper_);
     }
 
     /// @notice Authorizes one season-bound sales contract to report completed unit sales.
@@ -624,6 +637,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard, IUnlockCallback {
     {
         if (!poolSeeded) revert PoolNotSeeded();
         if (creatorTreasury == address(0)) revert CreatorTreasuryNotConfigured();
+        if (feeAutomationKeeper == address(0)) revert FeeAutomationKeeperNotConfigured();
+        if (msg.sender != feeAutomationKeeper) revert UnauthorizedFeeAutomationKeeper();
         if (deadline < block.timestamp) revert InvalidPoolConfiguration();
         uint256 nextAvailableAt = uint256(lastFeeCollectionAt) + FEE_COLLECTION_INTERVAL;
         if (lastFeeCollectionAt != 0 && block.timestamp < nextAvailableAt) {
