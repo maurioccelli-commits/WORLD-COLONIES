@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("SeasonLiquidityHook", function () {
-  async function fixture(minimumReserve = ethers.parseEther("1000")) {
+  async function fixture(minimumReserve = 1000n) {
     const [owner, outsider] = await ethers.getSigners();
     const Token = await ethers.getContractFactory("MockWLD");
     const wld = await Token.deploy();
@@ -89,7 +89,7 @@ describe("SeasonLiquidityHook", function () {
   });
 
   it("rejects an initial LP deposit that cannot satisfy the configured reserve", async function () {
-    const { hook, poolManager, key } = await fixture(ethers.parseEther("2500"));
+    const { hook, poolManager, key } = await fixture(2500n);
     await expect(poolManager.callAfterAddLiquidity(await hook.getAddress(), key, addParams, -2000))
       .to.be.revertedWithCustomError(hook, "ReserveWouldBeBreached");
     expect(await hook.trackedSeasonTokenInventory()).to.equal(0n);
