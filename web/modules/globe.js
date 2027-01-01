@@ -360,7 +360,7 @@ async function selectGlobeLand(id){
   const shieldButton=$("targetShieldBtn");
   if(shieldButton){shieldButton.style.display=mine&&!!combatConsumables?"":"none";shieldButton.disabled=!mine||shields===0n||BigInt(shieldUntil)>BigInt(Math.floor(Date.now()/1000));}
   if(!mine&&combat&&!canAttack){
-   const reason=accumulated===0n?"Esta parcela no tiene producción pendiente sin reclamar.":!attackPhase?"Los ataques no están habilitados en esta fase.":alreadyTargeted?"Ya atacaste esta parcela durante esta ronda de seis horas.":avatarCount<=used?"Ya utilizaste los ataques disponibles para tus avatares en esta ronda.":attackPercent===0?"No alcanzás el mínimo de CLY por avatar para atacar.":"No se puede atacar en este momento.";
+   const reason=accumulated===0n?"Esta parcela no tiene producción pendiente sin reclamar.":!attackPhase?"Los ataques no están habilitados en esta fase.":alreadyTargeted?"Ya atacaste esta parcela durante esta ronda de seis horas.":avatarCount<=used?"Ya utilizaste los ataques disponibles para tus avatares en esta ronda.":attackPercent===0?"No alcanzás el mínimo de token de temporada por avatar para atacar.":"No se puede atacar en este momento.";
    notice("targetNotice",reason,"warn");
   }
  }catch(e){
