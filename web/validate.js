@@ -14,6 +14,7 @@ const expectedOrder = [
   "modules/refresh-coordinator.js",
   "modules/core.js",
   "modules/seasons.js",
+  "modules/phase-hud.js",
   "modules/tokens.js",
   "modules/wallet.js",
   "modules/parcels.js",
@@ -54,6 +55,7 @@ const avatarSource = fs.readFileSync(path.join(__dirname, "modules", "avatars.js
 const adminSource = fs.readFileSync(path.join(__dirname, "modules", "admin.js"), "utf8");
 const rewardsSource = fs.readFileSync(path.join(__dirname, "modules", "rewards.js"), "utf8");
 const seasonsSource = fs.readFileSync(path.join(__dirname, "modules", "seasons.js"), "utf8");
+const phaseHudSource = fs.readFileSync(path.join(__dirname, "modules", "phase-hud.js"), "utf8");
 const tokensSource = fs.readFileSync(path.join(__dirname, "modules", "tokens.js"), "utf8");
 const productionSource = fs.readFileSync(path.join(__dirname, "modules", "production.js"), "utf8");
 const combatSource = fs.readFileSync(path.join(__dirname, "modules", "combat.js"), "utf8");
@@ -271,6 +273,16 @@ if (!sources.some(source => source.includes(" const page=tab;"))) {
   throw new Error("HUD destinations must route directly to their independent pages.");
 }
 
+if (!html.includes('id="phaseHud"') ||
+    !html.includes('id="phaseAllowed"') ||
+    !html.includes('id="phaseBlocked"') ||
+    !html.includes('id="phaseNextCountdown"') ||
+    !html.includes('id="phaseEndCountdown"') ||
+    !phaseHudSource.includes("function phasePermissionsFor") ||
+    !phaseHudSource.includes('label:"Cobro de producción",allowed:false') ||
+    !phaseHudSource.includes("isLandSalesWindowOpen")) {
+  throw new Error("The persistent phase HUD must show the approved action matrix and live countdowns.");
+}
 if (!html.includes("WORLD COLONIES no añade una comisión propia")) {
   throw new Error("The market page must state that the game adds no direct swap fee.");
 }
@@ -281,6 +293,7 @@ require(path.join(__dirname, "modules", "refresh-coordinator.test.js"));
 require(path.join(__dirname, "modules", "combat.test.js"));
 require(path.join(__dirname, "modules", "parcels.test.js"));
 require(path.join(__dirname, "modules", "core.test.js"));
+require(path.join(__dirname, "modules", "phase-hud.test.js"));
 require(path.join(__dirname, "modules", "land-purchase-journal.test.js"));
 require(path.join(__dirname, "modules", "admin-health.test.js"));
 require(path.join(__dirname, "modules", "season-creator.test.js"));
