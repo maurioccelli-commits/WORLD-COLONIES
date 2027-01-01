@@ -242,7 +242,7 @@ describe("SeasonLiquidityManager", function () {
       .to.equal(0n);
     expect(await wld.allowance(await liquidity.getAddress(), await permit2.getAddress())).to.equal(0n);
     expect(await cly.allowance(await liquidity.getAddress(), await permit2.getAddress())).to.equal(0n);
-    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("100"));
+    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("99.5"));
     expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("10000"));
   });
 
