@@ -31,7 +31,7 @@ describe("SeasonManager and SeasonToken", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
-  it("creates a unique token and fixes a 15-day immutable season window", async function () {
+  it("creates a unique token and uses the explicitly supplied season duration", async function () {
     const { manager, token, start } = await deployFixture();
     const season = await manager.seasons(1);
     expect(season.token).to.equal(await token.getAddress());
