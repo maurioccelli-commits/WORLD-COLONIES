@@ -19,10 +19,10 @@ Este runbook describe los pasos posteriores a la integración en `main`. Ningún
 
 1. Confirmar el commit exacto de `main` que se desplegará y que los checks de ese código estén verdes.
 2. Confirmar chain ID 480, RPC, dirección oficial WLD, tesorerías y direcciones de Uniswap v4.
-3. Verificar Safe administrativa 1/1 `0x9980305c44450fC469b307640F6861eCE6Ec2cA2`, su EOA propietaria y ausencia de módulos no autorizados.
+3. Verificar que `ADMIN_OWNER_ADDRESS` sea la EOA controladora `0xB893...96f8`; validar por separado la Safe `0x9980305c44450fC469b307640F6861eCE6Ec2cA2` como 1/1, con esa EOA como único owner y sin módulos habilitados.
 4. Confirmar saldo de ETH nativo para cada EOA operativa; WLD no paga gas en World Chain.
 5. Confirmar duración de temporada, precios, direcciones de módulos, pozo y tesorerías.
-6. Aprobar expresamente el cap CLY de liquidez y el tamaño/capital de la primera posición.
+6. Verificar fondeo explícito de la siembra inicial dual: 1 WLD + 20.000 tokens de la temporada. No asumir que el deployer aporta el WLD.
 7. Confirmar que indexador, API, worker y finalizador están listos y que las operaciones de wallet están separadas.
 8. No continuar si alguna dirección, permiso, saldo o parámetro no está verificado.
 
@@ -32,8 +32,8 @@ Este runbook describe los pasos posteriores a la integración en `main`. Ningún
 - Avatar: 2,50 WLD.
 - Escudo y potenciador: 0,05 WLD cada uno.
 - Reparto contractual único de todos los ingresos de la DApp: 72,5% premios / 12,5% desarrollo y operación (incluido el gas de la DApp) / 10% creador / 5% liquidez.
-- Precio de referencia CLY: 0,00005 WLD.
-- Uniswap v4: fee 0,30% (3000), tick spacing 60, Hook cero.
+- Seed inicial Uniswap v4: 1 WLD + 20.000 tokens de la temporada; el ratio solo determina el precio de apertura, no un precio fijo.
+- Uniswap v4: fee 0,30% (3000), tick spacing 60 y Hook regulador con dirección CREATE2 válida. El Hook impide agotar la reserva de tokens de temporada sin fijar el precio.
 - Los precios se configuran por temporada antes del inicio y quedan congelados al comenzar.
 - La duración se configura al crear la temporada; las tres fases son iguales.
 
@@ -44,7 +44,7 @@ Usar los scripts de despliegue del directorio `contracts` según el estado de la
 Antes de firmar, verificar:
 - chain ID 480 y bytecode de cada dependencia.
 - direcciones de WLD, tesorerías y contratos Uniswap v4.
-- Safe 1/1 como autoridad administrativa y propietario previsto de los contratos.
+- `ADMIN_OWNER_ADDRESS` como EOA controladora; validar la Safe 1/1 por separado. No usar la dirección Safe como `ADMIN_OWNER_ADDRESS`.
 - relaciones entre SeasonManager, ProductionEngine, LandProgression, CombatEngine, CombatConsumables, ventas y MerklePrizeVault.
 - módulo 9 de consumibles operativo, precios correctos y ventas autorizadas.
 - pausas, límites, roles y permisos de minter/finalizer.
@@ -54,17 +54,19 @@ No pegar claves privadas en chat, issues, repositorio ni logs. Las firmas de Saf
 
 ## 5. Liquidez Uniswap v4
 
-La integración SeasonLiquidityManager está implementada y probada en fork local. La prueba de fork no es un despliegue real.
+La integración no se considera productiva hasta que el Hook regulador y la gestión de liquidez estén integrados y probados.
 
-- El 5% WLD de todos los ingresos de la DApp es la única fuente de WLD para la primera posición.
-- Se procesa por lotes de 10 ventas; al cierre de la preventa de tres días se procesa el remanente parcial.
-- La contraparte CLY procede de la tesorería del proyecto mediante la ruta administrativa limitada, previa al inicio y con destino fijo.
-- Precio 0,00005 WLD/CLY, fee 3000 y tick spacing 60 están fijados.
-- Falta aprobación del cap CLY, capital/tamaño de posición y parámetros operativos finales.
-- El owner/Safe debe ejecutar explícitamente la inicialización/siembra atómica con ambos activos disponibles. La recepción del WLD no añade LP automáticamente.
-- Si no se cuenta con CLY suficiente tras la preventa, revisar la opción contractual de cancelar el pool no sembrado y recuperar los fondos no utilizados.
+- La primera posición se inicializa con 1 WLD + 20.000 tokens de la temporada, en una operación atómica. El origen de ambos activos debe estar provisionado y verificado explícitamente; el script no debe transferir fondos de forma implícita.
+- El precio inicial surge de la proporción aportada. No se garantiza ni se fija un precio posterior.
+- El 5% WLD de todas las ventas comerciales se acumula en `SeasonLiquidityManager`.
+- Un contador global por temporada suma unidades de parcelas, avatares, escudos, potenciadores y demás artículos. Cada 10 unidades dispara un intento de aporte LP secundario.
+- El contador sigue activo desde la apertura de preventa hasta el segundo exacto del snapshot final de temporada. El remanente menor a 10 se procesa solo en ese snapshot final, nunca al cierre de preventa.
+- Los aportes secundarios usan el precio vigente del pool, consultado on-chain mediante `StateLibrary`, sin ratio fijo y sin swaps. WLD no utilizado queda pendiente.
+- La posición secundaria es una NFT distinta de la posición inicial y usa fee 3000, tick spacing 60 y rango −887.220/+887.220.
+- El Hook forma parte del `PoolKey` al inicializar el pool. Debe regular el inventario del token de temporada y revertir atómicamente cualquier swap que lo agote por debajo de la reserva configurada. Su dirección debe minarse con CREATE2 y sus permisos deben coincidir con los bits de dirección.
+- No inventar un umbral económico de reserva. Debe ser un parámetro de configuración aprobado antes de producción.
+- No utilizar el pozo de premios ni las tesorerías de desarrollo/creador para financiar liquidez.
 
-No utilizar el pozo de premios ni las tesorerías de desarrollo/creador para financiar liquidez.
 
 ## 6. World App / MiniKit
 
