@@ -140,7 +140,7 @@ jobs:
           if (Number(report.seasonDurationSeconds) !== 3 * 24 * 60 * 60) throw new Error("Fork report season duration is not 3 days.");
           const nonzero = value => typeof value === "string" && /^0x[0-9a-fA-F]{40}$/.test(value) && !/^0x0{40}$/i.test(value);
           if (!nonzero(report.gasReserve) || !nonzero(report.gasReserveAdapter) ||
-              report.gasReserveConfiguration?.operator?.toLowerCase() !== "0x289eb5e14f2679c1824e2fc e51 ebee6f033f4e6f".replaceAll(" ","") ||
+              report.gasReserveConfiguration?.operator?.toLowerCase() !== "0x289eb5e14f2679c1824e2fce51ebee6f033f4e6f" ||
               report.gasReserveConfiguration?.keeper?.toLowerCase() !== "0x05db2339b2c885cdfb3d8d3b3119653f1e9c4102" ||
               report.gasReserveConfiguration?.adapter?.toLowerCase() !== report.gasReserveAdapter.toLowerCase()) {
             throw new Error("GasReserve/adapter deployment or approved operator/Keeper wiring is missing.");
