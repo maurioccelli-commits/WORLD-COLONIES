@@ -29,7 +29,6 @@ const MANAGER_ABI = [
   "function setSeasonClosureModules(uint256 seasonId,address productionEngine,address prizeVault)",
   "function configureLiquidityTreasury(uint256 seasonId,address treasury,uint256 mintCap)",
   "function mintLiquidityTreasury(uint256 seasonId,uint256 amount)",
-  "function setParcelSale(address sale)"
 ];
 const VAULT_ABI = [
   "function owner() view returns(address)",
@@ -118,6 +117,42 @@ async function deploy(name, args) {
   return contract;
 }
 
+
+async function deploySeasonLiquidityHook({ poolManagerAddress, wldAddress, seasonTokenAddress, ownerAddress, minimumReserve }) {
+  const create2Deployer = await deploy("SeasonLiquidityHookDeployer", []);
+  const factory = await ethers.getContractFactory("SeasonLiquidityHook");
+  const encodedConstructor = ethers.AbiCoder.defaultAbiCoder().encode(
+    ["address", "address", "address", "address", "uint256"],
+    [poolManagerAddress, wldAddress, seasonTokenAddress, ownerAddress, minimumReserve]
+  );
+  const initCode = ethers.concat([factory.bytecode, encodedConstructor]);
+  const initCodeHash = ethers.keccak256(initCode);
+  const requiredFlags = 0x3550n;
+  const flagMask = 0x3fffn;
+  const deployerAddress = await create2Deployer.getAddress();
+  let salt;
+  let hookAddress;
+  for (let nonce = 0n; nonce < 1_000_000n; nonce++) {
+    const candidateSalt = ethers.zeroPadValue(ethers.toBeHex(nonce), 32);
+    const candidate = ethers.getCreate2Address(deployerAddress, candidateSalt, initCodeHash);
+    if ((BigInt(candidate) & flagMask) === requiredFlags) {
+      salt = candidateSalt;
+      hookAddress = candidate;
+      break;
+    }
+  }
+  if (!salt || !hookAddress) throw new Error("No se pudo calcular una dirección CREATE2 válida para SeasonLiquidityHook.");
+  await (await create2Deployer.deploy(salt, initCode)).wait();
+  if ((await ethers.provider.getCode(hookAddress)) === "0x") {
+    throw new Error("CREATE2 no desplegó SeasonLiquidityHook en la dirección calculada.");
+  }
+  return {
+    hook: await ethers.getContractAt("SeasonLiquidityHook", hookAddress),
+    create2Deployer,
+    salt
+  };
+}
+
 async function main() {
   const network = await ethers.provider.getNetwork();
   const chainId = Number(network.chainId);
@@ -127,9 +162,6 @@ async function main() {
       (process.env.ALLOW_WORLDCHAIN_MAINNET_DEPLOYMENT !== "YES" ||
        process.env.WORLDCHAIN_MAINNET_DEPLOYMENT_CONFIRMATION !== "WORLD-COLONIES-REAL-SEASON")) {
     throw new Error("Mainnet bloqueada: faltan las dos confirmaciones explícitas de despliegue.");
-  }
-  if (publicWorldChainMainnet && process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER !== "true") {
-    throw new Error("Mainnet requiere desplegar SeasonLiquidityManager y enrutar el 5% de todos los ingresos de la DApp.");
   }
   const [operator] = await ethers.getSigners();
   if (!operator) throw new Error("Falta DEPLOYER_PRIVATE_KEY para desplegar los contratos.");
@@ -183,7 +215,7 @@ async function main() {
     manager.owner(), vault.owner(), new ethers.Contract(registryAddress, REGISTRY_ABI, ethers.provider).owner(),
     vault.wld(), manager.seasons(seasonId), manager.seasonLandNFT(seasonId), manager.seasonAvatarNFT(seasonId),
     manager.eventEngineForSeason(seasonId), manager.landPriceOf(seasonId), manager.avatarPriceOf(seasonId),
-    manager.shieldPriceOf(seasonId), manager.attackBoostPriceOf(seasonId), manager.landPresaleDurationOf(seasonId)
+    manager.shieldPriceOf(seasonId), manager.attackBoostPriceOf(seasonId), manager.landPresaleDuration(seasonId)
   ]);
   for (const [label, owner] of [["SeasonManager", managerOwner], ["PrizeVault", vaultOwner], ["PlayerRegistry", registryOwner]]) {
     if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a ADMIN_OWNER_ADDRESS.");
@@ -263,54 +295,127 @@ async function main() {
     ...revenueSplit
   ]);
 
-  // Optional per-season Uniswap v4 manager on World Chain Mainnet.
+  // Every season gets its own v4 Hook and SeasonLiquidityManager. The pool is NOT seeded here.
   const deployLiquidityManager = process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER === "true";
-  if (deployLiquidityManager) {
-    throw new Error("Este helper no despliega el PoolManager/Hook v4 ni configura el fee settler. Desplegá SeasonLiquidityManager desde deploy.js y pasá su dirección existente en LIQUIDITY_TREASURY_ADDRESS.");
-  }
   let liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
   let liquidityManager = null;
-  if (deployLiquidityManager && liquidityTreasuryAddress) {
-    throw new Error("Do not combine DEPLOY_SEASON_LIQUIDITY_MANAGER with LIQUIDITY_TREASURY_ADDRESS; choose one destination.");
-  }
+  let liquidityHook = null;
   let liquidityClyMintCap = 0n;
-  let liquidityClyMintAmount = 0n;
+  const liquidityClyMintAmount = ethers.parseEther("20000000");
+  if (deployLiquidityManager && liquidityTreasuryAddress) {
+    throw new Error("No combines DEPLOY_SEASON_LIQUIDITY_MANAGER con LIQUIDITY_TREASURY_ADDRESS.");
+  }
+  if (publicWorldChainMainnet && !deployLiquidityManager && !liquidityTreasuryAddress) {
+    throw new Error("Mainnet requiere desplegar el gestor de liquidez de esta temporada o indicar uno ya desplegado para el mismo seasonId.");
+  }
   if (deployLiquidityManager) {
-    if (liquidityTreasuryConfigured) throw new Error("La tesorería CLY de esta temporada ya está configurada; no se reemplaza ni se vuelve a mintear.");
-    if (!process.env.LIQUIDITY_CLY_MINT_CAP || !process.env.LIQUIDITY_CLY_MINT_AMOUNT) {
-      throw new Error("DEPLOY_SEASON_LIQUIDITY_MANAGER requiere LIQUIDITY_CLY_MINT_CAP y LIQUIDITY_CLY_MINT_AMOUNT explícitos.");
+    if (liquidityTreasuryConfigured) {
+      throw new Error("La tesorería de liquidez de esta temporada ya está configurada; no se reemplaza ni se vuelve a mintear.");
     }
-    liquidityClyMintCap = ethers.parseEther(process.env.LIQUIDITY_CLY_MINT_CAP);
-    liquidityClyMintAmount = ethers.parseEther(process.env.LIQUIDITY_CLY_MINT_AMOUNT);
-    if (liquidityClyMintCap <= 0n || liquidityClyMintAmount <= 0n || liquidityClyMintAmount > liquidityClyMintCap) {
-      throw new Error("LIQUIDITY_CLY_MINT_AMOUNT debe ser positivo y no superar LIQUIDITY_CLY_MINT_CAP.");
-    }
-    const poolManagerAddress = process.env.UNISWAP_V4_POOL_MANAGER_ADDRESS || (chainId === 480 ? WORLDCHAIN_V4_MAINNET.poolManager : "");
-    const positionManagerAddress = process.env.UNISWAP_V4_POSITION_MANAGER_ADDRESS || (chainId === 480 ? WORLDCHAIN_V4_MAINNET.positionManager : "");
-    const permit2Address = process.env.PERMIT2_ADDRESS || (chainId === 480 ? WORLDCHAIN_V4_MAINNET.permit2 : "");
+    const poolManagerAddress = process.env.UNISWAP_V4_POOL_MANAGER_ADDRESS || WORLDCHAIN_V4_MAINNET.poolManager;
+    const positionManagerAddress = process.env.UNISWAP_V4_POSITION_MANAGER_ADDRESS || WORLDCHAIN_V4_MAINNET.positionManager;
+    const permit2Address = process.env.PERMIT2_ADDRESS || WORLDCHAIN_V4_MAINNET.permit2;
     for (const [name, address] of [
       ["UNISWAP_V4_POOL_MANAGER_ADDRESS", poolManagerAddress],
       ["UNISWAP_V4_POSITION_MANAGER_ADDRESS", positionManagerAddress],
       ["PERMIT2_ADDRESS", permit2Address]
     ]) await requireCode(ethers.provider, address, name);
+
+    const minimumReserveText = process.env.SEASON_TOKEN_MIN_POOL_RESERVE;
+    if (!minimumReserveText || !/^\\d+(?:\\.\\d{1,18})?$/.test(minimumReserveText)) {
+      throw new Error("SEASON_TOKEN_MIN_POOL_RESERVE debe configurarse explícitamente para esta temporada.");
+    }
+    const minimumReserve = ethers.parseEther(minimumReserveText);
+    if (minimumReserve <= 0n || minimumReserve >= ethers.parseEther("20000")) {
+      throw new Error("La reserva mínima debe ser positiva y menor que los 20.000 tokens del seed dual.");
+    }
+    const lowerText = process.env.INITIAL_POOL_TICK_LOWER;
+    const upperText = process.env.INITIAL_POOL_TICK_UPPER;
+    if (!/^-?\\d+$/.test(lowerText || "") || !/^-?\\d+$/.test(upperText || "")) {
+      throw new Error("INITIAL_POOL_TICK_LOWER y INITIAL_POOL_TICK_UPPER deben configurarse explícitamente.");
+    }
+    const lowerTick = Number(lowerText);
+    const upperTick = Number(upperText);
+    if (!Number.isSafeInteger(lowerTick) || !Number.isSafeInteger(upperTick) ||
+        lowerTick < -887272 || upperTick > 887272 || lowerTick >= upperTick ||
+        lowerTick % 60 !== 0 || upperTick % 60 !== 0) {
+      throw new Error("Los ticks iniciales deben estar ordenados, dentro de rango y ser múltiplos de 60.");
+    }
+
+    const hookDeployment = await deploySeasonLiquidityHook({
+      poolManagerAddress,
+      wldAddress,
+      seasonTokenAddress: season.token,
+      ownerAddress: adminOwnerAddress,
+      minimumReserve
+    });
+    liquidityHook = hookDeployment.hook;
     liquidityManager = await deploy("SeasonLiquidityManager", [
-      adminOwnerAddress, wldAddress, season.token, managerAddress, seasonId,
-      poolManagerAddress, positionManagerAddress, permit2Address
+      adminOwnerAddress, wldAddress, managerAddress, seasonId,
+      poolManagerAddress, positionManagerAddress, permit2Address,
+      await liquidityHook.getAddress(), lowerTick, upperTick
     ]);
     liquidityTreasuryAddress = await liquidityManager.getAddress();
     await (await liquidityManager.setCreatorTreasury(creatorTreasury)).wait();
-    if ((await liquidityManager.creatorTreasury()).toLowerCase() !== creatorTreasury.toLowerCase()) {
-      throw new Error("SeasonLiquidityManager creator treasury was not configured and verified.");
+    const keeper = process.env.KEEPER_ADDRESS;
+    if (!keeper || !ethers.isAddress(keeper) || keeper === ethers.ZeroAddress) {
+      throw new Error("KEEPER_ADDRESS debe ser la EOA dedicada a liquidar comisiones LP.");
     }
-    const feeAutomationKeeper = process.env.KEEPER_ADDRESS;
-    if (!feeAutomationKeeper || !ethers.isAddress(feeAutomationKeeper) || feeAutomationKeeper === ethers.ZeroAddress) {
-      throw new Error("KEEPER_ADDRESS debe identificar la EOA dedicada a la automatización de comisiones LP.");
+    await (await liquidityManager.setFeeAutomationKeeper(keeper)).wait();
+    await (await liquidityHook.setPoolCreator(liquidityTreasuryAddress)).wait();
+
+    // Separate 20m season-token reserve; the 20k initial pool seed remains a later, explicit operation.
+    await (await manager.configureLiquidityTreasury(seasonId, liquidityTreasuryAddress, liquidityClyMintAmount)).wait();
+    await (await manager.mintLiquidityTreasury(seasonId, liquidityClyMintAmount)).wait();
+    const tokenWithLiquidity = new ethers.Contract(season.token, [
+      "function liquidityTreasury() view returns(address)",
+      "function liquidityMintCap() view returns(uint256)",
+      "function liquidityMinted() view returns(uint256)",
+      "function balanceOf(address) view returns(uint256)"
+    ], ethers.provider);
+    const [configuredTreasury, configuredCap, mintedAmount, treasuryBalance] = await Promise.all([
+      tokenWithLiquidity.liquidityTreasury(), tokenWithLiquidity.liquidityMintCap(),
+      tokenWithLiquidity.liquidityMinted(), tokenWithLiquidity.balanceOf(liquidityTreasuryAddress)
+    ]);
+    if (configuredTreasury.toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+        configuredCap !== liquidityClyMintAmount || mintedAmount !== liquidityClyMintAmount ||
+        treasuryBalance !== liquidityClyMintAmount) {
+      throw new Error("No se verificó la reserva independiente de 20.000.000 tokens de temporada.");
     }
-    await (await liquidityManager.setFeeAutomationKeeper(feeAutomationKeeper)).wait();
-    if ((await liquidityManager.feeAutomationKeeper()).toLowerCase() !== feeAutomationKeeper.toLowerCase()) {
-      throw new Error("SeasonLiquidityManager no verificó la EOA keeper de comisiones LP.");
+  } else if (liquidityTreasuryAddress) {
+    await requireCode(ethers.provider, liquidityTreasuryAddress, "LIQUIDITY_TREASURY_ADDRESS");
+    liquidityManager = new ethers.Contract(liquidityTreasuryAddress, [
+      "function owner() view returns(address)",
+      "function wld() view returns(address)",
+      "function seasonToken() view returns(address)",
+      "function seasonManager() view returns(address)",
+      "function seasonId() view returns(uint256)",
+      "function creatorTreasury() view returns(address)",
+      "function feeAutomationKeeper() view returns(address)",
+      "function feeSettler() view returns(address)",
+      "function authorizedSaleModule(address) view returns(bool)",
+      "function authorizedSeasonFinalizer() view returns(address)",
+      "function setSaleModule(address,bool)",
+      "function setSeasonFinalizer(address)"
+    ], operator);
+    const [liquidityOwner, liquidityWld, liquidityToken, liquiditySeasonManager, liquiditySeasonId,
+      configuredCreator, configuredKeeper, feeSettler] = await Promise.all([
+      liquidityManager.owner(), liquidityManager.wld(), liquidityManager.seasonToken(),
+      liquidityManager.seasonManager(), liquidityManager.seasonId(), liquidityManager.creatorTreasury(),
+      liquidityManager.feeAutomationKeeper(), liquidityManager.feeSettler()
+    ]);
+    if (liquidityOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() ||
+        liquidityWld.toLowerCase() !== wldAddress.toLowerCase() ||
+        liquidityToken.toLowerCase() !== season.token.toLowerCase() ||
+        liquiditySeasonManager.toLowerCase() !== managerAddress.toLowerCase() ||
+        BigInt(liquiditySeasonId) !== seasonId ||
+        configuredCreator.toLowerCase() !== creatorTreasury.toLowerCase() ||
+        !process.env.KEEPER_ADDRESS || configuredKeeper.toLowerCase() !== process.env.KEEPER_ADDRESS.toLowerCase() ||
+        (await ethers.provider.getCode(feeSettler)) === "0x") {
+      throw new Error("El gestor existente no corresponde exactamente a esta temporada, token, WLD, owner, tesorería y Keeper.");
     }
   }
+
   const controller = await deploy("AdminAssetController", [
     adminOwnerAddress, registryAddress, await land.getAddress(), await avatarNFT.getAddress(),
     seasonId, await progression.getAddress()
@@ -363,25 +468,6 @@ async function main() {
   const productionInterface = new ethers.Interface(["function setLandProgression(address)"]);
   const consumablesInterface = new ethers.Interface(["function setCombatEngine(address)","function setLiquidityTreasury(address)"]);
   const combatInterface = new ethers.Interface(["function setConsumables(address)"]);
-  if (liquidityTreasuryAddress && !deployLiquidityManager) {
-    if (!ethers.isAddress(liquidityTreasuryAddress) || (await operator.provider.getCode(liquidityTreasuryAddress)) === "0x") {
-      throw new Error("LIQUIDITY_TREASURY_ADDRESS debe ser un contrato válido.");
-    }
-    const feeManager = new ethers.Contract(liquidityTreasuryAddress, [
-      "function seasonId() view returns(uint256)",
-      "function creatorTreasury() view returns(address)",
-      "function feeAutomationKeeper() view returns(address)",
-      "function feeSettler() view returns(address)"
-    ], operator.provider);
-    const [configuredSeasonId, configuredCreator, configuredKeeper, feeSettler] = await Promise.all([
-      feeManager.seasonId(), feeManager.creatorTreasury(), feeManager.feeAutomationKeeper(), feeManager.feeSettler()
-    ]);
-    if (BigInt(configuredSeasonId) !== seasonId || configuredCreator.toLowerCase() !== creatorTreasury.toLowerCase() ||
-        !process.env.KEEPER_ADDRESS || configuredKeeper.toLowerCase() !== process.env.KEEPER_ADDRESS.toLowerCase() ||
-        (await operator.provider.getCode(feeSettler)) === "0x") {
-      throw new Error("El SeasonLiquidityManager existente no coincide con seasonId, creator treasury, Keeper EOA y fee settler configurados.");
-    }
-  }
   const transactions = [
     createSafeTransaction(managerAddress, managerInterface, "setSeasonAvatarNFT", [seasonId.toString(), avatarAddress]),
     createSafeTransaction(productionAddress, productionInterface, "setLandProgression", [progressionAddress]),
@@ -403,11 +489,6 @@ async function main() {
   ];
   if (liquidityTreasuryAddress) {
     const liquidityInterface = new ethers.Interface(["function setLiquidityTreasury(address)"]);
-    if (liquidityManager) {
-      transactions.push(createSafeTransaction(managerAddress, managerInterface, "configureLiquidityTreasury", [seasonId.toString(), liquidityTreasuryAddress, liquidityClyMintCap.toString()]));
-      transactions.push(createSafeTransaction(managerAddress, managerInterface, "mintLiquidityTreasury", [seasonId.toString(), liquidityClyMintAmount.toString()]));
-      transactions.push(createSafeTransaction(await liquidityManager.getAddress(), new ethers.Interface(["function setParcelSale(address)"]), "setParcelSale", [landSaleAddress]));
-    }
     transactions.push(createSafeTransaction(landSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(avatarSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(consumablesAddress, consumablesInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
@@ -440,21 +521,26 @@ async function main() {
     await (await combat.setConsumables(consumablesAddress)).wait();
     await (await manager.setSeasonClosureModules(seasonId, productionAddress, vaultAddress)).wait();
     if (liquidityTreasuryAddress) {
-      if (liquidityManager) {
-        await (await manager.configureLiquidityTreasury(seasonId, liquidityTreasuryAddress, liquidityClyMintCap)).wait();
-        await (await manager.mintLiquidityTreasury(seasonId, liquidityClyMintAmount)).wait();
-        await (await liquidityManager.setParcelSale(landSaleAddress)).wait();
-        const [configuredTreasury, configuredCap, mintedAmount] = await Promise.all([
-          token.liquidityTreasury(), token.liquidityMintCap(), token.liquidityMinted()
-        ]);
-        if (configuredTreasury.toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
-            BigInt(configuredCap) !== liquidityClyMintCap || BigInt(mintedAmount) !== liquidityClyMintAmount) {
-          throw new Error("La asignación CLY a SeasonLiquidityManager no quedó verificada on-chain.");
-        }
-      }
       await (await landSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+      await (await liquidityManager.setSaleModule(landSaleAddress, true)).wait();
+      await (await liquidityManager.setSaleModule(avatarSaleAddress, true)).wait();
+      await (await liquidityManager.setSaleModule(consumablesAddress, true)).wait();
+      await (await liquidityManager.setSeasonFinalizer(productionAddress)).wait();
+      await (await production.setLiquidityManager(liquidityTreasuryAddress)).wait();
+      const [landAuthorized, avatarAuthorized, consumablesAuthorized, finalizer, productionLiquidityManager] = await Promise.all([
+        liquidityManager.authorizedSaleModule(landSaleAddress),
+        liquidityManager.authorizedSaleModule(avatarSaleAddress),
+        liquidityManager.authorizedSaleModule(consumablesAddress),
+        liquidityManager.authorizedSeasonFinalizer(),
+        production.liquidityManager()
+      ]);
+      if (!landAuthorized || !avatarAuthorized || !consumablesAuthorized ||
+          finalizer.toLowerCase() !== productionAddress.toLowerCase() ||
+          productionLiquidityManager.toLowerCase() !== liquidityTreasuryAddress.toLowerCase()) {
+        throw new Error("El wiring de módulos comerciales y cierre de liquidez no quedó verificado on-chain.");
+      }
     }
     if (!(await token.combatControllers(combatAddress))) throw new Error("CombatEngine no quedó autorizado como controlador de combate de la temporada.");
     console.log("Configuración de temporada ejecutada directamente por la billetera propietaria.");
@@ -465,7 +551,10 @@ async function main() {
     seasonStart: Number(season.startTime), seasonEnd: Number(season.endTime),
     adminOwner: adminOwnerAddress, adminMode: ownerIsSafe ? "Safe" : "single-owner",
     deployedBy: operator.address,
-    liquidityManager: liquidityManager ? await liquidityManager.getAddress() : (liquidityTreasuryAddress || null),
+    liquidityManager: liquidityManager ? await liquidityManager.getAddress() : null,
+    liquidityHook: liquidityHook ? await liquidityHook.getAddress() : null,
+    liquidityFeeSettler: liquidityManager ? await liquidityManager.feeSettler() : null,
+    initialPoolSeedStatus: "PENDING_EXPLICIT_1_WLD_AND_20000_SEASON_TOKENS_AND_SEED_CALL",
     collections: {
       landNFT: landAddress, avatarNFT: avatarAddress,
       landCollection: "PLOT S" + seasonId, avatarCollection: "AVATAR S" + seasonId
