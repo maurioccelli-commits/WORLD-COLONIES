@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
 describe("SeasonLiquidityManager", function () {
-  async function fixture(seasonTokenFirst = false) {
+  async function fixture(seasonTokenFirst = false, initialWldAmount = ethers.parseEther("100")) {
     const [owner, outsider, treasury] = await ethers.getSigners();
     const Token = await ethers.getContractFactory("MockWLD");
     const tokenA = await Token.deploy();
@@ -38,8 +38,8 @@ describe("SeasonLiquidityManager", function () {
       await positionManager.getAddress()
     );
 
-    const amount = ethers.parseEther("100");
-    await wld.mint(await liquidity.getAddress(), amount);
+    const amount = initialWldAmount;
+    if (amount !== 0n) await wld.mint(await liquidity.getAddress(), amount);
     await cly.mint(await liquidity.getAddress(), ethers.parseEther("20000"));
 
     return { owner, outsider, treasury, wld, cly, clock, poolManager, permit2, positionManager, liquidity, amount };
@@ -215,6 +215,25 @@ describe("SeasonLiquidityManager", function () {
     expect(await liquidity.poolSeeded()).to.equal(true);
     expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
     expect(await clock.isSeasonActive(1)).to.equal(false);
+  });
+
+  it("requires the initial 1 WLD seed to be separately funded from accrued sales liquidity", async function () {
+    const { wld, clock, liquidity } = await fixture(false, 0n);
+    await clock.setActive(true);
+    const Reporter = await ethers.getContractFactory("MockLiquiditySaleModule");
+    const sales = await Reporter.deploy(await wld.getAddress(), await liquidity.getAddress());
+    await liquidity.setSaleModule(await sales.getAddress(), true);
+    await wld.mint(await sales.getAddress(), ethers.parseEther("0.50"));
+    await sales.report(10, ethers.parseEther("0.50"));
+
+    expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.50"));
+    await expect(seed(liquidity)).to.be.revertedWithCustomError(liquidity, "InsufficientLiquidityFunds");
+
+    await wld.mint(await liquidity.getAddress(), ethers.parseEther("1"));
+    await seed(liquidity);
+    expect(await liquidity.poolSeeded()).to.equal(true);
+    expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.50"));
+    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("0.50"));
   });
 
   it("initializes a hook-regulated dual-asset WLD/season-token pool and keeps its LP NFT in manager custody", async function () {
