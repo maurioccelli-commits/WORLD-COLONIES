@@ -1,3 +1,7 @@
+## GasReserve y billeteras operativas
+
+La integración de GasReserve, el adaptador Uniswap, las firmas pendientes de Safe/tesorería y la automatización Keeper están detalladas en [GAS_RESERVE_SETUP.md](./GAS_RESERVE_SETUP.md). No activar la automatización hasta completar esas firmas y cargar los secretos cifrados.
+
 # Runbook de despliegue — WORLD COLONIES
 
 Este runbook describe los pasos posteriores a la integración en `main`. Ningún despliegue, aprobación, swap, aporte de liquidez, apertura de ventas o inicio de temporada se ejecuta sin autorización explícita y firma de la wallet correspondiente.
