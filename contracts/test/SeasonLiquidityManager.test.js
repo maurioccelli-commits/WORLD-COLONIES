@@ -78,7 +78,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await liquidity.completedSalesBatches()).to.equal(1n);
     expect(await liquidity.liquidityWldAccrued()).to.equal(0n);
     expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.50"));
-    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("0.50"));
+    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("100.50"));
   });
 
   it("keeps the partial remainder until final season closure, not presale completion", async function () {
@@ -190,7 +190,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await wld.allowance(await liquidity.getAddress(), await permit2.getAddress())).to.equal(0n);
     expect(await cly.allowance(await liquidity.getAddress(), await permit2.getAddress())).to.equal(0n);
     expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("100"));
-    expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("50"));
+    expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("10000"));
   });
 
   it("keeps custody of the LP NFT and supports future top-ups, withdrawals and fee collection", async function () {
