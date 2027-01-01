@@ -73,7 +73,7 @@ Cada suboperación muestra «pendiente», «confirmada» o «error», además de
 - El WLD inicial debe enviarse explícitamente a `SeasonLiquidityManager` desde la fuente autorizada. El script no transfiere WLD desde el deployer ni inicializa el pool por defecto; `SEED_INITIAL_POOL=false` hasta que exista fondeo y autorización expresa.
 - `SeasonLiquidityHook` se incorpora al `PoolKey` desde la inicialización y regula el inventario del token de temporada en swaps, aportes, retiros y donaciones. Configurar `SEASON_TOKEN_MIN_POOL_RESERVE` expresamente para esa temporada; no hay un umbral económico predeterminado.
 - La posición secundaria es una NFT distinta de la inicial, fee 0,30% (`3000`), tick spacing 60 y rango `-887220` a `+887220`. Los lotes consultan el precio vigente mediante `StateLibrary`, no ejecutan swaps y dejan WLD no emparejado como pendiente.
-- No retirar ni reutilizar liquidez de una temporada anterior. No abrir ventas ni ejecutar la siembra productiva hasta que la validación de PR #39, el smoke test de fork y CI estén completos.
+- No retirar ni reutilizar liquidez de una temporada anterior. La integración PR #39, el smoke test de fork y la CI del commit `e8bc15c4018b48bc71fcc07b984372f196530c6a` ya están aprobados. Esto no autoriza el despliegue productivo, la siembra del pool ni la apertura de ventas: esas operaciones requieren completar el preflight de Mainnet y autorización explícita.
 
 ### 6. Pruebas de integridad
 
@@ -150,7 +150,7 @@ La solución debe añadir una autoridad operativa limitada y revocable, separada
 
 - Los scripts operativos `create-season.js`, `deploy-season-modules.js`, `finalize-season.js` y el verificador están restringidos a World Chain Mainnet (chain ID 480). El frontend de producción también apunta a chain ID 480; no hay fallback a otras redes.
 - Los precios de parcelas, avatares, escudos y potenciadores, la duración de temporada y la duración de preventa deben configurarse explícitamente por temporada. No usar valores de fallback como parámetros de producción.
-- La integración de Uniswap v4 con Hook regulador, seed dual y posición secundaria dinámica está implementada en PR #39; falta completar la validación CI y el smoke test de fork. No existe una posición productiva.
+- La integración de Uniswap v4 con Hook regulador, seed dual y posición secundaria dinámica fue fusionada a `main` mediante PR #39. CI y smoke test de fork están aprobados en el commit `e8bc15c4018b48bc71fcc07b984372f196530c6a`. No existe una posición productiva ni pool financiado en Mainnet.
 - El indexador está implementado, pero no está alojado y rankingApiUrl continúa vacío.
 - La rama no contiene todavía el asistente completo de siete etapas ni el worker autónomo de cierre.
 
