@@ -43,7 +43,7 @@
 
 ### Producción base
 
-| Nivel | CLY por parcela/hora |
+| Nivel | token de temporada por parcela/hora |
 |---:|---:|
 | 1 | 1 |
 | 2 | 2 |
@@ -57,7 +57,7 @@
 | 10 | 512 |
 
 - La producción base se duplica en cada nivel.
-- Especialización minera: +2,5 puntos porcentuales por nivel, hasta +25% en nivel 10. La producción minera de nivel 10 es 640 CLY/h.
+- Especialización minera: +2,5 puntos porcentuales por nivel, hasta +25% en nivel 10. La producción minera de nivel 10 es 640 token de temporada/h.
 - Especialización defensiva: +1 punto porcentual de defensa por nivel, hasta +10% en nivel 10. La defensa máxima de una parcela defensiva de nivel 10 es 110%.
 - Las especializaciones se eligen al mejorar de nivel 1 a 2 y no se cambian durante la temporada.
 
@@ -80,11 +80,11 @@ Las parcelas mineras y defensivas pagan 25% adicional sobre cada mejora. El reca
 
 ### Cooldown individual de mejoras
 
-- Cada parcela tiene su propio calendario de progresión. La primera mejora (L1→L2) puede ejecutarse **inmediatamente al inicio oficial de la temporada**, si el jugador dispone de CLY suficiente.
+- Cada parcela tiene su propio calendario de progresión. La primera mejora (L1→L2) puede ejecutarse **inmediatamente al inicio oficial de la temporada**, si el jugador dispone de token de temporada suficiente.
 - Las ocho mejoras restantes (L2→L3 hasta L9→L10) requieren un cooldown individual de **6 horas** entre mejoras consecutivas. El nivel 10 se alcanza como mínimo a las **48 horas desde el inicio oficial de la temporada**.
 - La preventa es exclusivamente comercial: aunque las parcelas se acuñen durante esos días, no se puede producir ni mejorar y ningún tiempo de preventa cuenta para los cooldowns.
 - El cooldown es individual por parcela, no global por wallet: mejorar una parcela no bloquea las mejoras de las demás.
-- El cooldown no puede evitarse ni acelerarse pagando más CLY.
+- El cooldown no puede evitarse ni acelerarse pagando más token de temporada.
 - Este temporizador es independiente del cooldown de producción: cada parcela conserva su propio intervalo de **3 horas entre claims**.
 
 ### Reclamos
@@ -106,13 +106,13 @@ Las parcelas mineras y defensivas pagan 25% adicional sobre cada mejora. El reca
 - Un mismo jugador solo puede atacar una parcela una vez por ronda. Jugadores distintos pueden atacar el mismo objetivo durante esa ronda.
 - Se puede atacar sin poseer parcelas.
 - Un ataque no puede dirigirse a una parcela propia ni a una parcela sin producción pendiente.
-- El CLY disponible en la wallet se divide equitativamente entre todos los avatares del jugador. La fuerza se calcula por avatar a partir de ese saldo.
-- El CLY usado para calcular fuerza no se bloquea, no se reserva y no se quema por atacar. Puede volver a usarse en ataques posteriores.
+- El token de temporada disponible en la wallet se divide equitativamente entre todos los avatares del jugador. La fuerza se calcula por avatar a partir de ese saldo.
+- El token de temporada usado para calcular fuerza no se bloquea, no se reserva y no se quema por atacar. Puede volver a usarse en ataques posteriores.
 - Compras y transferencias entrantes pueden aportar saldo para fuerza, pero no generan elegibilidad.
 
 ### Umbrales de fuerza por avatar
 
-| Fuerza base | CLY por avatar |
+| Fuerza base | token de temporada por avatar |
 |---:|---:|
 | 10% | 12,5 |
 | 20% | 25 |
@@ -127,7 +127,7 @@ Las parcelas mineras y defensivas pagan 25% adicional sobre cada mejora. El reca
 
 ### Defensa
 
-- La defensa se calcula automáticamente por nivel y especialización; no hay reserva defensiva ni asignación de CLY.
+- La defensa se calcula automáticamente por nivel y especialización; no hay reserva defensiva ni asignación de token de temporada.
 - Defensa base: 10 puntos porcentuales por nivel, hasta 100% en nivel 10.
 - Especialización defensiva: +1 punto porcentual por nivel, hasta 110% en nivel 10.
 - Las demás parcelas tienen tope de 100%.
@@ -136,7 +136,7 @@ Las parcelas mineras y defensivas pagan 25% adicional sobre cada mejora. El reca
 ### Fórmula de robo
 
 Sean:
-- `P`: producción CLY pendiente y no reclamada en la parcela al momento del ataque.
+- `P`: producción token de temporada pendiente y no reclamada en la parcela al momento del ataque.
 - `A`: fuerza total de ataque.
 - `D`: defensa total.
 
@@ -171,8 +171,8 @@ Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores)
 ### Elegibilidad
 
 - La producción efectivamente reclamada y los robos válidos con botín positivo generan puntuación histórica.
-- Comprar, recibir, vender, transferir o gastar CLY no crea ni reduce la puntuación histórica.
-- El saldo actual de CLY de la wallet determina la fuerza de los ataques futuros; no se bloquea ni reserva CLY para atacar o defender.
+- Comprar, recibir, vender, transferir o gastar token de temporada no crea ni reduce la puntuación histórica.
+- El saldo actual de token de temporada de la wallet determina la fuerza de los ataques futuros; no se bloquea ni reserva token de temporada para atacar o defender.
 
 ### Ranking externo y Merkle
 
@@ -185,8 +185,8 @@ Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores)
 
 ### Condición de cobro
 
-- Para cobrar, el ganador debe poseer al menos una parcela comprada en esa temporada y disponer de CLY suficiente para quemar exactamente su puntuación final (18 decimales).
-- No necesita conservar un saldo del snapshot ni los tokens originales: puede reunir CLY después del cierre. Comprar, vender, transferir o gastar CLY no modifica su puntuación histórica.
+- Para cobrar, el ganador debe poseer al menos una parcela comprada en esa temporada y disponer de token de temporada suficiente para quemar exactamente su puntuación final (18 decimales).
+- No necesita conservar un saldo del snapshot ni los tokens originales: puede reunir token de temporada después del cierre. Comprar, vender, transferir o gastar token de temporada no modifica su puntuación histórica.
 - El contrato valida la prueba Merkle, comprueba la puntuación on-chain, quema el importe exacto y paga WLD en la misma transacción.
 - El plazo es de 30 días desde el timestamp de cierre. Después, los premios no reclamados pueden barrerse a administración.
 
@@ -214,11 +214,11 @@ Reparto contractual aprobado de ventas de parcelas, avatares y consumibles:
 
 El 5% WLD de las ventas se destina al gestor de liquidez por temporada. Para las ventas de parcelas, ese porcentaje se acumula en tesorería y **no se incorpora al pool por cada compra individual**: se procesa un lote cada 10 parcelas vendidas. Con el precio inicial predeterminado de 1 WLD por parcela, cada 10 ventas representan 0,50 WLD de liquidez. Si una compra agrupada cruza varios umbrales, se realiza una sola transferencia agregada en esa misma transacción, sin generar transferencias separadas por cada lote. Al finalizar la preventa de tres días se procesa también todo el remanente, aunque no complete otro lote de 10 ventas; esta liquidación se activa mediante una llamada permissionless posterior al cierre de la ventana, no por ejecución autónoma del contrato. Los importes acumulados permanecen contabilizados y protegidos hasta su incorporación.
 
-La tesorería de liquidez se abastece antes de la temporada mediante un **mint administrativo inicial, exclusivo para este destino y limitado a la cantidad aprobada para liquidez**. Esos CLY quedan en la tesorería del proyecto hasta que corresponda incorporarlos al pool. La contraparte CLY de cada lote sale de esa tesorería mediante transferencia; **no se hace mint por cada aporte ni por cada compra de CLY en el mercado**. Las compras de CLY por usuarios son swaps contra las reservas existentes del pool y no generan mint. El `SeasonLiquidityManager` no acuña tokens.
+La tesorería de liquidez se abastece antes de la temporada mediante un **mint administrativo inicial, exclusivo para este destino y limitado a la cantidad aprobada para liquidez**. Esos token de temporada quedan en la tesorería del proyecto hasta que corresponda incorporarlos al pool. La contraparte token de temporada de cada lote sale de esa tesorería mediante transferencia; **no se hace mint por cada aporte ni por cada compra de token de temporada en el mercado**. Las compras de token de temporada por usuarios son swaps contra las reservas existentes del pool y no generan mint. El `SeasonLiquidityManager` no acuña tokens.
 
-El umbral de 10 ventas es la regla de agrupación para las ventas de parcelas. Los aportes procedentes de otras categorías de ventas que compartan el gestor deben acumularse igualmente y no deben provocar una operación individual por venta; cualquier umbral específico adicional deberá configurarse sin alterar la regla aprobada para parcelas. El precio de referencia de 0,00005 WLD/CLY se utiliza para simulaciones y planificación; el importe de CLY de cada aporte se calcula según la proporción y el rango de liquidez vigentes al ejecutar el lote, con validaciones de precio y límites, no mediante un mint automático.
+El umbral de 10 ventas es la regla de agrupación para las ventas de parcelas. Los aportes procedentes de otras categorías de ventas que compartan el gestor deben acumularse igualmente y no deben provocar una operación individual por venta; cualquier umbral específico adicional deberá configurarse sin alterar la regla aprobada para parcelas. El precio de referencia de 0,00005 WLD/token de temporada se utiliza para simulaciones y planificación; el importe de token de temporada de cada aporte se calcula según la proporción y el rango de liquidez vigentes al ejecutar el lote, con validaciones de precio y límites, no mediante un mint automático.
 
-El gestor crea un único pool WLD/CLY sin Hook y acuña la primera posición v4 en una sola transacción atómica. La inicialización y siembra inicial pueden ejecutarse durante la preventa de tres días, antes del inicio oficial de la temporada, siempre que la ventana de ventas de parcelas esté abierta y ambos activos estén disponibles; no se exige que la temporada ya esté activa. Cada lote de WLD transferido desde las ventas queda bajo custodia del gestor; la incorporación efectiva a la posición v4 requiere que el owner/Safe invoque `increaseLiquidity` con parámetros calculados y validados para el precio y rango vigentes. No se inventan esos parámetros ni se ejecuta un top-up automático: el fee tier aprobado es 0,30% (`3000`) con tick spacing 60; el rango y la política de precios deben definirse y validarse antes de cada aporte. La posición NFT queda en custodia de `SeasonLiquidityManager`; solo el owner/Safe puede aumentar o reducir liquidez y cobrar comisiones mediante ese contrato. Esto permite agregar periódicamente los nuevos fondos de ventas sin perder el control de la posición. El pool solo existe y queda disponible para swaps después de que la inicialización y la creación de la posición hayan terminado correctamente. El gestor permite retirar únicamente los saldos residuales que no entraron en la posición, y solo después del cierre de la temporada. Mantiene la custodia del NFT de la posición mientras administra los aumentos, retiros parciales y cobro de comisiones.
+El gestor crea un único pool WLD/token de temporada sin Hook y acuña la primera posición v4 en una sola transacción atómica. La inicialización y siembra inicial pueden ejecutarse durante la preventa de tres días, antes del inicio oficial de la temporada, siempre que la ventana de ventas de parcelas esté abierta y ambos activos estén disponibles; no se exige que la temporada ya esté activa. Cada lote de WLD transferido desde las ventas queda bajo custodia del gestor; la incorporación efectiva a la posición v4 requiere que el owner/Safe invoque `increaseLiquidity` con parámetros calculados y validados para el precio y rango vigentes. No se inventan esos parámetros ni se ejecuta un top-up automático: el fee tier aprobado es 0,30% (`3000`) con tick spacing 60; el rango y la política de precios deben definirse y validarse antes de cada aporte. La posición NFT queda en custodia de `SeasonLiquidityManager`; solo el owner/Safe puede aumentar o reducir liquidez y cobrar comisiones mediante ese contrato. Esto permite agregar periódicamente los nuevos fondos de ventas sin perder el control de la posición. El pool solo existe y queda disponible para swaps después de que la inicialización y la creación de la posición hayan terminado correctamente. El gestor permite retirar únicamente los saldos residuales que no entraron en la posición, y solo después del cierre de la temporada. Mantiene la custodia del NFT de la posición mientras administra los aumentos, retiros parciales y cobro de comisiones.
 
 La llamada de siembra requiere parámetros administrativos explícitos: precio inicial (`sqrtPriceX96`), rango de ticks, liquidez y límites máximos de ambos tokens. El fee tier y el tick spacing están fijados en **0,30% (`3000`) y 60**, respectivamente. El rango no está fijado por defecto y debe calcularse para el precio inicial y la liquidez aprobada. No se usa un precio objetivo automático ni un Hook.
 
@@ -226,7 +226,7 @@ El contrato ordena las monedas por dirección: `currency0` es la dirección meno
 
 La preparación de módulos admite el gestor de liquidez únicamente con contratos Uniswap v4 desplegados y verificados en World Chain Mainnet (chainId 480). Las direcciones deben validarse por red y bytecode antes de configurar el módulo; nunca se deben reutilizar direcciones de otras redes. Referencia oficial: https://developers.uniswap.org/docs/protocols/v4/deployments.
 
-La fuente de CLY, el precio inicial, rango, capital objetivo y política de gestión de la posición siguen requiriendo configuración/decisión administrativa antes de una siembra real. El fee tier 0,30% (`3000`) y tick spacing 60 ya están aprobados.
+La fuente de token de temporada, el precio inicial, rango, capital objetivo y política de gestión de la posición siguen requiriendo configuración/decisión administrativa antes de una siembra real. El fee tier 0,30% (`3000`) y tick spacing 60 ya están aprobados.
 
 ## 9. Administración y automatización
 
