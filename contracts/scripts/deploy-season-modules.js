@@ -14,7 +14,7 @@ const SAFE_ABI = [
 const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
-  "function landPresaleDurationOf(uint256) view returns(uint64)",
+  "function landPresaleDuration(uint256) view returns(uint64)",
   "function landPriceOf(uint256) view returns(uint256)",
   "function avatarPriceOf(uint256) view returns(uint256)",
   "function shieldPriceOf(uint256) view returns(uint256)",
