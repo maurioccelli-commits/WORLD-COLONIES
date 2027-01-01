@@ -34,6 +34,24 @@ struct MockSwapParams {
 }
 
 
+contract MockSeasonLiquidityHookConfig {
+    address public immutable poolManager;
+    address public immutable wld;
+    address public immutable seasonToken;
+    address public poolCreator;
+
+    constructor(address poolManager_, address wld_, address seasonToken_) {
+        poolManager = poolManager_;
+        wld = wld_;
+        seasonToken = seasonToken_;
+    }
+
+    function setPoolCreator(address creator) external {
+        require(poolCreator == address(0) && creator != address(0), "POOL_CREATOR");
+        poolCreator = creator;
+    }
+}
+
 contract MockSeasonV4PoolManager {
     bool public initialized;
     MockSeasonV4PoolKey public poolKey;
