@@ -26,9 +26,9 @@
 
 ## 4. Fuerza
 
-El saldo CLY disponible de la wallet se divide equitativamente entre todos sus avatares. No hay una reserva ofensiva explícita ni un bloqueo de CLY. Los tokens comprados/transferidos pueden aportar fuerza, pero no generan elegibilidad para el ranking.
+El saldo token de temporada disponible de la wallet se divide equitativamente entre todos sus avatares. No hay una reserva ofensiva explícita ni un bloqueo de token de temporada. Los tokens comprados/transferidos pueden aportar fuerza, pero no generan elegibilidad para el ranking.
 
-Umbrales por avatar: 12,5 CLY = 10%; 25 = 20%; 50 = 30%; 100 = 40%; 200 = 50%; 400 = 60%; 800 = 70%; 1.600 = 80%; 3.200 = 90%; 6.400 = 100%.
+Umbrales por avatar: 12,5 token de temporada = 10%; 25 = 20%; 50 = 30%; 100 = 40%; 200 = 50%; 400 = 60%; 800 = 70%; 1.600 = 80%; 3.200 = 90%; 6.400 = 100%.
 
 El potenciador suma 25 puntos porcentuales fijos, hasta 125%. Su precio aprobado es 0,05 WLD por unidad.
 
