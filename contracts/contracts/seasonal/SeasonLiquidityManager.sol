@@ -141,7 +141,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     event LiquidityBatchReady(uint256 indexed batchNumber, uint256 cumulativeUnits, uint256 wldAmount);
     event SeasonSalesFinalized(uint256 totalUnits, uint256 remainderUnits, uint256 wldAmount);
     event ActiveLiquidityContribution(uint256 indexed positionTokenId, uint256 wldSpent, uint256 seasonTokenSpent, uint256 liquidityAdded, bool positionCreated);
-    event LiquidityContributionDeferred(uint256 pendingWld, uint256 availableCly);
+    event LiquidityContributionDeferred(uint256 pendingWld, uint256 availableSeasonToken);
 
     event LiquidityPositionIncreased(uint256 indexed positionTokenId, uint256 liquidityAdded, uint256 amount0Spent, uint256 amount1Spent);
     event LiquidityPositionDecreased(uint256 indexed positionTokenId, address indexed recipient, uint256 liquidityRemoved, uint256 amount0Received, uint256 amount1Received);
@@ -162,7 +162,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
             positionManager_ == address(0) || permit2_ == address(0)
         ) revert ZeroAddress();
         if (
-            wld_ == address(0) || seasonId_ == 0 ||
+            seasonId_ == 0 ||
             wld_.code.length == 0 ||
             seasonManager_.code.length == 0 || poolManager_.code.length == 0 ||
             positionManager_.code.length == 0 || permit2_.code.length == 0
@@ -263,8 +263,8 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     function processPendingLiquidity(uint256 deadline) external nonReentrant returns (uint256 wldSpent, uint256 seasonTokenSpent) {
         if (!poolSeeded) revert PoolNotSeeded();
         if (pendingBatchWld == 0 || deadline < block.timestamp) revert ActivePositionNotReady();
-        uint256 availableCly = seasonToken.balanceOf(address(this));
-        uint256 pairedWld = Math.min(pendingBatchWld, availableCly / SEASON_TOKEN_PER_WLD);
+        uint256 availableSeasonToken = seasonToken.balanceOf(address(this));
+        uint256 pairedWld = Math.min(pendingBatchWld, availableSeasonToken / SEASON_TOKEN_PER_WLD);
         if (pairedWld == 0) revert InsufficientLiquidityFunds();
         uint256 pairedCly = pairedWld * SEASON_TOKEN_PER_WLD;
         if (pairedWld > type(uint128).max || pairedCly > type(uint128).max) revert InsufficientLiquidityFunds();
