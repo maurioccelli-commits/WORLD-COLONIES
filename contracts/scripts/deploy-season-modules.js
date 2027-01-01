@@ -110,8 +110,9 @@ function writeBatch(batch, output) {
   fs.writeFileSync(output, JSON.stringify(batch, null, 2) + "\n", { flag: "wx" });
   console.log("Archivo Safe Transaction Builder creado:", output);
 }
+let activeDeploymentSigner = null;
 async function deploy(name, args) {
-  const factory = await ethers.getContractFactory(name);
+  const factory = await ethers.getContractFactory(name, activeDeploymentSigner || undefined);
   const contract = await factory.deploy(...args);
   await contract.waitForDeployment();
   return contract;
@@ -147,7 +148,7 @@ async function deploySeasonLiquidityHook({ poolManagerAddress, wldAddress, seaso
     throw new Error("CREATE2 no desplegó SeasonLiquidityHook en la dirección calculada.");
   }
   return {
-    hook: await ethers.getContractAt("SeasonLiquidityHook", hookAddress),
+    hook: await ethers.getContractAt("SeasonLiquidityHook", hookAddress, activeDeploymentSigner || undefined),
     create2Deployer,
     salt
   };
@@ -166,6 +167,7 @@ async function main({ operator: operatorOverride } = {}) {
   const [defaultOperator] = await ethers.getSigners();
   const operator = operatorOverride || defaultOperator;
   if (!operator) throw new Error("Falta un signer operador para desplegar los contratos.");
+  activeDeploymentSigner = operator;
 
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS;
   const adminOwnerType = process.env.ADMIN_OWNER_TYPE;
