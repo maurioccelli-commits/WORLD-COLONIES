@@ -2,6 +2,7 @@ const { ethers } = require("hardhat");
 const fs = require("node:fs");
 const path = require("node:path");
 const { validateAdminOwner } = require("./admin-owner-validation");
+const { buildConstructorArgs: buildGasReserveConstructorArgs } = require("./prepare-gas-reserve-deployment");
 
 const WORLDCHAIN_V4_MAINNET = {
   poolManager: "0xb1860d529182ac3bc1f51fa2abd56662b7d13f33",
@@ -10,6 +11,14 @@ const WORLDCHAIN_V4_MAINNET = {
 };
 
 const APPROVED_PRIZE_SCHEDULE_BPS = [1500, 1000, 700, 500, 400, 350, 300, 250, 200, 150, ...Array(20).fill(100), ...Array(20).fill(50), ...Array(50).fill(33)];
+const WORLDCHAIN_GAS_RESERVE = {
+  operator: "0x289Eb5E14F2679c1824E2FcE51Ebee6f033f4e6f",
+  keeper: "0x05db2339B2c885CDfB3D8D3b3119653F1E9C4102",
+  weth: "0x4200000000000000000000000000000000000006",
+  swapRouter: "0x091AD9e2e6e5eD44c1c66dB50e49A601F9f36cF6",
+  quoter: "0x10158D43e6cc414deE1Bd1eB0EfC6a5cBCfF244c",
+  poolFee: 3000
+};
 
 function parsePrizeSchedule() {
   const raw = process.env.PRIZE_SCHEDULE_BPS;
@@ -84,16 +93,32 @@ async function main() {
   if (chainId === 480 && !process.env.ADMIN_OWNER_ADDRESS) {
     throw new Error("ADMIN_OWNER_ADDRESS must explicitly identify the verified Mainnet Safe; deployer fallback is forbidden.");
   }
+  if (chainId === 480) {
+    const expectedDeployer = process.env.DEPLOYER_EXPECTED_ADDRESS;
+    if (!expectedDeployer || !ethers.isAddress(expectedDeployer) ||
+        expectedDeployer.toLowerCase() !== deployer.address.toLowerCase()) {
+      throw new Error("DEPLOYER_EXPECTED_ADDRESS must match the funded EOA derived from DEPLOYER_PRIVATE_KEY; refusing to deploy from an unverified account.");
+    }
+  }
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || deployer.address;
   const adminOwnerType = process.env.ADMIN_OWNER_TYPE || "auto";
   if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
     throw new Error("ADMIN_OWNER_TYPE must be explicit for World Chain Mainnet.");
   }
-  if (chainId === 480 && !["safe", "smart-account"].includes(adminOwnerType)) {
-    throw new Error("World Chain Mainnet requires a verified Safe or ERC-4337 Smart Account administrator.");
+  const expectedSafeAddress = "0x9980305c44450fC469b307640F6861eCE6Ec2cA2";
+  const expectedSafeSigner = "0xB893c1812872C9fAae545c58212b26b5929B96f8";
+  if (chainId === 480) {
+    if (adminOwnerAddress.toLowerCase() !== expectedSafeAddress.toLowerCase() || adminOwnerType !== "safe") {
+      throw new Error("World Chain Mainnet ADMIN_OWNER_ADDRESS must be the approved Safe contract and ADMIN_OWNER_TYPE=safe.");
+    }
+    if (!process.env.ADMIN_SAFE_SIGNER_ADDRESS ||
+        process.env.ADMIN_SAFE_SIGNER_ADDRESS.toLowerCase() !== expectedSafeSigner.toLowerCase()) {
+      throw new Error("ADMIN_SAFE_SIGNER_ADDRESS must match the approved MetaMask Safe signer.");
+    }
   }
   const adminOwnerValidation = await validateAdminOwner({
-    address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType
+    address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType,
+    expectedSafeOwner: chainId === 480 ? process.env.ADMIN_SAFE_SIGNER_ADDRESS : undefined
   });
   console.log("Administrator owner validation:", adminOwnerValidation.type,
     adminOwnerValidation.codeHash || "EOA (no contract bytecode)");
@@ -233,6 +258,57 @@ async function main() {
     ethers.parseEther(attackBoostPriceWld),
     ...revenueSplit
   ]);
+
+  // GasReserve is part of every World Chain Mainnet deployment. The Safe owns
+  // both contracts from construction; the deployer never receives lasting control.
+  let gasReserveAdapter = null;
+  let gasReserve = null;
+  let gasReserveWldAllowance = null;
+  if (chainId === 480) {
+    const operatorAddress = ethers.getAddress(process.env.OPERATOR_ADDRESS || "");
+    const keeperAddress = ethers.getAddress(process.env.KEEPER_ADDRESS || "");
+    if (operatorAddress.toLowerCase() !== WORLDCHAIN_GAS_RESERVE.operator.toLowerCase()) {
+      throw new Error("OPERATOR_ADDRESS must match the funded, approved World Colonies operator EOA.");
+    }
+    if (keeperAddress.toLowerCase() !== WORLDCHAIN_GAS_RESERVE.keeper.toLowerCase()) {
+      throw new Error("KEEPER_ADDRESS must match the approved dedicated GasReserve Keeper EOA.");
+    }
+    if (!process.env.GAS_RESERVE_WLD_ALLOWANCE ||
+        !/^\d+(?:\.\d{1,18})?$/.test(process.env.GAS_RESERVE_WLD_ALLOWANCE)) {
+      throw new Error("GAS_RESERVE_WLD_ALLOWANCE must be an explicit finite positive WLD amount.");
+    }
+    gasReserveWldAllowance = ethers.parseUnits(process.env.GAS_RESERVE_WLD_ALLOWANCE, 18);
+    if (gasReserveWldAllowance <= 0n) throw new Error("GAS_RESERVE_WLD_ALLOWANCE must be greater than zero.");
+
+    gasReserveAdapter = await deployContract("WorldChainWldToNativeEthAdapter", [
+      adminOwnerAddress, wld, WORLDCHAIN_GAS_RESERVE.weth,
+      WORLDCHAIN_GAS_RESERVE.swapRouter, WORLDCHAIN_GAS_RESERVE.poolFee
+    ]);
+    const preparedGasReserve = buildGasReserveConstructorArgs({
+      ETH_USD_PRICE_USD: process.env.ETH_USD_PRICE_USD,
+      GAS_RESERVE_TARGET_ETH: process.env.GAS_RESERVE_TARGET_ETH,
+      GAS_RESERVE_MAX_WLD_PER_REFILL: process.env.GAS_RESERVE_MAX_WLD_PER_REFILL,
+      GAS_RESERVE_MAX_WLD_PER_DAY: process.env.GAS_RESERVE_MAX_WLD_PER_DAY,
+      GAS_RESERVE_COOLDOWN_SECONDS: process.env.GAS_RESERVE_COOLDOWN_SECONDS,
+      ADMIN_SAFE_ADDRESS: adminOwnerAddress,
+      WLD_TOKEN_ADDRESS: wld,
+      DEVELOPMENT_TREASURY_ADDRESS: developmentTreasury,
+      OPERATOR_ADDRESS: operatorAddress,
+      KEEPER_ADDRESS: keeperAddress,
+      GAS_RESERVE_ADAPTER_ADDRESS: await gasReserveAdapter.getAddress()
+    });
+    gasReserve = await deployContract("GasReserve", preparedGasReserve.args);
+    const [reserveOwner, adapterOwner, reserveOperator, reserveKeeper, reserveAdapter] = await Promise.all([
+      gasReserve.owner(), gasReserveAdapter.owner(), gasReserve.operator(), gasReserve.keeper(), gasReserve.adapter()
+    ]);
+    if (reserveOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() ||
+        adapterOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() ||
+        reserveOperator.toLowerCase() !== operatorAddress.toLowerCase() ||
+        reserveKeeper.toLowerCase() !== keeperAddress.toLowerCase() ||
+        reserveAdapter.toLowerCase() !== (await gasReserveAdapter.getAddress()).toLowerCase()) {
+      throw new Error("GasReserve ownership, operator, Keeper or adapter wiring does not match the approved Mainnet configuration.");
+    }
+  }
 
   let liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
   let liquidityManager = null;
@@ -404,6 +480,24 @@ async function main() {
     combatConsumables: await consumables.getAddress(),
     seasonLiquidityManager: liquidityManager ? await liquidityManager.getAddress() : ethers.ZeroAddress,
     liquidityTreasury: liquidityTreasuryAddress || ethers.ZeroAddress,
+    gasReserve: gasReserve ? await gasReserve.getAddress() : ethers.ZeroAddress,
+    gasReserveAdapter: gasReserveAdapter ? await gasReserveAdapter.getAddress() : ethers.ZeroAddress,
+    gasReserveConfiguration: gasReserve ? {
+      owner: await gasReserve.owner(),
+      developmentTreasury: await gasReserve.developmentTreasury(),
+      operator: await gasReserve.operator(),
+      keeper: await gasReserve.keeper(),
+      adapter: await gasReserve.adapter(),
+      minimumOperatorEthWei: (await gasReserve.minimumOperatorEth()).toString(),
+      targetOperatorEthWei: (await gasReserve.targetOperatorEth()).toString(),
+      maxWldPerRefillWei: (await gasReserve.maxWldPerRefill()).toString(),
+      maxWldPerDayWei: (await gasReserve.maxWldPerDay()).toString(),
+      cooldownSeconds: (await gasReserve.cooldownSeconds()).toString(),
+      wldAllowanceToApprove: gasReserveWldAllowance.toString(),
+      adapterSafeConfiguration: "PENDING: Safe must call configureGasReserve(reserve)",
+      developmentTreasuryApproval: "PENDING: Development treasury EOA must approve the finite WLD allowance"
+    } : null,
+    gasReserveKeeperAutomation: gasReserve ? "NOT ENABLED: add the dedicated Keeper key as an encrypted GitHub Actions secret and explicitly enable the scheduled workflow" : "NOT DEPLOYED",
     landProgression: await progression.getAddress(),
     combatStatus: `${localWorldChainMainnetFork ? "SIMULATED ON LOCAL WORLD CHAIN MAINNET FORK" : network.name === "hardhat" ? "SIMULATED ON LOCAL FORK" : "WORLD CHAIN MAINNET"}; deterministic combat is active only during the configured season window`,
     landSaleStatus: "NOT STARTED: startSale() must be called only after configuration review",
