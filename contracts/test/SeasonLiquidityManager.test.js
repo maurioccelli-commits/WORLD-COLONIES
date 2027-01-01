@@ -103,7 +103,7 @@ describe("SeasonLiquidityManager", function () {
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await liquidity.decreaseActiveLiquidity(activeLiquidity / 2n, 0, 0, owner.address, now + 3600);
     expect(await positionManager.getPositionLiquidity(activeId)).to.equal(activeLiquidity - activeLiquidity / 2n);
-    await liquidity.connect(outsider).collectDailyFees(now + 3600);
+    await liquidity.connect(outsider).collectDailyFees(0, now + 3600);
   });
 
   it("pairs later LP contributions at the live pool price rather than the initial seed ratio", async function () {
@@ -329,7 +329,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await cly.balanceOf(treasury.address)).to.be.greaterThan(beforeSeasonToken);
     expect(await positionManager.ownerOf(1)).to.equal(await liquidity.getAddress());
 
-    await liquidity.connect(outsider).collectDailyFees(now + 3600);
+    await liquidity.connect(outsider).collectDailyFees(0, now + 3600);
     expect(await positionManager.getPositionLiquidity(1)).to.equal(initialLiquidity);
   });
 
@@ -362,12 +362,12 @@ describe("SeasonLiquidityManager", function () {
     const beforeCreator = await wld.balanceOf(treasury.address);
     const beforeManagerSeasonToken = await cly.balanceOf(await liquidity.getAddress());
     const deadline = (await ethers.provider.getBlock("latest")).timestamp + 3600;
-    const preview = await liquidity.connect(outsider).collectDailyFees.staticCall(deadline);
+    const preview = await liquidity.connect(outsider).collectDailyFees.staticCall(totalSeasonFees, deadline);
     expect(preview[0]).to.equal(totalWldFees);
     expect(preview[1]).to.equal(totalSeasonFees);
     expect(preview[2]).to.equal(totalSeasonFees);
-    await expect(liquidity.collectDailyFees(deadline)).to.be.revertedWithCustomError(liquidity, "UnauthorizedFeeAutomationKeeper");
-    await liquidity.connect(outsider).collectDailyFees(deadline);
+    await expect(liquidity.collectDailyFees(totalSeasonFees, deadline)).to.be.revertedWithCustomError(liquidity, "UnauthorizedFeeAutomationKeeper");
+    await liquidity.connect(outsider).collectDailyFees(totalSeasonFees, deadline);
     expect(await wld.balanceOf(treasury.address)).to.equal(beforeCreator + totalWldFees + totalSeasonFees);
     expect(await cly.balanceOf(await liquidity.getAddress())).to.equal(beforeManagerSeasonToken);
     expect(await liquidity.lastFeeCollectionAt()).to.be.greaterThan(0n);
@@ -376,11 +376,11 @@ describe("SeasonLiquidityManager", function () {
     expect(await poolManager.lastSwapHook()).to.equal(await liquidity.liquidityHook());
     expect(await poolManager.lastSwapFee()).to.equal(3000n);
     expect(await poolManager.lastSwapTickSpacing()).to.equal(60n);
-    await expect(liquidity.connect(outsider).collectDailyFees(deadline)).to.be.revertedWithCustomError(liquidity, "FeeCollectionTooEarly");
+    await expect(liquidity.connect(outsider).collectDailyFees(totalSeasonFees, deadline)).to.be.revertedWithCustomError(liquidity, "FeeCollectionTooEarly");
     await ethers.provider.send("evm_increaseTime", [24 * 60 * 60]);
     await ethers.provider.send("evm_mine", []);
     const nextDeadline = (await ethers.provider.getBlock("latest")).timestamp + 3600;
-    await liquidity.connect(outsider).collectDailyFees(nextDeadline);
+    await liquidity.connect(outsider).collectDailyFees(0, nextDeadline);
   });
   it("rejects non-owner seeding and a second pool initialization", async function () {
     const { outsider, clock, liquidity } = await fixture();
