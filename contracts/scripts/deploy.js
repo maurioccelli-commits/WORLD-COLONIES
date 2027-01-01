@@ -165,10 +165,16 @@ async function main() {
 
   const manager = await deployContract("SeasonManager", [deployer.address]);
   const seasonTx = await manager["createSeason(string,string,uint64,uint64)"]("WORLD COLONIES Season 1", "WC-S1", seasonStart, seasonDurationDays);
-  await seasonTx.wait();
-  // createSeason deploys the season-specific ERC-20 internally; keep its cost separate
-  // from the reusable game contracts and their configuration transactions.
+  const seasonTokenCreationReceipt = await seasonTx.wait();
+  if (!seasonTokenCreationReceipt || seasonTokenCreationReceipt.status !== 1 ||
+      !Number.isSafeInteger(seasonTokenCreationReceipt.blockNumber) || seasonTokenCreationReceipt.blockNumber < 0) {
+    throw new Error("Could not verify the season-token creation receipt and block; refusing to write an indexer deployment manifest.");
+  }
+  // createSeason deploys the season-specific ERC-20 internally. The indexer
+  // scans ScoreAccrued events emitted by this token, so its creation transaction
+  // is the correct automatic starting block (not the later land-NFT deployment).
   const seasonTokenCreationTxHash = seasonTx.hash.toLowerCase();
+  const deploymentBlock = seasonTokenCreationReceipt.blockNumber;
   const seasonId = await manager.seasonCount();
   await (await manager.setSeasonPrices(seasonId, ethers.parseEther(landPriceWld), ethers.parseEther(avatarPriceWld), ethers.parseEther(shieldPriceWld), ethers.parseEther(attackBoostPriceWld))).wait();
 
@@ -186,7 +192,10 @@ async function main() {
   await (await land.configureSeasonIdentity(seasonId)).wait();
   await (await land.setPlayerRegistry(await registry.getAddress())).wait();
   const landDeploymentReceipt = await land.deploymentTransaction().wait();
-  const deploymentBlock = landDeploymentReceipt.blockNumber;
+  if (!landDeploymentReceipt || landDeploymentReceipt.status !== 1) {
+    throw new Error("Could not verify the land NFT deployment receipt.");
+  }
+  const landDeploymentBlock = landDeploymentReceipt.blockNumber;
   const sale = await deployContract("SeasonalLandSale", [
     deployer.address,
     wld,
@@ -372,6 +381,10 @@ async function main() {
     seasonStart: seasonStart.toString(),
     seasonDurationSeconds: Number(seasonDurationDays * 86400n),
     deploymentBlock,
+    indexerFromBlock: deploymentBlock,
+    seasonTokenCreationBlock: deploymentBlock,
+    seasonTokenCreationTxHash,
+    landDeploymentBlock,
     playerRegistry: await registry.getAddress(),
     adminAssetController: await adminAssets.getAddress(),
     landNFT: await land.getAddress(),
