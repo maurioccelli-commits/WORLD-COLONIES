@@ -8,6 +8,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const script = read("scripts/deploy-season-modules.js");
+const deploymentRunner = read("scripts/deploy.js");
 const seasonManager = read("contracts/seasonal/SeasonManager.sol");
 const liquidityManager = read("contracts/seasonal/SeasonLiquidityManager.sol");
 const liquidityHook = read("contracts/seasonal/SeasonLiquidityHook.sol");
@@ -53,4 +54,20 @@ test("CREATE2 hook address flags match the enabled hook callbacks", () => {
     "afterRemoveLiquidity", "afterSwap", "afterDonate"
   ];
   for (const callback of enabled) assert.match(liquidityHook, new RegExp("permissions\\." + callback + " = true"));
+});
+
+test("season deployment can be orchestrated in-process without executing on import", () => {
+  assert.match(script, /async function main\(\{ operator: operatorOverride \} = \{\}\)/);
+  assert.match(script, /if \(require\.main === module\)/);
+  assert.match(script, /module\.exports = \{ main \}/);
+  assert.match(script, /return deploymentSummary/);
+});
+
+test("World Chain fork simulation creates and verifies a non-overlapping second season", () => {
+  assert.match(deploymentRunner, /RUN_SECOND_SEASON_E2E === "true"/);
+  assert.match(deploymentRunner, /hardhat_impersonateAccount/);
+  assert.match(deploymentRunner, /firstSeasonState\.endTime/);
+  assert.match(deploymentRunner, /deploySeasonModules\(\{ operator: adminSigner \}\)/);
+  assert.match(deploymentRunner, /secondSeasonE2E/);
+  assert.match(deploymentRunner, /wldTransferredToLiquidityManager: "0"/);
 });
