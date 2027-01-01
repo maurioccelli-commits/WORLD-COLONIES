@@ -37,7 +37,7 @@ El token de temporada se convierte directamente contra el pool WLD/token de esa 
 
 La conversión no debe utilizar el capital principal aportado a la liquidez, los fondos pendientes de aportes secundarios ni los saldos reservados para otras funciones. Solo puede vender los tokens identificados como comisiones LP cobradas.
 
-El pool aprobado utiliza fee tier **0,30% (`3000`)** y tick spacing **60**. La operación debe respetar los límites de ejecución configurados para la conversión; no se deben introducir ratios fijos ni precios garantizados.
+El pool aprobado utiliza fee tier **0,30% (`3000`)** y tick spacing **60**. La implementación debe validar un `minWldOut` derivado de una cotización reciente y aplicar un límite de slippage explícitamente configurado. **Ese control de salida todavía no está implementado ni tiene un valor aprobado**; no se debe inventar un porcentaje predeterminado ni habilitar el Keeper productivo hasta resolverlo. No se deben introducir ratios fijos ni precios garantizados.
 
 La recolección, conversión y transferencia se ejecutan en una única transacción atómica. Si el swap no puede completarse, toda la transacción revierte: las comisiones permanecen en las posiciones LP y el Keeper puede reintentar el ciclo sin duplicar cobros ni pagos.
 
@@ -54,8 +54,8 @@ Las comisiones LP no se incorporan automáticamente a la liquidez ni al pozo de 
 
 ## 5. Estado de implementación
 
-La rama incorpora ahora el método on-chain `collectDailyFees`, el intervalo de 24 horas, el cobro de ambas posiciones, el swap exact-input del token de temporada contra el mismo PoolManager/PoolKey y la transferencia del WLD al destinatario fijo del creador. El disparador está limitado a la EOA Keeper configurada.
+La rama incorpora ahora el método on-chain `collectDailyFees`, el intervalo de 24 horas, el cobro de ambas posiciones, el swap exact-input del token de temporada contra el mismo PoolManager/PoolKey y la transferencia del WLD al destinatario fijo del creador. El callback de swap está aislado en `SeasonLiquidityFeeSettler` para mantener el tamaño del contrato gestor por debajo del límite EVM. El disparador está limitado a la EOA Keeper configurada.
 
 También se agregó un workflow diario de GitHub Actions y un script Keeper. El workflow queda deshabilitado por defecto y solo opera en `main` cuando `SEASON_LP_FEE_KEEPER_ENABLED=YES`; requiere los secretos/variables documentados en el workflow. La validación CI y el smoke test de fork deben confirmar la implementación antes de habilitarlo.
 
-No se debe presentar como listo para producción hasta que pasen las pruebas del contrato, la integración real de swap en fork y CI. El workflow no debe habilitarse antes de desplegar el contrato actualizado y configurar la dirección del manager y la clave Keeper dedicada.
+No se debe presentar como listo para producción hasta que pasen las pruebas del contrato, la integración real de swap en fork y CI, y se implemente la protección de slippage/minWldOut. El workflow no debe habilitarse antes de desplegar el contrato actualizado, configurar la dirección del manager y la clave Keeper dedicada, y establecer el control de salida aprobado.
