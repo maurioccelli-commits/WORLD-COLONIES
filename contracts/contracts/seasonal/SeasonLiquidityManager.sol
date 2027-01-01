@@ -47,8 +47,6 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
     uint24 public constant UNISWAP_FEE = 3000;
     int24 public constant UNISWAP_TICK_SPACING = 60;
-    int24 public constant MAX_TICK = 887272;
-    int24 public constant LIQUIDITY_TICK_WIDTH = 6000;
     int24 public constant ACTIVE_TICK_LOWER = -887220;
     int24 public constant ACTIVE_TICK_UPPER = 887220;
     uint160 private constant SQRT_AT_ACTIVE_LOWER = 4306310044;
@@ -112,7 +110,6 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     error SalesAlreadyFinalized();
     error SeasonSalesNotEnded();
     error InvalidSaleAccounting();
-    error InitialPositionCannotUseWld();
     error ActivePositionNotReady();
     error InvalidActivePosition();
 
@@ -355,8 +352,6 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
     /// @notice Initializes the WLD/season-token pool and seeds a dual-asset position atomically.
     /// @dev The opening price is derived only from the jointly supplied 1 WLD + 20,000 seasonal tokens.
-    /// @notice Initializes the WLD/season-token pool and seeds an active full-range position atomically.
-    /// @dev The initial price is derived from the actual seed amounts: 1 WLD and 20,000 season tokens.
     function seedPool(uint256 deadline) external onlyOwner nonReentrant returns (uint256 tokenId) {
         if (poolSeeded) revert PoolAlreadySeeded();
         if (seedCancelled) revert SeedAlreadyCancelled();
@@ -496,7 +491,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         emit LiquidityPositionIncreased(positionTokenId, liquidity, amount0Spent, amount1Spent);
     }
 
-    /// @notice Removes part or all of the position and sends both underlying tokens to the chosen recipient.
+    /// @notice Removes liquidity from the initial LP NFT, subject to the Hook's seasonal-token reserve.
     function decreaseLiquidity(
         uint256 liquidity,
         uint128 amount0Min,
@@ -504,10 +499,33 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         address recipient,
         uint256 deadline
     ) external onlyOwner nonReentrant {
+        _decreasePosition(positionTokenId, liquidity, amount0Min, amount1Min, recipient, deadline);
+    }
+
+    /// @notice Removes liquidity from the separate sales-funded secondary LP NFT.
+    function decreaseActiveLiquidity(
+        uint256 liquidity,
+        uint128 amount0Min,
+        uint128 amount1Min,
+        address recipient,
+        uint256 deadline
+    ) external onlyOwner nonReentrant {
+        if (activePositionTokenId == 0) revert ActivePositionNotReady();
+        _decreasePosition(activePositionTokenId, liquidity, amount0Min, amount1Min, recipient, deadline);
+    }
+
+    function _decreasePosition(
+        uint256 tokenId,
+        uint256 liquidity,
+        uint128 amount0Min,
+        uint128 amount1Min,
+        address recipient,
+        uint256 deadline
+    ) internal {
         if (!poolSeeded) revert PoolNotSeeded();
-        uint128 currentLiquidity = positionManager.getPositionLiquidity(positionTokenId);
+        uint128 currentLiquidity = positionManager.getPositionLiquidity(tokenId);
         if (
-            positionManager.ownerOf(positionTokenId) != address(this) ||
+            positionManager.ownerOf(tokenId) != address(this) ||
             liquidity == 0 || liquidity > currentLiquidity || recipient == address(0) ||
             deadline < block.timestamp
         ) revert InvalidPoolConfiguration();
@@ -519,12 +537,12 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
         bytes memory actions = abi.encodePacked(ACTION_DECREASE_LIQUIDITY, ACTION_TAKE_PAIR);
         bytes[] memory params = new bytes[](2);
-        params[0] = abi.encode(positionTokenId, liquidity, amount0Min, amount1Min, bytes(""));
+        params[0] = abi.encode(tokenId, liquidity, amount0Min, amount1Min, bytes(""));
         params[1] = abi.encode(currency0, currency1, recipient);
         positionManager.modifyLiquidities(abi.encode(actions, params), deadline);
 
         emit LiquidityPositionDecreased(
-            positionTokenId,
+            tokenId,
             recipient,
             liquidity,
             asset0.balanceOf(recipient) - before0,
@@ -532,11 +550,21 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         );
     }
 
-    /// @notice Collects accrued fees without changing the position's liquidity.
+    /// @notice Collects fees from the initial LP NFT without changing its liquidity.
     function collectFees(address recipient, uint256 deadline) external onlyOwner nonReentrant {
+        _collectPositionFees(positionTokenId, recipient, deadline);
+    }
+
+    /// @notice Collects fees from the separate sales-funded secondary LP NFT.
+    function collectActiveFees(address recipient, uint256 deadline) external onlyOwner nonReentrant {
+        if (activePositionTokenId == 0) revert ActivePositionNotReady();
+        _collectPositionFees(activePositionTokenId, recipient, deadline);
+    }
+
+    function _collectPositionFees(uint256 tokenId, address recipient, uint256 deadline) internal {
         if (!poolSeeded) revert PoolNotSeeded();
         if (
-            positionManager.ownerOf(positionTokenId) != address(this) ||
+            positionManager.ownerOf(tokenId) != address(this) ||
             recipient == address(0) || deadline < block.timestamp
         ) revert InvalidPoolConfiguration();
 
@@ -547,12 +575,12 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
 
         bytes memory actions = abi.encodePacked(ACTION_DECREASE_LIQUIDITY, ACTION_TAKE_PAIR);
         bytes[] memory params = new bytes[](2);
-        params[0] = abi.encode(positionTokenId, uint256(0), uint128(0), uint128(0), bytes(""));
+        params[0] = abi.encode(tokenId, uint256(0), uint128(0), uint128(0), bytes(""));
         params[1] = abi.encode(currency0, currency1, recipient);
         positionManager.modifyLiquidities(abi.encode(actions, params), deadline);
 
         emit LiquidityFeesCollected(
-            positionTokenId,
+            tokenId,
             recipient,
             asset0.balanceOf(recipient) - before0,
             asset1.balanceOf(recipient) - before1
