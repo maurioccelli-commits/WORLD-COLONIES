@@ -54,6 +54,22 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
   });
 
+  it("blocks land and avatar sales until that season's prices are explicitly configured", async function () {
+    const [owner] = await ethers.getSigners();
+    const Manager = await ethers.getContractFactory("SeasonManager");
+    const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    const start = now + 5 * 24 * 60 * 60;
+    await manager.createSeason("Unpriced", "UNP", start, 15);
+    await manager.setSeasonLandPresaleDuration(1, 24 * 60 * 60);
+    await expect(manager.openLandSales(1))
+      .to.be.revertedWithCustomError(manager, "SeasonPricesNotConfigured");
+    expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
+    await manager.setSeasonPrices(1, 1, 2, 3, 4);
+    await manager.openLandSales(1);
+    expect(await manager.activeLandSalesSeason()).to.equal(1n);
+  });
+
   it("opens parcel sales using the administrator-configured presale duration for that season", async function () {
     const [owner] = await ethers.getSigners();
     const Manager = await ethers.getContractFactory("SeasonManager");
@@ -339,7 +355,6 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.attackBoostPriceOf(1)).to.equal(0n);
 
     await manager.setSeasonPrices(1, ethers.parseEther("1.25"), ethers.parseEther("3"), ethers.parseEther("0.1"), ethers.parseEther("0.2"));
-    expect(await manager.seasonPricesConfigured(1)).to.equal(true);
     expect(await manager.seasonPricesConfigured(1)).to.equal(true);
     await manager.setSeasonPrices(2, ethers.parseEther("2"), ethers.parseEther("4"), ethers.parseEther("0.15"), ethers.parseEther("0.25"));
     expect(await manager.landPriceOf(1)).to.equal(ethers.parseEther("1.25"));
