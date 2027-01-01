@@ -364,6 +364,9 @@ describe("Seasonal land sale", function () {
     const wld = await MockWLD.deploy();
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await manager.createSeason("Configured but unopened", "CUO", now + 1000, 15);
+    await manager.setSeasonPrices(1, ethers.parseEther("10"), ethers.parseEther("2.5"), ethers.parseEther("0.05"), ethers.parseEther("0.05"));
     const Vault = await ethers.getContractFactory("PrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     const LandNFT = await ethers.getContractFactory("SeasonalLandNFT");
