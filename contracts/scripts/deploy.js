@@ -298,6 +298,7 @@ async function main() {
     ]);
     const preparedGasReserve = buildGasReserveConstructorArgs({
       ETH_USD_PRICE_USD: process.env.ETH_USD_PRICE_USD,
+      GAS_RESERVE_TARGET_USD: process.env.GAS_RESERVE_TARGET_USD,
       GAS_RESERVE_TARGET_ETH: process.env.GAS_RESERVE_TARGET_ETH,
       GAS_RESERVE_MAX_WLD_PER_REFILL: process.env.GAS_RESERVE_MAX_WLD_PER_REFILL,
       GAS_RESERVE_MAX_WLD_PER_DAY: process.env.GAS_RESERVE_MAX_WLD_PER_DAY,
