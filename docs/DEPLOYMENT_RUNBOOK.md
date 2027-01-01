@@ -8,9 +8,11 @@ Este runbook describe los pasos posteriores a la integración en `main`. Ningún
 
 ## 1. Estado actual
 
-- La candidata de liquidez estacional está en `feature/seasonal-unilateral-liquidity`, PR #39, abierta en draft y sin fusionar.
-- La CI debe completar sobre el HEAD más reciente antes de considerar aprobada la candidata.
-- El despliegue Mainnet sigue bloqueado; la integración de Uniswap v4 se valida primero en un fork local de World Chain Mainnet.
+- La integración de liquidez estacional de `feature/seasonal-unilateral-liquidity` fue fusionada mediante PR #39 a `main`.
+- Commit de integración: `e8bc15c4018b48bc71fcc07b984372f196530c6a`.
+- CI posterior a la fusión: `Contracts CI`, `Ranking indexer checks` y `World Colonies contracts`, los tres completados con éxito.
+- La compilación, las pruebas, la simulación de despliegue y los benchmarks de fork finalizaron correctamente en esa CI. Esto valida el código en fork; no equivale a despliegue ni a prueba operativa en World Chain Mainnet.
+- El despliegue Mainnet sigue bloqueado hasta completar el preflight, las decisiones/variables por temporada, la preparación operativa y la autorización explícita.
 
 - No hay despliegue de esta versión en Mainnet ni pool productivo financiado.
 - La prueba real World App/MiniKit, Railway, configuración operativa, parámetros de capital LP y despliegue Mainnet siguen pendientes.
@@ -53,7 +55,7 @@ No pegar claves privadas en chat, issues, repositorio ni logs. Las firmas de Saf
 
 ## 5. Liquidez Uniswap v4
 
-La integración ya incluye `SeasonLiquidityHook`, desplegado con CREATE2 y asociado al `PoolKey`; aun así, no se considera productiva hasta que compile, pasen las pruebas unitarias y el smoke test real sobre fork, y CI esté verde.
+La integración fusionada incluye `SeasonLiquidityHook`, desplegado con CREATE2 y asociado al `PoolKey`. La compilación, pruebas unitarias, smoke test de fork y CI del commit de integración están aprobados. Aún no está desplegada en Mainnet ni existe un pool productivo financiado; siguen siendo obligatorios el preflight, la configuración de parámetros y la autorización/firma de las operaciones reales.
 
 - La primera posición se inicializa con 1 WLD + 20.000 tokens de la temporada, en una operación atómica. El origen de ambos activos debe estar provisionado y verificado explícitamente; el script no debe transferir fondos de forma implícita.
 - El precio inicial surge de la proporción aportada. No se garantiza ni se fija un precio posterior.
