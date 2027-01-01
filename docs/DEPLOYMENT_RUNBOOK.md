@@ -66,6 +66,8 @@ La integración ya incluye `SeasonLiquidityHook`, desplegado con CREATE2 y asoci
 - `SEASON_TOKEN_MIN_POOL_RESERVE` debe definirse explícitamente por temporada; no existe un mínimo económico predeterminado.
 - `SEED_INITIAL_POOL` debe permanecer en `false` por defecto. El script no transfiere WLD ni inicializa automáticamente el pool. Tras desplegar, provisionar manualmente 1 WLD al `SeasonLiquidityManager`; solo entonces autorizar el seed dual.
 - No utilizar el pozo de premios ni las tesorerías de desarrollo/creador para financiar liquidez.
+- Las comisiones de ambas posiciones LP se cobran una vez cada 24 horas: WLD directo a la tesorería fija del creador y token de temporada intercambiado en el mismo pool por WLD para esa misma cuenta. El contrato cobra ambas posiciones atómicamente y el Keeper usa `minWldOut` calculado con la tolerancia explícita `SEASON_LP_FEE_MAX_SLIPPAGE_BPS`.
+- El workflow `Seasonal LP fee keeper` de GitHub Actions es independiente de Render, está deshabilitado por defecto y solo corre en `main` con `SEASON_LP_FEE_KEEPER_ENABLED=YES`. Antes de habilitarlo, desplegar la versión actualizada, configurar `SEASON_LIQUIDITY_MANAGER_ADDRESS`, `SEASON_LP_FEE_KEEPER_ADDRESS`, `SEASON_LP_FEE_MAX_SLIPPAGE_BPS` y los secretos `SEASON_LP_FEE_KEEPER_PRIVATE_KEY` y `WORLDCHAIN_RPC_URL`. La dirección del Keeper debe coincidir con la EOA autorizada on-chain. El owner puede rotar esa EOA.
 
 
 ## 6. World App / MiniKit
@@ -85,7 +87,7 @@ Orden:
 2. Configurar `DATABASE_URL`, RPC Mainnet, SeasonManager y bloque real de despliegue.
 3. Confirmar `/health` con chain ID 480 y DB conectada; probar `/api/seasons/<seasonId>/ranking`.
 4. Configurar `rankingApiUrl` en el frontend y validar desde World App.
-5. Keeper y finalizador Merkle no forman parte del Blueprint inicial; se incorporarán solo después de desplegar contratos, revisar Safe, roles, claves dedicadas y presupuestos de ETH.
+5. El Keeper diario de comisiones LP corre en GitHub Actions, no en Render; mantenerlo deshabilitado hasta desplegar y verificar los contratos y configurar sus secretos/variables. El Keeper y finalizador Merkle de ranking no forman parte del Blueprint inicial; se incorporarán solo después de desplegar contratos, revisar Safe, roles, claves dedicadas y presupuestos de ETH.
 6. Verificar logs, persistencia de PostgreSQL y recuperación de escaneos.
 
 No activar Keeper ni finalizador solo por crear los servicios. Mantener secretos exclusivamente en variables cifradas de Render.
@@ -109,5 +111,6 @@ No desplegar ni abrir ventas si:
 - indexador/API no está disponible y verificado.
 - Keeper/finalizador carecen de claves separadas, permiso limitado o presupuesto ETH revisado.
 - no se completó la revisión interna de permisos e invariantes.
+- el Keeper diario de comisiones LP no tiene configurado el límite explícito de slippage o no se verificó la prueba real de cobro, swap en el mismo pool y transferencia al creador.
 
 No crear infraestructura paga, mover fondos, aprobar allowances, sembrar pools, desplegar contratos ni iniciar temporada sin autorización expresa.
