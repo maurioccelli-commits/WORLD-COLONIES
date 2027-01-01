@@ -31,7 +31,7 @@ Este runbook describe los pasos posteriores a la integración en `main`. Ningún
 - Los precios de parcelas, avatares, escudos y potenciadores son parámetros configurables por temporada; no asumir valores por defecto.
 - La duración de temporada y la preventa también se configuran por temporada; no fijar una duración implícita.
 - Reparto contractual único de todos los ingresos de la DApp: 72,5% premios / 12,5% desarrollo y operación (incluido el gas de la DApp) / 10% creador / 5% liquidez.
-- Seed inicial Uniswap v4: 1 WLD + 20.000 tokens de la temporada; el ratio solo determina el precio de apertura, no un precio fijo.
+- Seed inicial Uniswap v4: 1 WLD + 20.000 tokens de la temporada; el ratio solo determina el precio de apertura, no un precio fijo. El rango de la posición inicial requiere `INITIAL_POOL_TICK_LOWER` y `INITIAL_POOL_TICK_UPPER` explícitos; no se reutiliza por defecto el rango de la posición secundaria.
 - Uniswap v4: fee 0,30% (3000), tick spacing 60 y Hook regulador con dirección CREATE2 válida. El Hook impide agotar la reserva de tokens de temporada sin fijar el precio.
 - Los precios se configuran por temporada antes del inicio y quedan congelados al comenzar.
 - La duración se configura al crear la temporada; las tres fases son iguales.
