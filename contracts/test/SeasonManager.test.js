@@ -43,13 +43,13 @@ describe("SeasonManager and SeasonToken", function () {
   it("does not allow overlapping seasons or retroactive start times", async function () {
     const { manager } = await deployFixture();
     const season = await manager.seasons(1);
-    await expect(manager.createSeason("Overlap", "OVL", Number(season.endTime) - 1))
+    await expect(manager.createSeason("Overlap", "OVL", Number(season.endTime) - 1, 15))
       .to.be.revertedWithCustomError(manager, "SeasonOverlap");
     const latest = (await ethers.provider.getBlock("latest")).timestamp;
-    await expect(manager.createSeason("Now", "NOW", latest))
+    await expect(manager.createSeason("Now", "NOW", latest, 15))
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
     const past = latest - 1;
-    await expect(manager.createSeason("Past", "PST", past))
+    await expect(manager.createSeason("Past", "PST", past, 15))
       .to.be.revertedWithCustomError(manager, "InvalidStartTime");
   });
 
@@ -89,7 +89,7 @@ describe("SeasonManager and SeasonToken", function () {
     const firstStart = now + 10 * 24 * 60 * 60;
     await manager.createSeason("Presale 1", "P1", firstStart);
     const first = await manager.seasons(1);
-    await manager.createSeason("Presale 2", "P2", Number(first.endTime));
+    await manager.createSeason("Presale 2", "P2", Number(first.endTime), 15);
     await manager.setSeasonLandPresaleDuration(1, 1 * 24 * 60 * 60);
     await manager.setSeasonLandPresaleDuration(2, 5 * 24 * 60 * 60);
 
@@ -109,9 +109,9 @@ describe("SeasonManager and SeasonToken", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Season 1", "S1", now + 100);
+    await manager.createSeason("Season 1", "S1", now + 100, 15);
     const first = await manager.seasons(1);
-    await manager.createSeason("Season 2", "S2", first.endTime);
+    await manager.createSeason("Season 2", "S2", first.endTime, 15);
 
     expect(await manager.nextSeasonForSale()).to.equal(1);
     await moveTo(Number(first.endTime));
@@ -127,12 +127,12 @@ describe("SeasonManager and SeasonToken", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Ranking Binding", "RB", now + 100);
+    await manager.createSeason("Ranking Binding", "RB", now + 100, 15);
     await expect(manager.setSeasonRankingEngine(1, eoa.address))
       .to.be.revertedWithCustomError(manager, "InvalidRankingEngine");
 
     const otherManager = await Manager.deploy(owner.address);
-    await otherManager.createSeason("Other Ranking", "OR", now + 100);
+    await otherManager.createSeason("Other Ranking", "OR", now + 100, 15);
     const Ranking = await ethers.getContractFactory("RankingEngine");
     const foreignRanking = await Ranking.deploy(await otherManager.getAddress(), 1, 30);
     await expect(manager.setSeasonRankingEngine(1, await foreignRanking.getAddress()))
@@ -144,7 +144,7 @@ describe("SeasonManager and SeasonToken", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Module Safety", "SAFE", now + 100);
+    await manager.createSeason("Module Safety", "SAFE", now + 100, 15);
     await expect(manager.setSeasonModule(1, eoa.address, true, false))
       .to.be.revertedWithCustomError(manager, "InvalidModule");
     await expect(manager.setSeasonModule(1, eoa.address, false, true))
