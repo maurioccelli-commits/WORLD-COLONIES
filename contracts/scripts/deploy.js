@@ -63,10 +63,6 @@ async function deployContract(name, args = []) {
   return contract;
 }
 
-async function forkHookInventoryCheck(hook) {
-  return hook.trackedSeasonTokenInventory();
-}
-
 async function deploySeasonLiquidityHook({ poolManagerAddress, wldAddress, seasonTokenAddress, ownerAddress, minimumReserve }) {
   const create2Deployer = await deployContract("SeasonLiquidityHookDeployer");
   const factory = await ethers.getContractFactory("SeasonLiquidityHook");
@@ -931,7 +927,7 @@ async function main() {
     }
     if (
       !reserveRevertData ||
-      (await forkHookInventoryCheck(hookDeployment.hook)) < minimumReserve ||
+      (await hookDeployment.hook.trackedSeasonTokenInventory()) < minimumReserve ||
       (await forkPositionManager.getPositionLiquidity(forkPositionId)) !== initialPositionLiquidity
     ) {
       throw new Error("The real v4 Hook did not atomically preserve the initial LP position and configured reserve.");
