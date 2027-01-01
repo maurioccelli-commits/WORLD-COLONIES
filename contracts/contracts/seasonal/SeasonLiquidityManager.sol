@@ -196,26 +196,27 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
             revert InsufficientLiquidityFunds();
         }
 
-        uint256 remainingUnits = units;
-        uint256 remainingWld = liquidityWldAmount;
-        while (remainingUnits != 0) {
-            uint256 unitsToBoundary = 10 - (totalSalesUnits % 10);
-            uint256 unitsInChunk = remainingUnits < unitsToBoundary ? remainingUnits : unitsToBoundary;
-            uint256 wldInChunk = unitsInChunk == remainingUnits
-                ? remainingWld
-                : Math.mulDiv(liquidityWldAmount, unitsInChunk, units);
-            liquidityWldAccrued += wldInChunk;
-            totalSalesUnits += unitsInChunk;
-            remainingUnits -= unitsInChunk;
-            remainingWld -= wldInChunk;
+        uint256 startingRemainder = totalSalesUnits % 10;
+        uint256 nextTotalUnits = totalSalesUnits + units;
+        uint256 newBatches = nextTotalUnits / 10 - totalSalesUnits / 10;
+        uint256 unitsConsumedByCompleteBatches = newBatches == 0
+            ? 0
+            : newBatches * 10 - startingRemainder;
+        uint256 wldForCompleteBatches = unitsConsumedByCompleteBatches == 0
+            ? 0
+            : unitsConsumedByCompleteBatches == units
+                ? liquidityWldAmount
+                : Math.mulDiv(liquidityWldAmount, unitsConsumedByCompleteBatches, units);
 
-            if (totalSalesUnits % 10 == 0) {
-                ++completedSalesBatches;
-                uint256 batchWld = liquidityWldAccrued;
-                liquidityWldAccrued = 0;
-                pendingBatchWld += batchWld;
-                emit LiquidityBatchReady(completedSalesBatches, totalSalesUnits, batchWld);
-            }
+        totalSalesUnits = nextTotalUnits;
+        if (newBatches != 0) {
+            uint256 batchWld = liquidityWldAccrued + wldForCompleteBatches;
+            liquidityWldAccrued = liquidityWldAmount - wldForCompleteBatches;
+            pendingBatchWld += batchWld;
+            completedSalesBatches += newBatches;
+            emit LiquidityBatchReady(completedSalesBatches, totalSalesUnits, batchWld);
+        } else {
+            liquidityWldAccrued += liquidityWldAmount;
         }
         emit SaleUnitsRegistered(msg.sender, units, totalSalesUnits, liquidityWldAmount);
     }
