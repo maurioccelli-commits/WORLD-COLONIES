@@ -330,7 +330,7 @@ async function selectGlobeLand(id){
    $("targetUpgradePanel").style.display=Number(seasonState)===2&&level<10?"":"none";
    $("landSpecialization").value=String(specialization);$("landSpecialization").disabled=level>1;
    const cooldownText=cooldownRemaining===null?" · No se pudo verificar el cooldown on-chain":cooldownRemaining>0?" · Disponible en "+timeString(cooldownRemaining):" · Mejora disponible";
-   setText("targetUpgradeCost","Nivel "+level+" → "+(level+1)+" · costo "+fmtExact(cost,tokenDecimals)+" CLY"+cooldownText);
+   setText("targetUpgradeCost","Nivel "+level+" → "+(level+1)+" · costo "+fmtExact(cost,tokenDecimals)+" "+tokenSymbol+cooldownText);
    const freeBalance=await token.freeBalanceOf(wallet);
    if(!isCurrent())return;
    setDisabled("upgradeLandBtn",level>=10||cooldownRemaining===null||cooldownRemaining>0||freeBalance<cost);
