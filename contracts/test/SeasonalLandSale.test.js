@@ -13,7 +13,7 @@ describe("Seasonal land sale", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Season 1", "S1", now + (options.startDelay ?? 1000), 15);
+    await manager.createSeason("Season 1", "S1", now + (options.startDelay ?? 5 * 24 * 60 * 60), 15);
     // This fixture explicitly selects a 10 WLD test price; production has no preset price.
     const price = options.landPrice ?? ethers.parseUnits("10", 18);
     await manager.setSeasonPrices(1, price, ethers.parseUnits("2.5", 18), ethers.parseUnits("0.05", 18), ethers.parseUnits("0.05", 18));
