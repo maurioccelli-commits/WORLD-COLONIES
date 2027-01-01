@@ -48,7 +48,16 @@ async function main() {
     throw new Error("Development and creator treasury addresses must be valid EVM addresses.");
   }
 
-  const price = ethers.parseUnits(process.env.LAND_PRICE_WLD || "1", 18);
+  const required = ["SEASON_DURATION_DAYS", "LAND_PRICE_WLD", "COMBAT_AVATAR_PRICE_WLD", "SHIELD_PRICE_WLD", "ATTACK_BOOST_PRICE_WLD"];
+  for (const key of required) {
+    if (!process.env[key] || !process.env[key].trim()) throw new Error(key + " must be explicitly configured for this devnet season.");
+  }
+  const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS);
+  if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
+  const price = ethers.parseUnits(process.env.LAND_PRICE_WLD, 18);
+  const avatarPrice = ethers.parseUnits(process.env.COMBAT_AVATAR_PRICE_WLD, 18);
+  const shieldPrice = ethers.parseUnits(process.env.SHIELD_PRICE_WLD, 18);
+  const attackBoostPrice = ethers.parseUnits(process.env.ATTACK_BOOST_PRICE_WLD, 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "30");
   if (seasonDelay < 10n) throw new Error("Devnet season delay must be at least 10 seconds.");
@@ -74,7 +83,7 @@ async function main() {
     chainId,
     deployer: deployer.address,
     wld,
-    landPriceWld: process.env.LAND_PRICE_WLD || "1",
+    landPriceWld: process.env.LAND_PRICE_WLD,
     productionTokensPerLandPerHour: process.env.TOKENS_PER_LAND_PER_HOUR || "10",
     seasonStart: seasonStart.toString(),
     maxWinners,
@@ -82,7 +91,8 @@ async function main() {
   });
 
   const manager = await deployContract("SeasonManager", [deployer.address]);
-  const seasonTx = await manager.createSeason("WORLD COLONIES Devnet CLY", "CLY", seasonStart);
+  const seasonTx = await manager.createSeason("WORLD COLONIES Devnet CLY", "CLY", seasonStart, Number(seasonDurationDays));
+  await (await manager.setSeasonPrices(await manager.seasonCount(), price, avatarPrice, shieldPrice, attackBoostPrice)).wait();
   await seasonTx.wait();
   const seasonId = await manager.seasonCount();
 
@@ -129,7 +139,7 @@ async function main() {
     await vault.getAddress(),
     developmentTreasury,
     creatorTreasury,
-    ethers.parseEther(process.env.COMBAT_AVATAR_PRICE_WLD || "2.5")
+    avatarPrice
   ]);
   await (await vault.setSaleAuthorization(await avatarSale.getAddress(), true)).wait();
   await (await avatarNFT.setSale(await avatarSale.getAddress())).wait();
