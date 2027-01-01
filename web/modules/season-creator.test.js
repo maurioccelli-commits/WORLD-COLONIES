@@ -25,8 +25,8 @@ test("requires an explicit per-season presale duration, allowing zero to disable
 test("schedules presale after the preparation delay and after the previous season ends",()=>{
  const now=1_800_000_000n,day=86400n;
  const first=creator.buildSchedule(now,0n,"5",day,3n*day);
- assert.equal(first.presaleStartTime,now);
- assert.equal(first.startTime,now+3n*day);
+ assert.equal(first.presaleStartTime,now+day);
+ assert.equal(first.startTime,now+4n*day);
  const next=creator.buildSchedule(now,now+10n*day,"5",day,3n*day);
  assert.equal(next.presaleStartTime,now+10n*day);
  assert.equal(next.startTime,now+13n*day);
