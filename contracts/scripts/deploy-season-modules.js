@@ -295,6 +295,10 @@ async function main() {
       poolManagerAddress, positionManagerAddress, permit2Address
     ]);
     liquidityTreasuryAddress = await liquidityManager.getAddress();
+    await (await liquidityManager.setCreatorTreasury(creatorTreasury)).wait();
+    if ((await liquidityManager.creatorTreasury()).toLowerCase() !== creatorTreasury.toLowerCase()) {
+      throw new Error("SeasonLiquidityManager creator treasury was not configured and verified.");
+    }
   }
   const controller = await deploy("AdminAssetController", [
     adminOwnerAddress, registryAddress, await land.getAddress(), await avatarNFT.getAddress(),
