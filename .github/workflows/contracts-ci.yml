@@ -116,6 +116,8 @@ jobs:
           GAS_RESERVE_WLD_ALLOWANCE: "30" # Isolated CI fixture only.
           CREATOR_TREASURY_ADDRESS: "0x000000000000000000000000000000000000bEEF"
           SEASON_DURATION_DAYS: "3"
+          SEASON_TOKEN_NAME: "World Colonies CI Season"
+          SEASON_TOKEN_SYMBOL: "WCCIT"
           SEASON_START_DELAY_SECONDS: "86400"
           LAND_PRESALE_DURATION_SECONDS: "86400"
           # Explicit local-fork-only test fixture; not a production reserve or initial-position range.
