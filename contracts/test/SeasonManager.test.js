@@ -8,7 +8,8 @@ describe("SeasonManager and SeasonToken", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const start = now + 100;
-    const tx = await manager.createSeason("World Colonies Season 1", "WCS1", start);
+    const tx = await manager.createSeason("World Colonies Season 1", "WCS1", start, 15);
+    await manager.setSeasonPrices(1, ethers.parseEther("1"), ethers.parseEther("2.5"), ethers.parseEther("0.05"), ethers.parseEther("0.05"));
     const receipt = await tx.wait();
     const event = receipt.logs.map(log => {
       try { return manager.interface.parseLog(log); } catch { return null; }
@@ -60,7 +61,8 @@ describe("SeasonManager and SeasonToken", function () {
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const start = now + 5 * 24 * 60 * 60;
     const duration = 2 * 24 * 60 * 60;
-    await manager.createSeason("Presale", "PRE", start);
+    await manager.createSeason("Presale", "PRE", start, 15);
+    await manager.setSeasonPrices(1, 1, 1, 1, 1);
     await expect(manager.openLandSales(1))
       .to.be.revertedWithCustomError(manager, "LandPresaleDurationNotConfigured");
     await manager.setSeasonLandPresaleDuration(1, duration);
@@ -87,7 +89,7 @@ describe("SeasonManager and SeasonToken", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const firstStart = now + 10 * 24 * 60 * 60;
-    await manager.createSeason("Presale 1", "P1", firstStart);
+    await manager.createSeason("Presale 1", "P1", firstStart, 15);
     const first = await manager.seasons(1);
     await manager.createSeason("Presale 2", "P2", Number(first.endTime), 15);
     await manager.setSeasonLandPresaleDuration(1, 1 * 24 * 60 * 60);
@@ -312,7 +314,7 @@ describe("SeasonManager and SeasonToken", function () {
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     const startTime = now + 100;
-    await manager.createSeason("Default", "DEF", startTime);
+    await manager.createSeason("Configured", "CFG", startTime, 15);
     const season = await manager.seasons(1);
     const phase = 5 * 24 * 60 * 60;
     expect(season.endTime - season.startTime).to.equal(15n * 24n * 60n * 60n);
@@ -338,6 +340,7 @@ describe("SeasonManager and SeasonToken", function () {
 
     await manager.setSeasonPrices(1, ethers.parseEther("1.25"), ethers.parseEther("3"), ethers.parseEther("0.1"), ethers.parseEther("0.2"));
     expect(await manager.seasonPricesConfigured(1)).to.equal(true);
+    expect(await manager.seasonPricesConfigured(1)).to.equal(true);
     await manager.setSeasonPrices(2, ethers.parseEther("2"), ethers.parseEther("4"), ethers.parseEther("0.15"), ethers.parseEther("0.25"));
     expect(await manager.landPriceOf(1)).to.equal(ethers.parseEther("1.25"));
     expect(await manager.landPriceOf(2)).to.equal(ethers.parseEther("2"));
@@ -357,7 +360,7 @@ describe("SeasonManager and SeasonToken", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("No zero", "NZ", now + 1000);
+    await manager.createSeason("No zero", "NZ", now + 1000, 15);
     await expect(manager.setSeasonPrices(1, 0, 1, 1, 1))
       .to.be.revertedWithCustomError(manager, "InvalidSeasonPrices");
   });
