@@ -42,12 +42,15 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 
 ## 5. Economía y Uniswap v4
 
-- Precio de referencia aprobado: 0,00005 WLD por token de temporada.
-- Uniswap v4: fee 0,30% (3000), tick spacing 60, sin Hook.
-- SeasonLiquidityManager está implementado y la simulación de fork local ejercitó inicialización, posición, aumento/retiro de liquidez y cobro de comisiones con tokens mock.
-- El 5% WLD de todos los ingresos de la DApp se destina a liquidez. Parcelas: acumulación y procesamiento por lotes de 10 ventas, con remanente de preventa. Avatares y consumibles: transferencia al mismo destino de liquidez.
-- La primera posición real requiere aprobar el cap de mint token de temporada de tesorería, el capital/tamaño de posición y ejecutar explícitamente la operación desde owner/Safe. La recepción de WLD no aumenta LP automáticamente.
-- No se ha creado ni financiado un pool productivo.
+- Cada temporada despliega su propio ERC-20; no existe un token global CLY ni un precio fijo aprobado para el mercado.
+- El seed inicial acordado es dual: 1 WLD + 20.000 tokens de la temporada. Su proporción define únicamente el precio de apertura.
+- `SeasonLiquidityManager` integra el contador global de ventas y la gestión de dos posiciones LP separadas: la posición inicial y la posición secundaria de lotes automáticos.
+- `SeasonLiquidityHook` se despliega mediante CREATE2, se incorpora al `PoolKey` y regula el inventario del token de temporada en swaps, cambios de liquidez y donaciones. El mínimo de reserva se configura explícitamente por temporada; no se inventa un valor económico.
+- El 5% WLD de todas las categorías comerciales se registra en el contador global. Cada 10 unidades vendidas generan un lote; el contador continúa desde la preventa hasta el snapshot exacto. El remanente menor a 10 solo se procesa en ese snapshot, nunca al cierre de preventa.
+- Los aportes secundarios consultan el precio vigente mediante `StateLibrary`, no hacen swaps y conservan el WLD no utilizado como pendiente.
+- La reserva de hasta 20.000.000 de tokens por temporada es independiente de los 20.000 tokens del seed inicial.
+- El script no transfiere WLD desde el deployer ni inicializa el pool automáticamente. El seed exige que 1 WLD esté provisionado explícitamente en `SeasonLiquidityManager` y una autorización operativa expresa.
+- No se ha creado ni financiado un pool productivo en Mainnet. La PR #39 sigue en draft y su integración requiere CI verde y validación de fork antes de cualquier despliegue.
 
 ## 6. Indexador, ranking y hosting
 
@@ -67,4 +70,4 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 6. Repetir cálculo de gas con tarifas del día y completar la revisión interna final de permisos e invariantes. No se contratará auditoría externa paga.
 7. Ejecutar la prueba de aceptación del juego y abrir la temporada solo con autorización explícita.
 
-**Estado de seguridad:** la integración de código y CI está completada. Esto no significa que Mainnet esté desplegada, que el flujo MiniKit esté aceptado ni que la economía esté financiada. No se han enviado transacciones Mainnet desde esta candidata.
+**Estado de seguridad:** la integración del Hook y del gestor está en validación dentro de la PR #39, que permanece en draft. No se declara CI completada ni preparación productiva hasta que todos los workflows y el smoke test de fork estén verdes. Mainnet no está desplegada ni financiada y no se han enviado transacciones Mainnet desde esta candidata.
