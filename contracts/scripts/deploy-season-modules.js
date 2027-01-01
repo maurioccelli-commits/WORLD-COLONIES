@@ -265,6 +265,9 @@ async function main() {
 
   // Optional per-season Uniswap v4 manager on World Chain Mainnet.
   const deployLiquidityManager = process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER === "true";
+  if (deployLiquidityManager) {
+    throw new Error("Este helper no despliega el PoolManager/Hook v4 ni configura el fee settler. Desplegá SeasonLiquidityManager desde deploy.js y pasá su dirección existente en LIQUIDITY_TREASURY_ADDRESS.");
+  }
   let liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
   let liquidityManager = null;
   if (deployLiquidityManager && liquidityTreasuryAddress) {
@@ -363,6 +366,20 @@ async function main() {
   if (liquidityTreasuryAddress && !deployLiquidityManager) {
     if (!ethers.isAddress(liquidityTreasuryAddress) || (await operator.provider.getCode(liquidityTreasuryAddress)) === "0x") {
       throw new Error("LIQUIDITY_TREASURY_ADDRESS debe ser un contrato válido.");
+    }
+    const feeManager = new ethers.Contract(liquidityTreasuryAddress, [
+      "function seasonId() view returns(uint256)",
+      "function creatorTreasury() view returns(address)",
+      "function feeAutomationKeeper() view returns(address)",
+      "function feeSettler() view returns(address)"
+    ], operator.provider);
+    const [configuredSeasonId, configuredCreator, configuredKeeper, feeSettler] = await Promise.all([
+      feeManager.seasonId(), feeManager.creatorTreasury(), feeManager.feeAutomationKeeper(), feeManager.feeSettler()
+    ]);
+    if (BigInt(configuredSeasonId) !== seasonId || configuredCreator.toLowerCase() !== creatorTreasury.toLowerCase() ||
+        !process.env.KEEPER_ADDRESS || configuredKeeper.toLowerCase() !== process.env.KEEPER_ADDRESS.toLowerCase() ||
+        (await operator.provider.getCode(feeSettler)) === "0x") {
+      throw new Error("El SeasonLiquidityManager existente no coincide con seasonId, creator treasury, Keeper EOA y fee settler configurados.");
     }
   }
   const transactions = [
