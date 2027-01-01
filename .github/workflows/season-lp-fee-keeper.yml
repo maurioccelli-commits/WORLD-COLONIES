@@ -1,0 +1,60 @@
+name: Seasonal LP fee keeper
+
+on:
+  schedule:
+    # Hourly polling retries failed swaps promptly; collectDailyFees enforces one successful settlement per 24 hours.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-colonies-season-lp-fee-keeper
+  cancel-in-progress: false
+
+jobs:
+  collect-and-settle-daily-lp-fees:
+    # Disabled until the user configures the Keeper secrets/variables and explicitly enables this workflow.
+    if: github.ref == 'refs/heads/main' && vars.SEASON_LP_FEE_KEEPER_ENABLED == 'YES'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate encrypted Keeper configuration
+        env:
+          SEASON_LIQUIDITY_MANAGER_ADDRESS: ${{ vars.SEASON_LIQUIDITY_MANAGER_ADDRESS }}
+          SEASON_LP_FEE_KEEPER_ADDRESS: ${{ vars.SEASON_LP_FEE_KEEPER_ADDRESS }}
+          SEASON_LP_FEE_MAX_SLIPPAGE_BPS: ${{ vars.SEASON_LP_FEE_MAX_SLIPPAGE_BPS }}
+          SEASON_LP_FEE_KEEPER_PRIVATE_KEY: ${{ secrets.SEASON_LP_FEE_KEEPER_PRIVATE_KEY }}
+          WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$SEASON_LIQUIDITY_MANAGER_ADDRESS" || { echo "Missing SEASON_LIQUIDITY_MANAGER_ADDRESS"; exit 1; }
+          test -n "$SEASON_LP_FEE_KEEPER_ADDRESS" || { echo "Missing SEASON_LP_FEE_KEEPER_ADDRESS"; exit 1; }
+          [[ "$SEASON_LP_FEE_MAX_SLIPPAGE_BPS" =~ ^[0-9]+$ ]] || { echo "SEASON_LP_FEE_MAX_SLIPPAGE_BPS must be an explicit integer"; exit 1; }
+          (( SEASON_LP_FEE_MAX_SLIPPAGE_BPS < 10000 )) || { echo "SEASON_LP_FEE_MAX_SLIPPAGE_BPS must be below 10000"; exit 1; }
+          test -n "$SEASON_LP_FEE_KEEPER_PRIVATE_KEY" || { echo "Missing encrypted SEASON_LP_FEE_KEEPER_PRIVATE_KEY"; exit 1; }
+          test -n "$WORLDCHAIN_RPC_URL" || { echo "Missing encrypted WORLDCHAIN_RPC_URL"; exit 1; }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci --include=optional --no-audit --no-fund
+
+      - name: Collect and settle LP fees to creator treasury
+        env:
+          SEASON_LIQUIDITY_MANAGER_ADDRESS: ${{ vars.SEASON_LIQUIDITY_MANAGER_ADDRESS }}
+          SEASON_LP_FEE_KEEPER_ADDRESS: ${{ vars.SEASON_LP_FEE_KEEPER_ADDRESS }}
+          SEASON_LP_FEE_MAX_SLIPPAGE_BPS: ${{ vars.SEASON_LP_FEE_MAX_SLIPPAGE_BPS }}
+          SEASON_LP_FEE_KEEPER_PRIVATE_KEY: ${{ secrets.SEASON_LP_FEE_KEEPER_PRIVATE_KEY }}
+          WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
+        run: npm run keeper:lp-fees

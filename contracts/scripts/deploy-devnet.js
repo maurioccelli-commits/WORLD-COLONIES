@@ -48,7 +48,7 @@ async function main() {
     throw new Error("Development and creator treasury addresses must be valid EVM addresses.");
   }
 
-  const required = ["SEASON_DURATION_DAYS", "LAND_PRICE_WLD", "COMBAT_AVATAR_PRICE_WLD", "SHIELD_PRICE_WLD", "ATTACK_BOOST_PRICE_WLD"];
+  const required = ["SEASON_DURATION_DAYS", "SEASON_TOKEN_NAME", "SEASON_TOKEN_SYMBOL", "LAND_PRESALE_DURATION_SECONDS", "LAND_PRICE_WLD", "COMBAT_AVATAR_PRICE_WLD", "SHIELD_PRICE_WLD", "ATTACK_BOOST_PRICE_WLD"];
   for (const key of required) {
     if (!process.env[key] || !process.env[key].trim()) throw new Error(key + " must be explicitly configured for this devnet season.");
   }
@@ -60,7 +60,14 @@ async function main() {
   const attackBoostPrice = ethers.parseUnits(process.env.ATTACK_BOOST_PRICE_WLD, 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "10", 18);
   const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "30");
-  if (seasonDelay < 10n) throw new Error("Devnet season delay must be at least 10 seconds.");
+  const presaleDurationSeconds = BigInt(process.env.LAND_PRESALE_DURATION_SECONDS);
+  if (seasonDelay < 10n) throw new Error("Devnet preparation delay must be at least 10 seconds.");
+  if (presaleDurationSeconds < 0n || presaleDurationSeconds > 0xffffffffffffffffn) {
+    throw new Error("LAND_PRESALE_DURATION_SECONDS must be a non-negative uint64.");
+  }
+  const seasonTokenName = process.env.SEASON_TOKEN_NAME.trim();
+  const seasonTokenSymbol = process.env.SEASON_TOKEN_SYMBOL.trim();
+  if (!seasonTokenName || !seasonTokenSymbol) throw new Error("Devnet season token name and symbol must be explicitly configured.");
 
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
   let wld;
@@ -77,7 +84,8 @@ async function main() {
   }
 
   const latest = await ethers.provider.getBlock("latest");
-  const seasonStart = BigInt(latest.timestamp) + seasonDelay;
+  const presaleStart = BigInt(latest.timestamp) + seasonDelay;
+  const seasonStart = presaleStart + presaleDurationSeconds;
 
   console.log("Deploying WORLD COLONIES isolated local devnet core", {
     chainId,
@@ -91,7 +99,7 @@ async function main() {
   });
 
   const manager = await deployContract("SeasonManager", [deployer.address]);
-  const seasonTx = await manager.createSeason("WORLD COLONIES Devnet CLY", "CLY", seasonStart, Number(seasonDurationDays));
+  const seasonTx = await manager.createSeason(seasonTokenName, seasonTokenSymbol, seasonStart, Number(seasonDurationDays));
   await seasonTx.wait();
   const seasonId = await manager.seasonCount();
   await (await manager.setSeasonPrices(seasonId, price, avatarPrice, shieldPrice, attackBoostPrice)).wait();
@@ -179,8 +187,8 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
   await (await manager.setSeasonClosureModules(seasonId, await production.getAddress(), await vault.getAddress())).wait();
-  // Isolated devnet fixture: configure its presale window explicitly from the configured season delay.
-  await (await manager.setSeasonLandPresaleDuration(seasonId, Number(seasonDelay))).wait();
+  // Isolated devnet fixture: configure the explicit presale duration before opening sales.
+  await (await manager.setSeasonLandPresaleDuration(seasonId, Number(presaleDurationSeconds))).wait();
   await manager.openLandSales(seasonId);
   await (await sale.startSale()).wait();
   const latestBeforeLandSales = await ethers.provider.getBlock("latest");

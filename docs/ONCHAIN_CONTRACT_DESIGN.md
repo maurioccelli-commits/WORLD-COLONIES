@@ -26,7 +26,7 @@ Este documento describe la arquitectura de la candidata actual. Las reglas compl
 - `SeasonManager.owner()` administra temporadas y configura módulos.
 - Las ventas autorizadas depositan WLD en `MerklePrizeVault` con el ID de temporada correspondiente.
 - `ProductionEngine` puede acuñar producción y actualizar elegibilidad.
-- `LandProgression` puede ejecutar mejoras y consumir CLY de acuerdo con las reglas del token.
+- `LandProgression` puede ejecutar mejoras y consumir token de temporada de acuerdo con las reglas del token.
 - `CombatEngine` puede liquidar producción pendiente, mover elegibilidad asociada al robo y consumir un potenciador.
 - `CombatConsumables` debe compartir el mismo `SeasonManager`, temporada, NFT de parcelas y `CombatEngine`. El vínculo se verifica en ambos sentidos antes de iniciar la temporada.
 - El módulo `Consumables` usa el ID 9 de `SeasonManager`.
@@ -44,7 +44,7 @@ La interfaz envía la compra completa en una sola operación atómica de hasta 1
 
 ## 4. Producción y reclamos
 
-- Nivel 1 produce 1 CLY/h y cada nivel duplica hasta 512 CLY/h en nivel 10.
+- Nivel 1 produce 1 token de temporada/h y cada nivel duplica hasta 512 token de temporada/h en nivel 10.
 - La especialización minera agrega 2,5 puntos porcentuales por nivel, máximo25%.
 - Reclamo global: una llamada reclama todas las parcelas del jugador. Intervalo de 3 horas por wallet; primer reclamo 3 horas después de la primera parcela acuñada.
 - Reclamos normales permitidos en fases 1 y 2, bloqueados durante Guerra total.
@@ -55,9 +55,9 @@ La interfaz envía la compra completa en una sola operación atómica de hasta 1
 
 - Rondas fijas de 6 horas: 22:00, 04:00, 10:00 y 16:00 hora Argentina (UTC−3).
 - Un intento por avatar por ronda. La wallet no puede repetir el mismo objetivo en la misma ronda.
-- El saldo CLY de la wallet se divide por la cantidad de avatares; no se reserva ni se quema por atacar.
+- El saldo token de temporada de la wallet se divide por la cantidad de avatares; no se reserva ni se quema por atacar.
 - Defensa automática: 10 puntos porcentuales por nivel; especialización defensiva agrega 1 punto por nivel, máximo110%.
-- Umbrales por avatar: 12,5/25/50/100/200/400/800/1.600/3.200/6.400 CLY para 10%–100%.
+- Umbrales por avatar: 12,5/25/50/100/200/400/800/1.600/3.200/6.400 token de temporada para 10%–100%.
 - Potenciador: +25 puntos porcentuales fijos, máximo125%.
 - Empate: gana el defensor.
 
@@ -78,10 +78,10 @@ Si `A ≤ D`, el robo es cero. `P` es la producción pendiente real al instante 
 ## 7. Elegibilidad y premios
 
 - Producción efectivamente reclamada y robos válidos con botín positivo acreditan puntuación histórica.
-- Compras, transferencias, ventas y gastos de CLY no modifican la puntuación. Las transferencias ERC-20 permanecen habilitadas tras `endTime` y durante la revisión Merkle; el ranking no depende del balance.
+- Compras, transferencias, ventas y gastos de token de temporada no modifican la puntuación. Las transferencias ERC-20 permanecen habilitadas tras `endTime` y durante la revisión Merkle; el ranking no depende del balance.
 - El indexador consulta `rankingScoreOf`, métricas A–D y posesión de una parcela comprada en el bloque snapshot.
 - Hoja Merkle: `keccak256(abi.encode(seasonId, snapshotBlock, account, rankingScore, rank, amount))`.
-- El ganador debe poseer una parcela comprada en esa temporada y quemar CLY por el importe exacto de su puntuación final. No conserva ni bloquea un saldo del snapshot.
+- El ganador debe poseer una parcela comprada en esa temporada y quemar token de temporada por el importe exacto de su puntuación final. No conserva ni bloquea un saldo del snapshot.
 - La quema y el pago WLD son atómicos; si cualquiera falla, la transacción completa revierte.
 - La ventana de revisión de 24h no es un challenge on-chain.
 - Hasta 100 posiciones; los pesos ocupados se normalizan para distribuir el pozo completo. Los premios no reclamados se barren 30 días después del cierre.
@@ -97,7 +97,7 @@ Reparto aprobado de ventas de parcelas y avatares:
 
 Los consumibles usan el mismo reparto contractual 72,5/12,5/10/5 que parcelas y avatares.
 
-El 5% WLD puede acumularse o enviarse a una tesorería configurada. No existe todavía un gestor que añada automáticamente la contraparte CLY al pool Uniswap.
+El 5% WLD de todas las ventas se registra en `SeasonLiquidityManager` con un contador global de unidades. Cada 10 unidades genera un lote secundario hasta el snapshot exacto; el remanente menor a 10 se procesa únicamente al cierre final. El pool inicial se crea con 1 WLD + 20.000 tokens de temporada y un `SeasonLiquidityHook` en `PoolKey` que bloquea swaps y retiros por debajo del mínimo configurado. Los aportes secundarios usan el precio vigente mediante `StateLibrary`, sin swaps ni ratios fijos; WLD no emparejado queda pendiente.
 
 ## 9. Atomicidad y controles de seguridad
 

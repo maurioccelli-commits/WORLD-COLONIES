@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { ethers } = require("hardhat");
 const { createSafeBatch, createSafeTransaction } = require("./safe-transaction-builder");
+const { validateAdminOwner, validateSafeController } = require("./admin-owner-validation");
 
 const SAFE_ABI = [
   "function getOwners() view returns(address[])",
@@ -13,7 +14,7 @@ const SAFE_ABI = [
 const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)",
-  "function landPresaleDurationOf(uint256) view returns(uint64)",
+  "function landPresaleDuration(uint256) view returns(uint64)",
   "function landPriceOf(uint256) view returns(uint256)",
   "function avatarPriceOf(uint256) view returns(uint256)",
   "function shieldPriceOf(uint256) view returns(uint256)",
@@ -133,7 +134,20 @@ async function main() {
   const [operator] = await ethers.getSigners();
   if (!operator) throw new Error("Falta DEPLOYER_PRIVATE_KEY para desplegar los contratos.");
 
-  const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || operator.address;
+  const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS;
+  const adminOwnerType = process.env.ADMIN_OWNER_TYPE;
+  const adminSafeAddress = process.env.ADMIN_SAFE_ADDRESS;
+  const adminSafeSignerAddress = process.env.ADMIN_SAFE_SIGNER_ADDRESS;
+  if (publicWorldChainMainnet && (!adminOwnerAddress || adminOwnerType !== "eoa" || !adminSafeAddress || !adminSafeSignerAddress)) {
+    throw new Error("Mainnet requiere ADMIN_OWNER_ADDRESS como EOA, ADMIN_OWNER_TYPE=eoa y la Safe/firmante configurados por separado.");
+  }
+  if (adminOwnerType !== "eoa" || !adminOwnerAddress) throw new Error("ADMIN_OWNER_ADDRESS debe ser la EOA controladora y ADMIN_OWNER_TYPE=eoa.");
+  if (adminSafeSignerAddress?.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error("ADMIN_SAFE_SIGNER_ADDRESS debe coincidir con ADMIN_OWNER_ADDRESS.");
+  await validateAdminOwner({address:adminOwnerAddress,provider:ethers.provider,ethers,ownerType:"eoa"});
+  await validateSafeController({safeAddress:adminSafeAddress,expectedSigner:adminOwnerAddress,provider:ethers.provider,ethers});
+  if (operator.address.toLowerCase() !== adminOwnerAddress.toLowerCase()) {
+    throw new Error("La clave operadora debe ser la EOA indicada en ADMIN_OWNER_ADDRESS.");
+  }
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   const vaultAddress = process.env.PRIZE_VAULT_ADDRESS;
   const registryAddress = process.env.PLAYER_REGISTRY_ADDRESS;
@@ -159,11 +173,7 @@ async function main() {
   for (const [name, address] of [["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress], ["WLD_TOKEN_ADDRESS", wldAddress]]) {
     await requireCode(ethers.provider, address, name);
   }
-  const ownerIsSafe = (await ethers.provider.getCode(adminOwnerAddress)) !== "0x";
-  if (ownerIsSafe) await assertSafe(ethers.provider, adminOwnerAddress);
-  else if (operator.address.toLowerCase() !== adminOwnerAddress.toLowerCase()) {
-    throw new Error("Para administración individual, el operador debe ser la billetera propietaria indicada por ADMIN_OWNER_ADDRESS.");
-  }
+  const ownerIsSafe = false; // Contracts are owned by the controlling EOA; the Safe is validated separately.
   if (seasonId <= 0n) throw new Error("SEASON_ID debe ser el identificador confirmado de la temporada recién creada.");
 
   const batchOutput = ownerIsSafe ? assertOutputAvailable("configure-season-" + seasonId + ".json") : null;
@@ -255,6 +265,9 @@ async function main() {
 
   // Optional per-season Uniswap v4 manager on World Chain Mainnet.
   const deployLiquidityManager = process.env.DEPLOY_SEASON_LIQUIDITY_MANAGER === "true";
+  if (deployLiquidityManager) {
+    throw new Error("Este helper no despliega el PoolManager/Hook v4 ni configura el fee settler. Desplegá SeasonLiquidityManager desde deploy.js y pasá su dirección existente en LIQUIDITY_TREASURY_ADDRESS.");
+  }
   let liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
   let liquidityManager = null;
   if (deployLiquidityManager && liquidityTreasuryAddress) {
@@ -285,6 +298,18 @@ async function main() {
       poolManagerAddress, positionManagerAddress, permit2Address
     ]);
     liquidityTreasuryAddress = await liquidityManager.getAddress();
+    await (await liquidityManager.setCreatorTreasury(creatorTreasury)).wait();
+    if ((await liquidityManager.creatorTreasury()).toLowerCase() !== creatorTreasury.toLowerCase()) {
+      throw new Error("SeasonLiquidityManager creator treasury was not configured and verified.");
+    }
+    const feeAutomationKeeper = process.env.KEEPER_ADDRESS;
+    if (!feeAutomationKeeper || !ethers.isAddress(feeAutomationKeeper) || feeAutomationKeeper === ethers.ZeroAddress) {
+      throw new Error("KEEPER_ADDRESS debe identificar la EOA dedicada a la automatización de comisiones LP.");
+    }
+    await (await liquidityManager.setFeeAutomationKeeper(feeAutomationKeeper)).wait();
+    if ((await liquidityManager.feeAutomationKeeper()).toLowerCase() !== feeAutomationKeeper.toLowerCase()) {
+      throw new Error("SeasonLiquidityManager no verificó la EOA keeper de comisiones LP.");
+    }
   }
   const controller = await deploy("AdminAssetController", [
     adminOwnerAddress, registryAddress, await land.getAddress(), await avatarNFT.getAddress(),
@@ -341,6 +366,20 @@ async function main() {
   if (liquidityTreasuryAddress && !deployLiquidityManager) {
     if (!ethers.isAddress(liquidityTreasuryAddress) || (await operator.provider.getCode(liquidityTreasuryAddress)) === "0x") {
       throw new Error("LIQUIDITY_TREASURY_ADDRESS debe ser un contrato válido.");
+    }
+    const feeManager = new ethers.Contract(liquidityTreasuryAddress, [
+      "function seasonId() view returns(uint256)",
+      "function creatorTreasury() view returns(address)",
+      "function feeAutomationKeeper() view returns(address)",
+      "function feeSettler() view returns(address)"
+    ], operator.provider);
+    const [configuredSeasonId, configuredCreator, configuredKeeper, feeSettler] = await Promise.all([
+      feeManager.seasonId(), feeManager.creatorTreasury(), feeManager.feeAutomationKeeper(), feeManager.feeSettler()
+    ]);
+    if (BigInt(configuredSeasonId) !== seasonId || configuredCreator.toLowerCase() !== creatorTreasury.toLowerCase() ||
+        !process.env.KEEPER_ADDRESS || configuredKeeper.toLowerCase() !== process.env.KEEPER_ADDRESS.toLowerCase() ||
+        (await operator.provider.getCode(feeSettler)) === "0x") {
+      throw new Error("El SeasonLiquidityManager existente no coincide con seasonId, creator treasury, Keeper EOA y fee settler configurados.");
     }
   }
   const transactions = [

@@ -11,7 +11,7 @@ Todos los ingresos de la DApp en WLD —parcelas, avatares, escudos, potenciador
 - 10% al creador.
 - 5% a la tesorería de liquidez.
 
-El pozo de premios en WLD es el incentivo económico central del juego. El pool de liquidez del token de temporada es secundario y no existe obligación de sostener su precio ni de recomprar CLY al terminar la temporada.
+El pozo de premios en WLD es el incentivo económico central del juego. El pool de liquidez del token de temporada es secundario y no existe obligación de sostener su precio ni de recomprar token de temporada al terminar la temporada.
 
 ## 2. Distribución de premios: hasta 100 posiciones
 
@@ -53,7 +53,7 @@ La puntuación principal se genera exclusivamente mediante:
 - Producción efectivamente cobrada.
 - Producción obtenida mediante robos válidos y no nulos.
 
-CLY conserva sus 18 decimales. Para comparar la puntuación principal del ranking se utiliza una precisión separada de 6 decimales (conversión de unidades CLY de 18 a 6 decimales). Los saldos ERC-20 no se redondean ni modifican.
+token de temporada conserva sus 18 decimales. Para comparar la puntuación principal del ranking se utiliza una precisión separada de 6 decimales (conversión de unidades token de temporada de 18 a 6 decimales). Los saldos ERC-20 no se redondean ni modifican.
 
 Cuando varios participantes terminan con la misma puntuación principal a seis decimales, se comparan estas cuatro variables:
 
@@ -72,18 +72,18 @@ El ganador del desempate ocupa la posición superior y los demás ocupan las pos
 
 ## 4. Elegibilidad
 
-La puntuación se genera independientemente del saldo CLY que conserve el jugador. Para figurar en el ranking, la wallet debe haber comprado al menos una parcela de esa temporada y tener puntuación positiva.
+La puntuación se genera independientemente del saldo token de temporada que conserve el jugador. Para figurar en el ranking, la wallet debe haber comprado al menos una parcela de esa temporada y tener puntuación positiva.
 
 **Generan puntuación**
 - Producción efectivamente reclamada y acreditada.
 - Robos válidos con importe efectivamente sustraído y acreditado.
 
 **No generan puntuación**
-- CLY comprado en un DEX.
-- CLY recibido mediante una transferencia ERC-20 ordinaria.
+- token de temporada comprado en un DEX.
+- token de temporada recibido mediante una transferencia ERC-20 ordinaria.
 - Intentos de ataque con botín cero.
 
-Comprar, vender, transferir o gastar CLY no modifica la puntuación histórica. No existe un saldo CLY elegible ni CLY bloqueado para combate: la puntuación permanece registrada aunque el jugador transfiera o gaste sus tokens. Sin embargo, el saldo actual de la wallet determina la fuerza de los ataques futuros, dividida entre todos sus avatares; vender o transferir CLY reduce esa fuerza desde el siguiente ataque. La titularidad de al menos una parcela de la temporada es una condición independiente para integrar el ranking.
+Comprar, vender, transferir o gastar token de temporada no modifica la puntuación histórica. No existe un saldo token de temporada elegible ni token de temporada bloqueado para combate: la puntuación permanece registrada aunque el jugador transfiera o gaste sus tokens. Sin embargo, el saldo actual de la wallet determina la fuerza de los ataques futuros, dividida entre todos sus avatares; vender o transferir token de temporada reduce esa fuerza desde el siguiente ataque. La titularidad de al menos una parcela de la temporada es una condición independiente para integrar el ranking.
 
 ## 5. Ranking final mediante indexador y Merkle
 
@@ -99,10 +99,10 @@ Para cobrar:
 
 1. La prueba Merkle debe corresponder a la temporada, bloque, wallet, puntuación, puesto e importe.
 2. El contrato verifica que la puntuación registrada coincide con la hoja y que la wallet conserva al menos una parcela de esa temporada.
-3. El ganador debe disponer de CLY suficiente para quemar exactamente una cantidad igual a su puntuación final (misma unidad de 18 decimales).
-4. En la misma transacción, el contrato quema esos CLY y transfiere el premio WLD una sola vez.
+3. El ganador debe disponer de token de temporada suficiente para quemar exactamente una cantidad igual a su puntuación final (misma unidad de 18 decimales).
+4. En la misma transacción, el contrato quema esos token de temporada y transfiere el premio WLD una sola vez.
 
-La quema no genera ni reduce puntos y no altera el ranking. No se exige un saldo elegible, bloqueo ni depósito separado: se comprueba el balance ERC-20 real de la wallet y se quema saldo ordinario de la moneda de la temporada. No hay reservas de CLY para ataque o defensa. Si la quema o el pago WLD falla, toda la transacción se revierte.
+La quema no genera ni reduce puntos y no altera el ranking. No se exige un saldo elegible, bloqueo ni depósito separado: se comprueba el balance ERC-20 real de la wallet y se quema saldo ordinario de la moneda de la temporada. No hay reservas de token de temporada para ataque o defensa. Si la quema o el pago WLD falla, toda la transacción se revierte.
 
 El plazo para reclamar es de 30 días desde el cierre de la temporada. Después, el saldo no reclamado puede asignarse a administración conforme a las reglas del vault.
 

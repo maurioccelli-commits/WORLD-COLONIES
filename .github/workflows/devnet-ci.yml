@@ -31,7 +31,10 @@ jobs:
       - name: Smoke-test isolated fake-token deployment
         env:
           SEASON_START_DELAY_SECONDS: 300
+          LAND_PRESALE_DURATION_SECONDS: 300
           SEASON_DURATION_DAYS: 15
+          SEASON_TOKEN_NAME: "World Colonies Devnet Season"
+          SEASON_TOKEN_SYMBOL: "WCDS"
           LAND_PRICE_WLD: "1"
           COMBAT_AVATAR_PRICE_WLD: "2.5"
           SHIELD_PRICE_WLD: "0.05"

@@ -7,7 +7,7 @@ describe("SeasonManager modular operations", function () {
     const Manager = await ethers.getContractFactory("SeasonManager");
     const manager = await Manager.deploy(owner.address);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
-    await manager.createSeason("Modular season", "MOD", now + 1000, 15);
+    await manager.createSeason("Modular season", "MOD", now + 5 * 24 * 60 * 60, 15);
     await manager.setSeasonPrices(1, 1, 1, 1, 1);
     await manager.setSeasonLandPresaleDuration(1, 3 * 24 * 60 * 60);
     const season = await manager.seasons(1);
@@ -27,6 +27,7 @@ describe("SeasonManager modular operations", function () {
     expect(await manager.getModuleState(1, 1)).to.equal(0n);
     await manager.openLandSales(1);
     expect(await manager.activeLandSalesSeason()).to.equal(1n);
+    await moveTo(Number(season.startTime) - 3 * 24 * 60 * 60);
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);
     await moveTo(Number(season.startTime));
     expect(await manager.isLandSalesWindowOpen(1)).to.equal(true);

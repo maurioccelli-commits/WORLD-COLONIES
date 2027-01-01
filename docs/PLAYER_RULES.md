@@ -23,13 +23,13 @@ Estas son las reglas vigentes de la candidata de contratos. Los parámetros econ
 ## 3. Producción y mejoras
 
 - Todas las parcelas comienzan en nivel 1.
-- Producción base por hora: nivel 1 = 1 CLY; cada nivel duplica la producción hasta nivel 10 = 512 CLY/h.
+- Producción base por hora: nivel 1 = 1 token de temporada; cada nivel duplica la producción hasta nivel 10 = 512 token de temporada/h.
 - La especialización minera agrega 2,5 puntos porcentuales por nivel, hasta +25% en nivel 10.
 - La especialización defensiva agrega 1 punto porcentual de defensa por nivel, hasta +10% en nivel 10 y 110% de defensa total.
 - Al mejorar de nivel 1 a 2 se elige una especialización: ninguna, minera o defensiva. No se puede cambiar durante la temporada.
-- Costos comunes para subir L1→L10: 10, 20, 40, 80, 160, 320, 640, 1.280 y 2.560 CLY.
+- Costos comunes para subir L1→L10: 10, 20, 40, 80, 160, 320, 640, 1.280 y 2.560 token de temporada.
 - Las parcelas mineras y defensivas pagan un recargo de 25% en cada mejora. El recargo no se capitaliza ni se acumula.
-- Cada parcela tiene su propio calendario de progresión. La primera mejora (L1→L2) puede ejecutarse **inmediatamente al inicio oficial de la temporada**, si el jugador tiene CLY suficiente. Las ocho mejoras restantes requieren un cooldown individual de **6 horas** entre mejoras consecutivas; el nivel 10 se alcanza como mínimo a las **48 horas desde el inicio oficial de la temporada**. La preventa es exclusivamente comercial: no se puede producir ni mejorar y ningún tiempo de preventa cuenta para los cooldowns. No se puede acelerar pagando más CLY. Este cooldown es independiente del intervalo de 3 horas entre reclamos de producción.
+- Cada parcela tiene su propio calendario de progresión. La primera mejora (L1→L2) puede ejecutarse **inmediatamente al inicio oficial de la temporada**, si el jugador tiene token de temporada suficiente. Las ocho mejoras restantes requieren un cooldown individual de **6 horas** entre mejoras consecutivas; el nivel 10 se alcanza como mínimo a las **48 horas desde el inicio oficial de la temporada**. La preventa es exclusivamente comercial: no se puede producir ni mejorar y ningún tiempo de preventa cuenta para los cooldowns. No se puede acelerar pagando más token de temporada. Este cooldown es independiente del intervalo de 3 horas entre reclamos de producción.
 
 ## 4. Reclamar producción
 
@@ -37,19 +37,19 @@ Estas son las reglas vigentes de la candidata de contratos. Los parámetros econ
 - Se puede reclamar una parcela, todas las parcelas que ya sean elegibles (saltando las que sigan en cooldown) o un lote elegido de 1–100 parcelas elegibles en una sola transacción. El cooldown de una parcela no bloquea las demás.
 - Se permiten reclamos normales en las fases 1 y 2. Durante Guerra total se pausan.
 - Al cerrar la temporada, el contrato liquida toda la producción pendiente hasta el segundo exacto de cierre, incluida la fracción final.
-- **Solo se puede robar el CLY que sigue acumulado en la parcela y no fue reclamado.** El CLY reclamado y enviado a la billetera queda fuera del alcance de los ataques.
+- **Solo se puede robar el token de temporada que sigue acumulado en la parcela y no fue reclamado.** El token de temporada reclamado y enviado a la billetera queda fuera del alcance de los ataques.
 
 ## 5. Ataque y defensa
 
 - Cada avatar proporciona un intento por ronda fija de seis horas.
 - Un mismo jugador puede atacar una parcela objetivo una sola vez por ronda. Otros jugadores sí pueden atacar ese mismo objetivo en la misma ronda.
 - Se puede combatir aunque no se posean parcelas.
-- El CLY disponible en la billetera se divide equitativamente entre todos los avatares del atacante. No se bloquea ni se quema por atacar.
-- La defensa se calcula automáticamente según nivel y especialización. No se asigna ni consume CLY para defender.
+- El token de temporada disponible en la billetera se divide equitativamente entre todos los avatares del atacante. No se bloquea ni se quema por atacar.
+- La defensa se calcula automáticamente según nivel y especialización. No se asigna ni consume token de temporada para defender.
 - El empate favorece al defensor.
 - Umbrales de ataque por avatar:
 
-| Fuerza | CLY por avatar |
+| Fuerza | token de temporada por avatar |
 |---:|---:|
 | 10% | 12,5 |
 | 20% | 25 |
@@ -70,12 +70,12 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 
 `R = P × 0,50 × ((A − D) / A)`
 
-- `P`: CLY acumulado sin reclamar.
+- `P`: token de temporada acumulado sin reclamar.
 - `A`: fuerza total de ataque, incluido el potenciador.
 - `D`: defensa total de la parcela.
 - Si A ≤ D, el robo es cero.
 - El robo individual no supera el 50% del saldo pendiente. Ese límite es por ataque; varios atacantes pueden robar secuencialmente sobre el saldo que va quedando.
-- El botín se descuenta de la producción pendiente del propietario y se acredita al atacante como CLY en la misma operación; la producción no se duplica ni queda disponible para reclamar por el propietario.
+- El botín se descuenta de la producción pendiente del propietario y se acredita al atacante como token de temporada en la misma operación; la producción no se duplica ni queda disponible para reclamar por el propietario.
 
 ## 7. Escudos y potenciadores
 
@@ -86,9 +86,9 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 ## 8. Puntuación y premios
 
 - La producción efectivamente reclamada y los robos válidos con botín positivo generan puntos de ranking.
-- Comprar CLY o recibirlo por una transferencia no genera puntos. Vender, transferir o gastar CLY tampoco reduce la puntuación histórica. Las transferencias ERC-20 permanecen habilitadas después del cierre y durante las 24 horas de revisión Merkle.
+- Comprar token de temporada o recibirlo por una transferencia no genera puntos. Vender, transferir o gastar token de temporada tampoco reduce la puntuación histórica. Las transferencias ERC-20 permanecen habilitadas después del cierre y durante las 24 horas de revisión Merkle.
 - La puntuación final se calcula mediante un indexador externo y se fija con una raíz Merkle.
-- Para cobrar, el ganador debe poseer al menos una parcela comprada durante esa temporada y disponer de CLY suficiente para quemar exactamente el importe de su puntuación final (18 decimales). No necesita conservar un saldo elegible del snapshot ni mantener los tokens originales: puede reunir CLY después. La quema y el pago WLD ocurren en la misma transacción.
+- Para cobrar, el ganador debe poseer al menos una parcela comprada durante esa temporada y disponer de token de temporada suficiente para quemar exactamente el importe de su puntuación final (18 decimales). No necesita conservar un saldo elegible del snapshot ni mantener los tokens originales: puede reunir token de temporada después. La quema y el pago WLD ocurren en la misma transacción.
 - La raíz tiene una ventana de revisión pública de 24 horas. Esa revisión no es un mecanismo on-chain de fraude/desafío.
 - Hay hasta 100 posiciones premiadas. Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo; el residuo indivisible se asigna a los puestos superiores.
 - El plazo para reclamar es de 30 días desde el cierre. Después, los premios no reclamados y cualquier importe vacante se asignan a administración.

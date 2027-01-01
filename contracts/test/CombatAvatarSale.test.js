@@ -102,6 +102,17 @@ describe("Combat avatar soulbound sale", function () {
     expect(await wld.balanceOf(await sale.getAddress())).to.equal(liquidityAmount);
   });
 
+  it("reports every avatar unit and its liquidity share to the shared seasonal counter", async function () {
+    const { owner, buyer, wld, sale, price } = await deployFixture();
+    const Recorder = await ethers.getContractFactory("MockGlobalLiquidityRecorder");
+    const recorder = await Recorder.deploy(await wld.getAddress());
+    await sale.setLiquidityTreasury(await recorder.getAddress());
+    await sale.connect(buyer).buyAvatars(12);
+    expect(await recorder.totalSalesUnits()).to.equal(12n);
+    expect(await recorder.totalWldReceived()).to.equal(price * 12n * 500n / 10000n);
+    expect(await wld.balanceOf(await sale.getAddress())).to.equal(0n);
+  });
+
   it("has no per-wallet purchase cap and increments the on-chain count exactly", async function () {
     const { owner, buyer, avatarNFT, sale } = await deployFixture();
     await sale.connect(buyer).buyAvatars(20);

@@ -157,6 +157,11 @@ contract SeasonManager is Ownable {
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.startTime) revert ConfigurationLocked();
         if (durationSeconds > season.startTime) revert InvalidLandPresaleDuration();
+        uint64 presaleStartTime = season.startTime - durationSeconds;
+        if (presaleStartTime < block.timestamp) revert InvalidLandPresaleDuration();
+        if (seasonId > 1 && presaleStartTime < seasons[seasonId - 1].endTime) {
+            revert InvalidLandPresaleDuration();
+        }
         landPresaleDuration[seasonId] = durationSeconds;
         landPresaleDurationConfigured[seasonId] = true;
         emit SeasonLandPresaleDurationConfigured(seasonId, durationSeconds);
@@ -167,7 +172,7 @@ contract SeasonManager is Ownable {
     function shieldPriceOf(uint256 seasonId) external view returns (uint256) { return _seasonPrices[seasonId].shieldPrice; }
     function attackBoostPriceOf(uint256 seasonId) external view returns (uint256) { return _seasonPrices[seasonId].attackBoostPrice; }
 
-    /// @notice Fixes the liquidity treasury and its maximum administrative CLY allocation before presale/season start.
+    /// @notice Fixes the liquidity treasury and its maximum administrative seasonal-token allocation before presale/season start.
     function configureLiquidityTreasury(uint256 seasonId, address treasury, uint256 mintCap) external onlyOwner {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();

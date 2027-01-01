@@ -15,6 +15,7 @@ on:
       - ".github/workflows/season-finalizer.yml"
       - ".github/workflows/merkle-season-finalizer.yml"
       - ".github/workflows/gas-reserve-keeper.yml"
+      - ".github/workflows/season-lp-fee-keeper.yml"
   pull_request:
     paths:
       - "contracts/**"
@@ -24,6 +25,7 @@ on:
       - ".github/workflows/season-finalizer.yml"
       - ".github/workflows/merkle-season-finalizer.yml"
       - ".github/workflows/gas-reserve-keeper.yml"
+      - ".github/workflows/season-lp-fee-keeper.yml"
 
 jobs:
   hardhat:
@@ -76,13 +78,15 @@ jobs:
       - name: Test persistent parcel purchase journal
         run: node --test ../web/modules/land-purchase-journal.test.cjs
       - name: Validate deployment scripts
-        run: node --check scripts/benchmark-season.js && node --check scripts/deploy.js && node --check scripts/deploy-devnet.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/auto-gas-batch.js && node --check scripts/auto-gas-batch.test.js && node --check scripts/ranking-indexer.js && node --check scripts/ranking-indexer-server.js && node --check scripts/finalize-merkle-season.js && node --check scripts/gas-reserve-keeper.js && node --check scripts/prepare-gas-reserve-deployment.js && node --check scripts/prepare-gas-reserve-safe-batches.js
+        run: node --check scripts/benchmark-season.js && node --check scripts/deploy.js && node --check scripts/deploy-devnet.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/auto-gas-batch.js && node --check scripts/auto-gas-batch.test.js && node --check scripts/ranking-indexer.js && node --check scripts/ranking-indexer-server.js && node --check scripts/finalize-merkle-season.js && node --check scripts/gas-reserve-keeper.js && node --check scripts/season-liquidity-fee-keeper.js && node --check scripts/season-liquidity-fee-keeper.test.js && node --check scripts/prepare-gas-reserve-deployment.js && node --check scripts/prepare-gas-reserve-safe-batches.js
       - name: Test adaptive maximum gas batch selection
         run: npm run test:auto-gas-batch
       - name: Test GasReserve deployment argument preparation
         run: npm run test:gas-reserve-deployment
       - name: Test GasReserve Keeper
         run: npm run test:gas-reserve-keeper
+      - name: Test daily LP fee keeper scheduling
+        run: npm run test:lp-fee-keeper
       - name: Test GasReserve WLD to native ETH on a local World Chain Mainnet fork
         env:
           HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
@@ -100,8 +104,9 @@ jobs:
           WORLDCHAIN_MAINNET_FORK_URL: "https://worldchain-mainnet.g.alchemy.com/public"
           REQUIRE_ADMIN_OWNER_ADDRESS: "true"
           REQUIRE_TREASURY_ADDRESSES: "true"
-          ADMIN_OWNER_ADDRESS: "0x9980305c44450fC469b307640F6861eCE6Ec2cA2"
-          ADMIN_OWNER_TYPE: "safe"
+          ADMIN_OWNER_ADDRESS: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
+          ADMIN_OWNER_TYPE: "eoa"
+          ADMIN_SAFE_ADDRESS: "0x9980305c44450fC469b307640F6861eCE6Ec2cA2"
           ADMIN_SAFE_SIGNER_ADDRESS: "0xB893c1812872C9fAae545c58212b26b5929B96f8"
           DEPLOYER_EXPECTED_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
           DEVELOPMENT_TREASURY_ADDRESS: "0x000000000000000000000000000000000000dEaD"
@@ -115,8 +120,15 @@ jobs:
           GAS_RESERVE_WLD_ALLOWANCE: "30" # Isolated CI fixture only.
           CREATOR_TREASURY_ADDRESS: "0x000000000000000000000000000000000000bEEF"
           SEASON_DURATION_DAYS: "3"
+          SEASON_TOKEN_NAME: "World Colonies CI Season"
+          SEASON_TOKEN_SYMBOL: "WCCIT"
           SEASON_START_DELAY_SECONDS: "86400"
           LAND_PRESALE_DURATION_SECONDS: "86400"
+          # Explicit local-fork-only test fixture; not a production reserve or initial-position range.
+          SEASON_TOKEN_MIN_POOL_RESERVE: "1000"
+          INITIAL_POOL_TICK_LOWER: "-887220"
+          INITIAL_POOL_TICK_UPPER: "887220"
+          SEED_INITIAL_POOL: "false"
           WLD_TOKEN_ADDRESS: "0x2cFc85d8E48F8EAB294be644d9E25C3030863003"
           # Local fork simulation values only; not a Mainnet deployment configuration.
           LAND_PRICE_WLD: "0.0001"
@@ -136,11 +148,33 @@ jobs:
           const fs = require("node:fs");
           const report = JSON.parse(fs.readFileSync("worldchain-mainnet-fork-simulation.json", "utf8"));
           if (report.deploymentMode !== "local-fork-simulation") throw new Error("The CI artifact must be explicitly marked as a local fork simulation, never as a production deployment.");
-          const expectedOwner = "0x9980305c44450fC469b307640F6861eCE6Ec2cA2";
+          const expectedOwner = "0xB893c1812872C9fAae545c58212b26b5929B96f8";
           if (report.adminOwner?.toLowerCase() !== expectedOwner.toLowerCase()) throw new Error("Fork report admin owner does not match the designated wallet.");
           if (Number(report.seasonDurationSeconds) !== 3 * 24 * 60 * 60) throw new Error("Fork report season duration is not 3 days.");
           if (String(report.landPresaleDurationSeconds) !== "86400") throw new Error("Fork report land presale duration is not the approved 1 day.");
           const nonzero = value => typeof value === "string" && /^0x[0-9a-fA-F]{40}$/.test(value) && !/^0x0{40}$/i.test(value);
+          const v4 = report.uniswapV4ForkIntegration;
+          if (report.initialPoolSeedStatus !== "PENDING_EXPLICIT_1_WLD_FUNDING_AND_SEED_CALL" ||
+              !nonzero(report.seasonLiquidityManager) || !nonzero(report.seasonLiquidityHook) ||
+              v4?.status !== "success" || !nonzero(v4.hook) ||
+              BigInt(v4.initialPositionTokenId || "0") === 0n ||
+              BigInt(v4.secondaryPositionTokenId || "0") === 0n ||
+              v4.initialSeed?.wld !== "1" || v4.initialSeed?.seasonToken !== "20000") {
+            throw new Error("The v4 fork smoke test must prove CREATE2 Hook deployment, dual seed and separate secondary LP while leaving the production deployment unseeded.");
+          }
+          if (!nonzero(report.seasonLiquidityFeeSettler) ||
+              report.seasonLiquidityFeeKeeper?.toLowerCase() !== "0x05db2339b2c885cdfb3d8d3b3119653f1e9c4102" ||
+              report.creatorTreasury?.toLowerCase() !== "0x000000000000000000000000000000000000beef") {
+            throw new Error("Daily LP fee settler, fixed creator treasury or dedicated Keeper was not configured in the fork deployment.");
+          }
+          const dailyFees = v4?.dailyFeeSettlement;
+          if (dailyFees?.status !== "success" ||
+              BigInt(dailyFees.wldFeesCollected || "0") <= 0n ||
+              BigInt(dailyFees.seasonTokenFeesCollected || "0") <= 0n ||
+              BigInt(dailyFees.wldFromSwap || "0") <= 0n ||
+              Number(dailyFees.positionsCollected) !== 2) {
+            throw new Error("The real v4 fork must collect both LP positions, receive fees in both assets and swap season-token fees to WLD for the creator.");
+          }
           if (!nonzero(report.gasReserve) || !nonzero(report.gasReserveAdapter) ||
               report.gasReserveConfiguration?.operator?.toLowerCase() !== "0x289eb5e14f2679c1824e2fce51ebee6f033f4e6f" ||
               report.gasReserveConfiguration?.keeper?.toLowerCase() !== "0x05db2339b2c885cdfb3d8d3b3119653f1e9c4102" ||

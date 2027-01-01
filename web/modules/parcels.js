@@ -460,7 +460,7 @@ async function upgradeSelectedLand(){
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   if(![0,1,2].includes(specialization))throw Error("La especialización seleccionada no es válida.");
   const cost=upgradeCostFor(level,specialization);
-  if(await currentToken.freeBalanceOf(requestedWallet)<cost)throw Error("No tenés suficientes CLY libres para mejorar esta parcela.");
+  if(await currentToken.freeBalanceOf(requestedWallet)<cost)throw Error("No tenés suficientes tokens de temporada libres para mejorar esta parcela.");
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(currentProgression,"upgradeLand",[id,specialization],provider);
   const updatedLevel=Number(await currentProgression.levelOf(id));

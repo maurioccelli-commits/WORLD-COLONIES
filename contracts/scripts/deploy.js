@@ -1,7 +1,7 @@
 const { ethers } = require("hardhat");
 const fs = require("node:fs");
 const path = require("node:path");
-const { validateAdminOwner } = require("./admin-owner-validation");
+const { validateAdminOwner, validateSafeController } = require("./admin-owner-validation");
 const { buildConstructorArgs: buildGasReserveConstructorArgs } = require("./prepare-gas-reserve-deployment");
 
 const WORLDCHAIN_V4_MAINNET = {
@@ -63,10 +63,53 @@ async function deployContract(name, args = []) {
   return contract;
 }
 
+async function deploySeasonLiquidityHook({ poolManagerAddress, wldAddress, seasonTokenAddress, ownerAddress, minimumReserve }) {
+  const create2Deployer = await deployContract("SeasonLiquidityHookDeployer");
+  const factory = await ethers.getContractFactory("SeasonLiquidityHook");
+  const encodedConstructor = ethers.AbiCoder.defaultAbiCoder().encode(
+    ["address", "address", "address", "address", "uint256"],
+    [poolManagerAddress, wldAddress, seasonTokenAddress, ownerAddress, minimumReserve]
+  );
+  const initCode = ethers.concat([factory.bytecode, encodedConstructor]);
+  const initCodeHash = ethers.keccak256(initCode);
+  // beforeInitialize | afterInitialize | afterAddLiquidity | afterRemoveLiquidity | afterSwap | afterDonate
+  const requiredFlags = 0x3550n;
+  const flagMask = 0x3fffn;
+  const deployerAddress = await create2Deployer.getAddress();
+  let salt;
+  let hookAddress;
+  for (let nonce = 0n; nonce < 1_000_000n; nonce++) {
+    const candidateSalt = ethers.zeroPadValue(ethers.toBeHex(nonce), 32);
+    const candidate = ethers.getCreate2Address(deployerAddress, candidateSalt, initCodeHash);
+    if ((BigInt(candidate) & flagMask) === requiredFlags) {
+      salt = candidateSalt;
+      hookAddress = candidate;
+      break;
+    }
+  }
+  if (!salt || !hookAddress) throw new Error("Could not mine a CREATE2 address for the exact SeasonLiquidityHook permissions.");
+  await (await create2Deployer.deploy(salt, initCode)).wait();
+  if ((await ethers.provider.getCode(hookAddress)) === "0x") {
+    throw new Error("CREATE2 SeasonLiquidityHook deployment did not create bytecode at the mined address.");
+  }
+  const hook = await ethers.getContractAt("SeasonLiquidityHook", hookAddress);
+  return { hook, create2Deployer, salt };
+}
+
 async function main() {
   const [deployer] = await ethers.getSigners();
   const network = await ethers.provider.getNetwork();
   const chainId = Number(network.chainId);
+  const expectedDeployerAddress = process.env.DEPLOYER_EXPECTED_ADDRESS;
+  if (chainId === 480 && !expectedDeployerAddress) {
+    throw new Error("DEPLOYER_EXPECTED_ADDRESS is required for World Chain Mainnet deployment.");
+  }
+  if (expectedDeployerAddress) {
+    if (!ethers.isAddress(expectedDeployerAddress) ||
+        expectedDeployerAddress.toLowerCase() !== deployer.address.toLowerCase()) {
+      throw new Error("The connected deployer does not match DEPLOYER_EXPECTED_ADDRESS.");
+    }
+  }
   const landPriceWld = mainnetEconomicValue("LAND_PRICE_WLD", "1", chainId);
   const avatarPriceWld = mainnetEconomicValue("COMBAT_AVATAR_PRICE_WLD", "2.5", chainId);
   const attackBoostPriceWld = mainnetEconomicValue("ATTACK_BOOST_PRICE_WLD", "0.05", chainId);
@@ -85,41 +128,43 @@ async function main() {
     throw new Error(`Unsupported chain ID ${chainId}. WORLD COLONIES production requires World Chain Mainnet (480).`);
   }
 
-  // Contract owners may be EOAs, project Safes, or ERC-4337 Smart Accounts.
-  // Mainnet simulations/deployments must explicitly state the expected owner type.
+  // The contract owner is the controlling EOA. The Safe is verified independently.
   if (process.env.REQUIRE_ADMIN_OWNER_ADDRESS === "true" && !process.env.ADMIN_OWNER_ADDRESS) {
     throw new Error("ADMIN_OWNER_ADDRESS is required for this deployment.");
   }
-  if (chainId === 480 && !process.env.ADMIN_OWNER_ADDRESS) {
-    throw new Error("ADMIN_OWNER_ADDRESS must explicitly identify the verified Mainnet Safe; deployer fallback is forbidden.");
+  if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
+    throw new Error("ADMIN_OWNER_TYPE must be explicitly configured for World Chain Mainnet.");
   }
-  if (chainId === 480) {
-    const expectedDeployer = process.env.DEPLOYER_EXPECTED_ADDRESS;
-    if (!expectedDeployer || !ethers.isAddress(expectedDeployer) ||
-        expectedDeployer.toLowerCase() !== deployer.address.toLowerCase()) {
-      throw new Error("DEPLOYER_EXPECTED_ADDRESS must match the funded EOA derived from DEPLOYER_PRIVATE_KEY; refusing to deploy from an unverified account.");
-    }
+  if (chainId === 480 && (!process.env.ADMIN_OWNER_ADDRESS || !process.env.ADMIN_SAFE_ADDRESS ||
+      !process.env.ADMIN_SAFE_SIGNER_ADDRESS || !process.env.ADMIN_OWNER_TYPE)) {
+    throw new Error("World Chain Mainnet requires ADMIN_OWNER_ADDRESS (controlling EOA), ADMIN_SAFE_ADDRESS, ADMIN_SAFE_SIGNER_ADDRESS and explicit ADMIN_OWNER_TYPE.");
   }
   const adminOwnerAddress = process.env.ADMIN_OWNER_ADDRESS || deployer.address;
   const adminOwnerType = process.env.ADMIN_OWNER_TYPE || "auto";
-  if (chainId === 480 && !process.env.ADMIN_OWNER_TYPE) {
-    throw new Error("ADMIN_OWNER_TYPE must be explicit for World Chain Mainnet.");
-  }
   const expectedSafeAddress = "0x9980305c44450fC469b307640F6861eCE6Ec2cA2";
   const expectedSafeSigner = "0xB893c1812872C9fAae545c58212b26b5929B96f8";
+  let adminSafeAddress = process.env.ADMIN_SAFE_ADDRESS || "";
   if (chainId === 480) {
-    if (adminOwnerAddress.toLowerCase() !== expectedSafeAddress.toLowerCase() || adminOwnerType !== "safe") {
-      throw new Error("World Chain Mainnet ADMIN_OWNER_ADDRESS must be the approved Safe contract and ADMIN_OWNER_TYPE=safe.");
+    if (adminOwnerAddress.toLowerCase() !== expectedSafeSigner.toLowerCase() || adminOwnerType !== "eoa") {
+      throw new Error("ADMIN_OWNER_ADDRESS debe ser la EOA firmante aprobada y ADMIN_OWNER_TYPE=eoa; no debe ser la dirección Safe.");
     }
-    if (!process.env.ADMIN_SAFE_SIGNER_ADDRESS ||
-        process.env.ADMIN_SAFE_SIGNER_ADDRESS.toLowerCase() !== expectedSafeSigner.toLowerCase()) {
-      throw new Error("ADMIN_SAFE_SIGNER_ADDRESS must match the approved MetaMask Safe signer.");
+    if (adminSafeAddress.toLowerCase() !== expectedSafeAddress.toLowerCase() ||
+        process.env.ADMIN_SAFE_SIGNER_ADDRESS.toLowerCase() !== adminOwnerAddress.toLowerCase()) {
+      throw new Error("ADMIN_SAFE_ADDRESS y ADMIN_SAFE_SIGNER_ADDRESS deben coincidir con la Safe aprobada y su EOA controladora.");
     }
   }
   const adminOwnerValidation = await validateAdminOwner({
-    address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType,
-    expectedSafeOwner: chainId === 480 ? process.env.ADMIN_SAFE_SIGNER_ADDRESS : undefined
+    address: adminOwnerAddress, provider: ethers.provider, ethers, ownerType: adminOwnerType
   });
+  if (chainId === 480) {
+    const safeValidation = await validateSafeController({
+      safeAddress: adminSafeAddress,
+      expectedSigner: adminOwnerAddress,
+      provider: ethers.provider,
+      ethers
+    });
+    console.log("Administrator Safe validation:", safeValidation);
+  }
   console.log("Administrator owner validation:", adminOwnerValidation.type,
     adminOwnerValidation.codeHash || "EOA (no contract bytecode)");
 
@@ -142,12 +187,17 @@ async function main() {
 
   const price = ethers.parseUnits(landPriceWld, 18);
   const productionRate = ethers.parseUnits(process.env.TOKENS_PER_LAND_PER_HOUR || "1", 18);
-  const seasonDelay = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
+  const presaleStartDelaySeconds = BigInt(process.env.SEASON_START_DELAY_SECONDS || "86400");
   if (chainId === 480 && (process.env.SEASON_DURATION_DAYS === undefined || process.env.SEASON_DURATION_DAYS.trim() === "")) {
     throw new Error("SEASON_DURATION_DAYS must be explicitly configured before creating a World Chain Mainnet season.");
   }
   const seasonDurationDays = BigInt(process.env.SEASON_DURATION_DAYS || "15");
   if (seasonDurationDays <= 0n || seasonDurationDays > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SEASON_DURATION_DAYS must be a positive safe integer.");
+  const seasonTokenName = process.env.SEASON_TOKEN_NAME?.trim();
+  const seasonTokenSymbol = process.env.SEASON_TOKEN_SYMBOL?.trim();
+  if (!seasonTokenName || !seasonTokenSymbol) {
+    throw new Error("SEASON_TOKEN_NAME and SEASON_TOKEN_SYMBOL must be explicitly configured for every season.");
+  }
   if (chainId === 480 && (process.env.LAND_PRESALE_DURATION_SECONDS === undefined || process.env.LAND_PRESALE_DURATION_SECONDS.trim() === "")) {
     throw new Error("LAND_PRESALE_DURATION_SECONDS must be explicitly configured before creating a World Chain Mainnet season.");
   }
@@ -155,7 +205,7 @@ async function main() {
   if (landPresaleDurationSeconds < 0n || landPresaleDurationSeconds > 0xffffffffffffffffn) {
     throw new Error("LAND_PRESALE_DURATION_SECONDS must be a non-negative uint64 value.");
   }
-  if (seasonDelay < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
+  if (presaleStartDelaySeconds < 3600n) throw new Error("SEASON_START_DELAY_SECONDS must be at least 3600.");
 
   const simulationStartBlock = await ethers.provider.getBlockNumber();
   const wldAddress = process.env.WLD_TOKEN_ADDRESS;
@@ -178,7 +228,7 @@ async function main() {
   }
 
   const latest = await ethers.provider.getBlock("latest");
-  const seasonStart = BigInt(latest.timestamp) + seasonDelay;
+  const seasonStart = BigInt(latest.timestamp) + presaleStartDelaySeconds + landPresaleDurationSeconds;
 
   console.log("Deploying WORLD COLONIES seasonal core to", localWorldChainMainnetFork
     ? "LOCAL World Chain Mainnet fork (no public transactions)"
@@ -196,7 +246,7 @@ async function main() {
   });
 
   const manager = await deployContract("SeasonManager", [deployer.address]);
-  const seasonTx = await manager["createSeason(string,string,uint64,uint64)"]("WORLD COLONIES Season 1", "WC-S1", seasonStart, seasonDurationDays);
+  const seasonTx = await manager["createSeason(string,string,uint64,uint64)"](seasonTokenName, seasonTokenSymbol, seasonStart, seasonDurationDays);
   const seasonTokenCreationReceipt = await seasonTx.wait();
   if (!seasonTokenCreationReceipt || seasonTokenCreationReceipt.status !== 1 ||
       !Number.isSafeInteger(seasonTokenCreationReceipt.blockNumber) || seasonTokenCreationReceipt.blockNumber < 0) {
@@ -303,7 +353,7 @@ async function main() {
       GAS_RESERVE_MAX_WLD_PER_REFILL: process.env.GAS_RESERVE_MAX_WLD_PER_REFILL,
       GAS_RESERVE_MAX_WLD_PER_DAY: process.env.GAS_RESERVE_MAX_WLD_PER_DAY,
       GAS_RESERVE_COOLDOWN_SECONDS: process.env.GAS_RESERVE_COOLDOWN_SECONDS,
-      ADMIN_SAFE_ADDRESS: adminOwnerAddress,
+      ADMIN_SAFE_ADDRESS: adminSafeAddress,
       WLD_TOKEN_ADDRESS: wld,
       DEVELOPMENT_TREASURY_ADDRESS: developmentTreasury,
       OPERATOR_ADDRESS: operatorAddress,
@@ -314,7 +364,7 @@ async function main() {
     const [reserveOwner, adapterOwner, reserveOperator, reserveKeeper, reserveAdapter] = await Promise.all([
       gasReserve.owner(), gasReserveAdapter.owner(), gasReserve.operator(), gasReserve.keeper(), gasReserve.adapter()
     ]);
-    if (reserveOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() ||
+    if (reserveOwner.toLowerCase() !== adminSafeAddress.toLowerCase() ||
         adapterOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() ||
         reserveOperator.toLowerCase() !== operatorAddress.toLowerCase() ||
         reserveKeeper.toLowerCase() !== keeperAddress.toLowerCase() ||
@@ -333,9 +383,14 @@ async function main() {
   if (deploySeasonLiquidityManager && liquidityTreasuryAddress) {
     throw new Error("Do not combine DEPLOY_SEASON_LIQUIDITY_MANAGER with LIQUIDITY_TREASURY_ADDRESS.");
   }
+  let liquidityHook = null;
+  let liquidityHookDeployer = null;
+  let liquidityHookSalt = null;
+  let initialPoolTickLower = null;
+  let initialPoolTickUpper = null;
   if (deploySeasonLiquidityManager) {
     if (chainId !== 480) {
-      throw new Error("SeasonLiquidityManager is supported only on World Chain Mainnet.");
+      throw new Error("SeasonLiquidityManager is supported only on World Chain Mainnet or its local fork.");
     }
     const poolManagerAddress = process.env.UNISWAP_V4_POOL_MANAGER_ADDRESS ||
       (chainId === 480 ? WORLDCHAIN_V4_MAINNET.poolManager : "");
@@ -352,17 +407,125 @@ async function main() {
         throw new Error(name + " must be a deployed contract on the selected World Chain network.");
       }
     }
+    const minimumReserveText = process.env.SEASON_TOKEN_MIN_POOL_RESERVE;
+    if (!minimumReserveText || !/^\d+(?:\.\d{1,18})?$/.test(minimumReserveText)) {
+      throw new Error("SEASON_TOKEN_MIN_POOL_RESERVE must be explicitly configured as a positive seasonal-token amount; no economic reserve default is assumed.");
+    }
+    const minimumReserve = ethers.parseUnits(minimumReserveText, 18);
+    if (minimumReserve === 0n) throw new Error("SEASON_TOKEN_MIN_POOL_RESERVE must be greater than zero.");
+    if (minimumReserve >= ethers.parseEther("20000")) {
+      throw new Error("SEASON_TOKEN_MIN_POOL_RESERVE must be below the 20,000-token initial seed; the seed itself must be able to satisfy the configured minimum.");
+    }
+    const lowerTickText = process.env.INITIAL_POOL_TICK_LOWER;
+    const upperTickText = process.env.INITIAL_POOL_TICK_UPPER;
+    if (!/^-?\d+$/.test(lowerTickText || "") || !/^-?\d+$/.test(upperTickText || "")) {
+      throw new Error("INITIAL_POOL_TICK_LOWER and INITIAL_POOL_TICK_UPPER must be explicitly configured as integer ticks; no initial-position range is assumed.");
+    }
+    initialPoolTickLower = Number(lowerTickText);
+    initialPoolTickUpper = Number(upperTickText);
+    if (
+      !Number.isSafeInteger(initialPoolTickLower) || !Number.isSafeInteger(initialPoolTickUpper) ||
+      initialPoolTickLower < -887272 || initialPoolTickUpper > 887272 ||
+      initialPoolTickLower >= initialPoolTickUpper ||
+      initialPoolTickLower % 60 !== 0 || initialPoolTickUpper % 60 !== 0
+    ) {
+      throw new Error("Initial LP ticks must be ordered, within Uniswap v4 tick bounds and multiples of 60.");
+    }
+
+    const seasonTokenAddress = (await manager.seasons(seasonId)).token;
+    const hookDeployment = await deploySeasonLiquidityHook({
+      poolManagerAddress,
+      wldAddress: wld,
+      seasonTokenAddress,
+      ownerAddress: deployer.address,
+      minimumReserve
+    });
+    liquidityHook = hookDeployment.hook;
+    liquidityHookDeployer = hookDeployment.create2Deployer;
+    liquidityHookSalt = hookDeployment.salt;
+
     liquidityManager = await deployContract("SeasonLiquidityManager", [
       deployer.address,
       wld,
-      (await manager.seasons(seasonId)).token,
       await manager.getAddress(),
       seasonId,
       poolManagerAddress,
       positionManagerAddress,
-      permit2Address
+      permit2Address,
+      await liquidityHook.getAddress(),
+      initialPoolTickLower,
+      initialPoolTickUpper
     ]);
     liquidityTreasuryAddress = await liquidityManager.getAddress();
+    await (await liquidityManager.setCreatorTreasury(creatorTreasury)).wait();
+    if ((await liquidityManager.creatorTreasury()).toLowerCase() !== creatorTreasury.toLowerCase()) {
+      throw new Error("SeasonLiquidityManager creator treasury was not configured and verified.");
+    }
+    const feeAutomationKeeper = process.env.KEEPER_ADDRESS || (chainId === 480 ? "" : deployer.address);
+    if (!ethers.isAddress(feeAutomationKeeper) || feeAutomationKeeper === ethers.ZeroAddress) {
+      throw new Error("KEEPER_ADDRESS must identify the dedicated LP fee automation EOA.");
+    }
+    await (await liquidityManager.setFeeAutomationKeeper(feeAutomationKeeper)).wait();
+    if ((await liquidityManager.feeAutomationKeeper()).toLowerCase() !== feeAutomationKeeper.toLowerCase()) {
+      throw new Error("SeasonLiquidityManager fee automation keeper was not configured and verified.");
+    }
+    await (await liquidityHook.setPoolCreator(liquidityTreasuryAddress)).wait();
+
+    // The 20m seasonal-token treasury reserve is separate from the 20,000-token initial pool seed.
+    const seasonalLiquidityReserve = ethers.parseEther("20000000");
+    await (await manager.configureLiquidityTreasury(
+      seasonId,
+      liquidityTreasuryAddress,
+      seasonalLiquidityReserve
+    )).wait();
+    await (await manager.mintLiquidityTreasury(seasonId, seasonalLiquidityReserve)).wait();
+
+    const configuredSeasonToken = (await manager.seasons(seasonId)).token;
+    const seasonTokenContract = new ethers.Contract(
+      configuredSeasonToken,
+      [
+        "function liquidityTreasury() view returns (address)",
+        "function liquidityMintCap() view returns (uint256)",
+        "function liquidityMinted() view returns (uint256)",
+        "function balanceOf(address) view returns (uint256)"
+      ],
+      ethers.provider
+    );
+    if (
+      (await seasonTokenContract.liquidityTreasury()).toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+      (await seasonTokenContract.liquidityMintCap()) !== seasonalLiquidityReserve ||
+      (await seasonTokenContract.liquidityMinted()) !== seasonalLiquidityReserve ||
+      (await seasonTokenContract.balanceOf(liquidityTreasuryAddress)) !== seasonalLiquidityReserve
+    ) {
+      throw new Error("Season token's 20,000,000-token treasury reserve was not configured and minted to SeasonLiquidityManager.");
+    }
+
+    // Never transfer WLD implicitly. Production seed requires explicit funding and opt-in.
+    if (!localWorldChainMainnetFork && process.env.SEED_INITIAL_POOL === "true") {
+      const wldBalance = await new ethers.Contract(
+        wld, ["function balanceOf(address) view returns(uint256)"], ethers.provider
+      ).balanceOf(liquidityTreasuryAddress);
+      const reservedWld = (await liquidityManager.liquidityWldAccrued()) + (await liquidityManager.pendingBatchWld());
+      if (wldBalance < ethers.parseEther("1") + reservedWld) {
+        throw new Error("Initial seed blocked: provision 1 WLD directly to SeasonLiquidityManager without consuming accrued 5% sales funds.");
+      }
+      await (await liquidityManager.seedPool(BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600))).wait();
+    }
+
+    if (await liquidityManager.poolSeeded()) {
+      const positionManagerView = new ethers.Contract(
+        positionManagerAddress,
+        ["function ownerOf(uint256) view returns (address)"],
+        ethers.provider
+      );
+      const seededPositionId = await liquidityManager.positionTokenId();
+      if (
+        (await positionManagerView.ownerOf(seededPositionId)).toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+        (await liquidityHook.trackedSeasonTokenInventory()) < minimumReserve
+      ) {
+        throw new Error("The dual-asset v4 seed or configured seasonal-token reserve could not be verified.");
+      }
+    }
   }
   if (liquidityTreasuryAddress) {
     if (!ethers.isAddress(liquidityTreasuryAddress) || (await ethers.provider.getCode(liquidityTreasuryAddress)) === "0x") {
@@ -371,6 +534,10 @@ async function main() {
     await (await sale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
     await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
     await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+    // All commercial products feed one season-wide sales-unit counter.
+    await (await liquidityManager.setSaleModule(await sale.getAddress(), true)).wait();
+    await (await liquidityManager.setSaleModule(await avatarSale.getAddress(), true)).wait();
+    await (await liquidityManager.setSaleModule(await consumables.getAddress(), true)).wait();
   }
 
   const production = await deployContract("ProductionEngine", [
@@ -381,6 +548,14 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
   await (await manager.setSeasonClosureModules(seasonId, await production.getAddress(), await vault.getAddress())).wait();
+  if (liquidityManager) {
+    await (await liquidityManager.setSeasonFinalizer(await production.getAddress())).wait();
+    await (await production.setLiquidityManager(await liquidityManager.getAddress())).wait();
+    if ((await liquidityManager.authorizedSeasonFinalizer()).toLowerCase() !== (await production.getAddress()).toLowerCase() ||
+        !(await production.liquidityManagerConfigured())) {
+      throw new Error("The exact production snapshot is not wired to finalize the global liquidity sales counter.");
+    }
+  }
 
   // Every deployment includes the season's immutable event calendar. It is
   // bound before ownership is transferred, and its authority follows manager.owner().
@@ -451,6 +626,13 @@ async function main() {
     }
   }
 
+  if (liquidityHook) {
+    await (await liquidityHook.transferOwnership(adminOwnerAddress)).wait();
+    if ((await liquidityHook.owner()).toLowerCase() !== adminOwnerAddress.toLowerCase()) {
+      throw new Error("SeasonLiquidityHook ownership did not finish under ADMIN_OWNER_ADDRESS.");
+    }
+  }
+
   const [finalRegistryOwner, finalControllerOwner, finalProgressionOwner] = await Promise.all([
     registry.owner(), adminAssets.owner(), progression.owner()
   ]);
@@ -468,6 +650,8 @@ async function main() {
     wld,
     mockWldAddress,
     seasonId: seasonId.toString(),
+    seasonTokenName,
+    seasonTokenSymbol,
     seasonStart: seasonStart.toString(),
     seasonDurationSeconds: Number(seasonDurationDays * 86400n),
     landPresaleDurationSeconds: landPresaleDurationSeconds.toString(),
@@ -492,7 +676,16 @@ async function main() {
     prizeVault: await vault.getAddress(),
     combatEngine: await combat.getAddress(),
     combatConsumables: await consumables.getAddress(),
+    creatorTreasury,
     seasonLiquidityManager: liquidityManager ? await liquidityManager.getAddress() : ethers.ZeroAddress,
+    seasonLiquidityFeeSettler: liquidityManager ? await liquidityManager.feeSettler() : ethers.ZeroAddress,
+    seasonLiquidityFeeKeeper: liquidityManager ? await liquidityManager.feeAutomationKeeper() : ethers.ZeroAddress,
+    seasonLiquidityHook: liquidityHook ? await liquidityHook.getAddress() : ethers.ZeroAddress,
+    seasonLiquidityHookDeployer: liquidityHookDeployer ? await liquidityHookDeployer.getAddress() : ethers.ZeroAddress,
+    seasonLiquidityHookCreate2Salt: liquidityHookSalt || null,
+    initialPoolTickLower,
+    initialPoolTickUpper,
+    initialPoolSeedStatus: liquidityManager ? (await liquidityManager.poolSeeded() ? "SEEDED_DUAL_ASSET_1_WLD_PLUS_20000_SEASON_TOKEN" : "PENDING_EXPLICIT_1_WLD_FUNDING_AND_SEED_CALL") : "NOT_DEPLOYED",
     liquidityTreasury: liquidityTreasuryAddress || ethers.ZeroAddress,
     gasReserve: gasReserve ? await gasReserve.getAddress() : ethers.ZeroAddress,
     gasReserveAdapter: gasReserveAdapter ? await gasReserveAdapter.getAddress() : ethers.ZeroAddress,
@@ -686,83 +879,186 @@ async function main() {
   // This uses temporary mock ERC-20s and test-only parameters; it never touches live WLD/CLY or public chain state.
   if (localWorldChainMainnetFork) {
     const forkWld = await deployContract("MockWLD");
-    const forkCly = await deployContract("MockWLD");
+    const forkSeasonToken = await deployContract("MockWLD");
     const forkClock = await deployContract("MockSeasonLiquidityClock", [
       deployer.address,
-      await forkCly.getAddress()
+      await forkSeasonToken.getAddress()
     ]);
+    const forkNow = (await ethers.provider.getBlock("latest")).timestamp;
+    await (await forkClock.setStartTime(forkNow - 1)).wait();
+    await (await forkClock.setEndTime(forkNow + 3600)).wait();
     await (await forkClock.setActive(true)).wait();
 
+    const minimumReserve = ethers.parseUnits(process.env.SEASON_TOKEN_MIN_POOL_RESERVE, 18);
+    const hookDeployment = await deploySeasonLiquidityHook({
+      poolManagerAddress: WORLDCHAIN_V4_MAINNET.poolManager,
+      wldAddress: await forkWld.getAddress(),
+      seasonTokenAddress: await forkSeasonToken.getAddress(),
+      ownerAddress: deployer.address,
+      minimumReserve
+    });
     const forkLiquidity = await deployContract("SeasonLiquidityManager", [
       deployer.address,
       await forkWld.getAddress(),
-      await forkCly.getAddress(),
       await forkClock.getAddress(),
       1,
       WORLDCHAIN_V4_MAINNET.poolManager,
       WORLDCHAIN_V4_MAINNET.positionManager,
-      WORLDCHAIN_V4_MAINNET.permit2
+      WORLDCHAIN_V4_MAINNET.permit2,
+      await hookDeployment.hook.getAddress(),
+      initialPoolTickLower,
+      initialPoolTickUpper
     ]);
-    // The broad tick range and the approved 20,000 CLY/WLD price require
-    // more than 10 mock tokens for 1e18 liquidity. Keep this isolated fork
-    // integration generously funded; these are not production capital values.
-    const initialMockFunding = ethers.parseEther("200");
-    await (await forkWld.mint(await forkLiquidity.getAddress(), initialMockFunding)).wait();
-    await (await forkCly.mint(await forkLiquidity.getAddress(), initialMockFunding)).wait();
+    await (await hookDeployment.hook.setPoolCreator(await forkLiquidity.getAddress())).wait();
+    await (await forkWld.mint(await forkLiquidity.getAddress(), ethers.parseEther("1"))).wait();
+    await (await forkSeasonToken.mint(await forkLiquidity.getAddress(), ethers.parseEther("20000000"))).wait();
 
     const forkDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
-    const forkWldAddress = (await forkWld.getAddress()).toLowerCase();
-    const forkClyAddress = (await forkCly.getAddress()).toLowerCase();
-    const forkExpectedSqrtPriceX96 = forkWldAddress < forkClyAddress
-      ? 11204554194957227983746387645491n
-      : 560227709747861399187319382n;
-    await (await forkLiquidity.seedPool(
-      3000, 60, -887220, 887220, forkExpectedSqrtPriceX96, ethers.parseEther("1"),
-      initialMockFunding, initialMockFunding, forkDeadline
-    )).wait();
-
+    await (await forkLiquidity.seedPool(forkDeadline)).wait();
+    const forkPositionId = await forkLiquidity.positionTokenId();
     const forkPositionManager = new ethers.Contract(
       WORLDCHAIN_V4_MAINNET.positionManager,
-      [
-        "function ownerOf(uint256) view returns (address)",
-        "function getPositionLiquidity(uint256) view returns (uint128)"
-      ],
+      ["function ownerOf(uint256) view returns (address)", "function getPositionLiquidity(uint256) view returns (uint128)"],
       ethers.provider
     );
-    const forkPositionId = await forkLiquidity.positionTokenId();
-    if ((await forkPositionManager.ownerOf(forkPositionId)).toLowerCase() !== (await forkLiquidity.getAddress()).toLowerCase()) {
-      throw new Error("Real Uniswap v4 PositionManager did not mint the fork test NFT to SeasonLiquidityManager.");
-    }
-    if ((await forkPositionManager.getPositionLiquidity(forkPositionId)) !== ethers.parseEther("1")) {
-      throw new Error("Real Uniswap v4 position liquidity did not match the requested fork test amount.");
+    if (
+      (await forkPositionManager.ownerOf(forkPositionId)).toLowerCase() !== (await forkLiquidity.getAddress()).toLowerCase() ||
+      (await forkPositionManager.getPositionLiquidity(forkPositionId)) === 0n ||
+      (await hookDeployment.hook.trackedSeasonTokenInventory()) < minimumReserve
+    ) {
+      throw new Error("Dual-asset v4 seed or Hook inventory accounting failed on the local World Chain Mainnet fork.");
     }
 
-    const topUpMockFunding = ethers.parseEther("20");
-    await (await forkWld.mint(await forkLiquidity.getAddress(), topUpMockFunding)).wait();
-    await (await forkCly.mint(await forkLiquidity.getAddress(), topUpMockFunding)).wait();
-    await (await forkLiquidity.increaseLiquidity(
-      ethers.parseEther("0.1"), topUpMockFunding, topUpMockFunding, forkDeadline
-    )).wait();
-    await (await forkLiquidity.decreaseLiquidity(
-      ethers.parseEther("0.05"), 0, 0, deployer.address, forkDeadline
-    )).wait();
-    await (await forkLiquidity.collectFees(deployer.address, forkDeadline)).wait();
-
-    const finalForkLiquidity = await forkPositionManager.getPositionLiquidity(forkPositionId);
-    if (finalForkLiquidity !== ethers.parseEther("1.05")) {
-      throw new Error("Real Uniswap v4 top-up/withdrawal integration returned an unexpected liquidity balance.");
+    // Exercise the real PoolManager afterRemoveLiquidity callback: draining the
+    // initial position must revert atomically while the reserve is configured.
+    const initialPositionLiquidity = await forkPositionManager.getPositionLiquidity(forkPositionId);
+    const reserveErrorSelector = ethers.id("ReserveWouldBeBreached(uint256,uint256)").slice(0, 10).toLowerCase();
+    const wrappedErrorSelector = ethers.id("WrappedError(address,bytes4,bytes,bytes)").slice(0, 10).toLowerCase();
+    const errorAbiCoder = ethers.AbiCoder.defaultAbiCoder();
+    const containsReserveError = (data, depth = 0) => {
+      if (typeof data !== "string" || !data.startsWith("0x") || depth > 4) return false;
+      const selector = data.slice(0, 10).toLowerCase();
+      if (selector === reserveErrorSelector) return true;
+      if (selector !== wrappedErrorSelector) return false;
+      try {
+        const [, , reason, details] = errorAbiCoder.decode(
+          ["address", "bytes4", "bytes", "bytes"],
+          "0x" + data.slice(10)
+        );
+        return containsReserveError(reason, depth + 1) || containsReserveError(details, depth + 1);
+      } catch {
+        return false;
+      }
+    };
+    let reserveRevertData = null;
+    try {
+      const removalTx = await forkLiquidity.decreaseLiquidity(
+        initialPositionLiquidity, 0, 0, deployer.address, forkDeadline
+      );
+      await removalTx.wait();
+      throw new Error("Hook reserve protection failed: full initial LP withdrawal unexpectedly succeeded.");
+    } catch (error) {
+      const candidates = [
+        error.data,
+        error.info?.error?.data,
+        error.info?.error?.data?.data,
+        error.error?.data,
+        error.cause?.data
+      ];
+      reserveRevertData = candidates.find(containsReserveError) || null;
+      if (!reserveRevertData) throw error;
     }
+    if (
+      !reserveRevertData ||
+      (await hookDeployment.hook.trackedSeasonTokenInventory()) < minimumReserve ||
+      (await forkPositionManager.getPositionLiquidity(forkPositionId)) !== initialPositionLiquidity
+    ) {
+      throw new Error("The real v4 Hook did not atomically preserve the initial LP position and configured reserve.");
+    }
+
+    const reporter = await deployContract("MockLiquiditySaleModule", [
+      await forkWld.getAddress(),
+      await forkLiquidity.getAddress()
+    ]);
+    await (await forkLiquidity.setSaleModule(await reporter.getAddress(), true)).wait();
+    await (await forkWld.mint(await reporter.getAddress(), ethers.parseEther("0.50"))).wait();
+    await (await reporter.report(10, ethers.parseEther("0.50"))).wait();
+    const activePositionId = await forkLiquidity.activePositionTokenId();
+    if (
+      activePositionId === 0n ||
+      (await forkPositionManager.ownerOf(activePositionId)).toLowerCase() !== (await forkLiquidity.getAddress()).toLowerCase() ||
+      (await hookDeployment.hook.trackedSeasonTokenInventory()) < minimumReserve
+    ) {
+      throw new Error("Secondary LP contribution or Hook reserve accounting failed on the local World Chain Mainnet fork.");
+    }
+
+    // Configure the isolated fork manager and generate real fees in both pool currencies.
+    await (await forkLiquidity.setCreatorTreasury(deployer.address)).wait();
+    await (await forkLiquidity.setFeeAutomationKeeper(deployer.address)).wait();
+    const feeTrader = await deployContract("MockSeasonV4FeeSwapTrader", [
+      WORLDCHAIN_V4_MAINNET.poolManager,
+      await forkWld.getAddress(),
+      await forkSeasonToken.getAddress(),
+      await hookDeployment.hook.getAddress()
+    ]);
+    const tradeWldAmount = ethers.parseEther("0.001");
+    await (await forkWld.mint(deployer.address, tradeWldAmount)).wait();
+    await (await forkWld.approve(await feeTrader.getAddress(), tradeWldAmount)).wait();
+    const seasonTokensBought = await feeTrader.swapWldForSeasonToken.staticCall(tradeWldAmount, 1, forkDeadline);
+    await (await feeTrader.swapWldForSeasonToken(tradeWldAmount, 1, forkDeadline)).wait();
+    const seasonTokensSold = seasonTokensBought / 2n;
+    if (seasonTokensSold === 0n) throw new Error("The fork fee test did not acquire season tokens for the reverse swap.");
+    await (await forkSeasonToken.approve(await feeTrader.getAddress(), seasonTokensSold)).wait();
+    await (await feeTrader.swapSeasonTokenForWld(seasonTokensSold, 1, forkDeadline)).wait();
+
+    const beforeCreatorWld = await forkWld.balanceOf(deployer.address);
+    const initialLiquidityBeforeFeeCollection = await forkPositionManager.getPositionLiquidity(forkPositionId);
+    const activeLiquidityBeforeFeeCollection = await forkPositionManager.getPositionLiquidity(activePositionId);
+    const feePreview = await forkLiquidity.collectDailyFees.staticCall(1, forkDeadline);
+    if (feePreview[0] === 0n || feePreview[1] === 0n || feePreview[2] === 0n) {
+      throw new Error("The real v4 fork swaps did not accrue both WLD and season-token LP fees.");
+    }
+    const feeCollectionTx = await forkLiquidity.collectDailyFees(1, forkDeadline);
+    const feeCollectionReceipt = await feeCollectionTx.wait();
+    const feeCollectionEvents = feeCollectionReceipt.logs.map(log => {
+      try { return forkLiquidity.interface.parseLog(log); } catch { return null; }
+    }).filter(event => event && event.name === "LiquidityFeesCollected");
+    const expectedCreatorWld = feePreview[0] + feePreview[2];
+    if (
+      feeCollectionEvents.length !== 2 ||
+      (await forkWld.balanceOf(deployer.address)) - beforeCreatorWld !== expectedCreatorWld ||
+      (await forkPositionManager.getPositionLiquidity(forkPositionId)) !== initialLiquidityBeforeFeeCollection ||
+      (await forkPositionManager.getPositionLiquidity(activePositionId)) !== activeLiquidityBeforeFeeCollection ||
+      (await forkSeasonToken.balanceOf(await forkLiquidity.feeSettler())) !== 0n ||
+      (await forkLiquidity.lastFeeCollectionAt()) === 0n
+    ) {
+      throw new Error("Daily LP fee collection, same-pool season-token conversion, creator payout or position preservation failed on the real v4 fork.");
+    }
+    const dailyFeeSettlement = {
+      status: "success",
+      transactionHash: feeCollectionReceipt.hash,
+      wldFeesCollected: feePreview[0].toString(),
+      seasonTokenFeesCollected: feePreview[1].toString(),
+      wldFromSwap: feePreview[2].toString(),
+      wldTransferredToCreator: expectedCreatorWld.toString(),
+      positionsCollected: feeCollectionEvents.length
+    };
+
     addresses.uniswapV4ForkIntegration = {
       status: "success",
       poolManager: WORLDCHAIN_V4_MAINNET.poolManager,
       positionManager: WORLDCHAIN_V4_MAINNET.positionManager,
       permit2: WORLDCHAIN_V4_MAINNET.permit2,
-      positionTokenId: forkPositionId.toString(),
-      liquidityAfterTopUpAndPartialWithdrawal: finalForkLiquidity.toString(),
-      tokenPair: "temporary MockWLD/MockWLD",
-      note: "Actual v4 contracts exercised on a local World Chain Mainnet fork only; temporary mock tokens, approved 0.00005 WLD/CLY reference price, 0.3% fee and full usable tick range. Mock funding is test-only and is not a production liquidity amount."
+      hook: await hookDeployment.hook.getAddress(),
+      initialPositionTokenId: forkPositionId.toString(),
+      secondaryPositionTokenId: activePositionId.toString(),
+      initialSeed: { wld: "1", seasonToken: "20000" },
+      dailyFeeSettlement,
+      minimumSeasonTokenReserve: minimumReserve.toString(),
+      trackedSeasonTokenInventory: (await hookDeployment.hook.trackedSeasonTokenInventory()).toString(),
+      note: "Actual Uniswap v4 PoolManager and PositionManager exercised on a local World Chain Mainnet fork with a CREATE2-mined reserve Hook, dual-asset initial seed and separate sales-driven secondary position. No public-chain transaction was broadcast."
     };
-    console.log("Uniswap v4 fork integration: seed, top-up, partial withdrawal and fee collection succeeded using temporary mock tokens.");
+    console.log("Uniswap v4 fork integration: CREATE2 reserve Hook, dual seed and separate secondary LP contribution succeeded.");
   }
 
   if (liveWorldChainProvider) await liveWorldChainProvider.destroy();

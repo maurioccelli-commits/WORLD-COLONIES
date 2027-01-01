@@ -71,6 +71,18 @@ describe("CombatConsumables", function () {
     expect(await wld.balanceOf(await consumables.getAddress())).to.equal(total * 500n / 10000n);
   });
 
+  it("reports each shield and attack boost as a separate global sales unit", async function () {
+    const { buyer, wld, consumables } = await fixture();
+    const Recorder = await ethers.getContractFactory("MockGlobalLiquidityRecorder");
+    const recorder = await Recorder.deploy(await wld.getAddress());
+    await consumables.setLiquidityTreasury(await recorder.getAddress());
+    await consumables.connect(buyer).buyShields(2);
+    await consumables.connect(buyer).buyAttackBoosts(3);
+    expect(await recorder.totalSalesUnits()).to.equal(5n);
+    expect(await recorder.totalWldReceived()).to.equal(ethers.parseEther("0.0125"));
+    expect(await wld.balanceOf(await consumables.getAddress())).to.equal(0n);
+  });
+
   it("limits each parcel to two three-hour shield activations per Argentina calendar day", async function () {
     const { buyer, consumables, startTime } = await fixture();
     await consumables.connect(buyer).buyShields(3);

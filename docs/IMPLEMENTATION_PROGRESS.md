@@ -119,11 +119,11 @@
 
 ## Costos de mejora y protección de parcelas documentados (24-12-2026)
 
-- Costos base de mejora por subida: nivel 1→2 = 10 CLY; 2→3 = 20 CLY; 3→4 = 40 CLY; 4→5 = 80 CLY.
-- Si la parcela es minera o defensiva, cada mejora suma un 25% sobre su costo base: 12,5; 25; 50 y 100 CLY respectivamente. Se calcula de forma independiente en cada subida, sin acumulación ni capitalización.
+- Costos base de mejora por subida: nivel 1→2 = 10 token de temporada; 2→3 = 20 token de temporada; 3→4 = 40 token de temporada; 4→5 = 80 token de temporada.
+- Si la parcela es minera o defensiva, cada mejora suma un 25% sobre su costo base: 12,5; 25; 50 y 100 token de temporada respectivamente. Se calcula de forma independiente en cada subida, sin acumulación ni capitalización.
 - Los tokens necesarios para alcanzar el 100% de protección dependen únicamente del nivel de la parcela y son iguales para parcelas comunes, mineras y defensivas: niveles 1–5 = 100/200/400/800/1.600 tokens.
 - La especialización defensiva puede habilitar un máximo de 110%; la minera no. Ese límite no altera el costo de mejora ni aplica un recargo a los tokens de protección.
-- `LandProgression.sol` calcula el costo base de cada subida (10/20/40/80 CLY) y agrega el 25% cuando la parcela tiene especialización minera o defensiva. La tarifa queda registrada en `LandUpgraded` y se quema mediante `SeasonToken.burnFree` en la misma transacción.
+- `LandProgression.sol` calcula el costo base de cada subida (10/20/40/80 token de temporada) y agrega el 25% cuando la parcela tiene especialización minera o defensiva. La tarifa queda registrada en `LandUpgraded` y se quema mediante `SeasonToken.burnFree` en la misma transacción.
 - Se añadieron pruebas en `AdminAssetController.test.js` para verificar las cuatro tarifas especializadas en ambas especializaciones y las cuatro tarifas base de parcelas comunes. Se actualizaron dos pruebas de combate que necesitaban más saldo al aplicarse el nuevo costo especializado.
 - **CI aprobada en el commit `d300a48`:** compilación de 45 archivos Solidity; 98 pruebas de contratos aprobadas; validación frontend, scripts de despliegue, Safe Transaction Builder y Devnet aprobadas; prueba de estrés del ranking con 18.050 participantes aprobada. El benchmark es local de Hardhat, no una garantía de gas/rendimiento en World Chain.
 - No se desplegó ni se ejecutaron transacciones en redes.
@@ -173,7 +173,7 @@
 ### Decisiones de arquitectura
 - Cada temporada tiene un ERC-20 propio, desplegado por `SeasonManager.createSeason`. La dirección del token, el ID y la ventana temporal quedan registrados en `SeasonManager.seasons(seasonId)`. No se comparte ni se reutiliza el token entre temporadas.
 - Los módulos de producción, ranking, combate y progresión se construyen para un `seasonId` y resuelven/verifican la dirección del token de esa temporada. El token comprueba además que los módulos autorizados corresponden a su propio manager/temporada. La configuración debe rechazar cruces entre temporadas.
-- `SeasonManager` ya ofrece duración por temporada: 15 días por defecto y una sobrecarga que admite días enteros positivos sin máximo fijo de 90 días. Inicio y final son inmutables después de crear la temporada y las temporadas no pueden solaparse. Una duración diferente se decide al crear la siguiente temporada; no se extenderá ni acortará retroactivamente una temporada ya iniciada.
+- `SeasonManager` recibe la duración explícita al crear cada temporada mediante `durationDays`; no hay un valor predeterminado de 15 días ni un máximo fijo de 90 días. Inicio y final son inmutables después de crear la temporada y las temporadas no pueden solaparse. Una duración diferente se decide al crear la siguiente temporada; no se extenderá ni acortará retroactivamente una temporada ya iniciada.
 
 ### Motor de eventos
 - `SeasonEventEngine` registra eventos por `seasonId`, con tipo, inicio, fin, parámetro y estado habilitado. Limita cada temporada a 32 eventos y valida que el intervalo esté dentro de la temporada.
@@ -195,7 +195,7 @@
 
 ## Duración configurable y fases automáticas de temporada — 24-12-2026
 
-- La duración se configura al crear cada temporada como una cantidad positiva de días enteros, sin máximo fijo de 90 días. El valor predeterminado, si no se indica otro, es 15 días.
+- La duración se configura al crear cada temporada como una cantidad positiva de días enteros, sin máximo fijo de 90 días. La duración debe indicarse expresamente al crear la temporada; no existe un valor predeterminado.
 - El contrato calcula automáticamente tres fases iguales en tiempo exacto: **Producción**, **Producción + ataques** y **Guerra total**. Las transiciones ocurren al cumplirse un tercio y dos tercios de la duración total.
 - Ejemplos: 5 días = 40 horas por fase; 10 días = 80 horas por fase; 30 días = 10 días por fase.
 - Las fechas de inicio y fin son inmutables después de crear la temporada. La duración de una temporada activa no puede cambiarse; se configura la siguiente temporada de forma independiente.
@@ -279,7 +279,7 @@
 ## Creador visual de temporadas en Administración (25-12-2026)
 
 - Se añadió un creador visual que reutiliza `SeasonManager.createSeason(name,symbol,startTime,durationDays)`; no añade otro contrato ni modifica temporadas ya creadas.
-- Ofrece variantes de 5, 10, 15, 30 y 365 días, además de duración personalizada en días enteros positivos. El valor inicial es 15 días.
+- Ofrece opciones de duración en días enteros positivos, pero no debe preseleccionar un valor. La persona administradora debe elegir y confirmar la duración de esa temporada.
 - La vista previa consulta el último bloque, el contador de temporadas y el cierre anterior. Propone el mayor entre 24 horas de preparación y el final de la temporada anterior, evitando solapamientos.
 - Muestra ID, token, inicio, cierre y las tres fases exactas: Producción, Producción + ataques y Guerra total. Cada fase ocupa un tercio de la duración total.
 - Con propietario individual, requiere confirmación y firma explícita. Con Safe compatible, solo prepara el JSON para Transaction Builder y exige dos firmas. No abre ventas ni despliega módulos automáticamente.

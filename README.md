@@ -22,20 +22,20 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 
 ### Producción y mejoras
 
-- Producción base por hora: nivel 1 = 1 CLY; cada nivel duplica la producción hasta nivel 10 = 512 CLY/h.
+- Producción base por hora: nivel 1 = 1 token de temporada; cada nivel duplica la producción hasta nivel 10 = 512 token de temporada/h.
 - Especialización minera: +2,5 puntos porcentuales por nivel, hasta +25% en nivel 10.
 - Especialización defensiva: +1 punto porcentual de defensa por nivel, hasta +10% en nivel 10 y 110% de defensa total.
-- Costos de mejora común L1→L10: 10, 20, 40, 80, 160, 320, 640, 1.280 y 2.560 CLY (5.110 en total). Parcelas mineras y defensivas pagan un recargo del 25% en cada mejora (6.387,5 CLY en total).
+- Costos de mejora común L1→L10: 10, 20, 40, 80, 160, 320, 640, 1.280 y 2.560 token de temporada (5.110 en total). Parcelas mineras y defensivas pagan un recargo del 25% en cada mejora (6.387,5 token de temporada en total).
 - El jugador reclama en una sola transacción la producción pendiente de todas sus parcelas, con un intervalo de 3 horas. El primer reclamo se habilita 3 horas después de acuñar su primera parcela. Los reclamos normales se bloquean durante Guerra total; al cierre se liquida la fracción final hasta el segundo exacto.
-- Solo se puede robar la producción que sigue sin reclamar en la parcela. El CLY ya reclamado y acreditado en la billetera queda fuera del alcance de los ataques.
+- Solo se puede robar la producción que sigue sin reclamar en la parcela. El token de temporada ya reclamado y acreditado en la billetera queda fuera del alcance de los ataques.
 
 ### Ataque y defensa
 
 - Las rondas argentinas son fijas: 22:00, 04:00, 10:00 y 16:00 (UTC−3).
 - Cada avatar habilita un intento por ronda. Un jugador no puede atacar la misma parcela más de una vez en la misma ronda; distintos jugadores sí pueden atacar el mismo objetivo.
-- El CLY disponible en la billetera se divide equitativamente entre los avatares del atacante. No se bloquea ni se quema por atacar.
-- La defensa se calcula automáticamente por nivel y especialización; no requiere reservar ni consumir CLY. El empate favorece al defensor.
-- Umbrales por avatar: 10% = 12,5 CLY; 20% = 25; 30% = 50; 40% = 100; 50% = 200; 60% = 400; 70% = 800; 80% = 1.600; 90% = 3.200; 100% = 6.400.
+- El token de temporada disponible en la billetera se divide equitativamente entre los avatares del atacante. No se bloquea ni se quema por atacar.
+- La defensa se calcula automáticamente por nivel y especialización; no requiere reservar ni consumir token de temporada. El empate favorece al defensor.
+- Umbrales por avatar: 10% = 12,5 token de temporada; 20% = 25; 30% = 50; 40% = 100; 50% = 200; 60% = 400; 70% = 800; 80% = 1.600; 90% = 3.200; 100% = 6.400.
 - Potenciador: suma 25 puntos porcentuales fijos al ataque base, con máximo de 125%. Precio aprobado: 0,05 WLD por unidad.
 - Escudo: 0,05 WLD; cada activación protege una parcela durante 3 horas, con un máximo de dos activaciones por parcela y día calendario de Argentina.
 
@@ -48,9 +48,9 @@ Si A ≤ D, el robo es cero. El límite del 50% aplica a cada ataque individual;
 ### Elegibilidad y premios
 
 - La producción efectivamente reclamada y los robos válidos con botín positivo acreditan puntos de ranking.
-- Comprar, recibir, vender, transferir o gastar CLY no modifica la puntuación histórica.
+- Comprar, recibir, vender, transferir o gastar token de temporada no modifica la puntuación histórica.
 - El ranking final se calcula mediante un indexador externo y se publica con una raíz Merkle.
-- Para cobrar, el ganador debe poseer al menos una parcela comprada en esa temporada y quemar CLY por un importe exactamente igual a su puntuación final. No necesita conservar el saldo del snapshot; puede reunir CLY después. La quema y el pago WLD son atómicos.
+- Para cobrar, el ganador debe poseer al menos una parcela comprada en esa temporada y quemar token de temporada por un importe exactamente igual a su puntuación final. No necesita conservar el saldo del snapshot; puede reunir token de temporada después. La quema y el pago WLD son atómicos.
 - Hay hasta 100 posiciones premiadas. Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo.
 - La revisión pública de la raíz dura 24 horas. Los premios no reclamados pasan a administración 30 días después del cierre. La distribución completa está en `docs/PRIZE_POOL_AND_RANKING.md`.
 
@@ -63,7 +63,7 @@ Reparto contractual único aprobado para todos los ingresos de la DApp:
 - 10% creador.
 - 5% reserva de liquidez.
 
-El 5% de WLD de todas las ventas se destina a la reserva de liquidez; la contraparte CLY saldrá de la tesorería del proyecto. La creación del pool Uniswap y el aporte automático WLD+CLY todavía no están implementados. Las comisiones de swap de nuestra posición LP se contabilizan en una tesorería separada, se cobran como máximo una vez al día y, al finalizar y liquidarse la temporada, se transfieren al creador: WLD directamente y CLY convertido a WLD contra el pool con protecciones de precio. Ver [Comisiones del AMM y tesorería del creador](docs/AMM_FEES_AND_TREASURY.md).
+El 5% de WLD de todas las ventas se destina a `SeasonLiquidityManager`. Un contador global suma unidades de parcelas, avatares y consumibles: cada 10 unidades genera un lote de liquidez; el conteo continúa desde la apertura de la preventa hasta el segundo exacto del snapshot final, y el remanente menor a 10 solo se procesa en ese cierre. El pool inicial usa conjuntamente 1 WLD y 20.000 tokens de la temporada; la proporción define el precio de apertura, sin fijar ni garantizar el precio posterior. Un `SeasonLiquidityHook` de Uniswap v4 impide que swaps y retiros reduzcan el inventario del token de temporada por debajo de un mínimo configurable. Los aportes secundarios usan el precio on-chain vigente, no hacen swaps y conservan WLD no utilizado como pendiente. La siembra requiere fondeo explícito y no se ejecuta automáticamente desde el script. No hay todavía un pool productivo en Mainnet. Las comisiones de ambas posiciones LP se cobran automáticamente una vez al día: el WLD se transfiere a la cuenta del creador y el token de temporada se intercambia en el mismo pool por WLD, también transferido al creador. La rama incorpora el contrato y el workflow Keeper, que permanece deshabilitado hasta su configuración y habilitación explícitas; la validación CI/fork sigue siendo requisito antes de producción. Ver [Comisiones del AMM y tesorería del creador](docs/AMM_FEES_AND_TREASURY.md).
 
 ## Devnet y vistas previas
 

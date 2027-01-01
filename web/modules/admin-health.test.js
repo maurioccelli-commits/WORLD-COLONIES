@@ -27,6 +27,33 @@ test("administrative health dashboard covers every player-facing and operational
  }
 });
 
+test("season creation UI has no implicit duration, prices or fixed token identity",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ const html=fs.readFileSync(require.resolve("../index.html"),"utf8");
+ assert.doesNotMatch(admin,/preset\?\.value\|\|"15"/);
+ assert.doesNotMatch(admin,/WORLD COLONIES Season|WC-S/);
+ assert.match(html,/Seleccioná la duración/);
+ assert.doesNotMatch(html,/15 días \(predeterminada\)/);
+ assert.doesNotMatch(html,/season(?:Land|Avatar|Shield|AttackBoost)Price[^>]*value=/);
+ assert.doesNotMatch(html,/id="seasonToken(?:Name|Symbol)"[^>]*value=/);
+ assert.match(html,/seasonPresaleDurationDays/);
+ assert.match(admin,/parsePresaleDurationDays/);
+ assert.match(admin,/setSeasonLandPresaleDuration/);
+ assert.match(admin,/landPresaleDurationConfigured/);
+});
+test("admin panel checks EOA contract ownership and the Safe separately",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ const config=fs.readFileSync(require.resolve("../config.js"),"utf8");
+ assert.match(config,/ownerAddress: "0xB893/);
+ assert.match(config,/safeAddress: "0x998/);
+ assert.match(admin,/expectedOwner=cfg\.admin\?\.ownerAddress/);
+ assert.match(admin,/expectedSafe=cfg\.admin\?\.safeAddress/);
+ assert.match(admin,/safeOwners.length!==1/);
+ assert.doesNotMatch(admin,/owner.toLowerCase()!==cfg.admin.safeAddress/);
+});
+
 test("ranking health probe compares the heap with persistent historical ranking scores, not transferable provenance",()=>{
  const fs=require("node:fs");
  const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
@@ -35,7 +62,7 @@ test("ranking health probe compares the heap with persistent historical ranking 
  assert.doesNotMatch(admin,/tokenRead\.eligibleBalanceOf\(account\)/);
  assert.match(admin,/ranking\.seasonToken\(\)/);
  assert.match(admin,/snapshot\.entries\.slice\(0,100\)/);
- assert.match(admin,/Puntuación CLY/);
+ assert.match(admin,/Puntuación \"\+tokenSymbol/);
  assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,5\)/);
  assert.match(admin,/managerCheck\.emergencyPaused\(\)/);
 });

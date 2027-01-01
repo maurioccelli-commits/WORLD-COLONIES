@@ -330,7 +330,7 @@ async function selectGlobeLand(id){
    $("targetUpgradePanel").style.display=Number(seasonState)===2&&level<10?"":"none";
    $("landSpecialization").value=String(specialization);$("landSpecialization").disabled=level>1;
    const cooldownText=cooldownRemaining===null?" · No se pudo verificar el cooldown on-chain":cooldownRemaining>0?" · Disponible en "+timeString(cooldownRemaining):" · Mejora disponible";
-   setText("targetUpgradeCost","Nivel "+level+" → "+(level+1)+" · costo "+fmtExact(cost,tokenDecimals)+" CLY"+cooldownText);
+   setText("targetUpgradeCost","Nivel "+level+" → "+(level+1)+" · costo "+fmtExact(cost,tokenDecimals)+" "+tokenSymbol+cooldownText);
    const freeBalance=await token.freeBalanceOf(wallet);
    if(!isCurrent())return;
    setDisabled("upgradeLandBtn",level>=10||cooldownRemaining===null||cooldownRemaining>0||freeBalance<cost);
@@ -360,7 +360,7 @@ async function selectGlobeLand(id){
   const shieldButton=$("targetShieldBtn");
   if(shieldButton){shieldButton.style.display=mine&&!!combatConsumables?"":"none";shieldButton.disabled=!mine||shields===0n||BigInt(shieldUntil)>BigInt(Math.floor(Date.now()/1000));}
   if(!mine&&combat&&!canAttack){
-   const reason=accumulated===0n?"Esta parcela no tiene producción pendiente sin reclamar.":!attackPhase?"Los ataques no están habilitados en esta fase.":alreadyTargeted?"Ya atacaste esta parcela durante esta ronda de seis horas.":avatarCount<=used?"Ya utilizaste los ataques disponibles para tus avatares en esta ronda.":attackPercent===0?"No alcanzás el mínimo de CLY por avatar para atacar.":"No se puede atacar en este momento.";
+   const reason=accumulated===0n?"Esta parcela no tiene producción pendiente sin reclamar.":!attackPhase?"Los ataques no están habilitados en esta fase.":alreadyTargeted?"Ya atacaste esta parcela durante esta ronda de seis horas.":avatarCount<=used?"Ya utilizaste los ataques disponibles para tus avatares en esta ronda.":attackPercent===0?"No alcanzás el mínimo de token de temporada por avatar para atacar.":"No se puede atacar en este momento.";
    notice("targetNotice",reason,"warn");
   }
  }catch(e){

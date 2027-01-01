@@ -37,7 +37,7 @@ async function refreshCombat(signal){
  const attackPercent=attackPercentForTokens(perAvatar);
  setText("attacksUsed",String(attackAvailability.used)+" / "+String(attackAvailability.capacity));
  setText("attacksLeft",String(attackAvailability.remaining));
- setText("attackPower",fmt(perAvatar,tokenDecimals)+" CLY / avatar · "+attackPercent+"%");
+ setText("attackPower",fmt(perAvatar,tokenDecimals)+" "+tokenSymbol+" / avatar · "+attackPercent+"%");
  setText("defenseReserved","Automática");setText("defenseLands",String(ownedIds.length));
 
 }

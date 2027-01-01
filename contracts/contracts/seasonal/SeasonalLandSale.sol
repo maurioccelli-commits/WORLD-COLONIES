@@ -8,6 +8,10 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/utils/math/Math.sol";
 
+interface ISeasonGlobalLiquidityRecorder {
+    function recordSaleUnits(uint256 units, uint256 liquidityWldAmount) external;
+}
+
 interface ISaleSeasonRouter {
     function owner() external view returns (address);
     function activeLandSalesSeason() external view returns (uint256);
@@ -54,9 +58,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     address public immutable creatorTreasury;
     address public liquidityTreasury;
     uint256 public liquidityReserveAccrued;
-    uint256 public parcelSalesSinceLiquidityBatch;
-    uint256 public constant LIQUIDITY_BATCH_LANDS = 10;
-    bool public presaleRemainderFlushed;
+    uint256 public pendingLiquiditySalesUnits;
     bool public liquidityTreasuryConfigured;
     uint256 public immutable initialLandPrice;
 
@@ -79,8 +81,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     error AdminOwnerMismatch();
     error InvalidLiquidityTreasury();
     error LiquidityTreasuryAlreadyConfigured();
-    error LiquidityBatchNotReady();
-    error LiquidityBatchAlreadyForwarded();
+
 
     event SaleStarted(uint256 indexed landPrice);
     modifier onlySeasonAdmin() {
@@ -90,7 +91,7 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
     }
 
     event LiquidityTreasuryConfigured(address indexed treasury);
-    event LiquidityBatchForwarded(uint256 parcelCount, uint256 wldAmount, address indexed treasury, bool presaleRemainder);
+
 
     event LandPurchased(
         address indexed buyer,
@@ -153,35 +154,17 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         liquidityTreasuryConfigured = true;
         liquidityTreasury = treasury;
         emit LiquidityTreasuryConfigured(treasury);
-        // Existing partial reserves remain here until a complete 10-parcel batch or presale flush.
-        if (parcelSalesSinceLiquidityBatch >= LIQUIDITY_BATCH_LANDS && liquidityReserveAccrued != 0) {
-            uint256 accrued = liquidityReserveAccrued;
-            uint256 parcelCount = parcelSalesSinceLiquidityBatch;
-            liquidityReserveAccrued = 0;
-            parcelSalesSinceLiquidityBatch %= LIQUIDITY_BATCH_LANDS;
-            wld.safeTransfer(treasury, accrued);
-            emit LiquidityBatchForwarded(parcelCount, accrued, treasury, false);
-        }
+        uint256 accrued = liquidityReserveAccrued;
+        uint256 units = pendingLiquiditySalesUnits;
+        liquidityReserveAccrued = 0;
+        pendingLiquiditySalesUnits = 0;
+        if (accrued != 0) wld.safeTransfer(treasury, accrued);
+        if (units != 0) ISeasonGlobalLiquidityRecorder(treasury).recordSaleUnits(units, accrued);
     }
 
-    /// @notice Forwards the partial parcel-liquidity remainder when the configured presale period ends (or after season end).
-    /// @dev Anyone may trigger it; funds and destination are fixed by the sale contract.
-    function flushLiquidityReserve() external nonReentrant {
-        uint256 seasonId = landNFT.seasonId();
-        (, uint64 startTime, uint64 endTime) = seasonManager.seasons(seasonId);
-        if (block.timestamp < startTime) revert LiquidityBatchNotReady();
-        bool firstFlush = !presaleRemainderFlushed;
-        if (!firstFlush && block.timestamp < endTime) revert LiquidityBatchNotReady();
-        if (!liquidityTreasuryConfigured || liquidityTreasury == address(this)) revert InvalidLiquidityTreasury();
-        bool presaleRemainder = firstFlush && block.timestamp < endTime;
-        if (firstFlush) presaleRemainderFlushed = true;
-        uint256 accrued = liquidityReserveAccrued;
-        uint256 parcelCount = parcelSalesSinceLiquidityBatch;
-        if (accrued == 0 || parcelCount == 0) return;
-        liquidityReserveAccrued = 0;
-        parcelSalesSinceLiquidityBatch = 0;
-        wld.safeTransfer(liquidityTreasury, accrued);
-        emit LiquidityBatchForwarded(parcelCount, accrued, liquidityTreasury, presaleRemainder);
+    /// @notice Compatibility view: parcel sales no longer flush independently; the global manager closes at season snapshot.
+    function flushLiquidityReserve() external pure {
+        revert("GLOBAL_SEASON_CLOSE_REQUIRED");
     }
 
     function landPrice() public view returns (uint256) { return seasonManager.landPriceOf(landNFT.seasonId()); }
@@ -268,16 +251,12 @@ contract SeasonalLandSale is Ownable, ReentrancyGuard, Pausable {
         wld.safeTransfer(prizeVault, prizeAmount);
         IPrizeVaultRecorder(prizeVault).recordDeposit(prizeSeasonId, prizeAmount);
         wld.safeTransfer(developmentTreasury, developmentAmount);
-        liquidityReserveAccrued += liquidityAmount;
-        uint256 totalParcelCount = parcelSalesSinceLiquidityBatch + quantity;
-        if (totalParcelCount >= LIQUIDITY_BATCH_LANDS && liquidityTreasuryConfigured) {
-            uint256 batchAmount = liquidityReserveAccrued;
-            liquidityReserveAccrued = 0;
-            parcelSalesSinceLiquidityBatch = totalParcelCount % LIQUIDITY_BATCH_LANDS;
-            wld.safeTransfer(liquidityTreasury, batchAmount);
-            emit LiquidityBatchForwarded(totalParcelCount, batchAmount, liquidityTreasury, false);
+        if (liquidityTreasuryConfigured) {
+            wld.safeTransfer(liquidityTreasury, liquidityAmount);
+            ISeasonGlobalLiquidityRecorder(liquidityTreasury).recordSaleUnits(quantity, liquidityAmount);
         } else {
-            parcelSalesSinceLiquidityBatch = totalParcelCount;
+            liquidityReserveAccrued += liquidityAmount;
+            pendingLiquiditySalesUnits += quantity;
         }
         wld.safeTransfer(creatorTreasury, creatorAmount);
 

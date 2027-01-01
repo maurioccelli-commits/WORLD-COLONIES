@@ -20,10 +20,10 @@
 - Parcelas y avatares soulbound.
 - Precio inicial de tierra: 1 WLD; avatar: 2,50 WLD; escudo y potenciador: 0,05 WLD cada uno. Los precios se fijan por temporada antes de iniciar y quedan congelados.
 - La producción se liquida con precisión por segundo; reclamos individuales o agrupados respetan el cooldown contractual. La liquidación final llega al segundo exacto de cierre.
-- Solo puede robarse producción pendiente que siga almacenada en la parcela; el CLY ya reclamado en la wallet queda protegido.
-- Combate en rondas globales de seis horas. Se lee el saldo CLY actual de la wallet y se divide entre los avatares; atacar no reserva ni quema CLY.
+- Solo puede robarse producción pendiente que siga almacenada en la parcela; el token de temporada ya reclamado en la wallet queda protegido.
+- Combate en rondas globales de seis horas. Se lee el saldo token de temporada actual de la wallet y se divide entre los avatares; atacar no reserva ni quema token de temporada.
 - Reparto contractual único de todos los ingresos de la DApp: 72,5% premios / 12,5% desarrollo y operación (incluido el gas de la DApp) / 10% creador / 5% liquidez. La presentación pública muestra el 72,5% destinado al pozo y el 27,5% restante agregado, sin desglosar destinos internos.
-- Ranking final externo con Merkle, hasta 100 posiciones; para cobrar se exige una parcela comprada en la temporada y quemar CLY equivalente a la puntuación final exacta. La quema y el pago WLD son atómicos.
+- Ranking final externo con Merkle, hasta 100 posiciones; para cobrar se exige una parcela comprada en la temporada y quemar token de temporada equivalente a la puntuación final exacta. La quema y el pago WLD son atómicos.
 
 ## 3. Contratos y módulos incorporados
 
@@ -42,12 +42,16 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 
 ## 5. Economía y Uniswap v4
 
-- Precio de referencia aprobado: 0,00005 WLD por CLY.
-- Uniswap v4: fee 0,30% (3000), tick spacing 60, sin Hook.
-- SeasonLiquidityManager está implementado y la simulación de fork local ejercitó inicialización, posición, aumento/retiro de liquidez y cobro de comisiones con tokens mock.
-- El 5% WLD de todos los ingresos de la DApp se destina a liquidez. Parcelas: acumulación y procesamiento por lotes de 10 ventas, con remanente de preventa. Avatares y consumibles: transferencia al mismo destino de liquidez.
-- La primera posición real requiere aprobar el cap de mint CLY de tesorería, el capital/tamaño de posición y ejecutar explícitamente la operación desde owner/Safe. La recepción de WLD no aumenta LP automáticamente.
-- No se ha creado ni financiado un pool productivo.
+- Cada temporada despliega su propio ERC-20; no existe un token global CLY ni un precio fijo aprobado para el mercado.
+- El seed inicial acordado es dual: 1 WLD + 20.000 tokens de la temporada. Su proporción define únicamente el precio de apertura.
+- `SeasonLiquidityManager` integra el contador global de ventas y la gestión de dos posiciones LP separadas: la posición inicial y la posición secundaria de lotes automáticos.
+- `SeasonLiquidityHook` se despliega mediante CREATE2, se incorpora al `PoolKey` y regula el inventario del token de temporada en swaps, cambios de liquidez y donaciones. El mínimo de reserva se configura explícitamente por temporada; no se inventa un valor económico.
+- El 5% WLD de todas las categorías comerciales se registra en el contador global. Cada 10 unidades vendidas generan un lote; el contador continúa desde la preventa hasta el snapshot exacto. El remanente menor a 10 solo se procesa en ese snapshot, nunca al cierre de preventa.
+- Los aportes secundarios consultan el precio vigente mediante `StateLibrary`, no hacen swaps y conservan el WLD no utilizado como pendiente.
+- La reserva de tesorería tiene un cupo máximo de 20.000.000 de tokens por temporada; los 20.000 tokens del seed inicial se descuentan del saldo de ese cupo.
+- La duración de preventa se configura explícitamente por temporada, en segundos, sin valor predeterminado. `SeasonManager` impide que la ventana de preventa empiece antes de la fecha actual o se solape con la temporada anterior.
+- El script no transfiere WLD desde el deployer ni inicializa el pool automáticamente. El seed exige que 1 WLD esté provisionado explícitamente en `SeasonLiquidityManager` y una autorización operativa expresa.
+- No se ha creado ni financiado un pool productivo en Mainnet. La PR #39 sigue en draft y su integración requiere CI verde y validación de fork antes de cualquier despliegue.
 
 ## 6. Indexador, ranking y hosting
 
@@ -62,9 +66,9 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 1. Completar en un dispositivo real World App/MiniKit el flujo de aprobación + compra agrupada; mantener el flag en `false` hasta entonces.
 2. Aprobar/provisionar el Blueprint de Render cuando se autorice el gasto; crear PostgreSQL e indexador, verificar `/health` y API y configurar `rankingApiUrl`.
 3. Configurar Keeper y finalizador solo después de desplegar contratos, revisar permisos, secretos y presupuestos de ETH; no están incluidos en el Blueprint inicial de Render.
-4. Aprobar cap CLY de tesorería, tamaño/capital de la primera posición LP y ejecutar la siembra desde Safe.
+4. Aprobar cap token de temporada de tesorería, tamaño/capital de la primera posición LP y ejecutar la siembra desde Safe.
 5. Desplegar la versión Mainnet, transferir propiedad a Safe, verificar roles/módulos/tesorerías y configurar la temporada.
 6. Repetir cálculo de gas con tarifas del día y completar la revisión interna final de permisos e invariantes. No se contratará auditoría externa paga.
 7. Ejecutar la prueba de aceptación del juego y abrir la temporada solo con autorización explícita.
 
-**Estado de seguridad:** la integración de código y CI está completada. Esto no significa que Mainnet esté desplegada, que el flujo MiniKit esté aceptado ni que la economía esté financiada. No se han enviado transacciones Mainnet desde esta candidata.
+**Estado de seguridad:** la integración del Hook y del gestor está en validación dentro de la PR #39, que permanece en draft. No se declara CI completada ni preparación productiva hasta que todos los workflows y el smoke test de fork estén verdes. Mainnet no está desplegada ni financiada y no se han enviado transacciones Mainnet desde esta candidata.
