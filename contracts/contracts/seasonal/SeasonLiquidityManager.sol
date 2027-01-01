@@ -196,15 +196,26 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
             revert InsufficientLiquidityFunds();
         }
 
-        totalSalesUnits += units;
-        liquidityWldAccrued += liquidityWldAmount;
-        uint256 newBatches = totalSalesUnits / 10 - completedSalesBatches;
-        if (newBatches != 0) {
-            completedSalesBatches += newBatches;
-            uint256 batchWld = liquidityWldAccrued;
-            liquidityWldAccrued = 0;
-            pendingBatchWld += batchWld;
-            emit LiquidityBatchReady(completedSalesBatches, totalSalesUnits, batchWld);
+        uint256 remainingUnits = units;
+        uint256 remainingWld = liquidityWldAmount;
+        while (remainingUnits != 0) {
+            uint256 unitsToBoundary = 10 - (totalSalesUnits % 10);
+            uint256 unitsInChunk = remainingUnits < unitsToBoundary ? remainingUnits : unitsToBoundary;
+            uint256 wldInChunk = unitsInChunk == remainingUnits
+                ? remainingWld
+                : Math.mulDiv(liquidityWldAmount, unitsInChunk, units);
+            liquidityWldAccrued += wldInChunk;
+            totalSalesUnits += unitsInChunk;
+            remainingUnits -= unitsInChunk;
+            remainingWld -= wldInChunk;
+
+            if (totalSalesUnits % 10 == 0) {
+                ++completedSalesBatches;
+                uint256 batchWld = liquidityWldAccrued;
+                liquidityWldAccrued = 0;
+                pendingBatchWld += batchWld;
+                emit LiquidityBatchReady(completedSalesBatches, totalSalesUnits, batchWld);
+            }
         }
         emit SaleUnitsRegistered(msg.sender, units, totalSalesUnits, liquidityWldAmount);
     }
