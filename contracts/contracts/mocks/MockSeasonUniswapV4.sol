@@ -2,6 +2,11 @@
 pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
+import {ModifyLiquidityParams, SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 
 interface IMockPermit2 {
     function transferFrom(address from, address to, uint160 amount, address token) external;
@@ -28,14 +33,6 @@ struct MockSwapParams {
     uint160 sqrtPriceLimitX96;
 }
 
-interface IMockSeasonLiquidityHook {
-    function beforeInitialize(address sender, MockSeasonV4PoolKey calldata key, uint160 sqrtPriceX96) external returns (bytes4);
-    function afterInitialize(address sender, MockSeasonV4PoolKey calldata key, uint160 sqrtPriceX96, int24 tick) external returns (bytes4);
-    function afterAddLiquidity(address sender, MockSeasonV4PoolKey calldata key, MockModifyLiquidityParams calldata params, int256 delta, int256 feesAccrued, bytes calldata hookData) external returns (bytes4, int256);
-    function afterRemoveLiquidity(address sender, MockSeasonV4PoolKey calldata key, MockModifyLiquidityParams calldata params, int256 delta, int256 feesAccrued, bytes calldata hookData) external returns (bytes4, int256);
-    function afterSwap(address sender, MockSeasonV4PoolKey calldata key, MockSwapParams calldata params, int256 delta, bytes calldata hookData) external returns (bytes4, int128);
-    function afterDonate(address sender, MockSeasonV4PoolKey calldata key, uint256 amount0, uint256 amount1, bytes calldata hookData) external returns (bytes4);
-}
 
 contract MockSeasonV4PoolManager {
     bool public initialized;
@@ -58,28 +55,56 @@ contract MockSeasonV4PoolManager {
         return bytes32(0);
     }
 
+    function setSqrtPriceX96(uint160 value) external {
+        sqrtPriceX96 = value;
+    }
+
+    function _officialKey(MockSeasonV4PoolKey calldata key) internal pure returns (PoolKey memory) {
+        return PoolKey({
+            currency0: Currency.wrap(key.currency0),
+            currency1: Currency.wrap(key.currency1),
+            fee: key.fee,
+            tickSpacing: key.tickSpacing,
+            hooks: IHooks(key.hooks)
+        });
+    }
+
+    function _officialLiquidityParams(MockModifyLiquidityParams calldata params) internal pure returns (ModifyLiquidityParams memory) {
+        return ModifyLiquidityParams({
+            tickLower: params.tickLower,
+            tickUpper: params.tickUpper,
+            liquidityDelta: params.liquidityDelta,
+            salt: params.salt
+        });
+    }
+
     function callBeforeInitialize(address hook, address sender, MockSeasonV4PoolKey calldata key, uint160 price) external returns (bytes4) {
-        return IMockSeasonLiquidityHook(hook).beforeInitialize(sender, key, price);
+        return IHooks(hook).beforeInitialize(sender, _officialKey(key), price);
     }
 
     function callAfterInitialize(address hook, address sender, MockSeasonV4PoolKey calldata key, uint160 price, int24 tick) external returns (bytes4) {
-        return IMockSeasonLiquidityHook(hook).afterInitialize(sender, key, price, tick);
+        return IHooks(hook).afterInitialize(sender, _officialKey(key), price, tick);
     }
 
-    function callAfterAddLiquidity(address hook, MockSeasonV4PoolKey calldata key, MockModifyLiquidityParams calldata params, int256 delta) external returns (bytes4, int256) {
-        return IMockSeasonLiquidityHook(hook).afterAddLiquidity(msg.sender, key, params, delta, 0, "");
+    function callAfterAddLiquidity(address hook, MockSeasonV4PoolKey calldata key, MockModifyLiquidityParams calldata params, int256 delta) external returns (bytes4, BalanceDelta) {
+        return IHooks(hook).afterAddLiquidity(msg.sender, _officialKey(key), _officialLiquidityParams(params), BalanceDelta.wrap(delta), BalanceDelta.wrap(0), "");
     }
 
-    function callAfterRemoveLiquidity(address hook, MockSeasonV4PoolKey calldata key, MockModifyLiquidityParams calldata params, int256 delta) external returns (bytes4, int256) {
-        return IMockSeasonLiquidityHook(hook).afterRemoveLiquidity(msg.sender, key, params, delta, 0, "");
+    function callAfterRemoveLiquidity(address hook, MockSeasonV4PoolKey calldata key, MockModifyLiquidityParams calldata params, int256 delta) external returns (bytes4, BalanceDelta) {
+        return IHooks(hook).afterRemoveLiquidity(msg.sender, _officialKey(key), _officialLiquidityParams(params), BalanceDelta.wrap(delta), BalanceDelta.wrap(0), "");
     }
 
     function callAfterSwap(address hook, MockSeasonV4PoolKey calldata key, MockSwapParams calldata params, int256 delta) external returns (bytes4, int128) {
-        return IMockSeasonLiquidityHook(hook).afterSwap(msg.sender, key, params, delta, "");
+        SwapParams memory officialParams = SwapParams({
+            zeroForOne: params.zeroForOne,
+            amountSpecified: params.amountSpecified,
+            sqrtPriceLimitX96: params.sqrtPriceLimitX96
+        });
+        return IHooks(hook).afterSwap(msg.sender, _officialKey(key), officialParams, BalanceDelta.wrap(delta), "");
     }
 
     function callAfterDonate(address hook, MockSeasonV4PoolKey calldata key, uint256 amount0, uint256 amount1) external returns (bytes4) {
-        return IMockSeasonLiquidityHook(hook).afterDonate(msg.sender, key, amount0, amount1, "");
+        return IHooks(hook).afterDonate(msg.sender, _officialKey(key), amount0, amount1, "");
     }
 }
 
