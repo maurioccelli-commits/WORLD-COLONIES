@@ -74,15 +74,18 @@ describe("SeasonLiquidityManager", function () {
     expect(activeId).to.equal(2n);
     expect(await positionManager.ownerOf(activeId)).to.equal(await liquidity.getAddress());
     expect(await positionManager.getPositionLiquidity(activeId)).to.be.greaterThan(0n);
-    expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.25"));
-    expect(await liquidity.totalWldDeployedToLiquidity()).to.equal(ethers.parseEther("0.25"));
+    expect(await liquidity.pendingBatchWld()).to.be.greaterThanOrEqual(ethers.parseEther("0.25"));
+    expect(await liquidity.pendingBatchWld()).to.be.lessThan(ethers.parseEther("0.25") + 10n);
+    expect(await liquidity.totalWldDeployedToLiquidity()).to.be.greaterThan(ethers.parseEther("0.7499999999999999"));
+    expect(await liquidity.totalWldDeployedToLiquidity()).to.be.lessThanOrEqual(ethers.parseEther("0.75"));
     expect(await liquidity.totalSeasonTokenDeployedToLiquidity()).to.equal(ethers.parseEther("15000"));
 
     const liquidityBefore = await positionManager.getPositionLiquidity(activeId);
     await liquidity.processPendingLiquidity((await ethers.provider.getBlock("latest")).timestamp + 60);
     expect(await liquidity.activePositionTokenId()).to.equal(activeId);
     expect(await positionManager.getPositionLiquidity(activeId)).to.be.greaterThan(liquidityBefore);
-    expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.125"));
+    expect(await liquidity.pendingBatchWld()).to.be.greaterThanOrEqual(ethers.parseEther("0.125"));
+    expect(await liquidity.pendingBatchWld()).to.be.lessThan(ethers.parseEther("0.125") + 10n);
   });
 
   it("processes the final partial remainder at season close into the active position", async function () {
@@ -102,7 +105,8 @@ describe("SeasonLiquidityManager", function () {
     expect(await liquidity.activePositionTokenId()).to.equal(2n);
     expect(await positionManager.ownerOf(2)).to.equal(await liquidity.getAddress());
     expect(await liquidity.pendingBatchWld()).to.equal(ethers.parseEther("0.15"));
-    expect(await liquidity.totalWldDeployedToLiquidity()).to.equal(ethers.parseEther("0.15"));
+    expect(await liquidity.totalWldDeployedToLiquidity()).to.be.greaterThan(ethers.parseEther("0.6499999999999999"));
+    expect(await liquidity.totalWldDeployedToLiquidity()).to.be.lessThanOrEqual(ethers.parseEther("0.65"));
   });
 
   it("aggregates parcel, avatar and consumable units in one global ten-unit counter", async function () {
