@@ -13,7 +13,7 @@
     "test:safe-batch": "node --test scripts/safe-transaction-builder.test.js",
     "test:admin-owner": "node --test scripts/admin-owner-validation.test.js",
     "finalize:season": "hardhat run scripts/finalize-season.js --network worldchain",
-    "simulate:worldchain-mainnet-fork": "hardhat run scripts/deploy.js --network hardhat",
+    "simulate:worldchain-mainnet-fork": "RUN_SECOND_SEASON_E2E=true hardhat run scripts/deploy.js --network hardhat",
     "test:indexer": "node --test scripts/ranking-indexer.test.cjs scripts/ranking-indexer-store.test.cjs scripts/ranking-indexer-postgres.integration.test.cjs",
     "finalize:merkle-season": "hardhat run scripts/finalize-merkle-season.js",
     "start:indexer": "node scripts/ranking-indexer-server.js",
