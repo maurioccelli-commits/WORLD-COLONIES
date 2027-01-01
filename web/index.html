@@ -420,6 +420,9 @@ body.home-page .wallet #walletState{display:inline!important}
       </div>
     </div>
     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
+      <div><label class="small" for="seasonPresaleDurationDays">Duración de preventa (días)</label><input id="seasonPresaleDurationDays" class="field" type="number" min="0" step="1" placeholder="0 = sin preventa" inputmode="numeric" oninput="previewSeasonCreation().catch(()=>{})"></div>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
       <div><label class="small" for="seasonLandPrice">Precio parcela (WLD)</label><input id="seasonLandPrice" class="field" type="number" min="0.000000000000000001" step="any" placeholder="Precio en WLD"></div>
       <div><label class="small" for="seasonAvatarPrice">Precio avatar (WLD)</label><input id="seasonAvatarPrice" class="field" type="number" min="0.000000000000000001" step="any" placeholder="Precio en WLD"></div>
       <div><label class="small" for="seasonShieldPrice">Precio escudo (WLD)</label><input id="seasonShieldPrice" class="field" type="number" min="0.000000000000000001" step="any" placeholder="Precio en WLD"></div>
