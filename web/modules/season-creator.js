@@ -9,6 +9,13 @@
   if(days>MAX_UINT64/DAY)throw new Error("La duración excede el calendario uint64 del contrato.");
   return days;
  }
+ function parsePresaleDurationDays(value){
+  const raw=String(value??"").trim();
+  if(!/^\d+$/.test(raw))throw new Error("La duración de preventa debe indicarse en días enteros; 0 desactiva la preventa.");
+  const days=BigInt(raw);
+  if(days>MAX_UINT64/DAY)throw new Error("La duración de preventa excede el calendario uint64 del contrato.");
+  return days*DAY;
+ }
  function buildSchedule(nowTimestamp,previousEndTimestamp,durationValue,delaySeconds=86400n){
   const now=BigInt(nowTimestamp),delay=BigInt(delaySeconds);
   if(now<0n||delay<0n)throw new Error("Timestamp o demora inválidos.");
@@ -21,6 +28,6 @@
   const phase=duration/3n;
   return Object.freeze({durationDays:days,startTime:start,endTime:end,phaseOneEnd:start+phase,phaseTwoEnd:start+phase*2n,phaseDurationSeconds:phase,totalDurationSeconds:duration});
  }
- root.WCSeasonCreator=Object.freeze({DAY,PRESET_DAYS,parseDurationDays,buildSchedule});
+ root.WCSeasonCreator=Object.freeze({DAY,PRESET_DAYS,parseDurationDays,parsePresaleDurationDays,buildSchedule});
  if(typeof module!=="undefined"&&module.exports)module.exports=root.WCSeasonCreator;
 })(typeof globalThis!=="undefined"?globalThis:this);
