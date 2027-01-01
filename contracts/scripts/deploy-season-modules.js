@@ -300,7 +300,7 @@ async function main() {
   let liquidityTreasuryAddress = process.env.LIQUIDITY_TREASURY_ADDRESS || "";
   let liquidityManager = null;
   let liquidityHook = null;
-  const liquidityClyMintAmount = ethers.parseEther("20000000");
+  const seasonalLiquidityReserve = ethers.parseEther("20000000");
   if (deployLiquidityManager && liquidityTreasuryAddress) {
     throw new Error("No combines DEPLOY_SEASON_LIQUIDITY_MANAGER con LIQUIDITY_TREASURY_ADDRESS.");
   }
@@ -375,8 +375,8 @@ async function main() {
     }
 
     // Separate 20m season-token reserve; the 20k initial pool seed remains a later, explicit operation.
-    await (await manager.configureLiquidityTreasury(seasonId, liquidityTreasuryAddress, liquidityClyMintAmount)).wait();
-    await (await manager.mintLiquidityTreasury(seasonId, liquidityClyMintAmount)).wait();
+    await (await manager.configureLiquidityTreasury(seasonId, liquidityTreasuryAddress, seasonalLiquidityReserve)).wait();
+    await (await manager.mintLiquidityTreasury(seasonId, seasonalLiquidityReserve)).wait();
     const tokenWithLiquidity = new ethers.Contract(season.token, [
       "function liquidityTreasury() view returns(address)",
       "function liquidityMintCap() view returns(uint256)",
@@ -388,8 +388,8 @@ async function main() {
       tokenWithLiquidity.liquidityMinted(), tokenWithLiquidity.balanceOf(liquidityTreasuryAddress)
     ]);
     if (configuredTreasury.toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
-        configuredCap !== liquidityClyMintAmount || mintedAmount !== liquidityClyMintAmount ||
-        treasuryBalance !== liquidityClyMintAmount) {
+        configuredCap !== seasonalLiquidityReserve || mintedAmount !== seasonalLiquidityReserve ||
+        treasuryBalance !== seasonalLiquidityReserve) {
       throw new Error("No se verificó la reserva independiente de 20.000.000 tokens de temporada.");
     }
   } else if (liquidityTreasuryAddress) {
