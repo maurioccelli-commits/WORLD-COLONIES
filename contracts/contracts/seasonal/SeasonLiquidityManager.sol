@@ -132,7 +132,6 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     error CreatorTreasuryNotConfigured();
     error CreatorTreasuryAlreadyConfigured();
     error FeeAutomationKeeperNotConfigured();
-    error FeeAutomationKeeperAlreadyConfigured();
     error UnauthorizedFeeAutomationKeeper();
     error FeeCollectionTooEarly(uint256 nextAvailableAt);
 
@@ -227,10 +226,11 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         emit CreatorTreasuryConfigured(creatorTreasury_);
     }
 
-    /// @notice Fixes the limited automation EOA that may trigger the daily fee cycle.
+    /// @notice Sets or rotates the limited automation EOA that may trigger the daily fee cycle.
     function setFeeAutomationKeeper(address keeper_) external onlyOwner {
-        if (feeAutomationKeeper != address(0)) revert FeeAutomationKeeperAlreadyConfigured();
-        if (keeper_ == address(0) || keeper_ == address(this)) revert ZeroAddress();
+        if (keeper_ == address(0) || keeper_ == address(this) || keeper_.code.length != 0) {
+            revert InvalidPoolConfiguration();
+        }
         feeAutomationKeeper = keeper_;
         emit FeeAutomationKeeperConfigured(keeper_);
     }
