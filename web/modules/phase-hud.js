@@ -88,14 +88,17 @@ function renderPhaseHud(){
  if(allowedHost)allowedHost.innerHTML=allowed.length?allowed.map(item=>'<span class="phaseAction allowed">✓ '+item.label+'</span>').join(""):'<span class="phaseAction blocked">Ninguna acción habilitada</span>';
  if(blockedHost)blockedHost.innerHTML=blocked.length?blocked.map(item=>'<span class="phaseAction blocked">✕ '+item.label+'</span>').join(""):'<span class="phaseAction allowed">Ninguna de estas acciones está bloqueada</span>';
  const purchaseAllowed=permissions[0]?.allowed;
- let saleText="La compra de parcelas no está permitida en esta etapa.";
+ const phasePermission=purchaseAllowed?"SÍ":"NO";
+ const adminActivation=!state.saleConfigured?"NO VERIFICADA":state.saleStarted?"SÍ":"NO";
+ let effectiveSale="Compra bloqueada por fase.";
  if(purchaseAllowed){
-  if(state.landWindowOpen&&state.saleStarted&&!state.salePaused)saleText="Compra de parcelas habilitada por fase y por contrato.";
-  else if(state.salePaused)saleText="La fase permite comprar, pero la venta está pausada por administración.";
-  else if(!state.saleStarted)saleText="La fase permite comprar, pero la venta todavía no fue activada por administración.";
-  else saleText="La fase permite comprar, pero la ventana de venta no está abierta.";
+  if(!state.saleConfigured)effectiveSale="Contrato de venta no configurado.";
+  else if(!state.saleStarted)effectiveSale="Venta todavía no activada por administración.";
+  else if(state.salePaused)effectiveSale="Venta pausada por administración.";
+  else if(!state.landWindowOpen)effectiveSale="Ventana de venta cerrada.";
+  else effectiveSale="Compra habilitada.";
  }
- setText("phaseSaleStatus",saleText);
+ setText("phaseSaleStatus","Permiso por fase: "+phasePermission+" · Activación administrativa: "+adminActivation+" · "+effectiveSale);
  hud.classList.remove("hidden");
 }
 
@@ -113,8 +116,9 @@ async function refreshPhaseHud(){
   currentManager.isLandSalesWindowOpen(id)
  ]);
  const saleAddress=addr("landSale");
+ const saleConfigured=configured("landSale");
  let saleStarted=false,salePaused=true;
- if(configured("landSale")){
+ if(saleConfigured){
   const currentSale=new ethers.Contract(saleAddress,SALE_ABI,readProvider);
   [saleStarted,salePaused]=await Promise.all([currentSale.saleStarted(),currentSale.paused()]);
  }
@@ -140,7 +144,7 @@ async function refreshPhaseHud(){
   phaseTwoEnd:Number(boundaries.phaseTwoEnd??boundaries[1]),
   presaleDuration:duration,presaleConfigured:!!presaleConfigured,
   presaleStart:start-duration,landWindowOpen:!!landWindowOpen,
-  saleStarted:!!saleStarted,salePaused:!!salePaused
+  saleConfigured,saleStarted:!!saleStarted,salePaused:!!salePaused
  };
  renderPhaseHud();
 }
