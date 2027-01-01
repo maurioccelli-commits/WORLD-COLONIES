@@ -30,7 +30,6 @@ describe("SeasonLiquidityManager", function () {
     const liquidity = await Liquidity.deploy(
       owner.address,
       await wld.getAddress(),
-      await cly.getAddress(),
       await clock.getAddress(),
       1,
       await poolManager.getAddress(),
