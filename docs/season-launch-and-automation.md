@@ -32,7 +32,7 @@ La implementación actual despliega por temporada:
 2. CombatAvatarNFT
 3. SeasonalLandSale
 4. CombatAvatarSale
-5. RankingEngine (compatibilidad/configuración del motor existente; no es la fuente del ranking final Merkle)
+5. RankingEngine (componente auxiliar de compatibilidad/diagnóstico; no es la fuente del ranking final Merkle ni un requisito de cierre)
 6. ProductionEngine
 7. LandProgression
 8. SeasonEventEngine
