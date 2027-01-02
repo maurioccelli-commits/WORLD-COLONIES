@@ -17,6 +17,7 @@ async function refreshSeasonTokenReveal(){
  if(active===seasonTokenRevealed)return;
  seasonTokenRevealed=active;
  tokenSymbol=active?await token.symbol():"";
+ if(typeof liveToken!=="undefined"&&liveToken)liveTokenSymbol=active?await liveToken.symbol():"";
  setText("tokenSymbol",active?tokenSymbol:"TOKEN OCULTO");
  updateSeasonTokenMarket();
 }
