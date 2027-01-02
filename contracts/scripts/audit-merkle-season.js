@@ -211,8 +211,8 @@ function checkPrizeCalculations(snapshot, prizePool) {
   const pool = BigInt(prizePool);
   if (entries.length !== Number(snapshot.winnerCount) || entries.length > PRIZE_SCHEDULE_BPS.length) return false;
   if (entries.length === 0) return BigInt(snapshot.totalAllocated) === 0n && pool >= 0n;
-  const occupiedWeight = PRIZE_SCHEDULE_BPS.slice(0, entries.length).reduce((sum, weight) => sum + BigInt(weight), 0n);
-  const expected = entries.map((entry, index) => pool * BigInt(PRIZE_SCHEDULE_BPS[index]) / occupiedWeight);
+  const occupiedWeight = AUDIT_PRIZE_SCHEDULE_BPS.slice(0, entries.length).reduce((sum, weight) => sum + BigInt(weight), 0n);
+  const expected = entries.map((entry, index) => pool * BigInt(AUDIT_PRIZE_SCHEDULE_BPS[index]) / occupiedWeight);
   let remainder = pool - expected.reduce((sum, amount) => sum + amount, 0n);
   for (let i = 0; remainder > 0n; i++, remainder--) expected[i] += 1n;
   return entries.every((entry, index) =>
