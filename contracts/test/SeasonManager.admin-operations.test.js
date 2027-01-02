@@ -10,6 +10,10 @@ describe("SeasonManager modular operations", function () {
     await manager.createSeason("Modular season", "MOD", now + 5 * 24 * 60 * 60, 15);
     await manager.setSeasonPrices(1, 1, 1, 1, 1);
     await manager.setSeasonLandPresaleDuration(1, 3 * 24 * 60 * 60);
+    const LiquidityStatus = await ethers.getContractFactory("MockSeasonLiquiditySeedStatus");
+    const liquidityStatus = await LiquidityStatus.deploy(await manager.getAddress(), 1);
+    await manager.setSeasonLiquidityManager(1, await liquidityStatus.getAddress());
+    await liquidityStatus.setPoolSeeded(true);
     const season = await manager.seasons(1);
     const Avatar = await ethers.getContractFactory("CombatAvatarNFT");
     const avatar = await Avatar.deploy(owner.address);
