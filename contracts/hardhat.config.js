@@ -3,7 +3,8 @@ require("@nomicfoundation/hardhat-ethers");
 require("@nomicfoundation/hardhat-chai-matchers");
 
 const devnetChainId = Number(process.env.WORLD_COLONIES_DEVNET_CHAIN_ID || 31338);
-const signerPrivateKey = process.env.OPERATOR_PRIVATE_KEY || process.env.DEPLOYER_PRIVATE_KEY;
+// Deployment and verification scripts use the deployer key only. Keep lifecycle/finalizer keys script-scoped.
+const signerPrivateKey = process.env.DEPLOYER_PRIVATE_KEY;
 const accounts = signerPrivateKey ? [signerPrivateKey] : [];
 const forkWorldChainMainnet = process.env.HARDHAT_FORK_WORLDCHAIN_MAINNET === "true";
 module.exports = {
