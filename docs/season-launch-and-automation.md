@@ -140,11 +140,17 @@ El asistente de lanzamiento es manual y administrativo. El cierre de temporada e
 9. Habilitar las reclamaciones individuales. Cada ganador firma su propio claim; el sistema no custodia ni envía premios en nombre de los jugadores.
 10. Reconciliar estados, guardar hashes y alertar solo ante fallos o discrepancias excepcionales.
 
-### Bloqueo técnico actual que debe resolverse
+### Automatización Merkle y límites de confianza
 
-Hoy finalize-merkle-season.js es un script manual. MerklePrizeVault.publishMerkleRoot usa onlySeasonAdmin y finalizeSeason no tiene un rol de automatización dedicado. Por eso, alojar el indexador no alcanza para automatizar el cierre: la publicación y finalización todavía dependen de la cuenta propietaria.
+La automatización del cierre Merkle utiliza dos autoridades separadas y revocables por temporada:
 
-La solución debe añadir una autoridad operativa limitada y revocable, separada del owner, para liquidar y finalizar únicamente cuando se cumplan condiciones verificables. No se debe entregar la clave del owner al worker ni habilitar permisos administrativos generales. El diseño también debe resolver la verificación independiente y el tratamiento de disputas: el contrato actual verifica proofs, pero no recalcula el ranking ni ofrece un mecanismo on-chain de fraude/desafío. La revisión de 24 horas no sustituye esa protección.
+- **Finalizer:** puede publicar la raíz y, únicamente después de 24 horas y con las tres auditorías aprobadas, activar los claims. No puede configurar ni revocar roles, cambiar permisos, marcar auditorías ni cancelar una raíz.
+- **Auditor:** reconstruye el snapshot desde los eventos y lecturas históricas on-chain mediante un RPC independiente; compara bloque, raíz, ganadores, asignación total y pozo. Solo puede marcar las tres verificaciones de auditoría. No puede publicar/cancelar raíces, activar claims ni administrar permisos.
+- El administrador conserva la autoridad para asignar o revocar ambos roles y cancelar una raíz todavía no finalizada. Revocar al auditor invalida sus tres aprobaciones; cancelar una raíz también reinicia las auditorías y el período de revisión.
+- El finalizer automático vuelve a comprobar las auditorías y activa claims cuando hayan transcurrido 24 horas desde la publicación. El auditor y el finalizer consultan la cadena; ninguno recibe la clave del owner.
+- Los workflows se ejecutan cada cinco minutos, pero permanecen deshabilitados hasta habilitarlos expresamente en `main` y configurar sus secretos y variables.
+
+La reconstrucción independiente reduce el riesgo de errores del indexador, pero **no es una prueba criptográfica on-chain de fraude**: el contrato no recalcula por sí mismo el ranking y la integridad depende de la separación operativa entre finalizer y auditor, de sus claves y de la fuente RPC independiente. Si hay discrepancias, la auditoría no se aprueba y los claims permanecen bloqueados para que el administrador pueda revisar/cancelar la raíz.
 
 ## Diferencias y parámetros que deben corregirse antes de implementar
 
