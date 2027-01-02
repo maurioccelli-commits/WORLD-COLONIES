@@ -1,7 +1,6 @@
 # Especificación canónica de juego por temporadas — WORLD COLONIES
 
-**Versión candidata:** `optimization/atomic-sales-merkle-ranking`  
-**PR:** #26 (draft). Esta especificación reemplaza las reglas históricas contradictorias de versiones anteriores. No autoriza merge ni despliegue.
+**Estado:** especificación funcional vigente para la candidata actual. Esta especificación reemplaza las reglas históricas contradictorias de versiones anteriores; no autoriza merge ni despliegue.
 
 ## 1. Principios
 
@@ -14,7 +13,7 @@
 
 ## 2. Temporada y fases
 
-- Duración elegida por la administración al crear cada temporada; no existe un valor predeterminado.
+- Duración y duración de preventa elegidas por la administración al crear cada temporada; no existen valores predeterminados. La interfaz gráfica publica esos períodos y todos los precios configurados para esa temporada.
 - Tres fases de igual duración:
   1. Producción.
   2. Producción y ataques.
