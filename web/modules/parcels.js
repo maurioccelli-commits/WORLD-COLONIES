@@ -405,7 +405,6 @@ async function buyAvailableParcelQuantity(){
     journal.update(row.id,{ids,status:"confirmed",userOpHash:result.userOpHash,transactionHash:result.transactionHash,confirmedAt:Date.now()});
     confirmedCount+=quantity;confirmedLots++;
    }catch(error){
-    const definite=["USER_OP_FAILED","TRANSACTION_REVERTED"].includes(error?.code)||(!error?.userOpHash&&["STALE_SESSION","WORLD_APP_REQUIRED","INVALID_BATCH"].includes(error?.code));
     journal.update(row.id,{status:definite?"failed":"unknown",userOpHash:error?.userOpHash||journal.get(row.id)?.userOpHash||null,transactionHash:error?.transactionHash||journal.get(row.id)?.transactionHash||null,lastErrorCode:String(error?.code||"UNKNOWN"),lastError:String(error?.message||error).slice(0,500)});
     throw error;
    }
