@@ -96,18 +96,10 @@ async function openScheduledSales({ manager, provider, seasonId, season }) {
   const liquidity = new ethers.Contract(liquidityAddress, LIQUIDITY_ABI, manager.runner);
   if (!(await liquidity.poolSeeded())) return "initial-liquidity-not-seeded";
 
-  try {
-    const tx = await manager.openLandSales(seasonId);
-    const receipt = await tx.wait();
-    if (!receipt || receipt.status !== 1) throw new Error("La apertura de ventas no se confirmó.");
-    return "opened";
-  } catch (error) {
-    const message = error.shortMessage || error.message || String(error);
-    if (/PreviousSeasonNotFinalized|AnotherSaleWindowActive|LiquidityPoolNotSeeded|InvalidModuleState/.test(message)) {
-      return "waiting-for-prerequisite";
-    }
-    throw error;
-  }
+  const tx = await manager.openLandSales(seasonId);
+  const receipt = await tx.wait();
+  if (!receipt || receipt.status !== 1) throw new Error("La apertura de ventas no se confirmó.");
+  return "opened";
 }
 
 async function finalizeSeason({ manager, provider, seasonId, season, operator, maxTxGas }) {
