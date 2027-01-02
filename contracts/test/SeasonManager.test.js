@@ -41,6 +41,21 @@ describe("SeasonManager and SeasonToken", function () {
     expect(await manager.seasonCount()).to.equal(1);
   });
 
+  it("blocks public token transfers until the official season start", async function () {
+    const { owner, playerA, playerB, manager, token, start } = await deployFixture();
+    const reserve = ethers.parseEther("100");
+    await manager.configureLiquidityTreasury(1, owner.address, reserve);
+    await manager.mintLiquidityTreasury(1, reserve);
+    await token.transfer(playerA.address, ethers.parseEther("10"));
+
+    await expect(token.connect(playerA).transfer(playerB.address, ethers.parseEther("1")))
+      .to.be.revertedWithCustomError(token, "SeasonNotStarted");
+
+    await moveTo(start);
+    await token.connect(playerA).transfer(playerB.address, ethers.parseEther("1"));
+    expect(await token.balanceOf(playerB.address)).to.equal(ethers.parseEther("1"));
+  });
+
   it("does not allow overlapping seasons or retroactive start times", async function () {
     const { manager } = await deployFixture();
     const season = await manager.seasons(1);
