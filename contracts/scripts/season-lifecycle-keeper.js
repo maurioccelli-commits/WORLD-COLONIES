@@ -21,7 +21,11 @@ const TOKEN_ABI = [
   "function productionEngine() view returns(address)",
   "function productionFinalized() view returns(bool)"
 ];
-const LIQUIDITY_ABI = ["function poolSeeded() view returns(bool)"];
+const LIQUIDITY_ABI = [
+  "function poolSeeded() view returns(bool)",
+  "function pendingBatchWld() view returns(uint256)",
+  "function processPendingLiquidity(uint256 deadline) returns(uint256 wldSpent,uint256 seasonTokenSpent)"
+];
 const PRODUCTION_ABI = [
   "function seasonId() view returns(uint256)",
   "function seasonManager() view returns(address)",
@@ -57,6 +61,36 @@ function required(name) {
   const value = process.env[name];
   if (!value || !value.trim()) throw new Error("Falta configurar " + name + ".");
   return value.trim();
+}
+
+async function retryPendingLiquidity({ liquidityAddress, seasonTokenAddress, provider, operator, maxTxGas }) {
+  if (!liquidityAddress || liquidityAddress.toLowerCase() === ZERO) return "not-configured";
+  const liquidity = new ethers.Contract(liquidityAddress, LIQUIDITY_ABI, operator);
+  if (!(await liquidity.poolSeeded())) return "not-seeded";
+  const pending = await liquidity.pendingBatchWld();
+  if (pending === 0n) return "nothing-pending";
+  const token = new ethers.Contract(seasonTokenAddress, [
+    "function balanceOf(address) view returns(uint256)"
+  ], provider);
+  if ((await token.balanceOf(liquidityAddress)) === 0n) return "waiting-for-season-tokens";
+
+  const latest = await provider.getBlock("latest");
+  const deadline = BigInt(latest.timestamp) + 300n;
+  try {
+    const selected = await selectMaxSafeBatch({
+      provider,
+      maxBatch: 1,
+      maxTxGas,
+      estimate: () => liquidity.processPendingLiquidity.estimateGas(deadline)
+    });
+    const tx = await liquidity.processPendingLiquidity(deadline, { gasLimit: selected.gasLimit });
+    const receipt = await tx.wait();
+    if (!receipt || receipt.status !== 1) throw new Error("La contribución de liquidez no se confirmó.");
+    return "processed";
+  } catch (error) {
+    console.warn("La contribución de liquidez quedó pendiente para el próximo intento:", error.shortMessage || error.message || error);
+    return "retry-deferred";
+  }
 }
 
 async function openScheduledSales({ manager, provider, seasonId, season }) {
@@ -169,6 +203,14 @@ async function finalizeSeason({ manager, provider, seasonId, season, operator, m
     throw new Error("El cierre de producción no quedó reflejado en el token.");
   }
 
+  await retryPendingLiquidity({
+    liquidityAddress: await manager.seasonLiquidityManager(seasonId),
+    seasonTokenAddress: season.token,
+    provider,
+    operator,
+    maxTxGas
+  });
+
   while (!(await ranking.finalized())) {
     if (!(await manager.isModuleOperational(seasonId, 5))) return "ranking-paused";
     await waitForAdaptiveDispatch(provider);
@@ -234,6 +276,14 @@ async function main() {
   for (let id = 1; id <= seasonCount; id++) {
     const season = await manager.seasons(id);
     if (season.token.toLowerCase() === ZERO) continue;
+    const liquidityAddress = await manager.seasonLiquidityManager(id);
+    const liquidity = await retryPendingLiquidity({
+      liquidityAddress,
+      seasonTokenAddress: season.token,
+      provider: ethers.provider,
+      operator,
+      maxTxGas
+    });
     const sales = await openScheduledSales({ manager, provider: ethers.provider, seasonId: id, season });
     let closure = "not-ended";
     const latest = await ethers.provider.getBlock("latest");
@@ -242,7 +292,7 @@ async function main() {
         manager, provider: ethers.provider, seasonId: id, season, operator, maxTxGas
       });
     }
-    results.push({ seasonId: id, sales, closure });
+    results.push({ seasonId: id, liquidity, sales, closure });
   }
   console.log(JSON.stringify({ network: "World Chain Mainnet", keeper: operator.address, results }, null, 2));
 }
@@ -254,4 +304,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { openScheduledSales, finalizeSeason, main };
+module.exports = { openScheduledSales, retryPendingLiquidity, finalizeSeason, main };
