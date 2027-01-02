@@ -34,7 +34,6 @@ jobs:
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
           SEASON_ID: ${{ vars.SEASON_ID }}
           DEPLOYMENT_BLOCK: ${{ vars.DEPLOYMENT_BLOCK }}
-          WORLDCHAIN_MAX_TX_GAS: ${{ vars.WORLDCHAIN_MAX_TX_GAS }}
         run: |
           set -euo pipefail
           test -n "$MERKLE_AUDITOR_ADDRESS" || { echo "Missing MERKLE_AUDITOR_ADDRESS"; exit 1; }
@@ -44,7 +43,6 @@ jobs:
           test -n "$SEASON_MANAGER_ADDRESS" || { echo "Missing SEASON_MANAGER_ADDRESS"; exit 1; }
           if [[ -n "$SEASON_ID" ]]; then [[ "$SEASON_ID" =~ ^[1-9][0-9]*$ ]] || { echo "SEASON_ID must be a positive integer when set"; exit 1; }; fi
           test "$DEPLOYMENT_BLOCK" -ge 0 2>/dev/null || { echo "DEPLOYMENT_BLOCK must be a non-negative integer"; exit 1; }
-          test "$WORLDCHAIN_MAX_TX_GAS" -gt 0 2>/dev/null || { echo "WORLDCHAIN_MAX_TX_GAS must be a positive decimal integer"; exit 1; }
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
