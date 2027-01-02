@@ -33,8 +33,10 @@ contract SeasonToken is ERC20 {
     address public productionEngine;
     // Separate, capped pre-season allocation used only to seed the market's CLY treasury.
     address public liquidityTreasury;
+    address public liquidityManager;
     uint256 public liquidityMintCap;
     uint256 public liquidityMinted;
+    uint256 public liquidityReleased;
     bool public liquidityTreasuryConfigured;
 
     mapping(address => bool) public minters;
@@ -69,6 +71,9 @@ contract SeasonToken is ERC20 {
     error InvalidLiquidityTreasury();
     error LiquidityMintCapExceeded();
     error LiquidityMintClosed();
+    error OnlyLiquidityManager();
+    error LiquidityManagerAlreadyConfigured();
+    error LiquidityReserveExceeded();
     event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
     event EligibleMint(address indexed account, uint256 amount);
     event EligibleMoved(address indexed from, address indexed to, uint256 amount);
@@ -76,6 +81,8 @@ contract SeasonToken is ERC20 {
     event RankingEngineConfigured(address indexed rankingEngine);
     event LiquidityTreasuryConfigured(address indexed treasury, uint256 mintCap);
     event LiquidityTreasuryMinted(address indexed treasury, uint256 amount, uint256 cumulativeMinted);
+    event LiquidityManagerConfigured(address indexed manager);
+    event LiquidityReserveReleased(address indexed treasury, address indexed manager, uint256 amount, uint256 cumulativeReleased);
     event CombatCostBurned(address indexed account, uint256 amount, uint256 eligibleConsumed);
     event PrizeTokenBurned(address indexed account, uint256 amount);
     event ScoreAccrued(address indexed account, uint256 amount, uint256 totalScore);
@@ -141,6 +148,27 @@ contract SeasonToken is ERC20 {
         liquidityMinted += amount;
         _mint(liquidityTreasury, amount);
         emit LiquidityTreasuryMinted(liquidityTreasury, amount, liquidityMinted);
+    }
+
+    /// @notice Fixes the only contract allowed to draw the capped reserve for this season's pool.
+    /// @dev The manager is immutable after setup; it can only draw through its liquidity execution path.
+    function configureLiquidityManager(address manager_) external onlySeasonManager {
+        (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
+        if (block.timestamp >= startTime) revert LiquidityMintClosed();
+        if (!liquidityTreasuryConfigured || liquidityManager != address(0)) revert LiquidityManagerAlreadyConfigured();
+        if (manager_ == address(0) || manager_.code.length == 0) revert InvalidLiquidityTreasury();
+        liquidityManager = manager_;
+        emit LiquidityManagerConfigured(manager_);
+    }
+
+    /// @notice Releases reserve tokens only to the fixed season liquidity manager.
+    /// @dev No operator or owner can select a recipient or bypass the immutable manager.
+    function releaseLiquidityReserve(uint256 amount) external {
+        if (msg.sender != liquidityManager || liquidityManager == address(0)) revert OnlyLiquidityManager();
+        if (amount == 0 || amount > liquidityMinted - liquidityReleased) revert LiquidityReserveExceeded();
+        liquidityReleased += amount;
+        _transfer(liquidityTreasury, liquidityManager, amount);
+        emit LiquidityReserveReleased(liquidityTreasury, liquidityManager, amount, liquidityReleased);
     }
 
     /// @notice Mints tokens during the active season.
@@ -264,7 +292,11 @@ contract SeasonToken is ERC20 {
             (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
             // Before the official start, only the configured liquidity treasury may move
             // tokens to/from the v4 position flow. Public DEX trading starts with the season.
-            if (block.timestamp < startTime && from != liquidityTreasury && to != liquidityTreasury) {
+            if (
+                block.timestamp < startTime &&
+                from != liquidityTreasury && to != liquidityTreasury &&
+                from != liquidityManager && to != liquidityManager
+            ) {
                 revert SeasonNotStarted();
             }
             uint256 eligible = eligibleBalanceOf[from];
