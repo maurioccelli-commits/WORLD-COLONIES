@@ -232,6 +232,17 @@ async function main() {
   );
   const seasonId = await manager.seasonCount();
   const season = await manager.seasons(seasonId);
+  // The scalability benchmark isolates game throughput; satisfy the sales
+  // precondition with a seeded status fixture instead of deploying real v4 liquidity.
+  const liquidityStatus = await deploy(
+    "MockSeasonLiquiditySeedStatus",
+    [await manager.getAddress(), seasonId],
+    measure
+  );
+  await measure("infrastructure.configuration", async () => liquidityStatus.setPoolSeeded(true));
+  await measure("infrastructure.configuration", async () =>
+    manager.setSeasonLiquidityManager(seasonId, await liquidityStatus.getAddress())
+  );
   const token = await ethers.getContractAt("SeasonToken", season.token);
 
   const vault = await deploy("MerklePrizeVault", [
