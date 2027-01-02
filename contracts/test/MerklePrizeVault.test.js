@@ -54,7 +54,9 @@ describe("MerklePrizeVault", function () {
   }
 
   async function approveAudit(vault, seasonId) {
-    for (const checkId of [0, 1, 2]) await vault.setAuditCheck(seasonId, checkId, true);
+    const auditor = (await ethers.getSigners())[3];
+    await vault.setAuthorizedAuditor(seasonId, auditor.address, true);
+    for (const checkId of [0, 1, 2]) await vault.connect(auditor).setAuditCheck(seasonId, checkId, true);
   }
 
   async function finalizeAfterAudit(vault, seasonId, signer = vault) {
@@ -282,10 +284,10 @@ describe("MerklePrizeVault", function () {
 
     await expect(vault.connect(outsider).setAuditCheck(1, 0, true))
       .to.be.revertedWithCustomError(vault, "OnlyAuthorizedAuditor");
-    await vault.setAuditCheck(1, 0, true);
-    await vault.setAuditCheck(1, 1, true);
+    await expect(vault.setAuditCheck(1, 0, true))
+      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedAuditor");
+    await approveAudit(vault, 1);
     await expect(vault.finalizeSeason(1)).to.be.revertedWithCustomError(vault, "AuditChecksIncomplete");
-    await vault.setAuditCheck(1, 2, true);
     await expect(vault.connect(outsider).finalizeSeason(1))
       .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(outsider.address);
     await finalizeAfterAudit(vault, 1);
@@ -300,9 +302,7 @@ describe("MerklePrizeVault", function () {
     const snapshotBlock = await ethers.provider.getBlockNumber();
     const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
-    await vault.setAuditCheck(1, 0, true);
-    await vault.setAuditCheck(1, 1, true);
-    await vault.setAuditCheck(1, 2, true);
+    await approveAudit(vault, 1);
     await vault.cancelMerkleRoot(1);
     for (const checkId of [0, 1, 2]) expect(await vault.auditCheckPassed(1, checkId)).to.equal(false);
   });
