@@ -158,7 +158,7 @@ async function previewSeasonCreation(){
 }
 async function prepareSeasonCreation(){
  try{
-  if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá la billetera propietaria o un firmante Safe autorizado.");
+  if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá la EOA propietaria de SeasonManager.");
   const preview=await previewSeasonCreation();
   const tokenName=($("seasonTokenName")?.value||"").trim(),tokenSymbol=($("seasonTokenSymbol")?.value||"").trim();
   if(!tokenName||!tokenSymbol)throw Error("El nombre y el símbolo del token no pueden quedar vacíos.");
@@ -628,7 +628,7 @@ async function refreshPrizeAuditPanel(){
 async function runPrizeAuditCheck(id){
  const labels=["ranking","billeteras y elegibilidad","cálculos"];
  try{
-  if(!adminExecutionReady||!wallet)throw Error("Conectá la cuenta administrativa o un firmante autorizado del Safe verificado.");
+  if(!adminExecutionReady||!wallet)throw Error("Conectá la EOA propietaria de los contratos del juego.");
   const a=prizeAuditContract(),[published,finalized]=await Promise.all([a.rootPublished(seasonId),a.seasonFinalized(seasonId)]);
   if(!published||finalized)throw Error("La raíz debe estar publicada y los claims todavía bloqueados.");
   setText("prizeAuditCheck"+id+"Status","Comprobando…");setDisabled("prizeAuditCheck"+id+"Btn",true);
@@ -675,7 +675,7 @@ async function runPrizeAuditCheck(id){
 }
 async function cancelPrizeRoot(){
  try{
-  if(!adminExecutionReady||!wallet)throw Error("Solo la cuenta propietaria o un firmante autorizado del Safe verificado puede cancelar la raíz.");
+  if(!adminExecutionReady||!wallet)throw Error("Solo la EOA propietaria de los contratos del juego puede cancelar la raíz.");
   const a=prizeAuditContract();
   if(!(await a.rootPublished(seasonId))||await a.seasonFinalized(seasonId))throw Error("No hay una raíz revisable que se pueda cancelar.");
   if(!window.confirm("La cancelación elimina la raíz Merkle y reinicia las tres verificaciones. Después habrá que corregir el problema y publicar una nueva raíz. ¿Continuar?"))return;
@@ -688,7 +688,7 @@ async function cancelPrizeRoot(){
 }
 async function launchPrizeClaims(){
  try{
-  if(!adminExecutionReady||!wallet)throw Error("Solo la cuenta propietaria o un firmante autorizado del Safe verificado puede lanzar los claims.");
+  if(!adminExecutionReady||!wallet)throw Error("Solo la EOA propietaria de los contratos del juego puede lanzar los claims.");
   const a=prizeAuditContract(),flags=await Promise.all([0,1,2].map(i=>a.auditCheckPassed(seasonId,i)));
   if(!flags.every(Boolean))throw Error("Se requieren las tres verificaciones internas en OK.");
   if(!window.confirm("Las tres verificaciones están OK. ¿Lanzar el claim de premios de la temporada "+seasonId+"?"))return;
