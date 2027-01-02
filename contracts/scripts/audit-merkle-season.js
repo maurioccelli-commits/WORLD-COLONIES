@@ -1,7 +1,7 @@
 "use strict";
 
 const { ethers } = require("ethers");
-const { buildSeasonSnapshot } = require("./ranking-indexer");
+const { buildSeasonSnapshot, PRIZE_SCHEDULE_BPS } = require("./ranking-indexer");
 
 const WORLD_CHAIN_ID = 480n;
 const VAULT_ABI = [
@@ -15,7 +15,8 @@ const VAULT_ABI = [
   "function winnerCount(uint256) view returns(uint256)",
   "function totalAllocated(uint256) view returns(uint256)",
   "function prizePool(uint256) view returns(uint256)",
-  "function auditCheckPassed(uint256,uint8) view returns(bool)"
+  "function auditCheckPassed(uint256,uint8) view returns(bool)",
+  "function setAuditCheck(uint256,uint8,bool)"
 ];
 const MANAGER_ABI = [
   "function owner() view returns(address)",
@@ -35,13 +36,38 @@ function assertSnapshotMatches(snapshot, expected) {
   return { passed: Object.values(checks).every(Boolean), checks };
 }
 
+function checkWalletEligibility(entries, token, land, snapshotBlock) {
+  return Promise.all(entries.map(async (entry) => {
+    const [score, landCount] = await Promise.all([
+      token.rankingScoreOf(entry.account, { blockTag: snapshotBlock }),
+      land.purchasedLandCountOf(entry.account, { blockTag: snapshotBlock })
+    ]);
+    return BigInt(landCount) > 0n && BigInt(score) === BigInt(entry.score);
+  })).then(results => results.every(Boolean));
+}
+
+function checkPrizeCalculations(snapshot, prizePool) {
+  const entries = snapshot.entries || [];
+  const pool = BigInt(prizePool);
+  if (entries.length !== Number(snapshot.winnerCount) || entries.length > PRIZE_SCHEDULE_BPS.length) return false;
+  if (entries.length === 0) return BigInt(snapshot.totalAllocated) === 0n && pool >= 0n;
+  const occupiedWeight = PRIZE_SCHEDULE_BPS.slice(0, entries.length).reduce((sum, weight) => sum + BigInt(weight), 0n);
+  const expected = entries.map((entry, index) => pool * BigInt(PRIZE_SCHEDULE_BPS[index]) / occupiedWeight);
+  let remainder = pool - expected.reduce((sum, amount) => sum + amount, 0n);
+  for (let i = 0; remainder > 0n; i++, remainder--) expected[i] += 1n;
+  return entries.every((entry, index) =>
+    Number(entry.rank) === index + 1 && BigInt(entry.amount) === expected[index]
+  ) && expected.reduce((sum, amount) => sum + amount, 0n) === BigInt(snapshot.totalAllocated) &&
+    BigInt(snapshot.totalAllocated) === pool;
+}
+
 function required(name) {
   const value = process.env[name];
   if (!value || !value.trim()) throw new Error("Missing required environment variable: " + name);
   return value.trim();
 }
 
-async function auditSeason({ provider, managerAddress, auditor, seasonId, deploymentBlock }) {
+async function auditSeason({ provider, managerAddress, auditor, txProvider, seasonId, deploymentBlock }) {
   const manager = new ethers.Contract(managerAddress, MANAGER_ABI, provider);
   const [managerOwner, vaultAddress, productionAddress, season] = await Promise.all([
     manager.owner(),
@@ -53,7 +79,8 @@ async function auditSeason({ provider, managerAddress, auditor, seasonId, deploy
     return { status: "closure-modules-not-configured", seasonId: seasonId.toString() };
   }
 
-  const vault = new ethers.Contract(vaultAddress, VAULT_ABI, auditor);
+  const vault = new ethers.Contract(vaultAddress, VAULT_ABI, provider);
+  const vaultWriter = new ethers.Contract(vaultAddress, VAULT_ABI, auditor);
   let rootPublished;
   let authorized;
   try {
@@ -91,8 +118,34 @@ async function auditSeason({ provider, managerAddress, auditor, seasonId, deploy
   const comparison = assertSnapshotMatches(snapshot, {
     snapshotBlock, root, winnerCount, totalAllocated, prizePool
   });
+  const tokenAddress = season.token;
+  const landAddress = await manager.seasonLandNFT(seasonId);
+  const token = new ethers.Contract(tokenAddress, [
+    "function rankingScoreOf(address) view returns(uint256)"
+  ], provider);
+  const land = new ethers.Contract(landAddress, [
+    "function purchasedLandCountOf(address) view returns(uint256)"
+  ], provider);
+
+  // Three independent gates: reconstruct ranking/root, re-check every winner against
+  // on-chain wallet eligibility, and independently recompute the occupied-rank allocation.
+  const checks = [
+    comparison.checks.snapshotBlock && comparison.checks.root && comparison.checks.winnerCount,
+    await checkWalletEligibility(snapshot.entries || [], token, land, Number(snapshotBlock)),
+    checkPrizeCalculations(snapshot, prizePool)
+  ];
+  for (let checkId = 0; checkId < checks.length; checkId++) {
+    const current = await vault.auditCheckPassed(seasonId, checkId);
+    if (current !== checks[checkId]) {
+      const tx = await vaultWriter.setAuditCheck(seasonId, checkId, checks[checkId]);
+      const receipt = await tx.wait();
+      if (!receipt || receipt.status !== 1) throw new Error("Could not record automated Merkle check " + checkId + ".");
+    }
+  }
+  const onChainAuditChecks = await Promise.all([0, 1, 2].map(id => vault.auditCheckPassed(seasonId, id)));
+  const passed = checks.every(Boolean) && onChainAuditChecks.every(Boolean);
   const report = {
-    status: comparison.passed ? "audit-passed" : "audit-mismatch",
+    status: passed ? "audit-passed-all-three-checks" : "audit-mismatch",
     seasonId: seasonId.toString(),
     auditor: auditor.address,
     independentRpc: true,
@@ -103,10 +156,15 @@ async function auditSeason({ provider, managerAddress, auditor, seasonId, deploy
     totalAllocated: snapshot.totalAllocated,
     prizePool: snapshot.prizePool,
     comparisons: comparison.checks,
-    onChainAuditChecks: await Promise.all([0, 1, 2].map(id => vault.auditCheckPassed(seasonId, id))),
-    note: "Read-only independent reconstruction; the three administrative checks are performed separately in the admin panel."
+    independentChecks: {
+      rankingAndRoot: checks[0],
+      walletsAndEligibility: checks[1],
+      prizeCalculations: checks[2]
+    },
+    onChainAuditChecks,
+    note: "The authorized auditor records all three independent checks on-chain. Claims still require the owner's separate manual finalizeSeason action."
   };
-  if (!comparison.passed) throw new Error("Independent Merkle reconstruction does not match the published root and allocation.");
+  if (!passed) throw new Error("One or more independent Merkle checks failed; claims remain blocked.");
   return report;
 }
 
@@ -117,11 +175,18 @@ async function main() {
   const managerAddress = ethers.getAddress(required("SEASON_MANAGER_ADDRESS"));
   // The auditor performs read-only RPC calls; an address is sufficient and no private key is needed.
   const expectedAuditor = ethers.getAddress(required("MERKLE_AUDITOR_ADDRESS"));
+  const auditorKey = required("MERKLE_AUDITOR_PRIVATE_KEY");
   const provider = new ethers.JsonRpcProvider(auditRpc);
+  const txProvider = new ethers.JsonRpcProvider(primaryRpc);
+  const auditor = new ethers.Wallet(auditorKey, txProvider);
+  if (auditor.address.toLowerCase() !== expectedAuditor.toLowerCase()) {
+    throw new Error("MERKLE_AUDITOR_PRIVATE_KEY does not match MERKLE_AUDITOR_ADDRESS.");
+  }
   try {
     const network = await provider.getNetwork();
     if (network.chainId !== WORLD_CHAIN_ID) throw new Error("Merkle auditing is restricted to World Chain Mainnet (480).");
-    const auditor = { address: expectedAuditor };
+    const txNetwork = await txProvider.getNetwork();
+    if (txNetwork.chainId !== WORLD_CHAIN_ID) throw new Error("Primary transaction RPC must be World Chain Mainnet (480).");
 
     const manager = new ethers.Contract(managerAddress, MANAGER_ABI, provider);
     const seasonCount = Number(await manager.seasonCount());
@@ -147,7 +212,7 @@ async function main() {
         const deploymentBlock = Number(deploymentBlockRaw);
         if (!Number.isSafeInteger(deploymentBlock) || deploymentBlock < 0) throw new Error("Invalid deployment block.");
         results.push(await auditSeason({
-          provider, managerAddress, auditor, seasonId: BigInt(id), deploymentBlock
+          provider, txProvider, managerAddress, auditor, seasonId: BigInt(id), deploymentBlock
         }));
       } catch (error) {
         failures.push({ seasonId: id, error: error.shortMessage || error.message || String(error) });
@@ -163,6 +228,7 @@ async function main() {
     if (failures.length > 0) throw new Error(failures.length + " season audit(s) failed; see per-season results above.");
   } finally {
     await provider.destroy();
+    await txProvider.destroy();
   }
 }
 if (require.main === module) {
@@ -172,4 +238,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { assertSnapshotMatches };
+module.exports = { assertSnapshotMatches, checkWalletEligibility, checkPrizeCalculations };
