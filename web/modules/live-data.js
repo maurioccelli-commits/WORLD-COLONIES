@@ -9,7 +9,8 @@ async function initPublicLive(requestedSeason=Number(cfg.seasonId||0)){
  liveSeasonId=selected;
  const info=await publicManager.seasons(selected);
  liveToken=new ethers.Contract(info.token,TOKEN_ABI,readProvider);
- liveTokenDecimals=Number(await liveToken.decimals());liveTokenSymbol=await liveToken.symbol();
+ liveTokenDecimals=Number(await liveToken.decimals());
+ liveTokenSymbol=await publicManager.isSeasonActive(selected)?await liveToken.symbol():"";
  const modules=cfg.seasonContracts?.[String(selected)]||{};
  liveRanking=modules.rankingEngine&&ethers.isAddress(modules.rankingEngine)&&modules.rankingEngine.toLowerCase()!==zero.toLowerCase()?new ethers.Contract(modules.rankingEngine,RANK_ABI,readProvider):null;
  liveCombat=modules.combatEngine&&ethers.isAddress(modules.combatEngine)&&modules.combatEngine.toLowerCase()!==zero.toLowerCase()?new ethers.Contract(modules.combatEngine,COMBAT_ABI,readProvider):null;
@@ -21,6 +22,7 @@ async function refreshPublicLiveViews(){
  if(!readProvider)return {complete:false,skipped:true};
  if(refreshAllInFlight||landPurchaseInFlight||avatarPurchaseInFlight)return {complete:false,skipped:true};
  const outcome=await refreshCoordinator.runMany({
+  "revelación del token":()=>refreshSeasonTokenReveal(),
   "fase y permisos":()=>refreshPhaseHud(),
   "ranking público":signal=>refreshPublicRanking(signal),
   "feed de ataques":signal=>pollAttackEvents(signal)
