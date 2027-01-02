@@ -36,8 +36,8 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 - El token de temporada disponible en la billetera se divide equitativamente entre los avatares del atacante. No se bloquea ni se quema por atacar.
 - La defensa se calcula automáticamente por nivel y especialización; no requiere reservar ni consumir token de temporada. El empate favorece al defensor.
 - Umbrales por avatar: 10% = 12,5 token de temporada; 20% = 25; 30% = 50; 40% = 100; 50% = 200; 60% = 400; 70% = 800; 80% = 1.600; 90% = 3.200; 100% = 6.400.
-- Potenciador: suma 25 puntos porcentuales fijos al ataque base, con máximo de 125%. Precio aprobado: 0,05 WLD por unidad.
-- Escudo: 0,05 WLD; cada activación protege una parcela durante 3 horas, con un máximo de dos activaciones por parcela y día calendario de Argentina.
+- Potenciador: suma 25 puntos porcentuales fijos al ataque base, con máximo de 125%. Precio configurado y publicado para esa temporada.
+- Escudo: precio configurado y publicado para esa temporada; cada activación protege una parcela durante 3 horas, con un máximo de dos activaciones por parcela y día calendario de Argentina.
 
 El robo individual se calcula sobre el saldo pendiente real en el instante del ataque:
 
