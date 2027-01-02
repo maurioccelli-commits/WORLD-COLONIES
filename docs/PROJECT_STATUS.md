@@ -42,7 +42,7 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 
 ## 5. Economía y Uniswap v4
 
-- Cada temporada despliega su propio ERC-20; no existe un token global CLY ni un precio fijo aprobado para el mercado.
+- Cada temporada despliega su propio ERC-20; no existe un token global permanente; cada temporada tiene su propio token de temporada y no hay un precio de mercado garantizado.
 - El seed inicial acordado es dual: 1 WLD + 20.000 tokens de la temporada. Su proporción define únicamente el precio de apertura.
 - `SeasonLiquidityManager` integra el contador global de ventas y la gestión de dos posiciones LP separadas: la posición inicial y la posición secundaria de lotes automáticos.
 - `SeasonLiquidityHook` se despliega mediante CREATE2, se incorpora al `PoolKey` y regula el inventario del token de temporada en swaps, cambios de liquidez y donaciones. El mínimo de reserva se configura explícitamente por temporada; no se inventa un valor económico.
