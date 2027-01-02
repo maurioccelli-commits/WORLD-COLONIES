@@ -95,7 +95,7 @@ describe("MerklePrizeVault", function () {
     expect(await vault.authorizedFinalizers(1, outsider.address)).to.equal(false);
   });
 
-  it("publishes a reviewed root and atomically burns token de temporada equal to the accrued score", async function () {
+  it("publishes a Merkle root and atomically burns token de temporada equal to the accrued score", async function () {
     const { player, outsider, wld, manager, token, production, vault, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address, outsider.address, 50);
