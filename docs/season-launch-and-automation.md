@@ -62,7 +62,7 @@ Comprobar y completar, de forma granular e idempotente:
 - CombatConsumables vinculado como módulo 9; configurar escudo y potenciador a 0,05 WLD cada uno y aplicar el reparto aprobado 72,5/12,5/10/5. Verificar la tesorería de liquidez configurada.
 - Esquema de premios y tesorerías verificados.
 - Configurar en MerklePrizeVault un EOA finalizer y un EOA auditor distintos para esa temporada; verificar `authorizedFinalizers` y `authorizedAuditors`. El finalizer no puede auditar ni administrar permisos; el auditor no puede publicar ni finalizar raíces. No se entrega ninguna clave del owner a esos workers.
-- Configurar las direcciones dedicadas y distintas de finalizer y auditor en las variables/secretos correspondientes de los workflows, junto con el RPC auditor independiente y el límite de gas. Mantener ambos workflows deshabilitados hasta verificar la configuración.
+- Configurar la clave del finalizer en un secreto y la dirección pública del auditor como variable (el auditor no necesita clave privada), junto con el RPC auditor independiente y el límite de gas. Mantener ambos workflows deshabilitados hasta verificar la configuración.
 - Propietarios y roles finales: ningún contrato debe quedar bajo una cuenta temporal de despliegue cuando deba pertenecer a la administración.
 
 Cada suboperación muestra «pendiente», «confirmada» o «error», además de su transacción. El panel verifica el estado de destino antes de volver a enviar una operación.
