@@ -153,6 +153,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await seasonToken.liquidityManager()).to.equal(await liquidity.getAddress());
     expect(await seasonToken.liquidityMintCap()).to.equal(reserve);
     expect(await seasonToken.liquidityReleased()).to.equal(ethers.parseEther("20000"));
+    expect(await seasonToken.availableLiquidityReserve()).to.equal(reserve - ethers.parseEther("20000"));
     expect(await seasonToken.balanceOf(owner.address)).to.equal(reserve - ethers.parseEther("20000"));
     expect(await seasonToken.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("10000"));
     await expect(seasonToken.connect(keeper).releaseLiquidityReserve(ethers.parseEther("1")))
