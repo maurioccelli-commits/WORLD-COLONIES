@@ -41,7 +41,7 @@
 
 - `ADMIN_OWNER_ADDRESS` es la EOA controladora de la Safe; no es la dirección del contrato Safe.
 - La Safe se valida por separado como 1/1, con la EOA aprobada como único owner y sin módulos habilitados.
-- El script no transfiere WLD automáticamente ni inicializa el pool por defecto. `SEED_INITIAL_POOL=false` hasta que exista fondeo explícito y autorización.
+- El deploy no inicializa el pool. El owner autoriza `OPERATOR_ADDRESS` como `seedAutomationKeeper`; el lifecycle Keeper realiza el seed fijo de 1 WLD + 20.000 tokens al comenzar la ventana de preventa, únicamente tras verificar la asignación completa de 20.000.000 tokens y el WLD provisionado. La venta de parcelas no se abre si falla un requisito.
 - No desplegar Mainnet, activar automatizaciones ni ejecutar operaciones financieras sin autorización expresa.
 - No habrá auditoría externa paga.
 
