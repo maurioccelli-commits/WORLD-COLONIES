@@ -93,10 +93,10 @@ Un resultado «correcto» debe provenir de una comprobación real; no basta con 
 
 ### 7. Activar y publicar
 
-- La apertura de ventas de parcelas sigue siendo una acción administrativa mediante openLandSales(seasonId).
+- El lifecycle Keeper llama permissionless a openLandSales(seasonId) cuando la configuración, el cierre anterior y el seed inicial están verificados. Puede armar la venta antes de la fecha de preventa; las compras siguen bloqueadas por el reloj on-chain hasta el inicio configurado y continúan habilitadas hasta el snapshot final.
 - La venta de avatares queda configurada al registrar el NFT de la temporada y se abre automáticamente al inicio de fase 2 mediante el reloj on-chain de SeasonManager. No requiere keeper ni transacción administrativa de apertura. El administrador puede pausar, deshabilitar o reanudar el módulo AvatarSales.
 - Confirmar que la venta de parcelas comienza cerrada y que la venta de avatares está configurada para abrir automáticamente en fase 2. Ambos módulos deben estar operativos.
-- Solo después de verificar las transacciones de activación, actualizar la configuración pública para que el juego muestre la nueva temporada.
+- El token de temporada se revela automáticamente en la interfaz al comenzar oficialmente la temporada. Las ventas de parcelas se abren por el lifecycle Keeper cuando los prerrequisitos están listos; las ventas de avatares se habilitan por el reloj on-chain.
 - Registrar el bloque y hashes de activación. Si la actualización pública falla, conservar la temporada anterior en la interfaz hasta reconciliarla.
 
 ## Reglas económicas y de combate que deben reflejar los contratos y la interfaz
@@ -158,7 +158,7 @@ La reconstrucción independiente reduce el riesgo de errores del indexador, pero
 - Los precios de parcelas, avatares, escudos y potenciadores, la duración de temporada y la duración de preventa deben configurarse explícitamente por temporada. No usar valores de fallback como parámetros de producción.
 - La integración de Uniswap v4 con Hook regulador, seed dual y posición secundaria dinámica fue fusionada a `main` mediante PR #39. CI y smoke test de fork están aprobados en el commit `e8bc15c4018b48bc71fcc07b984372f196530c6a`. No existe una posición productiva ni pool financiado en Mainnet.
 - El indexador está implementado, pero no está alojado y rankingApiUrl continúa vacío.
-- La rama no contiene todavía el asistente completo de siete etapas ni el worker autónomo de cierre.
+- La rama incorpora el ciclo automático de apertura de preventa, liquidación de producción, reconstrucción Merkle, auditoría independiente y activación de claims tras 24 horas. El asistente administrativo completo de siete etapas sigue siendo un trabajo separado.
 
 ## Límites de seguridad
 
