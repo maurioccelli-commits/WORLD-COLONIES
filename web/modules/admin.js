@@ -278,7 +278,7 @@ async function runMerkleHealthProbe(key,timeout){
 }
 
 async function runHealthProbe(key){
- return runMerkleHealthProbe(key,async promise=>promise);
+ return runMerkleHealthProbe(key,promise=>promise);
 }
 async function runOneHealthCheck(key){
  if(adminHealthRunning)return;
@@ -310,54 +310,15 @@ async function runAllHealthChecks(){
 }
 
 async function inspectManualPrize(){
- try{
-  throw Error("Los premios se reclaman individualmente mediante la prueba Merkle del beneficiario. Los pagos manuales y el ranking on-chain alternativo están deshabilitados.");
-  if(!vault)throw Error("PrizeVault no está configurado.");
-  const field=$("manualPrizeWallet"),recipient=(field?.value||"").trim();
-  if(!ethers.isAddress(recipient))throw Error("Ingresá una billetera válida.");
-  const [finalized,amount,claimed]=await Promise.all([
-   vault.seasonFinalized(seasonId),vault.prizeAmount(seasonId,recipient),vault.prizeClaimed(seasonId,recipient)
-  ]);
-  manualPrizeCandidate=null;
-  setDisabled("manualPrizePayBtn",true);
-  if(!finalized)throw Error("El reparto de esta temporada todavía no terminó on-chain.");
-  if(claimed)throw Error("Este premio ya fue entregado. No se puede pagar por segunda vez.");
-  if(BigInt(amount)===0n)throw Error("Esta billetera no tiene un premio asignado en el ranking final.");
-  manualPrizeCandidate={seasonId,recipient:ethers.getAddress(recipient),amount:BigInt(amount)};
-  const canExecute=adminExecutionReady&&adminOwnerAddress&&wallet&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase();
-  setText("manualPrizeStatus","Premio verificado: "+fmt(amount,18)+" WLD. "+(canExecute?"La cuenta administradora está conectada y puede ejecutar la operación.":"Solo lectura: conectá la billetera propietaria para ejecutar el pago."));
-  setDisabled("manualPrizePayBtn",!canExecute);
- }catch(e){
-  manualPrizeCandidate=null;setDisabled("manualPrizePayBtn",true);
-  setText("manualPrizeStatus",e.shortMessage||e.message||String(e));
- }
+ manualPrizeCandidate=null;
+ setDisabled("manualPrizePayBtn",true);
+ setText("manualPrizeStatus","Los premios se reclaman exclusivamente con la prueba Merkle de cada beneficiario. No existen pagos manuales desde administración.");
 }
 async function manualPayPrize(){
- try{
-  throw Error("Los premios se reclaman individualmente mediante la prueba Merkle del beneficiario. Los pagos manuales y el ranking on-chain alternativo están deshabilitados.");
-  if(!manualPrizeCandidate)throw Error("Primero verificá una billetera beneficiaria.");
-  const owner=await (new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)"],provider)).owner();
-  if(!adminExecutionReady||!wallet||wallet.toLowerCase()!==owner.toLowerCase())throw Error("Para ejecutar el pago debés conectar la billetera propietaria del contrato.");
-  if(manualPrizeCandidate.seasonId!==seasonId)throw Error("La temporada cambió. Volvé a verificar el premio.");
-  const recipient=manualPrizeCandidate.recipient;
-  const [finalized,amount,claimed]=await Promise.all([
-   vault.seasonFinalized(seasonId),vault.prizeAmount(seasonId,recipient),vault.prizeClaimed(seasonId,recipient)
-  ]);
-  if(!finalized||claimed||BigInt(amount)===0n||BigInt(amount)!==manualPrizeCandidate.amount)throw Error("El premio cambió o ya fue reclamado. Volvé a verificar antes de continuar.");
-  if(!window.confirm("Confirmá la entrega manual de "+fmt(amount,18)+" WLD a "+recipient+". El contrato solo permite pagar el importe ya asignado y bloquea duplicados."))return;
-  setDisabled("manualPrizePayBtn",true);
-  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(vault,"claimPrizeFor",[seasonId,recipient],provider);
-  if(!(await vault.prizeClaimed(seasonId,recipient)))throw Object.assign(new Error("La transacción se confirmó, pero PrizeVault todavía no registra el premio como cobrado."),{code:"PRIZE_STATE_MISMATCH",transactionHash:result.transactionHash});
-  log("Entrega manual de premio confirmada on-chain a "+recipient+" · "+result.transactionHash);
-  manualPrizeCandidate=null;
-  setText("manualPrizeStatus","Pago confirmado. El contrato registró la entrega y bloqueó un segundo cobro.");
-  try{await refreshAll();await refreshSeasonWinnersReview();}catch(refreshError){log("El pago quedó confirmado; falló la actualización de pantalla: "+(refreshError.message||String(refreshError)));}
- }catch(e){
-  setText("manualPrizeStatus",e.shortMessage||e.message||String(e));
-  setDisabled("manualPrizePayBtn",true);
- }
+ manualPrizeCandidate=null;
+ setDisabled("manualPrizePayBtn",true);
+ setText("manualPrizeStatus","Los premios se reclaman exclusivamente con la prueba Merkle de cada beneficiario. No existen pagos manuales desde administración.");
 }
-
 function assertSafeAssetExecution(){
  if(!adminExecutionReady||!wallet||!adminOwnerAddress||wallet.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("Esta operación requiere conectar la billetera propietaria del contrato.");
  if(!adminAssetController)throw Error("AdminAssetController no está configurado.");
