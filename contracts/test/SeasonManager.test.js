@@ -89,6 +89,8 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "SeasonPricesNotConfigured");
     expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
     await manager.setSeasonPrices(1, 1, 2, 3, 4);
+    await expect(manager.openLandSales(1))
+      .to.be.revertedWithCustomError(manager, "LiquidityPoolNotSeeded");
     await configureSeededLiquidity(manager, 1);
     await manager.openLandSales(1);
     expect(await manager.activeLandSalesSeason()).to.equal(1n);
