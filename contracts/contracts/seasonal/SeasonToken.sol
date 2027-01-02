@@ -165,6 +165,12 @@ contract SeasonToken is ERC20 {
 
     /// @notice Releases reserve tokens only to the fixed season liquidity manager.
     /// @dev No operator or owner can select a recipient or bypass the immutable manager.
+    function availableLiquidityReserve() external view returns (uint256) {
+        uint256 unallocated = liquidityMinted - liquidityReleased;
+        uint256 treasuryBalance = balanceOf(liquidityTreasury);
+        return unallocated < treasuryBalance ? unallocated : treasuryBalance;
+    }
+
     function releaseLiquidityReserve(uint256 amount) external {
         if (msg.sender != liquidityManager || liquidityManager == address(0)) revert OnlyLiquidityManager();
         if (amount == 0 || amount > liquidityMinted - liquidityReleased) revert LiquidityReserveExceeded();
