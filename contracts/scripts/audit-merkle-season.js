@@ -150,7 +150,7 @@ async function main() {
       ? Array.from({ length: seasonCount }, (_, index) => index + 1)
       : [requestedSeason];
     if (seasons.length === 0) {
-      process.stdout.write(JSON.stringify({ status: "no-seasons-configured" }) + "\\n");
+      process.stdout.write(JSON.stringify({ status: "no-seasons-configured" }) + "\n");
       return;
     }
 
@@ -175,7 +175,7 @@ async function main() {
       auditor: auditor.address,
       results,
       failures
-    }, null, 2) + "\\n");
+    }, null, 2) + "\n");
     if (failures.length > 0) throw new Error(failures.length + " season audit(s) failed; see per-season results above.");
   } finally {
     await provider.destroy();
