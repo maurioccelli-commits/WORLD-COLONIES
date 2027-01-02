@@ -11,7 +11,7 @@ describe("Merkle ranking end-to-end", function () {
   }
 
   it("indexes finalized production, publishes the exact Merkle allocation and pays every proof", async function () {
-    const [owner, playerA, playerB, playerC, sale] = await ethers.getSigners();
+    const [owner, playerA, playerB, playerC, sale, auditor] = await ethers.getSigners();
 
     const WLD = await ethers.getContractFactory("MockWLD");
     const wld = await WLD.deploy();
@@ -54,6 +54,7 @@ describe("Merkle ranking end-to-end", function () {
     const Vault = await ethers.getContractFactory("MerklePrizeVault");
     const vault = await Vault.deploy(owner.address, await wld.getAddress(), await manager.getAddress());
     await manager.setSeasonClosureModules(1, await production.getAddress(), await vault.getAddress());
+    await vault.setAuthorizedAuditor(1, auditor.address, true);
 
     await vault.setSaleAuthorization(sale.address, true);
     await wld.mint(sale.address, 1000);
@@ -113,9 +114,9 @@ describe("Merkle ranking end-to-end", function () {
     );
     expect(await vault.merkleRoot(1)).to.equal(snapshot.root);
 
-    await vault.setAuditCheck(1, 0, true);
-    await vault.setAuditCheck(1, 1, true);
-    await vault.setAuditCheck(1, 2, true);
+    await vault.connect(auditor).setAuditCheck(1, 0, true);
+    await vault.connect(auditor).setAuditCheck(1, 1, true);
+    await vault.connect(auditor).setAuditCheck(1, 2, true);
     await moveTo(Number(await vault.publishedAt(1)) + 24 * 60 * 60);
     await vault.finalizeSeason(1);
 
