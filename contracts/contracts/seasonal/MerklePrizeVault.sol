@@ -211,9 +211,12 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit MerkleRootCancelled(seasonId, previousRoot);
     }
 
-    /// @notice Records one of the three administrative verifications. Only the season owner can write these checks.
-    /// @dev checkId: 0=ranking, 1=wallets/eligibility, 2=prize calculations. False revokes a prior approval.
-    function setAuditCheck(uint256 seasonId, uint8 checkId, bool passed) external onlySeasonAdmin {
+    /// @notice Records one independently computed verification after the root is published.
+    /// @dev The owner may override checks; a separately authorized auditor may write the automated checks but cannot publish roots or launch claims.
+    /// @dev checkId: 0=ranking/root, 1=wallets/eligibility, 2=prize calculations. False revokes a prior approval.
+    function setAuditCheck(uint256 seasonId, uint8 checkId, bool passed) external {
+        if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
+        if (msg.sender != owner() && !authorizedAuditors[seasonId][msg.sender]) revert OnlyAuthorizedFinalizer();
         if (checkId > 2) revert InvalidAuditCheck();
         if (!rootPublished[seasonId]) revert RootNotPublished();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();
