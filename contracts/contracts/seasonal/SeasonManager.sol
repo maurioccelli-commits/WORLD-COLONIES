@@ -345,6 +345,11 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.endTime) revert SaleWindowClosed();
+        if (
+            moduleStateConfigured[seasonId][Module.LandSales] &&
+            getModuleState(seasonId, Module.LandSales) != ModuleState.Active &&
+            msg.sender != owner()
+        ) revert InvalidModuleState();
         if (!seasonPricesConfigured[seasonId]) revert SeasonPricesNotConfigured();
         if (!landPresaleDurationConfigured[seasonId]) revert LandPresaleDurationNotConfigured();
         _requirePreviousSeasonFinalized(seasonId);
