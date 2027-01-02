@@ -20,7 +20,6 @@ const MANAGER_ABI = [
   "function isModuleOperational(uint256,uint8) view returns(bool)"
 ];
 const TOKEN_ABI = [
-  "function rankingEngine() view returns(address)",
   "function productionEngine() view returns(address)",
   "function productionFinalized() view returns(bool)"
 ];
@@ -37,15 +36,6 @@ const PRODUCTION_ABI = [
   "function finalizationSnapshotTaken() view returns(bool)",
   "function MAX_LAND_IDS_PER_FINALIZATION() view returns(uint256)",
   "function finalizeSeason(uint256)"
-];
-const RANKING_ABI = [
-  "function seasonId() view returns(uint256)",
-  "function seasonManager() view returns(address)",
-  "function seasonEnd() view returns(uint64)",
-  "function finalized() view returns(bool)",
-  "function winnerCount() view returns(uint256)",
-  "function MAX_FINALIZE_BATCH() view returns(uint256)",
-  "function continueFinalization(uint256)"
 ];
 const PRIZE_VAULT_ABI = [
   "function seasonManager() view returns(address)",
@@ -145,28 +135,19 @@ async function finalizeSeason({ manager, provider, seasonId, season, operator, m
   }
 
   const token = new ethers.Contract(season.token, TOKEN_ABI, provider);
-  const [rankingAddress, tokenProductionAddress] = await Promise.all([
-    token.rankingEngine(), token.productionEngine()
-  ]);
-  if (rankingAddress.toLowerCase() === ZERO ||
-      tokenProductionAddress.toLowerCase() !== productionAddress.toLowerCase()) {
-    throw new Error("Los motores de producción y ranking no están correctamente vinculados.");
+  const tokenProductionAddress = await token.productionEngine();
+  if (tokenProductionAddress.toLowerCase() !== productionAddress.toLowerCase()) {
+    throw new Error("El motor de producción no está correctamente vinculado.");
   }
 
   const production = new ethers.Contract(productionAddress, PRODUCTION_ABI, operator);
-  const ranking = new ethers.Contract(rankingAddress, RANKING_ABI, operator);
   const vault = new ethers.Contract(vaultAddress, PRIZE_VAULT_ABI, operator);
-  const [productionSeason, productionManager, rankingSeason, rankingManager, rankingEnd, vaultManager] =
-    await Promise.all([
-      production.seasonId(), production.seasonManager(), ranking.seasonId(),
-      ranking.seasonManager(), ranking.seasonEnd(), vault.seasonManager()
-    ]);
+  const [productionSeason, productionManager, vaultManager] = await Promise.all([
+    production.seasonId(), production.seasonManager(), vault.seasonManager()
+  ]);
   if (
     BigInt(productionSeason) !== BigInt(seasonId) ||
     productionManager.toLowerCase() !== manager.target.toLowerCase() ||
-    BigInt(rankingSeason) !== BigInt(seasonId) ||
-    rankingManager.toLowerCase() !== manager.target.toLowerCase() ||
-    BigInt(rankingEnd) !== BigInt(season.endTime) ||
     vaultManager.toLowerCase() !== manager.target.toLowerCase()
   ) throw new Error("Los módulos de cierre no pertenecen a la temporada indicada.");
 
@@ -196,20 +177,6 @@ async function finalizeSeason({ manager, provider, seasonId, season, operator, m
     operator,
     maxTxGas
   });
-
-  while (!(await ranking.finalized())) {
-    if (!(await manager.isModuleOperational(seasonId, 5))) return "ranking-paused";
-    await waitForAdaptiveDispatch(provider);
-    const selected = await selectMaxSafeBatch({
-      provider,
-      maxBatch: Number(await ranking.MAX_FINALIZE_BATCH()),
-      maxTxGas,
-      estimate: (size) => ranking.continueFinalization.estimateGas(size)
-    });
-    const tx = await ranking.continueFinalization(selected.batchSize, { gasLimit: selected.gasLimit });
-    const receipt = await tx.wait();
-    if (!receipt || receipt.status !== 1) throw new Error("Falló un lote de cierre del ranking.");
-  }
 
   // Claim activation is a manual administrator action after the three admin checks.
   // The lifecycle worker may continue with expiry sweeping only after the admin launches claims.
