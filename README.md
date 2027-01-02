@@ -2,7 +2,7 @@
 
 Juego Web3 competitivo por temporadas para World App y World Chain. Cada temporada tiene su propio token, parcelas y avatares soulbound, producción, combate y ranking con premios en WLD.
 
-## Estado de la candidata
+## Estado de integración
 
 - Integración principal: PR #40 fusionada en `main` mediante Squash merge (`7813e6a9bf8eed9cc3016e15f14ab12697c67ba7`).
 - Rama de revisión correctiva actual: `fix/post-merge-consistency-audit`.
