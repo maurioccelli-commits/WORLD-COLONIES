@@ -286,8 +286,11 @@ describe("MerklePrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "OnlyAuthorizedAuditor");
     await expect(vault.setAuditCheck(1, 0, true))
       .to.be.revertedWithCustomError(vault, "OnlyAuthorizedAuditor");
-    await approveAudit(vault, 1);
+    await vault.setAuthorizedAuditor(1, outsider.address, true);
+    await vault.connect(outsider).setAuditCheck(1, 0, true);
+    await vault.connect(outsider).setAuditCheck(1, 1, true);
     await expect(vault.finalizeSeason(1)).to.be.revertedWithCustomError(vault, "AuditChecksIncomplete");
+    await vault.connect(outsider).setAuditCheck(1, 2, true);
     await expect(vault.connect(outsider).finalizeSeason(1))
       .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(outsider.address);
     await finalizeAfterAudit(vault, 1);
