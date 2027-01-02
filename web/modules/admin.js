@@ -643,14 +643,26 @@ function renderAdminOperations(){
   const detail=document.createElement("div");detail.className="healthDetail";detail.textContent=r.detail;
   const actions=document.createElement("div");actions.className="healthActions";
   const btn=document.createElement("button");btn.className="secondary";btn.disabled=!adminExecutionReady||r.state===3;
-  if(item.sale){
+  if(item.sale==="land"){
+   if(r.state===0){
+    btn.textContent="Pausar venta";
+    btn.addEventListener("click",()=>setAdminModuleState(item.id,1));
+   }else if(r.state===1){
+    btn.textContent="Reanudar venta pausada";
+    btn.disabled=btn.disabled||!r.canOpen;
+    btn.addEventListener("click",()=>openAdminSale(item.sale));
+   }else{
+    btn.textContent=r.state===3?"Venta completada":"Apertura automática deshabilitada";
+    btn.disabled=true;
+   }
+  }else if(item.sale){
    if(r.state===0){
     btn.textContent="Pausar venta";
     btn.addEventListener("click",()=>setAdminModuleState(item.id,1));
    }else{
-    btn.textContent=r.state===1?"Reanudar venta":item.sale==="land"?"Abrir venta de parcelas":"Activar módulo de venta automática";
+    btn.textContent=r.state===1?"Reanudar venta":"Activar módulo de venta automática";
     btn.disabled=btn.disabled||!r.canOpen;
-    btn.addEventListener("click",()=>item.sale==="land"?openAdminSale(item.sale):setAdminModuleState(item.id,0));
+    btn.addEventListener("click",()=>setAdminModuleState(item.id,0));
    }
   }else{
    btn.textContent=r.state===0?"Pausar módulo":r.state===2?"Activar módulo":r.state===3?"Completado":"Reanudar módulo";
@@ -681,8 +693,8 @@ async function refreshAdminOperations(){
    let canOpen=true;
    let operational=ops[x.id];
    if(x.sale==="land"){
-    const stop=end;canOpen=now<end&&state!==3;
-    detail+=" Venta de parcelas "+(now<start?"programada":now<end?"abierta hasta el cierre":"cerrada")+".";
+    const stop=end;canOpen=now<end&&state===1;
+    detail+=" Venta de parcelas "+(now<start?"programada":now<end?"abierta hasta el cierre":"cerrada")+". La apertura inicial la realiza automáticamente el lifecycle Keeper; solo una venta pausada puede reanudarse desde administración.";
     if(!landLocal.configured){operational=false;detail+=" Contrato de venta local sin comprobar.";}
     else{operational=operational&&landLocal.started&&!landLocal.paused;detail+=" Contrato local: "+(!landLocal.started?"sin iniciar":landLocal.paused?"pausado":"iniciado y activo")+".";}
    }else if(x.sale==="avatar"){
@@ -778,7 +790,7 @@ async function openAdminSale(kind){
   if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá una billetera autorizada.");
   if(kind!=="land")throw Error("La venta de avatares se abre automáticamente en la fase 2; solo se pausa o reanuda desde el módulo.");
   const fn="openLandSales";
-  if(!window.confirm("¿Confirmás la apertura administrativa de la venta de parcelas para la temporada "+seasonId+"?"))return;
+  if(!window.confirm("¿Confirmás reanudar la venta de parcelas pausada para la temporada "+seasonId+"? La apertura inicial se realiza automáticamente por el lifecycle Keeper."))return;
   const saleAddress=kind==="land"?addr("landSale"):addr("combatAvatarSale");
   if(!ethers.isAddress(saleAddress)||saleAddress.toLowerCase()===zero.toLowerCase())throw Error("Contrato de venta no configurado.");
   const saleRead=new ethers.Contract(saleAddress,ADMIN_SALE_CONTROL_ABI,readProvider||provider);
