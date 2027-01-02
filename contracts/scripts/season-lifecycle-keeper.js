@@ -174,6 +174,11 @@ async function openScheduledSales({ manager, provider, seasonId, season }) {
     if (now < BigInt(active.endTime)) return "another-season-sales-active";
   }
 
+  const presaleDuration = BigInt(await manager.landPresaleDuration(seasonId));
+  const seasonStart = BigInt(season.startTime);
+  if (seasonStart < presaleDuration) return "invalid-presale-window";
+  if (now < seasonStart - presaleDuration) return "waiting-for-presale-window";
+
   const liquidityAddress = await manager.seasonLiquidityManager(seasonId);
   if (liquidityAddress.toLowerCase() === ZERO) return "liquidity-manager-not-configured";
   const seedStatus = await ensureInitialPoolSeeded({
