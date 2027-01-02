@@ -799,7 +799,7 @@ async function openAdminSale(kind){
   if(await saleRead.paused())descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"resumeSale",args:[]});
   descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:fn,args:[seasonId]});
   await submitAdminOperations(descriptors,"WORLD COLONIES · reanudar venta pausada "+kind,
-   "Preparación local de la venta y apertura explícita on-chain de "+kind+" para temporada "+seasonId+".");
+   "Reanudación de la venta pausada de "+kind+" para temporada "+seasonId+". La apertura inicial sigue siendo automática.");
   if(!adminSafeMode){
    const managerRead=adminOperationsContract();
    const [activeSeason,saleState]=await Promise.all([managerRead.activeLandSalesSeason(),readAdminSaleStatus("landSale")]);
