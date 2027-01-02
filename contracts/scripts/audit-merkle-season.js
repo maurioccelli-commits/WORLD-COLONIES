@@ -290,14 +290,14 @@ async function auditSeason({ provider, managerAddress, auditor, txProvider, seas
     checkPrizeCalculations(snapshot, prizePool)
   ];
   for (let checkId = 0; checkId < checks.length; checkId++) {
-    const current = await vault.auditCheckPassed(seasonId, checkId);
+    const current = await vaultWriter.auditCheckPassed(seasonId, checkId);
     if (current !== checks[checkId]) {
       const tx = await vaultWriter.setAuditCheck(seasonId, checkId, checks[checkId]);
       const receipt = await tx.wait();
       if (!receipt || receipt.status !== 1) throw new Error("Could not record automated Merkle check " + checkId + ".");
     }
   }
-  const onChainAuditChecks = await Promise.all([0, 1, 2].map(id => vault.auditCheckPassed(seasonId, id)));
+  const onChainAuditChecks = await Promise.all([0, 1, 2].map(id => vaultWriter.auditCheckPassed(seasonId, id)));
   const passed = checks.every(Boolean) && onChainAuditChecks.every(Boolean);
   const report = {
     status: passed ? "audit-passed-all-three-checks" : "audit-mismatch",
