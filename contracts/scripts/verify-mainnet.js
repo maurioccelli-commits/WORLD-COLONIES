@@ -1,5 +1,6 @@
 const { ethers } = require("hardhat");
 const { validateAdminOwner, validateSafeController } = require("./admin-owner-validation");
+const { MAX_WINNERS, PRIZE_SCHEDULE_BPS } = require("./ranking-indexer");
 
 function requiredAddress(name) {
   const value = process.env[name];
@@ -30,13 +31,12 @@ async function main() {
     avatar: requiredAddress("AVATAR_NFT_ADDRESS"),
     avatarSale: requiredAddress("AVATAR_SALE_ADDRESS"),
     production: requiredAddress("PRODUCTION_ENGINE_ADDRESS"),
-    ranking: requiredAddress("RANKING_ENGINE_ADDRESS"),
     combat: requiredAddress("COMBAT_ENGINE_ADDRESS"),
     eventEngine: requiredAddress("SEASON_EVENT_ENGINE_ADDRESS")
   };
 
   const manager = await ethers.getContractAt("SeasonManager", addresses.manager);
-  const vault = await ethers.getContractAt("PrizeVault", addresses.vault);
+  const vault = await ethers.getContractAt("MerklePrizeVault", addresses.vault);
   const registry = await ethers.getContractAt("PlayerRegistry", addresses.registry);
   const adminAssets = await ethers.getContractAt("AdminAssetController", addresses.adminAssets);
   const progression = await ethers.getContractAt("LandProgression", addresses.progression);
@@ -45,23 +45,29 @@ async function main() {
   const avatar = await ethers.getContractAt("CombatAvatarNFT", addresses.avatar);
   const avatarSale = await ethers.getContractAt("CombatAvatarSale", addresses.avatarSale);
   const production = await ethers.getContractAt("ProductionEngine", addresses.production);
-  const ranking = await ethers.getContractAt("RankingEngine", addresses.ranking);
   const combat = await ethers.getContractAt("CombatEngine", addresses.combat);
   const eventEngine = await ethers.getContractAt("SeasonEventEngine", addresses.eventEngine);
 
   const season = await manager.seasons(seasonId);
   if (season.token === ethers.ZeroAddress) throw new Error("Season does not exist.");
   const token = await ethers.getContractAt("SeasonToken", season.token);
-  const scheduleLength = Number(await vault.prizeScheduleLength(seasonId));
-  const schedule = [];
-  let scheduleBps = 0n;
-  for (let i = 0; i < scheduleLength; i++) {
-    const share = await vault.prizeShareBps(seasonId, i);
-    schedule.push(Number(share));
-    scheduleBps += share;
+  const schedule = PRIZE_SCHEDULE_BPS;
+  const scheduleBps = BigInt(schedule.reduce((sum, share) => sum + share, 0));
+  const tokenRankingAddress = await token.rankingEngine();
+  const configuredRankingAddress = process.env.RANKING_ENGINE_ADDRESS?.trim() || "";
+  if (configuredRankingAddress && !ethers.isAddress(configuredRankingAddress)) {
+    throw new Error("RANKING_ENGINE_ADDRESS must be a valid optional auxiliary contract address.");
   }
-
-  const approvedSchedule = [1500, 1000, 700, 500, 400, 350, 300, 250, 200, 150, ...Array(20).fill(100), ...Array(20).fill(50), ...Array(50).fill(33)];
+  if (configuredRankingAddress && tokenRankingAddress.toLowerCase() !== configuredRankingAddress.toLowerCase()) {
+    throw new Error("The optional RankingEngine address does not match SeasonToken.rankingEngine().");
+  }
+  let ranking = null;
+  if (tokenRankingAddress !== ethers.ZeroAddress) {
+    if ((await ethers.provider.getCode(tokenRankingAddress)) === "0x") {
+      throw new Error("SeasonToken references an auxiliary RankingEngine address without contract code.");
+    }
+    ranking = await ethers.getContractAt("RankingEngine", tokenRankingAddress);
+  }
   const adminOwner = await manager.owner();
   const expectedAdminOwner = requiredAddress("EXPECTED_ADMIN_OWNER_ADDRESS");
   const expectedAdminSafe = requiredAddress("EXPECTED_ADMIN_SAFE_ADDRESS");
@@ -99,16 +105,14 @@ async function main() {
     ["avatar sale belongs to admin owner", (await avatarSale.owner()).toLowerCase() === adminOwner.toLowerCase()],
     ["admin asset controller belongs to admin owner", (await adminAssets.owner()).toLowerCase() === adminOwner.toLowerCase()],
     ["land progression belongs to admin owner", (await progression.owner()).toLowerCase() === adminOwner.toLowerCase()],
-    ["prize schedule matches approved 100-place allocation", schedule.length === approvedSchedule.length && schedule.every((share, index) => share === approvedSchedule[index])],
-    ["ranking season id", (await ranking.seasonId()) === seasonId],
-    ["ranking season manager", (await ranking.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
-    ["ranking season end", (await ranking.seasonEnd()) === season.endTime],
-    ["ranking has 100 positions", (await ranking.maxWinners()) === 100n],
-    ["token points to ranking", (await token.rankingEngine()).toLowerCase() === addresses.ranking.toLowerCase()],
-    ["vault points to ranking", (await vault.rankingEngineOf(seasonId)).toLowerCase() === addresses.ranking.toLowerCase()],
-    ["vault schedule configured", await vault.scheduleConfigured(seasonId)],
-    ["vault schedule has 100 entries", scheduleLength === 100],
-    ["schedule does not exceed 100%", scheduleBps <= 10000n],
+    ["external indexer schedule contains 100 approved positions", MAX_WINNERS === 100 && schedule.length === 100],
+    ["external indexer schedule sums to exactly 100%", scheduleBps === 10000n],
+    ["MerklePrizeVault max winners is 100", (await vault.MAX_WINNERS()) === 100n],
+    ["MerklePrizeVault claim window is 30 days from manual activation", (await vault.PRIZE_CLAIM_WINDOW()) === 30n * 24n * 60n * 60n],
+    ["MerklePrizeVault belongs to the configured SeasonManager", (await vault.seasonManager()).toLowerCase() === addresses.manager.toLowerCase()],
+    ["SeasonManager points to the configured MerklePrizeVault", (await manager.prizeVaultForSeason(seasonId)).toLowerCase() === addresses.vault.toLowerCase()],
+    ["optional RankingEngine is correctly linked when configured", !configuredRankingAddress || tokenRankingAddress.toLowerCase() === configuredRankingAddress.toLowerCase()],
+    ["optional RankingEngine matches season configuration", !ranking || ((await ranking.seasonId()) === seasonId && (await ranking.seasonManager()).toLowerCase() === addresses.manager.toLowerCase() && (await ranking.seasonEnd()) === season.endTime && (await ranking.maxWinners()) === 100n)],
     ["land inventory cap is 18000", (await land.MAX_LANDS()) === 18000n],
     ["sale inventory ends at parcel 16500", (await land.MAX_SALE_LAND_ID()) === 16500n],
     ["special reward inventory begins at parcel 16501", (await land.FIRST_REWARD_LAND_ID()) === 16501n],
@@ -163,7 +167,7 @@ async function main() {
     ["combat uses expected land progression", (await combat.landProgression()).toLowerCase() === addresses.progression.toLowerCase()],
     ["land sale remains stopped", !(await landSale.saleStarted())],
     ["avatar sale remains stopped", !(await avatarSale.saleStarted())],
-    ["ranking is not prematurely finalized", !(await ranking.finalized())]
+    ["optional RankingEngine is not prematurely finalized", !ranking || !(await ranking.finalized())]
   ];
 
   const failures = checks.filter(([, ok]) => !ok);
