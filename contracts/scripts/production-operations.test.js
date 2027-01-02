@@ -43,6 +43,15 @@ test("production deployment creates and binds the season event engine", () => {
   assert.match(deploy, /seasonEventEngine: await eventEngine\.getAddress\(\)/);
 });
 
+test("Mainnet verifier targets MerklePrizeVault and does not require RankingEngine",()=>{
+ const verifier=fs.readFileSync(path.join(__dirname,"verify-mainnet.js"),"utf8");
+ assert.match(verifier,/getContractAt\("MerklePrizeVault"/);
+ assert.doesNotMatch(verifier,/getContractAt\("PrizeVault"/);
+ assert.doesNotMatch(verifier,/requiredAddress\("RANKING_ENGINE_ADDRESS"\)|rankingEngineOf|prizeScheduleLength|scheduleConfigured/);
+ assert.match(verifier,/PRIZE_CLAIM_WINDOW/);
+ assert.match(verifier,/optional RankingEngine/);
+});
+
 test("manual recovery keeper validates the Merkle vault but never launches prize claims", () => {
   assert.match(finalizer, /token\.productionEngine\(\)/);
   assert.match(finalizer, /PRODUCTION_ENGINE_ADDRESS no coincide/);
