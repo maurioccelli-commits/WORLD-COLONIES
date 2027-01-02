@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { assertSnapshotMatches } = require("./audit-merkle-season");
+const { assertSnapshotMatches, checkPrizeCalculations } = require("./audit-merkle-season");
 
 const expected = {
   snapshotBlock: 123456,
@@ -35,4 +35,44 @@ test("independent Merkle audit rejects any root or allocation mismatch", () => {
   assert.equal(result.passed, false);
   assert.equal(result.checks.root, false);
   assert.equal(result.checks.totalAllocated, false);
+});
+
+
+test("automated prize audit independently normalizes the occupied ranks", () => {
+  const snapshot = {
+    winnerCount: 3,
+    totalAllocated: "3200",
+    entries: [
+      { rank: 1, amount: "1500" },
+      { rank: 2, amount: "1000" },
+      { rank: 3, amount: "700" }
+    ]
+  };
+  assert.equal(checkPrizeCalculations(snapshot, 3200n), true);
+});
+
+test("automated prize audit redistributes vacant-rank shares proportionally", () => {
+  const snapshot = {
+    winnerCount: 2,
+    totalAllocated: "1000",
+    entries: [
+      { rank: 1, amount: "600" },
+      { rank: 2, amount: "400" }
+    ]
+  };
+  assert.equal(checkPrizeCalculations(snapshot, 1000n), true);
+  snapshot.entries[0].amount = "500";
+  assert.equal(checkPrizeCalculations(snapshot, 1000n), false);
+});
+
+test("automated prize audit rejects a non-total allocation", () => {
+  const snapshot = {
+    winnerCount: 2,
+    totalAllocated: "999",
+    entries: [
+      { rank: 1, amount: "600" },
+      { rank: 2, amount: "399" }
+    ]
+  };
+  assert.equal(checkPrizeCalculations(snapshot, 1000n), false);
 });
