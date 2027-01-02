@@ -121,6 +121,7 @@ test("prize finalization health checks production, prize-processing and emergenc
  assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,6\)/);
  assert.match(admin,/tokenRead\.productionFinalized\(\)/);
  assert.match(admin,/emergencyPaused/);
+ assert.match(admin,/!auditChecks\.every\(Boolean\)/);
  assert.doesNotMatch(admin,/isModuleOperational\(seasonId,5\)/);
 });
 test("reward claim health checks claims module and global pause without legacy allocation state",()=>{
