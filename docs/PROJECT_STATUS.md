@@ -23,7 +23,7 @@
 - Solo puede robarse producción pendiente que siga almacenada en la parcela; el token de temporada ya reclamado en la wallet queda protegido.
 - Combate en rondas globales de seis horas. Se lee el saldo token de temporada actual de la wallet y se divide entre los avatares; atacar no reserva ni quema token de temporada.
 - Reparto contractual único de todos los ingresos de la DApp: 72,5% premios / 12,5% desarrollo y operación (incluido el gas de la DApp) / 10% creador / 5% liquidez. La presentación pública muestra el 72,5% destinado al pozo y el 27,5% restante agregado, sin desglosar destinos internos.
-- Ranking final externo con Merkle, hasta 100 posiciones; para cobrar se exige una parcela comprada en la temporada y quemar token de temporada equivalente a la puntuación final exacta. La quema y el pago WLD son atómicos.
+- Ranking final externo con Merkle, hasta 100 posiciones; `RankingEngine` es auxiliar y no bloquea el cierre ni la publicación de la raíz. Para cobrar se exige una parcela comprada en la temporada y quemar token de temporada equivalente a la puntuación final exacta. La quema y el pago WLD son atómicos.
 
 ## 3. Contratos y módulos incorporados
 
@@ -66,8 +66,8 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 1. Completar en un dispositivo real World App/MiniKit el flujo de aprobación + compra agrupada; mantener el flag en `false` hasta entonces.
 2. Aprobar/provisionar el Blueprint de Render cuando se autorice el gasto; crear PostgreSQL e indexador, verificar `/health` y API y configurar `rankingApiUrl`.
 3. Configurar Keeper y finalizador solo después de desplegar contratos, revisar permisos, secretos y presupuestos de ETH; no están incluidos en el Blueprint inicial de Render.
-4. Aprobar cap token de temporada de tesorería, tamaño/capital de la primera posición LP y ejecutar la siembra desde Safe.
-5. Desplegar la versión Mainnet, transferir propiedad a Safe, verificar roles/módulos/tesorerías y configurar la temporada.
+4. Aprobar el cupo de reserva de token de temporada, tamaño/capital de la primera posición LP y ejecutar la siembra únicamente tras autorización expresa.
+5. Desplegar la versión Mainnet, mantener `SeasonManager.owner()` en la EOA administradora aprobada, validar la Safe por separado y verificar roles/módulos/tesorerías antes de configurar la temporada.
 6. Repetir cálculo de gas con tarifas del día y completar la revisión interna final de permisos e invariantes. No se contratará auditoría externa paga.
 7. Ejecutar la prueba de aceptación del juego y abrir la temporada solo con autorización explícita.
 
