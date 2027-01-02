@@ -3,6 +3,7 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { buildSeasonSnapshot } = require("../scripts/ranking-indexer");
+const { independentlyRebuildSnapshot } = require("../scripts/audit-merkle-season");
 
 describe("Merkle ranking end-to-end", function () {
   async function moveTo(timestamp) {
@@ -104,6 +105,21 @@ describe("Merkle ranking end-to-end", function () {
     expect(snapshot.entries.map(entry => entry.score)).to.deep.equal([ethers.parseUnits("7200", 18).toString(), ethers.parseUnits("3600", 18).toString(), ethers.parseUnits("3600", 18).toString()]);
     expect(snapshot.entries.map(entry => entry.amount)).to.deep.equal(["469", "313", "218"]);
     expect(snapshot.totalAllocated).to.equal("1000");
+
+    const independentSnapshot = await independentlyRebuildSnapshot({
+      provider: ethers.provider,
+      managerAddress: await manager.getAddress(),
+      seasonId: 1n,
+      deploymentBlock: 0,
+      snapshotBlock: Number(snapshot.snapshotBlock)
+    });
+    expect(independentSnapshot.root).to.equal(snapshot.root);
+    expect(independentSnapshot.winnerCount).to.equal(snapshot.winnerCount);
+    expect(independentSnapshot.totalAllocated).to.equal(snapshot.totalAllocated);
+    expect(independentSnapshot.entries.map(entry => entry.account.toLowerCase()))
+      .to.deep.equal(snapshot.entries.map(entry => entry.account.toLowerCase()));
+    expect(independentSnapshot.entries.map(entry => entry.amount))
+      .to.deep.equal(snapshot.entries.map(entry => entry.amount));
 
     await vault.publishMerkleRoot(
       1,
