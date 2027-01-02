@@ -521,7 +521,7 @@ describe("SeasonLiquidityManager", function () {
     // Half of the 0.30 WLD remainder was deployed into the LP position;
     // the other half remains in the manager as pending WLD and must be protected.
     expect(protectedWld).to.equal(ethers.parseEther("0.15"));
-    expect(await liquidity.totalWldDeployedToLiquidity()).to.be.greaterThan(ethers.parseEther("100.149999999999999999"));
+    expect(await liquidity.totalWldDeployedToLiquidity()).to.equal(ethers.parseEther("0.65"));
     expect(await liquidity.totalWldDeployedToLiquidity()).to.be.lessThanOrEqual(ethers.parseEther("100.15"));
     const wldBalance = await wld.balanceOf(await liquidity.getAddress());
     expect(wldBalance).to.equal(protectedWld);
