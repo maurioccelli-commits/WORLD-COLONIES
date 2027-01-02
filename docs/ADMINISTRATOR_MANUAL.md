@@ -143,7 +143,7 @@ No firmar mensajes que pidan la frase semilla, exportar claves o conceder permis
 | Proceso | ¿Requiere acción del owner? | Estado / condición |
 |---|---|---|
 | Apertura de avatares en fase 2 | No | Automática por reloj on-chain |
-| Apertura de venta de parcelas | Sí | Owner, después del preflight |
+| Apertura de venta de parcelas | No | Automática por lifecycle Keeper al cumplirse los prerrequisitos y la ventana configurada |
 | Pausa/reanudación de módulos | Sí | Owner |
 | Cierre de producción | Keeper autorizado | Depende de configuración y gas |
 | Indexación y snapshot del ranking | Servicio externo | Indexador pendiente |
