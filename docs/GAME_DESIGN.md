@@ -27,8 +27,8 @@ Los jugadores compran parcelas soulbound, desarrollan su producción, obtienen t
 - La fuerza se calcula con el saldo token de temporada de wallet dividido entre avatares; el token de temporada no se reserva ni se quema por atacar.
 - Defensa automática por nivel y especialización; no consume token de temporada.
 - Botín determinista: `R = P × 0,50 × ((A − D) / A)` cuando A>D; en otro caso cero.
-- Escudo: 0,05 WLD, dura 3 horas, máximo dos usos diarios por parcela.
-- Potenciador: 0,05 WLD y +25 puntos porcentuales fijos por ataque, con máximo 125%.
+- Escudo: precio configurado y publicado para la temporada, dura 3 horas, máximo dos usos diarios por parcela.
+- Potenciador: precio configurado y publicado para la temporada; suma +25 puntos porcentuales fijos por ataque, con máximo 125%.
 
 ## Puntuación y ranking
 - La puntuación se genera solo mediante producción efectivamente cobrada y robos válidos no nulos.
