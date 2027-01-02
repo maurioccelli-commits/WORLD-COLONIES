@@ -500,13 +500,13 @@ body.home-page .wallet #walletState{display:inline!important}
   </section>
   <section class="panel" style="margin-top:12px">
     <h3>🧭 Vincular progresión de una temporada</h3>
-    <p class="small muted">Necesario al crear temporadas futuras. El contrato verifica que la progresión corresponda a la temporada elegida y pertenezca a la Safe.</p>
+    <p class="small muted">Necesario al crear temporadas futuras. El contrato verifica que la progresión corresponda a la temporada elegida y pertenezca a la EOA administradora.</p>
     <input id="adminProgressionAddress" class="field" placeholder="Dirección del LandProgression de esta temporada">
     <button class="secondary" style="margin-top:8px" onclick="configureSeasonProgression()">Vincular progresión</button>
   </section>
   <section class="panel" style="margin-top:12px">
     <h3>Correcciones de cierre</h3>
-    <div class="notice warn">La entrega manual de premios ya asignados está disponible arriba. No se permite cambiar ganadores, puntuaciones ni importes por decisión discrecional: cualquier disputa de ranking necesita evidencia y un procedimiento contractual revisado.</div>
+    <div class="notice warn">Los premios se reclaman exclusivamente mediante prueba Merkle por cada beneficiario; no hay pagos manuales desde administración. No se permite cambiar ganadores, puntuaciones ni importes por decisión discrecional: cualquier disputa de ranking necesita evidencia y un procedimiento contractual revisado.</div>
   </section>
 </section>
 
@@ -634,14 +634,14 @@ body.home-page .wallet #walletState{display:inline!important}
       <h3>🏆 Ranking y premios</h3>
       <div class="notice good"><b>Tu puntuación histórica no depende del saldo actual de token de temporada.</b></div>
       <ul class="small">        <li>La producción efectivamente reclamada y los robos válidos con botín positivo generan puntos de ranking.</li>
-        <li>Comprar, recibir, vender, transferir o gastar token de temporada no crea ni elimina puntos históricos. Las transferencias siguen habilitadas después del cierre y durante la revisión Merkle; el saldo actual determina la fuerza de ataques futuros.</li>
+        <li>Comprar, recibir, vender, transferir o gastar token de temporada no crea ni elimina puntos históricos. Las transferencias siguen habilitadas después del cierre; el saldo actual determina la fuerza de ataques futuros.</li>
         <li>Para cobrar un premio WLD, debés poseer al menos una parcela comprada en esa temporada y quemar token de temporada por un importe exactamente igual a tu puntuación final, en la misma transacción que entrega el premio. No necesitás conservar un saldo elegible del snapshot: podés reunir los token de temporada después.</li>
         <div style="overflow-x:auto;margin:12px 0"><table class="table"><thead><tr><th>Puesto</th><th>Porcentaje del pozo</th></tr></thead><tbody>
         <tr><td>1.º</td><td>15%</td></tr><tr><td>2.º</td><td>10%</td></tr><tr><td>3.º</td><td>7%</td></tr><tr><td>4.º</td><td>5%</td></tr><tr><td>5.º</td><td>4%</td></tr><tr><td>6.º</td><td>3,5%</td></tr><tr><td>7.º</td><td>3%</td></tr><tr><td>8.º</td><td>2,5%</td></tr><tr><td>9.º</td><td>2%</td></tr><tr><td>10.º</td><td>1,5%</td></tr>
         <tr><td>11.º–30.º</td><td>1% por puesto</td></tr><tr><td>31.º–50.º</td><td>0,5% por puesto</td></tr><tr><td>51.º–100.º</td><td>0,33% por puesto</td></tr>
       </tbody></table></div>
         <li>El ranking contempla hasta 100 ganadores. Si hay menos de 100, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo. Los residuos indivisibles se asignan a los puestos superiores.</li>
-        <li>La raíz Merkle se somete a tres comprobaciones internas de administración. Los claims solo se habilitan cuando las tres están OK y administración ejecuta manualmente el lanzamiento. El plazo para reclamar es de 30 días desde el cierre; luego, los importes no reclamados pasan a administración.</li>
+        <li>La raíz Merkle se somete a tres comprobaciones internas de administración. Los claims solo se habilitan cuando las tres están OK y administración ejecuta manualmente el lanzamiento. El plazo para reclamar es de 30 días desde la activación manual de los claims por administración; luego, los importes no reclamados pasan a administración.</li>
       </ul>
     </div>
   </div>
