@@ -46,7 +46,8 @@ test("season token reserve remains in Development Treasury and pool seeding rema
   assert.match(script, /configureLiquidityTreasury\(seasonId, developmentTreasury, seasonalLiquidityReserve\)/);
   assert.match(script, /balanceOf\(developmentTreasury\)/);
   assert.match(seasonManager, /seasonToken\.configureLiquidityManager\(liquidityManager\)/);
-  assert.match(liquidityManager, /releaseLiquidityReserve\(requiredSeasonToken - currentSeasonToken\)/);
+  assert.match(liquidityManager, /reserve\.availableLiquidityReserve\(\)/);
+  assert.match(liquidityManager, /reserve\.releaseLiquidityReserve\(drawAmount\)/);
   assert.match(script, /initialPoolSeedStatus/);
   assert.doesNotMatch(script, /\.seedPool\(/);
 });
