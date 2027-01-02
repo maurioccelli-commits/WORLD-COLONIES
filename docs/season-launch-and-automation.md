@@ -12,9 +12,9 @@ El panel no debe ofrecer un botón único de «lanzar todo». Cada una de las si
 
 - Para la primera temporada, indicar que no existe una temporada anterior que bloquear.
 - Para las siguientes, consultar el estado on-chain de la temporada anterior.
-- Exigir producción completamente liquidada, raíz Merkle publicada, tres verificaciones administrativas aprobadas y MerklePrizeVault.seasonFinalized(previousSeason) == true. No existe período de espera de 24 horas.
+- Exigir producción completamente liquidada, raíz Merkle publicada, tres verificaciones administrativas aprobadas y MerklePrizeVault.seasonFinalized(previousSeason) == true.
 - Mostrar bloque de snapshot, raíz, total asignado, cantidad de ganadores y hashes de las transacciones.
-- No permitir avanzar si falta una condición. No existe espera de 24 horas: el avance depende exclusivamente de las verificaciones y de la autorización administrativa manual.
+- No permitir avanzar si falta una condición. El avance depende exclusivamente de las verificaciones y de la autorización administrativa manual.
 
 ### 2. Crear la temporada
 
