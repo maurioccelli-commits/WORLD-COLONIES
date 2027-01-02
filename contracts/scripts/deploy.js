@@ -471,33 +471,42 @@ async function main() {
     }
     await (await liquidityHook.setPoolCreator(liquidityTreasuryAddress)).wait();
 
-    // The 20m seasonal-token treasury reserve is separate from the 20,000-token initial pool seed.
+    // The full 20m reserve stays in Development Treasury; only the fixed manager may draw
+    // the exact season-token amount required by the seed or each WLD-backed LP batch.
     const seasonalLiquidityReserve = ethers.parseEther("20000000");
+    if (developmentTreasury.toLowerCase() === liquidityTreasuryAddress.toLowerCase()) {
+      throw new Error("Development Treasury must remain separate from SeasonLiquidityManager.");
+    }
     await (await manager.configureLiquidityTreasury(
       seasonId,
-      liquidityTreasuryAddress,
+      developmentTreasury,
       seasonalLiquidityReserve
     )).wait();
     await (await manager.mintLiquidityTreasury(seasonId, seasonalLiquidityReserve)).wait();
+    await (await manager.setSeasonLiquidityManager(seasonId, liquidityTreasuryAddress)).wait();
 
     const configuredSeasonToken = (await manager.seasons(seasonId)).token;
     const seasonTokenContract = new ethers.Contract(
       configuredSeasonToken,
       [
         "function liquidityTreasury() view returns (address)",
+        "function liquidityManager() view returns (address)",
         "function liquidityMintCap() view returns (uint256)",
         "function liquidityMinted() view returns (uint256)",
+        "function liquidityReleased() view returns (uint256)",
         "function balanceOf(address) view returns (uint256)"
       ],
       ethers.provider
     );
     if (
-      (await seasonTokenContract.liquidityTreasury()).toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+      (await seasonTokenContract.liquidityTreasury()).toLowerCase() !== developmentTreasury.toLowerCase() ||
+      (await seasonTokenContract.liquidityManager()).toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
       (await seasonTokenContract.liquidityMintCap()) !== seasonalLiquidityReserve ||
       (await seasonTokenContract.liquidityMinted()) !== seasonalLiquidityReserve ||
-      (await seasonTokenContract.balanceOf(liquidityTreasuryAddress)) !== seasonalLiquidityReserve
+      (await seasonTokenContract.liquidityReleased()) !== 0n ||
+      (await seasonTokenContract.balanceOf(developmentTreasury)) !== seasonalLiquidityReserve
     ) {
-      throw new Error("Season token's 20,000,000-token treasury reserve was not configured and minted to SeasonLiquidityManager.");
+      throw new Error("Season token's 20,000,000-token reserve was not retained in Development Treasury and bound to its liquidity manager.");
     }
 
     // Never transfer WLD implicitly. Production seed requires explicit funding and opt-in.
