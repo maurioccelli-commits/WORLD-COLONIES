@@ -328,6 +328,12 @@ contract SeasonManager is Ownable {
         if (manager.seasonId() != seasonId || address(manager.seasonManager()) != address(this)) revert InvalidLiquidityManager();
         address current = seasonLiquidityManager[seasonId];
         if (current != address(0) && current != liquidityManager) revert InvalidLiquidityManager();
+        SeasonToken seasonToken = SeasonToken(seasons[seasonId].token);
+        if (seasonToken.liquidityTreasuryConfigured() && seasonToken.liquidityManager() == address(0)) {
+            seasonToken.configureLiquidityManager(liquidityManager);
+        } else if (seasonToken.liquidityTreasuryConfigured() && seasonToken.liquidityManager() != liquidityManager) {
+            revert InvalidLiquidityManager();
+        }
         seasonLiquidityManager[seasonId] = liquidityManager;
     }
 
