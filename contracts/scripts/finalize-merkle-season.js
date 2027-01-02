@@ -132,7 +132,7 @@ async function processSeason({ manager, managerOwner, provider, operator, season
     const receipt = await publish.wait();
     if (!receipt || receipt.status !== 1) throw new Error(`Season ${seasonId}: Merkle root publication failed.`);
     rootPublished = true;
-    console.log(`Season ${seasonId}: Merkle root published; awaiting the three separate administrative checks:`, snapshot.root, "snapshot block", snapshot.snapshotBlock, "winners", snapshot.winnerCount);
+    console.log(`Season ${seasonId}: Merkle root published; awaiting the automated independent auditor checks:`, snapshot.root, "snapshot block", snapshot.snapshotBlock, "winners", snapshot.winnerCount);
   }
 
   if (!(await manager.isModuleOperational(seasonId, 6))) {
@@ -142,11 +142,11 @@ async function processSeason({ manager, managerOwner, provider, operator, season
 
   const auditChecks = await Promise.all([0, 1, 2].map(checkId => vault.auditCheckPassed(seasonId, checkId)));
   if (!auditChecks.every(Boolean)) {
-    console.log(`Season ${seasonId}: the three administrative checks are incomplete; claim activation remains pending for the manual admin action.`);
+    console.log(`Season ${seasonId}: the three automated independent checks are incomplete; claim activation remains pending for the manual owner action.`);
     return;
   }
 
-  console.log(`Season ${seasonId}: the three administrative checks are ${auditChecks.every(Boolean) ? "OK" : "not complete"}; claim activation is reserved for the administrator's manual action in the admin panel.`);
+  console.log(`Season ${seasonId}: the three automated independent checks are ${auditChecks.every(Boolean) ? "OK" : "not complete"}; claim activation is reserved for the administrator's manual action in the admin panel.`);
 }
 
 async function main() {
