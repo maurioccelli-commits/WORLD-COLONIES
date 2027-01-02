@@ -75,7 +75,7 @@ Cada suboperación muestra «pendiente», «confirmada» o «error», además de
 - El WLD inicial debe enviarse explícitamente a `SeasonLiquidityManager` desde la fuente autorizada. El script no transfiere WLD desde el deployer ni inicializa el pool por defecto; `SEED_INITIAL_POOL=false` hasta que exista fondeo y autorización expresa.
 - `SeasonLiquidityHook` se incorpora al `PoolKey` desde la inicialización y regula el inventario del token de temporada en swaps, aportes, retiros y donaciones. Configurar `SEASON_TOKEN_MIN_POOL_RESERVE` expresamente para esa temporada; no hay un umbral económico predeterminado.
 - La posición secundaria es una NFT distinta de la inicial, fee 0,30% (`3000`), tick spacing 60 y rango `-887220` a `+887220`. Los lotes consultan el precio vigente mediante `StateLibrary`, no ejecutan swaps y dejan WLD no emparejado como pendiente.
-- No retirar ni reutilizar liquidez de una temporada anterior. La integración PR #39, el smoke test de fork y la CI del commit `e8bc15c4018b48bc71fcc07b984372f196530c6a` ya están aprobados. Esto no autoriza el despliegue productivo, la siembra del pool ni la apertura de ventas: esas operaciones requieren completar el preflight de Mainnet y autorización explícita.
+- No retirar ni reutilizar liquidez de una temporada anterior. La integración de liquidez estacional está incorporada en la candidata; el smoke test de fork y los checks deben validarse contra el commit candidato exacto. Esto no autoriza el despliegue productivo, la siembra del pool ni la apertura de ventas: esas operaciones requieren completar el preflight de Mainnet y autorización explícita.
 
 ### 6. Pruebas de integridad
 
