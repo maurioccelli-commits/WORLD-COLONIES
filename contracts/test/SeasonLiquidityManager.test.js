@@ -518,17 +518,17 @@ describe("SeasonLiquidityManager", function () {
     const accrued = await liquidity.liquidityWldAccrued();
     const pending = await liquidity.pendingBatchWld();
     const protectedWld = accrued + pending;
-    expect(protectedWld).to.equal(ethers.parseEther("0.30"));
+    // Half of the 0.30 WLD remainder was deployed into the LP position;
+    // the other half remains in the manager as pending WLD and must be protected.
+    expect(protectedWld).to.equal(ethers.parseEther("0.15"));
+    expect(await liquidity.totalWldDeployedToLiquidity()).to.be.greaterThan(ethers.parseEther("100.149999999999999999"));
+    expect(await liquidity.totalWldDeployedToLiquidity()).to.be.lessThanOrEqual(ethers.parseEther("100.15"));
     const wldBalance = await wld.balanceOf(await liquidity.getAddress());
+    expect(wldBalance).to.equal(protectedWld);
     await expect(liquidity.withdrawResidual(await wld.getAddress(), treasury.address, wldBalance))
       .to.be.revertedWithCustomError(liquidity, "ProtectedLiquidityFunds");
     await expect(liquidity.withdrawResidual(await cly.getAddress(), treasury.address, 1))
       .to.be.revertedWithCustomError(liquidity, "ProtectedLiquidityFunds");
-
-    const withdrawableWld = wldBalance - protectedWld;
-    await liquidity.withdrawResidual(await wld.getAddress(), treasury.address, withdrawableWld);
-    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(protectedWld);
-    expect(await wld.balanceOf(treasury.address)).to.equal(withdrawableWld);
     expect(await liquidity.pendingBatchWld()).to.equal(protectedWld);
     expect(await liquidity.owner()).to.equal(owner.address);
   });
