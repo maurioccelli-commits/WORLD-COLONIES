@@ -918,7 +918,8 @@ async function refreshSeasonFinalizationStatus(){
    const ended=Number(latest.timestamp)>=Number(seasonData.endTime);
    const tokenRead=new ethers.Contract(seasonData.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
    const productionFinalized=await tokenRead.productionFinalized();
-   const reviewComplete=published;
+   const auditRead=adminHealthContract(addr("prizeVault"),["function auditCheckPassed(uint256,uint8) view returns(bool)"]);
+   const auditChecks=await Promise.all([0,1,2].map(id=>auditRead.auditCheckPassed(seasonId,id)));
    setText("seasonFinalizationStatus",(ended?"Temporada terminada. ":"Temporada activa. ")+
     "Producción: "+(productionFinalized?"liquidada":"pendiente")+" · raíz Merkle: "+(published?"publicada":"pendiente")+
     " · snapshot #"+snapshotBlock+" · ganadores "+winners+" · auditoría interna "+(reviewComplete?"disponible":published?"pendiente":"no iniciada")+
