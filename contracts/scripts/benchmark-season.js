@@ -220,7 +220,7 @@ async function main() {
   }
 
   const deploymentBlock = await ethers.provider.getBlockNumber();
-  const [deployer, developmentTreasury, creatorTreasury] = await ethers.getSigners();
+  const [deployer, developmentTreasury, creatorTreasury, auditor] = await ethers.getSigners();
   const mockWld = await deploy("MockWLD", [], measure);
   const manager = await deploy("SeasonManager", [deployer.address], measure);
   const now = Number((await ethers.provider.getBlock("latest")).timestamp);
@@ -248,6 +248,9 @@ async function main() {
   const vault = await deploy("MerklePrizeVault", [
     deployer.address, await mockWld.getAddress(), await manager.getAddress()
   ], measure);
+  await measure("infrastructure.configuration", async () =>
+    vault.setAuthorizedAuditor(seasonId, auditor.address, true)
+  );
   const registry = await deploy("PlayerRegistry", [deployer.address], measure);
   const land = await deploy("SeasonalLandNFT", [deployer.address], measure);
   await measure("infrastructure.configuration", async () => land.configureSeasonIdentity(seasonId));
@@ -508,7 +511,7 @@ async function main() {
     )
   );
   for (const checkId of [0, 1, 2]) {
-    await measure("keepers.prizeAuditChecks", async () => vault.setAuditCheck(seasonId, checkId, true));
+    await measure("keepers.prizeAuditChecks", async () => vault.connect(auditor).setAuditCheck(seasonId, checkId, true));
   }
   await measure("keepers.prizeFinalization", async () => vault.finalizeSeason(seasonId));
 

@@ -102,6 +102,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     mapping(address => bool) public authorizedSaleModule;
 
     bool public poolSeeded;
+    address public seedAutomationKeeper;
     bool public seedCancelled;
     uint256 public positionTokenId;
     uint256 public activePositionTokenId;
@@ -143,6 +144,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     error FeeCollectionTooEarly(uint256 nextAvailableAt);
 
 
+    event SeedAutomationKeeperConfigured(address indexed keeper);
     event LiquidityPositionSeeded(
         uint256 indexed seasonId,
         uint256 indexed positionTokenId,
@@ -437,9 +439,23 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         amount1 = Math.mulDiv(liquidity, sqrtPrice - sqrtLower, Q96, Math.Rounding.Ceil);
     }
 
+    /// @notice Sets the restricted lifecycle EOA allowed to perform the one-time initial pool seed.
+    /// @dev The Safe remains owner; the keeper can only execute the fixed 1 WLD + 20,000 token seed.
+    function setSeedAutomationKeeper(address keeper) external onlyOwner {
+        if (keeper == address(this) || (keeper != address(0) && keeper.code.length != 0)) revert InvalidPoolConfiguration();
+        seedAutomationKeeper = keeper;
+        emit SeedAutomationKeeperConfigured(keeper);
+    }
+
+    modifier onlyOwnerOrSeedAutomationKeeper() {
+        if (msg.sender != owner() && msg.sender != seedAutomationKeeper) revert OwnableUnauthorizedAccount(msg.sender);
+        _;
+    }
+
     /// @notice Initializes the WLD/season-token pool and seeds a dual-asset position atomically.
     /// @dev The opening price is derived only from the jointly supplied 1 WLD + 20,000 seasonal tokens.
-    function seedPool(uint256 deadline) external onlyOwner nonReentrant returns (uint256 tokenId) {
+    /// @dev The configured lifecycle keeper can execute only this fixed, one-time seed operation.
+    function seedPool(uint256 deadline) external onlyOwnerOrSeedAutomationKeeper nonReentrant returns (uint256 tokenId) {
         if (poolSeeded) revert PoolAlreadySeeded();
         if (seedCancelled) revert SeedAlreadyCancelled();
         (, , uint64 endTime) = seasonManager.seasons(seasonId);

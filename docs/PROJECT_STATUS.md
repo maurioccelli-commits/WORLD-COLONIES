@@ -4,9 +4,9 @@
 
 ## 1. Rama, integración y CI
 
-- Rama de trabajo: `fix/season-modules-liquidity-wiring`; PR #40 está abierto, en draft y sin fusionar. No se ha desplegado Mainnet.
-- Los últimos cambios retiraron los flujos de testnet, convirtieron los comandos operativos a Mainnet y añadieron pruebas de regresión de los keepers.
-- Los checks de CI deben verificarse sobre el HEAD actual de PR #40; no se consideran válidos los resultados de commits anteriores.
+- PR #40 está cerrada y fusionada en `main` mediante Squash merge. Commit de integración: `7813e6a9bf8eed9cc3016e15f14ab12697c67ba7`. No se ha desplegado Mainnet.
+- La rama `fix/post-merge-consistency-audit` contiene esta revisión correctiva posterior a la integración.
+- Los cinco workflows previos a la fusión pasaron en el HEAD `cb98f45`. En el commit de merge, los tres workflows push observados (`World Colonies contracts`, `Contracts CI` y `Ranking indexer checks`) finalizaron correctamente. La ausencia de otros runs push no se interpreta como validación adicional.
 - Se conserva la simulación de despliegue World Chain Mainnet en fork y el benchmark de 1.000 parcelas. Los benchmarks de 100/1.000 jugadores son opcionales y ya no bloquean CI.
 - Los forks y benchmarks se ejecutan localmente en CI; no equivalen a despliegues ni transacciones públicas.
 
@@ -38,7 +38,7 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 - EOA operadora: `0x289Eb5E14F2679c1824E2FcE51Ebee6f033f4e6f`.
 - EOA Keeper: `0x05db2339B2c885CDfB3D8D3b3119653F1E9C4102`.
 - World Chain paga gas en ETH nativo, no en WLD. GasReserve convierte WLD→WETH→ETH nativo; su despliegue, configuración y autorización todavía no se ejecutaron en Mainnet.
-- Keeper y finalizador Merkle permanecen desactivados. No hay claves privadas en el repositorio.
+- Keepers y workflows Merkle permanecen desactivados hasta configurar las claves cifradas y autorizar roles separados. Una vez habilitados, el publicador y el auditor ejecutan automáticamente la raíz y las tres verificaciones; el owner conserva solo la activación manual final de claims. No hay claves privadas en el repositorio.
 
 ## 5. Economía y Uniswap v4
 
@@ -50,7 +50,7 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 - Los aportes secundarios consultan el precio vigente mediante `StateLibrary`, no hacen swaps y conservan el WLD no utilizado como pendiente.
 - La reserva de tesorería tiene un cupo máximo de 20.000.000 de tokens por temporada; los 20.000 tokens del seed inicial se descuentan del saldo de ese cupo.
 - La duración de preventa se configura explícitamente por temporada, en segundos, sin valor predeterminado. `SeasonManager` impide que la ventana de preventa empiece antes de la fecha actual o se solape con la temporada anterior.
-- El script no transfiere WLD desde el deployer ni inicializa el pool automáticamente. El seed exige que 1 WLD esté provisionado explícitamente en `SeasonLiquidityManager` y una autorización operativa expresa.
+- El deploy no siembra el pool. Tras la configuración, el owner autoriza al `OPERATOR_ADDRESS` como `seedAutomationKeeper`; el lifecycle Keeper siembra automáticamente 1 WLD + 20.000 tokens al inicio de la preventa, después de verificar que los 20.000.000 tokens están asignados en Development Treasury y que el WLD fue provisionado. Las ventas permanecen cerradas si falta algún requisito.
 - No se ha creado ni financiado un pool productivo en Mainnet. La validación de fork y los checks del commit candidato siguen siendo requisitos antes de cualquier despliegue.
 
 ## 6. Indexador, ranking y hosting
@@ -71,4 +71,4 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 6. Repetir cálculo de gas con tarifas del día y completar la revisión interna final de permisos e invariantes. No se contratará auditoría externa paga.
 7. Ejecutar la prueba de aceptación del juego y abrir la temporada solo con autorización explícita.
 
-**Estado de seguridad:** el Hook y el gestor forman parte de la candidata actual. No se declara preparación productiva hasta que todos los workflows y el smoke test de fork del commit exacto estén verdes. Mainnet no está desplegada ni financiada y no se han enviado transacciones Mainnet desde esta candidata.
+**Estado de seguridad:** el Hook y el gestor están integrados en `main`. Los checks CI aprobados no equivalen a auditoría independiente ni sustituyen el smoke test de fork/preflight del commit que se despliegue. Mainnet no está desplegada ni financiada por esta versión y no se ha autorizado ninguna operación productiva.

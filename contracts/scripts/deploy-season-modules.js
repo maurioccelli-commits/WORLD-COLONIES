@@ -37,7 +37,9 @@ const VAULT_ABI = [
   "function seasonManager() view returns(address)",
   "function MAX_WINNERS() view returns(uint256)",
   "function PRIZE_CLAIM_WINDOW() view returns(uint64)",
-  "function setSaleAuthorization(address sale,bool authorized)"
+  "function setSaleAuthorization(address sale,bool authorized)",
+  "function setAuthorizedFinalizer(uint256 seasonId,address finalizer,bool authorized)",
+  "function setAuthorizedAuditor(uint256 seasonId,address auditor,bool authorized)"
 ];
 const TOKEN_ABI = [
   "function seasonId() view returns(uint256)",
@@ -427,7 +429,9 @@ async function main({ operator: operatorOverride } = {}) {
       "function authorizedSaleModule(address) view returns(bool)",
       "function authorizedSeasonFinalizer() view returns(address)",
       "function setSaleModule(address,bool)",
-      "function setSeasonFinalizer(address)"
+      "function setSeasonFinalizer(address)",
+      "function seedAutomationKeeper() view returns(address)",
+      "function setSeedAutomationKeeper(address)"
     ], operator);
     const [liquidityOwner, liquidityWld, liquidityToken, liquiditySeasonManager, liquiditySeasonId,
       configuredCreator, configuredKeeper, feeSettler, existingHook] = await Promise.all([
@@ -513,6 +517,33 @@ async function main({ operator: operatorOverride } = {}) {
   const landSaleAddress = await landSale.getAddress();
   const avatarSaleAddress = await avatarSale.getAddress();
 
+  const merkleFinalizerAddress = process.env.MERKLE_FINALIZER_ADDRESS || "";
+  const merkleAuditorAddress = process.env.MERKLE_AUDITOR_ADDRESS || "";
+  if (Boolean(merkleFinalizerAddress) !== Boolean(merkleAuditorAddress)) {
+    throw new Error("MERKLE_FINALIZER_ADDRESS y MERKLE_AUDITOR_ADDRESS deben configurarse juntos para habilitar el flujo Merkle automático.");
+  }
+  if (merkleFinalizerAddress) {
+    if (!ethers.isAddress(merkleFinalizerAddress) || !ethers.isAddress(merkleAuditorAddress) ||
+        merkleFinalizerAddress.toLowerCase() === merkleAuditorAddress.toLowerCase() ||
+        merkleFinalizerAddress === ethers.ZeroAddress || merkleAuditorAddress === ethers.ZeroAddress) {
+      throw new Error("El finalizer y el auditor Merkle deben ser dos EOAs distintas y válidas.");
+    }
+    const [finalizerCode, auditorCode] = await Promise.all([
+      ethers.provider.getCode(merkleFinalizerAddress), ethers.provider.getCode(merkleAuditorAddress)
+    ]);
+    if (finalizerCode !== "0x" || auditorCode !== "0x") {
+      throw new Error("MERKLE_FINALIZER_ADDRESS y MERKLE_AUDITOR_ADDRESS deben ser EOAs sin código de contrato.");
+    }
+  }
+
+  const lifecycleKeeperAddress = process.env.OPERATOR_ADDRESS || "";
+  if (liquidityTreasuryAddress) {
+    if (!ethers.isAddress(lifecycleKeeperAddress) || lifecycleKeeperAddress === ethers.ZeroAddress ||
+        (await ethers.provider.getCode(lifecycleKeeperAddress)) !== "0x") {
+      throw new Error("OPERATOR_ADDRESS debe ser una EOA válida para autorizar la siembra automática del pool.");
+    }
+  }
+
   const productionInterface = new ethers.Interface(["function setLandProgression(address)"]);
   const consumablesInterface = new ethers.Interface(["function setCombatEngine(address)","function setLiquidityTreasury(address)"]);
   const combatInterface = new ethers.Interface(["function setConsumables(address)"]);
@@ -533,7 +564,11 @@ async function main({ operator: operatorOverride } = {}) {
     createSafeTransaction(vaultAddress, vaultInterface, "setSaleAuthorization", [consumablesAddress, true]),
     createSafeTransaction(consumablesAddress, consumablesInterface, "setCombatEngine", [combatAddress]),
     createSafeTransaction(combatAddress, combatInterface, "setConsumables", [consumablesAddress]),
-    createSafeTransaction(managerAddress, managerInterface, "setSeasonClosureModules", [seasonId.toString(), productionAddress, vaultAddress])
+    createSafeTransaction(managerAddress, managerInterface, "setSeasonClosureModules", [seasonId.toString(), productionAddress, vaultAddress]),
+    ...(merkleFinalizerAddress ? [
+      createSafeTransaction(vaultAddress, vaultInterface, "setAuthorizedFinalizer", [seasonId.toString(), merkleFinalizerAddress, true]),
+      createSafeTransaction(vaultAddress, vaultInterface, "setAuthorizedAuditor", [seasonId.toString(), merkleAuditorAddress, true])
+    ] : [])
   ];
   if (liquidityTreasuryAddress) {
     const liquidityInterface = new ethers.Interface(["function setLiquidityTreasury(address)"]);
@@ -541,6 +576,7 @@ async function main({ operator: operatorOverride } = {}) {
     transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSaleModule(address,bool)"]), "setSaleModule", [landSaleAddress, true]));
     transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSaleModule(address,bool)"]), "setSaleModule", [avatarSaleAddress, true]));
     transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSaleModule(address,bool)"]), "setSaleModule", [consumablesAddress, true]));
+    transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSeedAutomationKeeper(address)"]), "setSeedAutomationKeeper", [lifecycleKeeperAddress]));
     transactions.push(createSafeTransaction(landSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(avatarSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(consumablesAddress, consumablesInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
@@ -573,6 +609,10 @@ async function main({ operator: operatorOverride } = {}) {
     await (await consumables.setCombatEngine(combatAddress)).wait();
     await (await combat.setConsumables(consumablesAddress)).wait();
     await (await manager.setSeasonClosureModules(seasonId, productionAddress, vaultAddress)).wait();
+    if (merkleFinalizerAddress) {
+      await (await vault.setAuthorizedFinalizer(seasonId, merkleFinalizerAddress, true)).wait();
+      await (await vault.setAuthorizedAuditor(seasonId, merkleAuditorAddress, true)).wait();
+    }
     if (liquidityTreasuryAddress) {
       await (await manager.setSeasonLiquidityManager(seasonId, liquidityTreasuryAddress)).wait();
       // Authorize before forwarding accrued units, because setLiquidityTreasury calls recordSaleUnits.
@@ -583,6 +623,7 @@ async function main({ operator: operatorOverride } = {}) {
       await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await liquidityManager.setSeasonFinalizer(productionAddress)).wait();
+      await (await liquidityManager.setSeedAutomationKeeper(lifecycleKeeperAddress)).wait();
       await (await production.setLiquidityManager(liquidityTreasuryAddress)).wait();
       const [landAuthorized, avatarAuthorized, consumablesAuthorized, finalizer, productionLiquidityManager] = await Promise.all([
         liquidityManager.authorizedSaleModule(landSaleAddress),
@@ -609,7 +650,8 @@ async function main({ operator: operatorOverride } = {}) {
     liquidityManager: liquidityManager ? await liquidityManager.getAddress() : null,
     liquidityHook: liquidityHook ? await liquidityHook.getAddress() : null,
     liquidityFeeSettler: liquidityManager ? await liquidityManager.feeSettler() : null,
-    initialPoolSeedStatus: "PENDING_EXPLICIT_1_WLD_AND_20000_SEASON_TOKENS_AND_SEED_CALL",
+    seedAutomationKeeper: liquidityManager ? lifecycleKeeperAddress : null,
+    initialPoolSeedStatus: "PENDING_LIFECYCLE_KEEPER_AFTER_SAFE_AUTHORIZATION_AND_1_WLD_FUNDING",
     collections: {
       landNFT: landAddress, avatarNFT: avatarAddress,
       landCollection: "PLOT S" + seasonId, avatarCollection: "AVATAR S" + seasonId
@@ -626,8 +668,8 @@ async function main({ operator: operatorOverride } = {}) {
     broadcastAdministrativeTransactions: !ownerIsSafe
   };
   console.log(JSON.stringify(deploymentSummary, null, 2));
-  if (ownerIsSafe) console.log("Los contratos nuevos están desplegados; importá el JSON en Safe Transaction Builder y ejecutalo con el umbral de firmas configurado en la Safe. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
-  else console.log("Los contratos de la temporada quedaron desplegados y configurados. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
+  if (ownerIsSafe) console.log("Los contratos nuevos están desplegados; importá el JSON en Safe Transaction Builder y ejecutalo con el umbral de firmas configurado. Después, el lifecycle Keeper sembrará el pool y abrirá las ventas automáticamente cuando estén completos los fondos y el calendario.");
+  else console.log("Los contratos de la temporada quedaron desplegados y configurados. El lifecycle Keeper sembrará el pool y abrirá las ventas automáticamente cuando estén completos los fondos y el calendario.");
   return deploymentSummary;
 }
 

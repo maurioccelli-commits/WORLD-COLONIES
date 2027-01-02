@@ -469,6 +469,14 @@ async function main() {
     if ((await liquidityManager.feeAutomationKeeper()).toLowerCase() !== feeAutomationKeeper.toLowerCase()) {
       throw new Error("SeasonLiquidityManager fee automation keeper was not configured and verified.");
     }
+    const seedAutomationKeeper = process.env.OPERATOR_ADDRESS || deployer.address;
+    if (!ethers.isAddress(seedAutomationKeeper) || seedAutomationKeeper === ethers.ZeroAddress) {
+      throw new Error("OPERATOR_ADDRESS must identify the restricted lifecycle pool-seed EOA.");
+    }
+    await (await liquidityManager.setSeedAutomationKeeper(seedAutomationKeeper)).wait();
+    if ((await liquidityManager.seedAutomationKeeper()).toLowerCase() !== seedAutomationKeeper.toLowerCase()) {
+      throw new Error("SeasonLiquidityManager seed automation keeper was not configured and verified.");
+    }
     await (await liquidityHook.setPoolCreator(liquidityTreasuryAddress)).wait();
 
     // The full 20m reserve stays in Development Treasury; only the fixed manager may draw
@@ -509,16 +517,10 @@ async function main() {
       throw new Error("Season token's 20,000,000-token reserve was not retained in Development Treasury and bound to its liquidity manager.");
     }
 
-    // Never transfer WLD implicitly. Production seed requires explicit funding and opt-in.
-    if (!localWorldChainMainnetFork && process.env.SEED_INITIAL_POOL === "true") {
-      const wldBalance = await new ethers.Contract(
-        wld, ["function balanceOf(address) view returns(uint256)"], ethers.provider
-      ).balanceOf(liquidityTreasuryAddress);
-      const reservedWld = (await liquidityManager.liquidityWldAccrued()) + (await liquidityManager.pendingBatchWld());
-      if (wldBalance < ethers.parseEther("1") + reservedWld) {
-        throw new Error("Initial seed blocked: provision 1 WLD directly to SeasonLiquidityManager without consuming accrued 5% sales funds.");
-      }
-      await (await liquidityManager.seedPool(BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600))).wait();
+    // Initial pool seeding is performed by the season lifecycle Keeper only after owner setup,
+    // the complete 20m token allocation and explicit 1 WLD funding are verified.
+    if (process.env.SEED_INITIAL_POOL === "true") {
+      throw new Error("Do not seed during deployment. Authorize the lifecycle Keeper and let it seed before opening parcel sales.");
     }
 
     if (await liquidityManager.poolSeeded()) {
@@ -557,6 +559,26 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
   await (await manager.setSeasonClosureModules(seasonId, await production.getAddress(), await vault.getAddress())).wait();
+  const merkleFinalizerAddress = process.env.MERKLE_FINALIZER_ADDRESS || "";
+  const merkleAuditorAddress = process.env.MERKLE_AUDITOR_ADDRESS || "";
+  if (Boolean(merkleFinalizerAddress) !== Boolean(merkleAuditorAddress)) {
+    throw new Error("MERKLE_FINALIZER_ADDRESS and MERKLE_AUDITOR_ADDRESS must be configured together.");
+  }
+  if (merkleFinalizerAddress) {
+    if (!ethers.isAddress(merkleFinalizerAddress) || !ethers.isAddress(merkleAuditorAddress) ||
+        merkleFinalizerAddress.toLowerCase() === merkleAuditorAddress.toLowerCase() ||
+        merkleFinalizerAddress === ethers.ZeroAddress || merkleAuditorAddress === ethers.ZeroAddress) {
+      throw new Error("Merkle finalizer and auditor must be two distinct valid EOAs.");
+    }
+    const [finalizerCode, auditorCode] = await Promise.all([
+      ethers.provider.getCode(merkleFinalizerAddress), ethers.provider.getCode(merkleAuditorAddress)
+    ]);
+    if (finalizerCode !== "0x" || auditorCode !== "0x") {
+      throw new Error("Merkle finalizer and auditor addresses must be EOAs without contract code.");
+    }
+    await (await vault.setAuthorizedFinalizer(seasonId, merkleFinalizerAddress, true)).wait();
+    await (await vault.setAuthorizedAuditor(seasonId, merkleAuditorAddress, true)).wait();
+  }
   if (liquidityManager) {
     await (await liquidityManager.setSeasonFinalizer(await production.getAddress())).wait();
     await (await production.setLiquidityManager(await liquidityManager.getAddress())).wait();
@@ -873,7 +895,7 @@ async function main() {
     seasonLiquidityHookCreate2Salt: liquidityHookSalt || null,
     initialPoolTickLower,
     initialPoolTickUpper,
-    initialPoolSeedStatus: liquidityManager ? (await liquidityManager.poolSeeded() ? "SEEDED_DUAL_ASSET_1_WLD_PLUS_20000_SEASON_TOKEN" : "PENDING_EXPLICIT_1_WLD_FUNDING_AND_SEED_CALL") : "NOT_DEPLOYED",
+    initialPoolSeedStatus: liquidityManager ? (await liquidityManager.poolSeeded() ? "SEEDED_DUAL_ASSET_1_WLD_PLUS_20000_SEASON_TOKEN" : "PENDING_LIFECYCLE_KEEPER_AFTER_OWNER_SETUP_AND_1_WLD_FUNDING") : "NOT_DEPLOYED",
     liquidityTreasury: liquidityTreasuryAddress || ethers.ZeroAddress,
     gasReserve: gasReserve ? await gasReserve.getAddress() : ethers.ZeroAddress,
     gasReserveAdapter: gasReserveAdapter ? await gasReserveAdapter.getAddress() : ethers.ZeroAddress,

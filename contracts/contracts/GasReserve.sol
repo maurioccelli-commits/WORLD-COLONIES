@@ -149,7 +149,10 @@ contract GasReserve is Ownable, ReentrancyGuard {
             revert AdapterReturnedWrongAmount();
         }
 
-        uint256 forwardAmount = address(this).balance;
+        // Forward only the ETH received from this exact WLD swap. Any ETH already
+        // held by the reserve (for example, an unsolicited donation) remains protected
+        // for the owner-only, paused recovery path below.
+        uint256 forwardAmount = received;
         if (forwardAmount < desiredEth) revert AdapterReturnedWrongAmount();
         (bool ok,) = payable(operator).call{value: forwardAmount}("");
         if (!ok) revert NativeTransferFailed();

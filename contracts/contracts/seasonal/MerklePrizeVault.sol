@@ -47,7 +47,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     mapping(uint256 => bytes32) public merkleRoot;
     mapping(uint256 => bool) public rootPublished;
     mapping(uint256 => bool) public seasonFinalized;
-    // Internal administrator attestations: ranking, wallets/eligibility, and prize calculations.
+    // Independently recorded audit attestations: ranking/root, wallets/eligibility, and prize calculations.
     mapping(uint256 => mapping(uint8 => bool)) public auditCheckPassed;
     mapping(uint256 => uint64) public finalizedAt;
     mapping(uint256 => bool) public expiredPrizesSwept;
@@ -59,6 +59,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error InvalidAmount();
     error OnlyAuthorizedSale();
     error OnlyAuthorizedFinalizer();
+    error OnlyAuthorizedAuditor();
     error AuditorCannotBeFinalizer();
     error FinalizerCannotBeAuditor();
     error InsufficientUnaccountedBalance();
@@ -138,7 +139,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     }
 
     /// @notice Grants a separate, revocable role to verify the published ranking snapshot.
-    /// @dev Auditor authorization is informational/read-only; only the owner can write audit checks.
+    /// @dev Auditor authorization is separate from finalizer authorization; auditors may only record check results.
     function setAuthorizedAuditor(uint256 seasonId, address auditor, bool authorized) external onlySeasonAdmin {
         if (auditor == address(0)) revert ZeroAddress();
         (address tokenAddress,,) = seasonManager.seasons(seasonId);
@@ -211,9 +212,12 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit MerkleRootCancelled(seasonId, previousRoot);
     }
 
-    /// @notice Records one of the three administrative verifications. Only the season owner can write these checks.
-    /// @dev checkId: 0=ranking, 1=wallets/eligibility, 2=prize calculations. False revokes a prior approval.
-    function setAuditCheck(uint256 seasonId, uint8 checkId, bool passed) external onlySeasonAdmin {
+    /// @notice Records one independently computed verification after the root is published.
+    /// @dev Only the separately authorized auditor may write checks; the owner cannot bypass automated verification and retains only manual claim launch.
+    /// @dev checkId: 0=ranking/root, 1=wallets/eligibility, 2=prize calculations. False revokes a prior approval.
+    function setAuditCheck(uint256 seasonId, uint8 checkId, bool passed) external {
+        if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
+        if (!authorizedAuditors[seasonId][msg.sender]) revert OnlyAuthorizedAuditor();
         if (checkId > 2) revert InvalidAuditCheck();
         if (!rootPublished[seasonId]) revert RootNotPublished();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();

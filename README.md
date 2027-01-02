@@ -2,11 +2,11 @@
 
 Juego Web3 competitivo por temporadas para World App y World Chain. Cada temporada tiene su propio token, parcelas y avatares soulbound, producción, combate y ranking con premios en WLD.
 
-## Estado de la candidata
+## Estado de integración
 
-- Rama de trabajo: `fix/season-modules-liquidity-wiring`.
-- La candidata actual se mantiene en revisión; no se ha fusionado ni desplegado en producción.
-- La candidata no se ha desplegado en producción ni ha enviado transacciones Mainnet.
+- Integración principal: PR #40 fusionada en `main` mediante Squash merge (`7813e6a9bf8eed9cc3016e15f14ab12697c67ba7`).
+- Rama de revisión correctiva actual: `fix/post-merge-consistency-audit`.
+- Esta versión integrada no se ha desplegado en World Chain Mainnet ni ha inicializado un pool productivo.
 - La Mini App de producción está diseñada exclusivamente para World App en World Chain Mainnet (chain ID 480). No hay soporte de producción para MetaMask, WalletConnect ni billeteras externas.
 - World ID es opcional y solo verifica humanidad: no otorga ventajas en economía, combate, ranking, elegibilidad ni premios.
 
@@ -71,11 +71,11 @@ La vista Render de desarrollo es una vista previa técnica y no equivale a una M
 
 ## Estado de validación y seguridad
 
-- La CI se está reejecutando tras retirar los flujos de testnet y los benchmarks opcionales de jugadores. Se conserva la simulación de despliegue Mainnet en fork y el benchmark de 1.000 parcelas.
+- Sobre el HEAD de la PR #40, los cinco workflows previos a la fusión finalizaron correctamente. Sobre el commit de merge `7813e6a9`, los tres workflows push observados (`World Colonies contracts`, `Contracts CI` y `Ranking indexer checks`) finalizaron correctamente. Esto no sustituye la revisión interna ni una auditoría independiente.
 - Falta validar end-to-end las operaciones agrupadas con World App/MiniKit. El flag `WC_WORLD_APP_BATCH_READY` permanece desactivado.
 - El indexador no está alojado y `rankingApiUrl` sigue vacío. El worker Merkle y su workflow están incorporados, con permiso de publicación limitado y revocable por temporada; permanecen desactivados hasta configurar y autorizar la wallet.
 - No se contratará auditoría externa paga; la validación continúa mediante pruebas automatizadas, análisis estático y revisión interna.
-- No se ha fusionado, desplegado ni enviado transacciones desde esta candidata.
+- La PR #40 está fusionada. No se ha desplegado esta versión en Mainnet ni se ha sembrado liquidez productiva; no se debe interpretar la CI verde como autorización de despliegue.
 
 ## Documentación vigente
 

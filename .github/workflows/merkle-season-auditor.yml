@@ -29,6 +29,7 @@ jobs:
       - name: Validate independent auditor configuration
         env:
           MERKLE_AUDITOR_ADDRESS: ${{ vars.MERKLE_AUDITOR_ADDRESS }}
+          MERKLE_AUDITOR_PRIVATE_KEY: ${{ secrets.MERKLE_AUDITOR_PRIVATE_KEY }}
           WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
           WORLDCHAIN_AUDIT_RPC_URL: ${{ secrets.WORLDCHAIN_AUDIT_RPC_URL }}
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
@@ -37,6 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$MERKLE_AUDITOR_ADDRESS" || { echo "Missing MERKLE_AUDITOR_ADDRESS"; exit 1; }
+          test -n "$MERKLE_AUDITOR_PRIVATE_KEY" || { echo "Missing MERKLE_AUDITOR_PRIVATE_KEY"; exit 1; }
           test -n "$WORLDCHAIN_RPC_URL" || { echo "Missing WORLDCHAIN_RPC_URL"; exit 1; }
           test -n "$WORLDCHAIN_AUDIT_RPC_URL" || { echo "Missing WORLDCHAIN_AUDIT_RPC_URL"; exit 1; }
           test "$WORLDCHAIN_RPC_URL" != "$WORLDCHAIN_AUDIT_RPC_URL" || { echo "Audit RPC must be a separate endpoint"; exit 1; }
@@ -52,9 +54,10 @@ jobs:
       - name: Install dependencies
         run: npm ci --include=optional --no-audit --no-fund
 
-      - name: Rebuild snapshot independently in read-only mode
+      - name: Run three independent checks and record attestations on-chain
         env:
           MERKLE_AUDITOR_ADDRESS: ${{ vars.MERKLE_AUDITOR_ADDRESS }}
+          MERKLE_AUDITOR_PRIVATE_KEY: ${{ secrets.MERKLE_AUDITOR_PRIVATE_KEY }}
           WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
           WORLDCHAIN_AUDIT_RPC_URL: ${{ secrets.WORLDCHAIN_AUDIT_RPC_URL }}
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}

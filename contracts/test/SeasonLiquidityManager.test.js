@@ -494,14 +494,18 @@ describe("SeasonLiquidityManager", function () {
       .to.be.revertedWithCustomError(liquidity, "SeasonNotActive");
   });
 
-  it("rejects non-owner seeding and a second pool initialization", async function () {
-    const { outsider, clock, liquidity } = await fixture();
+  it("allows only the configured lifecycle keeper to perform the fixed one-time seed", async function () {
+    const { owner, outsider, liquidity } = await fixture();
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await expect(liquidity.connect(outsider).seedPool(now + 3600))
       .to.be.revertedWithCustomError(liquidity, "OwnableUnauthorizedAccount");
-    await seed(liquidity);
-    await expect(liquidity.cancelUnseededPool()).to.be.revertedWithCustomError(liquidity, "PoolAlreadySeeded");
-    await expect(seed(liquidity)).to.be.revertedWithCustomError(liquidity, "PoolAlreadySeeded");
+    await expect(liquidity.connect(outsider).setSeedAutomationKeeper(outsider.address))
+      .to.be.revertedWithCustomError(liquidity, "OwnableUnauthorizedAccount").withArgs(outsider.address);
+    await liquidity.connect(owner).setSeedAutomationKeeper(outsider.address);
+    await liquidity.connect(outsider).seedPool(now + 3600);
+    expect(await liquidity.poolSeeded()).to.equal(true);
+    await expect(liquidity.connect(outsider).seedPool(now + 3600))
+      .to.be.revertedWithCustomError(liquidity, "PoolAlreadySeeded");
   });
 
   it("protects pending sales-funded liquidity from post-season residual withdrawals", async function () {

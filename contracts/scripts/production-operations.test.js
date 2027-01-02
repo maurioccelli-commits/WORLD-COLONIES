@@ -139,7 +139,11 @@ test("initial liquidity can be seeded before presale without opening token tradi
   assert.match(liquidityManager, /seasonManager\.isSeasonActive\(seasonId\)/);
   assert.match(liquidityManager, /seasonManager\.emergencyPaused\(\)/);
   assert.match(liquidityManager, /block\.timestamp >= endTime/);
-  assert.match(lifecycleKeeper, /initial-liquidity-not-seeded/);
+  assert.match(lifecycleKeeper, /ensureInitialPoolSeeded/);
+  assert.match(lifecycleKeeper, /seedPool\(deadline/);
+  assert.match(lifecycleKeeper, /waiting-for-presale-window/);
+  assert.match(lifecycleKeeper, /requiredSeasonAllocation/);
+  assert.match(liquidityManager, /onlyOwnerOrSeedAutomationKeeper/);
   assert.match(lifecycleWorkflow, /vars\.SEASON_LIFECYCLE_KEEPER_ENABLED == 'YES'/);
 });
 
@@ -182,11 +186,13 @@ test("lifecycle keeper closes production; Merkle root publisher only consumes th
 
 test("populated-season benchmark activates claims immediately after the three admin checks", () => {
   assert.match(seasonBenchmark, /keepers\.prizeAuditChecks/);
+  assert.match(seasonBenchmark, /setAuthorizedAuditor/);
+  assert.match(seasonBenchmark, /vault\.connect\(auditor\)\.setAuditCheck/);
   assert.match(seasonBenchmark, /vault\.finalizeSeason\(seasonId\)/);
   assert.doesNotMatch(seasonBenchmark, /MERKLE_REVIEW_PERIOD|reviewEndsAt/);
 });
 
-test("Merkle workers cannot approve the admin stages or activate claims; owner retains manual control", () => {
+test("Merkle publisher cannot approve checks; auditor records them and owner launches claims", () => {
   assert.match(merkleFinalizer, /seasonCount\(\)/);
   assert.match(merkleFinalizer, /productionEngineForSeason\(seasonId\)/);
   assert.match(merkleFinalizer, /prizeVaultForSeason\(seasonId\)/);
@@ -194,18 +200,21 @@ test("Merkle workers cannot approve the admin stages or activate claims; owner r
   assert.match(merkleFinalizer, /publishMerkleRoot\(/);
   assert.match(merkleFinalizer, /auditCheckPassed\(seasonId, checkId\)/);
   assert.doesNotMatch(merkleFinalizer, /MERKLE_REVIEW_PERIOD|vault\.finalizeSeason\(/);
-  assert.match(merkleAuditor, /buildSeasonSnapshot/);
+  assert.match(merkleAuditor, /independentlyRebuildSnapshot/);
+  assert.doesNotMatch(merkleAuditor, /require\("\.\/ranking-indexer"\)/);
   assert.match(merkleAuditor, /assertSnapshotMatches/);
   assert.match(merkleAuditor, /requestedSeason === null/);
   assert.match(merkleAuditor, /Array\.from\(\{ length: seasonCount \}/);
   assert.match(merkleAuditor, /legacy-vault-or-auditor-role-not-supported/);
-  assert.doesNotMatch(merkleAuditor, /vault\.setAuditCheck\(/);
-  assert.doesNotMatch(merkleAuditor, /setAuthorizedFinalizer|cancelMerkleRoot|finalizeSeason/);
+  assert.match(merkleAuditor, /vaultWriter\.setAuditCheck\(/);
+  assert.doesNotMatch(merkleAuditor, /setAuthorizedFinalizer\(|cancelMerkleRoot\(|vaultWriter\.finalizeSeason\(/);
   assert.match(merkleVault, /setAuthorizedFinalizer\(uint256 seasonId, address finalizer, bool authorized\)/);
   assert.match(merkleVault, /setAuthorizedAuditor\(uint256 seasonId, address auditor, bool authorized\)/);
   assert.match(merkleVault, /AuditorCannotBeFinalizer/);
   assert.match(merkleVault, /FinalizerCannotBeAuditor/);
-  assert.match(merkleVault, /function setAuditCheck\(uint256 seasonId, uint8 checkId, bool passed\) external onlySeasonAdmin/);
+  assert.match(merkleVault, /function setAuditCheck\(uint256 seasonId, uint8 checkId, bool passed\) external/);
+  assert.match(merkleVault, /authorizedAuditors\[seasonId\]\[msg\.sender\]/);
+  assert.match(merkleVault, /OnlyAuthorizedAuditor/);
   assert.doesNotMatch(merkleVault, /MERKLE_REVIEW_PERIOD|MerkleReviewPeriodActive/);
   assert.match(merkleVault, /function finalizeSeason\(uint256 seasonId\) external onlySeasonAdmin/);
   assert.doesNotMatch(merkleVault, /onlySeasonAdminOrAuditor/);
@@ -216,9 +225,10 @@ test("Merkle workers cannot approve the admin stages or activate claims; owner r
   assert.match(merkleWorkerWorkflow, /vars\.MERKLE_FINALIZER_ADDRESS/);
   assert.match(merkleWorkerWorkflow, /FINALIZER_NETWORK: worldchain/);
   assert.match(merkleAuditorWorkflow, /vars\.ENABLE_MERKLE_AUDITOR == 'YES'/);
-  assert.doesNotMatch(merkleAuditorWorkflow, /MERKLE_AUDITOR_PRIVATE_KEY/);
-  assert.doesNotMatch(merkleAuditor, /new ethers\.Wallet\(privateKey/);
-  assert.match(merkleAuditor, /read-only RPC calls; an address is sufficient/);
+  assert.match(merkleAuditorWorkflow, /MERKLE_AUDITOR_PRIVATE_KEY/);
+  assert.match(merkleAuditor, /new ethers\.Wallet\(auditorKey, txProvider\)/);
+  assert.match(merkleAuditor, /separate audit RPC/);
+  assert.match(merkleAuditor, /independentlyRebuildSnapshot/);
   assert.doesNotMatch(merkleAuditor, /WORLDCHAIN_MAX_TX_GAS|maxTxGas/);
   assert.doesNotMatch(merkleAuditorWorkflow, /WORLDCHAIN_MAX_TX_GAS/);
   assert.match(merkleAuditorWorkflow, /WORLDCHAIN_AUDIT_RPC_URL/);

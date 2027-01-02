@@ -14,7 +14,7 @@ Este documento describe la arquitectura de la candidata actual. Para las reglas 
 ### Núcleo de temporada
 
 - `SeasonManager`: temporadas, fases, módulos y permisos.
-- `SeasonToken`: ERC-20 de temporada y ledger de elegibilidad.
+- `SeasonToken`: ERC-20 de temporada y ledger de elegibilidad. Su nombre y símbolo son datos públicos on-chain desde la creación; durante la preventa, la DApp los mantiene ocultos y los revela al inicio oficial de la temporada. La exposición on-chain es conocida y aceptada por diseño.
 - `SeasonalLandNFT` / `SeasonalLandSale`: parcelas soulbound y ventas agrupadas atómicas.
 - `CombatAvatarNFT` / `CombatAvatarSale`: avatares soulbound.
 - `LandProgression`: niveles 1–10, especializaciones y defensa automática.
@@ -88,16 +88,16 @@ El 5% WLD de todas las ventas se registra en `SeasonLiquidityManager` mediante u
 
 ## 6. Operación y seguridad
 
-- El owner actual es una cuenta individual; no hay Safe 2-de-3 configurada.
+- `SeasonManager.owner()` se configura con la EOA controladora aprobada; la Safe 1/1 se valida por separado y no debe confundirse con esa EOA.
 - La creación de temporada y parámetros iniciales son operaciones administrativas.
 - El script y workflow del worker Merkle están implementados. Permanecen desactivados hasta que se configure explícitamente la variable de habilitación, la clave operativa separada, la red y el permiso limitado/revocable por temporada.
 - La pausa de módulos de juego no pausa transferencias ERC-20 ni swaps DEX externos.
 - No hay auditoría externa.
 - No desplegar Mainnet ni crear infraestructura paga sin autorización explícita.
 
-## 7. Estado de la candidata
+## 7. Estado de integración y pendientes
 
-- La candidata actual está en PR #40, en draft y sin fusionar.
-- No hay despliegue Mainnet ni pool Uniswap financiado.
-- Los checks de CI deben comprobarse sobre el HEAD exacto de PR #40; los resultados de commits anteriores no acreditan la candidata actual.
-- Falta prueba end-to-end real de World App/MiniKit (incluido el máximo de parcelas por UserOperation), indexador alojado, automatización del cierre Merkle, gestor de liquidez y confirmación de precios. No se ha contratado auditoría externa.
+- PR #40 está fusionada en `main` mediante Squash merge; commit `7813e6a9bf8eed9cc3016e15f14ab12697c67ba7`.
+- Los cinco workflows previos a la fusión pasaron; tres workflows push observados sobre el commit de merge también finalizaron correctamente.
+- No hay despliegue Mainnet ni pool Uniswap productivo financiado.
+- Falta prueba end-to-end real de World App/MiniKit (incluido el máximo de parcelas por UserOperation), indexador alojado, automatización operativa del cierre Merkle y smoke test de fork sobre el commit que se despliegue. No se ha contratado auditoría externa.

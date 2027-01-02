@@ -75,6 +75,21 @@ describe("GasReserve", function () {
     expect(await wld.balanceOf(dev.address)).to.equal(ethers.parseEther("99"));
   });
 
+  it("does not let the Keeper forward native ETH already held by the reserve", async function () {
+    const { reserve, safe, operator, keeper, target } = await fixture();
+    const donated = ethers.parseEther("0.01");
+    await safe.sendTransaction({ to: await reserve.getAddress(), value: donated });
+    const operatorBefore = await ethers.provider.getBalance(operator);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+
+    await reserve.connect(keeper).refill(
+      ethers.parseEther("1"), target, now + 300
+    );
+
+    expect(await ethers.provider.getBalance(operator) - operatorBefore).to.equal(target);
+    expect(await ethers.provider.getBalance(await reserve.getAddress())).to.equal(donated);
+  });
+
   it("lets the Safe update fixed ETH minimum and target", async function () {
     const { reserve, safe, keeper } = await fixture();
     const nextMin = ethers.parseEther("0.002");

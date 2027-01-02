@@ -26,6 +26,11 @@ const TOKEN_ABI = [
 const LIQUIDITY_ABI = [
   "function poolSeeded() view returns(bool)",
   "function pendingBatchWld() view returns(uint256)",
+  "function liquidityWldAccrued() view returns(uint256)",
+  "function seedAutomationKeeper() view returns(address)",
+  "function wld() view returns(address)",
+  "function seasonToken() view returns(address)",
+  "function seedPool(uint256 deadline) returns(uint256)",
   "function processPendingLiquidity(uint256 deadline) returns(uint256 wldSpent,uint256 seasonTokenSpent)"
 ];
 const PRODUCTION_ABI = [
@@ -78,6 +83,59 @@ async function retryPendingLiquidity({ liquidityAddress, provider, operator, max
   }
 }
 
+async function ensureInitialPoolSeeded({ liquidityAddress, provider, operator, maxTxGas }) {
+  const liquidity = new ethers.Contract(liquidityAddress, LIQUIDITY_ABI, operator);
+  if (await liquidity.poolSeeded()) return "already-seeded";
+  const keeper = await liquidity.seedAutomationKeeper();
+  if (keeper.toLowerCase() !== operator.address.toLowerCase()) return "awaiting-owner-keeper-authorization";
+
+  const [wldAddress, tokenAddress, pending, accrued] = await Promise.all([
+    liquidity.wld(), liquidity.seasonToken(), liquidity.pendingBatchWld(), liquidity.liquidityWldAccrued()
+  ]);
+  const wld = new ethers.Contract(wldAddress, ["function balanceOf(address) view returns(uint256)"], provider);
+  const token = new ethers.Contract(tokenAddress, [
+    "function balanceOf(address) view returns(uint256)",
+    "function availableLiquidityReserve() view returns(uint256)",
+    "function liquidityManager() view returns(address)",
+    "function liquidityTreasury() view returns(address)",
+    "function liquidityReleased() view returns(uint256)",
+    "function liquidityMintCap() view returns(uint256)",
+    "function liquidityMinted() view returns(uint256)",
+    "function liquidityTreasuryConfigured() view returns(bool)"
+  ], provider);
+  const [wldBalance, tokenBalance, tokenReserve, configured, configuredManager, treasuryAddress, released, mintCap, minted] = await Promise.all([
+    wld.balanceOf(liquidityAddress), token.balanceOf(liquidityAddress), token.availableLiquidityReserve(),
+    token.liquidityTreasuryConfigured(), token.liquidityManager(), token.liquidityTreasury(),
+    token.liquidityReleased(), token.liquidityMintCap(), token.liquidityMinted()
+  ]);
+  const treasuryBalance = await token.balanceOf(treasuryAddress);
+  const requiredSeasonAllocation = ethers.parseEther("20000000");
+  if (!configured || configuredManager.toLowerCase() !== liquidityAddress.toLowerCase() ||
+      mintCap !== requiredSeasonAllocation || minted !== requiredSeasonAllocation ||
+      released !== 0n || treasuryBalance !== requiredSeasonAllocation) {
+    return "awaiting-complete-20m-season-token-allocation";
+  }
+  if (wldBalance < ethers.parseEther("1") + pending + accrued ||
+      tokenBalance + tokenReserve < ethers.parseEther("20000")) {
+    return "awaiting-initial-seed-funds";
+  }
+
+  const latest = await provider.getBlock("latest");
+  const deadline = BigInt(latest.timestamp) + 300n;
+  const selected = await selectMaxSafeBatch({
+    provider,
+    maxBatch: 1,
+    maxTxGas,
+    estimate: () => liquidity.seedPool.estimateGas(deadline)
+  });
+  const tx = await liquidity.seedPool(deadline, { gasLimit: selected.gasLimit });
+  const receipt = await tx.wait();
+  if (!receipt || receipt.status !== 1 || !(await liquidity.poolSeeded())) {
+    throw new Error("La siembra inicial de 1 WLD + 20.000 tokens no quedó confirmada on-chain.");
+  }
+  return "seeded";
+}
+
 async function openScheduledSales({ manager, provider, seasonId, season }) {
   const now = BigInt((await provider.getBlock("latest")).timestamp);
   if (now >= BigInt(season.endTime)) return "season-ended";
@@ -116,10 +174,17 @@ async function openScheduledSales({ manager, provider, seasonId, season }) {
     if (now < BigInt(active.endTime)) return "another-season-sales-active";
   }
 
+  const presaleDuration = BigInt(await manager.landPresaleDuration(seasonId));
+  const seasonStart = BigInt(season.startTime);
+  if (seasonStart < presaleDuration) return "invalid-presale-window";
+  if (now < seasonStart - presaleDuration) return "waiting-for-presale-window";
+
   const liquidityAddress = await manager.seasonLiquidityManager(seasonId);
   if (liquidityAddress.toLowerCase() === ZERO) return "liquidity-manager-not-configured";
-  const liquidity = new ethers.Contract(liquidityAddress, LIQUIDITY_ABI, manager.runner);
-  if (!(await liquidity.poolSeeded())) return "initial-liquidity-not-seeded";
+  const seedStatus = await ensureInitialPoolSeeded({
+    liquidityAddress, provider, operator: manager.runner, maxTxGas: BigInt(required("WORLDCHAIN_MAX_TX_GAS"))
+  });
+  if (seedStatus !== "seeded" && seedStatus !== "already-seeded") return "initial-pool-" + seedStatus;
 
   const tx = await manager.openLandSales(seasonId);
   const receipt = await tx.wait();
@@ -247,4 +312,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { openScheduledSales, retryPendingLiquidity, finalizeSeason, main };
+module.exports = { ensureInitialPoolSeeded, openScheduledSales, retryPendingLiquidity, finalizeSeason, main };

@@ -8,9 +8,9 @@ Este runbook describe los pasos posteriores a la integración en `main`. Ningún
 
 ## 1. Estado actual
 
-- La integración de liquidez estacional está incorporada en la candidata actual.
-- Validar CI y smoke test de fork sobre el commit exacto que se pretende desplegar.
-- No utilizar resultados históricos de CI como aprobación de la candidata. Todos los checks obligatorios deben finalizar correctamente sobre el HEAD exacto de la PR que se pretende fusionar o desplegar.
+- La integración de liquidez estacional está incorporada en `main` mediante PR #40 (Squash merge `7813e6a9bf8eed9cc3016e15f14ab12697c67ba7`).
+- Los cinco workflows previos a la fusión pasaron en el HEAD de la PR; tres workflows push observados sobre el commit de merge también finalizaron correctamente.
+- Antes de desplegar, volver a validar el HEAD exacto que se pretende desplegar y ejecutar el smoke test de fork correspondiente. Los resultados de otro commit no son una aprobación del nuevo HEAD.
 - La compilación, las pruebas, la simulación de despliegue y los benchmarks de fork solo validan el commit concreto ejecutado; no equivalen a despliegue ni a prueba operativa en World Chain Mainnet.
 - El despliegue Mainnet sigue bloqueado hasta completar el preflight, las decisiones/variables por temporada, la preparación operativa y la autorización explícita.
 
@@ -56,7 +56,7 @@ No pegar claves privadas en chat, issues, repositorio ni logs. Las firmas de Saf
 
 ## 5. Liquidez Uniswap v4
 
-La integración incluye `SeasonLiquidityHook`, desplegado con CREATE2 y asociado al `PoolKey`. La integración base está en `main`; los cambios de la candidata actual deben validarse con CI y smoke test de fork sobre el HEAD exacto antes de desplegar. Aún no está desplegada en Mainnet ni existe un pool productivo financiado; siguen siendo obligatorios el preflight, la configuración de parámetros y la autorización/firma de las operaciones reales.
+La integración incluye `SeasonLiquidityHook`, desplegado con CREATE2 y asociado al `PoolKey`. La integración está incorporada en `main`; el commit exacto que se despliegue debe validarse con CI y smoke test de fork antes de cualquier operación Mainnet. Aún no está desplegada en Mainnet ni existe un pool productivo financiado; siguen siendo obligatorios el preflight, la configuración de parámetros y la autorización/firma de las operaciones reales.
 
 - La primera posición se inicializa con 1 WLD + 20.000 tokens de la temporada, en una operación atómica. El origen de ambos activos debe estar provisionado y verificado explícitamente; el script no debe transferir fondos de forma implícita.
 - El precio inicial surge de la proporción aportada. No se garantiza ni se fija un precio posterior.
@@ -67,7 +67,7 @@ La integración incluye `SeasonLiquidityHook`, desplegado con CREATE2 y asociado
 - La posición secundaria es una NFT distinta de la posición inicial y usa fee 3000, tick spacing 60 y rango −887.220/+887.220.
 - El Hook forma parte del `PoolKey` al inicializar el pool. Lleva inventario por pool y revierte swaps o retiros que lo dejen por debajo de `SEASON_TOKEN_MIN_POOL_RESERVE`.
 - `SEASON_TOKEN_MIN_POOL_RESERVE` debe definirse explícitamente por temporada; no existe un mínimo económico predeterminado.
-- `SEED_INITIAL_POOL` debe permanecer en `false` por defecto. El script no transfiere WLD ni inicializa automáticamente el pool. Tras desplegar, provisionar manualmente 1 WLD al `SeasonLiquidityManager`; solo entonces autorizar el seed dual.
+- El deploy nunca inicializa el pool. Durante la configuración, el owner autoriza `OPERATOR_ADDRESS` como `seedAutomationKeeper` mediante la operación Safe generada. El Keeper de ciclo de vida espera el inicio exacto de la preventa y verifica los 20.000.000 tokens completos en Development Treasury, su vínculo con el manager y 1 WLD disponible en `SeasonLiquidityManager`; entonces ejecuta el seed atómico de 1 WLD + 20.000 tokens y abre las ventas. Si falta cualquier requisito, no abre ventas. El 1 WLD debe provisionarse explícitamente antes de la ventana de preventa.
 - No utilizar el pozo de premios ni las tesorerías de desarrollo/creador para financiar liquidez.
 - Las comisiones de ambas posiciones LP se cobran una vez cada 24 horas: WLD directo a la tesorería fija del creador y token de temporada intercambiado en el mismo pool por WLD para esa misma cuenta. El contrato cobra ambas posiciones atómicamente y el Keeper usa `minWldOut` calculado con la tolerancia explícita `SEASON_LP_FEE_MAX_SLIPPAGE_BPS`.
 - El workflow `Seasonal LP fee keeper` de GitHub Actions es independiente de Render, hace polling horario para reintentos y el contrato solo permite una liquidación exitosa cada 24 horas. Está deshabilitado por defecto y solo corre en `main` con `SEASON_LP_FEE_KEEPER_ENABLED=YES`. Antes de habilitarlo, desplegar la versión actualizada, configurar `SEASON_LIQUIDITY_MANAGER_ADDRESSES`, `SEASON_LP_FEE_KEEPER_ADDRESS`, `SEASON_LP_FEE_MAX_SLIPPAGE_BPS` y los secretos `SEASON_LP_FEE_KEEPER_PRIVATE_KEY` y `WORLDCHAIN_RPC_URL`. La dirección del Keeper debe coincidir con la EOA autorizada on-chain. El owner puede rotar esa EOA.
@@ -90,7 +90,7 @@ Orden:
 2. Configurar `DATABASE_URL`, RPC Mainnet, SeasonManager y bloque real de despliegue.
 3. Confirmar `/health` con chain ID 480 y DB conectada; probar `/api/seasons/<seasonId>/ranking`.
 4. Configurar `rankingApiUrl` en el frontend y validar desde World App.
-5. El Keeper diario de comisiones LP corre en GitHub Actions, no en Render; mantenerlo deshabilitado hasta desplegar y verificar los contratos y configurar sus secretos/variables. El Keeper y finalizador Merkle de ranking no forman parte del Blueprint inicial; se incorporarán solo después de desplegar contratos, revisar Safe, roles, claves dedicadas y presupuestos de ETH.
+5. El Keeper diario de comisiones LP corre en GitHub Actions, no en Render; mantenerlo deshabilitado hasta desplegar y verificar los contratos y configurar sus secretos/variables. El lifecycle Keeper, el publicador Merkle y el auditor Merkle también corren fuera del Blueprint. Habilitarlos solo después de configurar la Safe, autorizar roles separados por temporada y cargar las claves dedicadas.
 6. Verificar logs, persistencia de PostgreSQL y recuperación de escaneos.
 
 No activar Keeper ni finalizador solo por crear los servicios. Mantener secretos exclusivamente en variables cifradas de Render.
@@ -98,10 +98,11 @@ No activar Keeper ni finalizador solo por crear los servicios. Mantener secretos
 ## 8. Cierre de temporada y ranking
 
 - El indexador debe reconstruir score, métricas, parcelas y snapshot al bloque exacto.
-- El finalizador opera después del cierre y liquidación de producción; la raíz Merkle requiere revisión operativa.
-- La wallet finalizadora tiene permiso limitado por temporada y revocable por Safe; no puede administrar ventas, módulos ni tesorerías.
+- Tras el cierre exacto y la liquidación de producción, el finalizador publica automáticamente la raíz Merkle. El auditor usa un RPC separado y una implementación independiente del indexador para verificar ranking/raíz, wallets/elegibilidad y cálculo de premios; registra los tres resultados on-chain.
+- Solo el auditor EOA autorizado puede escribir las tres verificaciones. El owner no puede marcarlas manualmente ni omitirlas; cuando las tres están correctas, el administrador ejecuta manualmente `finalizeSeason` para habilitar claims.
+- Finalizador y auditor son EOAs distintas, con permisos limitados por temporada y revocables por Safe. El finalizador solo publica la raíz; el auditor solo registra verificaciones. Ninguno administra ventas, módulos ni tesorerías.
 - El ganador debe cumplir la elegibilidad, quemar el token de la temporada equivalente a su puntuación exacta y recibir WLD en la misma transacción atómica.
-- La wallet finalizadora necesita ETH nativo suficiente para gas. No usar la Safe ni la Keeper como wallet finalizadora.
+- Ambas wallets necesitan ETH nativo suficiente para gas. No usar la Safe ni la Keeper de LP como finalizador o auditor.
 
 ## 9. Condiciones de no-go
 
