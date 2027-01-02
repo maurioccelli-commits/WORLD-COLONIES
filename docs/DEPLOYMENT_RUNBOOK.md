@@ -52,6 +52,7 @@ Antes de firmar, verificar:
 - ventas detenidas hasta completar todas las verificaciones.
 
 No pegar claves privadas en chat, issues, repositorio ni logs. Las firmas de Safe y transacciones Mainnet las realiza el usuario desde su wallet.
+- Aislar claves: `DEPLOYER_PRIVATE_KEY` es la única cuenta por defecto de Hardhat para despliegue/verificación; `OPERATOR_PRIVATE_KEY` la cargan explícitamente Lifecycle Keeper y cierre manual de recuperación; `MERKLE_FINALIZER_PRIVATE_KEY` la carga únicamente el publicador Merkle. Nunca usar una clave de keeper como signer general de despliegue.
 
 ## 5. Liquidez Uniswap v4
 
