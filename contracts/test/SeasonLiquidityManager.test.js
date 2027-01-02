@@ -505,7 +505,7 @@ describe("SeasonLiquidityManager", function () {
   });
 
   it("protects pending sales-funded liquidity from post-season residual withdrawals", async function () {
-    const { owner, treasury, wld, clock, liquidity } = await fixture();
+    const { owner, treasury, wld, cly, clock, liquidity } = await fixture();
     await seed(liquidity);
     const Reporter = await ethers.getContractFactory("MockLiquiditySaleModule");
     const sales = await Reporter.deploy(await wld.getAddress(), await liquidity.getAddress());
@@ -521,6 +521,8 @@ describe("SeasonLiquidityManager", function () {
     expect(protectedWld).to.equal(ethers.parseEther("0.30"));
     const wldBalance = await wld.balanceOf(await liquidity.getAddress());
     await expect(liquidity.withdrawResidual(await wld.getAddress(), treasury.address, wldBalance))
+      .to.be.revertedWithCustomError(liquidity, "ProtectedLiquidityFunds");
+    await expect(liquidity.withdrawResidual(await cly.getAddress(), treasury.address, 1))
       .to.be.revertedWithCustomError(liquidity, "ProtectedLiquidityFunds");
 
     const withdrawableWld = wldBalance - protectedWld;
