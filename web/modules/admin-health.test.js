@@ -54,17 +54,14 @@ test("admin panel checks EOA contract ownership and the Safe separately",()=>{
  assert.doesNotMatch(admin,/owner.toLowerCase()!==cfg.admin.safeAddress/);
 });
 
-test("ranking health probe compares the heap with persistent historical ranking scores, not transferable provenance",()=>{
+test("ranking health probe uses the external indexer and does not depend on RankingEngine",()=>{
  const fs=require("node:fs");
  const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
- assert.match(admin,/ranking\.topEntries\(100\)/);
- assert.match(admin,/rankingScoreOf\(account\)/);
- assert.doesNotMatch(admin,/tokenRead\.eligibleBalanceOf\(account\)/);
- assert.match(admin,/ranking\.seasonToken\(\)/);
- assert.match(admin,/snapshot\.entries\.slice\(0,100\)/);
- assert.match(admin,/Puntuación \"\+tokenSymbol/);
- assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,5\)/);
- assert.match(admin,/managerCheck\.emergencyPaused\(\)/);
+ assert.match(admin,/fetchExternalRanking\(seasonId\)/);
+ assert.match(admin,/snapshot\.entries/);
+ assert.doesNotMatch(admin,/ranking\.topEntries\(100\)/);
+ assert.doesNotMatch(admin,/rankingEngineOf/);
+ assert.doesNotMatch(admin,/isModuleOperational\(seasonId,5\)/);
 });
 
 test("overall health cannot be OK until every registered module has been checked",()=>{
@@ -110,30 +107,29 @@ test("combat health probe degrades when its required production module is not op
 });
 
 
-test("ranking health probe reports production and ranking dependencies instead of a false healthy state",()=>{
+test("ranking health probe reports external snapshot and production finality",()=>{
  const fs=require("node:fs");
  const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/fetchExternalRanking\(seasonId\)/);
  assert.match(admin,/tokenRead\.productionFinalized\(\)/);
- assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,2\)/);
- assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,5\)/);
- assert.match(admin,/productionBlocked/);
+ assert.doesNotMatch(admin,/RankingEngine no está configurado/);
+ assert.doesNotMatch(admin,/isModuleOperational\(seasonId,5\)/);
 });
-test("prize finalization health checks production, ranking, prize-processing and emergency dependencies",()=>{
+test("prize finalization health checks production, prize-processing and emergency dependencies without RankingEngine",()=>{
  const fs=require("node:fs");
  const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
- assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,5\)/);
  assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,6\)/);
  assert.match(admin,/tokenRead\.productionFinalized\(\)/);
  assert.match(admin,/emergencyPaused/);
+ assert.doesNotMatch(admin,/isModuleOperational\(seasonId,5\)/);
 });
-test("reward claim health degrades when the claims module or global state blocks claims",()=>{
+test("reward claim health checks claims module and global pause without legacy allocation state",()=>{
  const fs=require("node:fs");
  const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
  assert.match(admin,/managerCheck\.isModuleOperational\(seasonId,7\)/);
- assert.match(admin,/claimsBlocked/);
+ assert.match(admin,/!claimsOperational\|\|Number\(claimsState\)!==0\|\|emergencyPaused/);
+ assert.doesNotMatch(admin,/allocationProgress/);
 });
-
-
 test("player rules display persistent ranking points and the 100-position prize schedule",()=>{
  const fs=require("node:fs");
  const root=require("node:path").resolve(__dirname,"../..");
