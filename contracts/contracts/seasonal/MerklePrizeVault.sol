@@ -47,7 +47,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     mapping(uint256 => bytes32) public merkleRoot;
     mapping(uint256 => bool) public rootPublished;
     mapping(uint256 => bool) public seasonFinalized;
-    // Internal administrator attestations: ranking, wallets/eligibility, and prize calculations.
+    // Independently recorded audit attestations: ranking/root, wallets/eligibility, and prize calculations.
     mapping(uint256 => mapping(uint8 => bool)) public auditCheckPassed;
     mapping(uint256 => uint64) public finalizedAt;
     mapping(uint256 => bool) public expiredPrizesSwept;
@@ -138,7 +138,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     }
 
     /// @notice Grants a separate, revocable role to verify the published ranking snapshot.
-    /// @dev Auditor authorization is informational/read-only; only the owner can write audit checks.
+    /// @dev Auditor authorization is separate from finalizer authorization; auditors may only record check results.
     function setAuthorizedAuditor(uint256 seasonId, address auditor, bool authorized) external onlySeasonAdmin {
         if (auditor == address(0)) revert ZeroAddress();
         (address tokenAddress,,) = seasonManager.seasons(seasonId);
