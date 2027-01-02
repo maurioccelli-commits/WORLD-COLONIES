@@ -735,8 +735,10 @@ async function main() {
       const secondSeasonHook = await ethers.getContractAt("SeasonLiquidityHook", secondSeasonDeployment.liquidityHook);
       const secondToken = new ethers.Contract(secondSeason.token, [
         "function liquidityTreasury() view returns(address)",
+        "function liquidityManager() view returns(address)",
         "function liquidityMintCap() view returns(uint256)",
         "function liquidityMinted() view returns(uint256)",
+        "function liquidityReleased() view returns(uint256)",
         "function balanceOf(address) view returns(uint256)",
         "function combatControllers(address) view returns(bool)"
       ], ethers.provider);
@@ -744,15 +746,16 @@ async function main() {
       const secondCombat = await ethers.getContractAt("CombatEngine", secondSeasonDeployment.contracts.combatEngine);
       const [liquidityOwner, liquiditySeasonId, liquidityToken, liquidityWld, liquidityCreator,
         liquidityKeeper, liquidityFinalizer, liquidityPoolSeeded, hookOwner, hookWld, hookToken,
-        hookPoolCreator, tokenTreasury, tokenCap, tokenMinted, tokenBalance, productionLiquidityManager] =
+        hookPoolCreator, tokenTreasury, tokenManager, tokenCap, tokenMinted, tokenReleased, tokenBalance, productionLiquidityManager] =
         await Promise.all([
           secondSeasonLiquidity.owner(), secondSeasonLiquidity.seasonId(), secondSeasonLiquidity.seasonToken(),
           secondSeasonLiquidity.wld(), secondSeasonLiquidity.creatorTreasury(),
           secondSeasonLiquidity.feeAutomationKeeper(), secondSeasonLiquidity.authorizedSeasonFinalizer(),
           secondSeasonLiquidity.poolSeeded(), secondSeasonHook.owner(), secondSeasonHook.wld(),
           secondSeasonHook.seasonToken(), secondSeasonHook.poolCreator(),
-          secondToken.liquidityTreasury(), secondToken.liquidityMintCap(), secondToken.liquidityMinted(),
-          secondToken.balanceOf(secondSeasonLiquidityAddress), secondProduction.liquidityManager()
+          secondToken.liquidityTreasury(), secondToken.liquidityManager(),
+          secondToken.liquidityMintCap(), secondToken.liquidityMinted(), secondToken.liquidityReleased(),
+          secondToken.balanceOf(developmentTreasury), secondProduction.liquidityManager()
         ]);
       const secondSeasonWldBalance = await new ethers.Contract(
         wld, ["function balanceOf(address) view returns(uint256)"], ethers.provider
@@ -789,9 +792,11 @@ async function main() {
         hookWld.toLowerCase() !== wld.toLowerCase() ||
         hookToken.toLowerCase() !== secondSeason.token.toLowerCase() ||
         hookPoolCreator.toLowerCase() !== secondSeasonLiquidityAddress.toLowerCase() ||
-        tokenTreasury.toLowerCase() !== secondSeasonLiquidityAddress.toLowerCase() ||
+        tokenTreasury.toLowerCase() !== developmentTreasury.toLowerCase() ||
+        tokenManager.toLowerCase() !== secondSeasonLiquidityAddress.toLowerCase() ||
         tokenCap !== ethers.parseEther("20000000") ||
         tokenMinted !== ethers.parseEther("20000000") ||
+        tokenReleased !== 0n ||
         tokenBalance !== ethers.parseEther("20000000") ||
         (await secondToken.combatControllers(secondSeasonDeployment.contracts.combatEngine)) !== true ||
         secondSeasonWldBalance !== 0n || liquidityPoolSeeded
@@ -807,6 +812,8 @@ async function main() {
         feeSettler: secondFeeSettler,
         productionFinalizer: liquidityFinalizer,
         reservedSeasonTokens: ethers.parseEther("20000000").toString(),
+        reserveCustodian: developmentTreasury,
+        reserveDrawnAtDeployment: "0",
         initialPoolSeeded: false,
         wldTransferredToLiquidityManager: "0"
       };
