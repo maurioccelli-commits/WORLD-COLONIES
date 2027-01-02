@@ -210,7 +210,6 @@ async function finalizeSeason({ manager, provider, seasonId, season, operator, m
 
   await retryPendingLiquidity({
     liquidityAddress: await manager.seasonLiquidityManager(seasonId),
-    seasonTokenAddress: season.token,
     provider,
     operator,
     maxTxGas
