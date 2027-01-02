@@ -150,6 +150,8 @@ test("season lifecycle automation is main-only, permission-limited and explicitl
   assert.ok(keeperWorkflow.includes("vars.OPERATOR_ADDRESS"));
   assert.doesNotMatch(keeperWorkflow, /DEPLOYER_PRIVATE_KEY/);
   assert.doesNotMatch(keeperWorkflow, /cron:/);
+  assert.match(keeperWorkflow, /group: world-colonies-season-lifecycle/);
+  assert.match(lifecycleWorkflow, /group: world-colonies-season-lifecycle/);
   assert.ok(lifecycleWorkflow.includes("if: github.ref == 'refs/heads/main'"));
   assert.ok(lifecycleWorkflow.includes("vars.SEASON_LIFECYCLE_KEEPER_ENABLED == 'YES'"));
   assert.ok(lifecycleWorkflow.includes("secrets.OPERATOR_PRIVATE_KEY"));
