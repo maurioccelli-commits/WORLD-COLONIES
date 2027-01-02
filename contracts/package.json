@@ -30,7 +30,9 @@
     "test:gas-reserve-deployment": "hardhat test test/GasReserveDeploymentPreparation.test.js",
     "verify:mainnet": "hardhat run scripts/verify-mainnet.js --network worldchain",
     "test:production-workflow": "node --test scripts/production-operations.test.js scripts/prepare-render-indexer-config.test.js",
-    "keeper:season-lifecycle": "hardhat run scripts/season-lifecycle-keeper.js --network worldchain"
+    "keeper:season-lifecycle": "hardhat run scripts/season-lifecycle-keeper.js --network worldchain",
+    "audit:merkle-season": "node scripts/audit-merkle-season.js",
+    "test:merkle-auditor": "node --test scripts/audit-merkle-season.test.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
