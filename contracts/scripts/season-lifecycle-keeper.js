@@ -76,13 +76,13 @@ async function retryPendingLiquidity({ liquidityAddress, seasonTokenAddress, pro
 
   const latest = await provider.getBlock("latest");
   const deadline = BigInt(latest.timestamp) + 300n;
+  const selected = await selectMaxSafeBatch({
+    provider,
+    maxBatch: 1,
+    maxTxGas,
+    estimate: () => liquidity.processPendingLiquidity.estimateGas(deadline)
+  });
   try {
-    const selected = await selectMaxSafeBatch({
-      provider,
-      maxBatch: 1,
-      maxTxGas,
-      estimate: () => liquidity.processPendingLiquidity.estimateGas(deadline)
-    });
     const tx = await liquidity.processPendingLiquidity(deadline, { gasLimit: selected.gasLimit });
     const receipt = await tx.wait();
     if (!receipt || receipt.status !== 1) throw new Error("La contribución de liquidez no se confirmó.");
