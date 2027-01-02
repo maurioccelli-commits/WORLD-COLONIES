@@ -24,6 +24,10 @@ interface ISeasonLiquidityPermit2 {
     function approve(address token, address spender, uint160 amount, uint48 expiration) external;
 }
 
+interface ISeasonLiquidityReserve {
+    function releaseLiquidityReserve(uint256 amount) external;
+}
+
 interface ISeasonLiquidityHookConfig {
     function poolManager() external view returns (address);
     function wld() external view returns (address);
@@ -317,13 +321,24 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     function processPendingLiquidity(uint256 deadline) external nonReentrant returns (uint256 wldSpent, uint256 seasonTokenSpent) {
         if (!poolSeeded) revert PoolNotSeeded();
         if (pendingBatchWld == 0 || deadline < block.timestamp) revert ActivePositionNotReady();
-        uint256 availableSeasonToken = seasonToken.balanceOf(address(this));
         uint256 availableWld = Math.min(pendingBatchWld, wld.balanceOf(address(this)));
-        if (availableWld == 0 || availableSeasonToken == 0) revert InsufficientLiquidityFunds();
+        if (availableWld == 0) revert InsufficientLiquidityFunds();
 
+        uint160 currentSqrtPriceX96 = _currentSqrtPriceX96();
+        uint256 reserveMax0 = currency0 == address(wld) ? availableWld : type(uint128).max;
+        uint256 reserveMax1 = currency1 == address(wld) ? availableWld : type(uint128).max;
+        (, uint256 reserveAmount0, uint256 reserveAmount1) =
+            _liquidityAndAmounts(reserveMax0, reserveMax1, currentSqrtPriceX96, SQRT_AT_ACTIVE_LOWER, SQRT_AT_ACTIVE_UPPER);
+        uint256 requiredSeasonToken = currency0 == address(seasonToken) ? reserveAmount0 : reserveAmount1;
+        uint256 currentSeasonToken = seasonToken.balanceOf(address(this));
+        if (currentSeasonToken < requiredSeasonToken) {
+            ISeasonLiquidityReserve(address(seasonToken)).releaseLiquidityReserve(requiredSeasonToken - currentSeasonToken);
+        }
+
+        uint256 availableSeasonToken = seasonToken.balanceOf(address(this));
+        if (availableSeasonToken == 0) revert InsufficientLiquidityFunds();
         uint256 maxAmount0 = currency0 == address(wld) ? availableWld : availableSeasonToken;
         uint256 maxAmount1 = currency1 == address(wld) ? availableWld : availableSeasonToken;
-        uint160 currentSqrtPriceX96 = _currentSqrtPriceX96();
         (uint256 liquidity, uint256 amount0, uint256 amount1) =
             _liquidityAndAmounts(maxAmount0, maxAmount1, currentSqrtPriceX96, SQRT_AT_ACTIVE_LOWER, SQRT_AT_ACTIVE_UPPER);
         if (liquidity == 0 || liquidity > type(uint128).max ||
@@ -432,10 +447,12 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         uint256 wldSeed = 1 ether;
         uint256 seasonTokenSeed = 20_000 ether;
         uint256 protectedSalesWld = liquidityWldAccrued + pendingBatchWld;
-        if (
-            wld.balanceOf(address(this)) < wldSeed + protectedSalesWld ||
-            seasonToken.balanceOf(address(this)) < seasonTokenSeed
-        ) revert InsufficientLiquidityFunds();
+        if (wld.balanceOf(address(this)) < wldSeed + protectedSalesWld) revert InsufficientLiquidityFunds();
+        uint256 currentSeasonToken = seasonToken.balanceOf(address(this));
+        if (currentSeasonToken < seasonTokenSeed) {
+            ISeasonLiquidityReserve(address(seasonToken)).releaseLiquidityReserve(seasonTokenSeed - currentSeasonToken);
+        }
+        if (seasonToken.balanceOf(address(this)) < seasonTokenSeed) revert InsufficientLiquidityFunds();
 
         address token0 = address(wld) < address(seasonToken) ? address(wld) : address(seasonToken);
         address token1 = address(wld) < address(seasonToken) ? address(seasonToken) : address(wld);
