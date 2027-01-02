@@ -25,6 +25,7 @@ interface ISeasonLiquidityPermit2 {
 }
 
 interface ISeasonLiquidityReserve {
+    function availableLiquidityReserve() external view returns (uint256);
     function releaseLiquidityReserve(uint256 amount) external;
 }
 
@@ -332,7 +333,12 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         uint256 requiredSeasonToken = currency0 == address(seasonToken) ? reserveAmount0 : reserveAmount1;
         uint256 currentSeasonToken = seasonToken.balanceOf(address(this));
         if (currentSeasonToken < requiredSeasonToken) {
-            ISeasonLiquidityReserve(address(seasonToken)).releaseLiquidityReserve(requiredSeasonToken - currentSeasonToken);
+            ISeasonLiquidityReserve reserve = ISeasonLiquidityReserve(address(seasonToken));
+            uint256 drawAmount = Math.min(
+                requiredSeasonToken - currentSeasonToken,
+                reserve.availableLiquidityReserve()
+            );
+            if (drawAmount != 0) reserve.releaseLiquidityReserve(drawAmount);
         }
 
         uint256 availableSeasonToken = seasonToken.balanceOf(address(this));
