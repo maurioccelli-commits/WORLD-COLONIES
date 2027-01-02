@@ -186,7 +186,12 @@ contract SeasonManager is Ownable {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
         if (block.timestamp >= season.startTime) revert ConfigurationLocked();
-        SeasonToken(season.token).configureLiquidityTreasury(treasury, mintCap);
+        SeasonToken seasonToken = SeasonToken(season.token);
+        seasonToken.configureLiquidityTreasury(treasury, mintCap);
+        address registeredManager = seasonLiquidityManager[seasonId];
+        if (registeredManager != address(0)) {
+            seasonToken.configureLiquidityManager(registeredManager);
+        }
     }
 
     /// @notice Mints a chosen portion of the approved liquidity allocation to the fixed treasury before season start.
