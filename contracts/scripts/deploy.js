@@ -509,16 +509,10 @@ async function main() {
       throw new Error("Season token's 20,000,000-token reserve was not retained in Development Treasury and bound to its liquidity manager.");
     }
 
-    // Never transfer WLD implicitly. Production seed requires explicit funding and opt-in.
-    if (!localWorldChainMainnetFork && process.env.SEED_INITIAL_POOL === "true") {
-      const wldBalance = await new ethers.Contract(
-        wld, ["function balanceOf(address) view returns(uint256)"], ethers.provider
-      ).balanceOf(liquidityTreasuryAddress);
-      const reservedWld = (await liquidityManager.liquidityWldAccrued()) + (await liquidityManager.pendingBatchWld());
-      if (wldBalance < ethers.parseEther("1") + reservedWld) {
-        throw new Error("Initial seed blocked: provision 1 WLD directly to SeasonLiquidityManager without consuming accrued 5% sales funds.");
-      }
-      await (await liquidityManager.seedPool(BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600))).wait();
+    // Initial pool seeding is performed by the season lifecycle Keeper only after owner setup,
+    // the complete 20m token allocation and explicit 1 WLD funding are verified.
+    if (process.env.SEED_INITIAL_POOL === "true") {
+      throw new Error("Do not seed during deployment. Authorize the lifecycle Keeper and let it seed before opening parcel sales.");
     }
 
     if (await liquidityManager.poolSeeded()) {
