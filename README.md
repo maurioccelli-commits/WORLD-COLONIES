@@ -14,7 +14,7 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 
 ### Temporadas y parcelas
 
-- Cada temporada dura la cantidad de días que la administración elige al crearla; no hay una duración predeterminada y se divide en tres fases iguales: Producción; Producción y ataques; Guerra total.
+- Cada temporada dura la cantidad de días que la administración elige al crearla; no hay una duración predeterminada y se divide en tres fases iguales: Producción; Producción y ataques; Guerra total. La duración de preventa y los precios comerciales también se configuran al crear cada temporada y se muestran en la interfaz.
 - Hay 18.000 parcelas: 1–16.500 para venta y 16.501–18.000 reservadas para premios especiales.
 - Parcelas y avatares son NFT soulbound: no se pueden transferir.
 - Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares se abre automáticamente al comenzar la fase 2; el administrador puede pausar o reanudar el módulo.
