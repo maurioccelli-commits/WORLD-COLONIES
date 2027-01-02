@@ -5,7 +5,7 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 ## Estado de la candidata
 
 - Rama de trabajo: `infra/render-production-blueprint`.
-- PR #32: [candidata en revisión](https://github.com/maurioccelli-commits/WORLD-COLONIES/pull/32), todavía en draft y sin fusionar.
+- La candidata actual se mantiene en revisión; no se ha fusionado ni desplegado en producción.
 - La candidata no se ha desplegado en producción ni ha enviado transacciones Mainnet.
 - La Mini App de producción está diseñada exclusivamente para World App en World Chain Mainnet (chain ID 480). No hay soporte de producción para MetaMask, WalletConnect ni billeteras externas.
 - World ID es opcional y solo verifica humanidad: no otorga ventajas en economía, combate, ranking, elegibilidad ni premios.
@@ -14,7 +14,7 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 
 ### Temporadas y parcelas
 
-- Cada temporada dura una cantidad configurable de días (15 por defecto) y se divide en tres fases iguales: Producción; Producción y ataques; Guerra total.
+- Cada temporada dura la cantidad de días que la administración elige al crearla; no hay una duración predeterminada y se divide en tres fases iguales: Producción; Producción y ataques; Guerra total.
 - Hay 18.000 parcelas: 1–16.500 para venta y 16.501–18.000 reservadas para premios especiales.
 - Parcelas y avatares son NFT soulbound: no se pueden transferir.
 - Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares se abre automáticamente al comenzar la fase 2; el administrador puede pausar o reanudar el módulo.
@@ -52,7 +52,7 @@ Si A ≤ D, el robo es cero. El límite del 50% aplica a cada ataque individual;
 - El ranking final se calcula mediante un indexador externo y se publica con una raíz Merkle.
 - Para cobrar, el ganador debe poseer al menos una parcela comprada en esa temporada y quemar token de temporada por un importe exactamente igual a su puntuación final. No necesita conservar el saldo del snapshot; puede reunir token de temporada después. La quema y el pago WLD son atómicos.
 - Hay hasta 100 posiciones premiadas. Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo.
-- La revisión pública de la raíz dura 24 horas. Los premios no reclamados pasan a administración 30 días después del cierre. La distribución completa está en `docs/PRIZE_POOL_AND_RANKING.md`.
+- No existe una espera de revisión de 24 horas. Los claims se activan manualmente tras las tres verificaciones administrativas; el plazo de reclamo es de 30 días desde esa activación manual. La distribución completa está en `docs/PRIZE_POOL_AND_RANKING.md`.
 
 ### Ingresos y liquidez
 
