@@ -192,7 +192,7 @@ test("populated-season benchmark activates claims immediately after the three ad
   assert.doesNotMatch(seasonBenchmark, /MERKLE_REVIEW_PERIOD|reviewEndsAt/);
 });
 
-test("Merkle workers cannot approve the admin stages or activate claims; owner retains manual control", () => {
+test("Merkle publisher cannot approve checks; auditor records them and owner launches claims", () => {
   assert.match(merkleFinalizer, /seasonCount\(\)/);
   assert.match(merkleFinalizer, /productionEngineForSeason\(seasonId\)/);
   assert.match(merkleFinalizer, /prizeVaultForSeason\(seasonId\)/);
