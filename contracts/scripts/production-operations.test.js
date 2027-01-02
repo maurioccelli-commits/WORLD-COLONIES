@@ -197,7 +197,9 @@ test("Merkle workers cannot approve the admin stages or activate claims; owner r
   assert.match(merkleWorkerWorkflow, /vars\.MERKLE_FINALIZER_ADDRESS/);
   assert.match(merkleWorkerWorkflow, /FINALIZER_NETWORK: worldchain/);
   assert.match(merkleAuditorWorkflow, /vars\.ENABLE_MERKLE_AUDITOR == 'YES'/);
-  assert.match(merkleAuditorWorkflow, /MERKLE_AUDITOR_PRIVATE_KEY/);
+  assert.doesNotMatch(merkleAuditorWorkflow, /MERKLE_AUDITOR_PRIVATE_KEY/);
+  assert.doesNotMatch(merkleAuditor, /new ethers\.Wallet\(privateKey/);
+  assert.match(merkleAuditor, /read-only RPC calls; an address is sufficient/);
   assert.match(merkleAuditorWorkflow, /WORLDCHAIN_AUDIT_RPC_URL/);
   assert.match(merkleAuditorWorkflow, /Leave SEASON_ID blank to audit all seasons/);
   assert.match(merkleWorkerWorkflow, /Leave SEASON_ID blank to process all configured seasons/);
