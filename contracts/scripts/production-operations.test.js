@@ -43,12 +43,14 @@ test("production deployment creates and binds the season event engine", () => {
   assert.match(deploy, /seasonEventEngine: await eventEngine\.getAddress\(\)/);
 });
 
-test("keeper refuses a mismatched production engine and requires the configured prize vault", () => {
+test("manual recovery keeper validates the Merkle vault but never launches prize claims", () => {
   assert.match(finalizer, /token\.productionEngine\(\)/);
   assert.match(finalizer, /PRODUCTION_ENGINE_ADDRESS no coincide/);
   assert.match(finalizer, /PRIZE_VAULT_ADDRESS debe ser un contrato desplegado/);
-  assert.match(finalizer, /prizeVault\.rankingEngineOf\(seasonId\)/);
-  assert.match(finalizer, /BigInt\(scheduleLength\) !== 100n/);
+  assert.match(finalizer, /prizeVault\.seasonManager\(\)/);
+  assert.doesNotMatch(finalizer, /rankingEngineOf|scheduleConfigured|prizeScheduleLength/);
+  assert.doesNotMatch(finalizer, /prizeVault\.finalizeSeason\(/);
+  assert.match(finalizer, /lanzamiento manual de claims/);
 });
 
 
