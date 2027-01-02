@@ -769,7 +769,7 @@ $("manualPrizeWallet")?.addEventListener("input",invalidateManualPrizePreview);
 
 const ADMIN_OPERATION_MODULES=[
  {id:0,name:"Venta de parcelas",sale:"land"},{id:1,name:"Venta de avatares",sale:"avatar"},
- {id:2,name:"Producción"},{id:3,name:"Combate"},{id:4,name:"Mejoras"},{id:5,name:"Indexador externo de ranking"},
+ {id:2,name:"Producción"},{id:3,name:"Combate"},{id:4,name:"Mejoras"},{id:5,name:"RankingEngine auxiliar"},
  {id:6,name:"Procesamiento de premios"},{id:7,name:"Cobro de premios"},{id:8,name:"Concesiones administrativas"},{id:9,name:"Consumibles de combate"}
 ];
 const ADMIN_SALE_CONTROL_ABI=[
@@ -866,6 +866,8 @@ async function refreshAdminOperations(){
     detail+=" Venta de parcelas "+(now<start?"programada":now<end?"abierta hasta el cierre":"cerrada")+". La apertura inicial la realiza automáticamente el lifecycle Keeper; solo una venta pausada puede reanudarse desde administración.";
     if(!landLocal.configured){operational=false;detail+=" Contrato de venta local sin comprobar.";}
     else{operational=operational&&landLocal.started&&!landLocal.paused;detail+=" Contrato local: "+(!landLocal.started?"sin iniciar":landLocal.paused?"pausado":"iniciado y activo")+".";}
+   }else if(x.id===5){
+    detail+=" Componente auxiliar; el ranking oficial se reconstruye externamente. Su pausa no bloquea puntuación, cierre de producción ni publicación Merkle.";
    }else if(x.sale==="avatar"){
     const phaseTwoStart=start+Math.floor((end-start)/3);canOpen=now<end&&state!==3;
     detail+=" Venta de avatares automática desde fase 2 ("+formatSeasonTimestamp(phaseTwoStart)+"). "+(now<phaseTwoStart?"Apertura programada":now<end?"ventana de venta abierta":"temporada cerrada")+".";
