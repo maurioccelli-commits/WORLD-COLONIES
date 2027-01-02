@@ -522,6 +522,7 @@ async function main({ operator: operatorOverride } = {}) {
     transactions.push(createSafeTransaction(landSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(avatarSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(consumablesAddress, consumablesInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
+    transactions.push(createSafeTransaction(managerAddress, managerInterface, "setSeasonLiquidityManager", [seasonId.toString(), liquidityTreasuryAddress]));
   }
 
   if (ownerIsSafe) {
@@ -551,6 +552,7 @@ async function main({ operator: operatorOverride } = {}) {
     await (await combat.setConsumables(consumablesAddress)).wait();
     await (await manager.setSeasonClosureModules(seasonId, productionAddress, vaultAddress)).wait();
     if (liquidityTreasuryAddress) {
+      await (await manager.setSeasonLiquidityManager(seasonId, liquidityTreasuryAddress)).wait();
       await (await landSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
@@ -574,13 +576,6 @@ async function main({ operator: operatorOverride } = {}) {
     }
     if (!(await token.combatControllers(combatAddress))) throw new Error("CombatEngine no quedó autorizado como controlador de combate de la temporada.");
     console.log("Configuración de temporada ejecutada directamente por la billetera propietaria.");
-  }
-
-  if (liquidityTreasuryAddress) {
-    await (await manager.setSeasonLiquidityManager(seasonId, liquidityTreasuryAddress)).wait();
-    if ((await manager.seasonLiquidityManager(seasonId)).toLowerCase() !== liquidityTreasuryAddress.toLowerCase()) {
-      throw new Error("El SeasonManager no quedó vinculado al SeasonLiquidityManager.");
-    }
   }
 
   const deploymentSummary = {
