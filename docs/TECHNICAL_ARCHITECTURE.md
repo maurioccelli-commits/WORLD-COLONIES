@@ -32,11 +32,11 @@ Este documento describe la arquitectura de la candidata actual. Para las reglas 
 ### Premios y ranking
 
 - `MerklePrizeVault`: depósitos WLD, raíz Merkle, claims individuales y barrido de premios vencidos.
-- `RankingEngine` puede existir como componente legacy/compatibilidad, pero no es la fuente autoritativa del ranking final.
+- `RankingEngine` es un componente auxiliar de compatibilidad/diagnóstico; no es fuente autoritativa ni requisito para cerrar producción o publicar la raíz Merkle.
 - El indexador externo reconstruye el ranking en el bloque snapshot usando `rankingScoreOf`, métricas de desempate y `purchasedLandCountOf`. La puntuación histórica on-chain es la fuente de verdad.
 - La hoja Merkle liga temporada, bloque, wallet, puntuación histórica, posición e importe.
 - Para cobrar, el ganador debe poseer una parcela comprada en esa temporada y quemar token de temporada igual a su puntuación final; no necesita conservar los tokens del snapshot.
-- La quema y el pago WLD son atómicos. La revisión de 24 horas es operativa, no un mecanismo de challenge on-chain.
+- La quema y el pago WLD son atómicos. No existe período de revisión de 24 horas: tras publicar la raíz, el owner registra las tres verificaciones administrativas y activa manualmente los claims.
 
 ## 3. Flujos atómicos
 
@@ -97,7 +97,7 @@ El 5% WLD de todas las ventas se registra en `SeasonLiquidityManager` mediante u
 
 ## 7. Estado de la candidata
 
-- PR #32 sigue abierto y en draft.
+- La candidata actual está en PR #40, en draft y sin fusionar.
 - No hay despliegue Mainnet ni pool Uniswap financiado.
-- En el head `a1f24d40ac705101e2b86a36a94a47f9ad6e7a68`, los tres workflows de CI finalizaron correctamente. Esto no sustituye la prueba end-to-end dentro de World App.
+- Los checks de CI deben comprobarse sobre el HEAD exacto de PR #40; los resultados de commits anteriores no acreditan la candidata actual.
 - Falta prueba end-to-end real de World App/MiniKit (incluido el máximo de parcelas por UserOperation), indexador alojado, automatización del cierre Merkle, gestor de liquidez y confirmación de precios. No se ha contratado auditoría externa.
