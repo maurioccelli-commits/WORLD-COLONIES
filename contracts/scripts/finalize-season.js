@@ -35,11 +35,7 @@ const RANKING_ABI = [
 ];
 const PRIZE_VAULT_ABI = [
   "function seasonManager() view returns(address)",
-  "function rankingEngineOf(uint256 seasonId) view returns(address)",
-  "function scheduleConfigured(uint256 seasonId) view returns(bool)",
-  "function prizeScheduleLength(uint256 seasonId) view returns(uint256)",
-  "function seasonFinalized(uint256 seasonId) view returns(bool)",
-  "function finalizeSeason(uint256 seasonId)"
+  "function seasonFinalized(uint256 seasonId) view returns(bool)"
 ];
 
 async function main() {
@@ -102,15 +98,10 @@ async function main() {
     throw new Error("PRIZE_VAULT_ADDRESS debe ser un contrato desplegado: el cierre incluye obligatoriamente la asignación de premios.");
   }
   const prizeVault = new ethers.Contract(prizeVaultAddress, PRIZE_VAULT_ABI, operator);
-  const [vaultManager, vaultRanking, scheduleConfigured, scheduleLength] = await Promise.all([
-    prizeVault.seasonManager(), prizeVault.rankingEngineOf(seasonId),
-    prizeVault.scheduleConfigured(seasonId), prizeVault.prizeScheduleLength(seasonId)
-  ]);
-  if (
-    vaultManager.toLowerCase() !== managerAddress.toLowerCase() ||
-    vaultRanking.toLowerCase() !== rankingAddress.toLowerCase() ||
-    !scheduleConfigured || BigInt(scheduleLength) !== 100n
-  ) throw new Error("PrizeVault no está vinculado al manager/ranking de esta temporada o no tiene la tabla aprobada de 100 puestos.");
+  const vaultManager = await prizeVault.seasonManager();
+  if (vaultManager.toLowerCase() !== managerAddress.toLowerCase()) {
+    throw new Error("MerklePrizeVault no está vinculado al SeasonManager indicado.");
+  }
 
   const tokenProduction = await token.productionFinalized();
   if (tokenProduction !== await production.productionFinalized()) {
@@ -194,38 +185,13 @@ async function main() {
     });
   }
 
-  if (!(await manager.isModuleOperational(seasonId, 6))) {
-    console.log("Ranking finalizado. Procesamiento de premios pausado; se retomará cuando se reactive.");
-    return;
-  }
-  let prizeVaultFinalized = await prizeVault.seasonFinalized(seasonId);
-  while (!prizeVaultFinalized) {
-    if (!(await manager.isModuleOperational(seasonId, 6))) {
-      console.log("Procesamiento de premios pausado. El cursor queda preservado para la próxima ejecución.");
-      return;
-    }
-    const selected = await selectMaxSafeBatch({
-      provider: ethers.provider,
-      maxBatch: 1,
-      maxTxGas: process.env.MAX_TX_GAS ? BigInt(process.env.MAX_TX_GAS) : undefined,
-      estimate: () => prizeVault.finalizeSeason.estimateGas(seasonId)
-    });
-    console.log("Gas seguro para asignación final de premios", {
-      estimatedGas: selected.estimatedGas.toString(),
-      gasLimit: selected.gasLimit.toString()
-    });
-    const tx = await prizeVault.finalizeSeason(seasonId, { gasLimit: selected.gasLimit });
-    const receipt = await tx.wait();
-    console.log("Lote de asignación de premios confirmado", { transactionHash: receipt.hash });
-    prizeVaultFinalized = await prizeVault.seasonFinalized(seasonId);
-  }
-
-  console.log("Temporada cerrada y ranking congelado.", {
+  const prizeVaultFinalized = await prizeVault.seasonFinalized(seasonId);
+  console.log("Producción y ranking finalizados. La publicación de la raíz, las tres verificaciones y el lanzamiento manual de claims siguen siendo etapas separadas.", {
     seasonId: seasonId.toString(),
     winners: (await ranking.winnerCount()).toString(),
     productionFinalized: await production.productionFinalized(),
     rankingFinalized: await ranking.finalized(),
-    prizeVaultFinalized
+    claimsAlreadyLaunchedByAdministrator: prizeVaultFinalized
   });
 }
 
