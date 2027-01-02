@@ -74,6 +74,14 @@ describe("SeasonManager modular operations", function () {
     await expect(manager.connect(outsider).setModuleState(1, 1, 1, ethers.ZeroHash))
       .to.be.revertedWithCustomError(manager, "OwnableUnauthorizedAccount");
   });
+  it("does not let a permissionless keeper override an administrator sales pause", async function () {
+    const { manager, outsider } = await fixture();
+    await manager.setModuleState(1, 0, 1, ethers.id("pause parcel sales"));
+    await expect(manager.connect(outsider).openLandSales(1))
+      .to.be.revertedWithCustomError(manager, "InvalidModuleState");
+    await manager.openLandSales(1);
+    expect(await manager.activeLandSalesSeason()).to.equal(1n);
+  });
   it("keeps parcel sale activation explicit while allowing avatar module resume", async function () {
     const { manager } = await fixture();
     await expect(manager.setModuleState(1, 0, 0, ethers.ZeroHash))
