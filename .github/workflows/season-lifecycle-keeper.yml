@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: world-colonies-season-lp-fee-keeper
+  group: world-colonies-season-lifecycle
   cancel-in-progress: false
 
 jobs:
@@ -28,15 +28,15 @@ jobs:
       - name: Validate keeper configuration
         env:
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
-          SEASON_LP_FEE_KEEPER_ADDRESS: ${{ vars.SEASON_LP_FEE_KEEPER_ADDRESS }}
-          SEASON_LP_FEE_KEEPER_PRIVATE_KEY: ${{ secrets.SEASON_LP_FEE_KEEPER_PRIVATE_KEY }}
+          OPERATOR_ADDRESS: ${{ vars.OPERATOR_ADDRESS }}
+          OPERATOR_PRIVATE_KEY: ${{ secrets.OPERATOR_PRIVATE_KEY }}
           WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
           WORLDCHAIN_MAX_TX_GAS: ${{ vars.WORLDCHAIN_MAX_TX_GAS }}
         run: |
           set -euo pipefail
           test -n "$SEASON_MANAGER_ADDRESS" || { echo "Missing SEASON_MANAGER_ADDRESS"; exit 1; }
-          test -n "$SEASON_LP_FEE_KEEPER_PRIVATE_KEY" || { echo "Missing SEASON_LP_FEE_KEEPER_PRIVATE_KEY"; exit 1; }
-          test -n "$SEASON_LP_FEE_KEEPER_ADDRESS" || { echo "Missing SEASON_LP_FEE_KEEPER_ADDRESS"; exit 1; }
+          test -n "$OPERATOR_PRIVATE_KEY" || { echo "Missing OPERATOR_PRIVATE_KEY"; exit 1; }
+          test -n "$OPERATOR_ADDRESS" || { echo "Missing OPERATOR_ADDRESS"; exit 1; }
           test -n "$WORLDCHAIN_RPC_URL" || { echo "Missing WORLDCHAIN_RPC_URL"; exit 1; }
           test "$WORLDCHAIN_MAX_TX_GAS" -gt 0 2>/dev/null || { echo "WORLDCHAIN_MAX_TX_GAS must be a positive decimal integer"; exit 1; }
 
@@ -51,8 +51,8 @@ jobs:
       - name: Open eligible parcel sales and finalize ended seasons
         env:
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
-          SEASON_LP_FEE_KEEPER_ADDRESS: ${{ vars.SEASON_LP_FEE_KEEPER_ADDRESS }}
-          SEASON_LP_FEE_KEEPER_PRIVATE_KEY: ${{ secrets.SEASON_LP_FEE_KEEPER_PRIVATE_KEY }}
+          OPERATOR_ADDRESS: ${{ vars.OPERATOR_ADDRESS }}
+          OPERATOR_PRIVATE_KEY: ${{ secrets.OPERATOR_PRIVATE_KEY }}
           WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
           WORLDCHAIN_MAX_TX_GAS: ${{ vars.WORLDCHAIN_MAX_TX_GAS }}
         run: npm run keeper:season-lifecycle
