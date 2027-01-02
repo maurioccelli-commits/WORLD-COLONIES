@@ -136,6 +136,9 @@ test("initial liquidity can be seeded before presale without opening token tradi
 test("season lifecycle automation is main-only, permission-limited and explicitly enabled", () => {
   assert.ok(keeperWorkflow.includes("if: github.ref == 'refs/heads/main'"));
   assert.ok(keeperWorkflow.includes("CONFIRM_SEASON_FINALIZATION: ${{ secrets.CONFIRM_SEASON_FINALIZATION }}"));
+  assert.ok(keeperWorkflow.includes("secrets.OPERATOR_PRIVATE_KEY"));
+  assert.ok(keeperWorkflow.includes("vars.OPERATOR_ADDRESS"));
+  assert.doesNotMatch(keeperWorkflow, /DEPLOYER_PRIVATE_KEY/);
   assert.doesNotMatch(keeperWorkflow, /cron:/);
   assert.ok(lifecycleWorkflow.includes("if: github.ref == 'refs/heads/main'"));
   assert.ok(lifecycleWorkflow.includes("vars.SEASON_LIFECYCLE_KEEPER_ENABLED == 'YES'"));
