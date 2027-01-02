@@ -149,20 +149,20 @@ test("season lifecycle automation is main-only, permission-limited and explicitl
   assert.ok(lifecycleKeeper.includes("chainId) !== 480"));
   assert.ok(lifecycleKeeper.includes("manager.openLandSales(seasonId)"));
   assert.ok(lifecycleKeeper.includes("production.finalizeSeason"));
-  assert.ok(lifecycleKeeper.includes("ranking.continueFinalization"));
+  assert.doesNotMatch(lifecycleKeeper, /ranking\.continueFinalization|rankingEngineOf/);
   assert.doesNotMatch(lifecycleKeeper, /vault\.finalizeSeason/);
   assert.match(lifecycleKeeper, /awaiting-admin-claim-launch/);
   assert.ok(lifecycleKeeper.includes("retryPendingLiquidity"));
 });
 
-test("lifecycle keeper matches MerklePrizeVault and root publisher waits for finalized ranking", () => {
+test("lifecycle keeper closes production; Merkle root publisher only consumes the finalized snapshot", () => {
   assert.doesNotMatch(lifecycleKeeper, /rankingEngineOf|scheduleConfigured|prizeScheduleLength/);
   assert.match(lifecycleKeeper, /vault\.seasonFinalized\(seasonId\)/);
   assert.match(lifecycleKeeper, /vault\.finalizedAt\(seasonId\)/);
   assert.match(lifecycleKeeper, /vault\.sweepExpiredPrizes\(seasonId\)/);
-  assert.match(merkleFinalizer, /token\.rankingEngine\(\)/);
-  assert.match(merkleFinalizer, /ranking\.finalized\(\)/);
-  assert.match(merkleFinalizer, /ranking finalization is still pending/);
+  assert.match(lifecycleKeeper, /production\.finalizeSeason\(selected\.batchSize/);
+  assert.match(merkleFinalizer, /production is not finalized by the lifecycle keeper yet/);
+  assert.doesNotMatch(merkleFinalizer, /production\.finalizeSeason|rankingEngineOf|token\.rankingEngine|ranking\.finalized/);
 });
 
 test("populated-season benchmark activates claims immediately after the three admin checks", () => {
@@ -190,10 +190,10 @@ test("Merkle workers cannot approve the admin stages or activate claims; owner r
   assert.match(merkleVault, /setAuthorizedAuditor\(uint256 seasonId, address auditor, bool authorized\)/);
   assert.match(merkleVault, /AuditorCannotBeFinalizer/);
   assert.match(merkleVault, /FinalizerCannotBeAuditor/);
-  assert.match(merkleVault, /if \(!authorized && wasAuthorized\)/);
+  assert.match(merkleVault, /function setAuditCheck\(uint256 seasonId, uint8 checkId, bool passed\) external onlySeasonAdmin/);
   assert.doesNotMatch(merkleVault, /MERKLE_REVIEW_PERIOD|MerkleReviewPeriodActive/);
   assert.match(merkleVault, /function finalizeSeason\(uint256 seasonId\) external onlySeasonAdmin/);
-  assert.match(merkleVault, /onlySeasonAdminOrAuditor\(seasonId\)/);
+  assert.doesNotMatch(merkleVault, /onlySeasonAdminOrAuditor/);
   assert.match(merkleVault, /onlySeasonAdminOrFinalizer\(seasonId\)/);
   assert.match(merkleVault, /cancelMerkleRoot\(uint256 seasonId\)/);
   assert.match(merkleWorkerWorkflow, /vars\.ENABLE_MERKLE_FINALIZER == 'YES'/);
