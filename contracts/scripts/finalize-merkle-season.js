@@ -155,7 +155,7 @@ async function processSeason({ manager, managerOwner, provider, operator, season
     const receipt = await publish.wait();
     if (!receipt || receipt.status !== 1) throw new Error(`Season ${seasonId}: Merkle root publication failed.`);
     rootPublished = true;
-    console.log(`Season ${seasonId}: Merkle root published for review:`, snapshot.root, "snapshot block", snapshot.snapshotBlock, "winners", snapshot.winnerCount);
+    console.log(`Season ${seasonId}: Merkle root published; awaiting the three separate administrative checks:`, snapshot.root, "snapshot block", snapshot.snapshotBlock, "winners", snapshot.winnerCount);
   }
 
   if (!(await manager.isModuleOperational(seasonId, 5)) || !(await manager.isModuleOperational(seasonId, 6))) {
