@@ -150,7 +150,7 @@ La automatización del cierre Merkle utiliza dos autoridades separadas y revocab
 - **Auditor:** reconstruye el snapshot desde los eventos y lecturas históricas on-chain mediante un RPC independiente; compara bloque, raíz, ganadores, asignación total y pozo. Solo puede marcar las tres verificaciones de auditoría. No puede publicar/cancelar raíces, activar claims ni administrar permisos.
 - El administrador conserva la autoridad para asignar o revocar ambos roles y cancelar una raíz todavía no finalizada. Revocar al auditor invalida sus tres aprobaciones; cancelar una raíz también reinicia las auditorías y el período de revisión.
 - El finalizer automático vuelve a comprobar las auditorías y activa claims cuando hayan transcurrido 24 horas desde la publicación. El auditor y el finalizer consultan la cadena; ninguno recibe la clave del owner.
-- Los workflows se ejecutan cada cinco minutos, pero permanecen deshabilitados hasta habilitarlos expresamente en `main` y configurar sus secretos y variables.
+- Los workflows se ejecutan cada cinco minutos y procesan todas las temporadas configuradas cuando `SEASON_ID` queda vacío; puede fijarse un ID para limitar una ejecución. Permanecen deshabilitados hasta habilitarlos expresamente en `main` y configurar sus secretos, direcciones por rol y RPC independiente.
 
 La reconstrucción independiente reduce el riesgo de errores del indexador, pero **no es una prueba criptográfica on-chain de fraude**: el contrato no recalcula por sí mismo el ranking y la integridad depende de la separación operativa entre finalizer y auditor, de sus claves y de la fuente RPC independiente. Si hay discrepancias, la auditoría no se aprueba y los claims permanecen bloqueados para que el administrador pueda revisar/cancelar la raíz.
 
