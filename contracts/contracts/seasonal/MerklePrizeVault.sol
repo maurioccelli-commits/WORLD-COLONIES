@@ -154,6 +154,14 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         if (tokenAddress == address(0)) revert InvalidSeason();
         if (authorized && authorizedFinalizers[seasonId][auditor]) revert AuditorCannotBeFinalizer();
         authorizedAuditors[seasonId][auditor] = authorized;
+        if (!authorized) {
+            for (uint8 checkId = 0; checkId < 3; checkId++) {
+                if (auditCheckPassed[seasonId][checkId]) {
+                    auditCheckPassed[seasonId][checkId] = false;
+                    emit PrizeAuditCheckUpdated(seasonId, checkId, false);
+                }
+            }
+        }
         emit AuditorAuthorizationChanged(seasonId, auditor, authorized);
     }
 
