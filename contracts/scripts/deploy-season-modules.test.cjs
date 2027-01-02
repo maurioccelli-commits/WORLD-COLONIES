@@ -45,6 +45,8 @@ test("season token reserve remains in Development Treasury and pool seeding rema
   assert.match(script, /parseEther\("20000000"\)/);
   assert.match(script, /configureLiquidityTreasury\(seasonId, developmentTreasury, seasonalLiquidityReserve\)/);
   assert.match(script, /balanceOf\(developmentTreasury\)/);
+  assert.match(deploymentRunner, /configureLiquidityTreasury\([\s\S]*?seasonId,[\s\S]*?developmentTreasury,[\s\S]*?seasonalLiquidityReserve/);
+  assert.match(deploymentRunner, /setSeasonLiquidityManager\(seasonId, liquidityTreasuryAddress\)/);
   assert.match(seasonManager, /seasonToken\.configureLiquidityManager\(liquidityManager\)/);
   assert.match(liquidityManager, /reserve\.availableLiquidityReserve\(\)/);
   assert.match(liquidityManager, /reserve\.releaseLiquidityReserve\(drawAmount\)/);
