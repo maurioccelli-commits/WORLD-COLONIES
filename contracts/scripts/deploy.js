@@ -469,6 +469,14 @@ async function main() {
     if ((await liquidityManager.feeAutomationKeeper()).toLowerCase() !== feeAutomationKeeper.toLowerCase()) {
       throw new Error("SeasonLiquidityManager fee automation keeper was not configured and verified.");
     }
+    const seedAutomationKeeper = process.env.OPERATOR_ADDRESS || deployer.address;
+    if (!ethers.isAddress(seedAutomationKeeper) || seedAutomationKeeper === ethers.ZeroAddress) {
+      throw new Error("OPERATOR_ADDRESS must identify the restricted lifecycle pool-seed EOA.");
+    }
+    await (await liquidityManager.setSeedAutomationKeeper(seedAutomationKeeper)).wait();
+    if ((await liquidityManager.seedAutomationKeeper()).toLowerCase() !== seedAutomationKeeper.toLowerCase()) {
+      throw new Error("SeasonLiquidityManager seed automation keeper was not configured and verified.");
+    }
     await (await liquidityHook.setPoolCreator(liquidityTreasuryAddress)).wait();
 
     // The full 20m reserve stays in Development Treasury; only the fixed manager may draw
