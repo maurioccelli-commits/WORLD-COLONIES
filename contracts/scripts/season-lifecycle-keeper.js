@@ -97,17 +97,22 @@ async function ensureInitialPoolSeeded({ liquidityAddress, provider, operator, m
     "function balanceOf(address) view returns(uint256)",
     "function availableLiquidityReserve() view returns(uint256)",
     "function liquidityManager() view returns(address)",
+    "function liquidityTreasury() view returns(address)",
+    "function liquidityReleased() view returns(uint256)",
     "function liquidityMintCap() view returns(uint256)",
     "function liquidityMinted() view returns(uint256)",
     "function liquidityTreasuryConfigured() view returns(bool)"
   ], provider);
-  const [wldBalance, tokenBalance, tokenReserve, configured, configuredManager, mintCap, minted] = await Promise.all([
+  const [wldBalance, tokenBalance, tokenReserve, configured, configuredManager, treasuryAddress, released, mintCap, minted] = await Promise.all([
     wld.balanceOf(liquidityAddress), token.balanceOf(liquidityAddress), token.availableLiquidityReserve(),
-    token.liquidityTreasuryConfigured(), token.liquidityManager(), token.liquidityMintCap(), token.liquidityMinted()
+    token.liquidityTreasuryConfigured(), token.liquidityManager(), token.liquidityTreasury(),
+    token.liquidityReleased(), token.liquidityMintCap(), token.liquidityMinted()
   ]);
+  const treasuryBalance = await token.balanceOf(treasuryAddress);
   const requiredSeasonAllocation = ethers.parseEther("20000000");
   if (!configured || configuredManager.toLowerCase() !== liquidityAddress.toLowerCase() ||
-      mintCap !== requiredSeasonAllocation || minted !== requiredSeasonAllocation) {
+      mintCap !== requiredSeasonAllocation || minted !== requiredSeasonAllocation ||
+      released !== 0n || treasuryBalance !== requiredSeasonAllocation) {
     return "awaiting-complete-20m-season-token-allocation";
   }
   if (wldBalance < ethers.parseEther("1") + pending + accrued ||
