@@ -66,6 +66,7 @@ const WORLDCHAIN_V4_MAINNET = {
   positionManager: "0xc585e0f504613b5fbf874f21af14c65260fb41fa",
   permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3"
 };
+const APPROVED_DEVELOPMENT_TREASURY = "0x25c587dD6a9bF67711f8Aa79Fcd5B7690C39F73b";
 
 function parseRevenueSplit() {
   const names = ["REVENUE_PRIZE_BPS", "REVENUE_DEVELOPMENT_BPS", "REVENUE_CREATOR_BPS", "REVENUE_LIQUIDITY_BPS"];
@@ -207,6 +208,9 @@ async function main({ operator: operatorOverride } = {}) {
     ["CREATOR_TREASURY_ADDRESS", creatorTreasury]
   ]) {
     if (!address || !ethers.isAddress(address) || address === ethers.ZeroAddress) throw new Error(name + " debe ser una dirección EVM válida y no nula.");
+  }
+  if (developmentTreasury.toLowerCase() !== APPROVED_DEVELOPMENT_TREASURY.toLowerCase()) {
+    throw new Error("DEVELOPMENT_TREASURY_ADDRESS debe coincidir con la tesorería de desarrollo aprobada.");
   }
   for (const [name, address] of [["SEASON_MANAGER_ADDRESS", managerAddress], ["PRIZE_VAULT_ADDRESS", vaultAddress], ["PLAYER_REGISTRY_ADDRESS", registryAddress], ["WLD_TOKEN_ADDRESS", wldAddress]]) {
     await requireCode(ethers.provider, address, name);
