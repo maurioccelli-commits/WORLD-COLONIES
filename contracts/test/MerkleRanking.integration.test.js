@@ -108,6 +108,7 @@ describe("Merkle ranking end-to-end", function () {
     await vault.setAuditCheck(1, 0, true);
     await vault.setAuditCheck(1, 1, true);
     await vault.setAuditCheck(1, 2, true);
+    await moveTo(Number(await vault.publishedAt(1)) + 24 * 60 * 60);
     await vault.finalizeSeason(1);
 
     const players = new Map([
