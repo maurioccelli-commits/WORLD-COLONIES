@@ -285,7 +285,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit PrizeClaimed(seasonId, msg.sender, amount, rank);
     }
 
-    /// @notice Assigns all unclaimed prize allocations to the administrator 30 days after season close.
+    /// @notice Assigns all unclaimed prize allocations to the administrator after the 30-day claim window from manual activation.
     function sweepExpiredPrizes(uint256 seasonId) external nonReentrant {
         if (!seasonFinalized[seasonId]) revert RootNotPublished();
         if (expiredPrizesSwept[seasonId]) revert PrizesAlreadySwept();
