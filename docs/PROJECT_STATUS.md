@@ -38,7 +38,7 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 - EOA operadora: `0x289Eb5E14F2679c1824E2FcE51Ebee6f033f4e6f`.
 - EOA Keeper: `0x05db2339B2c885CDfB3D8D3b3119653F1E9C4102`.
 - World Chain paga gas en ETH nativo, no en WLD. GasReserve convierte WLD→WETH→ETH nativo; su despliegue, configuración y autorización todavía no se ejecutaron en Mainnet.
-- Keeper y finalizador Merkle permanecen desactivados. No hay claves privadas en el repositorio.
+- Keepers y workflows Merkle permanecen desactivados hasta configurar las claves cifradas y autorizar roles separados. Una vez habilitados, el publicador y el auditor ejecutan automáticamente la raíz y las tres verificaciones; el owner conserva solo la activación manual final de claims. No hay claves privadas en el repositorio.
 
 ## 5. Economía y Uniswap v4
 
