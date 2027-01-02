@@ -510,8 +510,6 @@ async function main() {
   for (const checkId of [0, 1, 2]) {
     await measure("keepers.prizeAuditChecks", async () => vault.setAuditCheck(seasonId, checkId, true));
   }
-  const reviewEndsAt = Number(await vault.publishedAt(seasonId)) + Number(await vault.MERKLE_REVIEW_PERIOD());
-  await moveTo(reviewEndsAt);
   await measure("keepers.prizeFinalization", async () => vault.finalizeSeason(seasonId));
 
   let prizeClaims = 0;
