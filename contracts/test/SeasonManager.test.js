@@ -31,6 +31,14 @@ describe("SeasonManager and SeasonToken", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
+  async function configureSeededLiquidity(manager, seasonId = 1) {
+    const LiquidityStatus = await ethers.getContractFactory("MockSeasonLiquiditySeedStatus");
+    const liquidity = await LiquidityStatus.deploy(await manager.getAddress(), seasonId);
+    await manager.setSeasonLiquidityManager(seasonId, await liquidity.getAddress());
+    await liquidity.setPoolSeeded(true);
+    return liquidity;
+  }
+
   it("creates a unique token and uses the explicitly supplied season duration", async function () {
     const { manager, token, start } = await deployFixture();
     const season = await manager.seasons(1);
@@ -81,6 +89,7 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "SeasonPricesNotConfigured");
     expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
     await manager.setSeasonPrices(1, 1, 2, 3, 4);
+    await configureSeededLiquidity(manager, 1);
     await manager.openLandSales(1);
     expect(await manager.activeLandSalesSeason()).to.equal(1n);
   });
@@ -97,6 +106,7 @@ describe("SeasonManager and SeasonToken", function () {
     await expect(manager.openLandSales(1))
       .to.be.revertedWithCustomError(manager, "LandPresaleDurationNotConfigured");
     await manager.setSeasonLandPresaleDuration(1, duration);
+    await configureSeededLiquidity(manager, 1);
     await manager.openLandSales(1);
 
     expect(await manager.landPresaleDuration(1)).to.equal(BigInt(duration));
