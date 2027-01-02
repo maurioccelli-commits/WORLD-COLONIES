@@ -8,8 +8,8 @@ Este runbook describe los pasos posteriores a la integración en `main`. Ningún
 
 ## 1. Estado actual
 
-- La integración de liquidez estacional de `feature/seasonal-unilateral-liquidity` fue fusionada mediante PR #39 a `main`.
-- Commit de integración: `e8bc15c4018b48bc71fcc07b984372f196530c6a`.
+- La integración de liquidez estacional está incorporada en la candidata actual.
+- Validar CI y smoke test de fork sobre el commit exacto que se pretende desplegar.
 - CI posterior a la fusión: `Contracts CI`, `Ranking indexer checks` y `World Colonies contracts`, los tres completados con éxito.
 - La compilación, las pruebas, la simulación de despliegue y los benchmarks de fork finalizaron correctamente en esa CI. Esto valida el código en fork; no equivale a despliegue ni a prueba operativa en World Chain Mainnet.
 - El despliegue Mainnet sigue bloqueado hasta completar el preflight, las decisiones/variables por temporada, la preparación operativa y la autorización explícita.
