@@ -379,22 +379,27 @@ async function main({ operator: operatorOverride } = {}) {
     }
 
     // Separate 20m season-token reserve; the 20k initial pool seed remains a later, explicit operation.
-    await (await manager.configureLiquidityTreasury(seasonId, liquidityTreasuryAddress, seasonalLiquidityReserve)).wait();
+    // The full seasonal reserve stays in Development Treasury; the liquidity manager draws only
+    // the exact amount required for the initial seed or each WLD-backed LP batch.
+    await (await manager.configureLiquidityTreasury(seasonId, developmentTreasury, seasonalLiquidityReserve)).wait();
     await (await manager.mintLiquidityTreasury(seasonId, seasonalLiquidityReserve)).wait();
     const tokenWithLiquidity = new ethers.Contract(season.token, [
       "function liquidityTreasury() view returns(address)",
+      "function liquidityManager() view returns(address)",
       "function liquidityMintCap() view returns(uint256)",
       "function liquidityMinted() view returns(uint256)",
+      "function liquidityReleased() view returns(uint256)",
       "function balanceOf(address) view returns(uint256)"
     ], ethers.provider);
-    const [configuredTreasury, configuredCap, mintedAmount, treasuryBalance] = await Promise.all([
+    const [configuredTreasury, configuredCap, mintedAmount, treasuryBalance, releasedAmount] = await Promise.all([
       tokenWithLiquidity.liquidityTreasury(), tokenWithLiquidity.liquidityMintCap(),
-      tokenWithLiquidity.liquidityMinted(), tokenWithLiquidity.balanceOf(liquidityTreasuryAddress)
+      tokenWithLiquidity.liquidityMinted(), tokenWithLiquidity.balanceOf(developmentTreasury),
+      tokenWithLiquidity.liquidityReleased()
     ]);
-    if (configuredTreasury.toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+    if (configuredTreasury.toLowerCase() !== developmentTreasury.toLowerCase() ||
         configuredCap !== seasonalLiquidityReserve || mintedAmount !== seasonalLiquidityReserve ||
-        treasuryBalance !== seasonalLiquidityReserve) {
-      throw new Error("No se verificó la reserva independiente de 20.000.000 tokens de temporada.");
+        treasuryBalance !== seasonalLiquidityReserve || releasedAmount !== 0n) {
+      throw new Error("No se verificó que los 20.000.000 tokens permanezcan en Development Treasury.");
     }
   } else if (liquidityTreasuryAddress) {
     await requireCode(ethers.provider, liquidityTreasuryAddress, "LIQUIDITY_TREASURY_ADDRESS");
