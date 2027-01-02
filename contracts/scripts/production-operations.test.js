@@ -144,7 +144,8 @@ test("season lifecycle automation is main-only, permission-limited and explicitl
   assert.ok(lifecycleKeeper.includes("manager.openLandSales(seasonId)"));
   assert.ok(lifecycleKeeper.includes("production.finalizeSeason"));
   assert.ok(lifecycleKeeper.includes("ranking.continueFinalization"));
-  assert.ok(lifecycleKeeper.includes("vault.finalizeSeason"));
+  assert.doesNotMatch(lifecycleKeeper, /vault\.finalizeSeason/);
+  assert.match(lifecycleKeeper, /awaiting-admin-claim-launch/);
   assert.ok(lifecycleKeeper.includes("retryPendingLiquidity"));
 });
 
