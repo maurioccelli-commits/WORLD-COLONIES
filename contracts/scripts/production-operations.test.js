@@ -168,6 +168,7 @@ test("Merkle finalizer and independent auditor complete claims after a revocable
   assert.match(merkleVault, /cancelMerkleRoot\(uint256 seasonId\)/);
   assert.match(merkleWorkerWorkflow, /vars\.ENABLE_MERKLE_FINALIZER == 'YES'/);
   assert.match(merkleWorkerWorkflow, /MERKLE_FINALIZER_PRIVATE_KEY/);
+  assert.match(merkleWorkerWorkflow, /vars\.MERKLE_FINALIZER_ADDRESS/);
   assert.match(merkleWorkerWorkflow, /FINALIZER_NETWORK: worldchain/);
   assert.match(merkleAuditorWorkflow, /vars\.ENABLE_MERKLE_AUDITOR == 'YES'/);
   assert.match(merkleAuditorWorkflow, /MERKLE_AUDITOR_PRIVATE_KEY/);
