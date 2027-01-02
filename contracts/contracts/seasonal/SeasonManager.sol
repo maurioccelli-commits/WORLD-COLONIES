@@ -349,9 +349,10 @@ contract SeasonManager is Ownable {
         if (!landPresaleDurationConfigured[seasonId]) revert LandPresaleDurationNotConfigured();
         _requirePreviousSeasonFinalized(seasonId);
         address liquidityManager = seasonLiquidityManager[seasonId];
-        if (liquidityManager != address(0) && !ISeasonLiquiditySeedStatus(liquidityManager).poolSeeded()) {
-            revert LiquidityPoolNotSeeded();
-        }
+        if (
+            liquidityManager == address(0) ||
+            !ISeasonLiquiditySeedStatus(liquidityManager).poolSeeded()
+        ) revert LiquidityPoolNotSeeded();
         uint256 previousOpen = activeLandSalesSeason;
         if (previousOpen != 0 && previousOpen != seasonId && block.timestamp < seasons[previousOpen].endTime) {
             revert AnotherSaleWindowActive();
