@@ -162,6 +162,9 @@ test("Merkle finalizer and independent auditor complete claims after a revocable
   assert.doesNotMatch(merkleAuditor, /setAuthorizedFinalizer|cancelMerkleRoot|finalizeSeason/);
   assert.match(merkleVault, /setAuthorizedFinalizer\(uint256 seasonId, address finalizer, bool authorized\)/);
   assert.match(merkleVault, /setAuthorizedAuditor\(uint256 seasonId, address auditor, bool authorized\)/);
+  assert.match(merkleVault, /AuditorCannotBeFinalizer/);
+  assert.match(merkleVault, /FinalizerCannotBeAuditor/);
+  assert.match(merkleVault, /if \(!authorized && wasAuthorized\)/);
   assert.match(merkleVault, /MERKLE_REVIEW_PERIOD = 24 hours/);
   assert.match(merkleVault, /onlySeasonAdminOrAuditor\(seasonId\)/);
   assert.match(merkleVault, /onlySeasonAdminOrFinalizer\(seasonId\)/);
