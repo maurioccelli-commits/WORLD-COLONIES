@@ -90,7 +90,7 @@ Orden:
 2. Configurar `DATABASE_URL`, RPC Mainnet, SeasonManager y bloque real de despliegue.
 3. Confirmar `/health` con chain ID 480 y DB conectada; probar `/api/seasons/<seasonId>/ranking`.
 4. Configurar `rankingApiUrl` en el frontend y validar desde World App.
-5. El Keeper diario de comisiones LP corre en GitHub Actions, no en Render; mantenerlo deshabilitado hasta desplegar y verificar los contratos y configurar sus secretos/variables. El Keeper y finalizador Merkle de ranking no forman parte del Blueprint inicial; se incorporarán solo después de desplegar contratos, revisar Safe, roles, claves dedicadas y presupuestos de ETH.
+5. El Keeper diario de comisiones LP corre en GitHub Actions, no en Render; mantenerlo deshabilitado hasta desplegar y verificar los contratos y configurar sus secretos/variables. El lifecycle Keeper, el publicador Merkle y el auditor Merkle también corren fuera del Blueprint. Habilitarlos solo después de configurar la Safe, autorizar roles separados por temporada y cargar las claves dedicadas.
 6. Verificar logs, persistencia de PostgreSQL y recuperación de escaneos.
 
 No activar Keeper ni finalizador solo por crear los servicios. Mantener secretos exclusivamente en variables cifradas de Render.
@@ -98,10 +98,11 @@ No activar Keeper ni finalizador solo por crear los servicios. Mantener secretos
 ## 8. Cierre de temporada y ranking
 
 - El indexador debe reconstruir score, métricas, parcelas y snapshot al bloque exacto.
-- El finalizador opera después del cierre y liquidación de producción; la raíz Merkle requiere revisión operativa.
-- La wallet finalizadora tiene permiso limitado por temporada y revocable por Safe; no puede administrar ventas, módulos ni tesorerías.
+- Tras el cierre exacto y la liquidación de producción, el finalizador publica automáticamente la raíz Merkle. El auditor usa un RPC separado y una implementación independiente del indexador para verificar ranking/raíz, wallets/elegibilidad y cálculo de premios; registra los tres resultados on-chain.
+- Solo el auditor EOA autorizado puede escribir las tres verificaciones. El owner no puede marcarlas manualmente ni omitirlas; cuando las tres están correctas, el administrador ejecuta manualmente `finalizeSeason` para habilitar claims.
+- Finalizador y auditor son EOAs distintas, con permisos limitados por temporada y revocables por Safe. El finalizador solo publica la raíz; el auditor solo registra verificaciones. Ninguno administra ventas, módulos ni tesorerías.
 - El ganador debe cumplir la elegibilidad, quemar el token de la temporada equivalente a su puntuación exacta y recibir WLD en la misma transacción atómica.
-- La wallet finalizadora necesita ETH nativo suficiente para gas. No usar la Safe ni la Keeper como wallet finalizadora.
+- Ambas wallets necesitan ETH nativo suficiente para gas. No usar la Safe ni la Keeper de LP como finalizador o auditor.
 
 ## 9. Condiciones de no-go
 
