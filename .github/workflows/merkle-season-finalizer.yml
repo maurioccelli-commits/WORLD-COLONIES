@@ -1,4 +1,4 @@
-name: Merkle season finalizer
+name: Merkle season root publisher
 
 on:
   schedule:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  finalize-merkle-season:
+  publish-merkle-root:
     # Leave SEASON_ID blank to process all configured seasons; set it to restrict the worker to one season.
     # No runner is started until the repository variable is explicitly enabled.
     if: github.ref == 'refs/heads/main' && vars.ENABLE_MERKLE_FINALIZER == 'YES'
@@ -54,7 +54,7 @@ jobs:
           test -n "$WORLDCHAIN_RPC_URL" || { echo "Missing WORLDCHAIN_RPC_URL"; exit 1; }
           test "$WORLDCHAIN_MAX_TX_GAS" -gt 0 2>/dev/null || { echo "WORLDCHAIN_MAX_TX_GAS must be a positive decimal integer"; exit 1; }
 
-      - name: Run permission-limited Merkle finalizer
+      - name: Run permission-limited Merkle root publisher
         env:
           DEPLOYER_PRIVATE_KEY: ${{ secrets.MERKLE_FINALIZER_PRIVATE_KEY }}
           WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
