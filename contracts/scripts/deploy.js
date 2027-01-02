@@ -1057,9 +1057,9 @@ async function main() {
       await forkSeasonToken.getAddress()
     ]);
     const forkNow = (await ethers.provider.getBlock("latest")).timestamp;
-    await (await forkClock.setStartTime(forkNow - 1)).wait();
-    await (await forkClock.setEndTime(forkNow + 3600)).wait();
-    await (await forkClock.setActive(true)).wait();
+    // The initial seed must happen before the official season start.
+    await (await forkClock.setStartTime(forkNow + 3600)).wait();
+    await (await forkClock.setEndTime(forkNow + 7200)).wait();
 
     const minimumReserve = ethers.parseUnits(process.env.SEASON_TOKEN_MIN_POOL_RESERVE, 18);
     const hookDeployment = await deploySeasonLiquidityHook({
@@ -1087,6 +1087,8 @@ async function main() {
 
     const forkDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
     await (await forkLiquidity.seedPool(forkDeadline)).wait();
+    // Advance the fixture into the active season only after the pre-season seed.
+    await (await forkClock.setActive(true)).wait();
     const forkPositionId = await forkLiquidity.positionTokenId();
     const forkPositionManager = new ethers.Contract(
       WORLDCHAIN_V4_MAINNET.positionManager,
