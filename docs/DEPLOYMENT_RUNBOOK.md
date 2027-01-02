@@ -10,8 +10,8 @@ Este runbook describe los pasos posteriores a la integración en `main`. Ningún
 
 - La integración de liquidez estacional está incorporada en la candidata actual.
 - Validar CI y smoke test de fork sobre el commit exacto que se pretende desplegar.
-- CI posterior a la fusión: `Contracts CI`, `Ranking indexer checks` y `World Colonies contracts`, los tres completados con éxito.
-- La compilación, las pruebas, la simulación de despliegue y los benchmarks de fork finalizaron correctamente en esa CI. Esto valida el código en fork; no equivale a despliegue ni a prueba operativa en World Chain Mainnet.
+- No utilizar resultados históricos de CI como aprobación de la candidata. Todos los checks obligatorios deben finalizar correctamente sobre el HEAD exacto de la PR que se pretende fusionar o desplegar.
+- La compilación, las pruebas, la simulación de despliegue y los benchmarks de fork solo validan el commit concreto ejecutado; no equivalen a despliegue ni a prueba operativa en World Chain Mainnet.
 - El despliegue Mainnet sigue bloqueado hasta completar el preflight, las decisiones/variables por temporada, la preparación operativa y la autorización explícita.
 
 - No hay despliegue de esta versión en Mainnet ni pool productivo financiado.
