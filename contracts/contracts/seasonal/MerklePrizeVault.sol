@@ -59,7 +59,6 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error InvalidAmount();
     error OnlyAuthorizedSale();
     error OnlyAuthorizedFinalizer();
-    error OnlyAuthorizedAuditor();
     error AuditorCannotBeFinalizer();
     error FinalizerCannotBeAuditor();
     error InsufficientUnaccountedBalance();
@@ -106,12 +105,6 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         _;
     }
 
-    modifier onlySeasonAdminOrAuditor(uint256 seasonId) {
-        if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
-        if (msg.sender != owner() && !authorizedAuditors[seasonId][msg.sender]) revert OnlyAuthorizedAuditor();
-        _;
-    }
-
     constructor(address initialOwner, address wld_, address seasonManager_) Ownable(initialOwner) {
         if (initialOwner == address(0) || wld_ == address(0) || seasonManager_ == address(0)) revert ZeroAddress();
         wld = IERC20(wld_);
@@ -145,23 +138,14 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     }
 
     /// @notice Grants a separate, revocable role to verify the published ranking snapshot.
-    /// @dev Auditors can only attest the three audit checks; they cannot publish, cancel or finalize roots.
+    /// @dev Auditor authorization is informational/read-only; only the owner can write audit checks.
     function setAuthorizedAuditor(uint256 seasonId, address auditor, bool authorized) external onlySeasonAdmin {
         if (auditor == address(0)) revert ZeroAddress();
         (address tokenAddress,,) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();
         if (authorized && authorizedFinalizers[seasonId][auditor]) revert AuditorCannotBeFinalizer();
-        bool wasAuthorized = authorizedAuditors[seasonId][auditor];
         authorizedAuditors[seasonId][auditor] = authorized;
-        if (!authorized && wasAuthorized) {
-            for (uint8 checkId = 0; checkId < 3; checkId++) {
-                if (auditCheckPassed[seasonId][checkId]) {
-                    auditCheckPassed[seasonId][checkId] = false;
-                    emit PrizeAuditCheckUpdated(seasonId, checkId, false);
-                }
-            }
-        }
         emit AuditorAuthorizationChanged(seasonId, auditor, authorized);
     }
 
