@@ -98,13 +98,14 @@ test("operational Hardhat networks and season creation are restricted to World C
   assert.doesNotMatch(deploy, /Sepolia|sepolia|4801|11155111/);
 });
 
-test("Mainnet verifier enforces the approved 100-position prize schedule", () => {
+test("Mainnet verifier checks the external 100-position schedule and MerklePrizeVault limits", () => {
   assert.match(productionVerifier, /chainId !== 480/);
-  assert.match(productionVerifier, /Array\(20\)\.fill\(100\)/);
-  assert.match(productionVerifier, /Array\(20\)\.fill\(50\)/);
-  assert.match(productionVerifier, /Array\(50\)\.fill\(33\)/);
-  assert.match(productionVerifier, /ranking\.maxWinners\(\)\) === 100n/);
-  assert.match(productionVerifier, /scheduleLength === 100/);
+  assert.match(productionVerifier, /PRIZE_SCHEDULE_BPS/);
+  assert.match(productionVerifier, /MAX_WINNERS === 100 && schedule\.length === 100/);
+  assert.match(productionVerifier, /scheduleBps === 10000n/);
+  assert.match(productionVerifier, /vault\.MAX_WINNERS\(\)\) === 100n/);
+  assert.match(productionVerifier, /vault\.PRIZE_CLAIM_WINDOW\(\)\) === 30n \* 24n \* 60n \* 60n/);
+  assert.doesNotMatch(productionVerifier, /ranking\.maxWinners|scheduleLength|rankingEngineOf/);
 });
 
 test("future season setup deploys fresh per-season NFT collections, sales and controller and prevents duplicates", () => {
