@@ -537,6 +537,10 @@ async function main({ operator: operatorOverride } = {}) {
   ];
   if (liquidityTreasuryAddress) {
     const liquidityInterface = new ethers.Interface(["function setLiquidityTreasury(address)"]);
+    // Authorize every sale module before setLiquidityTreasury can flush any pre-existing accrued sales.
+    transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSaleModule(address,bool)"]), "setSaleModule", [landSaleAddress, true]));
+    transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSaleModule(address,bool)"]), "setSaleModule", [avatarSaleAddress, true]));
+    transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSaleModule(address,bool)"]), "setSaleModule", [consumablesAddress, true]));
     transactions.push(createSafeTransaction(landSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(avatarSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(consumablesAddress, consumablesInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
@@ -571,12 +575,13 @@ async function main({ operator: operatorOverride } = {}) {
     await (await manager.setSeasonClosureModules(seasonId, productionAddress, vaultAddress)).wait();
     if (liquidityTreasuryAddress) {
       await (await manager.setSeasonLiquidityManager(seasonId, liquidityTreasuryAddress)).wait();
-      await (await landSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
-      await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
-      await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+      // Authorize before forwarding accrued units, because setLiquidityTreasury calls recordSaleUnits.
       await (await liquidityManager.setSaleModule(landSaleAddress, true)).wait();
       await (await liquidityManager.setSaleModule(avatarSaleAddress, true)).wait();
       await (await liquidityManager.setSaleModule(consumablesAddress, true)).wait();
+      await (await landSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+      await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
+      await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await liquidityManager.setSeasonFinalizer(productionAddress)).wait();
       await (await production.setLiquidityManager(liquidityTreasuryAddress)).wait();
       const [landAuthorized, avatarAuthorized, consumablesAuthorized, finalizer, productionLiquidityManager] = await Promise.all([
