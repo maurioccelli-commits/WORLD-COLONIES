@@ -528,6 +528,12 @@ async function main({ operator: operatorOverride } = {}) {
         merkleFinalizerAddress === ethers.ZeroAddress || merkleAuditorAddress === ethers.ZeroAddress) {
       throw new Error("El finalizer y el auditor Merkle deben ser dos EOAs distintas y válidas.");
     }
+    const [finalizerCode, auditorCode] = await Promise.all([
+      ethers.provider.getCode(merkleFinalizerAddress), ethers.provider.getCode(merkleAuditorAddress)
+    ]);
+    if (finalizerCode !== "0x" || auditorCode !== "0x") {
+      throw new Error("MERKLE_FINALIZER_ADDRESS y MERKLE_AUDITOR_ADDRESS deben ser EOAs sin código de contrato.");
+    }
   }
 
   const productionInterface = new ethers.Interface(["function setLandProgression(address)"]);
