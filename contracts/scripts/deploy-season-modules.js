@@ -45,8 +45,10 @@ const TOKEN_ABI = [
   "function combatControllers(address) view returns(bool)",
   "function liquidityTreasuryConfigured() view returns(bool)",
   "function liquidityTreasury() view returns(address)",
+  "function liquidityManager() view returns(address)",
   "function liquidityMintCap() view returns(uint256)",
-  "function liquidityMinted() view returns(uint256)"
+  "function liquidityMinted() view returns(uint256)",
+  "function liquidityReleased() view returns(uint256)"
 ];
 const REGISTRY_ABI = ["function owner() view returns(address)"];
 const NFT_CONFIG_ABI = [
@@ -429,9 +431,10 @@ async function main({ operator: operatorOverride } = {}) {
       "function wld() view returns(address)",
       "function seasonToken() view returns(address)"
     ], ethers.provider);
-    const [existingPoolCreator, hookWld, hookSeasonToken, reserveConfigured, reserveTreasury, reserveCap, reserveMinted] = await Promise.all([
+    const [existingPoolCreator, hookWld, hookSeasonToken, reserveConfigured, reserveTreasury, reserveManager, reserveCap, reserveMinted] = await Promise.all([
       hookConfig.poolCreator(), hookConfig.wld(), hookConfig.seasonToken(),
-      token.liquidityTreasuryConfigured(), token.liquidityTreasury(), token.liquidityMintCap(), token.liquidityMinted()
+      token.liquidityTreasuryConfigured(), token.liquidityTreasury(), token.liquidityManager(),
+      token.liquidityMintCap(), token.liquidityMinted()
     ]);
     if (liquidityOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() ||
         liquidityWld.toLowerCase() !== wldAddress.toLowerCase() ||
@@ -443,7 +446,8 @@ async function main({ operator: operatorOverride } = {}) {
         hookWld.toLowerCase() !== wldAddress.toLowerCase() ||
         hookSeasonToken.toLowerCase() !== season.token.toLowerCase() ||
         existingPoolCreator.toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
-        !reserveConfigured || reserveTreasury.toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+        !reserveConfigured || reserveTreasury.toLowerCase() !== developmentTreasury.toLowerCase() ||
+        reserveManager.toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
         reserveCap !== ethers.parseEther("20000000") || reserveMinted !== ethers.parseEther("20000000") ||
         (await ethers.provider.getCode(existingHook)) === "0x" ||
         (await ethers.provider.getCode(feeSettler)) === "0x") {
