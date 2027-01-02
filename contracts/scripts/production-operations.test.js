@@ -19,6 +19,7 @@ const gasReserveKeeperWorkflow = fs.readFileSync(path.join(root, ".github/workfl
 const merkleFinalizer = fs.readFileSync(path.join(__dirname, "finalize-merkle-season.js"), "utf8");
 const merkleWorkerWorkflow = fs.readFileSync(path.join(root, ".github/workflows/merkle-season-finalizer.yml"), "utf8");
 const merkleVault = fs.readFileSync(path.join(__dirname, "../contracts/seasonal/MerklePrizeVault.sol"), "utf8");
+const liquidityManager = fs.readFileSync(path.join(__dirname, "../contracts/seasonal/SeasonLiquidityManager.sol"), "utf8");
 
 test("season module setup accepts only the approved consumables revenue split", () => {
   assert.match(moduleSetup, /const approved = \[7250, 1250, 1000, 500\]/);
@@ -114,6 +115,15 @@ test("scheduled keepers require an explicit Mainnet transaction gas cap", () => 
   assert.ok(lifecycleWorkflow.includes('test "$WORLDCHAIN_MAX_TX_GAS" -gt 0'));
   assert.ok(merkleWorkerWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
   assert.ok(merkleWorkerWorkflow.includes("MAX_TX_GAS:"));
+});
+
+test("initial liquidity can be seeded before presale without opening token trading early", () => {
+  assert.match(liquidityManager, /landPresaleDurationConfigured\(seasonId\)/);
+  assert.match(liquidityManager, /seasonManager\.isSeasonActive\(seasonId\)/);
+  assert.match(liquidityManager, /seasonManager\.emergencyPaused\(\)/);
+  assert.match(liquidityManager, /block\.timestamp >= endTime/);
+  assert.match(lifecycleKeeper, /initial-liquidity-not-seeded/);
+  assert.match(lifecycleWorkflow, /vars\.SEASON_LIFECYCLE_KEEPER_ENABLED == 'YES'/);
 });
 
 test("season lifecycle automation is main-only, permission-limited and explicitly enabled", () => {
