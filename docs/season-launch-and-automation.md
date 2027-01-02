@@ -54,7 +54,7 @@ Comprobar y completar, de forma granular e idempotente:
 - CombatConsumables vinculado al CombatEngine correcto de la temporada; CombatEngine debe apuntar al contrato CombatConsumables correspondiente.
 - AdminAssetController vinculado a los NFT, registro y progresión.
 - Registro del NFT de avatares en SeasonManager.
-- RankingEngine vinculado al token y al vault para las integraciones que aún lo requieren.
+- RankingEngine puede permanecer vinculado como componente auxiliar/diagnóstico, pero no es fuente oficial del ranking ni requisito para cerrar producción o publicar la raíz Merkle.
 - SeasonEventEngine vinculado a la temporada.
 - Permisos del token para producción, progresión y combate, con canMint y canMoveEligible estrictamente comprobados.
 - ProductionEngine y MerklePrizeVault registrados como módulos de cierre.
@@ -71,7 +71,7 @@ Cada suboperación muestra «pendiente», «confirmada» o «error», además de
 
 - Verificar el WLD oficial, el ERC-20 de la temporada y las direcciones/balances de `SeasonLiquidityManager`.
 - El 5% WLD de todas las categorías comerciales se dirige al gestor. El contador global suma parcelas, avatares, escudos, potenciadores y otros artículos; cada 10 unidades genera un lote secundario. El contador sigue activo desde la apertura de preventa hasta el segundo exacto del snapshot final. No se liquida remanente al cierre de preventa; el resto inferior a 10 se procesa solo en el snapshot definitivo.
-- La posición inicial requiere **1 WLD + 20.000 tokens de la temporada**, aportados conjuntamente. La proporción define el precio de apertura, sin garantizar el precio de mercado posterior. La reserva de hasta 20.000.000 de tokens por temporada es independiente del seed inicial.
+- La posición inicial requiere **1 WLD + 20.000 tokens de la temporada**, aportados conjuntamente. La proporción define el precio de apertura, sin garantizar el precio de mercado posterior. La reserva de tesorería tiene un cupo de hasta 20.000.000 de tokens por temporada; los 20.000 tokens del seed inicial se extraen de ese mismo cupo y no constituyen una asignación adicional.
 - El WLD inicial debe enviarse explícitamente a `SeasonLiquidityManager` desde la fuente autorizada. El script no transfiere WLD desde el deployer ni inicializa el pool por defecto; `SEED_INITIAL_POOL=false` hasta que exista fondeo y autorización expresa.
 - `SeasonLiquidityHook` se incorpora al `PoolKey` desde la inicialización y regula el inventario del token de temporada en swaps, aportes, retiros y donaciones. Configurar `SEASON_TOKEN_MIN_POOL_RESERVE` expresamente para esa temporada; no hay un umbral económico predeterminado.
 - La posición secundaria es una NFT distinta de la inicial, fee 0,30% (`3000`), tick spacing 60 y rango `-887220` a `+887220`. Los lotes consultan el precio vigente mediante `StateLibrary`, no ejecutan swaps y dejan WLD no emparejado como pendiente.
@@ -147,7 +147,7 @@ El asistente de lanzamiento es manual y administrativo. El cierre de temporada e
 La automatización del cierre Merkle utiliza dos autoridades separadas y revocables por temporada:
 
 - **Publicador/finalizer:** puede publicar la raíz Merkle. No puede marcar las tres etapas administrativas ni activar los claims; la activación corresponde exclusivamente al owner desde el panel.
-- **Auditor:** reconstruye el snapshot desde los eventos y lecturas históricas on-chain mediante un RPC independiente; compara bloque, raíz, ganadores, asignación total y pozo. Solo puede marcar las tres verificaciones de auditoría. No puede publicar/cancelar raíces, activar claims ni administrar permisos.
+- **Auditor:** reconstruye el snapshot desde los eventos y lecturas históricas on-chain mediante un RPC independiente; compara bloque, raíz, ganadores, asignación total y pozo. Es estrictamente read-only: no puede escribir las tres verificaciones, publicar/cancelar raíces, activar claims ni administrar permisos. Las tres verificaciones solo las marca el owner desde la pestaña administrativa.
 - El administrador conserva la autoridad para asignar o revocar los roles y cancelar una raíz todavía no finalizada. Revocar al auditor invalida sus aprobaciones; cancelar una raíz también reinicia las tres verificaciones.
 - El worker de publicación puede publicar la raíz, pero nunca activa claims. El auditor independiente reconstruye el snapshot en modo de solo lectura y no modifica las tres verificaciones. Las tres etapas se ejecutan individualmente desde la pestaña administrativa; al completarse 3/3, el botón manual ejecuta `finalizeSeason` con la cuenta propietaria.
 - Los workflows se ejecutan cada cinco minutos y procesan todas las temporadas configuradas cuando `SEASON_ID` queda vacío; puede fijarse un ID para limitar una ejecución. Permanecen deshabilitados hasta habilitarlos expresamente en `main` y configurar sus secretos, direcciones por rol y RPC independiente.
@@ -160,7 +160,7 @@ La reconstrucción independiente reduce el riesgo de errores del indexador, pero
 - Los precios de parcelas, avatares, escudos y potenciadores, la duración de temporada y la duración de preventa deben configurarse explícitamente por temporada. No usar valores de fallback como parámetros de producción.
 - La integración de Uniswap v4 con Hook regulador, seed dual y posición secundaria dinámica fue fusionada a `main` mediante PR #39. CI y smoke test de fork están aprobados en el commit `e8bc15c4018b48bc71fcc07b984372f196530c6a`. No existe una posición productiva ni pool financiado en Mainnet.
 - El indexador está implementado, pero no está alojado y rankingApiUrl continúa vacío.
-- La rama incorpora el ciclo automático de apertura de preventa, liquidación de producción, reconstrucción y publicación Merkle, junto con las tres verificaciones y la habilitación manual de claims desde la pestaña administrativa. No existe .
+- La rama incorpora el ciclo automático de apertura de preventa, liquidación de producción, reconstrucción y publicación Merkle, junto con las tres verificaciones y la habilitación manual de claims desde la pestaña administrativa. No existe una acción automática de activación de claims: esa acción queda reservada al owner.
 
 ## Límites de seguridad
 
