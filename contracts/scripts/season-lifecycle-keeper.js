@@ -129,11 +129,10 @@ async function finalizeSeason({ manager, provider, seasonId, season, operator, m
   const production = new ethers.Contract(productionAddress, PRODUCTION_ABI, operator);
   const ranking = new ethers.Contract(rankingAddress, RANKING_ABI, operator);
   const vault = new ethers.Contract(vaultAddress, PRIZE_VAULT_ABI, operator);
-  const [productionSeason, productionManager, rankingSeason, rankingManager, rankingEnd, vaultManager, vaultRanking] =
+  const [productionSeason, productionManager, rankingSeason, rankingManager, rankingEnd, vaultManager] =
     await Promise.all([
       production.seasonId(), production.seasonManager(), ranking.seasonId(),
-      ranking.seasonManager(), ranking.seasonEnd(), vault.seasonManager(),
-      vault.rankingEngineOf(seasonId)
+      ranking.seasonManager(), ranking.seasonEnd(), vault.seasonManager()
     ]);
   if (
     BigInt(productionSeason) !== BigInt(seasonId) ||
@@ -151,6 +150,10 @@ async function finalizeSeason({ manager, provider, seasonId, season, operator, m
     scheduleConfigured = await vault.scheduleConfigured(seasonId);
   } catch {
     return "merkle-prize-review-required";
+  }
+  const vaultRanking = await vault.rankingEngineOf(seasonId);
+  if (vaultRanking.toLowerCase() !== rankingAddress.toLowerCase()) {
+    throw new Error("PrizeVault no está vinculado al ranking de esta temporada.");
   }
   if (!scheduleConfigured || BigInt(await vault.prizeScheduleLength(seasonId)) !== 100n) {
     throw new Error("La tabla de premios no está configurada correctamente.");
