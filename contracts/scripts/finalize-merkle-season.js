@@ -126,7 +126,7 @@ async function processSeason({ manager, managerOwner, provider, operator, season
 
   if (!rootPublished) {
     if (!(await manager.isModuleOperational(seasonId, 6))) {
-      console.log(`Season ${seasonId}: ranking or prize processing is paused; root publication skipped.`);
+      console.log(`Season ${seasonId}: prize processing is paused; root publication skipped.`);
       return;
     }
     const seasonDeploymentBlock = process.env[`DEPLOYMENT_BLOCK_${seasonId}`] || deploymentBlock;
@@ -160,8 +160,8 @@ async function processSeason({ manager, managerOwner, provider, operator, season
     console.log(`Season ${seasonId}: Merkle root published; awaiting the three separate administrative checks:`, snapshot.root, "snapshot block", snapshot.snapshotBlock, "winners", snapshot.winnerCount);
   }
 
-  if (!(await manager.isModuleOperational(seasonId, 5)) || !(await manager.isModuleOperational(seasonId, 6))) {
-    console.log(`Season ${seasonId}: ranking or prize processing is paused; finalization remains pending.`);
+  if (!(await manager.isModuleOperational(seasonId, 6))) {
+    console.log(`Season ${seasonId}: prize processing is paused; finalization remains pending.`);
     return;
   }
 
