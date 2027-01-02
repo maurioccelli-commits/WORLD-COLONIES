@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: world-colonies-season-lifecycle
+  group: world-colonies-season-lp-fee-keeper
   cancel-in-progress: false
 
 jobs:
