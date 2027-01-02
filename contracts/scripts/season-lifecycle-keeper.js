@@ -49,9 +49,6 @@ const RANKING_ABI = [
 ];
 const PRIZE_VAULT_ABI = [
   "function seasonManager() view returns(address)",
-  "function rankingEngineOf(uint256) view returns(address)",
-  "function scheduleConfigured(uint256) view returns(bool)",
-  "function prizeScheduleLength(uint256) view returns(uint256)",
   "function seasonFinalized(uint256) view returns(bool)",
   "function finalizedAt(uint256) view returns(uint64)",
   "function expiredPrizesSwept(uint256) view returns(bool)",
@@ -164,30 +161,16 @@ async function finalizeSeason({ manager, provider, seasonId, season, operator, m
       production.seasonId(), production.seasonManager(), ranking.seasonId(),
       ranking.seasonManager(), ranking.seasonEnd(), vault.seasonManager()
     ]);
-  const vaultRanking = await vault.rankingEngineOf(seasonId);
   if (
     BigInt(productionSeason) !== BigInt(seasonId) ||
     productionManager.toLowerCase() !== manager.target.toLowerCase() ||
     BigInt(rankingSeason) !== BigInt(seasonId) ||
     rankingManager.toLowerCase() !== manager.target.toLowerCase() ||
     BigInt(rankingEnd) !== BigInt(season.endTime) ||
-    vaultManager.toLowerCase() !== manager.target.toLowerCase() ||
-    vaultRanking.toLowerCase() !== rankingAddress.toLowerCase()
+    vaultManager.toLowerCase() !== manager.target.toLowerCase()
   ) throw new Error("Los módulos de cierre no pertenecen a la temporada indicada.");
 
-  // Merkle vaults deliberately use a separate review-and-claim process.
-  let scheduleConfigured;
-  try {
-    scheduleConfigured = await vault.scheduleConfigured(seasonId);
-  } catch {
-    return "merkle-prize-review-required";
-  }
-  if (vaultRanking.toLowerCase() !== rankingAddress.toLowerCase()) {
-    throw new Error("PrizeVault no está vinculado al ranking de esta temporada.");
-  }
-  if (!scheduleConfigured || BigInt(await vault.prizeScheduleLength(seasonId)) !== 100n) {
-    throw new Error("La tabla de premios no está configurada correctamente.");
-  }
+  // MerklePrizeVault stores the allocation in the published root; it has no legacy fixed prize schedule.
 
   while (!(await production.productionFinalized())) {
     if (!(await manager.isModuleOperational(seasonId, 2))) return "production-paused";
