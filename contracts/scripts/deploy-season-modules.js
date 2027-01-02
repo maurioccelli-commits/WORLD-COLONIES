@@ -34,6 +34,9 @@ const MANAGER_ABI = [
 const VAULT_ABI = [
   "function owner() view returns(address)",
   "function wld() view returns(address)",
+  "function seasonManager() view returns(address)",
+  "function MAX_WINNERS() view returns(uint256)",
+  "function PRIZE_CLAIM_WINDOW() view returns(uint64)",
   "function setSaleAuthorization(address sale,bool authorized)"
 ];
 const TOKEN_ABI = [
@@ -217,16 +220,19 @@ async function main({ operator: operatorOverride } = {}) {
   const batchOutput = ownerIsSafe ? assertOutputAvailable("configure-season-" + seasonId + ".json") : null;
   const manager = new ethers.Contract(managerAddress, MANAGER_ABI, ownerIsSafe ? ethers.provider : operator);
   const vault = new ethers.Contract(vaultAddress, VAULT_ABI, ownerIsSafe ? ethers.provider : operator);
-  const [managerOwner, vaultOwner, registryOwner, vaultWld, season, registeredLandNFT, registeredAvatarNFT, existingEventEngine, configuredLandPrice, configuredAvatarPrice, configuredShieldPrice, configuredAttackBoostPrice, configuredPresaleDuration] = await Promise.all([
+  const [managerOwner, vaultOwner, registryOwner, vaultWld, vaultManager, vaultMaxWinners, vaultClaimWindow, season, registeredLandNFT, registeredAvatarNFT, existingEventEngine, configuredLandPrice, configuredAvatarPrice, configuredShieldPrice, configuredAttackBoostPrice, configuredPresaleDuration] = await Promise.all([
     manager.owner(), vault.owner(), new ethers.Contract(registryAddress, REGISTRY_ABI, ethers.provider).owner(),
-    vault.wld(), manager.seasons(seasonId), manager.seasonLandNFT(seasonId), manager.seasonAvatarNFT(seasonId),
+    vault.wld(), vault.seasonManager(), vault.MAX_WINNERS(), vault.PRIZE_CLAIM_WINDOW(),
+    manager.seasons(seasonId), manager.seasonLandNFT(seasonId), manager.seasonAvatarNFT(seasonId),
     manager.eventEngineForSeason(seasonId), manager.landPriceOf(seasonId), manager.avatarPriceOf(seasonId),
     manager.shieldPriceOf(seasonId), manager.attackBoostPriceOf(seasonId), manager.landPresaleDuration(seasonId)
   ]);
-  for (const [label, owner] of [["SeasonManager", managerOwner], ["PrizeVault", vaultOwner], ["PlayerRegistry", registryOwner]]) {
+  for (const [label, owner] of [["SeasonManager", managerOwner], ["MerklePrizeVault", vaultOwner], ["PlayerRegistry", registryOwner]]) {
     if (owner.toLowerCase() !== adminOwnerAddress.toLowerCase()) throw new Error(label + " no pertenece a ADMIN_OWNER_ADDRESS.");
   }
-  if (vaultWld.toLowerCase() !== wldAddress.toLowerCase()) throw new Error("WLD_TOKEN_ADDRESS no coincide con PrizeVault.wld().");
+  if (vaultWld.toLowerCase() !== wldAddress.toLowerCase()) throw new Error("WLD_TOKEN_ADDRESS no coincide con MerklePrizeVault.wld().");
+  if (vaultManager.toLowerCase() !== managerAddress.toLowerCase()) throw new Error("MerklePrizeVault no está vinculado al SeasonManager indicado.");
+  if (vaultMaxWinners !== 100n || vaultClaimWindow !== 30n * 24n * 60n * 60n) throw new Error("MerklePrizeVault debe usar 100 posiciones y 30 días de claims desde su activación manual.");
   if (season.token === ethers.ZeroAddress) throw new Error("SEASON_ID no existe en SeasonManager.");
   if (registeredLandNFT !== ethers.ZeroAddress || registeredAvatarNFT !== ethers.ZeroAddress || existingEventEngine !== ethers.ZeroAddress) {
     throw new Error("La temporada ya tiene colecciones NFT o motor de eventos registrados. No se reutilizan ni reemplazan contratos.");
