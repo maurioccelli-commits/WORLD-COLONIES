@@ -36,7 +36,9 @@ async function main() {
     throw new Error("Para enviar las transacciones, configurá CONFIRM_SEASON_FINALIZATION=YES después de revisar temporada y direcciones.");
   }
 
-  const [operator] = await ethers.getSigners();
+  const operatorKey = process.env.OPERATOR_PRIVATE_KEY;
+  if (!operatorKey) throw new Error("Falta OPERATOR_PRIVATE_KEY para el cierre de recuperación.");
+  const operator = new ethers.Wallet(operatorKey, ethers.provider);
   const expectedOperator = process.env.OPERATOR_ADDRESS;
   if (!operator || !expectedOperator || !ethers.isAddress(expectedOperator) || operator.address.toLowerCase() !== expectedOperator.toLowerCase()) {
     throw new Error("OPERATOR_PRIVATE_KEY debe corresponder a OPERATOR_ADDRESS para pagar el gas del cierre.");
