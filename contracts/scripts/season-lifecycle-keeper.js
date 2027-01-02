@@ -55,7 +55,6 @@ const PRIZE_VAULT_ABI = [
   "function seasonFinalized(uint256) view returns(bool)",
   "function finalizedAt(uint256) view returns(uint64)",
   "function expiredPrizesSwept(uint256) view returns(bool)",
-  "function finalizeSeason(uint256)",
   "function sweepExpiredPrizes(uint256)"
 ];
 const ZERO = ethers.ZeroAddress.toLowerCase();
@@ -229,18 +228,9 @@ async function finalizeSeason({ manager, provider, seasonId, season, operator, m
     if (!receipt || receipt.status !== 1) throw new Error("Falló un lote de cierre del ranking.");
   }
 
-  while (!(await vault.seasonFinalized(seasonId))) {
-    if (!(await manager.isModuleOperational(seasonId, 6))) return "prize-processing-paused";
-    const selected = await selectMaxSafeBatch({
-      provider,
-      maxBatch: 1,
-      maxTxGas,
-      estimate: () => vault.finalizeSeason.estimateGas(seasonId)
-    });
-    const tx = await vault.finalizeSeason(seasonId, { gasLimit: selected.gasLimit });
-    const receipt = await tx.wait();
-    if (!receipt || receipt.status !== 1) throw new Error("Falló la asignación final de premios.");
-  }
+  // Claim activation is a manual administrator action after the three admin checks.
+  // The lifecycle worker may continue with expiry sweeping only after the admin launches claims.
+  if (!(await vault.seasonFinalized(seasonId))) return "awaiting-admin-claim-launch";
 
   const finalizedAt = BigInt(await vault.finalizedAt(seasonId));
   const latest = await provider.getBlock("latest");
