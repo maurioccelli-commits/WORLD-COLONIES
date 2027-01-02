@@ -51,8 +51,7 @@ describe("SeasonLiquidityManager", function () {
 
     const amount = initialWldAmount;
     if (amount !== 0n) await wld.mint(await liquidity.getAddress(), amount);
-    // Leave enough local mock inventory for later batches; production draws each batch from Development Treasury.
-    await cly.mint(await liquidity.getAddress(), ethers.parseEther("100000"));
+    await cly.mint(await liquidity.getAddress(), ethers.parseEther("20000"));
 
     return { owner, outsider, treasury, wld, cly, clock, poolManager, permit2, positionManager, liquidity, amount };
   }
