@@ -28,7 +28,6 @@ jobs:
 
       - name: Validate independent auditor configuration
         env:
-          MERKLE_AUDITOR_PRIVATE_KEY: ${{ secrets.MERKLE_AUDITOR_PRIVATE_KEY }}
           MERKLE_AUDITOR_ADDRESS: ${{ vars.MERKLE_AUDITOR_ADDRESS }}
           WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
           WORLDCHAIN_AUDIT_RPC_URL: ${{ secrets.WORLDCHAIN_AUDIT_RPC_URL }}
@@ -38,7 +37,6 @@ jobs:
           WORLDCHAIN_MAX_TX_GAS: ${{ vars.WORLDCHAIN_MAX_TX_GAS }}
         run: |
           set -euo pipefail
-          test -n "$MERKLE_AUDITOR_PRIVATE_KEY" || { echo "Missing MERKLE_AUDITOR_PRIVATE_KEY"; exit 1; }
           test -n "$MERKLE_AUDITOR_ADDRESS" || { echo "Missing MERKLE_AUDITOR_ADDRESS"; exit 1; }
           test -n "$WORLDCHAIN_RPC_URL" || { echo "Missing WORLDCHAIN_RPC_URL"; exit 1; }
           test -n "$WORLDCHAIN_AUDIT_RPC_URL" || { echo "Missing WORLDCHAIN_AUDIT_RPC_URL"; exit 1; }
@@ -58,7 +56,6 @@ jobs:
 
       - name: Rebuild snapshot independently in read-only mode
         env:
-          MERKLE_AUDITOR_PRIVATE_KEY: ${{ secrets.MERKLE_AUDITOR_PRIVATE_KEY }}
           MERKLE_AUDITOR_ADDRESS: ${{ vars.MERKLE_AUDITOR_ADDRESS }}
           WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
           WORLDCHAIN_AUDIT_RPC_URL: ${{ secrets.WORLDCHAIN_AUDIT_RPC_URL }}
