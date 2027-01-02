@@ -169,6 +169,7 @@ async function finalizeSeason({ manager, provider, seasonId, season, operator, m
       production.seasonId(), production.seasonManager(), ranking.seasonId(),
       ranking.seasonManager(), ranking.seasonEnd(), vault.seasonManager()
     ]);
+  const vaultRanking = await vault.rankingEngineOf(seasonId);
   if (
     BigInt(productionSeason) !== BigInt(seasonId) ||
     productionManager.toLowerCase() !== manager.target.toLowerCase() ||
@@ -186,7 +187,6 @@ async function finalizeSeason({ manager, provider, seasonId, season, operator, m
   } catch {
     return "merkle-prize-review-required";
   }
-  const vaultRanking = await vault.rankingEngineOf(seasonId);
   if (vaultRanking.toLowerCase() !== rankingAddress.toLowerCase()) {
     throw new Error("PrizeVault no está vinculado al ranking de esta temporada.");
   }
