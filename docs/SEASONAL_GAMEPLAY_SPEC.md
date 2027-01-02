@@ -14,12 +14,12 @@
 
 ## 2. Temporada y fases
 
-- Duración configurable al crear la temporada; 15 días por defecto.
+- Duración elegida por la administración al crear cada temporada; no existe un valor predeterminado.
 - Tres fases de igual duración:
   1. Producción.
   2. Producción y ataques.
   3. Guerra total.
-- Con 15 días, cada fase dura 5 días.
+- Cada una de las tres fases dura exactamente un tercio de la duración configurada para esa temporada.
 - Ataques habilitados solo en fases 2 y 3.
 - Las ventas de parcelas pueden permanecer abiertas durante toda la temporada.
 - La venta de avatares se abre automáticamente al comenzar la fase 2 según el reloj on-chain de `SeasonManager`; no requiere una transacción de apertura ni intervención administrativa. El owner conserva la capacidad de pausar, deshabilitar o reanudar el módulo conforme a sus estados permitidos.
@@ -180,7 +180,7 @@ Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores)
 - El indexador reconstruye candidatos desde eventos y consulta `rankingScoreOf`, `productionScoreOf`, `theftScoreOf`, `validTheftCountOf`, `lastScoreAccruedAt` y la posesión de al menos una parcela comprada en el bloque snapshot.
 - La puntuación principal y las variables A/B se comparan a seis decimales; los balances ERC-20 conservan sus 18 decimales.
 - La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, `rankingScore`, `rank` y `amount`.
-- La raíz se publica tras una ventana de revisión pública de 24 horas. Esa revisión es operativa; no es un challenge automático on-chain.
+- La raíz se publica automáticamente tras reconstruir el ranking externo. No existe espera de 24 horas: la administración ejecuta las tres verificaciones independientes y, cuando están aprobadas, activa manualmente los claims.
 - El contrato valida el claim individual, pero no demuestra matemáticamente que el indexador incluyó a todos los participantes.
 
 ### Condición de cobro
@@ -188,7 +188,7 @@ Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores)
 - Para cobrar, el ganador debe poseer al menos una parcela comprada en esa temporada y disponer de token de temporada suficiente para quemar exactamente su puntuación final (18 decimales).
 - No necesita conservar un saldo del snapshot ni los tokens originales: puede reunir token de temporada después del cierre. Comprar, vender, transferir o gastar token de temporada no modifica su puntuación histórica.
 - El contrato valida la prueba Merkle, comprueba la puntuación on-chain, quema el importe exacto y paga WLD en la misma transacción.
-- El plazo es de 30 días desde el timestamp de cierre. Después, los premios no reclamados pueden barrerse a administración.
+- El plazo es de 30 días desde el timestamp de activación manual de los claims por la administración. Después, los premios no reclamados pueden barrerse a administración.
 
 ### Distribución de premios: hasta 100 ganadores
 
@@ -237,5 +237,5 @@ La integración debe validarse con las interfaces oficiales de Uniswap v4 y con 
 ## 10. Estado de despliegue
 
 - No hay despliegue Mainnet ni pool Uniswap financiado.
-- PR #26 permanece en draft. No se ha fusionado ni desplegado.
+- Las referencias a PR anteriores se omiten; el estado vigente de integración se documenta en el registro actual del proyecto.
 - Falta validación end-to-end de World App/MiniKit, CI verde sobre el último commit y auditoría externa.
