@@ -2,9 +2,10 @@
 
 ## Estado actual
 
-- La candidata de trabajo está en la rama `fix/season-modules-liquidity-wiring`, PR #40, todavía en draft y sin fusionar.
-- El HEAD debe validarse con los checks de CI de ese commit exacto; los resultados de commits históricos no acreditan el estado de la candidata actual.
-- No se ha ejecutado ninguna transacción de despliegue, inicialización de pool ni aporte LP en Mainnet o Sepolia.
+- PR #40 fue fusionada en `main` mediante Squash merge; commit de integración `7813e6a9bf8eed9cc3016e15f14ab12697c67ba7`.
+- La rama `fix/post-merge-consistency-audit` reúne correcciones documentales y de configuración posteriores a esa integración.
+- Los cinco workflows previos a la fusión pasaron en el HEAD de la PR; tres workflows push observados sobre el commit de merge también finalizaron correctamente.
+- Esta versión integrada no se ha desplegado en World Chain Mainnet ni se ha sembrado un pool productivo. Las pruebas/despliegues históricos de Sepolia no deben confundirse con un despliegue Mainnet.
 - No hay pool productivo financiado ni ventas Mainnet abiertas.
 
 ## Decisiones económicas vigentes
@@ -41,7 +42,7 @@
 - `ADMIN_OWNER_ADDRESS` es la EOA controladora de la Safe; no es la dirección del contrato Safe.
 - La Safe se valida por separado como 1/1, con la EOA aprobada como único owner y sin módulos habilitados.
 - El script no transfiere WLD automáticamente ni inicializa el pool por defecto. `SEED_INITIAL_POOL=false` hasta que exista fondeo explícito y autorización.
-- No fusionar la PR ni desplegar Mainnet sin autorización expresa.
+- No desplegar Mainnet, activar automatizaciones ni ejecutar operaciones financieras sin autorización expresa.
 - No habrá auditoría externa paga.
 
 ## Próximas validaciones operativas
