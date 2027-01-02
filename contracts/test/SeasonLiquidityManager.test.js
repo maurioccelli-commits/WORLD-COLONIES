@@ -102,7 +102,7 @@ describe("SeasonLiquidityManager", function () {
     await liquidity.setFeeAutomationKeeper(keeper.address);
 
     const reserve = ethers.parseEther("20000000");
-    await seasonManager.configureLiquidityTreasury(seasonId, await liquidity.getAddress(), reserve);
+    await seasonManager.configureLiquidityTreasury(seasonId, owner.address, reserve);
     await seasonManager.mintLiquidityTreasury(seasonId, reserve);
 
     const Land = await ethers.getContractFactory("SeasonalLandNFT");
@@ -148,9 +148,13 @@ describe("SeasonLiquidityManager", function () {
     await seasonManager.openLandSales(seasonId);
     expect(await seasonManager.activeLandSalesSeason()).to.equal(seasonId);
     expect((await seasonManager.seasons(seasonId)).token).to.equal(season.token);
-    expect(await (await ethers.getContractAt("SeasonToken", season.token)).liquidityTreasury()).to.equal(await liquidity.getAddress());
-    expect(await (await ethers.getContractAt("SeasonToken", season.token)).liquidityMintCap()).to.equal(reserve);
-    expect(await (await ethers.getContractAt("SeasonToken", season.token)).balanceOf(await liquidity.getAddress())).to.equal(reserve - ethers.parseEther("10000"));
+    const seasonToken = await ethers.getContractAt("SeasonToken", season.token);
+    expect(await seasonToken.liquidityTreasury()).to.equal(owner.address);
+    expect(await seasonToken.liquidityManager()).to.equal(await liquidity.getAddress());
+    expect(await seasonToken.liquidityMintCap()).to.equal(reserve);
+    expect(await seasonToken.liquidityReleased()).to.equal(ethers.parseEther("20000"));
+    expect(await seasonToken.balanceOf(owner.address)).to.equal(reserve - ethers.parseEther("20000"));
+    expect(await seasonToken.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("10000"));
     for (const sale of saleModules) {
       expect(await liquidity.authorizedSaleModule(await sale.getAddress())).to.equal(true);
     }
