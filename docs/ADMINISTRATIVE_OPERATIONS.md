@@ -21,10 +21,10 @@ Estados: ACTIVE, PAUSED, DISABLED y COMPLETED. Los módulos se pueden pausar de 
 
 ## 2. Apertura de ventas
 
-- Parcelas: apertura explícita del owner; una vez abiertas, permanecen habilitadas desde el inicio hasta el cierre de temporada.
+- Parcelas: el lifecycle Keeper abre automáticamente la venta cuando la temporada está configurada, el seed y los módulos están verificados, no hay temporada anterior pendiente y llega la ventana de preventa. El owner no abre manualmente cada venta.
 - Avatares: apertura automática al inicio de fase 2, calculada por SeasonManager a partir del inicio y duración configurados de la temporada. No requiere transacción de apertura ni keeper. El owner puede pausar, deshabilitar o reanudar el módulo AvatarSales.
 - Consumibles: habilitados durante la temporada cuando el módulo 9 está operativo y la temporada está activa.
-- No abrir ventas si la temporada anterior no fue liquidada y finalizada, o si no están configurados los destinos WLD.
+- El ciclo automático no avanza si la temporada anterior no fue liquidada y finalizada, o si no están configurados los destinos WLD.
 
 ## 3. Configuración y verificaciones
 
