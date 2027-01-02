@@ -504,6 +504,33 @@ describe("SeasonLiquidityManager", function () {
     await expect(seed(liquidity)).to.be.revertedWithCustomError(liquidity, "PoolAlreadySeeded");
   });
 
+  it("protects pending sales-funded liquidity from post-season residual withdrawals", async function () {
+    const { owner, treasury, wld, clock, liquidity } = await fixture();
+    await seed(liquidity);
+    const Reporter = await ethers.getContractFactory("MockLiquiditySaleModule");
+    const sales = await Reporter.deploy(await wld.getAddress(), await liquidity.getAddress());
+    await liquidity.setSaleModule(await sales.getAddress(), true);
+    await wld.mint(await sales.getAddress(), ethers.parseEther("0.30"));
+    await sales.report(6, ethers.parseEther("0.30"));
+
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(await clock.endTime())]);
+    await liquidity.finalizeSeasonSales();
+    const accrued = await liquidity.liquidityWldAccrued();
+    const pending = await liquidity.pendingBatchWld();
+    const protectedWld = accrued + pending;
+    expect(protectedWld).to.equal(ethers.parseEther("0.30"));
+    const wldBalance = await wld.balanceOf(await liquidity.getAddress());
+    await expect(liquidity.withdrawResidual(await wld.getAddress(), treasury.address, wldBalance))
+      .to.be.revertedWithCustomError(liquidity, "ProtectedLiquidityFunds");
+
+    const withdrawableWld = wldBalance - protectedWld;
+    await liquidity.withdrawResidual(await wld.getAddress(), treasury.address, withdrawableWld);
+    expect(await wld.balanceOf(await liquidity.getAddress())).to.equal(protectedWld);
+    expect(await wld.balanceOf(treasury.address)).to.equal(withdrawableWld);
+    expect(await liquidity.pendingBatchWld()).to.equal(protectedWld);
+    expect(await liquidity.owner()).to.equal(owner.address);
+  });
+
   it("locks residual liquidity during the season and allows recovery only after it ends", async function () {
     const { treasury, wld, cly, clock, liquidity } = await fixture();
     await seed(liquidity);
