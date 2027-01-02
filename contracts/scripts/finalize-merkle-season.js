@@ -165,11 +165,11 @@ async function processSeason({ manager, managerOwner, provider, operator, season
 
   const auditChecks = await Promise.all([0, 1, 2].map(checkId => vault.auditCheckPassed(seasonId, checkId)));
   if (!auditChecks.every(Boolean)) {
-    console.log(`Season ${seasonId}: independent auditor checks are incomplete; claim activation remains locked.`);
+    console.log(`Season ${seasonId}: the three administrative checks are incomplete; claim activation remains pending for the manual admin action.`);
     return;
   }
 
-  console.log(`Season ${seasonId}: all required audit flags are ${auditChecks.every(Boolean) ? "OK" : "not complete"}; claim activation is reserved for the administrator's manual action in the admin panel.`);
+  console.log(`Season ${seasonId}: the three administrative checks are ${auditChecks.every(Boolean) ? "OK" : "not complete"}; claim activation is reserved for the administrator's manual action in the admin panel.`);
 }
 
 async function main() {
