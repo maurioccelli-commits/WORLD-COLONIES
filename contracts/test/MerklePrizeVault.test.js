@@ -144,7 +144,7 @@ describe("MerklePrizeVault", function () {
     const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
     await approveAudit(vault, 1);
-    await finalizeAfterReview(vault, 1);
+    await finalizeAfterAudit(vault, 1);
 
     await wld.setTransfersDisabled(true);
     await expect(vault.connect(player).claimPrize(1, 100, 1, 1000, []))
@@ -172,7 +172,7 @@ describe("MerklePrizeVault", function () {
     const leaf = leafHash(1,snapshotBlock,player.address,100,1,1000);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
     await approveAudit(vault, 1);
-    await finalizeAfterReview(vault, 1);
+    await finalizeAfterAudit(vault, 1);
     await expect(vault.connect(outsider).claimPrize(1, 100, 1, 1000, []))
       .to.be.revertedWithCustomError(vault, "WinnerMustOwnParcel");
     await expect(vault.connect(player).claimPrize(1, 99, 1, 1000, []))
@@ -203,7 +203,7 @@ describe("MerklePrizeVault", function () {
     const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
     await approveAudit(vault, 1);
-    await finalizeAfterReview(vault, 1);
+    await finalizeAfterAudit(vault, 1);
     await moveTo(Number(season.endTime) + 30 * 24 * 60 * 60 + 1);
     await vault.sweepExpiredPrizes(1);
     expect(await wld.balanceOf(owner.address)).to.equal(1000n);
