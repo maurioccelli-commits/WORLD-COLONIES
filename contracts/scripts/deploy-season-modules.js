@@ -651,7 +651,7 @@ async function main({ operator: operatorOverride } = {}) {
     liquidityHook: liquidityHook ? await liquidityHook.getAddress() : null,
     liquidityFeeSettler: liquidityManager ? await liquidityManager.feeSettler() : null,
     seedAutomationKeeper: liquidityManager ? lifecycleKeeperAddress : null,
-    initialPoolSeedStatus: "PENDING_EXPLICIT_1_WLD_AND_20000_SEASON_TOKENS_AND_SEED_CALL",
+    initialPoolSeedStatus: "PENDING_LIFECYCLE_KEEPER_AFTER_SAFE_AUTHORIZATION_AND_1_WLD_FUNDING",
     collections: {
       landNFT: landAddress, avatarNFT: avatarAddress,
       landCollection: "PLOT S" + seasonId, avatarCollection: "AVATAR S" + seasonId
@@ -668,8 +668,8 @@ async function main({ operator: operatorOverride } = {}) {
     broadcastAdministrativeTransactions: !ownerIsSafe
   };
   console.log(JSON.stringify(deploymentSummary, null, 2));
-  if (ownerIsSafe) console.log("Los contratos nuevos están desplegados; importá el JSON en Safe Transaction Builder y ejecutalo con el umbral de firmas configurado en la Safe. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
-  else console.log("Los contratos de la temporada quedaron desplegados y configurados. Las ventas permanecen sin iniciar hasta una apertura administrativa posterior.");
+  if (ownerIsSafe) console.log("Los contratos nuevos están desplegados; importá el JSON en Safe Transaction Builder y ejecutalo con el umbral de firmas configurado. Después, el lifecycle Keeper sembrará el pool y abrirá las ventas automáticamente cuando estén completos los fondos y el calendario.");
+  else console.log("Los contratos de la temporada quedaron desplegados y configurados. El lifecycle Keeper sembrará el pool y abrirá las ventas automáticamente cuando estén completos los fondos y el calendario.");
   return deploymentSummary;
 }
 
