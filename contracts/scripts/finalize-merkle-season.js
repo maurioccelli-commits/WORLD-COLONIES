@@ -4,7 +4,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { ethers } = require("hardhat");
 const { buildSeasonSnapshot } = require("./ranking-indexer");
-const { selectMaxSafeBatch, waitForAdaptiveDispatch } = require("./auto-gas-batch");
 
 const MANAGER_ABI = [
   "function owner() view returns(address)",
@@ -16,13 +15,6 @@ const MANAGER_ABI = [
 ];
 const TOKEN_ABI = [
   "function productionFinalized() view returns(bool)",
-];
-const PRODUCTION_ABI = [
-  "function seasonId() view returns(uint256)",
-  "function seasonManager() view returns(address)",
-  "function productionFinalized() view returns(bool)",
-  "function MAX_LAND_IDS_PER_FINALIZATION() view returns(uint256)",
-  "function finalizeSeason(uint256 maxLandIds)"
 ];
 const VAULT_ABI = [
   "function owner() view returns(address)",
@@ -91,34 +83,11 @@ async function processSeason({ manager, managerOwner, provider, operator, season
     return;
   }
 
+  // Production closure belongs exclusively to the lifecycle keeper.
+  // This publisher is read-only with respect to production and waits for the keeper's confirmed finality.
   if (!(await production.productionFinalized())) {
-    if (!(await manager.isModuleOperational(seasonId, 2))) {
-      console.log(`Season ${seasonId}: production finalization is paused; skipped.`);
-      return;
-    }
-    let batches = 0;
-    let lastReceipt = null;
-    while (!(await production.productionFinalized())) {
-      const dispatch = await waitForAdaptiveDispatch(provider);
-      const selected = await selectMaxSafeBatch({
-        provider,
-        maxBatch: Number(await production.MAX_LAND_IDS_PER_FINALIZATION()),
-        maxTxGas: process.env.MAX_TX_GAS ? BigInt(process.env.MAX_TX_GAS) : undefined,
-        estimate: (size) => production.finalizeSeason.estimateGas(size)
-      });
-      console.log("Season " + seasonId + ": adaptive dispatch profile", dispatch);
-      console.log(`Season ${seasonId}: selected maximum safe production batch ${selected.batchSize}; estimated gas ${selected.estimatedGas}; transaction gas cap ${selected.maxTxGas}; block gas limit ${selected.blockGasLimit}.`);
-      const tx = await production.finalizeSeason(selected.batchSize, { gasLimit: selected.gasLimit });
-      const receipt = await tx.wait();
-      if (!receipt || receipt.status !== 1) throw new Error(`Season ${seasonId}: production finalization transaction failed.`);
-      lastReceipt = receipt;
-      batches++;
-    }
-    if (lastReceipt) {
-      const confirmations = Math.max(1, Number(process.env.INDEXER_CONFIRMATIONS || 6));
-      if (confirmations > 1) await provider.waitForTransaction(lastReceipt.hash, confirmations);
-    }
-    console.log(`Season ${seasonId}: production finalized in ${batches} bounded batches.`);
+    console.log(`Season ${seasonId}: production is not finalized by the lifecycle keeper yet; root publication skipped.`);
+    return;
   }
 
   const token = new ethers.Contract(season.token, TOKEN_ABI, provider);
