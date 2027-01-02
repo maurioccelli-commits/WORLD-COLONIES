@@ -54,6 +54,13 @@ test("admin panel checks EOA contract ownership and the Safe separately",()=>{
  assert.doesNotMatch(admin,/owner.toLowerCase()!==cfg.admin.safeAddress/);
 });
 
+test("consumables health probe does not depend on the external ranking indexer",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ assert.match(admin,/if\(key==="consumables"\)return runMerkleHealthProbe\(key,timeout\)/);
+ assert.match(admin,/if\(\["ranking","finalization","prizes","rewards"\]\.includes\(key\)\)/);
+});
+
 test("ranking health probe uses the external indexer and does not depend on RankingEngine",()=>{
  const fs=require("node:fs");
  const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
