@@ -18,7 +18,7 @@
 - 18.000 parcelas totales: 16.500 para venta y 1.500 reservadas para premios especiales.
 - Duración configurable por temporada; tres fases iguales: Producción; Producción y ataques; Guerra total.
 - Parcelas y avatares soulbound.
-- Precio inicial de tierra: 1 WLD; avatar: 2,50 WLD; escudo y potenciador: 0,05 WLD cada uno. Los precios se fijan por temporada antes de iniciar y quedan congelados.
+- Los precios de parcelas, avatares, escudos y potenciadores se configuran por temporada y se publican en la interfaz al crearla; quedan congelados al comenzar.
 - La producción se liquida con precisión por segundo; reclamos individuales o agrupados respetan el cooldown contractual. La liquidación final llega al segundo exacto de cierre.
 - Solo puede robarse producción pendiente que siga almacenada en la parcela; el token de temporada ya reclamado en la wallet queda protegido.
 - Combate en rondas globales de seis horas. Se lee el saldo token de temporada actual de la wallet y se divide entre los avatares; atacar no reserva ni quema token de temporada.
