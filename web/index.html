@@ -442,13 +442,13 @@ body.home-page .wallet #walletState{display:inline!important}
   </section>
 <section class="panel" style="margin-top:12px">
     <h3>⚙️ Controles administrativos por módulo</h3>
-    <p class="small muted">Pausá o reanudá cada módulo sin detener los demás. La pausa global es para emergencias. Las parcelas se abren por acción del owner; los avatares se habilitan automáticamente al comenzar la fase 2, según el reloj on-chain.</p>
+    <p class="small muted">Pausá o reanudá cada módulo sin detener los demás. La pausa global es para emergencias. Las ventas de parcelas se abren automáticamente al cumplirse los prerrequisitos y el calendario; los avatares se habilitan automáticamente al comenzar la fase 2, según el reloj on-chain.</p>
     <div class="healthActions"><button id="adminEmergencyPauseBtn" class="secondary" onclick="toggleAdminEmergencyPause()" disabled>Consultar pausa global…</button><button class="secondary" onclick="refreshAdminOperations()">Actualizar estados</button></div>
     <div id="adminOperationsGrid" class="healthGrid" aria-live="polite"></div>
     <div class="healthMeta" id="adminOperationsStatus" style="margin-top:10px" role="status" aria-live="polite">Sin consulta de estados.</div>
     <section id="safeAdminBatchPanel" class="panel" style="margin-top:12px" hidden>
       <h4>Firma administrativa Safe 1/1</h4>
-      <p class="small muted">El lote no ejecuta cambios. Descargalo, abrí Safe Transaction Builder, importalo y revisá la operación. La EOA propietaria debe firmar y ejecutar desde la Safe 1/1.</p>
+      <p class="small muted">Este panel solo se utiliza para operaciones cuyo contrato sea propiedad de la Safe. Las operaciones de SeasonManager, premios y módulos del juego se firman directamente con la EOA propietaria.</p>
       <textarea id="safeAdminBatchJson" class="field" rows="10" readonly aria-label="Lote JSON para Safe Transaction Builder"></textarea>
       <div class="healthActions"><button type="button" onclick="downloadAdminSafeBatch()">Descargar lote JSON</button></div>
     </section>
