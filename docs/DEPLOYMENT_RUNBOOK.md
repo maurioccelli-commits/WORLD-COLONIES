@@ -55,7 +55,7 @@ No pegar claves privadas en chat, issues, repositorio ni logs. Las firmas de Saf
 
 ## 5. Liquidez Uniswap v4
 
-La integración fusionada incluye `SeasonLiquidityHook`, desplegado con CREATE2 y asociado al `PoolKey`. La compilación, pruebas unitarias, smoke test de fork y CI del commit de integración están aprobados. Aún no está desplegada en Mainnet ni existe un pool productivo financiado; siguen siendo obligatorios el preflight, la configuración de parámetros y la autorización/firma de las operaciones reales.
+La integración incluye `SeasonLiquidityHook`, desplegado con CREATE2 y asociado al `PoolKey`. La integración base está en `main`; los cambios de la candidata actual deben validarse con CI y smoke test de fork sobre el HEAD exacto antes de desplegar. Aún no está desplegada en Mainnet ni existe un pool productivo financiado; siguen siendo obligatorios el preflight, la configuración de parámetros y la autorización/firma de las operaciones reales.
 
 - La primera posición se inicializa con 1 WLD + 20.000 tokens de la temporada, en una operación atómica. El origen de ambos activos debe estar provisionado y verificado explícitamente; el script no debe transferir fondos de forma implícita.
 - El precio inicial surge de la proporción aportada. No se garantiza ni se fija un precio posterior.
