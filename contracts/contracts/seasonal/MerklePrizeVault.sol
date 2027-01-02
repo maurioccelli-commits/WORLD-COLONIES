@@ -243,8 +243,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         if (!rootPublished[seasonId]) revert RootNotPublished();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();
         if (!auditCheckPassed[seasonId][0] || !auditCheckPassed[seasonId][1] || !auditCheckPassed[seasonId][2]) revert AuditChecksIncomplete();
-        (, , uint64 endTime) = seasonManager.seasons(seasonId);
-        finalizedAt[seasonId] = endTime;
+        finalizedAt[seasonId] = uint64(block.timestamp);
         seasonFinalized[seasonId] = true;
         emit SeasonPrizesFinalized(seasonId, merkleRoot[seasonId], winnerCount[seasonId], totalAllocated[seasonId]);
     }
