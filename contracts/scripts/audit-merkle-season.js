@@ -35,8 +35,7 @@ const VAULT_ABI = [
   "function totalAllocated(uint256) view returns(uint256)",
   "function prizePool(uint256) view returns(uint256)",
   "function auditCheckPassed(uint256,uint8) view returns(bool)",
-  "function setAuditCheck(uint256,uint8,bool)",
-  "function seasonLandNFT(uint256) view returns(address)"
+  "function setAuditCheck(uint256,uint8,bool)"
 ];
 const MANAGER_ABI = [
   "function owner() view returns(address)",
@@ -329,7 +328,7 @@ async function main() {
   const auditRpc = required("WORLDCHAIN_AUDIT_RPC_URL");
   if (primaryRpc === auditRpc) throw new Error("The audit RPC must be a separately configured endpoint.");
   const managerAddress = ethers.getAddress(required("SEASON_MANAGER_ADDRESS"));
-  // The auditor performs read-only RPC calls; an address is sufficient and no private key is needed.
+  // Snapshot reads use the separate audit RPC; the restricted auditor key writes only check attestations through the primary RPC.
   const expectedAuditor = ethers.getAddress(required("MERKLE_AUDITOR_ADDRESS"));
   const auditorKey = required("MERKLE_AUDITOR_PRIVATE_KEY");
   const provider = new ethers.JsonRpcProvider(auditRpc);
