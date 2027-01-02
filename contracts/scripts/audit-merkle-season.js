@@ -115,7 +115,7 @@ async function main() {
   const auditRpc = required("WORLDCHAIN_AUDIT_RPC_URL");
   if (primaryRpc === auditRpc) throw new Error("The audit RPC must be a separately configured endpoint.");
   const managerAddress = ethers.getAddress(required("SEASON_MANAGER_ADDRESS"));
-  const privateKey = required("MERKLE_AUDITOR_PRIVATE_KEY");
+  // The auditor performs read-only RPC calls; an address is sufficient and no private key is needed.
   const expectedAuditor = ethers.getAddress(required("MERKLE_AUDITOR_ADDRESS"));
   const maxTxGas = BigInt(required("WORLDCHAIN_MAX_TX_GAS"));
   if (maxTxGas <= 0n) throw new Error("WORLDCHAIN_MAX_TX_GAS must be positive.");
@@ -124,10 +124,7 @@ async function main() {
   try {
     const network = await provider.getNetwork();
     if (network.chainId !== WORLD_CHAIN_ID) throw new Error("Merkle auditing is restricted to World Chain Mainnet (480).");
-    const auditor = new ethers.Wallet(privateKey, provider);
-    if (auditor.address.toLowerCase() !== expectedAuditor.toLowerCase()) {
-      throw new Error("Auditor signer does not match MERKLE_AUDITOR_ADDRESS.");
-    }
+    const auditor = { address: expectedAuditor };
 
     const manager = new ethers.Contract(managerAddress, MANAGER_ABI, provider);
     const seasonCount = Number(await manager.seasonCount());
