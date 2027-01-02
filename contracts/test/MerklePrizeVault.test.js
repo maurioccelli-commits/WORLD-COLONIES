@@ -194,7 +194,7 @@ describe("MerklePrizeVault", function () {
     expect(await token.rankingScoreOf(player.address)).to.equal(100n);
   });
 
-  it("assigns unclaimed prizes to the administrator 30 days after season close", async function () {
+  it("starts the 30-day prize claim window when the administrator launches claims", async function () {
     const { owner, player, wld, token, production, vault, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address);
@@ -203,8 +203,19 @@ describe("MerklePrizeVault", function () {
     const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
     await approveAudit(vault, 1);
+
+    // Administrative verification may take time; that time must not consume the winners' claim window.
+    await moveTo(Number(season.endTime) + 7 * 24 * 60 * 60);
     await finalizeAfterAudit(vault, 1);
-    await moveTo(Number(season.endTime) + 30 * 24 * 60 * 60 + 1);
+    const finalizedAt = await vault.finalizedAt(1);
+    const finalizedBlock = await ethers.provider.getBlock("latest");
+    expect(finalizedAt).to.equal(BigInt(finalizedBlock.timestamp));
+
+    await moveTo(Number(season.endTime) + 30 * 24 * 60 * 60);
+    await expect(vault.sweepExpiredPrizes(1))
+      .to.be.revertedWithCustomError(vault, "ClaimWindowExpired");
+
+    await moveTo(Number(finalizedAt) + 30 * 24 * 60 * 60 + 1);
     await vault.sweepExpiredPrizes(1);
     expect(await wld.balanceOf(owner.address)).to.equal(1000n);
     expect(await vault.totalAccounted()).to.equal(0n);
