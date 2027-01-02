@@ -1,4 +1,4 @@
-> **ARCHIVADO — primera versión no vigente.** Describe el juego anterior de edificios/recursos y no corresponde a WORLD COLONIES por temporadas. La especificación vigente está en [SEASONAL_GAMEPLAY_SPEC.md](SEASONAL_GAMEPLAY_SPEC.md).
+> **ARCHIVADO — primera versión no vigente.** Describe el juego anterior de edificios/recursos y no corresponde a WORLD COLONIES por temporadas. Las menciones a CLY pertenecen exclusivamente a ese prototipo histórico; no existe un token global permanente en el juego actual. La especificación vigente está en [SEASONAL_GAMEPLAY_SPEC.md](SEASONAL_GAMEPLAY_SPEC.md).
 
 # World Colonies — Primera versión
 
