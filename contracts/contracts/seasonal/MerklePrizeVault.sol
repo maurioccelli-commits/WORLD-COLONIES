@@ -177,7 +177,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit PrizeDepositRecorded(seasonId, msg.sender, amount);
     }
 
-    /// @notice Commits the indexer's deterministic allocation; claims remain locked until three internal checks pass and the administrator launches them.
+    /// @notice Commits the indexer's deterministic allocation; claims remain locked during independent audit and the 24-hour review.
     function publishMerkleRoot(
         uint256 seasonId,
         bytes32 root,
@@ -228,8 +228,8 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit MerkleRootCancelled(seasonId, previousRoot);
     }
 
-    /// @notice Records one internal administrator verification .
-    /// @dev checkId: 0=ranking, 1=wallets/eligibility, 2=prize calculations. False can be used to revoke a prior OK.
+    /// @notice Records one auditor verification; the owner retains an emergency override.
+    /// @dev checkId: 0=ranking, 1=wallets/eligibility, 2=prize calculations. False revokes a prior approval.
     function setAuditCheck(uint256 seasonId, uint8 checkId, bool passed) external onlySeasonAdminOrAuditor(seasonId) {
         if (checkId > 2) revert InvalidAuditCheck();
         if (!rootPublished[seasonId]) revert RootNotPublished();
@@ -238,7 +238,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit PrizeAuditCheckUpdated(seasonId, checkId, passed);
     }
 
-    /// @notice Enables individual claims only after all three internal checks are OK and admin launches claims.
+    /// @notice Enables individual claims only after all three checks pass and the 24-hour review expires.
     function finalizeSeason(uint256 seasonId) external onlySeasonAdminOrFinalizer(seasonId) {
         if (!seasonManager.isModuleOperational(seasonId, 5) || !seasonManager.isModuleOperational(seasonId, 6)) revert ModulePaused();
         if (!rootPublished[seasonId]) revert RootNotPublished();
