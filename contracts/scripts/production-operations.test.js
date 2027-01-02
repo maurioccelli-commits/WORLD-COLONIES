@@ -13,6 +13,8 @@ const productionVerifier = fs.readFileSync(path.join(__dirname, "verify-mainnet.
 const hardhatConfig = fs.readFileSync(path.join(root, "contracts/hardhat.config.js"), "utf8");
 const createSeason = fs.readFileSync(path.join(__dirname, "create-season.js"), "utf8");
 const keeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/season-finalizer.yml"), "utf8");
+const lifecycleKeeper = fs.readFileSync(path.join(__dirname, "season-lifecycle-keeper.js"), "utf8");
+const lifecycleWorkflow = fs.readFileSync(path.join(root, ".github/workflows/season-lifecycle-keeper.yml"), "utf8");
 const gasReserveKeeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/gas-reserve-keeper.yml"), "utf8");
 const merkleFinalizer = fs.readFileSync(path.join(__dirname, "finalize-merkle-season.js"), "utf8");
 const merkleWorkerWorkflow = fs.readFileSync(path.join(root, ".github/workflows/merkle-season-finalizer.yml"), "utf8");
@@ -53,6 +55,7 @@ test("active production configuration and operator documentation contain no test
     "../README.md",
     "../.github/workflows/contracts-ci.yml",
     "../.github/workflows/season-finalizer.yml",
+    "../.github/workflows/season-lifecycle-keeper.yml",
     "../.github/workflows/merkle-season-finalizer.yml",
     "../docs/DEPLOYMENT_RUNBOOK.md",
     "../docs/PROJECT_STATUS.md",
@@ -107,16 +110,27 @@ test("future season setup deploys fresh per-season NFT collections, sales and co
 test("scheduled keepers require an explicit Mainnet transaction gas cap", () => {
   assert.ok(keeperWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
   assert.ok(keeperWorkflow.includes('test "$MAX_TX_GAS" -gt 0'));
+  assert.ok(lifecycleWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
+  assert.ok(lifecycleWorkflow.includes('test "$WORLDCHAIN_MAX_TX_GAS" -gt 0'));
   assert.ok(merkleWorkerWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
   assert.ok(merkleWorkerWorkflow.includes("MAX_TX_GAS:"));
 });
 
-test("scheduled Mainnet keeper is main-only and disabled without explicit confirmation", () => {
+test("season lifecycle automation is main-only, permission-limited and explicitly enabled", () => {
   assert.ok(keeperWorkflow.includes("if: github.ref == 'refs/heads/main'"));
   assert.ok(keeperWorkflow.includes("CONFIRM_SEASON_FINALIZATION: ${{ secrets.CONFIRM_SEASON_FINALIZATION }}"));
-  assert.ok(keeperWorkflow.includes('cron: "*/5 * * * *"'));
-  assert.ok(finalizer.includes('process.env.CONFIRM_SEASON_FINALIZATION !== "YES"'));
-  assert.ok(finalizer.includes("chainId) !== 480"));
+  assert.doesNotMatch(keeperWorkflow, /cron:/);
+  assert.ok(lifecycleWorkflow.includes("if: github.ref == 'refs/heads/main'"));
+  assert.ok(lifecycleWorkflow.includes("vars.SEASON_LIFECYCLE_KEEPER_ENABLED == 'YES'"));
+  assert.ok(lifecycleWorkflow.includes("secrets.SEASON_LP_FEE_KEEPER_PRIVATE_KEY"));
+  assert.ok(lifecycleWorkflow.includes("vars.SEASON_LP_FEE_KEEPER_ADDRESS"));
+  assert.ok(lifecycleWorkflow.includes('cron: "*/5 * * * *"'));
+  assert.ok(lifecycleKeeper.includes("chainId) !== 480"));
+  assert.ok(lifecycleKeeper.includes("manager.openLandSales(seasonId)"));
+  assert.ok(lifecycleKeeper.includes("production.finalizeSeason"));
+  assert.ok(lifecycleKeeper.includes("ranking.continueFinalization"));
+  assert.ok(lifecycleKeeper.includes("vault.finalizeSeason"));
+  assert.ok(lifecycleKeeper.includes("retryPendingLiquidity"));
 });
 
 test("Merkle worker scans configured seasons and has only revocable per-season root publication authority", () => {
