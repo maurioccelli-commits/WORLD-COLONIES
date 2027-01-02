@@ -339,8 +339,8 @@ contract SeasonManager is Ownable {
         return block.timestamp >= presaleStart && block.timestamp < season.endTime;
     }
 
-    /// @notice Explicitly opens parcel sales for the full season.
-    /// @dev Opening may be scheduled before startTime; purchases remain time-gated until endTime.
+    /// @notice Permissionlessly arms parcel sales after all configuration and liquidity prerequisites are satisfied.
+    /// @dev Opening may be scheduled before presaleStartTime; purchases remain time-gated by the configured window.
     function openLandSales(uint256 seasonId) external {
         Season storage season = seasons[seasonId];
         if (season.token == address(0)) revert UnknownSeason();
