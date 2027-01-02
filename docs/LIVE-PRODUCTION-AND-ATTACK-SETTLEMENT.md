@@ -6,7 +6,7 @@
 - Cada parcela acumula producción continuamente según el tiempo transcurrido y su tasa efectiva.
 - Las lecturas del mapa y los ataques no esperan ni redondean a horas completas.
 - El mapa puede mostrar una estimación en vivo, pero no reserva ni congela saldo.
-- CLY conserva 18 decimales. La puntuación del ranking usa una precisión separada de 6 decimales; no se redondean los balances ERC-20.
+- El token de temporada conserva 18 decimales. La puntuación del ranking usa una precisión separada de 6 decimales; no se redondean los balances ERC-20.
 
 ## El ataque se calcula al ejecutarse
 Cuando se ejecuta una transacción de ataque, el contrato acumula la producción pendiente de la parcela objetivo hasta el timestamp de ejecución y determina el saldo robable en ese mismo momento.
