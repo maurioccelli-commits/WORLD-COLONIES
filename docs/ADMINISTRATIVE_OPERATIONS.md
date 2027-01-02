@@ -55,12 +55,12 @@ No existe un reparto separado para consumibles ni para otra categoría de ingres
 - El indexador externo reconstruye la puntuación histórica y el ranking de hasta 100 ganadores en el bloque snapshot.
 - El worker `finalize-merkle-season.js` y su workflow programado ya están implementados. Permanecen inactivos hasta configurar explícitamente la variable de habilitación, la clave operativa y la red; no se activan automáticamente en esta candidata.
 - No existe una espera obligatoria ni una ventana temporal de revisión. Tras publicar la raíz, administración puede ejecutar inmediatamente las tres comprobaciones internas; los jugadores no participan ni presentan impugnaciones.
-- Después de esa ventana, la pestaña administrativa ejecuta tres verificaciones independientes: (1) ranking y raíz Merkle reconstruida; (2) wallets únicas, elegibilidad, score y pruebas Merkle; (3) porcentajes, normalización, redondeos y suma del pozo.
+- La pestaña administrativa ejecuta tres verificaciones independientes: (1) ranking y raíz Merkle reconstruida; (2) wallets únicas, elegibilidad, score y pruebas Merkle; (3) porcentajes, normalización, redondeos y suma del pozo.
 - Cada resultado OK se registra on-chain. `MerklePrizeVault.finalizeSeason` solo acepta a la administración propietaria y exige las tres marcas OK. El worker puede liquidar producción y publicar la raíz, pero nunca habilita los claims.
 - Si una comprobación falla, se vuelve a ejecutar; la marca anterior se invalida. Si se cancela y republica una raíz corregida, el contrato reinicia las tres marcas. No existe un bypass de emergencia para lanzar claims con verificaciones pendientes.
 - Solo administración pulsa «Lanzar claim de premios» cuando las tres verificaciones están OK. El claim no se habilita automáticamente por vencimiento del plazo.
 - Para cobrar, el ganador debe poseer una parcela comprada esa temporada y quemar token de temporada igual a su puntuación final; no necesita conservar el saldo del snapshot.
-- El plazo de reclamo es de 30 días desde el cierre; luego pueden barrerse premios no reclamados a administración.
+- El plazo de reclamo es de 30 días desde la activación manual de los claims por el owner, después de las tres verificaciones administrativas; luego pueden barrerse premios no reclamados a administración.
 
 ## 6. Automatización pendiente
 
