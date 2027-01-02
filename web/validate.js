@@ -152,8 +152,11 @@ if (!productionSource.includes('submitContractCall(currentProduction,"claimBatch
     !combatSource.includes('submitContractCall(currentCombat,method,[id],provider)') ||
     !combatSource.includes('submitContractCall(combatConsumables,"activateShield"') ||
     !combatSource.includes('submitAtomicBatch([') ||
-    !rewardsSource.includes('submitContractCall(vault,"finalizeSeason"')) {
-  throw new Error("Production claims must use per-parcel cooldowns and bounded claimBatch writes; combat, consumables, and season-finalization must use the confirmed MiniKit adapter.");
+    !adminSource.includes('method:"finalizeSeason"') ||
+    rewardsSource.includes('submitContractCall(vault,"finalizeSeason"') ||
+    rewardsSource.includes("ROOT_REVIEW_PERIOD") ||
+    rankingSource.includes("ROOT_REVIEW_PERIOD")) {
+  throw new Error("Production claims must use per-parcel cooldowns and bounded claimBatch writes; combat and consumables must use the confirmed MiniKit adapter, while claim activation stays owner-only in the admin audit panel without a review timer.");
 }
 if (/new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(seasonsSource) ||
     /new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(tokensSource)) {
