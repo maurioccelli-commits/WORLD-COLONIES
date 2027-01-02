@@ -798,13 +798,13 @@ async function openAdminSale(kind){
   if(!(await saleRead.saleStarted()))descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"startSale",args:[]});
   if(await saleRead.paused())descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"resumeSale",args:[]});
   descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:fn,args:[seasonId]});
-  await submitAdminOperations(descriptors,"WORLD COLONIES · apertura venta "+kind,
+  await submitAdminOperations(descriptors,"WORLD COLONIES · reanudar venta pausada "+kind,
    "Preparación local de la venta y apertura explícita on-chain de "+kind+" para temporada "+seasonId+".");
   if(!adminSafeMode){
    const managerRead=adminOperationsContract();
    const [activeSeason,saleState]=await Promise.all([managerRead.activeLandSalesSeason(),readAdminSaleStatus("landSale")]);
    if(Number(activeSeason)!==Number(seasonId)||!saleState.configured||saleState.paused)throw Error("La UserOperation se confirmó, pero la apertura de venta no quedó en el estado esperado.");
-   log("Apertura de venta "+kind+" confirmada y verificada on-chain.");
+   log("Reanudación de venta "+kind+" confirmada y verificada on-chain.");
   }
  }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
 }
