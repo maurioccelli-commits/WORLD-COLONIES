@@ -427,7 +427,9 @@ async function main({ operator: operatorOverride } = {}) {
       "function authorizedSaleModule(address) view returns(bool)",
       "function authorizedSeasonFinalizer() view returns(address)",
       "function setSaleModule(address,bool)",
-      "function setSeasonFinalizer(address)"
+      "function setSeasonFinalizer(address)",
+      "function seedAutomationKeeper() view returns(address)",
+      "function setSeedAutomationKeeper(address)"
     ], operator);
     const [liquidityOwner, liquidityWld, liquidityToken, liquiditySeasonManager, liquiditySeasonId,
       configuredCreator, configuredKeeper, feeSettler, existingHook] = await Promise.all([
@@ -541,6 +543,7 @@ async function main({ operator: operatorOverride } = {}) {
     transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSaleModule(address,bool)"]), "setSaleModule", [landSaleAddress, true]));
     transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSaleModule(address,bool)"]), "setSaleModule", [avatarSaleAddress, true]));
     transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSaleModule(address,bool)"]), "setSaleModule", [consumablesAddress, true]));
+    transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSeedAutomationKeeper(address)"]), "setSeedAutomationKeeper", [operator.address]));
     transactions.push(createSafeTransaction(landSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(avatarSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(consumablesAddress, consumablesInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
@@ -583,6 +586,7 @@ async function main({ operator: operatorOverride } = {}) {
       await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await liquidityManager.setSeasonFinalizer(productionAddress)).wait();
+      await (await liquidityManager.setSeedAutomationKeeper(operator.address)).wait();
       await (await production.setLiquidityManager(liquidityTreasuryAddress)).wait();
       const [landAuthorized, avatarAuthorized, consumablesAuthorized, finalizer, productionLiquidityManager] = await Promise.all([
         liquidityManager.authorizedSaleModule(landSaleAddress),
