@@ -5,17 +5,17 @@ Estas son las reglas vigentes de la candidata de contratos. Los parámetros econ
 ## 1. Temporadas
 
 - Cada temporada tiene un token ERC-20 propio.
-- La duración se configura al crearla; el valor predeterminado es 15 días.
+- La duración la decide la administración al crear cada temporada; no existe una duración predeterminada. La interfaz muestra el período configurado y publicado para esa temporada.
 - Hay tres fases de igual duración: **Producción**, **Producción y ataques**, y **Guerra total**.
 - Los ataques están habilitados en las fases 2 y 3.
 - Las rondas de combate son fijas y comienzan a las **22:00, 04:00, 10:00 y 16:00**, hora de Argentina (UTC−3).
-- Las ventas de parcelas pueden permanecer abiertas durante toda la temporada. La venta de avatares se abre automáticamente al comenzar la fase 2 y el administrador puede pausar o reanudar el módulo.
+- La preventa y el ciclo de temporada avanzan automáticamente una vez configurados y lanzados. El sistema abre las ventas al cumplirse los prerrequisitos y el calendario on-chain; no hace falta que la administración abra manualmente cada venta. Las ventas de parcelas permanecen abiertas hasta el segundo exacto del snapshot final. La venta de avatares se abre automáticamente al comenzar la fase 2 y el administrador puede pausar o reanudar el módulo.
 - Las temporadas no se superponen. La siguiente se habilita después del cierre, liquidación y finalización de premios de la anterior.
 
 ## 2. Parcelas y avatares
 
 - Hay 18.000 parcelas: IDs 1–16.500 destinados a venta e IDs 16.501–18.000 reservados para premios especiales.
-- Cada parcela cuesta 1 WLD. Las parcelas y los avatares son NFT soulbound: no se pueden transferir.
+- El precio de las parcelas es el publicado para esa temporada en la interfaz gráfica; se configura al crearla y queda congelado al comenzar. Las parcelas y los avatares son NFT soulbound: no se pueden transferir.
 - La compra agrupada de parcelas se realiza en una sola transacción atómica. El contrato elige internamente IDs disponibles de forma determinista; no promete aleatoriedad ni parcelas contiguas.
 - La compra agrupada permite adquirir de 1 a 100 parcelas en una sola operación atómica; el contrato asigna los IDs disponibles y cobra el total en esa misma operación.
 - Cada avatar comprado habilita un intento de ataque por ronda de seis horas. Comprar otro avatar agrega otro intento por ronda; no significa que el mismo avatar se recompre cada seis horas.
@@ -86,12 +86,12 @@ El botín se calcula sobre la producción pendiente real de la parcela en el ins
 ## 8. Puntuación y premios
 
 - La producción efectivamente reclamada y los robos válidos con botín positivo generan puntos de ranking.
-- Comprar token de temporada o recibirlo por una transferencia no genera puntos. Vender, transferir o gastar token de temporada tampoco reduce la puntuación histórica. Las transferencias ERC-20 permanecen habilitadas después del cierre y durante las 24 horas de revisión Merkle.
+- Comprar token de temporada o recibirlo por una transferencia no genera puntos. Vender, transferir o gastar token de temporada tampoco reduce la puntuación histórica. Las transferencias ERC-20 permanecen habilitadas después del cierre.
 - La puntuación final se calcula mediante un indexador externo y se fija con una raíz Merkle.
 - Para cobrar, el ganador debe poseer al menos una parcela comprada durante esa temporada y disponer de token de temporada suficiente para quemar exactamente el importe de su puntuación final (18 decimales). No necesita conservar un saldo elegible del snapshot ni mantener los tokens originales: puede reunir token de temporada después. La quema y el pago WLD ocurren en la misma transacción.
-- La raíz tiene una ventana de revisión pública de 24 horas. Esa revisión no es un mecanismo on-chain de fraude/desafío.
+- La raíz publicada se somete a las tres verificaciones administrativas independientes. No existe una espera ni un período de revisión obligatorio de 24 horas.
 - Hay hasta 100 posiciones premiadas. Si hay menos de 100 ganadores, los pesos de las posiciones ocupadas se normalizan para distribuir el pozo completo; el residuo indivisible se asigna a los puestos superiores.
-- El plazo para reclamar es de 30 días desde el cierre. Después, los premios no reclamados y cualquier importe vacante se asignan a administración.
+- El plazo para reclamar es de 30 días desde la activación manual de los claims por la administración, una vez aprobadas las tres verificaciones. Después, los premios no reclamados y cualquier importe vacante se asignan a administración.
 - La distribución completa de 100 posiciones está publicada en [Pozo de premios y ranking](PRIZE_POOL_AND_RANKING.md).
 
 ## 9. Ingresos de las ventas
