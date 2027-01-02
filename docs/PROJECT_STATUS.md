@@ -1,10 +1,10 @@
 # Estado del proyecto — WORLD COLONIES
 
-**Actualizado: 31-12-2026.** Este documento refleja el estado de la candidata en revisión; PR #32 aún no está integrado. Las reglas canónicas del juego siguen siendo `PLAYER_RULES.md` y `SEASONAL_GAMEPLAY_SPEC.md`.
+**Estado actualizado de la candidata:** este documento no debe utilizarse como historial de PR anteriores; el estado técnico vigente se verifica contra la rama y el commit actuales. Las reglas canónicas del juego siguen siendo `PLAYER_RULES.md` y `SEASONAL_GAMEPLAY_SPEC.md`.
 
 ## 1. Rama, integración y CI
 
-- Rama activa: `infra/render-production-blueprint`; PR #32 está abierto, en draft y sin fusionar.
+- La candidata actual se encuentra en la rama de trabajo vigente; no se ha fusionado ni desplegado Mainnet.
 - Los últimos cambios retiraron los flujos de testnet, convirtieron los comandos operativos a Mainnet y añadieron pruebas de regresión de los keepers.
 - CI aprobada en el HEAD `1923ed381459d2706ddcc9432999958567e846f5`: Contracts CI y los otros cuatro workflows terminaron correctamente. La revisión del PR continúa.
 - Se conserva la simulación de despliegue World Chain Mainnet en fork y el benchmark de 1.000 parcelas. Los benchmarks de 100/1.000 jugadores son opcionales y ya no bloquean CI.
@@ -51,7 +51,7 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 - La reserva de tesorería tiene un cupo máximo de 20.000.000 de tokens por temporada; los 20.000 tokens del seed inicial se descuentan del saldo de ese cupo.
 - La duración de preventa se configura explícitamente por temporada, en segundos, sin valor predeterminado. `SeasonManager` impide que la ventana de preventa empiece antes de la fecha actual o se solape con la temporada anterior.
 - El script no transfiere WLD desde el deployer ni inicializa el pool automáticamente. El seed exige que 1 WLD esté provisionado explícitamente en `SeasonLiquidityManager` y una autorización operativa expresa.
-- No se ha creado ni financiado un pool productivo en Mainnet. La PR #39 sigue en draft y su integración requiere CI verde y validación de fork antes de cualquier despliegue.
+- No se ha creado ni financiado un pool productivo en Mainnet. La validación de fork y los checks del commit candidato siguen siendo requisitos antes de cualquier despliegue.
 
 ## 6. Indexador, ranking y hosting
 
@@ -71,4 +71,4 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 6. Repetir cálculo de gas con tarifas del día y completar la revisión interna final de permisos e invariantes. No se contratará auditoría externa paga.
 7. Ejecutar la prueba de aceptación del juego y abrir la temporada solo con autorización explícita.
 
-**Estado de seguridad:** la integración del Hook y del gestor está en validación dentro de la PR #39, que permanece en draft. No se declara CI completada ni preparación productiva hasta que todos los workflows y el smoke test de fork estén verdes. Mainnet no está desplegada ni financiada y no se han enviado transacciones Mainnet desde esta candidata.
+**Estado de seguridad:** el Hook y el gestor forman parte de la candidata actual. No se declara preparación productiva hasta que todos los workflows y el smoke test de fork del commit exacto estén verdes. Mainnet no está desplegada ni financiada y no se han enviado transacciones Mainnet desde esta candidata.
