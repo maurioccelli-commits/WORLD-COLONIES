@@ -144,6 +144,7 @@ test("season lifecycle automation is main-only, permission-limited and explicitl
   assert.ok(lifecycleWorkflow.includes("vars.SEASON_LIFECYCLE_KEEPER_ENABLED == 'YES'"));
   assert.ok(lifecycleWorkflow.includes("secrets.OPERATOR_PRIVATE_KEY"));
   assert.ok(lifecycleWorkflow.includes("vars.OPERATOR_ADDRESS"));
+  assert.match(hardhatConfig, /OPERATOR_PRIVATE_KEY \|\| process\.env\.DEPLOYER_PRIVATE_KEY/);
   assert.ok(lifecycleWorkflow.includes('cron: "*/5 * * * *"'));
   assert.ok(lifecycleKeeper.includes("chainId) !== 480"));
   assert.ok(lifecycleKeeper.includes("manager.openLandSales(seasonId)"));
