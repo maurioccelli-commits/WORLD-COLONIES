@@ -268,7 +268,7 @@ describe("MerklePrizeVault", function () {
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
 
     await expect(vault.connect(outsider).setAuditCheck(1, 0, true))
-      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedAuditor");
+      .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(outsider.address);
     await vault.setAuditCheck(1, 0, true);
     await vault.setAuditCheck(1, 1, true);
     await expect(vault.finalizeSeason(1)).to.be.revertedWithCustomError(vault, "AuditChecksIncomplete");
@@ -307,7 +307,7 @@ describe("MerklePrizeVault", function () {
     await vault.connect(finalizer).publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
 
     await expect(vault.connect(finalizer).setAuditCheck(1, 0, true))
-      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedAuditor");
+      .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(finalizer.address);
     await expect(vault.connect(auditor).publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000))
       .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
     await expect(vault.connect(auditor).finalizeSeason(1))
@@ -315,7 +315,11 @@ describe("MerklePrizeVault", function () {
     await expect(vault.connect(auditor).setAuthorizedFinalizer(1, outsider.address, true))
       .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(auditor.address);
 
-    for (const checkId of [0, 1, 2]) await vault.connect(auditor).setAuditCheck(1, checkId, true);
+    for (const checkId of [0, 1, 2]) {
+      await expect(vault.connect(auditor).setAuditCheck(1, checkId, true))
+        .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(auditor.address);
+      await vault.setAuditCheck(1, checkId, true);
+    }
     await expect(vault.connect(finalizer).finalizeSeason(1))
       .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(finalizer.address);
     await expect(vault.finalizeSeason(1)).to.emit(vault, "SeasonPrizesFinalized");
@@ -331,13 +335,14 @@ describe("MerklePrizeVault", function () {
     const snapshotBlock = await ethers.provider.getBlockNumber();
     const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
-    for (const checkId of [0, 1, 2]) await vault.connect(outsider).setAuditCheck(1, checkId, true);
-    await vault.setAuthorizedAuditor(1, outsider.address, false);
     for (const checkId of [0, 1, 2]) {
+      await expect(vault.connect(outsider).setAuditCheck(1, checkId, true))
+        .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(outsider.address);
       expect(await vault.auditCheckPassed(1, checkId)).to.equal(false);
     }
-    await expect(vault.connect(outsider).setAuditCheck(1, 0, true))
-      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedAuditor");
+    await vault.setAuditCheck(1, 0, true);
+    await vault.setAuthorizedAuditor(1, outsider.address, false);
+    expect(await vault.auditCheckPassed(1, 0)).to.equal(true);
   });
 
 });
