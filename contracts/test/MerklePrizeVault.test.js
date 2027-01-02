@@ -95,7 +95,7 @@ describe("MerklePrizeVault", function () {
     expect(await vault.authorizedFinalizers(1, outsider.address)).to.equal(false);
   });
 
-  it("publishes a reviewed root and atomically burns CLY equal to the accrued score", async function () {
+  it("publishes a reviewed root and atomically burns token de temporada equal to the accrued score", async function () {
     const { player, outsider, wld, manager, token, production, vault, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address, outsider.address, 50);
@@ -135,7 +135,7 @@ describe("MerklePrizeVault", function () {
       .to.be.revertedWithCustomError(vault, "AlreadyClaimed");
   });
 
-  it("reverts the CLY burn and claim accounting if the WLD payout fails", async function () {
+  it("reverts the token de temporada burn and claim accounting if the WLD payout fails", async function () {
     const { player, wld, token, production, vault, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address);
@@ -163,7 +163,7 @@ describe("MerklePrizeVault", function () {
     expect(await wld.balanceOf(player.address)).to.equal(1000n);
   });
 
-  it("rejects invalid proofs and requires enough CLY plus a purchased seasonal parcel", async function () {
+  it("rejects invalid proofs and requires enough token de temporada plus a purchased seasonal parcel", async function () {
     const { player, outsider, manager, token, production, vault, wld, start, season } = await fixture();
     await moveTo(start);
     await mintAndFinalizeProduction(production, token, player.address);
@@ -326,7 +326,7 @@ describe("MerklePrizeVault", function () {
     expect(await vault.seasonFinalized(1)).to.equal(true);
   });
 
-  it("revoking an auditor invalidates its previous audit approvals", async function () {
+  it("revoking a read-only auditor does not change owner audit checks", async function () {
     const { owner, player, outsider, token, production, vault, start, season } = await fixture();
     await vault.setAuthorizedAuditor(1, outsider.address, true);
     await moveTo(start);
