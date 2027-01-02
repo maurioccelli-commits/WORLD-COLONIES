@@ -8,7 +8,6 @@ const MANAGER_ABI = [
   "function isModuleOperational(uint256 seasonId,uint8 module) view returns(bool)"
 ];
 const TOKEN_ABI = [
-  "function rankingEngine() view returns(address)",
   "function productionEngine() view returns(address)",
   "function productionFinalized() view returns(bool)"
 ];
@@ -22,16 +21,6 @@ const PRODUCTION_ABI = [
   "function finalizationSnapshotTaken() view returns(bool)",
   "function MAX_LAND_IDS_PER_FINALIZATION() view returns(uint256)",
   "function finalizeSeason(uint256 maxLandIds)"
-];
-const RANKING_ABI = [
-  "function seasonId() view returns(uint256)",
-  "function seasonManager() view returns(address)",
-  "function seasonEnd() view returns(uint64)",
-  "function finalized() view returns(bool)",
-  "function finalizationStarted() view returns(bool)",
-  "function winnerCount() view returns(uint256)",
-  "function MAX_FINALIZE_BATCH() view returns(uint256)",
-  "function continueFinalization(uint256 maxEntries)"
 ];
 const PRIZE_VAULT_ABI = [
   "function seasonManager() view returns(address)",
@@ -76,25 +65,19 @@ async function main() {
   }
 
   const token = new ethers.Contract(season.token, TOKEN_ABI, ethers.provider);
-  const rankingAddress = await token.rankingEngine();
   const tokenProductionEngine = await token.productionEngine();
-  if (rankingAddress === ethers.ZeroAddress) throw new Error("La temporada no tiene RankingEngine configurado.");
   if (tokenProductionEngine.toLowerCase() !== productionAddress.toLowerCase()) {
     throw new Error("PRODUCTION_ENGINE_ADDRESS no coincide con el motor autorizado por SeasonToken.");
   }
 
   const production = new ethers.Contract(productionAddress, PRODUCTION_ABI, operator);
-  const ranking = new ethers.Contract(rankingAddress, RANKING_ABI, operator);
-  const [productionSeason, productionManager, rankingSeason, rankingManager, rankingEnd] = await Promise.all([
-    production.seasonId(), production.seasonManager(), ranking.seasonId(), ranking.seasonManager(), ranking.seasonEnd()
+  const [productionSeason, productionManager] = await Promise.all([
+    production.seasonId(), production.seasonManager()
   ]);
   if (
     BigInt(productionSeason) !== seasonId ||
-    productionManager.toLowerCase() !== managerAddress.toLowerCase() ||
-    BigInt(rankingSeason) !== seasonId ||
-    rankingManager.toLowerCase() !== managerAddress.toLowerCase() ||
-    BigInt(rankingEnd) !== BigInt(season.endTime)
-  ) throw new Error("Los módulos de producción/ranking no pertenecen a la temporada y SeasonManager indicados.");
+    productionManager.toLowerCase() !== managerAddress.toLowerCase()
+  ) throw new Error("ProductionEngine no pertenece a la temporada y SeasonManager indicados.");
 
   const prizeVaultAddress = process.env.PRIZE_VAULT_ADDRESS;
   if (!prizeVaultAddress || !ethers.isAddress(prizeVaultAddress) || (await ethers.provider.getCode(prizeVaultAddress)) === "0x") {
@@ -122,7 +105,6 @@ async function main() {
     seasonEnd: new Date(Number(season.endTime) * 1000).toISOString(),
     token: season.token,
     productionEngine: productionAddress,
-    rankingEngine: rankingAddress,
     operator: operator.address
   });
 
@@ -156,44 +138,12 @@ async function main() {
     });
   }
 
-  if (!(await manager.isModuleOperational(seasonId, 5))) {
-    console.log("Producción finalizada. Ranking pausado; se retomará cuando se reactive.");
-    return;
-  }
-  while (!(await ranking.finalized())) {
-    if (!(await manager.isModuleOperational(seasonId, 5))) {
-      console.log("Ranking pausado. El cursor queda preservado para la próxima ejecución.");
-      return;
-    }
-    const dispatch = await waitForAdaptiveDispatch(ethers.provider);
-    const selected = await selectMaxSafeBatch({
-      provider: ethers.provider,
-      maxBatch: Number(await ranking.MAX_FINALIZE_BATCH()),
-      maxTxGas: process.env.MAX_TX_GAS ? BigInt(process.env.MAX_TX_GAS) : undefined,
-      estimate: (size) => ranking.continueFinalization.estimateGas(size)
-    });
-    console.log("Ritmo adaptativo de ranking", dispatch);
-    console.log("Batch máximo seguro de ranking", {
-      batchSize: selected.batchSize,
-      estimatedGas: selected.estimatedGas.toString(),
-      gasLimit: selected.gasLimit.toString(),
-      maxTxGas: selected.maxTxGas.toString(),
-      blockGasLimit: selected.blockGasLimit.toString()
-    });
-    const tx = await ranking.continueFinalization(selected.batchSize, { gasLimit: selected.gasLimit });
-    const receipt = await tx.wait();
-    console.log("Lote de ranking confirmado", {
-      transactionHash: receipt.hash,
-      winnersProcessed: (await ranking.winnerCount()).toString()
-    });
-  }
+
 
   const prizeVaultFinalized = await prizeVault.seasonFinalized(seasonId);
-  console.log("Producción y ranking finalizados. La publicación de la raíz, las tres verificaciones y el lanzamiento manual de claims siguen siendo etapas separadas.", {
+  console.log("Producción finalizada. El ranking oficial se reconstruye externamente y se publica mediante Merkle; las tres verificaciones y el lanzamiento manual de claims siguen siendo etapas separadas.", {
     seasonId: seasonId.toString(),
-    winners: (await ranking.winnerCount()).toString(),
     productionFinalized: await production.productionFinalized(),
-    rankingFinalized: await ranking.finalized(),
     claimsAlreadyLaunchedByAdministrator: prizeVaultFinalized
   });
 }
