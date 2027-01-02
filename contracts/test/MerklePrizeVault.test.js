@@ -259,7 +259,7 @@ describe("MerklePrizeVault", function () {
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
 
     await expect(vault.connect(outsider).setAuditCheck(1, 0, true))
-      .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(outsider.address);
+      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedAuditor");
     await vault.setAuditCheck(1, 0, true);
     await vault.setAuditCheck(1, 1, true);
     await expect(vault.finalizeSeason(1)).to.be.revertedWithCustomError(vault, "AuditChecksIncomplete");
