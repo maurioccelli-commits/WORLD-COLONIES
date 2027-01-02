@@ -25,16 +25,15 @@ test("parcel availability uses the contract's public sale inventory, not the glo
  assert.ok(source.includes("const remaining=Number(saleRemaining)"));
  assert.doesNotMatch(source,/const remaining=Number\(maxLands\)-Number\(totalMinted\)/);
 });
-test("grouped parcel quantity accepts the full sale inventory and divides work into operations of at most 100",()=>{
- assert.ok(source.includes("requested<1||requested>16500"));
- assert.ok(source.includes("const quantity=Math.min(idsCount,100)"));
+test("grouped parcel quantity is limited to 1–100 and the full selection is one atomic transaction",()=>{
+ assert.ok(source.includes("requested<1||requested>LAND_BATCH_MAX_PER_OPERATION"));
  assert.ok(source.includes("const requestedCost=price*BigInt(requested)"));
  assert.ok(source.includes("if(wldBalance<requestedCost)"));
- assert.ok(source.includes("buyAvailableLands.estimateGas(quantity"));
- assert.ok(source.includes("const blockBudget=BigInt(block.gasLimit)*60n/100n"));
- assert.ok(source.includes("const safe=gas*125n/100n<=gasBudget"));
- assert.ok(source.includes("prepared.push(quantity)"));
+ assert.ok(source.includes("buyAvailableLands.estimateGas(requested"));
+ assert.ok(source.includes("estimatedGas*125n/100n>gasBudget"));
+ assert.ok(source.includes("prepared.push(requested)"));
  assert.ok(source.includes("for(const quantity of prepared)await execute(quantity)"));
+ assert.doesNotMatch(source,/execute\(half\)|Math\.min\(idsCount,100\)/);
 });
 test("every parcel purchase lot uses contract-assigned IDs and atomic exact WLD approval plus purchase",()=>{
  assert.ok(source.includes('encodeFunctionData("approve",[addr("landSale"),total])'));
