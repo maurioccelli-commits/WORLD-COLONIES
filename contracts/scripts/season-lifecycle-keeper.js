@@ -65,6 +65,25 @@ async function openScheduledSales({ manager, provider, seasonId, season }) {
   if (!(await manager.seasonPricesConfigured(seasonId)) ||
       !(await manager.landPresaleDurationConfigured(seasonId))) return "configuration-incomplete";
 
+  if (BigInt(seasonId) > 1n) {
+    const previousId = BigInt(seasonId) - 1n;
+    const previousProductionAddress = await manager.productionEngineForSeason(previousId);
+    const previousVaultAddress = await manager.prizeVaultForSeason(previousId);
+    if (previousProductionAddress.toLowerCase() === ZERO || previousVaultAddress.toLowerCase() === ZERO) {
+      return "previous-season-not-finalized";
+    }
+    const previousProduction = new ethers.Contract(previousProductionAddress, [
+      "function productionFinalized() view returns(bool)"
+    ], provider);
+    const previousVault = new ethers.Contract(previousVaultAddress, [
+      "function seasonFinalized(uint256) view returns(bool)"
+    ], provider);
+    if (!(await previousProduction.productionFinalized()) ||
+        !(await previousVault.seasonFinalized(previousId))) {
+      return "previous-season-not-finalized";
+    }
+  }
+
   const activeSeason = await manager.activeLandSalesSeason();
   if (BigInt(activeSeason) === BigInt(seasonId)) return "already-open";
   if (BigInt(activeSeason) !== 0n) {
