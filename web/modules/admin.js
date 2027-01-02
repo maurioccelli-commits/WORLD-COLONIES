@@ -283,7 +283,8 @@ async function runHealthProbe(key){
   try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("Tiempo de espera agotado (10 s).")),10000)})]);}
   finally{clearTimeout(timer);}
  };
- if(["consumables","ranking","finalization","prizes","rewards"].includes(key)){
+ if(key==="consumables")return runMerkleHealthProbe(key,timeout);
+ if(["ranking","finalization","prizes","rewards"].includes(key)){
   if(!cfg.rankingApiUrl)return {configured:false,detail:"El ranking on-chain alternativo está deshabilitado para premios. Configurá el indexador externo Merkle en web/config.js."};
   return runMerkleHealthProbe(key,timeout);
  }
