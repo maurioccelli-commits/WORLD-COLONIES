@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   advance-seasons:
-    # Enable only after the dedicated permission-limited keeper wallet is funded and configured.
+    # Enable only after the permission-limited operator wallet is funded and configured.
     if: github.ref == 'refs/heads/main' && vars.SEASON_LIFECYCLE_KEEPER_ENABLED == 'YES'
     runs-on: ubuntu-latest
     timeout-minutes: 30
