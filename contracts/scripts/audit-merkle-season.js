@@ -56,9 +56,16 @@ async function auditSeason({ provider, managerAddress, auditor, seasonId, deploy
   }
 
   const vault = new ethers.Contract(vaultAddress, VAULT_ABI, auditor);
-  const [vaultOwner, vaultManager, rootPublished, finalized, authorized] = await Promise.all([
-    vault.owner(), vault.seasonManager(), vault.rootPublished(seasonId),
-    vault.seasonFinalized(seasonId), vault.authorizedAuditors(seasonId, auditor.address)
+  let rootPublished;
+  let authorized;
+  try {
+    rootPublished = await vault.rootPublished(seasonId);
+    authorized = await vault.authorizedAuditors(seasonId, auditor.address);
+  } catch {
+    return { status: "legacy-vault-or-auditor-role-not-supported", seasonId: seasonId.toString() };
+  }
+  const [vaultOwner, vaultManager, finalized] = await Promise.all([
+    vault.owner(), vault.seasonManager(), vault.seasonFinalized(seasonId)
   ]);
   if (managerOwner.toLowerCase() !== vaultOwner.toLowerCase() ||
       vaultManager.toLowerCase() !== managerAddress.toLowerCase()) {
