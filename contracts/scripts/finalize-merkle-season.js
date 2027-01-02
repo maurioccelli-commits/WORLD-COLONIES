@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { ethers } = require("hardhat");
 const { buildSeasonSnapshot } = require("./ranking-indexer");
+const { selectMaxSafeBatch } = require("./auto-gas-batch");
 
 const MANAGER_ABI = [
   "function owner() view returns(address)",
@@ -12,6 +13,11 @@ const MANAGER_ABI = [
   "function productionEngineForSeason(uint256) view returns(address)",
   "function prizeVaultForSeason(uint256) view returns(address)",
   "function isModuleOperational(uint256,uint8) view returns(bool)"
+];
+const PRODUCTION_ABI = [
+  "function seasonId() view returns(uint256)",
+  "function seasonManager() view returns(address)",
+  "function productionFinalized() view returns(bool)"
 ];
 const TOKEN_ABI = [
   "function productionFinalized() view returns(bool)",
