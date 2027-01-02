@@ -19,7 +19,7 @@ Este documento describe la arquitectura de la candidata actual. Las reglas compl
 | `MerklePrizeVault` | Depósitos WLD, raíz Merkle, claims individuales y barrido de premios vencidos. |
 | Indexador externo | Reconstrucción del ranking final y generación del árbol Merkle. La puntuación histórica on-chain de SeasonToken es la fuente de verdad. |
 
-`RankingEngine` puede permanecer como componente auxiliar/compatibilidad, pero no es fuente autoritativa ni requisito para cerrar producción o publicar la raíz Merkle. La clasificación final se reconstruye mediante el indexador externo y se compromete mediante Merkle.
+`RankingEngine` puede permanecer como componente auxiliar/compatibilidad, pero no es fuente autoritativa ni requisito para acreditar puntuación, cerrar producción o publicar la raíz Merkle. `SeasonToken` intenta sincronizarlo en modo best-effort: si falla, emite `RankingEngineSyncFailed` y conserva la puntuación/evento autoritativos sin revertir la operación del jugador. La clasificación final se reconstruye mediante el indexador externo y se compromete mediante Merkle.
 
 ## 2. Permisos y límites
 
