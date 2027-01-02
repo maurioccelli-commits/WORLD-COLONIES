@@ -41,7 +41,7 @@ function required(name) {
   return value.trim();
 }
 
-async function auditSeason({ provider, managerAddress, auditor, seasonId, deploymentBlock, maxTxGas }) {
+async function auditSeason({ provider, managerAddress, auditor, seasonId, deploymentBlock }) {
   const manager = new ethers.Contract(managerAddress, MANAGER_ABI, provider);
   const [managerOwner, vaultAddress, productionAddress, season] = await Promise.all([
     manager.owner(),
@@ -117,9 +117,6 @@ async function main() {
   const managerAddress = ethers.getAddress(required("SEASON_MANAGER_ADDRESS"));
   // The auditor performs read-only RPC calls; an address is sufficient and no private key is needed.
   const expectedAuditor = ethers.getAddress(required("MERKLE_AUDITOR_ADDRESS"));
-  const maxTxGas = BigInt(required("WORLDCHAIN_MAX_TX_GAS"));
-  if (maxTxGas <= 0n) throw new Error("WORLDCHAIN_MAX_TX_GAS must be positive.");
-
   const provider = new ethers.JsonRpcProvider(auditRpc);
   try {
     const network = await provider.getNetwork();
@@ -150,7 +147,7 @@ async function main() {
         const deploymentBlock = Number(deploymentBlockRaw);
         if (!Number.isSafeInteger(deploymentBlock) || deploymentBlock < 0) throw new Error("Invalid deployment block.");
         results.push(await auditSeason({
-          provider, managerAddress, auditor, seasonId: BigInt(id), deploymentBlock, maxTxGas
+          provider, managerAddress, auditor, seasonId: BigInt(id), deploymentBlock
         }));
       } catch (error) {
         failures.push({ seasonId: id, error: error.shortMessage || error.message || String(error) });
