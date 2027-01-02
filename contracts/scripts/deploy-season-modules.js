@@ -536,6 +536,14 @@ async function main({ operator: operatorOverride } = {}) {
     }
   }
 
+  const lifecycleKeeperAddress = process.env.OPERATOR_ADDRESS || "";
+  if (liquidityTreasuryAddress) {
+    if (!ethers.isAddress(lifecycleKeeperAddress) || lifecycleKeeperAddress === ethers.ZeroAddress ||
+        (await ethers.provider.getCode(lifecycleKeeperAddress)) !== "0x") {
+      throw new Error("OPERATOR_ADDRESS debe ser una EOA válida para autorizar la siembra automática del pool.");
+    }
+  }
+
   const productionInterface = new ethers.Interface(["function setLandProgression(address)"]);
   const consumablesInterface = new ethers.Interface(["function setCombatEngine(address)","function setLiquidityTreasury(address)"]);
   const combatInterface = new ethers.Interface(["function setConsumables(address)"]);
@@ -568,7 +576,7 @@ async function main({ operator: operatorOverride } = {}) {
     transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSaleModule(address,bool)"]), "setSaleModule", [landSaleAddress, true]));
     transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSaleModule(address,bool)"]), "setSaleModule", [avatarSaleAddress, true]));
     transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSaleModule(address,bool)"]), "setSaleModule", [consumablesAddress, true]));
-    transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSeedAutomationKeeper(address)"]), "setSeedAutomationKeeper", [operator.address]));
+    transactions.push(createSafeTransaction(liquidityTreasuryAddress, new ethers.Interface(["function setSeedAutomationKeeper(address)"]), "setSeedAutomationKeeper", [lifecycleKeeperAddress]));
     transactions.push(createSafeTransaction(landSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(avatarSaleAddress, liquidityInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
     transactions.push(createSafeTransaction(consumablesAddress, consumablesInterface, "setLiquidityTreasury", [liquidityTreasuryAddress]));
@@ -615,7 +623,7 @@ async function main({ operator: operatorOverride } = {}) {
       await (await avatarSale.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await consumables.setLiquidityTreasury(liquidityTreasuryAddress)).wait();
       await (await liquidityManager.setSeasonFinalizer(productionAddress)).wait();
-      await (await liquidityManager.setSeedAutomationKeeper(operator.address)).wait();
+      await (await liquidityManager.setSeedAutomationKeeper(lifecycleKeeperAddress)).wait();
       await (await production.setLiquidityManager(liquidityTreasuryAddress)).wait();
       const [landAuthorized, avatarAuthorized, consumablesAuthorized, finalizer, productionLiquidityManager] = await Promise.all([
         liquidityManager.authorizedSaleModule(landSaleAddress),
@@ -642,6 +650,7 @@ async function main({ operator: operatorOverride } = {}) {
     liquidityManager: liquidityManager ? await liquidityManager.getAddress() : null,
     liquidityHook: liquidityHook ? await liquidityHook.getAddress() : null,
     liquidityFeeSettler: liquidityManager ? await liquidityManager.feeSettler() : null,
+    seedAutomationKeeper: liquidityManager ? lifecycleKeeperAddress : null,
     initialPoolSeedStatus: "PENDING_EXPLICIT_1_WLD_AND_20000_SEASON_TOKENS_AND_SEED_CALL",
     collections: {
       landNFT: landAddress, avatarNFT: avatarAddress,
