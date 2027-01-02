@@ -4,9 +4,9 @@
 
 ## 1. Rama, integración y CI
 
-- Rama de trabajo: `fix/season-modules-liquidity-wiring`; PR #40 está abierto, en draft y sin fusionar. No se ha desplegado Mainnet.
-- Los últimos cambios retiraron los flujos de testnet, convirtieron los comandos operativos a Mainnet y añadieron pruebas de regresión de los keepers.
-- Los checks de CI deben verificarse sobre el HEAD actual de PR #40; no se consideran válidos los resultados de commits anteriores.
+- PR #40 está cerrada y fusionada en `main` mediante Squash merge. Commit de integración: `7813e6a9bf8eed9cc3016e15f14ab12697c67ba7`. No se ha desplegado Mainnet.
+- La rama `fix/post-merge-consistency-audit` contiene esta revisión correctiva posterior a la integración.
+- Los cinco workflows previos a la fusión pasaron en el HEAD `cb98f45`. En el commit de merge, los tres workflows push observados (`World Colonies contracts`, `Contracts CI` y `Ranking indexer checks`) finalizaron correctamente. La ausencia de otros runs push no se interpreta como validación adicional.
 - Se conserva la simulación de despliegue World Chain Mainnet en fork y el benchmark de 1.000 parcelas. Los benchmarks de 100/1.000 jugadores son opcionales y ya no bloquean CI.
 - Los forks y benchmarks se ejecutan localmente en CI; no equivalen a despliegues ni transacciones públicas.
 
@@ -71,4 +71,4 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 6. Repetir cálculo de gas con tarifas del día y completar la revisión interna final de permisos e invariantes. No se contratará auditoría externa paga.
 7. Ejecutar la prueba de aceptación del juego y abrir la temporada solo con autorización explícita.
 
-**Estado de seguridad:** el Hook y el gestor forman parte de la candidata actual. No se declara preparación productiva hasta que todos los workflows y el smoke test de fork del commit exacto estén verdes. Mainnet no está desplegada ni financiada y no se han enviado transacciones Mainnet desde esta candidata.
+**Estado de seguridad:** el Hook y el gestor están integrados en `main`. Los checks CI aprobados no equivalen a auditoría independiente ni sustituyen el smoke test de fork/preflight del commit que se despliegue. Mainnet no está desplegada ni financiada por esta versión y no se ha autorizado ninguna operación productiva.
