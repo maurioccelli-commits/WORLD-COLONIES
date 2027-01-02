@@ -61,12 +61,12 @@ describe("SeasonManager modular operations", function () {
     expect(await manager.isModuleOperational(1, 2)).to.equal(true);
     expect(await manager.isModuleOperational(1, 4)).to.equal(false);
   });
-  it("restricts module controls and parcel sale opening to the owner", async function () {
+  it("restricts administrative controls while allowing safe permissionless parcel sale activation", async function () {
     const { outsider, manager } = await fixture();
     await expect(manager.connect(outsider).setEmergencyPause(true, ethers.ZeroHash))
       .to.be.revertedWithCustomError(manager, "OwnableUnauthorizedAccount");
-    await expect(manager.connect(outsider).openLandSales(1))
-      .to.be.revertedWithCustomError(manager, "OwnableUnauthorizedAccount");
+    await manager.connect(outsider).openLandSales(1);
+    expect(await manager.activeLandSalesSeason()).to.equal(1n);
     await expect(manager.connect(outsider).setModuleState(1, 1, 1, ethers.ZeroHash))
       .to.be.revertedWithCustomError(manager, "OwnableUnauthorizedAccount");
   });
