@@ -15,10 +15,6 @@ interface ISeasonClock {
         returns (address token, uint64 startTime, uint64 endTime);
 }
 
-interface IRankingFinality {
-    function finalized() external view returns (bool);
-}
-
 interface ISeasonPrizeVaultRegistry {
     function prizeVaultForSeason(uint256 seasonId) external view returns (address);
 }
@@ -31,17 +27,19 @@ contract SeasonToken is ERC20 {
     address public rankingEngine;
     // Exactly one module may mint eligible production tokens: the configured production engine.
     address public productionEngine;
-    // Separate, capped pre-season allocation used only to seed the market's CLY treasury.
+    // Separate, capped pre-season allocation used only to seed the market with this season's token.
     address public liquidityTreasury;
+    address public liquidityManager;
     uint256 public liquidityMintCap;
     uint256 public liquidityMinted;
+    uint256 public liquidityReleased;
     bool public liquidityTreasuryConfigured;
 
     mapping(address => bool) public minters;
     mapping(address => bool) public combatControllers;
     mapping(address => uint256) public eligibleBalanceOf;
     mapping(address => uint256) public rankingScoreOf;
-    // Raw CLY amounts (18 decimals) split by the source that generated ranking score.
+    // Raw season-token amounts (18 decimals) split by the source that generated ranking score.
     mapping(address => uint256) public productionScoreOf;
     mapping(address => uint256) public theftScoreOf;
     mapping(address => uint256) public validTheftCountOf;
@@ -69,6 +67,9 @@ contract SeasonToken is ERC20 {
     error InvalidLiquidityTreasury();
     error LiquidityMintCapExceeded();
     error LiquidityMintClosed();
+    error OnlyLiquidityManager();
+    error LiquidityManagerAlreadyConfigured();
+    error LiquidityReserveExceeded();
     event ModuleConfigured(address indexed module, bool canMint, bool canMoveEligible);
     event EligibleMint(address indexed account, uint256 amount);
     event EligibleMoved(address indexed from, address indexed to, uint256 amount);
@@ -76,9 +77,12 @@ contract SeasonToken is ERC20 {
     event RankingEngineConfigured(address indexed rankingEngine);
     event LiquidityTreasuryConfigured(address indexed treasury, uint256 mintCap);
     event LiquidityTreasuryMinted(address indexed treasury, uint256 amount, uint256 cumulativeMinted);
+    event LiquidityManagerConfigured(address indexed manager);
+    event LiquidityReserveReleased(address indexed treasury, address indexed manager, uint256 amount, uint256 cumulativeReleased);
     event CombatCostBurned(address indexed account, uint256 amount, uint256 eligibleConsumed);
     event PrizeTokenBurned(address indexed account, uint256 amount);
     event ScoreAccrued(address indexed account, uint256 amount, uint256 totalScore);
+    event RankingEngineSyncFailed(address indexed rankingEngine, address indexed account, uint256 score);
 
     constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
         ERC20(name_, symbol_)
@@ -141,6 +145,35 @@ contract SeasonToken is ERC20 {
         liquidityMinted += amount;
         _mint(liquidityTreasury, amount);
         emit LiquidityTreasuryMinted(liquidityTreasury, amount, liquidityMinted);
+    }
+
+    /// @notice Fixes the only contract allowed to draw the capped reserve for this season's pool.
+    /// @dev The manager is immutable after setup; it can only draw through its liquidity execution path.
+    function configureLiquidityManager(address manager_) external onlySeasonManager {
+        (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
+        if (block.timestamp >= startTime) revert LiquidityMintClosed();
+        if (!liquidityTreasuryConfigured || liquidityManager != address(0)) revert LiquidityManagerAlreadyConfigured();
+        if (manager_ == address(0) || manager_ == liquidityTreasury || manager_.code.length == 0) {
+            revert InvalidLiquidityTreasury();
+        }
+        liquidityManager = manager_;
+        emit LiquidityManagerConfigured(manager_);
+    }
+
+    /// @notice Releases reserve tokens only to the fixed season liquidity manager.
+    /// @dev No operator or owner can select a recipient or bypass the immutable manager.
+    function availableLiquidityReserve() external view returns (uint256) {
+        uint256 unallocated = liquidityMinted - liquidityReleased;
+        uint256 treasuryBalance = balanceOf(liquidityTreasury);
+        return unallocated < treasuryBalance ? unallocated : treasuryBalance;
+    }
+
+    function releaseLiquidityReserve(uint256 amount) external {
+        if (msg.sender != liquidityManager || liquidityManager == address(0)) revert OnlyLiquidityManager();
+        if (amount == 0 || amount > liquidityMinted - liquidityReleased) revert LiquidityReserveExceeded();
+        liquidityReleased += amount;
+        _transfer(liquidityTreasury, liquidityManager, amount);
+        emit LiquidityReserveReleased(liquidityTreasury, liquidityManager, amount, liquidityReleased);
     }
 
     /// @notice Mints tokens during the active season.
@@ -219,12 +252,12 @@ contract SeasonToken is ERC20 {
         emit EligibleMoved(from, to, amount);
     }
 
-    /// @notice The entire ERC-20 wallet balance is available; combat never reserves CLY.
+    /// @notice The entire season-token wallet balance is available; combat never reserves tokens.
     function freeBalanceOf(address account) public view returns (uint256) {
         return balanceOf(account);
     }
 
-    /// @notice Burns available CLY for an on-chain game upgrade.
+    /// @notice Burns available season tokens for an on-chain game upgrade.
     /// @dev Historical score is unaffected; eligible provenance is reduced only for bookkeeping.
     function burnFree(address account, uint256 amount) external {
         if (!combatControllers[msg.sender]) revert OnlyCombatController();
@@ -261,6 +294,16 @@ contract SeasonToken is ERC20 {
         // Ranking is based on historical score, never on the current token balance.
         super._update(from, to, value);
         if (ordinaryTransfer) {
+            (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
+            // Before the official start, only the configured liquidity treasury may move
+            // tokens to/from the v4 position flow. Public DEX trading starts with the season.
+            if (
+                block.timestamp < startTime &&
+                from != liquidityTreasury && to != liquidityTreasury &&
+                from != liquidityManager && to != liquidityManager
+            ) {
+                revert SeasonNotStarted();
+            }
             uint256 eligible = eligibleBalanceOf[from];
             uint256 consumed = value < eligible ? value : eligible;
             if (consumed != 0) {
@@ -290,12 +333,14 @@ contract SeasonToken is ERC20 {
         if (nextScore / RANKING_SCORE_SCALE > previousScore / RANKING_SCORE_SCALE) {
             lastScoreAccruedAt[account] = scoreTimestamp;
         }
-        if (
-            rankingEngine != address(0) &&
-            !productionFinalized &&
-            !IRankingFinality(rankingEngine).finalized()
-        ) {
-            IRankingScoreSink(rankingEngine).updateScore(account, nextScore);
+        // RankingEngine is auxiliary only. A broken, paused or finalized ranking module
+        // must never block production credits, valid thefts or the authoritative score ledger.
+        if (rankingEngine != address(0) && !productionFinalized) {
+            try IRankingScoreSink(rankingEngine).updateScore{gas: 300_000}(account, nextScore) {
+                // Best-effort compatibility sync; the external indexer reads this token's score ledger/events.
+            } catch {
+                emit RankingEngineSyncFailed(rankingEngine, account, nextScore);
+            }
         }
         emit ScoreAccrued(account, amount, nextScore);
     }

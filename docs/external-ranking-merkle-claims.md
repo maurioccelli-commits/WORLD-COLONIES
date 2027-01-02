@@ -8,9 +8,9 @@ La puntuación principal se genera únicamente cuando:
 - Se acredita producción efectivamente cobrada.
 - Se acredita un robo válido con botín mayor que cero.
 
-Comprar CLY, recibir transferencias o realizar ataques con botín cero no genera puntuación. El saldo ERC-20 disponible no determina la posición.
+Comprar token de temporada, recibir transferencias o realizar ataques con botín cero no genera puntuación. El saldo ERC-20 disponible no determina la posición.
 
-CLY conserva sus 18 decimales. La comparación de la puntuación principal y de las métricas A y B usa seis decimales mediante división entera por `10^12`; el snapshot conserva la puntuación exacta de 18 decimales para verificar el claim.
+El token de temporada conserva sus 18 decimales. La comparación de la puntuación principal y de las métricas A y B usa seis decimales mediante división entera por `10^12`; el snapshot conserva la puntuación exacta de 18 decimales para verificar el claim.
 
 Después de que `ProductionEngine.productionFinalized()` y `SeasonToken.productionFinalized()` sean verdaderos en el bloque solicitado, el indexador consulta:
 - `SeasonToken.rankingScoreOf(wallet)`.
@@ -74,7 +74,7 @@ El ranking en vivo y el definitivo admiten hasta 100 posiciones. Después de pub
 4. El administrador o un finalizador autorizado para esa temporada publica raíz, bloque snapshot, cantidad de ganadores y total asignado. El vault rechaza más de 100 ganadores y, si hay al menos uno, exige que la asignación declarada sea exactamente igual al pozo completo.
 5. Tras publicar la raíz, la administración ejecuta las tres comprobaciones internas: ranking, billeteras/eligibilidad y cálculos. No existe espera obligatoria.
 6. Cuando las tres comprobaciones están registradas como OK, únicamente la administración puede ejecutar manualmente `finalizeSeason` para habilitar los claims. La función no es pública y el workflow automatizado nunca la ejecuta.
-7. Cada ganador reclama una sola vez con su prueba Merkle. El plazo de claim es de 30 días desde el cierre de temporada.
+7. Cada ganador reclama una sola vez con su prueba Merkle. El plazo de claim es de 30 días desde la activación manual de los claims por la administración.
 
 El contrato comprueba que el bloque snapshot no sea anterior al bloque en que se finalizó la producción. Esto evita publicar una fotografía previa a la liquidación final.
 
@@ -82,9 +82,9 @@ El contrato comprueba que el bloque snapshot no sea anterior al bloque en que se
 
 `claimPrize` verifica la prueba Merkle, la puntuación contractual exacta, la posición e importe comprometidos, y que el ganador conserve al menos una parcela comprada de esa temporada.
 
-Para cobrar, el ganador debe disponer de CLY suficiente para quemar exactamente una cantidad igual a su puntuación final, en unidades de 18 decimales. El vault invoca `SeasonToken.burnForPrize`, que solo acepta llamadas del vault registrado para esa temporada. La quema y la transferencia WLD ocurren en la misma transacción: si cualquiera falla, todo se revierte. La quema no cambia la puntuación ni el puesto; no existe saldo elegible, bloqueo ni depósito separado. Transferir o gastar CLY no elimina los puntos, pero el jugador deberá volver a adquirir la cantidad necesaria si ya no la tiene.
+Para cobrar, el ganador debe disponer de token de temporada suficiente para quemar exactamente una cantidad igual a su puntuación final, en unidades de 18 decimales. El vault invoca `SeasonToken.burnForPrize`, que solo acepta llamadas del vault registrado para esa temporada. La quema y la transferencia WLD ocurren en la misma transacción: si cualquiera falla, todo se revierte. La quema no cambia la puntuación ni el puesto; no existe saldo elegible, bloqueo ni depósito separado. Transferir o gastar token de temporada no elimina los puntos, pero el jugador deberá volver a adquirir la cantidad necesaria si ya no la tiene.
 
-Después de 30 días desde el cierre, cualquier cuenta puede ejecutar el barrido del saldo no reclamado; el destino contractual es el administrador de SeasonManager.
+Después de 30 días desde la activación manual de los claims, cualquier cuenta puede ejecutar el barrido del saldo no reclamado; el destino contractual es el administrador de SeasonManager.
 
 ## Límites y controles de verificación
 

@@ -1,7 +1,6 @@
 # Especificación canónica de juego por temporadas — WORLD COLONIES
 
-**Versión candidata:** `optimization/atomic-sales-merkle-ranking`  
-**PR:** #26 (draft). Esta especificación reemplaza las reglas históricas contradictorias de versiones anteriores. No autoriza merge ni despliegue.
+**Estado:** especificación funcional vigente para la candidata actual. Esta especificación reemplaza las reglas históricas contradictorias de versiones anteriores; no autoriza merge ni despliegue.
 
 ## 1. Principios
 
@@ -14,12 +13,12 @@
 
 ## 2. Temporada y fases
 
-- Duración configurable al crear la temporada; 15 días por defecto.
+- Duración y duración de preventa elegidas por la administración al crear cada temporada; no existen valores predeterminados. La interfaz gráfica publica esos períodos y todos los precios configurados para esa temporada.
 - Tres fases de igual duración:
   1. Producción.
   2. Producción y ataques.
   3. Guerra total.
-- Con 15 días, cada fase dura 5 días.
+- Cada una de las tres fases dura exactamente un tercio de la duración configurada para esa temporada.
 - Ataques habilitados solo en fases 2 y 3.
 - Las ventas de parcelas pueden permanecer abiertas durante toda la temporada.
 - La venta de avatares se abre automáticamente al comenzar la fase 2 según el reloj on-chain de `SeasonManager`; no requiere una transacción de apertura ni intervención administrativa. El owner conserva la capacidad de pausar, deshabilitar o reanudar el módulo conforme a sus estados permitidos.
@@ -35,8 +34,8 @@
 - La compra agrupada de parcelas acepta de 1 a 100 unidades en una sola operación atómica desde World App; no divide una solicitud en transacciones parciales.
 - El contrato selecciona los IDs disponibles internamente, en orden determinista, y ejecuta selección, reserva, cobro, reparto y mint en una transacción atómica. El navegador no envía listas de IDs y no se promete aleatoriedad ni contigüidad.
 - Los avatares se compran por unidad o en cantidad; cada avatar adicional amplía la capacidad de ataques por ronda. La ronda de seis horas no implica recompra automática del avatar.
-- Precio inicial de parcela: 1 WLD.
-- Precio inicial de avatar: 2,50 WLD.
+- Precio de parcela: parámetro configurable de cada temporada, publicado en la interfaz gráfica al crearla.
+- Precio de avatar: parámetro configurable de cada temporada, publicado en la interfaz gráfica al crearla.
 - Ambos precios pueden configurarse por temporada antes del inicio y quedan congelados al comenzar.
 
 ## 4. Producción y progresión
@@ -152,7 +151,7 @@ Contrato independiente `CombatConsumables` por temporada, vinculado al `CombatEn
 
 ### Escudo
 
-- Precio de despliegue predeterminado: 0,05 WLD.
+- Precio: parámetro configurable de cada temporada, publicado en la interfaz gráfica al crearla.
 - Cada unidad activa un escudo de 3 horas para una parcela propia.
 - Máximo dos activaciones por parcela y día calendario de Argentina.
 - Un escudo activo impide ataques contra esa parcela durante su ventana.
@@ -162,7 +161,7 @@ Contrato independiente `CombatConsumables` por temporada, vinculado al `CombatEn
 - Suma 25 puntos porcentuales fijos a la fuerza base del avatar; no es un 25% multiplicativo.
 - Fuerza máxima con potenciador: 125%.
 - Se consume al ejecutar el ataque, incluso si el defensor resiste y no hay botín.
-- Precio inicial aprobado: 0,05 WLD por escudo y 0,05 WLD por potenciador; cada precio puede configurarse por temporada antes del inicio.
+- Los precios de escudos y potenciadores se configuran por temporada y se publican en la interfaz gráfica al crearla; no hay un precio inmutable del protocolo.
 
 Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores) se configuran en `SeasonManager` antes del inicio y quedan congelados al comenzar. Todos los ingresos de la DApp siguen una única distribución fija de 72,5/12,5/10/5, sin variantes por tipo de producto; los contratos y scripts rechazan cualquier otra configuración.
 
@@ -180,7 +179,7 @@ Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores)
 - El indexador reconstruye candidatos desde eventos y consulta `rankingScoreOf`, `productionScoreOf`, `theftScoreOf`, `validTheftCountOf`, `lastScoreAccruedAt` y la posesión de al menos una parcela comprada en el bloque snapshot.
 - La puntuación principal y las variables A/B se comparan a seis decimales; los balances ERC-20 conservan sus 18 decimales.
 - La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, `rankingScore`, `rank` y `amount`.
-- La raíz se publica tras una ventana de revisión pública de 24 horas. Esa revisión es operativa; no es un challenge automático on-chain.
+- La raíz se publica automáticamente tras reconstruir el ranking externo. No existe espera de 24 horas: la administración ejecuta las tres verificaciones independientes y, cuando están aprobadas, activa manualmente los claims.
 - El contrato valida el claim individual, pero no demuestra matemáticamente que el indexador incluyó a todos los participantes.
 
 ### Condición de cobro
@@ -188,7 +187,7 @@ Los cuatro precios de la temporada (parcelas, avatares, escudos y potenciadores)
 - Para cobrar, el ganador debe poseer al menos una parcela comprada en esa temporada y disponer de token de temporada suficiente para quemar exactamente su puntuación final (18 decimales).
 - No necesita conservar un saldo del snapshot ni los tokens originales: puede reunir token de temporada después del cierre. Comprar, vender, transferir o gastar token de temporada no modifica su puntuación histórica.
 - El contrato valida la prueba Merkle, comprueba la puntuación on-chain, quema el importe exacto y paga WLD en la misma transacción.
-- El plazo es de 30 días desde el timestamp de cierre. Después, los premios no reclamados pueden barrerse a administración.
+- El plazo es de 30 días desde el timestamp de activación manual de los claims por la administración. Después, los premios no reclamados pueden barrerse a administración.
 
 ### Distribución de premios: hasta 100 ganadores
 
@@ -237,5 +236,5 @@ La integración debe validarse con las interfaces oficiales de Uniswap v4 y con 
 ## 10. Estado de despliegue
 
 - No hay despliegue Mainnet ni pool Uniswap financiado.
-- PR #26 permanece en draft. No se ha fusionado ni desplegado.
+- Las referencias a PR anteriores se omiten; el estado vigente de integración se documenta en el registro actual del proyecto.
 - Falta validación end-to-end de World App/MiniKit, CI verde sobre el último commit y auditoría externa.

@@ -279,6 +279,21 @@ contract MockSeasonV4PositionManager {
     }
 }
 
+contract MockSeasonLiquiditySeedStatus {
+    address public immutable seasonManager;
+    uint256 public immutable seasonId;
+    bool public poolSeeded;
+
+    constructor(address seasonManager_, uint256 seasonId_) {
+        seasonManager = seasonManager_;
+        seasonId = seasonId_;
+    }
+
+    function setPoolSeeded(bool value) external {
+        poolSeeded = value;
+    }
+}
+
 contract MockSeasonLiquidityClock {
     address public owner;
     address public seasonToken;
@@ -296,8 +311,11 @@ contract MockSeasonLiquidityClock {
         return (seasonToken, startTime, endTime);
     }
 
-    function isSeasonActive(uint256) external view returns (bool) { return active; }
+    function isSeasonActive(uint256) external view returns (bool) { return active || (block.timestamp >= startTime && block.timestamp < endTime); }
+    function landPresaleDurationConfigured(uint256) external pure returns (bool) { return true; }
+    function emergencyPaused() external pure returns (bool) { return false; }
     function isLandSalesWindowOpen(uint256) external view returns (bool) { return presaleOpen || active; }
+    function isLandPresaleWindowOpen(uint256) external view returns (bool) { return presaleOpen || active; }
     function setPresaleOpen(bool value) external { presaleOpen = value; }
     function setActive(bool value) external { active = value; }
     function setStartTime(uint64 value) external { startTime = value; }

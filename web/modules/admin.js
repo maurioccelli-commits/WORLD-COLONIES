@@ -158,7 +158,7 @@ async function previewSeasonCreation(){
 }
 async function prepareSeasonCreation(){
  try{
-  if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá la billetera propietaria o un firmante Safe autorizado.");
+  if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá la EOA propietaria de SeasonManager.");
   const preview=await previewSeasonCreation();
   const tokenName=($("seasonTokenName")?.value||"").trim(),tokenSymbol=($("seasonTokenSymbol")?.value||"").trim();
   if(!tokenName||!tokenSymbol)throw Error("El nombre y el símbolo del token no pueden quedar vacíos.");
@@ -229,8 +229,7 @@ async function runMerkleHealthProbe(key,timeout){
   "function emergencyPaused() view returns(bool)",
   "function getModuleState(uint256,uint8) view returns(uint8)"
  ]);
- const [rankingOperational,rankingState,productionOperational,prizeOperational,claimsOperational,prizeState,claimsState,emergencyPaused]=await timeout(Promise.all([
-  managerCheck.isModuleOperational(seasonId,5),managerCheck.getModuleState(seasonId,5),
+ const [productionOperational,prizeOperational,claimsOperational,prizeState,claimsState,emergencyPaused]=await timeout(Promise.all([
   managerCheck.isModuleOperational(seasonId,2),managerCheck.isModuleOperational(seasonId,6),
   managerCheck.isModuleOperational(seasonId,7),managerCheck.getModuleState(seasonId,6),
   managerCheck.getModuleState(seasonId,7),managerCheck.emergencyPaused()
@@ -261,12 +260,13 @@ async function runMerkleHealthProbe(key,timeout){
  }
  if(key==="ranking"){
   const snapshot=await timeout(fetchExternalRanking(seasonId));
-  return {ok:true,degraded:!rankingOperational||Number(rankingState)!==0||emergencyPaused||(!snapshot.entries.length&&ended),detail:"Indexador externo "+(rankingOperational?"operativo":"pausado")+" · módulo "+(labels[Number(rankingState)]||"DESCONOCIDO")+". Modo "+snapshot.mode+"; "+snapshot.entries.length+" entradas visibles; bloque #"+snapshot.snapshotBlock+"; producción finalizada: "+(productionFinalized?"sí":"no")+"."};
+  return {ok:true,degraded:emergencyPaused||(!snapshot.entries.length&&ended),detail:"Indexador externo "+(snapshot.mode==="merkle-final"?"con snapshot final":"en vivo")+"; "+snapshot.entries.length+" entradas visibles; bloque #"+snapshot.snapshotBlock+"; producción finalizada: "+(productionFinalized?"sí":"no")+"."};
  }
  if(key==="finalization"){
-  const reviewComplete=rootPublished;
-  const blocked=ended&&(!productionFinalized||!rootPublished||!rankingOperational||Number(rankingState)!==0||!prizeOperational||Number(prizeState)!==0||emergencyPaused);
-  return {ok:true,degraded:blocked,detail:"Temporada terminada: "+(ended?"sí":"no")+"; producción liquidada: "+(productionFinalized?"sí":"no")+"; raíz Merkle: "+(rootPublished?"publicada":"pendiente")+"; snapshot: "+snapshotBlock+"; ganadores: "+winners+"; revisión: "+(reviewComplete?"completa":rootPublished?"en curso":"no iniciada")+"; finalidad: "+(finalized?"completa":"pendiente")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
+  const auditRead=adminHealthContract(addr("prizeVault"),["function auditCheckPassed(uint256,uint8) view returns(bool)"]);
+  const auditChecks=await timeout(Promise.all([0,1,2].map(id=>auditRead.auditCheckPassed(seasonId,id))));
+  const blocked=ended&&(!productionFinalized||!rootPublished||!prizeOperational||Number(prizeState)!==0||emergencyPaused||!auditChecks.every(Boolean));
+  return {ok:true,degraded:blocked,detail:"Temporada terminada: "+(ended?"sí":"no")+"; producción liquidada: "+(productionFinalized?"sí":"no")+"; raíz Merkle: "+(rootPublished?"publicada":"pendiente")+"; snapshot: "+snapshotBlock+"; ganadores: "+winners+"; auditoría administrativa: "+auditChecks.filter(Boolean).length+"/3 OK; claims: "+(finalized?"habilitados":"bloqueados")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
  }
  if(key==="prizes"){
   return {ok:true,degraded:ended&&(!productionFinalized||!rootPublished||!finalized),detail:"MerklePrizeVault operativo. Pozo: "+fmt(pool,18)+" WLD; asignación: "+fmt(totalAllocated,18)+" WLD; raíz "+(rootPublished?"publicada":"pendiente")+"; ganadores: "+winners+"; finalización: "+(finalized?"completa":"pendiente")+"."};
@@ -283,6 +283,7 @@ async function runHealthProbe(key){
   try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("Tiempo de espera agotado (10 s).")),10000)})]);}
   finally{clearTimeout(timer);}
  };
+ if(key==="consumables")return runMerkleHealthProbe(key,timeout);
  if(["ranking","finalization","prizes","rewards"].includes(key)){
   if(!cfg.rankingApiUrl)return {configured:false,detail:"El ranking on-chain alternativo está deshabilitado para premios. Configurá el indexador externo Merkle en web/config.js."};
   return runMerkleHealthProbe(key,timeout);
@@ -451,119 +452,6 @@ async function runHealthProbe(key){
   const dependencyState=productionOperational&&Number(productionState)===0?"Producción operativa":"Producción no operativa ("+(stateLabels[Number(productionState)]||"DESCONOCIDO")+")";
   return {ok:true,degraded:paused,detail:"CombatEngine y dependencias verificadas. Ronda fija: "+windowSize+" s; avatares emitidos: "+avatarCount+"; próximo ID: "+next+"; módulo "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+"; "+dependencyState+(emergencyPaused?" · pausa global activa":"")+"."};
  }
- if(key==="ranking"){
-  if(!ranking||!manager)return {configured:false,detail:"RankingEngine no está configurado para esta temporada."};
-  const [finalized,started,top,seasonData,rankToken,rankSeasonId,maxWinners]=await timeout(Promise.all([
-   ranking.finalized(),ranking.finalizationStarted(),ranking.topEntries(100),manager.seasons(seasonId),
-   ranking.seasonToken(),ranking.seasonId(),ranking.maxWinners()
-  ]));
-  if(rankToken.toLowerCase()!==seasonData.token.toLowerCase()||BigInt(rankSeasonId)!==BigInt(seasonId))throw Error("RankingEngine está vinculado a un token o temporada distintos de SeasonManager.");
-  if(Number(maxWinners)!==100)throw Error("RankingEngine no tiene configuradas las 100 posiciones aprobadas.");
-  const tokenRead=new ethers.Contract(seasonData.token,["function rankingScoreOf(address) view returns(uint256)","function productionFinalized() view returns(bool)"],readProvider||provider);
-  const [historicalScores,productionFinalized]=await timeout(Promise.all([
-   Promise.all(top.accounts.map(account=>tokenRead.rankingScoreOf(account))),tokenRead.productionFinalized()
-  ]));
-  for(let i=0;i<top.accounts.length;i++){
-   if(BigInt(top.entryScores[i])!==BigInt(historicalScores[i]))throw Error("Puntuación histórica desincronizada en el ranking para "+top.accounts[i]+": puntaje "+top.entryScores[i]+"; puntuación on-chain "+historicalScores[i]+".");
-  }
-  const managerCheck=adminHealthContract(addr("seasonManager"),[
-   "function isModuleOperational(uint256,uint8) view returns(bool)",
-   "function emergencyPaused() view returns(bool)",
-   "function getModuleState(uint256,uint8) view returns(uint8)"
-  ]);
-  const [operational,emergencyPaused,moduleState,productionOperational,productionState,latestBlock]=await timeout(Promise.all([
-   managerCheck.isModuleOperational(seasonId,5),managerCheck.emergencyPaused(),managerCheck.getModuleState(seasonId,5),
-   managerCheck.isModuleOperational(seasonId,2),managerCheck.getModuleState(seasonId,2),
-   (readProvider||provider).getBlock("latest")
-  ]));
-  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
-  const blocked=!finalized&&(!operational||Number(moduleState)!==0||emergencyPaused);
-  const productionBlocked=!productionFinalized&&(!productionOperational||Number(productionState)!==0||emergencyPaused);
-  const stateLabels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
-  const detail="RankingEngine y ledger verificados. Elegibilidad sincronizada en las "+top.accounts.length+" entradas principales; producción finalizada: "+(productionFinalized?"sí":"no")+"; módulo Ranking "+(stateLabels[Number(moduleState)]||"DESCONOCIDO")+
-   "; módulo Producción "+(stateLabels[Number(productionState)]||"DESCONOCIDO")+
-   (emergencyPaused?" · pausa global activa":"")+
-   "; ranking finalizado: "+(finalized?"sí":"no")+"; cierre iniciado: "+(started?"sí":"no")+"; temporada terminada: "+(ended?"sí":"no")+".";
-  return {ok:true,degraded:blocked||productionBlocked||(ended&&(!productionFinalized||!finalized)),detail};
- }
- if(key==="finalization"){
-  if(!vault||!manager)return {configured:false,detail:"PrizeVault o SeasonManager no están configurados."};
-  const [seasonData,finalized,rankingAddress,progress]=await timeout(Promise.all([manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rankingEngineOf(seasonId),vault.allocationProgress(seasonId)]));
-  if(rankingAddress===zero)throw Error("No hay RankingEngine configurado para esta temporada.");
-  const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
-  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
-  const rank=new ethers.Contract(rankingAddress,["function finalized() view returns(bool)","function winnerCount() view returns(uint256)","function heapLength() view returns(uint256)"],readProvider||provider);
-  const tokenRead=new ethers.Contract(seasonData.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
-  const managerCheck=adminHealthContract(addr("seasonManager"),[
-   "function isModuleOperational(uint256,uint8) view returns(bool)",
-   "function emergencyPaused() view returns(bool)",
-   "function getModuleState(uint256,uint8) view returns(uint8)"
-  ]);
-  const [rankingFinalized,winners,remaining,productionFinalized,rankingOperational,rankingState,prizeOperational,prizeState,emergencyPaused]=await timeout(Promise.all([
-   rank.finalized(),rank.winnerCount(),rank.heapLength(),tokenRead.productionFinalized(),
-   managerCheck.isModuleOperational(seasonId,5),managerCheck.getModuleState(seasonId,5),
-   managerCheck.isModuleOperational(seasonId,6),managerCheck.getModuleState(seasonId,6),
-   managerCheck.emergencyPaused()
-  ]));
-  if(finalized&&!rankingFinalized)throw Error("PrizeVault figura finalizado, pero RankingEngine no.");
-  if(rankingFinalized&&!productionFinalized)throw Error("RankingEngine figura finalizado sin que ProductionEngine haya cerrado la producción.");
-  const pending=ended&&!finalized;
-  const blocked=!finalized&&(!prizeOperational||Number(prizeState)!==0||emergencyPaused);
-  const rankingBlocked=!rankingFinalized&&(!rankingOperational||Number(rankingState)!==0||emergencyPaused);
-  const productionBlocked=ended&&!productionFinalized;
-  const labels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
-  const detail="Temporada terminada: "+(ended?"sí":"no")+"; producción liquidada: "+(productionFinalized?"sí":"no")+"; ranking: "+(rankingFinalized?"cerrado":"pendiente")+"; ganadores: "+winners+"; entradas restantes: "+remaining+"; módulo Ranking "+(labels[Number(rankingState)]||"DESCONOCIDO")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"; cursor de reparto: "+progress.payoutCursor+"; premios: "+(finalized?"finalizados":"pendientes")+".";
-  return {ok:true,degraded:pending||blocked||rankingBlocked||productionBlocked,detail};
- }
- if(key==="prizes"){
-  if(!vault||!manager)return {configured:false,detail:"PrizeVault o SeasonManager no están configurados."};
-  const [pool,finalized,schedule,progress,seasonData,rankingAddress]=await timeout(Promise.all([vault.prizePool(seasonId),vault.seasonFinalized(seasonId),vault.prizeScheduleLength(seasonId),vault.allocationProgress(seasonId),manager.seasons(seasonId),vault.rankingEngineOf(seasonId)]));
-  if(rankingAddress===zero)throw Error("PrizeVault no tiene un RankingEngine configurado para esta temporada.");
-  if(Number(schedule)!==100)throw Error("El reparto de premios no tiene las 100 posiciones aprobadas.");
-  const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
-  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
-  const rank=new ethers.Contract(rankingAddress,["function finalized() view returns(bool)"],readProvider||provider);
-  const tokenRead=new ethers.Contract(seasonData.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
-  const managerCheck=adminHealthContract(addr("seasonManager"),[
-   "function isModuleOperational(uint256,uint8) view returns(bool)",
-   "function emergencyPaused() view returns(bool)",
-   "function getModuleState(uint256,uint8) view returns(uint8)"
-  ]);
-  const [rankingFinalized,productionFinalized,rankingOperational,rankingState,prizeOperational,prizeState,emergencyPaused]=await timeout(Promise.all([
-   rank.finalized(),tokenRead.productionFinalized(),
-   managerCheck.isModuleOperational(seasonId,5),managerCheck.getModuleState(seasonId,5),
-   managerCheck.isModuleOperational(seasonId,6),managerCheck.getModuleState(seasonId,6),
-   managerCheck.emergencyPaused()
-  ]));
-  if(finalized&&!rankingFinalized)throw Error("PrizeVault figura finalizado, pero RankingEngine no.");
-  if(rankingFinalized&&!productionFinalized)throw Error("RankingEngine figura finalizado sin producción liquidada.");
-  const labels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
-  const blocked=!finalized&&(!prizeOperational||Number(prizeState)!==0||emergencyPaused);
-  const rankingBlocked=!rankingFinalized&&(!rankingOperational||Number(rankingState)!==0||emergencyPaused);
-  const detail="PrizeVault responde. Pozo: "+fmt(pool,18)+" WLD; producción liquidada: "+(productionFinalized?"sí":"no")+"; ranking: "+(rankingFinalized?"cerrado":"pendiente")+"; módulo Ranking "+(labels[Number(rankingState)]||"DESCONOCIDO")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"; reparto finalizado: "+(finalized?"sí":"no")+"; posiciones: "+schedule+"; avance: "+progress.nextGroupStart+" grupos, cursor de lectura "+progress.scanCursor+", cursor de pago "+progress.payoutCursor+".";
-  return {ok:true,degraded:blocked||rankingBlocked||(ended&&(!productionFinalized||!finalized)),detail};
- }
- if(key==="rewards"){
-  if(!vault||!ranking||!manager)return {configured:false,detail:"PrizeVault, RankingEngine o SeasonManager no están configurados para esta temporada."};
-  const [finalized,rankingFinalized,pool,schedule,rankCount,seasonData]=await timeout(Promise.all([
-   vault.seasonFinalized(seasonId),ranking.finalized(),vault.prizePool(seasonId),vault.prizeScheduleLength(seasonId),ranking.winnerCount(),manager.seasons(seasonId)
-  ]));
-  if(Number(schedule)!==100)throw Error("El reparto no contiene las 100 posiciones aprobadas.");
-  if(finalized&&!rankingFinalized)throw Error("PrizeVault figura finalizado, pero RankingEngine no.");
-  const managerCheck=adminHealthContract(addr("seasonManager"),[
-   "function isModuleOperational(uint256,uint8) view returns(bool)",
-   "function emergencyPaused() view returns(bool)",
-   "function getModuleState(uint256,uint8) view returns(uint8)"
-  ]);
-  const [claimsOperational,claimsState,emergencyPaused]=await timeout(Promise.all([
-   managerCheck.isModuleOperational(seasonId,7),managerCheck.getModuleState(seasonId,7),managerCheck.emergencyPaused()
-  ]));
-  const labels=["ACTIVE","PAUSED","DISABLED","COMPLETED"];
-  const latestBlock=await timeout((readProvider||provider).getBlock("latest"));
-  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
-  const claimsBlocked=!claimsOperational||Number(claimsState)!==0||emergencyPaused;
-  return {ok:true,degraded:claimsBlocked||(!finalized&&ended),detail:"Recompensas consultables. Pozo "+fmt(pool,18)+" WLD; "+schedule+" posiciones; "+rankCount+" ganadores calculados; reparto "+(finalized?"finalizado":"pendiente")+"; módulo de cobro "+(labels[Number(claimsState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
- }
  throw Error("Comprobación desconocida.");
 }
 async function runOneHealthCheck(key){
@@ -596,54 +484,15 @@ async function runAllHealthChecks(){
 }
 
 async function inspectManualPrize(){
- try{
-  throw Error("Los premios se reclaman individualmente mediante la prueba Merkle del beneficiario. Los pagos manuales y el ranking on-chain alternativo están deshabilitados.");
-  if(!vault)throw Error("PrizeVault no está configurado.");
-  const field=$("manualPrizeWallet"),recipient=(field?.value||"").trim();
-  if(!ethers.isAddress(recipient))throw Error("Ingresá una billetera válida.");
-  const [finalized,amount,claimed]=await Promise.all([
-   vault.seasonFinalized(seasonId),vault.prizeAmount(seasonId,recipient),vault.prizeClaimed(seasonId,recipient)
-  ]);
-  manualPrizeCandidate=null;
-  setDisabled("manualPrizePayBtn",true);
-  if(!finalized)throw Error("El reparto de esta temporada todavía no terminó on-chain.");
-  if(claimed)throw Error("Este premio ya fue entregado. No se puede pagar por segunda vez.");
-  if(BigInt(amount)===0n)throw Error("Esta billetera no tiene un premio asignado en el ranking final.");
-  manualPrizeCandidate={seasonId,recipient:ethers.getAddress(recipient),amount:BigInt(amount)};
-  const canExecute=adminExecutionReady&&adminOwnerAddress&&wallet&&wallet.toLowerCase()===adminOwnerAddress.toLowerCase();
-  setText("manualPrizeStatus","Premio verificado: "+fmt(amount,18)+" WLD. "+(canExecute?"La cuenta administradora está conectada y puede ejecutar la operación.":"Solo lectura: conectá la billetera propietaria para ejecutar el pago."));
-  setDisabled("manualPrizePayBtn",!canExecute);
- }catch(e){
-  manualPrizeCandidate=null;setDisabled("manualPrizePayBtn",true);
-  setText("manualPrizeStatus",e.shortMessage||e.message||String(e));
- }
+ manualPrizeCandidate=null;
+ setDisabled("manualPrizePayBtn",true);
+ setText("manualPrizeStatus","Los premios se reclaman exclusivamente con la prueba Merkle de cada beneficiario. No existen pagos manuales desde administración.");
 }
 async function manualPayPrize(){
- try{
-  throw Error("Los premios se reclaman individualmente mediante la prueba Merkle del beneficiario. Los pagos manuales y el ranking on-chain alternativo están deshabilitados.");
-  if(!manualPrizeCandidate)throw Error("Primero verificá una billetera beneficiaria.");
-  const owner=await (new ethers.Contract(addr("seasonManager"),["function owner() view returns(address)"],provider)).owner();
-  if(!adminExecutionReady||!wallet||wallet.toLowerCase()!==owner.toLowerCase())throw Error("Para ejecutar el pago debés conectar la billetera propietaria del contrato.");
-  if(manualPrizeCandidate.seasonId!==seasonId)throw Error("La temporada cambió. Volvé a verificar el premio.");
-  const recipient=manualPrizeCandidate.recipient;
-  const [finalized,amount,claimed]=await Promise.all([
-   vault.seasonFinalized(seasonId),vault.prizeAmount(seasonId,recipient),vault.prizeClaimed(seasonId,recipient)
-  ]);
-  if(!finalized||claimed||BigInt(amount)===0n||BigInt(amount)!==manualPrizeCandidate.amount)throw Error("El premio cambió o ya fue reclamado. Volvé a verificar antes de continuar.");
-  if(!window.confirm("Confirmá la entrega manual de "+fmt(amount,18)+" WLD a "+recipient+". El contrato solo permite pagar el importe ya asignado y bloquea duplicados."))return;
-  setDisabled("manualPrizePayBtn",true);
-  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(vault,"claimPrizeFor",[seasonId,recipient],provider);
-  if(!(await vault.prizeClaimed(seasonId,recipient)))throw Object.assign(new Error("La transacción se confirmó, pero PrizeVault todavía no registra el premio como cobrado."),{code:"PRIZE_STATE_MISMATCH",transactionHash:result.transactionHash});
-  log("Entrega manual de premio confirmada on-chain a "+recipient+" · "+result.transactionHash);
-  manualPrizeCandidate=null;
-  setText("manualPrizeStatus","Pago confirmado. El contrato registró la entrega y bloqueó un segundo cobro.");
-  try{await refreshAll();await refreshSeasonWinnersReview();}catch(refreshError){log("El pago quedó confirmado; falló la actualización de pantalla: "+(refreshError.message||String(refreshError)));}
- }catch(e){
-  setText("manualPrizeStatus",e.shortMessage||e.message||String(e));
-  setDisabled("manualPrizePayBtn",true);
- }
+ manualPrizeCandidate=null;
+ setDisabled("manualPrizePayBtn",true);
+ setText("manualPrizeStatus","Los premios se reclaman exclusivamente con la prueba Merkle de cada beneficiario. No existen pagos manuales desde administración.");
 }
-
 function assertSafeAssetExecution(){
  if(!adminExecutionReady||!wallet||!adminOwnerAddress||wallet.toLowerCase()!==adminOwnerAddress.toLowerCase())throw Error("Esta operación requiere conectar la billetera propietaria del contrato.");
  if(!adminAssetController)throw Error("AdminAssetController no está configurado.");
@@ -779,7 +628,7 @@ async function refreshPrizeAuditPanel(){
 async function runPrizeAuditCheck(id){
  const labels=["ranking","billeteras y elegibilidad","cálculos"];
  try{
-  if(!adminExecutionReady||!wallet)throw Error("Conectá la cuenta administrativa o un firmante autorizado del Safe verificado.");
+  if(!adminExecutionReady||!wallet)throw Error("Conectá la EOA propietaria de los contratos del juego.");
   const a=prizeAuditContract(),[published,finalized]=await Promise.all([a.rootPublished(seasonId),a.seasonFinalized(seasonId)]);
   if(!published||finalized)throw Error("La raíz debe estar publicada y los claims todavía bloqueados.");
   setText("prizeAuditCheck"+id+"Status","Comprobando…");setDisabled("prizeAuditCheck"+id+"Btn",true);
@@ -826,7 +675,7 @@ async function runPrizeAuditCheck(id){
 }
 async function cancelPrizeRoot(){
  try{
-  if(!adminExecutionReady||!wallet)throw Error("Solo la cuenta propietaria o un firmante autorizado del Safe verificado puede cancelar la raíz.");
+  if(!adminExecutionReady||!wallet)throw Error("Solo la EOA propietaria de los contratos del juego puede cancelar la raíz.");
   const a=prizeAuditContract();
   if(!(await a.rootPublished(seasonId))||await a.seasonFinalized(seasonId))throw Error("No hay una raíz revisable que se pueda cancelar.");
   if(!window.confirm("La cancelación elimina la raíz Merkle y reinicia las tres verificaciones. Después habrá que corregir el problema y publicar una nueva raíz. ¿Continuar?"))return;
@@ -839,7 +688,7 @@ async function cancelPrizeRoot(){
 }
 async function launchPrizeClaims(){
  try{
-  if(!adminExecutionReady||!wallet)throw Error("Solo la cuenta propietaria o un firmante autorizado del Safe verificado puede lanzar los claims.");
+  if(!adminExecutionReady||!wallet)throw Error("Solo la EOA propietaria de los contratos del juego puede lanzar los claims.");
   const a=prizeAuditContract(),flags=await Promise.all([0,1,2].map(i=>a.auditCheckPassed(seasonId,i)));
   if(!flags.every(Boolean))throw Error("Se requieren las tres verificaciones internas en OK.");
   if(!window.confirm("Las tres verificaciones están OK. ¿Lanzar el claim de premios de la temporada "+seasonId+"?"))return;
@@ -853,54 +702,26 @@ async function refreshSeasonWinnersReview(){
  const container=$("seasonWinnersReview");if(!container)return;
  container.replaceChildren();
  try{
-  if(!cfg.rankingApiUrl)throw Error("El ranking on-chain alternativo está deshabilitado para premios. Falta configurar el indexador Merkle externo.");
-  {
-   if(!cfg.rankingApiUrl)throw Error("El indexador externo no está configurado en web/config.js.");
-   const snapshot=await fetchExternalRanking(seasonId);
-   const rows=await Promise.all(snapshot.entries.slice(0,100).map(async entry=>({
-    rank:entry.rank,account:entry.account,score:BigInt(entry.score),amount:entry.amount===undefined?null:BigInt(entry.amount),
-    claimed:entry.amount===undefined?false:await vault.prizeClaimed(seasonId,entry.account)
-   })));
-   const table=document.createElement("table");table.className="adminWinnersTable";
-   const head=document.createElement("thead"),headRow=document.createElement("tr");
-   for(const label of ["Puesto","Billetera","Puntuación "+tokenSymbol,"Premio WLD","Estado"]){const th=document.createElement("th");th.textContent=label;headRow.append(th);}
-   head.append(headRow);table.append(head);
-   const body=document.createElement("tbody");
-   for(const item of rows){
-    const tr=document.createElement("tr");
-    const values=[String(item.rank),item.account.slice(0,8)+"…"+item.account.slice(-6),fmt(item.score,tokenDecimals)+" "+tokenSymbol,item.amount===null?"—":fmt(item.amount,18),item.claimed?"ENTREGADO":item.amount===null?"EN VIVO": "PENDIENTE DE COBRO"];
-    for(const value of values){const td=document.createElement("td");td.textContent=value;tr.append(td);}
-    body.append(tr);
-   }
-   table.append(body);container.append(table);
-   const note=document.createElement("p");note.className="small muted";
-   note.textContent="Fuente: indexador externo · "+(snapshot.mode==="merkle-final"?"raíz Merkle "+snapshot.root:"ranking en vivo")+" · bloque #"+snapshot.snapshotBlock+".";
-   container.append(note);return;
-  }
-  if(!ranking||!vault){container.textContent="RankingEngine o PrizeVault no están configurados para esta temporada.";return;}
-  const [rankFinalized,winnerCount,prizesFinalized]=await Promise.all([ranking.finalized(),ranking.winnerCount(),vault.seasonFinalized(seasonId)]);
-  if(!rankFinalized){container.textContent="El ranking todavía no está finalizado. Continuá el cierre cuando termine la temporada.";return;}
-  const count=Number(winnerCount),visible=Math.min(count,100);
-  if(!visible){container.textContent="El ranking finalizó sin ganadores registrados.";return;}
-  const rows=await Promise.all(Array.from({length:visible},async(_,index)=>{
-   const winner=await ranking.winnerAt(index);
-   const [amount,paid]=await Promise.all([vault.prizeAmount(seasonId,winner[0]),vault.prizeClaimed(seasonId,winner[0])]);
-   return {rank:index+1,account:winner[0],score:winner[1],amount,claimed:paid};
-  }));
+  if(!cfg.rankingApiUrl)throw Error("El indexador Merkle externo no está configurado.");
+  const snapshot=await fetchExternalRanking(seasonId);
+  const rows=await Promise.all(snapshot.entries.slice(0,100).map(async entry=>({
+   rank:entry.rank,account:entry.account,score:BigInt(entry.score),amount:entry.amount===undefined?null:BigInt(entry.amount),
+   claimed:entry.amount===undefined?false:await vault.prizeClaimed(seasonId,entry.account)
+  })));
   const table=document.createElement("table");table.className="adminWinnersTable";
   const head=document.createElement("thead"),headRow=document.createElement("tr");
-  for(const label of ["Puesto","Billetera","Puntaje","Premio WLD","Estado"]){const th=document.createElement("th");th.textContent=label;headRow.append(th);}
+  for(const label of ["Puesto","Billetera","Puntuación "+tokenSymbol,"Premio WLD","Estado"]){const th=document.createElement("th");th.textContent=label;headRow.append(th);}
   head.append(headRow);table.append(head);
   const body=document.createElement("tbody");
   for(const item of rows){
    const tr=document.createElement("tr");
-   const values=[String(item.rank),item.account.slice(0,8)+"…"+item.account.slice(-6),fmt(item.score,tokenDecimals)+" "+tokenSymbol,item.amount>0n?fmt(item.amount,18):"Pendiente",item.claimed?"ENTREGADO":item.amount>0n?"PENDIENTE DE COBRO":"PENDIENTE DE ASIGNACIÓN"];
+   const values=[String(item.rank),item.account.slice(0,8)+"…"+item.account.slice(-6),fmt(item.score,tokenDecimals)+" "+tokenSymbol,item.amount===null?"—":fmt(item.amount,18),item.claimed?"ENTREGADO":item.amount===null?"EN VIVO":"PENDIENTE DE COBRO"];
    for(const value of values){const td=document.createElement("td");td.textContent=value;tr.append(td);}
    body.append(tr);
   }
   table.append(body);container.append(table);
   const note=document.createElement("p");note.className="small muted";
-  note.textContent="Ganadores registrados: "+count+". Se muestran los primeros "+visible+". "+(count>100?"Hay un empate que amplía el grupo de ganadores; para consultar un beneficiario no visible, usá la verificación individual de premio. ":"")+(prizesFinalized?"Asignación finalizada on-chain.":"La asignación de premios aún está en proceso.");
+  note.textContent="Fuente: indexador externo · "+(snapshot.mode==="merkle-final"?"raíz Merkle "+snapshot.root:"ranking en vivo")+" · bloque #"+snapshot.snapshotBlock+".";
   container.append(note);
  }catch(e){container.textContent=e.shortMessage||e.message||String(e);}
 }
@@ -908,74 +729,27 @@ async function refreshSeasonWinnersReview(){
 async function refreshSeasonFinalizationStatus(){
  const button=$("continueSeasonFinalizationBtn");
  try{
-  if(!cfg.rankingApiUrl)throw Error("El cierre on-chain alternativo está deshabilitado. Configurá el indexador externo y el flujo Merkle.");
-  {
-   if(!cfg.rankingApiUrl)throw Error("El indexador externo no está configurado en web/config.js.");
-   if(!vault||!manager){setText("seasonFinalizationStatus","MerklePrizeVault o SeasonManager no configurados.");if(button)button.disabled=true;return;}
-   const [seasonData,finalized,published,winners,snapshotBlock]=await Promise.all([manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rootPublished(seasonId),vault.winnerCount(seasonId),vault.snapshotBlock(seasonId)]);
-   const latest=await (readProvider||provider).getBlock("latest");
-   const ended=Number(latest.timestamp)>=Number(seasonData.endTime);
-   const tokenRead=new ethers.Contract(seasonData.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
-   const productionFinalized=await tokenRead.productionFinalized();
-   const reviewComplete=published;
-   setText("seasonFinalizationStatus",(ended?"Temporada terminada. ":"Temporada activa. ")+
-    "Producción: "+(productionFinalized?"liquidada":"pendiente")+" · raíz Merkle: "+(published?"publicada":"pendiente")+
-    " · snapshot #"+snapshotBlock+" · ganadores "+winners+" · auditoría interna "+(reviewComplete?"disponible":published?"pendiente":"no iniciada")+
-    " · temporada "+(finalized?"finalizada":"pendiente")+".");
-   if(button)button.disabled=true;
-   return;
-  }
-  if(!vault||!manager){setText("seasonFinalizationStatus","PrizeVault o SeasonManager no configurados.");if(button)button.disabled=true;return;}
-  const [seasonData,finalized,rankingAddress,progress]=await Promise.all([
-   manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rankingEngineOf(seasonId),vault.allocationProgress(seasonId)
+  if(!vault||!manager){setText("seasonFinalizationStatus","MerklePrizeVault o SeasonManager no configurados.");if(button)button.disabled=true;return;}
+  const [seasonData,finalized,published,winners,snapshotBlock]=await Promise.all([
+   manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rootPublished(seasonId),vault.winnerCount(seasonId),vault.snapshotBlock(seasonId)
   ]);
-  const latestBlock=await (readProvider||provider).getBlock("latest");
-  const ended=Number(latestBlock.timestamp)>=Number(seasonData.endTime);
-  let rankingText="Ranking no configurado";
-  if(rankingAddress!==zero){
-   const rank=new ethers.Contract(rankingAddress,["function finalized() view returns(bool)","function finalizationStarted() view returns(bool)","function winnerCount() view returns(uint256)","function heapLength() view returns(uint256)"],readProvider||provider);
-   const [rankFinalized,started,winners,remaining]=await Promise.all([rank.finalized(),rank.finalizationStarted(),rank.winnerCount(),rank.heapLength()]);
-   rankingText="Ranking: "+(rankFinalized?"finalizado":"pendiente")+" · "+winners+" ganadores registrados · "+remaining+" entradas por procesar"+(started?" · cierre iniciado":"");
-  }
-  setText("seasonFinalizationStatus",(ended?"Temporada finalizada. ":"La temporada sigue abierta. ")+rankingText+". Reparto de premios: "+(finalized?"completado":"pendiente")+" · grupo "+progress.nextGroupStart+" · lectura "+progress.scanCursor+" · pagos "+progress.payoutCursor+".");
-  if(button)button.disabled=!ended||finalized||rankingAddress===zero;
- }catch(e){
-  setText("seasonFinalizationStatus",e.shortMessage||e.message||String(e));
+  const latest=await (readProvider||provider).getBlock("latest");
+  const ended=Number(latest.timestamp)>=Number(seasonData.endTime);
+  const tokenRead=new ethers.Contract(seasonData.token,["function productionFinalized() view returns(bool)"],readProvider||provider);
+  const productionFinalized=await tokenRead.productionFinalized();
+  const auditRead=adminHealthContract(addr("prizeVault"),["function auditCheckPassed(uint256,uint8) view returns(bool)"]);
+  const auditChecks=await Promise.all([0,1,2].map(id=>auditRead.auditCheckPassed(seasonId,id)));
+  setText("seasonFinalizationStatus",(ended?"Temporada terminada. ":"Temporada activa. ")+
+   "Producción: "+(productionFinalized?"liquidada":"pendiente")+" · raíz Merkle: "+(published?"publicada":"pendiente")+
+   " · snapshot #"+snapshotBlock+" · ganadores "+winners+" · auditoría administrativa "+auditChecks.filter(Boolean).length+"/3 OK"+
+   " · claims "+(finalized?"habilitados":"bloqueados hasta activación manual")+".");
   if(button)button.disabled=true;
- }
+ }catch(e){setText("seasonFinalizationStatus",e.shortMessage||e.message||String(e));if(button)button.disabled=true;}
 }
 async function continueSeasonFinalization(){
- try{
-  if(!cfg.rankingApiUrl)throw Error("El cierre on-chain alternativo está deshabilitado. Configurá el indexador externo y el flujo Merkle.");
-  {
-   if(!cfg.rankingApiUrl)throw Error("El indexador externo no está configurado en web/config.js.");
-   if(!vault||!manager)throw Error("MerklePrizeVault o SeasonManager no configurados.");
-   const [seasonData,finalized,published]=await Promise.all([manager.seasons(seasonId),vault.seasonFinalized(seasonId),vault.rootPublished(seasonId)]);
-   const latest=await (readProvider||provider).getBlock("latest");
-   if(Number(latest.timestamp)<Number(seasonData.endTime))throw Error("El cierre solo puede continuar después del final de la temporada.");
-   if(!published)throw Error("Primero debe publicarse la raíz Merkle.");
-   if(finalized)throw Error("La temporada ya está finalizada.");
-   throw Error("La habilitación de claims se ejecuta exclusivamente desde Auditoría interna, después de registrar las tres comprobaciones OK.");
-  }
-  if(!vault||!manager)throw Error("PrizeVault o SeasonManager no configurados.");
-  const [seasonData,finalized]=await Promise.all([manager.seasons(seasonId),vault.seasonFinalized(seasonId)]);
-  const latestBlock=await (readProvider||provider).getBlock("latest");
-  if(Number(latestBlock.timestamp)<Number(seasonData.endTime))throw Error("El cierre solo puede continuar después del final de la temporada.");
-  if(finalized)throw Error("El reparto ya está finalizado.");
-  if(!window.confirm("Se procesará un lote de hasta 100 pasos del ranking y/o reparto. Puede ser necesario repetir la operación en transacciones separadas. ¿Continuar?"))return;
-  setDisabled("continueSeasonFinalizationBtn",true);
-  const result=await window.WC_WORLD_TRANSACTIONS.submitContractCall(vault,"processSeasonFinalization",[seasonId,100],provider);
-  setText("seasonFinalizationStatus","Lote confirmado on-chain · "+result.transactionHash+". Consultando el avance actualizado…");
-  setText("seasonFinalizationStatus","Lote confirmado on-chain. Consultando el avance actualizado…");
-  await refreshSeasonFinalizationStatus();
-  await refreshSeasonWinnersReview();
-  await runOneHealthCheck("prizes");
- }catch(e){
-  setText("seasonFinalizationStatus",e.shortMessage||e.message||String(e));
-  await refreshSeasonFinalizationStatus().catch(()=>setDisabled("continueSeasonFinalizationBtn",true));
- }
+ setDisabled("continueSeasonFinalizationBtn",true);
+ setText("seasonFinalizationStatus","El cierre de producción y la publicación Merkle son automáticos. La activación de claims se realiza manualmente desde Auditoría interna después de las tres verificaciones.");
 }
-
 function invalidateLandGrantPreview(){
  landGrantCandidate=null;setDisabled("grantLandBtn",true);
  if($("adminGrantStatus"))setText("adminGrantStatus","Cambiaste los datos. Volvé a verificar la concesión antes de ejecutarla.");
@@ -995,7 +769,7 @@ $("manualPrizeWallet")?.addEventListener("input",invalidateManualPrizePreview);
 
 const ADMIN_OPERATION_MODULES=[
  {id:0,name:"Venta de parcelas",sale:"land"},{id:1,name:"Venta de avatares",sale:"avatar"},
- {id:2,name:"Producción"},{id:3,name:"Combate"},{id:4,name:"Mejoras"},{id:5,name:"Indexador externo de ranking"},
+ {id:2,name:"Producción"},{id:3,name:"Combate"},{id:4,name:"Mejoras"},{id:5,name:"RankingEngine auxiliar"},
  {id:6,name:"Procesamiento de premios"},{id:7,name:"Cobro de premios"},{id:8,name:"Concesiones administrativas"},{id:9,name:"Consumibles de combate"}
 ];
 const ADMIN_SALE_CONTROL_ABI=[
@@ -1038,14 +812,26 @@ function renderAdminOperations(){
   const detail=document.createElement("div");detail.className="healthDetail";detail.textContent=r.detail;
   const actions=document.createElement("div");actions.className="healthActions";
   const btn=document.createElement("button");btn.className="secondary";btn.disabled=!adminExecutionReady||r.state===3;
-  if(item.sale){
+  if(item.sale==="land"){
+   if(r.state===0){
+    btn.textContent="Pausar venta";
+    btn.addEventListener("click",()=>setAdminModuleState(item.id,1));
+   }else if(r.state===1){
+    btn.textContent="Reanudar venta pausada";
+    btn.disabled=btn.disabled||!r.canOpen;
+    btn.addEventListener("click",()=>openAdminSale(item.sale));
+   }else{
+    btn.textContent=r.state===3?"Venta completada":"Apertura automática deshabilitada";
+    btn.disabled=true;
+   }
+  }else if(item.sale){
    if(r.state===0){
     btn.textContent="Pausar venta";
     btn.addEventListener("click",()=>setAdminModuleState(item.id,1));
    }else{
-    btn.textContent=r.state===1?"Reanudar venta":item.sale==="land"?"Abrir venta de parcelas":"Activar módulo de venta automática";
+    btn.textContent=r.state===1?"Reanudar venta":"Activar módulo de venta automática";
     btn.disabled=btn.disabled||!r.canOpen;
-    btn.addEventListener("click",()=>item.sale==="land"?openAdminSale(item.sale):setAdminModuleState(item.id,0));
+    btn.addEventListener("click",()=>setAdminModuleState(item.id,0));
    }
   }else{
    btn.textContent=r.state===0?"Pausar módulo":r.state===2?"Activar módulo":r.state===3?"Completado":"Reanudar módulo";
@@ -1076,10 +862,12 @@ async function refreshAdminOperations(){
    let canOpen=true;
    let operational=ops[x.id];
    if(x.sale==="land"){
-    const stop=end;canOpen=now<end&&state!==3;
-    detail+=" Venta de parcelas "+(now<start?"programada":now<end?"abierta hasta el cierre":"cerrada")+".";
+    const stop=end;canOpen=now<end&&state===1;
+    detail+=" Venta de parcelas "+(now<start?"programada":now<end?"abierta hasta el cierre":"cerrada")+". La apertura inicial la realiza automáticamente el lifecycle Keeper; solo una venta pausada puede reanudarse desde administración.";
     if(!landLocal.configured){operational=false;detail+=" Contrato de venta local sin comprobar.";}
     else{operational=operational&&landLocal.started&&!landLocal.paused;detail+=" Contrato local: "+(!landLocal.started?"sin iniciar":landLocal.paused?"pausado":"iniciado y activo")+".";}
+   }else if(x.id===5){
+    detail+=" Componente auxiliar; el ranking oficial se reconstruye externamente. Su pausa no bloquea puntuación, cierre de producción ni publicación Merkle.";
    }else if(x.sale==="avatar"){
     const phaseTwoStart=start+Math.floor((end-start)/3);canOpen=now<end&&state!==3;
     detail+=" Venta de avatares automática desde fase 2 ("+formatSeasonTimestamp(phaseTwoStart)+"). "+(now<phaseTwoStart?"Apertura programada":now<end?"ventana de venta abierta":"temporada cerrada")+".";
@@ -1156,7 +944,7 @@ async function setAdminModuleState(id,state){
  try{
   if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá una billetera autorizada.");
   const item=ADMIN_OPERATION_MODULES[id];
-  if(!item||(item.sale&&state!==1))throw Error("Las ventas solo se pausan aquí y se reanudan mediante su apertura específica.");
+  if(!item||(item.sale==="land"&&state!==1))throw Error("La apertura inicial de parcelas es automática; solo se puede pausar o reanudar una venta de parcelas ya iniciada.");
   const action=state===1?"pausar":"reanudar";
   if(!window.confirm("¿Confirmás "+action+" "+item.name+" en la temporada "+seasonId+"?"))return;
   await submitAdminOperations([{to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:"setModuleState",args:[seasonId,id,state,ethers.id("Admin panel: "+action+" "+item.name)]}],
@@ -1173,21 +961,26 @@ async function openAdminSale(kind){
   if(!adminExecutionReady||!wallet||!provider)throw Error("Conectá una billetera autorizada.");
   if(kind!=="land")throw Error("La venta de avatares se abre automáticamente en la fase 2; solo se pausa o reanuda desde el módulo.");
   const fn="openLandSales";
-  if(!window.confirm("¿Confirmás la apertura administrativa de la venta de parcelas para la temporada "+seasonId+"?"))return;
+  if(!window.confirm("¿Confirmás reanudar la venta de parcelas pausada para la temporada "+seasonId+"? La apertura inicial se realiza automáticamente por el lifecycle Keeper."))return;
   const saleAddress=kind==="land"?addr("landSale"):addr("combatAvatarSale");
   if(!ethers.isAddress(saleAddress)||saleAddress.toLowerCase()===zero.toLowerCase())throw Error("Contrato de venta no configurado.");
   const saleRead=new ethers.Contract(saleAddress,ADMIN_SALE_CONTROL_ABI,readProvider||provider);
+  const managerRead=adminOperationsContract();
+  const [started,salePaused,moduleState,activeSeason]=await Promise.all([
+   saleRead.saleStarted(),saleRead.paused(),managerRead.getModuleState(seasonId,0),managerRead.activeLandSalesSeason()
+  ]);
+  if(!started)throw Error("La apertura inicial de parcelas es automática; esta acción solo reanuda una venta que ya se había iniciado y fue pausada.");
+  if(!salePaused&&Number(moduleState)!==1)throw Error("La venta no está pausada. No hace falta una acción manual.");
   const descriptors=[];
-  if(!(await saleRead.saleStarted()))descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"startSale",args:[]});
-  if(await saleRead.paused())descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"resumeSale",args:[]});
-  descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:fn,args:[seasonId]});
-  await submitAdminOperations(descriptors,"WORLD COLONIES · apertura venta "+kind,
-   "Preparación local de la venta y apertura explícita on-chain de "+kind+" para temporada "+seasonId+".");
+  if(salePaused)descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"resumeSale",args:[]});
+  if(Number(moduleState)===1||BigInt(activeSeason)!==BigInt(seasonId))descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:fn,args:[seasonId]});
+  await submitAdminOperations(descriptors,"WORLD COLONIES · reanudar venta pausada "+kind,
+   "Reanudación de la venta pausada de "+kind+" para temporada "+seasonId+". La apertura inicial sigue siendo automática.");
   if(!adminSafeMode){
    const managerRead=adminOperationsContract();
    const [activeSeason,saleState]=await Promise.all([managerRead.activeLandSalesSeason(),readAdminSaleStatus("landSale")]);
    if(Number(activeSeason)!==Number(seasonId)||!saleState.configured||saleState.paused)throw Error("La UserOperation se confirmó, pero la apertura de venta no quedó en el estado esperado.");
-   log("Apertura de venta "+kind+" confirmada y verificada on-chain.");
+   log("Reanudación de venta "+kind+" confirmada y verificada on-chain.");
   }
  }catch(e){setText("adminOperationsStatus",e.shortMessage||e.message||String(e));}
 }

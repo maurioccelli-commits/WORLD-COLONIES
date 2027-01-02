@@ -127,12 +127,13 @@ if (!coreSource.includes('"function lastClaimAt(uint256) view returns(uint64)"')
   throw new Error("The frontend ProductionEngine ABI must match the independent per-parcel cooldown and bounded batch claim contract.");
 }
 if (!parcelSource.includes("buyAvailableLands.estimateGas") ||
-    !parcelSource.includes("plannedLots=prepared.length") ||
     !parcelSource.includes("const requested=Number(input?.value||0)") ||
-    !parcelSource.includes("await execute(half);await execute(quantity-half)") ||
+    !parcelSource.includes("requested>LAND_BATCH_MAX_PER_OPERATION") ||
+    !parcelSource.includes("prepared.push(requested)") ||
+    parcelSource.includes("await execute(half);await execute(quantity-half)") ||
     !purchaseJournalSource.includes("quantity>100") ||
-    !html.includes('max="16500"')) {
-  throw new Error("Parcel purchases must accept a season-scale quantity and adaptively split safe atomic purchase lots.");
+    !html.includes('max="100"')) {
+  throw new Error("Grouped parcel purchases must accept 1–100 plots and submit the complete chosen quantity in one atomic transaction without partial splitting.");
 }
 if (!productionSource.includes("claimBatch.estimateGas") ||
     !productionSource.includes("planSafeClaimBatches") ||
@@ -152,8 +153,11 @@ if (!productionSource.includes('submitContractCall(currentProduction,"claimBatch
     !combatSource.includes('submitContractCall(currentCombat,method,[id],provider)') ||
     !combatSource.includes('submitContractCall(combatConsumables,"activateShield"') ||
     !combatSource.includes('submitAtomicBatch([') ||
-    !rewardsSource.includes('submitContractCall(vault,"finalizeSeason"')) {
-  throw new Error("Production claims must use per-parcel cooldowns and bounded claimBatch writes; combat, consumables, and season-finalization must use the confirmed MiniKit adapter.");
+    !adminSource.includes('method:"finalizeSeason"') ||
+    rewardsSource.includes('submitContractCall(vault,"finalizeSeason"') ||
+    rewardsSource.includes("ROOT_REVIEW_PERIOD") ||
+    rankingSource.includes("ROOT_REVIEW_PERIOD")) {
+  throw new Error("Production claims must use per-parcel cooldowns and bounded claimBatch writes; combat and consumables must use the confirmed MiniKit adapter, while claim activation stays owner-only in the admin audit panel without a review timer.");
 }
 if (/new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(seasonsSource) ||
     /new ethers[.]Contract[(][^\n]*,[ ]*signer[)]/.test(tokensSource)) {

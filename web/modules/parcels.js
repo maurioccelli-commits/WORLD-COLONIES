@@ -349,7 +349,7 @@ async function buySelectedLandUnit(id){
 async function buyAvailableParcelQuantity(){
  const input=$("parcelBatchQuantity"),button=$("buyParcelBatchBtn"),status=$("parcelBatchStatus");
  const requested=Number(input?.value||0),journal=window.WC_LAND_PURCHASE_JOURNAL;
- if(!Number.isSafeInteger(requested)||requested<1||requested>16500){notice("targetNotice","Elegí una cantidad entre 1 y 16.500 parcelas.");return}
+ if(!Number.isSafeInteger(requested)||requested<1||requested>LAND_BATCH_MAX_PER_OPERATION){notice("targetNotice","Elegí una cantidad entre 1 y 100 parcelas por compra agrupada.");return}
  if(landPurchaseInFlight){notice("targetNotice","Ya hay una compra en curso.");return}
  if(!journal||!wallet||!sale||!wld||window.WC_WORLD_APP_BATCH_READY!==true||!saleAvailable){notice("targetNotice","La compra agrupada no está habilitada.");return}
  let unresolved;
@@ -366,23 +366,15 @@ async function buyAvailableParcelQuantity(){
   if(wldBalance<requestedCost)throw Error("Saldo WLD insuficiente. Necesitás "+fmtExact(requestedCost,18)+" WLD para comprar "+requested+" parcelas.");
   const blockBudget=BigInt(block.gasLimit)*60n/100n,gasBudget=blockBudget<15000000n?blockBudget:15000000n;
   const prepared=[];
-  async function plan(idsCount){
-   const quantity=Math.min(idsCount,100);
-   let gas;
-   try{gas=BigInt(await currentWld.approve.estimateGas(addr("landSale"),price*BigInt(quantity),{from:requestedWallet}))+BigInt(await currentSale.buyAvailableLands.estimateGas(quantity,{from:requestedWallet}));}
-   catch(error){
-    if(quantity===1)throw Error("No se pudo estimar el gas de una parcela. No se envió ninguna compra.");
-    const half=Math.ceil(quantity/2);await plan(half);await plan(quantity-half);if(idsCount>quantity)await plan(idsCount-quantity);return;
-   }
-   const safe=gas*125n/100n<=gasBudget;
-   if(!safe){
-    if(quantity===1)throw Error("Una parcela supera el presupuesto de gas seguro. Compra detenida sin enviar.");
-    const half=Math.ceil(quantity/2);await plan(half);await plan(quantity-half);if(idsCount>quantity)await plan(idsCount-quantity);return;
-   }
-   prepared.push(quantity);
-   if(idsCount>quantity)await plan(idsCount-quantity);
+  let estimatedGas;
+  try{
+   estimatedGas=BigInt(await currentWld.approve.estimateGas(addr("landSale"),requestedCost,{from:requestedWallet}))
+    +BigInt(await currentSale.buyAvailableLands.estimateGas(requested,{from:requestedWallet}));
+  }catch(error){
+   throw Error("No se pudo estimar el gas de la compra agrupada completa. No se enviará una compra parcial.");
   }
-  await plan(requested);
+  if(estimatedGas*125n/100n>gasBudget)throw Error("La compra agrupada completa supera el presupuesto de gas seguro. Reducí la cantidad y volvé a intentarlo; no se dividirá en compras parciales.");
+  prepared.push(requested);
   plannedLots=prepared.length;
   if(!isCurrent())throw Object.assign(new Error("La sesión de la billetera cambió."),{code:"STALE_SESSION"});
   if(status)status.textContent="Cantidad: "+requested+" · "+plannedLots+" lotes calculados automáticamente. Iniciando…";
@@ -413,13 +405,7 @@ async function buyAvailableParcelQuantity(){
     journal.update(row.id,{ids,status:"confirmed",userOpHash:result.userOpHash,transactionHash:result.transactionHash,confirmedAt:Date.now()});
     confirmedCount+=quantity;confirmedLots++;
    }catch(error){
-    const definite=["USER_OP_FAILED","TRANSACTION_REVERTED"].includes(error?.code)||(!error?.userOpHash&&["STALE_SESSION","WORLD_APP_REQUIRED","INVALID_BATCH"].includes(error?.code));
     journal.update(row.id,{status:definite?"failed":"unknown",userOpHash:error?.userOpHash||journal.get(row.id)?.userOpHash||null,transactionHash:error?.transactionHash||journal.get(row.id)?.transactionHash||null,lastErrorCode:String(error?.code||"UNKNOWN"),lastError:String(error?.message||error).slice(0,500)});
-    if(definite&&quantity>1){
-     const half=Math.ceil(quantity/2);
-     log("Lote de compra de "+quantity+" revertido; se subdivide automáticamente en "+half+"+"+(quantity-half)+".");
-     await execute(half);await execute(quantity-half);return;
-    }
     throw error;
    }
   }

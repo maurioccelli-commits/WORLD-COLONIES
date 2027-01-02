@@ -13,12 +13,13 @@
     "test:safe-batch": "node --test scripts/safe-transaction-builder.test.js",
     "test:admin-owner": "node --test scripts/admin-owner-validation.test.js",
     "finalize:season": "hardhat run scripts/finalize-season.js --network worldchain",
-    "simulate:worldchain-mainnet-fork": "hardhat run scripts/deploy.js --network hardhat",
+    "simulate:worldchain-mainnet-fork": "RUN_SECOND_SEASON_E2E=true hardhat run scripts/deploy.js --network hardhat",
     "test:indexer": "node --test scripts/ranking-indexer.test.cjs scripts/ranking-indexer-store.test.cjs scripts/ranking-indexer-postgres.integration.test.cjs",
     "finalize:merkle-season": "hardhat run scripts/finalize-merkle-season.js",
     "start:indexer": "node scripts/ranking-indexer-server.js",
     "benchmark:season": "hardhat run scripts/benchmark-season.js",
     "test:auto-gas-batch": "node --test scripts/auto-gas-batch.test.js",
+    "test:season-modules": "node --test scripts/deploy-season-modules.test.cjs",
     "keeper:gas-reserve": "node scripts/gas-reserve-keeper.js",
     "keeper:lp-fees": "node scripts/season-liquidity-fee-keeper.js",
     "test:lp-fee-keeper": "node --test scripts/season-liquidity-fee-keeper.test.js",
@@ -28,7 +29,10 @@
     "prepare:gas-reserve-safe-batches": "node scripts/prepare-gas-reserve-safe-batches.js",
     "test:gas-reserve-deployment": "hardhat test test/GasReserveDeploymentPreparation.test.js",
     "verify:mainnet": "hardhat run scripts/verify-mainnet.js --network worldchain",
-    "test:production-workflow": "node --test scripts/production-operations.test.js scripts/prepare-render-indexer-config.test.js"
+    "test:production-workflow": "node --test scripts/production-operations.test.js scripts/prepare-render-indexer-config.test.js",
+    "keeper:season-lifecycle": "hardhat run scripts/season-lifecycle-keeper.js --network worldchain",
+    "audit:merkle-season": "node scripts/audit-merkle-season.js",
+    "test:merkle-auditor": "node --test scripts/audit-merkle-season.test.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",

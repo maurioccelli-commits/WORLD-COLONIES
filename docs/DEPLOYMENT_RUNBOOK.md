@@ -8,10 +8,10 @@ Este runbook describe los pasos posteriores a la integración en `main`. Ningún
 
 ## 1. Estado actual
 
-- La integración de liquidez estacional de `feature/seasonal-unilateral-liquidity` fue fusionada mediante PR #39 a `main`.
-- Commit de integración: `e8bc15c4018b48bc71fcc07b984372f196530c6a`.
-- CI posterior a la fusión: `Contracts CI`, `Ranking indexer checks` y `World Colonies contracts`, los tres completados con éxito.
-- La compilación, las pruebas, la simulación de despliegue y los benchmarks de fork finalizaron correctamente en esa CI. Esto valida el código en fork; no equivale a despliegue ni a prueba operativa en World Chain Mainnet.
+- La integración de liquidez estacional está incorporada en la candidata actual.
+- Validar CI y smoke test de fork sobre el commit exacto que se pretende desplegar.
+- No utilizar resultados históricos de CI como aprobación de la candidata. Todos los checks obligatorios deben finalizar correctamente sobre el HEAD exacto de la PR que se pretende fusionar o desplegar.
+- La compilación, las pruebas, la simulación de despliegue y los benchmarks de fork solo validan el commit concreto ejecutado; no equivalen a despliegue ni a prueba operativa en World Chain Mainnet.
 - El despliegue Mainnet sigue bloqueado hasta completar el preflight, las decisiones/variables por temporada, la preparación operativa y la autorización explícita.
 
 - No hay despliegue de esta versión en Mainnet ni pool productivo financiado.
@@ -52,10 +52,11 @@ Antes de firmar, verificar:
 - ventas detenidas hasta completar todas las verificaciones.
 
 No pegar claves privadas en chat, issues, repositorio ni logs. Las firmas de Safe y transacciones Mainnet las realiza el usuario desde su wallet.
+- Aislar claves: `DEPLOYER_PRIVATE_KEY` es la única cuenta por defecto de Hardhat para despliegue/verificación; `OPERATOR_PRIVATE_KEY` la cargan explícitamente Lifecycle Keeper y cierre manual de recuperación; `MERKLE_FINALIZER_PRIVATE_KEY` la carga únicamente el publicador Merkle. Nunca usar una clave de keeper como signer general de despliegue.
 
 ## 5. Liquidez Uniswap v4
 
-La integración fusionada incluye `SeasonLiquidityHook`, desplegado con CREATE2 y asociado al `PoolKey`. La compilación, pruebas unitarias, smoke test de fork y CI del commit de integración están aprobados. Aún no está desplegada en Mainnet ni existe un pool productivo financiado; siguen siendo obligatorios el preflight, la configuración de parámetros y la autorización/firma de las operaciones reales.
+La integración incluye `SeasonLiquidityHook`, desplegado con CREATE2 y asociado al `PoolKey`. La integración base está en `main`; los cambios de la candidata actual deben validarse con CI y smoke test de fork sobre el HEAD exacto antes de desplegar. Aún no está desplegada en Mainnet ni existe un pool productivo financiado; siguen siendo obligatorios el preflight, la configuración de parámetros y la autorización/firma de las operaciones reales.
 
 - La primera posición se inicializa con 1 WLD + 20.000 tokens de la temporada, en una operación atómica. El origen de ambos activos debe estar provisionado y verificado explícitamente; el script no debe transferir fondos de forma implícita.
 - El precio inicial surge de la proporción aportada. No se garantiza ni se fija un precio posterior.
@@ -69,7 +70,7 @@ La integración fusionada incluye `SeasonLiquidityHook`, desplegado con CREATE2 
 - `SEED_INITIAL_POOL` debe permanecer en `false` por defecto. El script no transfiere WLD ni inicializa automáticamente el pool. Tras desplegar, provisionar manualmente 1 WLD al `SeasonLiquidityManager`; solo entonces autorizar el seed dual.
 - No utilizar el pozo de premios ni las tesorerías de desarrollo/creador para financiar liquidez.
 - Las comisiones de ambas posiciones LP se cobran una vez cada 24 horas: WLD directo a la tesorería fija del creador y token de temporada intercambiado en el mismo pool por WLD para esa misma cuenta. El contrato cobra ambas posiciones atómicamente y el Keeper usa `minWldOut` calculado con la tolerancia explícita `SEASON_LP_FEE_MAX_SLIPPAGE_BPS`.
-- El workflow `Seasonal LP fee keeper` de GitHub Actions es independiente de Render, hace polling horario para reintentos y el contrato solo permite una liquidación exitosa cada 24 horas. Está deshabilitado por defecto y solo corre en `main` con `SEASON_LP_FEE_KEEPER_ENABLED=YES`. Antes de habilitarlo, desplegar la versión actualizada, configurar `SEASON_LIQUIDITY_MANAGER_ADDRESS`, `SEASON_LP_FEE_KEEPER_ADDRESS`, `SEASON_LP_FEE_MAX_SLIPPAGE_BPS` y los secretos `SEASON_LP_FEE_KEEPER_PRIVATE_KEY` y `WORLDCHAIN_RPC_URL`. La dirección del Keeper debe coincidir con la EOA autorizada on-chain. El owner puede rotar esa EOA.
+- El workflow `Seasonal LP fee keeper` de GitHub Actions es independiente de Render, hace polling horario para reintentos y el contrato solo permite una liquidación exitosa cada 24 horas. Está deshabilitado por defecto y solo corre en `main` con `SEASON_LP_FEE_KEEPER_ENABLED=YES`. Antes de habilitarlo, desplegar la versión actualizada, configurar `SEASON_LIQUIDITY_MANAGER_ADDRESSES`, `SEASON_LP_FEE_KEEPER_ADDRESS`, `SEASON_LP_FEE_MAX_SLIPPAGE_BPS` y los secretos `SEASON_LP_FEE_KEEPER_PRIVATE_KEY` y `WORLDCHAIN_RPC_URL`. La dirección del Keeper debe coincidir con la EOA autorizada on-chain. El owner puede rotar esa EOA.
 
 
 ## 6. World App / MiniKit

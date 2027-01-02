@@ -91,7 +91,7 @@ El indexador reconstruye el ranking final desde eventos y consultas de solo lect
 
 La hoja Merkle liga `seasonId`, `snapshotBlock`, `account`, puntuación principal exacta, posición e importe del premio. La puntuación exacta en la hoja permite verificar el registro on-chain aunque el orden competitivo compare a seis decimales.
 
-La raíz se publica en `MerklePrizeVault` y queda disponible durante 24 horas para revisión. El período de revisión es operativo; no constituye un sistema on-chain de challenge.
+La raíz se publica en `MerklePrizeVault`. No existe una espera de 24 horas ni un período de revisión obligatorio; la administración realiza las tres verificaciones independientes desde la pestaña administrativa y activa manualmente los claims cuando las tres están aprobadas.
 
 ## 6. Cobro del premio
 
@@ -104,7 +104,7 @@ Para cobrar:
 
 La quema no genera ni reduce puntos y no altera el ranking. No se exige un saldo elegible, bloqueo ni depósito separado: se comprueba el balance ERC-20 real de la wallet y se quema saldo ordinario de la moneda de la temporada. No hay reservas de token de temporada para ataque o defensa. Si la quema o el pago WLD falla, toda la transacción se revierte.
 
-El plazo para reclamar es de 30 días desde el cierre de la temporada. Después, el saldo no reclamado puede asignarse a administración conforme a las reglas del vault.
+El plazo para reclamar es de 30 días desde la activación manual de los claims por la administración. Después, el saldo no reclamado puede asignarse a administración conforme a las reglas del vault.
 
 ## 7. Producción continua y ataques
 
@@ -124,4 +124,4 @@ Al ejecutar un ataque, el contrato actualiza la producción pendiente hasta el t
 
 La clasificación que determina los puestos y los importes de premios es exclusivamente la generada por el indexador externo, a partir de un snapshot on-chain verificable y publicada mediante una raíz Merkle en `MerklePrizeVault`. El indexador aplica los desempates A–D definidos en la sección 3 y limita la asignación a las primeras 100 posiciones.
 
-`RankingEngine.sol` es un componente on-chain heredado de un modo alternativo. Su ordenamiento por puntuación y dirección de wallet no implementa los desempates A–D, y su política histórica de incluir todo un empate en el corte podía superar las 100 entradas. Por eso no es una fuente válida para la clasificación oficial ni para distribuir premios. La interfaz administrativa y pública debe utilizar el indexador Merkle; si este no está configurado, debe mostrar el ranking oficial como no disponible y bloquear el cierre y los pagos alternativos.
+`RankingEngine.sol` es un componente auxiliar heredado y no participa en el cierre oficial ni determina premios. La única fuente oficial del ranking final es la reconstrucción externa reproducible y verificable, publicada mediante Merkle. El cierre de producción y la publicación de la raíz no deben depender de que RankingEngine complete un segundo ranking on-chain; sus datos pueden conservarse como diagnóstico, nunca como gate de cierre. Si el indexador externo o la reconstrucción independiente no están disponibles o discrepan, la raíz no se publica o las verificaciones administrativas no se aprueban, y los claims permanecen bloqueados.

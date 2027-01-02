@@ -51,6 +51,10 @@ describe("Seasonal land sale", function () {
     await manager.setSeasonLandNFT(1, await land.getAddress());
     // This fixture explicitly chooses a three-day presale; production has no fixed default.
     await manager.setSeasonLandPresaleDuration(1, 3 * 24 * 60 * 60);
+    const LiquidityStatus = await ethers.getContractFactory("MockSeasonLiquiditySeedStatus");
+    const liquidityStatus = await LiquidityStatus.deploy(await manager.getAddress(), 1);
+    await manager.setSeasonLiquidityManager(1, await liquidityStatus.getAddress());
+    await liquidityStatus.setPoolSeeded(true);
     await manager.openLandSales(1);
     if (options.startAtSeasonStart !== false) {
       await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime)]);

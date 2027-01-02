@@ -1,0 +1,63 @@
+name: Merkle season independent auditor
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-colonies-merkle-auditor
+  cancel-in-progress: false
+
+jobs:
+  audit-merkle-season:
+    # Leave SEASON_ID blank to audit all seasons; set it to restrict the worker to one season.
+    # Auditor remains off until its separate RPC and restricted on-chain role are configured.
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_MERKLE_AUDITOR == 'YES'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate independent auditor configuration
+        env:
+          MERKLE_AUDITOR_ADDRESS: ${{ vars.MERKLE_AUDITOR_ADDRESS }}
+          WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
+          WORLDCHAIN_AUDIT_RPC_URL: ${{ secrets.WORLDCHAIN_AUDIT_RPC_URL }}
+          SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
+          SEASON_ID: ${{ vars.SEASON_ID }}
+          DEPLOYMENT_BLOCK: ${{ vars.DEPLOYMENT_BLOCK }}
+        run: |
+          set -euo pipefail
+          test -n "$MERKLE_AUDITOR_ADDRESS" || { echo "Missing MERKLE_AUDITOR_ADDRESS"; exit 1; }
+          test -n "$WORLDCHAIN_RPC_URL" || { echo "Missing WORLDCHAIN_RPC_URL"; exit 1; }
+          test -n "$WORLDCHAIN_AUDIT_RPC_URL" || { echo "Missing WORLDCHAIN_AUDIT_RPC_URL"; exit 1; }
+          test "$WORLDCHAIN_RPC_URL" != "$WORLDCHAIN_AUDIT_RPC_URL" || { echo "Audit RPC must be a separate endpoint"; exit 1; }
+          test -n "$SEASON_MANAGER_ADDRESS" || { echo "Missing SEASON_MANAGER_ADDRESS"; exit 1; }
+          if [[ -n "$SEASON_ID" ]]; then [[ "$SEASON_ID" =~ ^[1-9][0-9]*$ ]] || { echo "SEASON_ID must be a positive integer when set"; exit 1; }; fi
+          test "$DEPLOYMENT_BLOCK" -ge 0 2>/dev/null || { echo "DEPLOYMENT_BLOCK must be a non-negative integer"; exit 1; }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci --include=optional --no-audit --no-fund
+
+      - name: Rebuild snapshot independently in read-only mode
+        env:
+          MERKLE_AUDITOR_ADDRESS: ${{ vars.MERKLE_AUDITOR_ADDRESS }}
+          WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
+          WORLDCHAIN_AUDIT_RPC_URL: ${{ secrets.WORLDCHAIN_AUDIT_RPC_URL }}
+          SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
+          SEASON_ID: ${{ vars.SEASON_ID }}
+          DEPLOYMENT_BLOCK: ${{ vars.DEPLOYMENT_BLOCK }}
+        run: npm run audit:merkle-season

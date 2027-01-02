@@ -14,8 +14,10 @@ on:
       - ".github/workflows/contracts-ci.yml"
       - ".github/workflows/season-finalizer.yml"
       - ".github/workflows/merkle-season-finalizer.yml"
+      - ".github/workflows/merkle-season-auditor.yml"
       - ".github/workflows/gas-reserve-keeper.yml"
       - ".github/workflows/season-lp-fee-keeper.yml"
+      - ".github/workflows/season-lifecycle-keeper.yml"
   pull_request:
     paths:
       - "contracts/**"
@@ -24,8 +26,10 @@ on:
       - ".github/workflows/contracts-ci.yml"
       - ".github/workflows/season-finalizer.yml"
       - ".github/workflows/merkle-season-finalizer.yml"
+      - ".github/workflows/merkle-season-auditor.yml"
       - ".github/workflows/gas-reserve-keeper.yml"
       - ".github/workflows/season-lp-fee-keeper.yml"
+      - ".github/workflows/season-lifecycle-keeper.yml"
 
 jobs:
   hardhat:
@@ -78,7 +82,9 @@ jobs:
       - name: Test persistent parcel purchase journal
         run: node --test ../web/modules/land-purchase-journal.test.cjs
       - name: Validate deployment scripts
-        run: node --check scripts/benchmark-season.js && node --check scripts/deploy.js && node --check scripts/deploy-devnet.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/auto-gas-batch.js && node --check scripts/auto-gas-batch.test.js && node --check scripts/ranking-indexer.js && node --check scripts/ranking-indexer-server.js && node --check scripts/finalize-merkle-season.js && node --check scripts/gas-reserve-keeper.js && node --check scripts/season-liquidity-fee-keeper.js && node --check scripts/season-liquidity-fee-keeper.test.js && node --check scripts/prepare-gas-reserve-deployment.js && node --check scripts/prepare-gas-reserve-safe-batches.js
+        run: node --check scripts/benchmark-season.js && node --check scripts/deploy.js && node --check scripts/deploy-devnet.js && node --check scripts/create-season.js && node --check scripts/deploy-season-modules.js && node --check scripts/safe-transaction-builder.js && node --check scripts/benchmark-ranking.js && node --check scripts/finalize-season.js && node --check scripts/auto-gas-batch.js && node --check scripts/auto-gas-batch.test.js && node --check scripts/ranking-indexer.js && node --check scripts/ranking-indexer-server.js && node --check scripts/finalize-merkle-season.js && node --check scripts/gas-reserve-keeper.js && node --check scripts/audit-merkle-season.js && node --check scripts/audit-merkle-season.test.js && node --check scripts/season-liquidity-fee-keeper.js && node --check scripts/season-liquidity-fee-keeper.test.js && node --check scripts/season-lifecycle-keeper.js && node --check scripts/prepare-gas-reserve-deployment.js && node --check scripts/prepare-gas-reserve-safe-batches.js
+      - name: Test second-season deployment and liquidity wiring
+        run: npm run test:season-modules
       - name: Test adaptive maximum gas batch selection
         run: npm run test:auto-gas-batch
       - name: Test GasReserve deployment argument preparation
@@ -87,6 +93,8 @@ jobs:
         run: npm run test:gas-reserve-keeper
       - name: Test daily LP fee keeper scheduling
         run: npm run test:lp-fee-keeper
+      - name: Test independent Merkle auditor
+        run: npm run test:merkle-auditor
       - name: Test GasReserve WLD to native ETH on a local World Chain Mainnet fork
         env:
           HARDHAT_FORK_WORLDCHAIN_MAINNET: "true"
@@ -146,6 +154,7 @@ jobs:
         run: |
           node - <<'NODE'
           const fs = require("node:fs");
+          const { ethers } = require("ethers");
           const report = JSON.parse(fs.readFileSync("worldchain-mainnet-fork-simulation.json", "utf8"));
           if (report.deploymentMode !== "local-fork-simulation") throw new Error("The CI artifact must be explicitly marked as a local fork simulation, never as a production deployment.");
           const expectedOwner = "0xB893c1812872C9fAae545c58212b26b5929B96f8";
@@ -166,6 +175,18 @@ jobs:
               report.seasonLiquidityFeeKeeper?.toLowerCase() !== "0x05db2339b2c885cdfb3d8d3b3119653f1e9c4102" ||
               report.creatorTreasury?.toLowerCase() !== "0x000000000000000000000000000000000000beef") {
             throw new Error("Daily LP fee settler, fixed creator treasury or dedicated Keeper was not configured in the fork deployment.");
+          }
+          const secondSeason = report.secondSeasonE2E;
+          if (secondSeason?.status !== "success" ||
+              BigInt(secondSeason.seasonId || "0") < 2n ||
+              !nonzero(secondSeason.liquidityManager) ||
+              !nonzero(secondSeason.liquidityHook) ||
+              !nonzero(secondSeason.feeSettler) ||
+              !nonzero(secondSeason.productionFinalizer) ||
+              secondSeason.reservedSeasonTokens !== ethers.parseEther("20000000").toString() ||
+              secondSeason.initialPoolSeeded !== false ||
+              secondSeason.wldTransferredToLiquidityManager !== "0") {
+            throw new Error("The second-season end-to-end fork deployment, 20m reserve or no-WLD/no-seed invariant was not verified.");
           }
           const dailyFees = v4?.dailyFeeSettlement;
           if (dailyFees?.status !== "success" ||

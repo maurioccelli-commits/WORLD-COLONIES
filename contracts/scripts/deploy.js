@@ -471,33 +471,42 @@ async function main() {
     }
     await (await liquidityHook.setPoolCreator(liquidityTreasuryAddress)).wait();
 
-    // The 20m seasonal-token treasury reserve is separate from the 20,000-token initial pool seed.
+    // The full 20m reserve stays in Development Treasury; only the fixed manager may draw
+    // the exact season-token amount required by the seed or each WLD-backed LP batch.
     const seasonalLiquidityReserve = ethers.parseEther("20000000");
+    if (developmentTreasury.toLowerCase() === liquidityTreasuryAddress.toLowerCase()) {
+      throw new Error("Development Treasury must remain separate from SeasonLiquidityManager.");
+    }
     await (await manager.configureLiquidityTreasury(
       seasonId,
-      liquidityTreasuryAddress,
+      developmentTreasury,
       seasonalLiquidityReserve
     )).wait();
     await (await manager.mintLiquidityTreasury(seasonId, seasonalLiquidityReserve)).wait();
+    await (await manager.setSeasonLiquidityManager(seasonId, liquidityTreasuryAddress)).wait();
 
     const configuredSeasonToken = (await manager.seasons(seasonId)).token;
     const seasonTokenContract = new ethers.Contract(
       configuredSeasonToken,
       [
         "function liquidityTreasury() view returns (address)",
+        "function liquidityManager() view returns (address)",
         "function liquidityMintCap() view returns (uint256)",
         "function liquidityMinted() view returns (uint256)",
+        "function liquidityReleased() view returns (uint256)",
         "function balanceOf(address) view returns (uint256)"
       ],
       ethers.provider
     );
     if (
-      (await seasonTokenContract.liquidityTreasury()).toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
+      (await seasonTokenContract.liquidityTreasury()).toLowerCase() !== developmentTreasury.toLowerCase() ||
+      (await seasonTokenContract.liquidityManager()).toLowerCase() !== liquidityTreasuryAddress.toLowerCase() ||
       (await seasonTokenContract.liquidityMintCap()) !== seasonalLiquidityReserve ||
       (await seasonTokenContract.liquidityMinted()) !== seasonalLiquidityReserve ||
-      (await seasonTokenContract.balanceOf(liquidityTreasuryAddress)) !== seasonalLiquidityReserve
+      (await seasonTokenContract.liquidityReleased()) !== 0n ||
+      (await seasonTokenContract.balanceOf(developmentTreasury)) !== seasonalLiquidityReserve
     ) {
-      throw new Error("Season token's 20,000,000-token treasury reserve was not configured and minted to SeasonLiquidityManager.");
+      throw new Error("Season token's 20,000,000-token reserve was not retained in Development Treasury and bound to its liquidity manager.");
     }
 
     // Never transfer WLD implicitly. Production seed requires explicit funding and opt-in.
@@ -640,6 +649,184 @@ async function main() {
     throw new Error("Registry, grant controller and progression must all finish under ADMIN_OWNER_ADDRESS.");
   }
 
+  // Full second-season deployment E2E: run only inside the local World Chain fork,
+  // after the first season has transferred its administrative ownership.
+  let secondSeasonE2E = null;
+  if (localWorldChainMainnetFork && process.env.RUN_SECOND_SEASON_E2E === "true") {
+    if (adminOwnerType !== "eoa" || (await ethers.provider.getCode(adminOwnerAddress)) !== "0x") {
+      throw new Error("Second-season fork E2E requires the configured admin controller to be an EOA.");
+    }
+    const originalEnv = {};
+    const envOverrides = {
+      ALLOW_WORLDCHAIN_MAINNET_DEPLOYMENT: "YES",
+      WORLDCHAIN_MAINNET_DEPLOYMENT_CONFIRMATION: "WORLD-COLONIES-REAL-SEASON",
+      ADMIN_OWNER_TYPE: "eoa",
+      DEPLOY_SEASON_LIQUIDITY_MANAGER: "true",
+      LIQUIDITY_TREASURY_ADDRESS: "",
+      SEASON_MANAGER_ADDRESS: await manager.getAddress(),
+      PRIZE_VAULT_ADDRESS: await vault.getAddress(),
+      PLAYER_REGISTRY_ADDRESS: await registry.getAddress(),
+      WLD_TOKEN_ADDRESS: wld,
+      ADMIN_OWNER_ADDRESS: adminOwnerAddress,
+      ADMIN_SAFE_ADDRESS: adminSafeAddress,
+      ADMIN_SAFE_SIGNER_ADDRESS: adminOwnerAddress,
+      SEASON_TOKEN_MIN_POOL_RESERVE: process.env.SEASON_TOKEN_MIN_POOL_RESERVE,
+      KEEPER_ADDRESS: process.env.KEEPER_ADDRESS,
+      CREATOR_TREASURY_ADDRESS: creatorTreasury,
+      DEVELOPMENT_TREASURY_ADDRESS: developmentTreasury,
+      LAND_PRICE_WLD: landPriceWld,
+      COMBAT_AVATAR_PRICE_WLD: avatarPriceWld,
+      SHIELD_PRICE_WLD: shieldPriceWld,
+      ATTACK_BOOST_PRICE_WLD: attackBoostPriceWld,
+      TOKENS_PER_LAND_PER_HOUR: process.env.TOKENS_PER_LAND_PER_HOUR || "1",
+      REVENUE_PRIZE_BPS: "7250",
+      REVENUE_DEVELOPMENT_BPS: "1250",
+      REVENUE_CREATOR_BPS: "1000",
+      REVENUE_LIQUIDITY_BPS: "500"
+    };
+    for (const [key, value] of Object.entries(envOverrides)) {
+      originalEnv[key] = process.env[key];
+      if (value === undefined || value === null || value === "") delete process.env[key];
+      else process.env[key] = value;
+    }
+    const e2ePresaleDuration = landPresaleDurationSeconds;
+    const e2eDurationDays = seasonDurationDays;
+    const e2eTokenName = process.env.SECOND_SEASON_E2E_TOKEN_NAME || "WORLD COLONIES E2E SEASON 2";
+    const e2eTokenSymbol = process.env.SECOND_SEASON_E2E_TOKEN_SYMBOL || "WCE2E2";
+    let impersonating = false;
+    try {
+      await ethers.provider.send("hardhat_impersonateAccount", [adminOwnerAddress]);
+      impersonating = true;
+      await ethers.provider.send("hardhat_setBalance", [adminOwnerAddress, "0x56BC75E2D63100000"]);
+      const adminSigner = await ethers.getSigner(adminOwnerAddress);
+      const latestBeforeSecondSeason = await ethers.provider.getBlock("latest");
+      const firstSeasonState = await manager.seasons(seasonId);
+      const secondSeasonStart = BigInt(firstSeasonState.endTime) + 86400n + e2ePresaleDuration + 7200n;
+      if (secondSeasonStart <= BigInt(latestBeforeSecondSeason.timestamp) + 3600n + e2ePresaleDuration) {
+        throw new Error("Second-season E2E cannot satisfy the non-overlap and deployment lead-time requirements.");
+      }
+      const createSecondSeasonTx = await manager.connect(adminSigner)[
+        "createSeason(string,string,uint64,uint64)"
+      ](e2eTokenName, e2eTokenSymbol, secondSeasonStart, e2eDurationDays);
+      const secondSeasonReceipt = await createSecondSeasonTx.wait();
+      if (!secondSeasonReceipt || secondSeasonReceipt.status !== 1) {
+        throw new Error("Second-season E2E could not verify the on-chain season creation receipt.");
+      }
+      const secondSeasonId = await manager.seasonCount();
+      await (await manager.connect(adminSigner).setSeasonPrices(
+        secondSeasonId,
+        ethers.parseEther(landPriceWld),
+        ethers.parseEther(avatarPriceWld),
+        ethers.parseEther(shieldPriceWld),
+        ethers.parseEther(attackBoostPriceWld)
+      )).wait();
+      await (await manager.connect(adminSigner).setSeasonLandPresaleDuration(
+        secondSeasonId, e2ePresaleDuration
+      )).wait();
+      process.env.SEASON_ID = secondSeasonId.toString();
+      const { main: deploySeasonModules } = require("./deploy-season-modules");
+      const secondSeasonDeployment = await deploySeasonModules({ operator: adminSigner });
+      const secondSeason = await manager.seasons(secondSeasonId);
+      const secondSeasonLiquidityAddress = secondSeasonDeployment.liquidityManager;
+      if (!secondSeasonLiquidityAddress || !secondSeasonDeployment.liquidityHook) {
+        throw new Error("Second-season E2E did not deploy its season-specific liquidity manager and Hook.");
+      }
+      const secondSeasonLiquidity = await ethers.getContractAt("SeasonLiquidityManager", secondSeasonLiquidityAddress);
+      const secondSeasonHook = await ethers.getContractAt("SeasonLiquidityHook", secondSeasonDeployment.liquidityHook);
+      const secondToken = new ethers.Contract(secondSeason.token, [
+        "function liquidityTreasury() view returns(address)",
+        "function liquidityManager() view returns(address)",
+        "function liquidityMintCap() view returns(uint256)",
+        "function liquidityMinted() view returns(uint256)",
+        "function liquidityReleased() view returns(uint256)",
+        "function balanceOf(address) view returns(uint256)",
+        "function combatControllers(address) view returns(bool)"
+      ], ethers.provider);
+      const secondProduction = await ethers.getContractAt("ProductionEngine", secondSeasonDeployment.contracts.productionEngine);
+      const secondCombat = await ethers.getContractAt("CombatEngine", secondSeasonDeployment.contracts.combatEngine);
+      const [liquidityOwner, liquiditySeasonId, liquidityToken, liquidityWld, liquidityCreator,
+        liquidityKeeper, liquidityFinalizer, liquidityPoolSeeded, hookOwner, hookWld, hookToken,
+        hookPoolCreator, tokenTreasury, tokenManager, tokenCap, tokenMinted, tokenReleased, tokenBalance, productionLiquidityManager] =
+        await Promise.all([
+          secondSeasonLiquidity.owner(), secondSeasonLiquidity.seasonId(), secondSeasonLiquidity.seasonToken(),
+          secondSeasonLiquidity.wld(), secondSeasonLiquidity.creatorTreasury(),
+          secondSeasonLiquidity.feeAutomationKeeper(), secondSeasonLiquidity.authorizedSeasonFinalizer(),
+          secondSeasonLiquidity.poolSeeded(), secondSeasonHook.owner(), secondSeasonHook.wld(),
+          secondSeasonHook.seasonToken(), secondSeasonHook.poolCreator(),
+          secondToken.liquidityTreasury(), secondToken.liquidityManager(),
+          secondToken.liquidityMintCap(), secondToken.liquidityMinted(), secondToken.liquidityReleased(),
+          secondToken.balanceOf(developmentTreasury), secondProduction.liquidityManager()
+        ]);
+      const secondSeasonWldBalance = await new ethers.Contract(
+        wld, ["function balanceOf(address) view returns(uint256)"], ethers.provider
+      ).balanceOf(secondSeasonLiquidityAddress);
+      const secondFeeSettler = await secondSeasonLiquidity.feeSettler();
+      const secondSeasonModules = [
+        secondSeasonDeployment.collections.landNFT,
+        secondSeasonDeployment.collections.avatarNFT,
+        secondSeasonDeployment.contracts.rankingEngine,
+        secondSeasonDeployment.contracts.productionEngine,
+        secondSeasonDeployment.contracts.landProgression,
+        secondSeasonDeployment.contracts.seasonEventEngine,
+        secondSeasonDeployment.contracts.combatEngine,
+        secondSeasonDeployment.contracts.combatConsumables,
+        secondSeasonDeployment.sales.landSale,
+        secondSeasonDeployment.sales.avatarSale,
+        secondFeeSettler
+      ];
+      for (const address of secondSeasonModules) {
+        if (!address || (await ethers.provider.getCode(address)) === "0x") {
+          throw new Error("Second-season E2E found a missing deployed module: " + address);
+        }
+      }
+      if (
+        liquidityOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() ||
+        BigInt(liquiditySeasonId) !== BigInt(secondSeasonId) ||
+        liquidityToken.toLowerCase() !== secondSeason.token.toLowerCase() ||
+        liquidityWld.toLowerCase() !== wld.toLowerCase() ||
+        liquidityCreator.toLowerCase() !== creatorTreasury.toLowerCase() ||
+        liquidityKeeper.toLowerCase() !== process.env.KEEPER_ADDRESS.toLowerCase() ||
+        liquidityFinalizer.toLowerCase() !== secondSeasonDeployment.contracts.productionEngine.toLowerCase() ||
+        productionLiquidityManager.toLowerCase() !== secondSeasonLiquidityAddress.toLowerCase() ||
+        hookOwner.toLowerCase() !== adminOwnerAddress.toLowerCase() ||
+        hookWld.toLowerCase() !== wld.toLowerCase() ||
+        hookToken.toLowerCase() !== secondSeason.token.toLowerCase() ||
+        hookPoolCreator.toLowerCase() !== secondSeasonLiquidityAddress.toLowerCase() ||
+        tokenTreasury.toLowerCase() !== developmentTreasury.toLowerCase() ||
+        tokenManager.toLowerCase() !== secondSeasonLiquidityAddress.toLowerCase() ||
+        tokenCap !== ethers.parseEther("20000000") ||
+        tokenMinted !== ethers.parseEther("20000000") ||
+        tokenReleased !== 0n ||
+        tokenBalance !== ethers.parseEther("20000000") ||
+        (await secondToken.combatControllers(secondSeasonDeployment.contracts.combatEngine)) !== true ||
+        secondSeasonWldBalance !== 0n || liquidityPoolSeeded
+      ) {
+        throw new Error("Second-season E2E on-chain wiring, token reserve, Keeper, finalizer or no-seed invariant failed.");
+      }
+      secondSeasonE2E = {
+        status: "success",
+        seasonId: secondSeasonId.toString(),
+        seasonToken: secondSeason.token,
+        liquidityManager: secondSeasonLiquidityAddress,
+        liquidityHook: secondSeasonDeployment.liquidityHook,
+        feeSettler: secondFeeSettler,
+        productionFinalizer: liquidityFinalizer,
+        reservedSeasonTokens: ethers.parseEther("20000000").toString(),
+        reserveCustodian: developmentTreasury,
+        reserveDrawnAtDeployment: "0",
+        initialPoolSeeded: false,
+        wldTransferredToLiquidityManager: "0"
+      };
+      console.log("Second-season deployment E2E succeeded on the local World Chain Mainnet fork.");
+    } finally {
+      if (impersonating) await ethers.provider.send("hardhat_stopImpersonatingAccount", [adminOwnerAddress]);
+      for (const [key, value] of Object.entries(originalEnv)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  }
+
   const addresses = {
     deploymentMode: localWorldChainMainnetFork ? "local-fork-simulation" : "world-chain-mainnet",
     network: network.name,
@@ -677,6 +864,7 @@ async function main() {
     combatEngine: await combat.getAddress(),
     combatConsumables: await consumables.getAddress(),
     creatorTreasury,
+    secondSeasonE2E,
     seasonLiquidityManager: liquidityManager ? await liquidityManager.getAddress() : ethers.ZeroAddress,
     seasonLiquidityFeeSettler: liquidityManager ? await liquidityManager.feeSettler() : ethers.ZeroAddress,
     seasonLiquidityFeeKeeper: liquidityManager ? await liquidityManager.feeAutomationKeeper() : ethers.ZeroAddress,
@@ -885,9 +1073,9 @@ async function main() {
       await forkSeasonToken.getAddress()
     ]);
     const forkNow = (await ethers.provider.getBlock("latest")).timestamp;
-    await (await forkClock.setStartTime(forkNow - 1)).wait();
-    await (await forkClock.setEndTime(forkNow + 3600)).wait();
-    await (await forkClock.setActive(true)).wait();
+    // The initial seed must happen before the official season start.
+    await (await forkClock.setStartTime(forkNow + 3600)).wait();
+    await (await forkClock.setEndTime(forkNow + 7200)).wait();
 
     const minimumReserve = ethers.parseUnits(process.env.SEASON_TOKEN_MIN_POOL_RESERVE, 18);
     const hookDeployment = await deploySeasonLiquidityHook({
@@ -915,6 +1103,8 @@ async function main() {
 
     const forkDeadline = BigInt((await ethers.provider.getBlock("latest")).timestamp + 3600);
     await (await forkLiquidity.seedPool(forkDeadline)).wait();
+    // Advance the fixture into the active season only after the pre-season seed.
+    await (await forkClock.setActive(true)).wait();
     const forkPositionId = await forkLiquidity.positionTokenId();
     const forkPositionManager = new ethers.Contract(
       WORLDCHAIN_V4_MAINNET.positionManager,

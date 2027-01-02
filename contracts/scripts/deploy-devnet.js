@@ -187,8 +187,15 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await combat.getAddress(), false, true)).wait();
   await (await manager.setSeasonClosureModules(seasonId, await production.getAddress(), await vault.getAddress())).wait();
-  // Isolated devnet fixture: configure the explicit presale duration before opening sales.
+  // Isolated devnet fixture: emulate an already-seeded initial pool; production uses
+  // the real SeasonLiquidityManager and must complete the actual WLD/token seed first.
   await (await manager.setSeasonLandPresaleDuration(seasonId, Number(presaleDurationSeconds))).wait();
+  const liquidityStatus = await deployContract("MockSeasonLiquiditySeedStatus", [
+    await manager.getAddress(),
+    seasonId
+  ]);
+  await (await manager.setSeasonLiquidityManager(seasonId, await liquidityStatus.getAddress())).wait();
+  await (await liquidityStatus.setPoolSeeded(true)).wait();
   await manager.openLandSales(seasonId);
   await (await sale.startSale()).wait();
   const latestBeforeLandSales = await ethers.provider.getBlock("latest");
@@ -235,6 +242,7 @@ async function main() {
     seasonManager: await manager.getAddress(),
     seasonToken: (await manager.seasons(seasonId)).token,
     productionEngine: await production.getAddress(),
+    seasonLiquidityManager: await liquidityStatus.getAddress(),
     seasonEventEngine: await eventEngine.getAddress(),
     rankingEngine: await ranking.getAddress(),
     prizeVault: await vault.getAddress(),

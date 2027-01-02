@@ -2,7 +2,7 @@
 
 ## Decisiones vigentes
 
-- Cada temporada despliega su propio ERC-20. No existe un token global fijo CLY; el gestor obtiene la dirección desde `SeasonManager.seasons(seasonId)`.
+- Cada temporada despliega su propio ERC-20. No existe un token global permanente; el gestor obtiene la dirección del token de temporada desde `SeasonManager.seasons(seasonId)`.
 - El pool de cada temporada es WLD / token de esa temporada.
 - La inicialización y la primera posición LP se realizan conjuntamente con **1 WLD + 20.000 tokens de esa temporada**. Ambos activos son necesarios. La proporción solo establece el precio de apertura; no garantiza ni fija el precio de mercado posterior.
 - No ejecutar seed, inicialización ni transferencia de fondos automáticamente desde el script de despliegue. La fuente del WLD inicial debe estar provisionada explícitamente y verificarse antes de habilitar el lanzamiento.

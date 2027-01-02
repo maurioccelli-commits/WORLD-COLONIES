@@ -24,6 +24,10 @@ describe("Merkle ranking end-to-end", function () {
     const season = await manager.seasons(1);
     const token = await ethers.getContractAt("SeasonToken", season.token);
 
+    const FailingRanking = await ethers.getContractFactory("MockFailingRankingEngine");
+    const failingRanking = await FailingRanking.deploy(await manager.getAddress(), 1, await token.getAddress());
+    await manager.setSeasonRankingEngine(1, await failingRanking.getAddress());
+
     const Land = await ethers.getContractFactory("SeasonalLandNFT");
     const land = await Land.deploy(owner.address);
     await land.configureSeasonIdentity(1);
@@ -59,6 +63,10 @@ describe("Merkle ranking end-to-end", function () {
     await moveTo(Number(season.endTime) + 1);
     const preFinalizationSnapshotBlock = await ethers.provider.getBlockNumber();
     let productionBatches = 0;
+    await expect(production.finalizeSeason(25))
+      .to.emit(token, "RankingEngineSyncFailed")
+      .and.to.emit(token, "ScoreAccrued");
+    productionBatches++;
     while (!(await production.productionFinalized())) {
       if (++productionBatches > 10) throw new Error("Production finalization exceeded the test batch limit.");
       await production.finalizeSeason(25);
@@ -108,6 +116,7 @@ describe("Merkle ranking end-to-end", function () {
     await vault.setAuditCheck(1, 0, true);
     await vault.setAuditCheck(1, 1, true);
     await vault.setAuditCheck(1, 2, true);
+    await moveTo(Number(await vault.publishedAt(1)) + 24 * 60 * 60);
     await vault.finalizeSeason(1);
 
     const players = new Map([
@@ -115,7 +124,7 @@ describe("Merkle ranking end-to-end", function () {
       [playerB.address.toLowerCase(), playerB],
       [playerC.address.toLowerCase(), playerC]
     ]);
-    // Each winner must burn CLY equal to the exact score committed in the Merkle leaf.
+    // Each winner must burn season tokens equal to the exact score committed in the Merkle leaf.
     expect(await token.balanceOf(playerA.address)).to.equal(ethers.parseUnits("7200", 18));
     expect(await token.balanceOf(playerB.address)).to.equal(ethers.parseUnits("3600", 18));
     expect(await token.rankingScoreOf(playerA.address)).to.equal(ethers.parseUnits("7200", 18));

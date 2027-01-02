@@ -73,7 +73,7 @@
 - No se modificó `main` ni `devnet-online`.
 - Se incorporó en `PrizeVault` una función de pago manual restringida a ganadores e importes ya asignados. No se cambiaron direcciones, claves ni parámetros económicos.
 - No se desplegó ni provisionó infraestructura de producción.
-- PR #6 sigue en Draft. No fusionar hasta decidir y completar las validaciones externas requeridas para el siguiente entorno.
+- Estado histórico de una versión anterior; consultar la PR vigente y sus checks para el estado actual.
 
 ## Panel administrativo y salud operativa (implementado)
 
@@ -147,7 +147,7 @@
 - La reserva de ataque sigue siendo un bloqueo separado de seis horas desde su asignación; no se cambia esa regla al ajustar el calendario de rondas.
 - Se actualizaron las pruebas para demostrar que seis avatares permiten seis intentos, que el límite cambia al comenzar la siguiente ronda y que el índice público y el control interno cambian exactamente en el segundo de inicio de cada ronda argentina. La primera CI detectó y permitió corregir una discrepancia entre ambos índices; la revisión corregida queda pendiente de CI.
 - CI aprobada en commit `89df76068b17463e40a3b83c398c80ac77141d96`: 100 pruebas de contratos; compilación, validación frontend, scripts de despliegue, Safe Transaction Builder, Devnet y ranking-stress completados correctamente.
-- Sin despliegues ni transacciones en redes. PR #6 permanece Draft.
+- Sin despliegues ni transacciones en redes en esa etapa histórica.
 
 
 ## Interfaz de combate alineada con la cantidad de avatares (24-12-2026)
@@ -201,7 +201,7 @@
 - Las fechas de inicio y fin son inmutables después de crear la temporada. La duración de una temporada activa no puede cambiarse; se configura la siguiente temporada de forma independiente.
 - Cada temporada sigue teniendo su propio token ERC-20, sin reutilización ni mezcla entre temporadas.
 - SeasonManager expone phaseAt(seasonId, timestamp) y currentSeasonPhase(seasonId) para consultar la fase derivada del calendario.
-- El script create-season.js acepta SEASON_DURATION_DAYS; si se omite, usa 15. La creación directa y los lotes Safe incluyen el mismo valor.
+- `create-season.js` exige `SEASON_DURATION_DAYS` explícitamente. No existe duración predeterminada; la administración decide la duración al crear cada temporada.
 - Se añadieron pruebas para duraciones de 5, 10, 30 y 365 días, límites exactos de transición, temporada predeterminada y rechazo de duración cero.
 - La implementación debe pasar CI antes de considerarse validada. No se despliega ni fusiona automáticamente.
 
@@ -220,9 +220,7 @@
 
 - `SeasonalLandNFT` registra `highestMintedLandId` para recorrer el rango real emitido sin depender de que los IDs sean contiguos.
 - `ProductionEngine.finalizeSeason(1..100)` recorre parcelas en lotes persistentes después de `endTime`, liquida la producción hasta el segundo exacto de cierre, incluye la fracción de hora y agrupa los créditos por propietario dentro de cada lote.
-- Los reclamos de jugadores quedan cerrados al final de temporada. Durante el cierre, SeasonToken bloquea transferencias ordinarias hasta que RankingEngine finalice la instantánea.
-- La última tanda marca `productionFinalized` en ProductionEngine y SeasonToken y comienza RankingEngine en la misma transacción, después de acreditar todas las parcelas.
-- RankingEngine acepta las puntuaciones de liquidación posteriores a `endTime`, pero solo hasta iniciar la instantánea. La finalización y los empates grandes se procesan en lotes de 100.
+- **Nota histórica, sustituida por la arquitectura Merkle externa:** el cierre de producción no inicia ni espera una instantánea de `RankingEngine`; las transferencias ERC-20 no se bloquean para esperar ese componente. `RankingEngine` es auxiliar y el ranking oficial se reconstruye externamente y se publica mediante Merkle.
 - Se agregó `contracts/scripts/finalize-season.js` y `npm run finalize:season` en una versión preliminar. El ejecutor vigente está restringido a World Chain Mainnet y protegido por `CONFIRM_SEASON_FINALIZATION=YES`. Falta desplegar/configurar un keeper/cron monitorizado; el contrato no puede generar la transacción que lo despierta.
 - Se agregó `.github/workflows/season-finalizer.yml`: consulta cada cinco minutos en `main`, evita ejecuciones simultáneas y solo envía transacciones si el secreto `CONFIRM_SEASON_FINALIZATION` vale `YES`. Requiere además configurar la clave operadora, RPC y variables de temporada. Aún no está activo porque el PR sigue Draft y no está fusionado en `main`; no se configuraron secretos ni variables desde aquí.
 - CI del commit de código `df724496` aprobó todos los pasos, incluidos tests Hardhat, compilación, validaciones de frontend/scripts/Safe/Devnet y ranking-stress. La última actualización incluye el workflow keeper y su CI completa está aprobada: https://github.com/maurioccelli-commits/WORLD-COLONIES/actions/runs/51678550927. Sin despliegues ni transacciones ejecutadas.
@@ -252,7 +250,7 @@
 
 ## Endurecimiento del control de dependencias en CI — 24-12-2026
 
-- La revisión del último run del PR #6 confirmó que el código compila y que los dos trabajos de CI terminaron correctamente en el commit `e27fd4bfb248009740ca4b34be158ed2fe15d704`: 48 archivos Solidity compilados, 112 pruebas de contratos aprobadas y ranking-stress completado.
+- Registro histórico de CI de una versión anterior: no representa la validación del HEAD actual ni debe utilizarse como estado vigente.
 - Se detectó una debilidad en el propio control: `npm audit || true` ocultaba cualquier resultado de seguridad, incluso alertas graves. Se corrigió para que CI permita las alertas bajas conocidas, pero falle ante vulnerabilidades de gravedad alta o crítica. Se aplicó el mismo criterio a Devnet.
 - La auditoría actual sigue mostrando 10 alertas bajas heredadas de la compatibilidad Ethers v5 incluida por Hardhat 2. No se fuerza Hardhat 3: es una migración mayor y debe probarse por separado antes de sustituir la herramienta actual.
 - La CI verde no equivale a una auditoría independiente. No se fusionó, desplegó ni ejecutó ninguna transacción en redes.
@@ -298,7 +296,7 @@
 
 ## Corrección de reglas comerciales y apertura automática de avatares (28-12-2026)
 
-- Escudo y potenciador confirmados a 0,05 WLD por unidad; ambos usan el reparto 72,5/12,5/10/5.
+- Los precios de escudo y potenciador se configuran y publican por temporada; ambos usan el reparto 72,5/12,5/10/5.
 - La venta de avatares se determina directamente desde el reloj on-chain de SeasonManager y se habilita al entrar en fase 2, sin llamada manual de apertura ni transacción `startSale`.
 - El módulo AvatarSales mantiene controles administrativos de pausa, deshabilitación y reanudación.
 - Se actualizaron pruebas, scripts de Devnet, controles administrativos y documentación para eliminar la apertura manual.

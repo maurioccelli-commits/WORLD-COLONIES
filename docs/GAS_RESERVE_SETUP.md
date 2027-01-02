@@ -23,18 +23,20 @@ La Operadora se mantiene separada de la Keeper. La Keeper ya fue financiada con 
 - Uniswap V3 Quoter: `0x10158D43e6cc414deE1Bd1eB0EfC6a5cBCfF244c`
 - Pool fee WLD/WETH: `3000` (0,3%).
 
-## Parámetros que deben definirse antes del despliegue
+## Política aprobada y configuración previa a Mainnet
 
-No se fijan límites económicos ni allowances por defecto. Configurar explícitamente:
+La política económica aprobada para GasReserve es:
 
-- `ETH_USD_PRICE_USD`: cotización de referencia usada una sola vez para convertir el umbral mínimo de USD 2 a wei.
-- `GAS_RESERVE_TARGET_ETH`: saldo objetivo de ETH para la Operadora; debe superar el umbral mínimo.
-- `GAS_RESERVE_MAX_WLD_PER_REFILL`: máximo WLD por recarga.
-- `GAS_RESERVE_MAX_WLD_PER_DAY`: máximo WLD diario; debe ser igual o mayor al máximo por recarga.
-- `GAS_RESERVE_COOLDOWN_SECONDS`: tiempo mínimo entre recargas.
-- `GAS_RESERVE_WLD_ALLOWANCE`: allowance WLD finita que autorizará la tesorería de Desarrollo; no debe superar el presupuesto que se desea reservar.
+- Umbral mínimo de saldo de la Operadora: **USD 2** en ETH nativo.
+- Saldo objetivo: **USD 5** en ETH nativo.
+- Máximo por recarga: **5 WLD**.
+- Límite acumulado diario: **10 WLD**.
+- Cooldown mínimo entre recargas: **6 horas**.
+- Allowance finita de referencia para la tesorería de Desarrollo: **30 WLD**.
 
-Los valores de CI son fixtures de simulación local y no son valores aprobados para Mainnet.
+Antes del despliegue deben configurarse explícitamente `ETH_USD_PRICE_USD` y los parámetros de conversión/ejecución que requiera la versión del contrato. El objetivo de USD 5 se convierte a wei usando la cotización configurada; no se debe sustituir por una cantidad fija de ETH que quede obsoleta. Los límites on-chain y la allowance deben verificarse después de desplegar y antes de habilitar el Keeper.
+
+Estos valores expresan la política aprobada, no una afirmación de que GasReserve ya esté desplegado, fondeado o habilitado en Mainnet. La automatización permanece desactivada hasta completar las firmas, la allowance, los secretos y la verificación on-chain.
 
 ## Secuencia posterior al despliegue
 

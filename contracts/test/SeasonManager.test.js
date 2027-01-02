@@ -31,6 +31,14 @@ describe("SeasonManager and SeasonToken", function () {
     await ethers.provider.send("evm_mine", []);
   }
 
+  async function configureSeededLiquidity(manager, seasonId = 1) {
+    const LiquidityStatus = await ethers.getContractFactory("MockSeasonLiquiditySeedStatus");
+    const liquidity = await LiquidityStatus.deploy(await manager.getAddress(), seasonId);
+    await manager.setSeasonLiquidityManager(seasonId, await liquidity.getAddress());
+    await liquidity.setPoolSeeded(true);
+    return liquidity;
+  }
+
   it("creates a unique token and uses the explicitly supplied season duration", async function () {
     const { manager, token, start } = await deployFixture();
     const season = await manager.seasons(1);
@@ -39,6 +47,21 @@ describe("SeasonManager and SeasonToken", function () {
     expect(season.endTime - season.startTime).to.equal(15n * 24n * 60n * 60n);
     expect(await manager.seasonState(1)).to.equal(1);
     expect(await manager.seasonCount()).to.equal(1);
+  });
+
+  it("blocks public token transfers until the official season start", async function () {
+    const { owner, playerA, playerB, manager, token, start } = await deployFixture();
+    const reserve = ethers.parseEther("100");
+    await manager.configureLiquidityTreasury(1, owner.address, reserve);
+    await manager.mintLiquidityTreasury(1, reserve);
+    await token.transfer(playerA.address, ethers.parseEther("10"));
+
+    await expect(token.connect(playerA).transfer(playerB.address, ethers.parseEther("1")))
+      .to.be.revertedWithCustomError(token, "SeasonNotStarted");
+
+    await moveTo(start);
+    await token.connect(playerA).transfer(playerB.address, ethers.parseEther("1"));
+    expect(await token.balanceOf(playerB.address)).to.equal(ethers.parseEther("1"));
   });
 
   it("does not allow overlapping seasons or retroactive start times", async function () {
@@ -66,6 +89,9 @@ describe("SeasonManager and SeasonToken", function () {
       .to.be.revertedWithCustomError(manager, "SeasonPricesNotConfigured");
     expect(await manager.activeAvatarSalesSeason()).to.equal(0n);
     await manager.setSeasonPrices(1, 1, 2, 3, 4);
+    await expect(manager.openLandSales(1))
+      .to.be.revertedWithCustomError(manager, "LiquidityPoolNotSeeded");
+    await configureSeededLiquidity(manager, 1);
     await manager.openLandSales(1);
     expect(await manager.activeLandSalesSeason()).to.equal(1n);
   });
@@ -82,6 +108,7 @@ describe("SeasonManager and SeasonToken", function () {
     await expect(manager.openLandSales(1))
       .to.be.revertedWithCustomError(manager, "LandPresaleDurationNotConfigured");
     await manager.setSeasonLandPresaleDuration(1, duration);
+    await configureSeededLiquidity(manager, 1);
     await manager.openLandSales(1);
 
     expect(await manager.landPresaleDuration(1)).to.equal(BigInt(duration));

@@ -27,8 +27,8 @@ Los jugadores compran parcelas soulbound, desarrollan su producción, obtienen t
 - La fuerza se calcula con el saldo token de temporada de wallet dividido entre avatares; el token de temporada no se reserva ni se quema por atacar.
 - Defensa automática por nivel y especialización; no consume token de temporada.
 - Botín determinista: `R = P × 0,50 × ((A − D) / A)` cuando A>D; en otro caso cero.
-- Escudo: 0,05 WLD, dura 3 horas, máximo dos usos diarios por parcela.
-- Potenciador: 0,05 WLD y +25 puntos porcentuales fijos por ataque, con máximo 125%.
+- Escudo: precio configurado y publicado para la temporada, dura 3 horas, máximo dos usos diarios por parcela.
+- Potenciador: precio configurado y publicado para la temporada; suma +25 puntos porcentuales fijos por ataque, con máximo 125%.
 
 ## Puntuación y ranking
 - La puntuación se genera solo mediante producción efectivamente cobrada y robos válidos no nulos.
@@ -38,7 +38,7 @@ Los jugadores compran parcelas soulbound, desarrollan su producción, obtienen t
 - Gana quien acumula más puntos; si persiste igualdad, se comparan los valores A, B, C y D en ese orden.
 - El desempate asigna posiciones consecutivas. Cada jugador recibe el premio de su posición; no se suman premios cuando el desempate resuelve el orden.
 - El ranking final se publica mediante snapshot Merkle.
-- Los ganadores cobran WLD según su puntuación y posición. No queman token de temporada ni necesitan conservar tokens para cobrar.
+- Los ganadores cobran WLD según su posición y la asignación Merkle. Para cobrar deben quemar exactamente la cantidad de token de temporada equivalente a su puntuación final (18 decimales); pueden reunir esos tokens después del snapshot. La quema y el pago WLD son atómicos.
 
 ## Premios
 - 100 posiciones: 15%, 10%, 7%, 5%, 4%, 3,5%, 3%, 2,5%, 2%, 1,5%; puestos 11–30: 1% cada uno; 31–50: 0,5% cada uno; 51–100: 0,33% cada uno.

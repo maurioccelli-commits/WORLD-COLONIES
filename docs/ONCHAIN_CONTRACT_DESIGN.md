@@ -19,7 +19,7 @@ Este documento describe la arquitectura de la candidata actual. Las reglas compl
 | `MerklePrizeVault` | Depósitos WLD, raíz Merkle, claims individuales y barrido de premios vencidos. |
 | Indexador externo | Reconstrucción del ranking final y generación del árbol Merkle. La puntuación histórica on-chain de SeasonToken es la fuente de verdad. |
 
-`RankingEngine` puede permanecer como componente legacy/compatibilidad, pero no es la fuente autoritativa del ranking final. La clasificación final se obtiene fuera de cadena y se compromete mediante Merkle.
+`RankingEngine` puede permanecer como componente auxiliar/compatibilidad, pero no es fuente autoritativa ni requisito para acreditar puntuación, cerrar producción o publicar la raíz Merkle. `SeasonToken` intenta sincronizarlo en modo best-effort: si falla, emite `RankingEngineSyncFailed` y conserva la puntuación/evento autoritativos sin revertir la operación del jugador. La clasificación final se reconstruye mediante el indexador externo y se compromete mediante Merkle.
 
 ## 2. Permisos y límites
 
@@ -69,8 +69,8 @@ Si `A ≤ D`, el robo es cero. `P` es la producción pendiente real al instante 
 
 ## 6. Consumibles
 
-- Escudo: precio predeterminado 0,05 WLD, dura3h y permite dos activaciones por parcela por día calendario de Argentina.
-- Escudo y potenciador: 0,05 WLD cada uno como precio inicial; cada precio se configura por temporada antes de su inicio. El potenciador suma 25 puntos porcentuales y se consume al ejecutar el ataque.
+- Escudo: precio configurado y publicado para cada temporada, dura 3h y permite dos activaciones por parcela por día calendario de Argentina.
+- Escudo y potenciador: cada precio se configura y publica por temporada antes de su inicio. El potenciador suma 25 puntos porcentuales y se consume al ejecutar el ataque.
 - `SeasonManager.setSeasonPrices` configura los precios de parcela, avatar, escudo y potenciador antes del inicio; al comenzar la temporada quedan congelados.
 - El reparto de ventas es fijo para parcelas, avatares y consumibles: 72,5% premios, 12,5% desarrollo/operación (incluido el gas de la DApp), 10% creador y 5% liquidez. El contrato de consumibles rechaza cualquier variante.
 - El escudo activo bloquea ataques durante su ventana.
@@ -78,13 +78,13 @@ Si `A ≤ D`, el robo es cero. `P` es la producción pendiente real al instante 
 ## 7. Elegibilidad y premios
 
 - Producción efectivamente reclamada y robos válidos con botín positivo acreditan puntuación histórica.
-- Compras, transferencias, ventas y gastos de token de temporada no modifican la puntuación. Las transferencias ERC-20 permanecen habilitadas tras `endTime` y durante la revisión Merkle; el ranking no depende del balance.
+- Compras, transferencias, ventas y gastos de token de temporada no modifican la puntuación. Las transferencias ERC-20 permanecen habilitadas tras `endTime` y durante la publicación Merkle y la ventana de claims; no existe período de revisión de 24 horas. El ranking no depende del balance.
 - El indexador consulta `rankingScoreOf`, métricas A–D y posesión de una parcela comprada en el bloque snapshot.
 - Hoja Merkle: `keccak256(abi.encode(seasonId, snapshotBlock, account, rankingScore, rank, amount))`.
 - El ganador debe poseer una parcela comprada en esa temporada y quemar token de temporada por el importe exacto de su puntuación final. No conserva ni bloquea un saldo del snapshot.
 - La quema y el pago WLD son atómicos; si cualquiera falla, la transacción completa revierte.
-- La ventana de revisión de 24h no es un challenge on-chain.
-- Hasta 100 posiciones; los pesos ocupados se normalizan para distribuir el pozo completo. Los premios no reclamados se barren 30 días después del cierre.
+- No existe período de revisión obligatorio de 24 horas. Tras publicar la raíz, el owner registra las tres verificaciones administrativas y activa manualmente los claims.
+- Hasta 100 posiciones; los pesos ocupados se normalizan para distribuir el pozo completo. El plazo de claims es de 30 días desde la activación manual; los premios no reclamados se barren después de ese plazo.
 
 ## 8. Reparto de ingresos
 

@@ -92,7 +92,7 @@ La pausa de módulos de juego no debe bloquear transferencias ERC-20 ni swaps DE
 
 ### Ventas
 
-- **Parcelas:** la apertura es una acción explícita del owner. No abrirlas hasta confirmar tesorerías, vault, contrato de venta, precio y temporada.
+- **Parcelas:** una vez configurada y lanzada la preventa, el lifecycle Keeper abre automáticamente las ventas cuando se cumplen los prerrequisitos y el calendario on-chain. El owner configura la temporada; no abre manualmente cada venta.
 - **Avatares:** se habilitan automáticamente al comenzar la fase 2 por el reloj on-chain. No requieren una transacción de apertura del administrador.
 - **Consumibles:** dependen del módulo correspondiente y de sus precios/autorizaciones on-chain.
 
@@ -100,7 +100,7 @@ La pausa de módulos de juego no debe bloquear transferencias ERC-20 ni swaps DE
 
 La distribución contractual única se aplica a todos los ingresos de la DApp: 72,5% pozo de premios, 12,5% desarrollo/operación (incluido el gas de la DApp), 10% creador y 5% liquidez. La tesorería de desarrollo recibe el 12,5% y financia el GasReserve mediante una autorización WLD limitada; el GasReserve convierte WLD en ETH nativo para la cuenta operadora, sujeto a límites por recarga, gasto diario y cooldown. El 5% de todas las categorías se acumula en `SeasonLiquidityManager` y se procesa con un contador global de unidades: cada 10 ventas generan un lote, sin detener el conteo al cerrar la preventa. El pool inicial se crea con 1 WLD + 20.000 tokens de temporada y un `SeasonLiquidityHook` que protege el mínimo de inventario. Los aportes secundarios consultan el precio vigente y no ejecutan swaps. El WLD inicial debe fondearse expresamente; no se toma del porcentaje de ventas ni de fondos personales sin autorización.
 
-El gestor y el Hook regulador están implementados en la PR #39, pero siguen pendientes de validación completa y CI verde. No inicializar un pool productivo ni operar posiciones hasta que el smoke test de Uniswap v4 en fork y todos los checks estén aprobados. El mínimo de inventario debe configurarse expresamente para cada temporada; no existe un umbral económico predeterminado.
+El gestor y el Hook regulador forman parte de la candidata actual. No inicializar un pool productivo ni operar posiciones hasta que el smoke test de Uniswap v4 en fork y todos los checks del commit candidato estén aprobados. El mínimo de inventario debe configurarse expresamente para cada temporada; no existe un umbral económico predeterminado.
 
 ### Cierre de temporada y premios
 
@@ -110,7 +110,7 @@ El gestor y el Hook regulador están implementados en la PR #39, pero siguen pen
 - Nunca usar la clave owner para el worker. El permiso de finalizador se concede por temporada y debe poder revocarse.
 - No hay espera de 24 horas. Tras publicar la raíz, el administrador ejecuta las verificaciones de ranking, billeteras elegibles y cálculos desde la pestaña administrativa. Solo con las tres en OK puede lanzar manualmente los claims.
 - El ganador debe tener una parcela comprada esa temporada y quemar exactamente tantos token de temporada como puntos de ranking para cobrar el premio WLD. La quema y el pago son atómicos.
-- El plazo de reclamo es de 30 días desde la finalización.
+- El plazo de reclamo es de 30 días desde la activación manual de los claims por el owner, después de que las tres verificaciones administrativas estén aprobadas.
 
 ## 6. Cómo firmar sin equivocarse
 
@@ -143,7 +143,7 @@ No firmar mensajes que pidan la frase semilla, exportar claves o conceder permis
 | Proceso | ¿Requiere acción del owner? | Estado / condición |
 |---|---|---|
 | Apertura de avatares en fase 2 | No | Automática por reloj on-chain |
-| Apertura de venta de parcelas | Sí | Owner, después del preflight |
+| Apertura de venta de parcelas | No | Automática por lifecycle Keeper al cumplirse los prerrequisitos y la ventana configurada |
 | Pausa/reanudación de módulos | Sí | Owner |
 | Cierre de producción | Keeper autorizado | Depende de configuración y gas |
 | Indexación y snapshot del ranking | Servicio externo | Indexador pendiente |
