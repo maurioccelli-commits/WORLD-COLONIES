@@ -54,6 +54,18 @@ test("admin panel checks EOA contract ownership and the Safe separately",()=>{
  assert.doesNotMatch(admin,/owner.toLowerCase()!==cfg.admin.safeAddress/);
 });
 
+test("admin parcel-sale action can only resume an already-started paused sale",()=>{
+ const fs=require("node:fs");
+ const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
+ const start=admin.indexOf("async function openAdminSale(kind){");
+ const end=admin.indexOf("async function toggleAdminEmergencyPause()",start);
+ const block=admin.slice(start,end);
+ assert.match(block,/if\(!started\)throw Error\("La apertura inicial de parcelas es automática/);
+ assert.match(block,/if\(!salePaused&&Number\(moduleState\)!==1\)/);
+ assert.doesNotMatch(block,/method:"startSale"/);
+ assert.match(block,/method:"resumeSale"/);
+});
+
 test("consumables health probe does not depend on the external ranking indexer",()=>{
  const fs=require("node:fs");
  const admin=fs.readFileSync(require.resolve("./admin.js"),"utf8");
