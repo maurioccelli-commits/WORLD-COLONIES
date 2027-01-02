@@ -149,6 +149,16 @@ test("season lifecycle automation is main-only, permission-limited and explicitl
   assert.ok(lifecycleKeeper.includes("retryPendingLiquidity"));
 });
 
+test("lifecycle keeper matches MerklePrizeVault and root publisher waits for finalized ranking", () => {
+  assert.doesNotMatch(lifecycleKeeper, /rankingEngineOf|scheduleConfigured|prizeScheduleLength/);
+  assert.match(lifecycleKeeper, /vault\.seasonFinalized\(seasonId\)/);
+  assert.match(lifecycleKeeper, /vault\.finalizedAt\(seasonId\)/);
+  assert.match(lifecycleKeeper, /vault\.sweepExpiredPrizes\(seasonId\)/);
+  assert.match(merkleFinalizer, /token\.rankingEngine\(\)/);
+  assert.match(merkleFinalizer, /ranking\.finalized\(\)/);
+  assert.match(merkleFinalizer, /ranking finalization is still pending/);
+});
+
 test("populated-season benchmark activates claims immediately after the three admin checks", () => {
   assert.match(seasonBenchmark, /keepers\.prizeAuditChecks/);
   assert.match(seasonBenchmark, /vault\.finalizeSeason\(seasonId\)/);
