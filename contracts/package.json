@@ -29,7 +29,8 @@
     "prepare:gas-reserve-safe-batches": "node scripts/prepare-gas-reserve-safe-batches.js",
     "test:gas-reserve-deployment": "hardhat test test/GasReserveDeploymentPreparation.test.js",
     "verify:mainnet": "hardhat run scripts/verify-mainnet.js --network worldchain",
-    "test:production-workflow": "node --test scripts/production-operations.test.js scripts/prepare-render-indexer-config.test.js"
+    "test:production-workflow": "node --test scripts/production-operations.test.js scripts/prepare-render-indexer-config.test.js",
+    "keeper:season-lifecycle": "hardhat run scripts/season-lifecycle-keeper.js --network worldchain"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
