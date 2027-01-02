@@ -153,9 +153,13 @@ async function main() {
   const network = await ethers.provider.getNetwork();
   if (Number(network.chainId) !== 480) throw new Error("Merkle season finalization is restricted to World Chain Mainnet (480).");
   if (!process.env.SEASON_MANAGER_ADDRESS) throw new Error("Missing required environment variable: SEASON_MANAGER_ADDRESS");
-  const [operator] = await ethers.getSigners();
-  if (process.env.MERKLE_FINALIZER_ADDRESS &&
-      operator.address.toLowerCase() !== ethers.getAddress(process.env.MERKLE_FINALIZER_ADDRESS).toLowerCase()) {
+  const finalizerKey = process.env.MERKLE_FINALIZER_PRIVATE_KEY || process.env.DEPLOYER_PRIVATE_KEY;
+  const expectedFinalizer = process.env.MERKLE_FINALIZER_ADDRESS;
+  if (!finalizerKey || !expectedFinalizer || !ethers.isAddress(expectedFinalizer)) {
+    throw new Error("MERKLE_FINALIZER_PRIVATE_KEY and MERKLE_FINALIZER_ADDRESS are required for root publication.");
+  }
+  const operator = new ethers.Wallet(finalizerKey, ethers.provider);
+  if (operator.address.toLowerCase() !== ethers.getAddress(expectedFinalizer).toLowerCase()) {
     throw new Error("Finalizer signer does not match MERKLE_FINALIZER_ADDRESS.");
   }
   const manager = new ethers.Contract(process.env.SEASON_MANAGER_ADDRESS, MANAGER_ABI, operator);
