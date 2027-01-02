@@ -300,7 +300,7 @@ describe("MerklePrizeVault", function () {
     await expect(vault.connect(finalizer).setAuditCheck(1, 0, true))
       .to.be.revertedWithCustomError(vault, "OnlyAuthorizedAuditor");
     await expect(vault.connect(auditor).publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000))
-      .to.be.revertedWithCustomError(vault, "RootAlreadyPublished");
+      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
     await expect(vault.connect(auditor).finalizeSeason(1))
       .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
     await expect(vault.connect(auditor).setAuthorizedFinalizer(1, outsider.address, true))
@@ -314,6 +314,24 @@ describe("MerklePrizeVault", function () {
     await expect(vault.connect(finalizer).finalizeSeason(1))
       .to.emit(vault, "SeasonPrizesFinalized");
     expect(await vault.seasonFinalized(1)).to.equal(true);
+  });
+
+  it("revoking an auditor invalidates its previous audit approvals", async function () {
+    const { owner, player, outsider, token, production, vault, start, season } = await fixture();
+    await vault.setAuthorizedAuditor(1, outsider.address, true);
+    await moveTo(start);
+    await mintAndFinalizeProduction(production, token, player.address);
+    await moveTo(Number(season.endTime));
+    const snapshotBlock = await ethers.provider.getBlockNumber();
+    const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
+    await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
+    for (const checkId of [0, 1, 2]) await vault.connect(outsider).setAuditCheck(1, checkId, true);
+    await vault.setAuthorizedAuditor(1, outsider.address, false);
+    for (const checkId of [0, 1, 2]) {
+      expect(await vault.auditCheckPassed(1, checkId)).to.equal(false);
+    }
+    await expect(vault.connect(outsider).setAuditCheck(1, 0, true))
+      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedAuditor");
   });
 
 });
