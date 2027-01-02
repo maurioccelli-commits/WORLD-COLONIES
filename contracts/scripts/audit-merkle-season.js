@@ -22,6 +22,7 @@ const MANAGER_ABI = [
   "function owner() view returns(address)",
   "function prizeVaultForSeason(uint256) view returns(address)",
   "function productionEngineForSeason(uint256) view returns(address)",
+  "function seasonLandNFT(uint256) view returns(address)",
   "function seasons(uint256) view returns(address token,uint64 startTime,uint64 endTime)"
 ];
 
