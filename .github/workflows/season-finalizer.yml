@@ -48,8 +48,9 @@ jobs:
       - name: Run permissionless season close batches
         if: steps.gate.outputs.enabled == 'true'
         env:
-          DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          OPERATOR_PRIVATE_KEY: ${{ secrets.OPERATOR_PRIVATE_KEY }}
           WORLDCHAIN_RPC_URL: ${{ secrets.WORLDCHAIN_RPC_URL }}
+          OPERATOR_ADDRESS: ${{ vars.OPERATOR_ADDRESS }}
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
           PRODUCTION_ENGINE_ADDRESS: ${{ vars.PRODUCTION_ENGINE_ADDRESS }}
           PRIZE_VAULT_ADDRESS: ${{ vars.PRIZE_VAULT_ADDRESS }}
