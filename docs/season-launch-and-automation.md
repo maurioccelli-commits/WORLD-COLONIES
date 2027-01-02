@@ -103,7 +103,7 @@ Un resultado «correcto» debe provenir de una comprobación real; no basta con 
 
 ## Reglas económicas y de combate que deben reflejar los contratos y la interfaz
 
-- Cada temporada tiene tres fases iguales: producción; producción y ataques; guerra total. Con el valor predeterminado de 15 días, cada fase dura 5 días. Las ventas de parcelas permanecen abiertas durante toda la temporada; la venta de avatares se abre automáticamente al comienzo de la fase 2 y puede pausarse desde administración.
+- Cada temporada tiene tres fases iguales: producción; producción y ataques; guerra total. Cada fase dura exactamente un tercio de la duración elegida por la administración al crear esa temporada; no existe un valor predeterminado. Las ventas de parcelas permanecen abiertas durante toda la temporada; la venta de avatares se abre automáticamente al comienzo de la fase 2 y puede pausarse desde administración.
 - La producción base por parcela comienza en 1 token de temporada/h en nivel 1 y duplica por nivel hasta 512 token de temporada/h en nivel 10. La especialización minera agrega hasta 25% en nivel 10 (+2,5 puntos porcentuales por nivel); la defensiva agrega hasta 10% de defensa (+1 punto por nivel), hasta 110% de defensa total.
 - Costos de mejora común L1→L10: 10, 20, 40, 80, 160, 320, 640, 1.280 y 2.560 token de temporada (5.110 token de temporada acumulados). Las parcelas mineras y defensivas pagan un recargo de 25% en cada mejora: 12,5, 25, 50, 100, 200, 400, 800, 1.600 y 3.200 token de temporada (6.387,5 token de temporada acumulados).
 - Umbrales de ataque por avatar: 10% = 12,5 token de temporada; 20% = 25; 30% = 50; 40% = 100; 50% = 200; 60% = 400; 70% = 800; 80% = 1.600; 90% = 3.200; 100% = 6.400. El saldo disponible en billetera se divide equitativamente entre todos los avatares del jugador. Ese token de temporada no se reserva ni se quema por atacar.
@@ -148,7 +148,7 @@ La automatización del cierre Merkle utiliza dos autoridades separadas y revocab
 
 - **Publicador/finalizer:** puede publicar la raíz Merkle. No puede marcar las tres etapas administrativas ni activar los claims; la activación corresponde exclusivamente al owner desde el panel.
 - **Auditor:** reconstruye el snapshot desde los eventos y lecturas históricas on-chain mediante un RPC independiente; compara bloque, raíz, ganadores, asignación total y pozo. Es estrictamente read-only: no puede escribir las tres verificaciones, publicar/cancelar raíces, activar claims ni administrar permisos. Las tres verificaciones solo las marca el owner desde la pestaña administrativa.
-- El administrador conserva la autoridad para asignar o revocar los roles y cancelar una raíz todavía no finalizada. Revocar al auditor invalida sus aprobaciones; cancelar una raíz también reinicia las tres verificaciones.
+- El administrador conserva la autoridad para asignar o revocar los roles y cancelar una raíz todavía no finalizada. Revocar al auditor no altera las verificaciones ya registradas por el owner; cancelar una raíz sí reinicia las tres verificaciones.
 - El worker de publicación puede publicar la raíz, pero nunca activa claims. El auditor independiente reconstruye el snapshot en modo de solo lectura y no modifica las tres verificaciones. Las tres etapas se ejecutan individualmente desde la pestaña administrativa; al completarse 3/3, el botón manual ejecuta `finalizeSeason` con la cuenta propietaria.
 - Los workflows se ejecutan cada cinco minutos y procesan todas las temporadas configuradas cuando `SEASON_ID` queda vacío; puede fijarse un ID para limitar una ejecución. Permanecen deshabilitados hasta habilitarlos expresamente en `main` y configurar sus secretos, direcciones por rol y RPC independiente.
 
@@ -158,7 +158,7 @@ La reconstrucción independiente reduce el riesgo de errores del indexador, pero
 
 - Los scripts operativos `create-season.js`, `deploy-season-modules.js`, `finalize-season.js` y el verificador están restringidos a World Chain Mainnet (chain ID 480). El frontend de producción también apunta a chain ID 480; no hay fallback a otras redes.
 - Los precios de parcelas, avatares, escudos y potenciadores, la duración de temporada y la duración de preventa deben configurarse explícitamente por temporada. No usar valores de fallback como parámetros de producción.
-- La integración de Uniswap v4 con Hook regulador, seed dual y posición secundaria dinámica fue fusionada a `main` mediante PR #39. CI y smoke test de fork están aprobados en el commit `e8bc15c4018b48bc71fcc07b984372f196530c6a`. No existe una posición productiva ni pool financiado en Mainnet.
+- La integración de Uniswap v4 con Hook regulador, seed dual y posición secundaria dinámica está incorporada en la candidata actual. Los checks y el smoke test de fork deben verificarse contra el commit candidato exacto. No existe una posición productiva ni pool financiado en Mainnet.
 - El indexador está implementado, pero no está alojado y rankingApiUrl continúa vacío.
 - La rama incorpora el ciclo automático de apertura de preventa, liquidación de producción, reconstrucción y publicación Merkle, junto con las tres verificaciones y la habilitación manual de claims desde la pestaña administrativa. No existe una acción automática de activación de claims: esa acción queda reservada al owner.
 
