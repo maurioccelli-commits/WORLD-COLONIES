@@ -32,6 +32,12 @@ interface ISeasonPrizeClosure {
     function seasonFinalized(uint256 seasonId) external view returns (bool);
 }
 
+interface ISeasonLiquiditySeedStatus {
+    function seasonId() external view returns (uint256);
+    function seasonManager() external view returns (address);
+    function poolSeeded() external view returns (bool);
+}
+
 /// @notice Creates sequential, non-overlapping seasons with configurable whole-day durations.
 /// @dev Each season is divided into three equal, timestamp-based gameplay phases.
 contract SeasonManager is Ownable {
@@ -73,6 +79,7 @@ contract SeasonManager is Ownable {
     mapping(uint256 => address) public seasonLandNFT;
     mapping(uint256 => address) public seasonAvatarNFT;
     mapping(uint256 => address) public prizeVaultForSeason;
+    mapping(uint256 => address) public seasonLiquidityManager;
 
     error ZeroAddress();
     error InvalidStartTime();
@@ -96,6 +103,8 @@ contract SeasonManager is Ownable {
     error PreviousSeasonNotFinalized();
     error InvalidClosureModules();
     error AnotherSaleWindowActive();
+    error LiquidityPoolNotSeeded();
+    error InvalidLiquidityManager();
 
     event SeasonCreated(uint256 indexed seasonId, address indexed token, uint64 startTime, uint64 endTime);
     event SeasonPricesConfigured(uint256 indexed seasonId, uint256 landPrice, uint256 avatarPrice, uint256 shieldPrice, uint256 attackBoostPrice);
@@ -310,6 +319,26 @@ contract SeasonManager is Ownable {
         emit SeasonClosureModulesConfigured(seasonId, productionEngine, prizeVault);
     }
 
+    /// @notice Registers the dedicated liquidity manager before sales are opened.
+    function setSeasonLiquidityManager(uint256 seasonId, address liquidityManager) external onlyOwner {
+        if (seasons[seasonId].token == address(0)) revert UnknownSeason();
+        if (block.timestamp >= seasons[seasonId].startTime || activeLandSalesSeason == seasonId) revert ConfigurationLocked();
+        if (liquidityManager == address(0)) revert ZeroAddress();
+        ISeasonLiquiditySeedStatus manager = ISeasonLiquiditySeedStatus(liquidityManager);
+        if (manager.seasonId() != seasonId || address(manager.seasonManager()) != address(this)) revert InvalidLiquidityManager();
+        address current = seasonLiquidityManager[seasonId];
+        if (current != address(0) && current != liquidityManager) revert InvalidLiquidityManager();
+        seasonLiquidityManager[seasonId] = liquidityManager;
+    }
+
+    /// @notice True during the configured presale interval, before sales are explicitly opened.
+    function isLandPresaleWindowOpen(uint256 seasonId) public view returns (bool) {
+        Season storage season = seasons[seasonId];
+        if (season.token == address(0) || !landPresaleDurationConfigured[seasonId] || emergencyPaused) return false;
+        uint256 presaleStart = uint256(season.startTime) - landPresaleDuration[seasonId];
+        return block.timestamp >= presaleStart && block.timestamp < season.endTime;
+    }
+
     /// @notice Explicitly opens parcel sales for the full season.
     /// @dev Opening may be scheduled before startTime; purchases remain time-gated until endTime.
     function openLandSales(uint256 seasonId) external onlyOwner {
@@ -319,6 +348,10 @@ contract SeasonManager is Ownable {
         if (!seasonPricesConfigured[seasonId]) revert SeasonPricesNotConfigured();
         if (!landPresaleDurationConfigured[seasonId]) revert LandPresaleDurationNotConfigured();
         _requirePreviousSeasonFinalized(seasonId);
+        address liquidityManager = seasonLiquidityManager[seasonId];
+        if (liquidityManager != address(0) && !ISeasonLiquiditySeedStatus(liquidityManager).poolSeeded()) {
+            revert LiquidityPoolNotSeeded();
+        }
         uint256 previousOpen = activeLandSalesSeason;
         if (previousOpen != 0 && previousOpen != seasonId && block.timestamp < seasons[previousOpen].endTime) {
             revert AnotherSaleWindowActive();
