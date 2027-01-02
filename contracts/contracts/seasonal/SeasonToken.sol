@@ -15,10 +15,6 @@ interface ISeasonClock {
         returns (address token, uint64 startTime, uint64 endTime);
 }
 
-interface IRankingFinality {
-    function finalized() external view returns (bool);
-}
-
 interface ISeasonPrizeVaultRegistry {
     function prizeVaultForSeason(uint256 seasonId) external view returns (address);
 }
@@ -31,7 +27,7 @@ contract SeasonToken is ERC20 {
     address public rankingEngine;
     // Exactly one module may mint eligible production tokens: the configured production engine.
     address public productionEngine;
-    // Separate, capped pre-season allocation used only to seed the market's CLY treasury.
+    // Separate, capped pre-season allocation used only to seed the market with this season's token.
     address public liquidityTreasury;
     address public liquidityManager;
     uint256 public liquidityMintCap;
@@ -43,7 +39,7 @@ contract SeasonToken is ERC20 {
     mapping(address => bool) public combatControllers;
     mapping(address => uint256) public eligibleBalanceOf;
     mapping(address => uint256) public rankingScoreOf;
-    // Raw CLY amounts (18 decimals) split by the source that generated ranking score.
+    // Raw season-token amounts (18 decimals) split by the source that generated ranking score.
     mapping(address => uint256) public productionScoreOf;
     mapping(address => uint256) public theftScoreOf;
     mapping(address => uint256) public validTheftCountOf;
@@ -86,6 +82,7 @@ contract SeasonToken is ERC20 {
     event CombatCostBurned(address indexed account, uint256 amount, uint256 eligibleConsumed);
     event PrizeTokenBurned(address indexed account, uint256 amount);
     event ScoreAccrued(address indexed account, uint256 amount, uint256 totalScore);
+    event RankingEngineSyncFailed(address indexed rankingEngine, address indexed account, uint256 score);
 
     constructor(address manager_, uint256 seasonId_, string memory name_, string memory symbol_)
         ERC20(name_, symbol_)
@@ -336,12 +333,14 @@ contract SeasonToken is ERC20 {
         if (nextScore / RANKING_SCORE_SCALE > previousScore / RANKING_SCORE_SCALE) {
             lastScoreAccruedAt[account] = scoreTimestamp;
         }
-        if (
-            rankingEngine != address(0) &&
-            !productionFinalized &&
-            !IRankingFinality(rankingEngine).finalized()
-        ) {
-            IRankingScoreSink(rankingEngine).updateScore(account, nextScore);
+        // RankingEngine is auxiliary only. A broken, paused or finalized ranking module
+        // must never block production credits, valid thefts or the authoritative score ledger.
+        if (rankingEngine != address(0) && !productionFinalized) {
+            try IRankingScoreSink(rankingEngine).updateScore(account, nextScore) {
+                // Best-effort compatibility sync; the external indexer reads this token's score ledger/events.
+            } catch {
+                emit RankingEngineSyncFailed(rankingEngine, account, nextScore);
+            }
         }
         emit ScoreAccrued(account, amount, nextScore);
     }
