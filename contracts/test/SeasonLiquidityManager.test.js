@@ -310,9 +310,9 @@ describe("SeasonLiquidityManager", function () {
     expect(await wld.balanceOf(treasury.address)).to.equal(amount);
   });
 
-  it("seeds the initial pool during the open presale before the season becomes active", async function () {
+  it("seeds the initial pool during preparation before the presale and season start", async function () {
     const { liquidity, poolManager, clock, positionManager } = await fixture();
-    await clock.setPresaleOpen(true);
+    expect((await ethers.provider.getBlock("latest")).timestamp).to.be.lessThan(Number(await clock.startTime()));
     await seed(liquidity);
     expect(await poolManager.initialized()).to.equal(true);
     expect(await liquidity.poolSeeded()).to.equal(true);
@@ -470,7 +470,6 @@ describe("SeasonLiquidityManager", function () {
   });
   it("rejects non-owner seeding and a second pool initialization", async function () {
     const { outsider, clock, liquidity } = await fixture();
-    await clock.setActive(true);
     const now = (await ethers.provider.getBlock("latest")).timestamp;
     await expect(liquidity.connect(outsider).seedPool(now + 3600))
       .to.be.revertedWithCustomError(liquidity, "OwnableUnauthorizedAccount");
