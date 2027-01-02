@@ -163,7 +163,7 @@ jobs:
           if (String(report.landPresaleDurationSeconds) !== "86400") throw new Error("Fork report land presale duration is not the approved 1 day.");
           const nonzero = value => typeof value === "string" && /^0x[0-9a-fA-F]{40}$/.test(value) && !/^0x0{40}$/i.test(value);
           const v4 = report.uniswapV4ForkIntegration;
-          if (report.initialPoolSeedStatus !== "PENDING_EXPLICIT_1_WLD_FUNDING_AND_SEED_CALL" ||
+          if (report.initialPoolSeedStatus !== "PENDING_LIFECYCLE_KEEPER_AFTER_OWNER_SETUP_AND_1_WLD_FUNDING" ||
               !nonzero(report.seasonLiquidityManager) || !nonzero(report.seasonLiquidityHook) ||
               v4?.status !== "success" || !nonzero(v4.hook) ||
               BigInt(v4.initialPositionTokenId || "0") === 0n ||
