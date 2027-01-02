@@ -963,10 +963,15 @@ async function openAdminSale(kind){
   const saleAddress=kind==="land"?addr("landSale"):addr("combatAvatarSale");
   if(!ethers.isAddress(saleAddress)||saleAddress.toLowerCase()===zero.toLowerCase())throw Error("Contrato de venta no configurado.");
   const saleRead=new ethers.Contract(saleAddress,ADMIN_SALE_CONTROL_ABI,readProvider||provider);
+  const managerRead=adminOperationsContract();
+  const [started,salePaused,moduleState,activeSeason]=await Promise.all([
+   saleRead.saleStarted(),saleRead.paused(),managerRead.getModuleState(seasonId,0),managerRead.activeLandSalesSeason()
+  ]);
+  if(!started)throw Error("La apertura inicial de parcelas es automática; esta acción solo reanuda una venta que ya se había iniciado y fue pausada.");
+  if(!salePaused&&Number(moduleState)!==1)throw Error("La venta no está pausada. No hace falta una acción manual.");
   const descriptors=[];
-  if(!(await saleRead.saleStarted()))descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"startSale",args:[]});
-  if(await saleRead.paused())descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"resumeSale",args:[]});
-  descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:fn,args:[seasonId]});
+  if(salePaused)descriptors.push({to:saleAddress,abi:ADMIN_SALE_CONTROL_ABI,method:"resumeSale",args:[]});
+  if(Number(moduleState)===1||BigInt(activeSeason)!==BigInt(seasonId))descriptors.push({to:addr("seasonManager"),abi:ADMIN_OPERATIONS_ABI,method:fn,args:[seasonId]});
   await submitAdminOperations(descriptors,"WORLD COLONIES · reanudar venta pausada "+kind,
    "Reanudación de la venta pausada de "+kind+" para temporada "+seasonId+". La apertura inicial sigue siendo automática.");
   if(!adminSafeMode){
