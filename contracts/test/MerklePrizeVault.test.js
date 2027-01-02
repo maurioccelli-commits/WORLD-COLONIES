@@ -74,6 +74,19 @@ describe("MerklePrizeVault", function () {
     expect(await vault.winnerCount(1)).to.equal(0n);
   });
 
+  it("publishes the external Merkle root even when the auxiliary Ranking module is paused", async function () {
+    const { player, manager, token, production, vault, start, season } = await fixture();
+    await manager.setModuleState(1, 5, 1, ethers.id("RankingEngine is auxiliary"));
+    await moveTo(start);
+    await mintAndFinalizeProduction(production, token, player.address);
+    await moveTo(Number(season.endTime));
+    const snapshotBlock = await ethers.provider.getBlockNumber();
+    const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
+    await expect(vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000))
+      .to.emit(vault, "MerkleRootPublished");
+    expect(await vault.rootPublished(1)).to.equal(true);
+  });
+
   it("allows a revocable finalizer key to publish roots but not administer the vault", async function () {
     const { owner, player, outsider, token, production, vault, start, season } = await fixture();
     await vault.setAuthorizedFinalizer(1, outsider.address, true);
