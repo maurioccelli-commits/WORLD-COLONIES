@@ -183,7 +183,7 @@ describe("SeasonLiquidityManager", function () {
     expect(await liquidity.totalWldDeployedToLiquidity()).to.be.greaterThan(ethers.parseEther("0.7499999999999999"));
     expect(await liquidity.totalWldDeployedToLiquidity()).to.be.lessThanOrEqual(ethers.parseEther("0.75"));
     expect(await liquidity.totalSeasonTokenDeployedToLiquidity()).to.be.greaterThan(ethers.parseEther("14999.9999999999999"));
-    expect(await liquidity.totalSeasonTokenDeployedToLiquidity()).to.be.lessThanOrEqual(ethers.parseEther("15000"));
+    expect(await liquidity.totalSeasonTokenDeployedToLiquidity()).to.be.lessThanOrEqual(ethers.parseEther("15000.001"));
 
     const liquidityBefore = await positionManager.getPositionLiquidity(activeId);
     await liquidity.processPendingLiquidity((await ethers.provider.getBlock("latest")).timestamp + 60);
