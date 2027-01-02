@@ -41,11 +41,13 @@ jobs:
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
           SEASON_ID: ${{ vars.SEASON_ID }}
           DEPLOYMENT_BLOCK: ${{ vars.DEPLOYMENT_BLOCK }}
+          MERKLE_FINALIZER_ADDRESS: ${{ vars.MERKLE_FINALIZER_ADDRESS }}
           WORLDCHAIN_MAX_TX_GAS: ${{ vars.WORLDCHAIN_MAX_TX_GAS }}
         run: |
           set -euo pipefail
           test -n "$DEPLOYER_PRIVATE_KEY" || { echo "Missing MERKLE_FINALIZER_PRIVATE_KEY"; exit 1; }
           test -n "$SEASON_MANAGER_ADDRESS" || { echo "Missing SEASON_MANAGER_ADDRESS"; exit 1; }
+          [[ "$MERKLE_FINALIZER_ADDRESS" =~ ^0x[0-9a-fA-F]{40}$ ]] || { echo "Invalid MERKLE_FINALIZER_ADDRESS"; exit 1; }
           test -n "$DEPLOYMENT_BLOCK" || { echo "Missing DEPLOYMENT_BLOCK"; exit 1; }
           test "$FINALIZER_NETWORK" = "worldchain" || { echo "Only World Chain Mainnet is supported."; exit 1; }
           test -n "$WORLDCHAIN_RPC_URL" || { echo "Missing WORLDCHAIN_RPC_URL"; exit 1; }
@@ -58,6 +60,7 @@ jobs:
           SEASON_MANAGER_ADDRESS: ${{ vars.SEASON_MANAGER_ADDRESS }}
           SEASON_ID: ${{ vars.SEASON_ID }}
           DEPLOYMENT_BLOCK: ${{ vars.DEPLOYMENT_BLOCK }}
+          MERKLE_FINALIZER_ADDRESS: ${{ vars.MERKLE_FINALIZER_ADDRESS }}
           MERKLE_RANKING_OUTPUT_PATH: ./artifacts/merkle-ranking.json
           FINALIZER_NETWORK: worldchain
           MAX_TX_GAS: ${{ vars.WORLDCHAIN_MAX_TX_GAS }}
