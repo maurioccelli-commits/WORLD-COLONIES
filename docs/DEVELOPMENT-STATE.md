@@ -2,7 +2,7 @@
 
 ## Estado actual
 
-- La integración de liquidez estacional fue fusionada a `main` mediante PR #39.
+- La integración de liquidez estacional está incorporada en la candidata actual.
 - Commit de integración: `e8bc15c4018b48bc71fcc07b984372f196530c6a`.
 - CI posterior a la fusión: `Contracts CI`, `Ranking indexer checks` y `World Colonies contracts`, los tres completados con éxito.
 - La integración incluye `SeasonLiquidityManager`, `SeasonLiquidityHook`, despliegue CREATE2 y pruebas de callback.
@@ -12,7 +12,7 @@
 ## Decisiones económicas vigentes
 
 - Reparto único de todos los ingresos comerciales: 72,5% pozo de premios / 12,5% desarrollo y operación / 10% creador / 5% liquidez.
-- Cada temporada despliega su propio ERC-20. No existe un token global fijo CLY ni un precio de mercado garantizado.
+- Cada temporada despliega su propio ERC-20. No existe un token global permanente ni un precio de mercado garantizado; cada temporada tiene su propio token de temporada.
 - El pool inicial se crea con 1 WLD + 20.000 tokens de la temporada. La proporción determina el precio de apertura y no fija el precio posterior. El rango de ticks de la posición inicial debe configurarse explícitamente por temporada; no se presume que sea el rango de la posición secundaria.
 - La duración de preventa se configura explícitamente por temporada; no tiene default. La apertura debe quedar después del margen de preparación y del cierre de la temporada anterior, sin solapamientos.
 - El WLD inicial debe estar provisionado explícitamente en `SeasonLiquidityManager`; no se toma del 5% de ventas ni se transfiere automáticamente desde el deployer.
