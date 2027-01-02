@@ -105,7 +105,7 @@ test("Mainnet verifier checks the external 100-position schedule and MerklePrize
   assert.match(productionVerifier, /scheduleBps === 10000n/);
   assert.match(productionVerifier, /vault\.MAX_WINNERS\(\)\) === 100n/);
   assert.match(productionVerifier, /vault\.PRIZE_CLAIM_WINDOW\(\)\) === 30n \* 24n \* 60n \* 60n/);
-  assert.doesNotMatch(productionVerifier, /ranking\.maxWinners|scheduleLength|rankingEngineOf/);
+  assert.doesNotMatch(productionVerifier, /requiredAddress\("RANKING_ENGINE_ADDRESS"\)|scheduleLength|rankingEngineOf/);
 });
 
 test("future season setup deploys fresh per-season NFT collections, sales and controller and prevents duplicates", () => {
