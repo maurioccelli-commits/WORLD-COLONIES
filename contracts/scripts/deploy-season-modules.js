@@ -27,6 +27,7 @@ const MANAGER_ABI = [
   "function setSeasonEventEngine(uint256 seasonId,address eventEngine)",
   "function setSeasonModule(uint256 seasonId,address module,bool canMint,bool canMoveEligible)",
   "function setSeasonClosureModules(uint256 seasonId,address productionEngine,address prizeVault)",
+  "function setSeasonLiquidityManager(uint256 seasonId,address liquidityManager)",
   "function configureLiquidityTreasury(uint256 seasonId,address treasury,uint256 mintCap)",
   "function mintLiquidityTreasury(uint256 seasonId,uint256 amount)",
 ];
@@ -358,6 +359,7 @@ async function main({ operator: operatorOverride } = {}) {
       await liquidityHook.getAddress(), lowerTick, upperTick
     ]);
     liquidityTreasuryAddress = await liquidityManager.getAddress();
+    await (await manager.setSeasonLiquidityManager(seasonId, liquidityTreasuryAddress)).wait();
     await (await liquidityManager.setCreatorTreasury(creatorTreasury)).wait();
     const keeper = process.env.KEEPER_ADDRESS;
     if (!keeper || !ethers.isAddress(keeper) || keeper === ethers.ZeroAddress) {
