@@ -178,6 +178,8 @@ test("Merkle finalizer and independent auditor complete claims after a revocable
   assert.match(merkleAuditorWorkflow, /vars\.ENABLE_MERKLE_AUDITOR == 'YES'/);
   assert.match(merkleAuditorWorkflow, /MERKLE_AUDITOR_PRIVATE_KEY/);
   assert.match(merkleAuditorWorkflow, /WORLDCHAIN_AUDIT_RPC_URL/);
+  assert.match(merkleAuditorWorkflow, /Leave SEASON_ID blank to audit all seasons/);
+  assert.match(merkleWorkerWorkflow, /Leave SEASON_ID blank to process all configured seasons/);
   assert.doesNotMatch(merkleWorkerWorkflow, /PRODUCTION_ENGINE_ADDRESS|PRIZE_VAULT_ADDRESS/);
 });
 
