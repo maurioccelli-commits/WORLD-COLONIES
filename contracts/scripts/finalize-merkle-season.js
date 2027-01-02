@@ -16,12 +16,6 @@ const MANAGER_ABI = [
 ];
 const TOKEN_ABI = [
   "function productionFinalized() view returns(bool)",
-  "function rankingEngine() view returns(address)"
-];
-const RANKING_ABI = [
-  "function seasonId() view returns(uint256)",
-  "function seasonManager() view returns(address)",
-  "function finalized() view returns(bool)"
 ];
 const PRODUCTION_ABI = [
   "function seasonId() view returns(uint256)",
@@ -130,25 +124,8 @@ async function processSeason({ manager, managerOwner, provider, operator, season
   const token = new ethers.Contract(season.token, TOKEN_ABI, provider);
   if (!(await token.productionFinalized())) throw new Error(`Season ${seasonId}: token and production finalization states do not match.`);
 
-  const rankingAddress = await token.rankingEngine();
-  if (!rankingAddress || rankingAddress.toLowerCase() === ZERO) {
-    throw new Error(`Season ${seasonId}: ranking engine is not configured.`);
-  }
-  const ranking = new ethers.Contract(rankingAddress, RANKING_ABI, provider);
-  const [rankingSeason, rankingManager, rankingFinalized] = await Promise.all([
-    ranking.seasonId(), ranking.seasonManager(), ranking.finalized()
-  ]);
-  if (BigInt(rankingSeason) !== BigInt(seasonId) ||
-      rankingManager.toLowerCase() !== manager.target.toLowerCase()) {
-    throw new Error(`Season ${seasonId}: ranking engine does not belong to the configured SeasonManager.`);
-  }
-  if (!rankingFinalized) {
-    console.log(`Season ${seasonId}: ranking finalization is still pending; Merkle root publication skipped.`);
-    return;
-  }
-
   if (!rootPublished) {
-    if (!(await manager.isModuleOperational(seasonId, 5)) || !(await manager.isModuleOperational(seasonId, 6))) {
+    if (!(await manager.isModuleOperational(seasonId, 6))) {
       console.log(`Season ${seasonId}: ranking or prize processing is paused; root publication skipped.`);
       return;
     }
