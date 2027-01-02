@@ -14,7 +14,7 @@ Este documento describe la arquitectura de la candidata actual. Para las reglas 
 ### Núcleo de temporada
 
 - `SeasonManager`: temporadas, fases, módulos y permisos.
-- `SeasonToken`: ERC-20 de temporada y ledger de elegibilidad. Su nombre y símbolo se pasan al crear el contrato y son datos públicos on-chain desde ese momento; ocultarlos en la interfaz antes del inicio no los hace confidenciales frente a exploradores o consultas RPC. Si la regla exige secreto también frente a observadores de la cadena, se necesita un diseño commit-reveal antes del despliegue.
+- `SeasonToken`: ERC-20 de temporada y ledger de elegibilidad. Su nombre y símbolo son datos públicos on-chain desde la creación; durante la preventa, la DApp los mantiene ocultos y los revela al inicio oficial de la temporada. La exposición on-chain es conocida y aceptada por diseño.
 - `SeasonalLandNFT` / `SeasonalLandSale`: parcelas soulbound y ventas agrupadas atómicas.
 - `CombatAvatarNFT` / `CombatAvatarSale`: avatares soulbound.
 - `LandProgression`: niveles 1–10, especializaciones y defensa automática.
