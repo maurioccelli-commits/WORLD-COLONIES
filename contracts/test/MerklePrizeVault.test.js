@@ -281,7 +281,7 @@ describe("MerklePrizeVault", function () {
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
 
     await expect(vault.connect(outsider).setAuditCheck(1, 0, true))
-      .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(outsider.address);
+      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
     await vault.setAuditCheck(1, 0, true);
     await vault.setAuditCheck(1, 1, true);
     await expect(vault.finalizeSeason(1)).to.be.revertedWithCustomError(vault, "AuditChecksIncomplete");
@@ -307,7 +307,7 @@ describe("MerklePrizeVault", function () {
     for (const checkId of [0, 1, 2]) expect(await vault.auditCheckPassed(1, checkId)).to.equal(false);
   });
 
-  it("keeps auditor and finalizer powers separate while requiring the owner to manually activate claims", async function () {
+  it("lets the restricted auditor record checks but keeps root publication and claim activation separate", async function () {
     const { owner, player, outsider, token, production, vault, start, season } = await fixture();
     const [finalizer, auditor] = await ethers.getSigners().then(signers => [signers[4], signers[5]]);
     await vault.setAuthorizedFinalizer(1, finalizer.address, true);
@@ -320,7 +320,7 @@ describe("MerklePrizeVault", function () {
     await vault.connect(finalizer).publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
 
     await expect(vault.connect(finalizer).setAuditCheck(1, 0, true))
-      .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(finalizer.address);
+      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
     await expect(vault.connect(auditor).publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000))
       .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
     await expect(vault.connect(auditor).finalizeSeason(1))
@@ -330,8 +330,7 @@ describe("MerklePrizeVault", function () {
 
     for (const checkId of [0, 1, 2]) {
       await expect(vault.connect(auditor).setAuditCheck(1, checkId, true))
-        .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(auditor.address);
-      await vault.setAuditCheck(1, checkId, true);
+        .to.emit(vault, "PrizeAuditCheckUpdated").withArgs(1, checkId, true);
     }
     await expect(vault.connect(finalizer).finalizeSeason(1))
       .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(finalizer.address);
@@ -339,7 +338,7 @@ describe("MerklePrizeVault", function () {
     expect(await vault.seasonFinalized(1)).to.equal(true);
   });
 
-  it("revoking a read-only auditor does not change owner audit checks", async function () {
+  it("revoking the automated auditor blocks further audit attestations", async function () {
     const { owner, player, outsider, token, production, vault, start, season } = await fixture();
     await vault.setAuthorizedAuditor(1, outsider.address, true);
     await moveTo(start);
@@ -350,7 +349,7 @@ describe("MerklePrizeVault", function () {
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
     for (const checkId of [0, 1, 2]) {
       await expect(vault.connect(outsider).setAuditCheck(1, checkId, true))
-        .to.be.revertedWithCustomError(vault, "OwnableUnauthorizedAccount").withArgs(outsider.address);
+        .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
       expect(await vault.auditCheckPassed(1, checkId)).to.equal(false);
     }
     await vault.setAuditCheck(1, 0, true);
