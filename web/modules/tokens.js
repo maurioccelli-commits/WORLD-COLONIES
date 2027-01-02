@@ -11,12 +11,16 @@ async function loadSeasonToken(){
 }
 
 async function refreshSeasonTokenReveal(){
- if(!readProvider||!configured("seasonManager")||!season?.token)return;
+ if(!readProvider||!configured("seasonManager"))return;
+ const id=Number(liveSeasonId||seasonId||cfg.seasonId||0);
+ if(!id)return;
  const publicManager=new ethers.Contract(addr("seasonManager"),MANAGER_ABI,readProvider);
- const active=!!(await publicManager.isSeasonActive(seasonId));
+ const active=!!(await publicManager.isSeasonActive(id));
  if(active===seasonTokenRevealed)return;
  seasonTokenRevealed=active;
- tokenSymbol=active?await token.symbol():"";
+ const currentToken=(typeof token!=="undefined"&&token)?token:
+  (typeof liveToken!=="undefined"&&liveToken?liveToken:null);
+ tokenSymbol=active&&currentToken?await currentToken.symbol():"";
  if(typeof liveToken!=="undefined"&&liveToken)liveTokenSymbol=active?await liveToken.symbol():"";
  setText("tokenSymbol",active?tokenSymbol:"TOKEN OCULTO");
  updateSeasonTokenMarket();
