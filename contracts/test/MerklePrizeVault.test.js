@@ -281,7 +281,7 @@ describe("MerklePrizeVault", function () {
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
 
     await expect(vault.connect(outsider).setAuditCheck(1, 0, true))
-      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
+      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedAuditor");
     await vault.setAuditCheck(1, 0, true);
     await vault.setAuditCheck(1, 1, true);
     await expect(vault.finalizeSeason(1)).to.be.revertedWithCustomError(vault, "AuditChecksIncomplete");
@@ -320,7 +320,7 @@ describe("MerklePrizeVault", function () {
     await vault.connect(finalizer).publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
 
     await expect(vault.connect(finalizer).setAuditCheck(1, 0, true))
-      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
+      .to.be.revertedWithCustomError(vault, "OnlyAuthorizedAuditor");
     await expect(vault.connect(auditor).publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000))
       .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
     await expect(vault.connect(auditor).finalizeSeason(1))
@@ -353,7 +353,7 @@ describe("MerklePrizeVault", function () {
     await vault.setAuthorizedAuditor(1, outsider.address, false);
     for (const checkId of [1, 2]) {
       await expect(vault.connect(outsider).setAuditCheck(1, checkId, true))
-        .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
+        .to.be.revertedWithCustomError(vault, "OnlyAuthorizedAuditor");
       expect(await vault.auditCheckPassed(1, checkId)).to.equal(false);
     }
   });
