@@ -127,12 +127,13 @@ if (!coreSource.includes('"function lastClaimAt(uint256) view returns(uint64)"')
   throw new Error("The frontend ProductionEngine ABI must match the independent per-parcel cooldown and bounded batch claim contract.");
 }
 if (!parcelSource.includes("buyAvailableLands.estimateGas") ||
-    !parcelSource.includes("plannedLots=prepared.length") ||
     !parcelSource.includes("const requested=Number(input?.value||0)") ||
-    !parcelSource.includes("await execute(half);await execute(quantity-half)") ||
+    !parcelSource.includes("requested>LAND_BATCH_MAX_PER_OPERATION") ||
+    !parcelSource.includes("prepared.push(requested)") ||
+    parcelSource.includes("await execute(half);await execute(quantity-half)") ||
     !purchaseJournalSource.includes("quantity>100") ||
-    !html.includes('max="16500"')) {
-  throw new Error("Parcel purchases must accept a season-scale quantity and adaptively split safe atomic purchase lots.");
+    !html.includes('max="100"')) {
+  throw new Error("Grouped parcel purchases must accept 1–100 plots and submit the complete chosen quantity in one atomic transaction without partial splitting.");
 }
 if (!productionSource.includes("claimBatch.estimateGas") ||
     !productionSource.includes("planSafeClaimBatches") ||
