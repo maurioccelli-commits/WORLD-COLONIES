@@ -559,6 +559,26 @@ async function main() {
   ]);
   await (await manager.setSeasonModule(seasonId, await production.getAddress(), true, false)).wait();
   await (await manager.setSeasonClosureModules(seasonId, await production.getAddress(), await vault.getAddress())).wait();
+  const merkleFinalizerAddress = process.env.MERKLE_FINALIZER_ADDRESS || "";
+  const merkleAuditorAddress = process.env.MERKLE_AUDITOR_ADDRESS || "";
+  if (Boolean(merkleFinalizerAddress) !== Boolean(merkleAuditorAddress)) {
+    throw new Error("MERKLE_FINALIZER_ADDRESS and MERKLE_AUDITOR_ADDRESS must be configured together.");
+  }
+  if (merkleFinalizerAddress) {
+    if (!ethers.isAddress(merkleFinalizerAddress) || !ethers.isAddress(merkleAuditorAddress) ||
+        merkleFinalizerAddress.toLowerCase() === merkleAuditorAddress.toLowerCase() ||
+        merkleFinalizerAddress === ethers.ZeroAddress || merkleAuditorAddress === ethers.ZeroAddress) {
+      throw new Error("Merkle finalizer and auditor must be two distinct valid EOAs.");
+    }
+    const [finalizerCode, auditorCode] = await Promise.all([
+      ethers.provider.getCode(merkleFinalizerAddress), ethers.provider.getCode(merkleAuditorAddress)
+    ]);
+    if (finalizerCode !== "0x" || auditorCode !== "0x") {
+      throw new Error("Merkle finalizer and auditor addresses must be EOAs without contract code.");
+    }
+    await (await vault.setAuthorizedFinalizer(seasonId, merkleFinalizerAddress, true)).wait();
+    await (await vault.setAuthorizedAuditor(seasonId, merkleAuditorAddress, true)).wait();
+  }
   if (liquidityManager) {
     await (await liquidityManager.setSeasonFinalizer(await production.getAddress())).wait();
     await (await production.setLiquidityManager(await liquidityManager.getAddress())).wait();
