@@ -37,7 +37,9 @@ const VAULT_ABI = [
   "function seasonManager() view returns(address)",
   "function MAX_WINNERS() view returns(uint256)",
   "function PRIZE_CLAIM_WINDOW() view returns(uint64)",
-  "function setSaleAuthorization(address sale,bool authorized)"
+  "function setSaleAuthorization(address sale,bool authorized)",
+  "function setAuthorizedFinalizer(uint256 seasonId,address finalizer,bool authorized)",
+  "function setAuthorizedAuditor(uint256 seasonId,address auditor,bool authorized)"
 ];
 const TOKEN_ABI = [
   "function seasonId() view returns(uint256)",
@@ -515,6 +517,19 @@ async function main({ operator: operatorOverride } = {}) {
   const landSaleAddress = await landSale.getAddress();
   const avatarSaleAddress = await avatarSale.getAddress();
 
+  const merkleFinalizerAddress = process.env.MERKLE_FINALIZER_ADDRESS || "";
+  const merkleAuditorAddress = process.env.MERKLE_AUDITOR_ADDRESS || "";
+  if (Boolean(merkleFinalizerAddress) !== Boolean(merkleAuditorAddress)) {
+    throw new Error("MERKLE_FINALIZER_ADDRESS y MERKLE_AUDITOR_ADDRESS deben configurarse juntos para habilitar el flujo Merkle automático.");
+  }
+  if (merkleFinalizerAddress) {
+    if (!ethers.isAddress(merkleFinalizerAddress) || !ethers.isAddress(merkleAuditorAddress) ||
+        merkleFinalizerAddress.toLowerCase() === merkleAuditorAddress.toLowerCase() ||
+        merkleFinalizerAddress === ethers.ZeroAddress || merkleAuditorAddress === ethers.ZeroAddress) {
+      throw new Error("El finalizer y el auditor Merkle deben ser dos EOAs distintas y válidas.");
+    }
+  }
+
   const productionInterface = new ethers.Interface(["function setLandProgression(address)"]);
   const consumablesInterface = new ethers.Interface(["function setCombatEngine(address)","function setLiquidityTreasury(address)"]);
   const combatInterface = new ethers.Interface(["function setConsumables(address)"]);
@@ -535,7 +550,11 @@ async function main({ operator: operatorOverride } = {}) {
     createSafeTransaction(vaultAddress, vaultInterface, "setSaleAuthorization", [consumablesAddress, true]),
     createSafeTransaction(consumablesAddress, consumablesInterface, "setCombatEngine", [combatAddress]),
     createSafeTransaction(combatAddress, combatInterface, "setConsumables", [consumablesAddress]),
-    createSafeTransaction(managerAddress, managerInterface, "setSeasonClosureModules", [seasonId.toString(), productionAddress, vaultAddress])
+    createSafeTransaction(managerAddress, managerInterface, "setSeasonClosureModules", [seasonId.toString(), productionAddress, vaultAddress]),
+    ...(merkleFinalizerAddress ? [
+      createSafeTransaction(vaultAddress, vaultInterface, "setAuthorizedFinalizer", [seasonId.toString(), merkleFinalizerAddress, true]),
+      createSafeTransaction(vaultAddress, vaultInterface, "setAuthorizedAuditor", [seasonId.toString(), merkleAuditorAddress, true])
+    ] : [])
   ];
   if (liquidityTreasuryAddress) {
     const liquidityInterface = new ethers.Interface(["function setLiquidityTreasury(address)"]);
@@ -576,6 +595,10 @@ async function main({ operator: operatorOverride } = {}) {
     await (await consumables.setCombatEngine(combatAddress)).wait();
     await (await combat.setConsumables(consumablesAddress)).wait();
     await (await manager.setSeasonClosureModules(seasonId, productionAddress, vaultAddress)).wait();
+    if (merkleFinalizerAddress) {
+      await (await vault.setAuthorizedFinalizer(seasonId, merkleFinalizerAddress, true)).wait();
+      await (await vault.setAuthorizedAuditor(seasonId, merkleAuditorAddress, true)).wait();
+    }
     if (liquidityTreasuryAddress) {
       await (await manager.setSeasonLiquidityManager(seasonId, liquidityTreasuryAddress)).wait();
       // Authorize before forwarding accrued units, because setLiquidityTreasury calls recordSaleUnits.
