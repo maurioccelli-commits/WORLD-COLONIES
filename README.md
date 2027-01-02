@@ -4,7 +4,7 @@ Juego Web3 competitivo por temporadas para World App y World Chain. Cada tempora
 
 ## Estado de la candidata
 
-- Rama de trabajo: `infra/render-production-blueprint`.
+- Rama de trabajo: `fix/season-modules-liquidity-wiring`.
 - La candidata actual se mantiene en revisión; no se ha fusionado ni desplegado en producción.
 - La candidata no se ha desplegado en producción ni ha enviado transacciones Mainnet.
 - La Mini App de producción está diseñada exclusivamente para World App en World Chain Mainnet (chain ID 480). No hay soporte de producción para MetaMask, WalletConnect ni billeteras externas.
