@@ -41,8 +41,12 @@ test("all three commercial modules and the exact production snapshot are wired",
   assert.match(production, /liquidityManager\.finalizeSeasonSales\(\)/);
 });
 
-test("season token reserve is separate and pool seeding remains opt-in", () => {
+test("season token reserve remains in Development Treasury and pool seeding remains opt-in", () => {
   assert.match(script, /parseEther\("20000000"\)/);
+  assert.match(script, /configureLiquidityTreasury\(seasonId, developmentTreasury, seasonalLiquidityReserve\)/);
+  assert.match(script, /balanceOf\(developmentTreasury\)/);
+  assert.match(seasonManager, /seasonToken\.configureLiquidityManager\(liquidityManager\)/);
+  assert.match(liquidityManager, /releaseLiquidityReserve\(requiredSeasonToken - currentSeasonToken\)/);
   assert.match(script, /initialPoolSeedStatus/);
   assert.doesNotMatch(script, /\.seedPool\(/);
 });
