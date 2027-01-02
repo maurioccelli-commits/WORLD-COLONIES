@@ -2,12 +2,10 @@
 
 ## Estado actual
 
-- La integración de liquidez estacional está incorporada en la candidata actual.
-- Commit de integración: `e8bc15c4018b48bc71fcc07b984372f196530c6a`.
-- CI posterior a la fusión: `Contracts CI`, `Ranking indexer checks` y `World Colonies contracts`, los tres completados con éxito.
-- La integración incluye `SeasonLiquidityManager`, `SeasonLiquidityHook`, despliegue CREATE2 y pruebas de callback.
-- La simulación de despliegue, smoke test de Uniswap v4 y benchmarks sobre fork local de World Chain Mainnet pasaron en CI.
-- No se ha ejecutado ninguna transacción de despliegue, inicialización de pool ni aporte LP en Mainnet o Sepolia. La validación en fork no equivale a despliegue productivo.
+- La candidata de trabajo está en la rama `fix/season-modules-liquidity-wiring`, PR #40, todavía en draft y sin fusionar.
+- El HEAD debe validarse con los checks de CI de ese commit exacto; los resultados de commits históricos no acreditan el estado de la candidata actual.
+- No se ha ejecutado ninguna transacción de despliegue, inicialización de pool ni aporte LP en Mainnet o Sepolia.
+- No hay pool productivo financiado ni ventas Mainnet abiertas.
 
 ## Decisiones económicas vigentes
 
