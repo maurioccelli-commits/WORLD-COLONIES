@@ -2,7 +2,6 @@
 
 const { ethers } = require("ethers");
 const { buildSeasonSnapshot } = require("./ranking-indexer");
-const { selectMaxSafeBatch } = require("./auto-gas-batch");
 
 const WORLD_CHAIN_ID = 480n;
 const VAULT_ABI = [
@@ -16,8 +15,7 @@ const VAULT_ABI = [
   "function winnerCount(uint256) view returns(uint256)",
   "function totalAllocated(uint256) view returns(uint256)",
   "function prizePool(uint256) view returns(uint256)",
-  "function auditCheckPassed(uint256,uint8) view returns(bool)",
-  "function setAuditCheck(uint256,uint8,bool)"
+  "function auditCheckPassed(uint256,uint8) view returns(bool)"
 ];
 const MANAGER_ABI = [
   "function owner() view returns(address)",
@@ -93,26 +91,6 @@ async function auditSeason({ provider, managerAddress, auditor, seasonId, deploy
   const comparison = assertSnapshotMatches(snapshot, {
     snapshotBlock, root, winnerCount, totalAllocated, prizePool
   });
-  const currentChecks = await Promise.all([0, 1, 2].map(id => vault.auditCheckPassed(seasonId, id)));
-  const attestations = [];
-  for (let id = 0; id < 3; id++) {
-    const desired = comparison.passed;
-    if (currentChecks[id] === desired) {
-      attestations.push({ checkId: id, status: "unchanged", passed: desired });
-      continue;
-    }
-    const selected = await selectMaxSafeBatch({
-      provider,
-      maxBatch: 1,
-      maxTxGas,
-      estimate: () => vault.setAuditCheck.estimateGas(seasonId, id, desired)
-    });
-    const tx = await vault.setAuditCheck(seasonId, id, desired, { gasLimit: selected.gasLimit });
-    const receipt = await tx.wait();
-    if (!receipt || receipt.status !== 1) throw new Error("Audit attestation transaction failed for check " + id + ".");
-    attestations.push({ checkId: id, status: "updated", passed: desired, transactionHash: receipt.hash });
-  }
-
   const report = {
     status: comparison.passed ? "audit-passed" : "audit-mismatch",
     seasonId: seasonId.toString(),
@@ -125,7 +103,8 @@ async function auditSeason({ provider, managerAddress, auditor, seasonId, deploy
     totalAllocated: snapshot.totalAllocated,
     prizePool: snapshot.prizePool,
     comparisons: comparison.checks,
-    attestations
+    onChainAuditChecks: await Promise.all([0, 1, 2].map(id => vault.auditCheckPassed(seasonId, id))),
+    note: "Read-only independent reconstruction; the three administrative checks are performed separately in the admin panel."
   };
   if (!comparison.passed) throw new Error("Independent Merkle reconstruction does not match the published root and allocation.");
   return report;
