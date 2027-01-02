@@ -252,12 +252,12 @@ contract SeasonToken is ERC20 {
         emit EligibleMoved(from, to, amount);
     }
 
-    /// @notice The entire ERC-20 wallet balance is available; combat never reserves CLY.
+    /// @notice The entire season-token wallet balance is available; combat never reserves tokens.
     function freeBalanceOf(address account) public view returns (uint256) {
         return balanceOf(account);
     }
 
-    /// @notice Burns available CLY for an on-chain game upgrade.
+    /// @notice Burns available season tokens for an on-chain game upgrade.
     /// @dev Historical score is unaffected; eligible provenance is reduced only for bookkeeping.
     function burnFree(address account, uint256 amount) external {
         if (!combatControllers[msg.sender]) revert OnlyCombatController();
