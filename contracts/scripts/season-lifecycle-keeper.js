@@ -10,6 +10,9 @@ const MANAGER_ABI = [
   "function landPresaleDurationConfigured(uint256) view returns(bool)",
   "function landPresaleDuration(uint256) view returns(uint64)",
   "function activeLandSalesSeason() view returns(uint256)",
+  "function moduleStateConfigured(uint256,uint8) view returns(bool)",
+  "function getModuleState(uint256,uint8) view returns(uint8)",
+  "function emergencyPaused() view returns(bool)",
   "function seasonLiquidityManager(uint256) view returns(address)",
   "function productionEngineForSeason(uint256) view returns(address)",
   "function prizeVaultForSeason(uint256) view returns(address)",
@@ -116,6 +119,12 @@ async function openScheduledSales({ manager, provider, seasonId, season }) {
         !(await previousVault.seasonFinalized(previousId))) {
       return "previous-season-not-finalized";
     }
+  }
+
+  if (await manager.emergencyPaused()) return "emergency-paused";
+  if (await manager.moduleStateConfigured(seasonId, 0)) {
+    const configuredState = Number(await manager.getModuleState(seasonId, 0));
+    if (configuredState !== 0) return "sales-disabled-by-administrator";
   }
 
   const activeSeason = await manager.activeLandSalesSeason();
