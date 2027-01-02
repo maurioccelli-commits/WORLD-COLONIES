@@ -128,6 +128,7 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     error InsufficientLiquidityFunds();
     error PositionMintFailed();
     error InvalidResidualToken();
+    error ProtectedLiquidityFunds();
     error UnauthorizedSaleModule();
     error UnauthorizedSeasonFinalizer();
     error SalesAlreadyFinalized();
@@ -754,6 +755,14 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         if (recipient == address(0) || (token != address(wld) && token != address(seasonToken))) revert InvalidResidualToken();
         (, , uint64 endTime) = seasonManager.seasons(seasonId);
         if (block.timestamp < endTime) revert SeasonNotEnded();
+        if (token == address(wld)) {
+            uint256 protectedWld = liquidityWldAccrued + pendingBatchWld;
+            uint256 balance = wld.balanceOf(address(this));
+            if (amount > balance || balance - amount < protectedWld) revert ProtectedLiquidityFunds();
+        } else if (liquidityWldAccrued != 0 || pendingBatchWld != 0) {
+            // Do not let an administrative withdrawal starve a deferred WLD-funded LP contribution.
+            revert ProtectedLiquidityFunds();
+        }
         IERC20(token).safeTransfer(recipient, amount);
         emit ResidualWithdrawn(token, recipient, amount);
     }
