@@ -208,7 +208,7 @@ function checkWalletEligibility(entries, token, land, snapshotBlock) {
 function checkPrizeCalculations(snapshot, prizePool) {
   const entries = snapshot.entries || [];
   const pool = BigInt(prizePool);
-  if (entries.length !== Number(snapshot.winnerCount) || entries.length > PRIZE_SCHEDULE_BPS.length) return false;
+  if (entries.length !== Number(snapshot.winnerCount) || entries.length > AUDIT_PRIZE_SCHEDULE_BPS.length) return false;
   if (entries.length === 0) return BigInt(snapshot.totalAllocated) === 0n && pool >= 0n;
   const occupiedWeight = AUDIT_PRIZE_SCHEDULE_BPS.slice(0, entries.length).reduce((sum, weight) => sum + BigInt(weight), 0n);
   const expected = entries.map((entry, index) => pool * BigInt(AUDIT_PRIZE_SCHEDULE_BPS[index]) / occupiedWeight);
