@@ -336,7 +336,7 @@ contract SeasonToken is ERC20 {
         // RankingEngine is auxiliary only. A broken, paused or finalized ranking module
         // must never block production credits, valid thefts or the authoritative score ledger.
         if (rankingEngine != address(0) && !productionFinalized) {
-            try IRankingScoreSink(rankingEngine).updateScore(account, nextScore) {
+            try IRankingScoreSink(rankingEngine).updateScore{gas: 300_000}(account, nextScore) {
                 // Best-effort compatibility sync; the external indexer reads this token's score ledger/events.
             } catch {
                 emit RankingEngineSyncFailed(rankingEngine, account, nextScore);
