@@ -27,12 +27,9 @@ const VAULT_ABI = [
   "function seasonManager() view returns(address)",
   "function rootPublished(uint256) view returns(bool)",
   "function authorizedFinalizers(uint256,address) view returns(bool)",
-  "function publishedAt(uint256) view returns(uint256)",
   "function auditCheckPassed(uint256,uint8) view returns(bool)",
   "function seasonFinalized(uint256) view returns(bool)",
   "function publishMerkleRoot(uint256,bytes32,uint256,uint256,uint256)",
-  "function finalizeSeason(uint256)",
-  "function MERKLE_REVIEW_PERIOD() view returns(uint64)"
 ];
 const ZERO = ethers.ZeroAddress.toLowerCase();
 
@@ -172,35 +169,7 @@ async function processSeason({ manager, managerOwner, provider, operator, season
     return;
   }
 
-  const canFinalize = isOwner || await vault.authorizedFinalizers(seasonId, operator.address);
-  if (!canFinalize) {
-    console.log(`Season ${seasonId}: finalizer wallet is not authorized to activate claims; skipped.`);
-    return;
-  }
-
-  const [publishedAt, reviewPeriod, finalizationBlock] = await Promise.all([
-    vault.publishedAt(seasonId),
-    vault.MERKLE_REVIEW_PERIOD(),
-    provider.getBlock("latest")
-  ]);
-  const availableAt = BigInt(publishedAt) + BigInt(reviewPeriod);
-  if (BigInt(finalizationBlock.timestamp) < availableAt) {
-    console.log(`Season ${seasonId}: independent checks passed; 24-hour public review ends at ${availableAt}. Claims remain locked.`);
-    return;
-  }
-
-  const finalizeGas = await selectMaxSafeBatch({
-    provider,
-    maxBatch: 1,
-    maxTxGas: process.env.MAX_TX_GAS ? BigInt(process.env.MAX_TX_GAS) : undefined,
-    estimate: () => vault.finalizeSeason.estimateGas(seasonId)
-  });
-  const finalizeTx = await vault.finalizeSeason(seasonId, { gasLimit: finalizeGas.gasLimit });
-  const finalizeReceipt = await finalizeTx.wait();
-  if (!finalizeReceipt || finalizeReceipt.status !== 1) {
-    throw new Error(`Season ${seasonId}: automatic Merkle claim activation failed.`);
-  }
-  console.log(`Season ${seasonId}: Merkle claims automatically activated after independent checks and the 24-hour review.`);
+  console.log(`Season ${seasonId}: all required audit flags are ${auditChecks.every(Boolean) ? "OK" : "not complete"}; claim activation is reserved for the administrator's manual action in the admin panel.`);
 }
 
 async function main() {
