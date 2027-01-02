@@ -265,7 +265,7 @@ async function runMerkleHealthProbe(key,timeout){
  if(key==="finalization"){
   const auditRead=adminHealthContract(addr("prizeVault"),["function auditCheckPassed(uint256,uint8) view returns(bool)"]);
   const auditChecks=await timeout(Promise.all([0,1,2].map(id=>auditRead.auditCheckPassed(seasonId,id))));
-  const blocked=ended&&(!productionFinalized||!rootPublished||!prizeOperational||Number(prizeState)!==0||emergencyPaused);
+  const blocked=ended&&(!productionFinalized||!rootPublished||!prizeOperational||Number(prizeState)!==0||emergencyPaused||!auditChecks.every(Boolean));
   return {ok:true,degraded:blocked,detail:"Temporada terminada: "+(ended?"sí":"no")+"; producción liquidada: "+(productionFinalized?"sí":"no")+"; raíz Merkle: "+(rootPublished?"publicada":"pendiente")+"; snapshot: "+snapshotBlock+"; ganadores: "+winners+"; auditoría administrativa: "+auditChecks.filter(Boolean).length+"/3 OK; claims: "+(finalized?"habilitados":"bloqueados")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
  }
  if(key==="prizes"){
