@@ -66,16 +66,12 @@ function required(name) {
   return value.trim();
 }
 
-async function retryPendingLiquidity({ liquidityAddress, seasonTokenAddress, provider, operator, maxTxGas }) {
+async function retryPendingLiquidity({ liquidityAddress, provider, operator, maxTxGas }) {
   if (!liquidityAddress || liquidityAddress.toLowerCase() === ZERO) return "not-configured";
   const liquidity = new ethers.Contract(liquidityAddress, LIQUIDITY_ABI, operator);
   if (!(await liquidity.poolSeeded())) return "not-seeded";
   const pending = await liquidity.pendingBatchWld();
   if (pending === 0n) return "nothing-pending";
-  const token = new ethers.Contract(seasonTokenAddress, [
-    "function balanceOf(address) view returns(uint256)"
-  ], provider);
-  if ((await token.balanceOf(liquidityAddress)) === 0n) return "waiting-for-season-tokens";
 
   const latest = await provider.getBlock("latest");
   const deadline = BigInt(latest.timestamp) + 300n;
@@ -288,7 +284,6 @@ async function main() {
     const liquidityAddress = await manager.seasonLiquidityManager(id);
     const liquidity = await retryPendingLiquidity({
       liquidityAddress,
-      seasonTokenAddress: season.token,
       provider: ethers.provider,
       operator,
       maxTxGas
