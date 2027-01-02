@@ -30,6 +30,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint64 public constant PRIZE_CLAIM_WINDOW = 30 days;
+    uint64 public constant MERKLE_REVIEW_PERIOD = 24 hours;
     uint256 public constant MAX_WINNERS = 100;
 
     IERC20 public immutable wld;
@@ -37,6 +38,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
 
     mapping(address => bool) public authorizedSales;
     mapping(uint256 => mapping(address => bool)) public authorizedFinalizers;
+    mapping(uint256 => mapping(address => bool)) public authorizedAuditors;
     mapping(uint256 => uint256) public prizePool;
     mapping(uint256 => uint256) public claimedAmount;
     mapping(uint256 => uint256) public winnerCount;
@@ -58,6 +60,10 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error InvalidAmount();
     error OnlyAuthorizedSale();
     error OnlyAuthorizedFinalizer();
+    error OnlyAuthorizedAuditor();
+    error AuditorCannotBeFinalizer();
+    error FinalizerCannotBeAuditor();
+    error MerkleReviewPeriodActive(uint256 availableAt);
     error InsufficientUnaccountedBalance();
     error AdminOwnerMismatch();
     error SeasonNotEnded();
@@ -81,6 +87,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
 
     event SaleAuthorizationChanged(address indexed sale, bool authorized);
     event FinalizerAuthorizationChanged(uint256 indexed seasonId, address indexed finalizer, bool authorized);
+    event AuditorAuthorizationChanged(uint256 indexed seasonId, address indexed auditor, bool authorized);
     event MerkleRootCancelled(uint256 indexed seasonId, bytes32 indexed previousRoot);
     event PrizeDepositRecorded(uint256 indexed seasonId, address indexed sale, uint256 amount);
     event MerkleRootPublished(uint256 indexed seasonId, bytes32 indexed root, uint256 snapshotBlock, uint256 winnerCount, uint256 totalAllocated);
@@ -98,6 +105,12 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     modifier onlySeasonAdminOrFinalizer(uint256 seasonId) {
         if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
         if (msg.sender != owner() && !authorizedFinalizers[seasonId][msg.sender]) revert OnlyAuthorizedFinalizer();
+        _;
+    }
+
+    modifier onlySeasonAdminOrAuditor(uint256 seasonId) {
+        if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
+        if (msg.sender != owner() && !authorizedAuditors[seasonId][msg.sender]) revert OnlyAuthorizedAuditor();
         _;
     }
 
@@ -128,8 +141,20 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         if (finalizer == address(0)) revert ZeroAddress();
         (address tokenAddress,,) = seasonManager.seasons(seasonId);
         if (tokenAddress == address(0)) revert InvalidSeason();
+        if (authorized && authorizedAuditors[seasonId][finalizer]) revert FinalizerCannotBeAuditor();
         authorizedFinalizers[seasonId][finalizer] = authorized;
         emit FinalizerAuthorizationChanged(seasonId, finalizer, authorized);
+    }
+
+    /// @notice Grants a separate, revocable role to verify the published ranking snapshot.
+    /// @dev Auditors can only attest the three audit checks; they cannot publish, cancel or finalize roots.
+    function setAuthorizedAuditor(uint256 seasonId, address auditor, bool authorized) external onlySeasonAdmin {
+        if (auditor == address(0)) revert ZeroAddress();
+        (address tokenAddress,,) = seasonManager.seasons(seasonId);
+        if (tokenAddress == address(0)) revert InvalidSeason();
+        if (authorized && authorizedFinalizers[seasonId][auditor]) revert AuditorCannotBeFinalizer();
+        authorizedAuditors[seasonId][auditor] = authorized;
+        emit AuditorAuthorizationChanged(seasonId, auditor, authorized);
     }
 
     function recordDeposit(uint256 seasonId, uint256 amount) external {
@@ -196,7 +221,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
 
     /// @notice Records one internal administrator verification .
     /// @dev checkId: 0=ranking, 1=wallets/eligibility, 2=prize calculations. False can be used to revoke a prior OK.
-    function setAuditCheck(uint256 seasonId, uint8 checkId, bool passed) external onlySeasonAdmin {
+    function setAuditCheck(uint256 seasonId, uint8 checkId, bool passed) external onlySeasonAdminOrAuditor(seasonId) {
         if (checkId > 2) revert InvalidAuditCheck();
         if (!rootPublished[seasonId]) revert RootNotPublished();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();
@@ -205,11 +230,13 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     }
 
     /// @notice Enables individual claims only after all three internal checks are OK and admin launches claims.
-    function finalizeSeason(uint256 seasonId) external onlySeasonAdmin {
+    function finalizeSeason(uint256 seasonId) external onlySeasonAdminOrFinalizer(seasonId) {
         if (!seasonManager.isModuleOperational(seasonId, 5) || !seasonManager.isModuleOperational(seasonId, 6)) revert ModulePaused();
         if (!rootPublished[seasonId]) revert RootNotPublished();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();
         if (!auditCheckPassed[seasonId][0] || !auditCheckPassed[seasonId][1] || !auditCheckPassed[seasonId][2]) revert AuditChecksIncomplete();
+        uint256 availableAt = publishedAt[seasonId] + MERKLE_REVIEW_PERIOD;
+        if (block.timestamp < availableAt) revert MerkleReviewPeriodActive(availableAt);
         (, , uint64 endTime) = seasonManager.seasons(seasonId);
         finalizedAt[seasonId] = endTime;
         seasonFinalized[seasonId] = true;
