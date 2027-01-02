@@ -30,7 +30,6 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint64 public constant PRIZE_CLAIM_WINDOW = 30 days;
-    uint64 public constant MERKLE_REVIEW_PERIOD = 24 hours;
     uint256 public constant MAX_WINNERS = 100;
 
     IERC20 public immutable wld;
@@ -63,7 +62,6 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error OnlyAuthorizedAuditor();
     error AuditorCannotBeFinalizer();
     error FinalizerCannotBeAuditor();
-    error MerkleReviewPeriodActive(uint256 availableAt);
     error InsufficientUnaccountedBalance();
     error AdminOwnerMismatch();
     error SeasonNotEnded();
@@ -178,7 +176,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit PrizeDepositRecorded(seasonId, msg.sender, amount);
     }
 
-    /// @notice Commits the indexer's deterministic allocation; claims remain locked during independent audit and the 24-hour review.
+    /// @notice Commits the indexer's deterministic allocation; claims remain locked until all three admin checks pass and the owner launches them.
     function publishMerkleRoot(
         uint256 seasonId,
         bytes32 root,
@@ -239,14 +237,12 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
         emit PrizeAuditCheckUpdated(seasonId, checkId, passed);
     }
 
-    /// @notice Enables individual claims only after all three checks pass and the 24-hour review expires.
-    function finalizeSeason(uint256 seasonId) external onlySeasonAdminOrFinalizer(seasonId) {
+    /// @notice Enables individual claims only when the administrator explicitly launches them after all three checks pass.
+    function finalizeSeason(uint256 seasonId) external onlySeasonAdmin {
         if (!seasonManager.isModuleOperational(seasonId, 5) || !seasonManager.isModuleOperational(seasonId, 6)) revert ModulePaused();
         if (!rootPublished[seasonId]) revert RootNotPublished();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();
         if (!auditCheckPassed[seasonId][0] || !auditCheckPassed[seasonId][1] || !auditCheckPassed[seasonId][2]) revert AuditChecksIncomplete();
-        uint256 availableAt = publishedAt[seasonId] + MERKLE_REVIEW_PERIOD;
-        if (block.timestamp < availableAt) revert MerkleReviewPeriodActive(availableAt);
         (, , uint64 endTime) = seasonManager.seasons(seasonId);
         finalizedAt[seasonId] = endTime;
         seasonFinalized[seasonId] = true;
