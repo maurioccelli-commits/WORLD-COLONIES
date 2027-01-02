@@ -132,8 +132,8 @@ test("season lifecycle automation is main-only, permission-limited and explicitl
   assert.doesNotMatch(keeperWorkflow, /cron:/);
   assert.ok(lifecycleWorkflow.includes("if: github.ref == 'refs/heads/main'"));
   assert.ok(lifecycleWorkflow.includes("vars.SEASON_LIFECYCLE_KEEPER_ENABLED == 'YES'"));
-  assert.ok(lifecycleWorkflow.includes("secrets.SEASON_LP_FEE_KEEPER_PRIVATE_KEY"));
-  assert.ok(lifecycleWorkflow.includes("vars.SEASON_LP_FEE_KEEPER_ADDRESS"));
+  assert.ok(lifecycleWorkflow.includes("secrets.OPERATOR_PRIVATE_KEY"));
+  assert.ok(lifecycleWorkflow.includes("vars.OPERATOR_ADDRESS"));
   assert.ok(lifecycleWorkflow.includes('cron: "*/5 * * * *"'));
   assert.ok(lifecycleKeeper.includes("chainId) !== 480"));
   assert.ok(lifecycleKeeper.includes("manager.openLandSales(seasonId)"));
