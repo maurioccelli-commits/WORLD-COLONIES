@@ -186,6 +186,8 @@ test("lifecycle keeper closes production; Merkle root publisher only consumes th
 
 test("populated-season benchmark activates claims immediately after the three admin checks", () => {
   assert.match(seasonBenchmark, /keepers\.prizeAuditChecks/);
+  assert.match(seasonBenchmark, /setAuthorizedAuditor/);
+  assert.match(seasonBenchmark, /vault\.connect\(auditor\)\.setAuditCheck/);
   assert.match(seasonBenchmark, /vault\.finalizeSeason\(seasonId\)/);
   assert.doesNotMatch(seasonBenchmark, /MERKLE_REVIEW_PERIOD|reviewEndsAt/);
 });
