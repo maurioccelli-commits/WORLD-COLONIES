@@ -1,8 +1,7 @@
 name: Season finalizer keeper
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"
+  # Manual recovery path only; the season lifecycle keeper handles scheduled automation.
   workflow_dispatch:
 
 permissions:
