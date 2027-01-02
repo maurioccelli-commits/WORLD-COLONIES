@@ -261,6 +261,12 @@ contract SeasonToken is ERC20 {
         // Ranking is based on historical score, never on the current token balance.
         super._update(from, to, value);
         if (ordinaryTransfer) {
+            (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
+            // Before the official start, only the configured liquidity treasury may move
+            // tokens to/from the v4 position flow. Public DEX trading starts with the season.
+            if (block.timestamp < startTime && from != liquidityTreasury && to != liquidityTreasury) {
+                revert SeasonNotStarted();
+            }
             uint256 eligible = eligibleBalanceOf[from];
             uint256 consumed = value < eligible ? value : eligible;
             if (consumed != 0) {
