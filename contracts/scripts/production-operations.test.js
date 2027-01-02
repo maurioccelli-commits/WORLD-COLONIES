@@ -121,7 +121,7 @@ test("scheduled keepers require an explicit Mainnet transaction gas cap", () => 
   assert.ok(lifecycleWorkflow.includes('test "$WORLDCHAIN_MAX_TX_GAS" -gt 0'));
   assert.ok(merkleWorkerWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
   assert.ok(merkleWorkerWorkflow.includes("MAX_TX_GAS:"));
-  assert.ok(merkleAuditorWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
+  assert.ok(!merkleAuditorWorkflow.includes("WORLDCHAIN_MAX_TX_GAS"));
 });
 
 test("initial liquidity can be seeded before presale without opening token trading early", () => {
