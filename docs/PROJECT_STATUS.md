@@ -1,12 +1,12 @@
 # Estado del proyecto — WORLD COLONIES
 
-**Estado actualizado de la candidata:** este documento no debe utilizarse como historial de PR anteriores; el estado técnico vigente se verifica contra la rama y el commit actuales. Las reglas canónicas del juego siguen siendo `PLAYER_RULES.md` y `SEASONAL_GAMEPLAY_SPEC.md`.
+**Actualizado: 02-01-2027.** Estado de la candidata actual; la validación debe comprobarse siempre contra el HEAD exacto. Las reglas canónicas del juego siguen siendo `PLAYER_RULES.md` y `SEASONAL_GAMEPLAY_SPEC.md`.
 
 ## 1. Rama, integración y CI
 
-- La candidata actual se encuentra en la rama de trabajo vigente; no se ha fusionado ni desplegado Mainnet.
+- Rama de trabajo: `fix/season-modules-liquidity-wiring`; PR #40 está abierto, en draft y sin fusionar. No se ha desplegado Mainnet.
 - Los últimos cambios retiraron los flujos de testnet, convirtieron los comandos operativos a Mainnet y añadieron pruebas de regresión de los keepers.
-- CI aprobada en el HEAD `1923ed381459d2706ddcc9432999958567e846f5`: Contracts CI y los otros cuatro workflows terminaron correctamente. La revisión del PR continúa.
+- Los checks de CI deben verificarse sobre el HEAD actual de PR #40; no se consideran válidos los resultados de commits anteriores.
 - Se conserva la simulación de despliegue World Chain Mainnet en fork y el benchmark de 1.000 parcelas. Los benchmarks de 100/1.000 jugadores son opcionales y ya no bloquean CI.
 - Los forks y benchmarks se ejecutan localmente en CI; no equivalen a despliegues ni transacciones públicas.
 
