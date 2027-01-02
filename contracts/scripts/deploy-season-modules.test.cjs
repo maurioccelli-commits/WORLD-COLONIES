@@ -41,6 +41,15 @@ test("all three commercial modules and the exact production snapshot are wired",
   assert.match(production, /liquidityManager\.finalizeSeasonSales\(\)/);
 });
 
+test("authorizes liquidity sale modules before forwarding any accrued sales", () => {
+  const safeBlock = script.slice(script.indexOf('if (liquidityTreasuryAddress) {', script.indexOf('createSafeTransaction(consumablesAddress')), script.indexOf('if (ownerIsSafe)'));
+  assert.ok(safeBlock.indexOf('"setSaleModule"') < safeBlock.indexOf('"setLiquidityTreasury"'));
+  const executionBlock = script.slice(script.indexOf('if (liquidityTreasuryAddress) {', script.indexOf('await (await manager.setSeasonClosureModules')), script.indexOf('const [landAuthorized'));
+  assert.ok(executionBlock.indexOf('liquidityManager.setSaleModule') < executionBlock.indexOf('landSale.setLiquidityTreasury'));
+  assert.ok(executionBlock.indexOf('liquidityManager.setSaleModule') < executionBlock.indexOf('avatarSale.setLiquidityTreasury'));
+  assert.ok(executionBlock.indexOf('liquidityManager.setSaleModule') < executionBlock.indexOf('consumables.setLiquidityTreasury'));
+});
+
 test("season token reserve remains in Development Treasury and pool seeding remains opt-in", () => {
   assert.match(script, /parseEther\("20000000"\)/);
   assert.match(script, /configureLiquidityTreasury\(seasonId, developmentTreasury, seasonalLiquidityReserve\)/);
