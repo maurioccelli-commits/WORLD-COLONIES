@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   finalize-merkle-season:
+    # Leave SEASON_ID blank to process all configured seasons; set it to restrict the worker to one season.
     # No runner is started until the repository variable is explicitly enabled.
     if: github.ref == 'refs/heads/main' && vars.ENABLE_MERKLE_FINALIZER == 'YES'
     runs-on: ubuntu-latest
