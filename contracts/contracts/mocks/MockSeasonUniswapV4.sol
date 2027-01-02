@@ -279,6 +279,21 @@ contract MockSeasonV4PositionManager {
     }
 }
 
+contract MockSeasonLiquiditySeedStatus {
+    address public immutable seasonManager;
+    uint256 public immutable seasonId;
+    bool public poolSeeded;
+
+    constructor(address seasonManager_, uint256 seasonId_) {
+        seasonManager = seasonManager_;
+        seasonId = seasonId_;
+    }
+
+    function setPoolSeeded(bool value) external {
+        poolSeeded = value;
+    }
+}
+
 contract MockSeasonLiquidityClock {
     address public owner;
     address public seasonToken;
