@@ -25,7 +25,7 @@ const EVENT_IFACE = new Interface(TOKEN_ABI);
 const SCORE_TOPICS = ["ScoreAccrued"].map(name=>EVENT_IFACE.getEvent(name).topicHash);
 const ABI = AbiCoder.defaultAbiCoder();
 const MAX_WINNERS = 100;
-const RANKING_SCALE = 10n ** 12n; // CLY has 18 decimals; ranking comparisons use six.
+const RANKING_SCALE = 10n ** 12n; // The season token has 18 decimals; ranking comparisons use six.
 const PRIZE_SCHEDULE_BPS = [
   1500,1000,700,500,400,350,300,250,200,150,
   ...Array(20).fill(100),
