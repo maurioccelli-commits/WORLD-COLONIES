@@ -153,7 +153,7 @@ async function main() {
   const network = await ethers.provider.getNetwork();
   if (Number(network.chainId) !== 480) throw new Error("Merkle season finalization is restricted to World Chain Mainnet (480).");
   if (!process.env.SEASON_MANAGER_ADDRESS) throw new Error("Missing required environment variable: SEASON_MANAGER_ADDRESS");
-  const finalizerKey = process.env.MERKLE_FINALIZER_PRIVATE_KEY || process.env.DEPLOYER_PRIVATE_KEY;
+  const finalizerKey = process.env.MERKLE_FINALIZER_PRIVATE_KEY;
   const expectedFinalizer = process.env.MERKLE_FINALIZER_ADDRESS;
   if (!finalizerKey || !expectedFinalizer || !ethers.isAddress(expectedFinalizer)) {
     throw new Error("MERKLE_FINALIZER_PRIVATE_KEY and MERKLE_FINALIZER_ADDRESS are required for root publication.");
