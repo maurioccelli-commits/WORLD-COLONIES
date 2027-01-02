@@ -28,9 +28,7 @@ const ABI = [
 
 async function main() {
   const rpcUrl = process.env.WORLDCHAIN_RPC_URL;
-  const managerAddresses = parseManagerAddresses(
-    process.env.SEASON_LIQUIDITY_MANAGER_ADDRESSES || process.env.SEASON_LIQUIDITY_MANAGER_ADDRESS
-  );
+  const managerAddresses = parseManagerAddresses(process.env.SEASON_LIQUIDITY_MANAGER_ADDRESSES);
   const keeperKey = process.env.SEASON_LP_FEE_KEEPER_PRIVATE_KEY;
   const expectedKeeper = process.env.SEASON_LP_FEE_KEEPER_ADDRESS;
   if (!rpcUrl || !keeperKey || !expectedKeeper) {
