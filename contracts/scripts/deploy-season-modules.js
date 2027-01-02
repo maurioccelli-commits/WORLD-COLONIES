@@ -359,7 +359,6 @@ async function main({ operator: operatorOverride } = {}) {
       await liquidityHook.getAddress(), lowerTick, upperTick
     ]);
     liquidityTreasuryAddress = await liquidityManager.getAddress();
-    await (await manager.setSeasonLiquidityManager(seasonId, liquidityTreasuryAddress)).wait();
     await (await liquidityManager.setCreatorTreasury(creatorTreasury)).wait();
     const keeper = process.env.KEEPER_ADDRESS;
     if (!keeper || !ethers.isAddress(keeper) || keeper === ethers.ZeroAddress) {
@@ -575,6 +574,13 @@ async function main({ operator: operatorOverride } = {}) {
     }
     if (!(await token.combatControllers(combatAddress))) throw new Error("CombatEngine no quedó autorizado como controlador de combate de la temporada.");
     console.log("Configuración de temporada ejecutada directamente por la billetera propietaria.");
+  }
+
+  if (liquidityTreasuryAddress) {
+    await (await manager.setSeasonLiquidityManager(seasonId, liquidityTreasuryAddress)).wait();
+    if ((await manager.seasonLiquidityManager(seasonId)).toLowerCase() !== liquidityTreasuryAddress.toLowerCase()) {
+      throw new Error("El SeasonManager no quedó vinculado al SeasonLiquidityManager.");
+    }
   }
 
   const deploymentSummary = {
