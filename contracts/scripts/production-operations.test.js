@@ -21,6 +21,7 @@ const merkleWorkerWorkflow = fs.readFileSync(path.join(root, ".github/workflows/
 const merkleAuditor = fs.readFileSync(path.join(__dirname, "audit-merkle-season.js"), "utf8");
 const merkleAuditorWorkflow = fs.readFileSync(path.join(root, ".github/workflows/merkle-season-auditor.yml"), "utf8");
 const merkleVault = fs.readFileSync(path.join(__dirname, "../contracts/seasonal/MerklePrizeVault.sol"), "utf8");
+const seasonBenchmark = fs.readFileSync(path.join(__dirname, "benchmark-season.js"), "utf8");
 const liquidityManager = fs.readFileSync(path.join(__dirname, "../contracts/seasonal/SeasonLiquidityManager.sol"), "utf8");
 
 test("season module setup accepts only the approved consumables revenue split", () => {
@@ -145,6 +146,12 @@ test("season lifecycle automation is main-only, permission-limited and explicitl
   assert.ok(lifecycleKeeper.includes("ranking.continueFinalization"));
   assert.ok(lifecycleKeeper.includes("vault.finalizeSeason"));
   assert.ok(lifecycleKeeper.includes("retryPendingLiquidity"));
+});
+
+test("populated-season benchmark observes the Merkle 24-hour review period", () => {
+  assert.match(seasonBenchmark, /vault\.publishedAt\(seasonId\)/);
+  assert.match(seasonBenchmark, /vault\.MERKLE_REVIEW_PERIOD\(\)/);
+  assert.match(seasonBenchmark, /await moveTo\(reviewEndsAt\)/);
 });
 
 test("Merkle finalizer and independent auditor complete claims after a revocable 24-hour review", () => {
