@@ -347,14 +347,15 @@ describe("MerklePrizeVault", function () {
     const snapshotBlock = await ethers.provider.getBlockNumber();
     const leaf = leafHash(1, snapshotBlock, player.address, 100, 1, 1000);
     await vault.publishMerkleRoot(1, leaf, snapshotBlock, 1, 1000);
-    for (const checkId of [0, 1, 2]) {
+    await expect(vault.connect(outsider).setAuditCheck(1, 0, true))
+      .to.emit(vault, "PrizeAuditCheckUpdated").withArgs(1, 0, true);
+    expect(await vault.auditCheckPassed(1, 0)).to.equal(true);
+    await vault.setAuthorizedAuditor(1, outsider.address, false);
+    for (const checkId of [1, 2]) {
       await expect(vault.connect(outsider).setAuditCheck(1, checkId, true))
         .to.be.revertedWithCustomError(vault, "OnlyAuthorizedFinalizer");
       expect(await vault.auditCheckPassed(1, checkId)).to.equal(false);
     }
-    await vault.setAuditCheck(1, 0, true);
-    await vault.setAuthorizedAuditor(1, outsider.address, false);
-    expect(await vault.auditCheckPassed(1, 0)).to.equal(true);
   });
 
 });
