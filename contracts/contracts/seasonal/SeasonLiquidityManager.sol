@@ -334,10 +334,13 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
         uint256 currentSeasonToken = seasonToken.balanceOf(address(this));
         if (currentSeasonToken < requiredSeasonToken) {
             ISeasonLiquidityReserve reserve = ISeasonLiquidityReserve(address(seasonToken));
-            uint256 drawAmount = Math.min(
-                requiredSeasonToken - currentSeasonToken,
-                reserve.availableLiquidityReserve()
-            );
+            uint256 reserveAvailable;
+            try reserve.availableLiquidityReserve() returns (uint256 available) {
+                reserveAvailable = available;
+            } catch {
+                // Legacy/mock ERC-20s may not expose the reserve extension; use manager inventory only.
+            }
+            uint256 drawAmount = Math.min(requiredSeasonToken - currentSeasonToken, reserveAvailable);
             if (drawAmount != 0) reserve.releaseLiquidityReserve(drawAmount);
         }
 
