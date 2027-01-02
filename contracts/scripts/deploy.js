@@ -895,7 +895,7 @@ async function main() {
     seasonLiquidityHookCreate2Salt: liquidityHookSalt || null,
     initialPoolTickLower,
     initialPoolTickUpper,
-    initialPoolSeedStatus: liquidityManager ? (await liquidityManager.poolSeeded() ? "SEEDED_DUAL_ASSET_1_WLD_PLUS_20000_SEASON_TOKEN" : "PENDING_EXPLICIT_1_WLD_FUNDING_AND_SEED_CALL") : "NOT_DEPLOYED",
+    initialPoolSeedStatus: liquidityManager ? (await liquidityManager.poolSeeded() ? "SEEDED_DUAL_ASSET_1_WLD_PLUS_20000_SEASON_TOKEN" : "PENDING_LIFECYCLE_KEEPER_AFTER_OWNER_SETUP_AND_1_WLD_FUNDING") : "NOT_DEPLOYED",
     liquidityTreasury: liquidityTreasuryAddress || ethers.ZeroAddress,
     gasReserve: gasReserve ? await gasReserve.getAddress() : ethers.ZeroAddress,
     gasReserveAdapter: gasReserveAdapter ? await gasReserveAdapter.getAddress() : ethers.ZeroAddress,
