@@ -468,6 +468,15 @@ describe("SeasonLiquidityManager", function () {
     const nextDeadline = (await ethers.provider.getBlock("latest")).timestamp + 3600;
     await liquidity.connect(outsider).collectDailyFees(0, nextDeadline);
   });
+  it("rejects initial pool seeding once the official season has started", async function () {
+    const { clock, liquidity } = await fixture();
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(await clock.startTime())]);
+    await ethers.provider.send("evm_mine", []);
+    const now = (await ethers.provider.getBlock("latest")).timestamp;
+    await expect(liquidity.seedPool(now + 3600))
+      .to.be.revertedWithCustomError(liquidity, "SeasonNotActive");
+  });
+
   it("rejects non-owner seeding and a second pool initialization", async function () {
     const { outsider, clock, liquidity } = await fixture();
     const now = (await ethers.provider.getBlock("latest")).timestamp;
