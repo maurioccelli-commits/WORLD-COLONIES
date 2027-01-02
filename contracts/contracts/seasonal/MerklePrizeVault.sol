@@ -59,6 +59,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     error InvalidAmount();
     error OnlyAuthorizedSale();
     error OnlyAuthorizedFinalizer();
+    error OnlyAuthorizedAuditor();
     error AuditorCannotBeFinalizer();
     error FinalizerCannotBeAuditor();
     error InsufficientUnaccountedBalance();
@@ -216,7 +217,7 @@ contract MerklePrizeVault is Ownable, ReentrancyGuard {
     /// @dev checkId: 0=ranking/root, 1=wallets/eligibility, 2=prize calculations. False revokes a prior approval.
     function setAuditCheck(uint256 seasonId, uint8 checkId, bool passed) external {
         if (owner() != seasonManager.owner()) revert AdminOwnerMismatch();
-        if (msg.sender != owner() && !authorizedAuditors[seasonId][msg.sender]) revert OnlyAuthorizedFinalizer();
+        if (msg.sender != owner() && !authorizedAuditors[seasonId][msg.sender]) revert OnlyAuthorizedAuditor();
         if (checkId > 2) revert InvalidAuditCheck();
         if (!rootPublished[seasonId]) revert RootNotPublished();
         if (seasonFinalized[seasonId]) revert AlreadyFinalized();
