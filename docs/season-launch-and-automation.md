@@ -2,7 +2,7 @@
 
 ## Decisión funcional
 
-La administración crea y pone en marcha cada nueva temporada desde el panel. WORLD COLONIES no crea temporadas nuevas automáticamente. En cambio, el cierre, la liquidación, la verificación del ranking, la publicación/finalización de premios y la habilitación de reclamaciones deben ejecutarse automáticamente durante la operación ordinaria.
+La administración crea y pone en marcha cada nueva temporada desde el panel. WORLD COLONIES no crea temporadas nuevas automáticamente. En cambio, el cierre, liquidación, reconstrucción y publicación de la raíz Merkle pueden automatizarse. La habilitación de reclamaciones queda siempre bajo autorización manual de la administración, después de las tres verificaciones.
 
 El panel no debe ofrecer un botón único de «lanzar todo». Cada una de las siete etapas tiene su propio botón, estado, resultado, historial de transacciones y reintento seguro. La temporada que ven los jugadores no cambia hasta que la etapa 7 se haya verificado.
 
@@ -12,7 +12,7 @@ El panel no debe ofrecer un botón único de «lanzar todo». Cada una de las si
 
 - Para la primera temporada, indicar que no existe una temporada anterior que bloquear.
 - Para las siguientes, consultar el estado on-chain de la temporada anterior.
-- Exigir producción completamente liquidada, raíz Merkle publicada y reconstruida de forma independiente, período de revisión terminado y MerklePrizeVault.seasonFinalized(previousSeason) == true.
+- Exigir producción completamente liquidada, raíz Merkle publicada, tres verificaciones administrativas aprobadas y MerklePrizeVault.seasonFinalized(previousSeason) == true. No existe período de espera de 24 horas.
 - Mostrar bloque de snapshot, raíz, total asignado, cantidad de ganadores y hashes de las transacciones.
 - No permitir avanzar si falta una condición. El período de 24 horas, por sí solo, no se presenta como prueba de que el ranking sea correcto.
 
@@ -136,23 +136,23 @@ El asistente de lanzamiento es manual y administrativo. El cierre de temporada e
 3. Esperar confirmaciones y fijar el bloque exacto de snapshot.
 4. Reconstruir ranking desde eventos y balances elegibles históricos.
 5. Ejecutar una segunda reconstrucción independiente y comparar raíz, ganadores y asignación.
-6. Publicar la raíz y abrir la revisión pública.
-7. Esperar automáticamente el período de revisión.
-8. Si la revisión y los controles de integridad terminan sin disputa válida, finalizar la temporada.
-9. Habilitar las reclamaciones individuales. Cada ganador firma su propio claim; el sistema no custodia ni envía premios en nombre de los jugadores.
+6. Publicar la raíz Merkle automáticamente y dejar los claims bloqueados.
+7. En la pestaña administrativa, ejecutar por separado las tres verificaciones: ranking; billeteras y elegibilidad; cálculos de premios. Cada resultado queda registrado on-chain.
+8. Cuando las tres etapas estén en OK, habilitar el botón «Lanzar claim de premios». Solo la administración puede pulsarlo y ejecutar `finalizeSeason`; ningún worker puede activar los claims.
+9. Cada ganador firma su propio claim; el sistema no custodia ni envía premios en nombre de los jugadores.
 10. Reconciliar estados, guardar hashes y alertar solo ante fallos o discrepancias excepcionales.
 
 ### Automatización Merkle y límites de confianza
 
 La automatización del cierre Merkle utiliza dos autoridades separadas y revocables por temporada:
 
-- **Finalizer:** puede publicar la raíz y, únicamente después de 24 horas y con las tres auditorías aprobadas, activar los claims. No puede configurar ni revocar roles, cambiar permisos, marcar auditorías ni cancelar una raíz.
+- **Publicador/finalizer:** puede publicar la raíz Merkle. No puede marcar las tres etapas administrativas ni activar los claims; la activación corresponde exclusivamente al owner desde el panel.
 - **Auditor:** reconstruye el snapshot desde los eventos y lecturas históricas on-chain mediante un RPC independiente; compara bloque, raíz, ganadores, asignación total y pozo. Solo puede marcar las tres verificaciones de auditoría. No puede publicar/cancelar raíces, activar claims ni administrar permisos.
-- El administrador conserva la autoridad para asignar o revocar ambos roles y cancelar una raíz todavía no finalizada. Revocar al auditor invalida sus tres aprobaciones; cancelar una raíz también reinicia las auditorías y el período de revisión.
-- El finalizer automático vuelve a comprobar las auditorías y activa claims cuando hayan transcurrido 24 horas desde la publicación. El auditor y el finalizer consultan la cadena; ninguno recibe la clave del owner.
+- El administrador conserva la autoridad para asignar o revocar los roles y cancelar una raíz todavía no finalizada. Revocar al auditor invalida sus aprobaciones; cancelar una raíz también reinicia las tres verificaciones.
+- El worker de publicación puede publicar la raíz, pero nunca activa claims. El auditor independiente reconstruye el snapshot en modo de solo lectura y no modifica las tres verificaciones. Las tres etapas se ejecutan individualmente desde la pestaña administrativa; al completarse 3/3, el botón manual ejecuta `finalizeSeason` con la cuenta propietaria.
 - Los workflows se ejecutan cada cinco minutos y procesan todas las temporadas configuradas cuando `SEASON_ID` queda vacío; puede fijarse un ID para limitar una ejecución. Permanecen deshabilitados hasta habilitarlos expresamente en `main` y configurar sus secretos, direcciones por rol y RPC independiente.
 
-La reconstrucción independiente reduce el riesgo de errores del indexador, pero **no es una prueba criptográfica on-chain de fraude**: el contrato no recalcula por sí mismo el ranking y la integridad depende de la separación operativa entre finalizer y auditor, de sus claves y de la fuente RPC independiente. Si hay discrepancias, la auditoría no se aprueba y los claims permanecen bloqueados para que el administrador pueda revisar/cancelar la raíz.
+La reconstrucción independiente reduce el riesgo de errores del indexador, pero **no es una prueba criptográfica on-chain de fraude**: el contrato no recalcula por sí mismo el ranking. Si hay discrepancias, las verificaciones administrativas no se aprueban y los claims permanecen bloqueados para que el administrador pueda revisar/cancelar la raíz.
 
 ## Diferencias y parámetros que deben corregirse antes de implementar
 
@@ -160,7 +160,7 @@ La reconstrucción independiente reduce el riesgo de errores del indexador, pero
 - Los precios de parcelas, avatares, escudos y potenciadores, la duración de temporada y la duración de preventa deben configurarse explícitamente por temporada. No usar valores de fallback como parámetros de producción.
 - La integración de Uniswap v4 con Hook regulador, seed dual y posición secundaria dinámica fue fusionada a `main` mediante PR #39. CI y smoke test de fork están aprobados en el commit `e8bc15c4018b48bc71fcc07b984372f196530c6a`. No existe una posición productiva ni pool financiado en Mainnet.
 - El indexador está implementado, pero no está alojado y rankingApiUrl continúa vacío.
-- La rama incorpora el ciclo automático de apertura de preventa, liquidación de producción, reconstrucción Merkle, auditoría independiente y activación de claims tras 24 horas. El asistente administrativo completo de siete etapas sigue siendo un trabajo separado.
+- La rama incorpora el ciclo automático de apertura de preventa, liquidación de producción, reconstrucción y publicación Merkle, junto con las tres verificaciones y la habilitación manual de claims desde la pestaña administrativa. No existe .
 
 ## Límites de seguridad
 
