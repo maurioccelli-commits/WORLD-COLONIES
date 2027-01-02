@@ -297,6 +297,8 @@ contract MockSeasonLiquidityClock {
     }
 
     function isSeasonActive(uint256) external view returns (bool) { return active; }
+    function landPresaleDurationConfigured(uint256) external pure returns (bool) { return true; }
+    function emergencyPaused() external pure returns (bool) { return false; }
     function isLandSalesWindowOpen(uint256) external view returns (bool) { return presaleOpen || active; }
     function isLandPresaleWindowOpen(uint256) external view returns (bool) { return presaleOpen || active; }
     function setPresaleOpen(bool value) external { presaleOpen = value; }
