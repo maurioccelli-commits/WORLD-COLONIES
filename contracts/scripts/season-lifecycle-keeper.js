@@ -274,8 +274,8 @@ async function main() {
   if (maxTxGas <= 0n) throw new Error("WORLDCHAIN_MAX_TX_GAS debe ser positivo.");
 
   const operator = new ethers.Wallet(privateKey, ethers.provider);
-  const expectedKeeper = required("OPERATOR_ADDRESS");
-  if (!ethers.isAddress(expectedKeeper) || operator.address.toLowerCase() !== expectedKeeper.toLowerCase()) {
+  const expectedOperator = required("OPERATOR_ADDRESS");
+  if (!ethers.isAddress(expectedOperator) || operator.address.toLowerCase() !== expectedOperator.toLowerCase()) {
     throw new Error("La billetera de automatización no coincide con la cuenta Operator configurada.");
   }
   const manager = new ethers.Contract(managerAddress, MANAGER_ABI, operator);
@@ -303,7 +303,7 @@ async function main() {
     }
     results.push({ seasonId: id, liquidity, sales, closure });
   }
-  console.log(JSON.stringify({ network: "World Chain Mainnet", keeper: operator.address, results }, null, 2));
+  console.log(JSON.stringify({ network: "World Chain Mainnet", operator: operator.address, results }, null, 2));
 }
 
 if (require.main === module) {
