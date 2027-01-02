@@ -156,7 +156,9 @@ contract SeasonToken is ERC20 {
         (, uint64 startTime,) = ISeasonClock(seasonManager).seasons(seasonId);
         if (block.timestamp >= startTime) revert LiquidityMintClosed();
         if (!liquidityTreasuryConfigured || liquidityManager != address(0)) revert LiquidityManagerAlreadyConfigured();
-        if (manager_ == address(0) || manager_.code.length == 0) revert InvalidLiquidityTreasury();
+        if (manager_ == address(0) || manager_ == liquidityTreasury || manager_.code.length == 0) {
+            revert InvalidLiquidityTreasury();
+        }
         liquidityManager = manager_;
         emit LiquidityManagerConfigured(manager_);
     }
