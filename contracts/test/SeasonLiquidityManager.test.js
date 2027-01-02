@@ -156,6 +156,16 @@ describe("SeasonLiquidityManager", function () {
     expect(await seasonToken.availableLiquidityReserve()).to.equal(reserve - ethers.parseEther("20000"));
     expect(await seasonToken.balanceOf(owner.address)).to.equal(reserve - ethers.parseEther("20000"));
     expect(await seasonToken.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("10000"));
+
+    // A later commercial batch draws only the additional season tokens needed for its WLD-backed LP.
+    await wld.mint(await saleModules[0].getAddress(), ethers.parseEther("2"));
+    await saleModules[0].report(10, ethers.parseEther("2"));
+    const releasedAfterBatch = await seasonToken.liquidityReleased();
+    expect(releasedAfterBatch).to.be.greaterThan(ethers.parseEther("20000"));
+    expect(await seasonToken.balanceOf(owner.address)).to.equal(reserve - releasedAfterBatch);
+    expect(await seasonToken.availableLiquidityReserve()).to.equal(reserve - releasedAfterBatch);
+    expect(await liquidity.activePositionTokenId()).to.equal(2n);
+
     await expect(seasonToken.connect(keeper).releaseLiquidityReserve(ethers.parseEther("1")))
       .to.be.revertedWithCustomError(seasonToken, "OnlyLiquidityManager");
     for (const sale of saleModules) {
