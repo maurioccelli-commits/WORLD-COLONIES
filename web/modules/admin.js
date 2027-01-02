@@ -278,7 +278,12 @@ async function runMerkleHealthProbe(key,timeout){
 }
 
 async function runHealthProbe(key){
- return runMerkleHealthProbe(key,promise=>promise);
+ const timeout=async promise=>{
+  let timer;
+  try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("Tiempo de espera agotado (10 s).")),10000)})]);}
+  finally{clearTimeout(timer);}
+ };
+ return runMerkleHealthProbe(key,timeout);
 }
 async function runOneHealthCheck(key){
  if(adminHealthRunning)return;
