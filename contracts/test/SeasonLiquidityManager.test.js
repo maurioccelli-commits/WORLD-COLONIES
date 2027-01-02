@@ -132,6 +132,21 @@ describe("SeasonLiquidityManager", function () {
     expect(await liquidity.authorizedSeasonFinalizer()).to.equal(await production.getAddress());
     expect(await production.liquidityManager()).to.equal(await liquidity.getAddress());
     expect(await production.liquidityManagerConfigured()).to.equal(true);
+
+    await seasonManager.setSeasonPrices(seasonId, 1, 1, 1, 1);
+    await seasonManager.setSeasonLandPresaleDuration(seasonId, 3600);
+    await seasonManager.setSeasonLiquidityManager(seasonId, await liquidity.getAddress());
+    await expect(seasonManager.openLandSales(seasonId))
+      .to.be.revertedWithCustomError(seasonManager, "LiquidityPoolNotSeeded");
+
+    await wld.mint(await liquidity.getAddress(), ethers.parseEther("1"));
+    await ethers.provider.send("evm_setNextBlockTimestamp", [Number(season.startTime) - 1800]);
+    await ethers.provider.send("evm_mine", []);
+    const seedDeadline = (await ethers.provider.getBlock("latest")).timestamp + 3600;
+    await liquidity.seedPool(seedDeadline);
+    expect(await liquidity.poolSeeded()).to.equal(true);
+    await seasonManager.openLandSales(seasonId);
+    expect(await seasonManager.activeLandSalesSeason()).to.equal(seasonId);
     expect((await seasonManager.seasons(seasonId)).token).to.equal(season.token);
     expect(await (await ethers.getContractAt("SeasonToken", season.token)).liquidityTreasury()).to.equal(await liquidity.getAddress());
     expect(await (await ethers.getContractAt("SeasonToken", season.token)).liquidityMintCap()).to.equal(reserve);
