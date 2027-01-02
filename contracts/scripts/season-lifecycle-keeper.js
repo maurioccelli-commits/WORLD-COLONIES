@@ -265,7 +265,7 @@ async function main() {
   if (Number(network.chainId) !== 480) {
     throw new Error("La automatización de temporadas está limitada a World Chain Mainnet (480).");
   }
-  const privateKey = required("SEASON_LP_FEE_KEEPER_PRIVATE_KEY");
+  const privateKey = required("OPERATOR_PRIVATE_KEY");
   const managerAddress = required("SEASON_MANAGER_ADDRESS");
   if (!ethers.isAddress(managerAddress) || (await ethers.provider.getCode(managerAddress)) === "0x") {
     throw new Error("SEASON_MANAGER_ADDRESS no corresponde a un contrato desplegado.");
@@ -274,9 +274,9 @@ async function main() {
   if (maxTxGas <= 0n) throw new Error("WORLDCHAIN_MAX_TX_GAS debe ser positivo.");
 
   const operator = new ethers.Wallet(privateKey, ethers.provider);
-  const expectedKeeper = required("SEASON_LP_FEE_KEEPER_ADDRESS");
+  const expectedKeeper = required("OPERATOR_ADDRESS");
   if (!ethers.isAddress(expectedKeeper) || operator.address.toLowerCase() !== expectedKeeper.toLowerCase()) {
-    throw new Error("La billetera de automatización no coincide con el Keeper dedicado aprobado.");
+    throw new Error("La billetera de automatización no coincide con la cuenta Operator configurada.");
   }
   const manager = new ethers.Contract(managerAddress, MANAGER_ABI, operator);
   const seasonCount = Number(await manager.seasonCount());
