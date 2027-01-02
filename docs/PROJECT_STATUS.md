@@ -50,7 +50,7 @@ Las compras agrupadas seleccionan IDs dentro del contrato y ejecutan cobro, repa
 - Los aportes secundarios consultan el precio vigente mediante `StateLibrary`, no hacen swaps y conservan el WLD no utilizado como pendiente.
 - La reserva de tesorería tiene un cupo máximo de 20.000.000 de tokens por temporada; los 20.000 tokens del seed inicial se descuentan del saldo de ese cupo.
 - La duración de preventa se configura explícitamente por temporada, en segundos, sin valor predeterminado. `SeasonManager` impide que la ventana de preventa empiece antes de la fecha actual o se solape con la temporada anterior.
-- El script no transfiere WLD desde el deployer ni inicializa el pool automáticamente. El seed exige que 1 WLD esté provisionado explícitamente en `SeasonLiquidityManager` y una autorización operativa expresa.
+- El deploy no siembra el pool. Tras la configuración, el owner autoriza al `OPERATOR_ADDRESS` como `seedAutomationKeeper`; el lifecycle Keeper siembra automáticamente 1 WLD + 20.000 tokens al inicio de la preventa, después de verificar que los 20.000.000 tokens están asignados en Development Treasury y que el WLD fue provisionado. Las ventas permanecen cerradas si falta algún requisito.
 - No se ha creado ni financiado un pool productivo en Mainnet. La validación de fork y los checks del commit candidato siguen siendo requisitos antes de cualquier despliegue.
 
 ## 6. Indexador, ranking y hosting
