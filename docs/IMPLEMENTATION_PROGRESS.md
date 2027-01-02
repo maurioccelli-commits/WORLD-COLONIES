@@ -298,7 +298,7 @@
 
 ## Corrección de reglas comerciales y apertura automática de avatares (28-12-2026)
 
-- Escudo y potenciador confirmados a 0,05 WLD por unidad; ambos usan el reparto 72,5/12,5/10/5.
+- Los precios de escudo y potenciador se configuran y publican por temporada; ambos usan el reparto 72,5/12,5/10/5.
 - La venta de avatares se determina directamente desde el reloj on-chain de SeasonManager y se habilita al entrar en fase 2, sin llamada manual de apertura ni transacción `startSale`.
 - El módulo AvatarSales mantiene controles administrativos de pausa, deshabilitación y reanudación.
 - Se actualizaron pruebas, scripts de Devnet, controles administrativos y documentación para eliminar la apertura manual.
