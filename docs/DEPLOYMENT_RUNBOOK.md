@@ -8,9 +8,9 @@ Este runbook describe los pasos posteriores a la integración en `main`. Ningún
 
 ## 1. Estado actual
 
-- La integración de liquidez estacional está incorporada en la candidata actual.
-- Validar CI y smoke test de fork sobre el commit exacto que se pretende desplegar.
-- No utilizar resultados históricos de CI como aprobación de la candidata. Todos los checks obligatorios deben finalizar correctamente sobre el HEAD exacto de la PR que se pretende fusionar o desplegar.
+- La integración de liquidez estacional está incorporada en `main` mediante PR #40 (Squash merge `7813e6a9bf8eed9cc3016e15f14ab12697c67ba7`).
+- Los cinco workflows previos a la fusión pasaron en el HEAD de la PR; tres workflows push observados sobre el commit de merge también finalizaron correctamente.
+- Antes de desplegar, volver a validar el HEAD exacto que se pretende desplegar y ejecutar el smoke test de fork correspondiente. Los resultados de otro commit no son una aprobación del nuevo HEAD.
 - La compilación, las pruebas, la simulación de despliegue y los benchmarks de fork solo validan el commit concreto ejecutado; no equivalen a despliegue ni a prueba operativa en World Chain Mainnet.
 - El despliegue Mainnet sigue bloqueado hasta completar el preflight, las decisiones/variables por temporada, la preparación operativa y la autorización explícita.
 
@@ -56,7 +56,7 @@ No pegar claves privadas en chat, issues, repositorio ni logs. Las firmas de Saf
 
 ## 5. Liquidez Uniswap v4
 
-La integración incluye `SeasonLiquidityHook`, desplegado con CREATE2 y asociado al `PoolKey`. La integración base está en `main`; los cambios de la candidata actual deben validarse con CI y smoke test de fork sobre el HEAD exacto antes de desplegar. Aún no está desplegada en Mainnet ni existe un pool productivo financiado; siguen siendo obligatorios el preflight, la configuración de parámetros y la autorización/firma de las operaciones reales.
+La integración incluye `SeasonLiquidityHook`, desplegado con CREATE2 y asociado al `PoolKey`. La integración está incorporada en `main`; el commit exacto que se despliegue debe validarse con CI y smoke test de fork antes de cualquier operación Mainnet. Aún no está desplegada en Mainnet ni existe un pool productivo financiado; siguen siendo obligatorios el preflight, la configuración de parámetros y la autorización/firma de las operaciones reales.
 
 - La primera posición se inicializa con 1 WLD + 20.000 tokens de la temporada, en una operación atómica. El origen de ambos activos debe estar provisionado y verificado explícitamente; el script no debe transferir fondos de forma implícita.
 - El precio inicial surge de la proporción aportada. No se garantiza ni se fija un precio posterior.
