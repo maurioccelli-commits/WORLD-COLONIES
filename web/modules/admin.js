@@ -690,7 +690,7 @@ async function refreshSeasonFinalizationStatus(){
   const auditChecks=await Promise.all([0,1,2].map(id=>auditRead.auditCheckPassed(seasonId,id)));
   setText("seasonFinalizationStatus",(ended?"Temporada terminada. ":"Temporada activa. ")+
    "Producción: "+(productionFinalized?"liquidada":"pendiente")+" · raíz Merkle: "+(published?"publicada":"pendiente")+
-   " · snapshot #"+snapshotBlock+" · ganadores "+winners+" · auditoría administrativa "+auditChecks.filter(Boolean).length+"/3 OK"+
+   " · snapshot #"+snapshotBlock+" · ganadores "+winners+" · auditoría automática "+auditChecks.filter(Boolean).length+"/3 OK"+
    " · claims "+(finalized?"habilitados":"bloqueados hasta activación manual")+".");
   if(button)button.disabled=true;
  }catch(e){setText("seasonFinalizationStatus",e.shortMessage||e.message||String(e));if(button)button.disabled=true;}
