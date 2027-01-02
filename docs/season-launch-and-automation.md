@@ -59,7 +59,7 @@ Comprobar y completar, de forma granular e idempotente:
 - Permisos del token para producción, progresión y combate, con canMint y canMoveEligible estrictamente comprobados.
 - ProductionEngine y MerklePrizeVault registrados como módulos de cierre.
 - CombatEngine autorizado como controlador de combate.
-- CombatConsumables vinculado como módulo 9; configurar escudo y potenciador a 0,05 WLD cada uno y aplicar el reparto aprobado 72,5/12,5/10/5. Verificar la tesorería de liquidez configurada.
+- CombatConsumables vinculado como módulo 9; configurar los precios publicados para escudo y potenciador en esa temporada y aplicar el reparto aprobado 72,5/12,5/10/5. Verificar la tesorería de liquidez configurada.
 - Esquema de premios y tesorerías verificados.
 - Configurar en MerklePrizeVault un EOA finalizer y un EOA auditor distintos para esa temporada; verificar `authorizedFinalizers` y `authorizedAuditors`. El finalizer no puede auditar ni administrar permisos; el auditor no puede publicar ni finalizar raíces. No se entrega ninguna clave del owner a esos workers.
 - Configurar la clave del finalizer en un secreto y la dirección pública del auditor como variable (el auditor no necesita clave privada), junto con el RPC auditor independiente y el límite de gas. Mantener ambos workflows deshabilitados hasta verificar la configuración.
