@@ -156,6 +156,8 @@ describe("SeasonLiquidityManager", function () {
     expect(await seasonToken.liquidityReleased()).to.equal(ethers.parseEther("20000"));
     expect(await seasonToken.balanceOf(owner.address)).to.equal(reserve - ethers.parseEther("20000"));
     expect(await seasonToken.balanceOf(await liquidity.getAddress())).to.equal(ethers.parseEther("10000"));
+    await expect(seasonToken.connect(keeper).releaseLiquidityReserve(ethers.parseEther("1")))
+      .to.be.revertedWithCustomError(seasonToken, "OnlyLiquidityManager");
     for (const sale of saleModules) {
       expect(await liquidity.authorizedSaleModule(await sale.getAddress())).to.equal(true);
     }
