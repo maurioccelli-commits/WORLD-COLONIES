@@ -64,6 +64,10 @@ test("admin parcel-sale action can only resume an already-started paused sale",(
  assert.match(block,/if\(!salePaused&&Number\(moduleState\)!==1\)/);
  assert.doesNotMatch(block,/method:"startSale"/);
  assert.match(block,/method:"resumeSale"/);
+ const moduleStart=admin.indexOf("async function setAdminModuleState(id,state){");
+ const moduleEnd=admin.indexOf("async function openAdminSale(kind){",moduleStart);
+ const moduleBlock=admin.slice(moduleStart,moduleEnd);
+ assert.match(moduleBlock,/item\.sale==="land"&&state!==1/);
 });
 
 test("consumables health probe does not depend on the external ranking indexer",()=>{
