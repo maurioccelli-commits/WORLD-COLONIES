@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { assertSnapshotMatches, checkPrizeCalculations } = require("./audit-merkle-season");
+const { assertSnapshotMatches, checkPrizeCalculations, rankAuditRows, auditMerkleRoot } = require("./audit-merkle-season");
 
 const expected = {
   snapshotBlock: 123456,
@@ -75,4 +75,26 @@ test("automated prize audit rejects a non-total allocation", () => {
     ]
   };
   assert.equal(checkPrizeCalculations(snapshot, 1000n), false);
+});
+
+
+test("independent auditor ranking applies score and tie-break ordering without indexer imports", () => {
+  const rows = [
+    { account: "0x0000000000000000000000000000000000000002", score: 5_000_000_000_000n, productionScore: 1n, theftScore: 0n, validTheftCount: 0n, lastScoreAccruedAt: 10n },
+    { account: "0x0000000000000000000000000000000000000001", score: 5_000_000_000_000n, productionScore: 2n, theftScore: 0n, validTheftCount: 0n, lastScoreAccruedAt: 11n },
+    { account: "0x0000000000000000000000000000000000000003", score: 6_000_000_000_000n, productionScore: 0n, theftScore: 0n, validTheftCount: 0n, lastScoreAccruedAt: 12n }
+  ];
+  const ranked = rankAuditRows(rows);
+  assert.deepEqual(ranked.map(row => row.account), [
+    "0x0000000000000000000000000000000000000003",
+    "0x0000000000000000000000000000000000000001",
+    "0x0000000000000000000000000000000000000002"
+  ]);
+});
+
+test("independent auditor constructs a deterministic Merkle root", () => {
+  const a = "0x" + "11".repeat(32);
+  const b = "0x" + "22".repeat(32);
+  assert.equal(auditMerkleRoot([a, b]), auditMerkleRoot([b, a]));
+  assert.equal(auditMerkleRoot([]), "0x" + "0".repeat(64));
 });
