@@ -2,6 +2,7 @@
 
 const { ethers } = require("ethers");
 const { buildSeasonSnapshot } = require("./ranking-indexer");
+const { selectMaxSafeBatch } = require("./auto-gas-batch");
 
 const WORLD_CHAIN_ID = 480n;
 const VAULT_ABI = [
@@ -52,6 +53,8 @@ async function main() {
   const deploymentBlockRaw = process.env[`DEPLOYMENT_BLOCK_${seasonId}`] || required("DEPLOYMENT_BLOCK");
   const deploymentBlock = Number(deploymentBlockRaw);
   if (!Number.isSafeInteger(deploymentBlock) || deploymentBlock < 0) throw new Error("Invalid deployment block.");
+  const maxTxGas = BigInt(required("WORLDCHAIN_MAX_TX_GAS"));
+  if (maxTxGas <= 0n) throw new Error("WORLDCHAIN_MAX_TX_GAS must be positive.");
 
   const privateKey = required("MERKLE_AUDITOR_PRIVATE_KEY");
   const expectedAuditor = ethers.getAddress(required("MERKLE_AUDITOR_ADDRESS"));
@@ -116,7 +119,13 @@ async function main() {
         results.push({ checkId: id, status: "unchanged", passed: desired });
         continue;
       }
-      const tx = await vault.setAuditCheck(seasonId, id, desired);
+      const selected = await selectMaxSafeBatch({
+        provider,
+        maxBatch: 1,
+        maxTxGas,
+        estimate: () => vault.setAuditCheck.estimateGas(seasonId, id, desired)
+      });
+      const tx = await vault.setAuditCheck(seasonId, id, desired, { gasLimit: selected.gasLimit });
       const receipt = await tx.wait();
       if (!receipt || receipt.status !== 1) throw new Error("Audit attestation transaction failed for check " + id + ".");
       results.push({ checkId: id, status: "updated", passed: desired, transactionHash: receipt.hash });
