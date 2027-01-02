@@ -264,9 +264,10 @@ async function runMerkleHealthProbe(key,timeout){
   return {ok:true,degraded:!rankingOperational||Number(rankingState)!==0||emergencyPaused||(!snapshot.entries.length&&ended),detail:"Indexador externo "+(rankingOperational?"operativo":"pausado")+" · módulo "+(labels[Number(rankingState)]||"DESCONOCIDO")+". Modo "+snapshot.mode+"; "+snapshot.entries.length+" entradas visibles; bloque #"+snapshot.snapshotBlock+"; producción finalizada: "+(productionFinalized?"sí":"no")+"."};
  }
  if(key==="finalization"){
-  const reviewComplete=rootPublished;
+  const auditRead=adminHealthContract(addr("prizeVault"),["function auditCheckPassed(uint256,uint8) view returns(bool)"]);
+  const auditChecks=await timeout(Promise.all([0,1,2].map(id=>auditRead.auditCheckPassed(seasonId,id))));
   const blocked=ended&&(!productionFinalized||!rootPublished||!rankingOperational||Number(rankingState)!==0||!prizeOperational||Number(prizeState)!==0||emergencyPaused);
-  return {ok:true,degraded:blocked,detail:"Temporada terminada: "+(ended?"sí":"no")+"; producción liquidada: "+(productionFinalized?"sí":"no")+"; raíz Merkle: "+(rootPublished?"publicada":"pendiente")+"; snapshot: "+snapshotBlock+"; ganadores: "+winners+"; revisión: "+(reviewComplete?"completa":rootPublished?"en curso":"no iniciada")+"; finalidad: "+(finalized?"completa":"pendiente")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
+  return {ok:true,degraded:blocked,detail:"Temporada terminada: "+(ended?"sí":"no")+"; producción liquidada: "+(productionFinalized?"sí":"no")+"; raíz Merkle: "+(rootPublished?"publicada":"pendiente")+"; snapshot: "+snapshotBlock+"; ganadores: "+winners+"; auditoría administrativa: "+auditChecks.filter(Boolean).length+"/3 OK; claims: "+(finalized?"habilitados":"bloqueados")+"; módulo Premios "+(labels[Number(prizeState)]||"DESCONOCIDO")+(emergencyPaused?" · pausa global activa":"")+"."};
  }
  if(key==="prizes"){
   return {ok:true,degraded:ended&&(!productionFinalized||!rootPublished||!finalized),detail:"MerklePrizeVault operativo. Pozo: "+fmt(pool,18)+" WLD; asignación: "+fmt(totalAllocated,18)+" WLD; raíz "+(rootPublished?"publicada":"pendiente")+"; ganadores: "+winners+"; finalización: "+(finalized?"completa":"pendiente")+"."};
