@@ -18,6 +18,8 @@ const lifecycleWorkflow = fs.readFileSync(path.join(root, ".github/workflows/sea
 const gasReserveKeeperWorkflow = fs.readFileSync(path.join(root, ".github/workflows/gas-reserve-keeper.yml"), "utf8");
 const merkleFinalizer = fs.readFileSync(path.join(__dirname, "finalize-merkle-season.js"), "utf8");
 const merkleWorkerWorkflow = fs.readFileSync(path.join(root, ".github/workflows/merkle-season-finalizer.yml"), "utf8");
+const merkleAuditor = fs.readFileSync(path.join(__dirname, "audit-merkle-season.js"), "utf8");
+const merkleAuditorWorkflow = fs.readFileSync(path.join(root, ".github/workflows/merkle-season-auditor.yml"), "utf8");
 const merkleVault = fs.readFileSync(path.join(__dirname, "../contracts/seasonal/MerklePrizeVault.sol"), "utf8");
 const liquidityManager = fs.readFileSync(path.join(__dirname, "../contracts/seasonal/SeasonLiquidityManager.sol"), "utf8");
 
@@ -58,6 +60,7 @@ test("active production configuration and operator documentation contain no test
     "../.github/workflows/season-finalizer.yml",
     "../.github/workflows/season-lifecycle-keeper.yml",
     "../.github/workflows/merkle-season-finalizer.yml",
+    "../.github/workflows/merkle-season-auditor.yml",
     "../docs/DEPLOYMENT_RUNBOOK.md",
     "../docs/PROJECT_STATUS.md",
     "SAFE_SEASON_WORKFLOW.md",
@@ -143,19 +146,31 @@ test("season lifecycle automation is main-only, permission-limited and explicitl
   assert.ok(lifecycleKeeper.includes("retryPendingLiquidity"));
 });
 
-test("Merkle worker scans configured seasons and has only revocable per-season root publication authority", () => {
+test("Merkle finalizer and independent auditor complete claims after a revocable 24-hour review", () => {
   assert.match(merkleFinalizer, /seasonCount\(\)/);
   assert.match(merkleFinalizer, /productionEngineForSeason\(seasonId\)/);
   assert.match(merkleFinalizer, /prizeVaultForSeason\(seasonId\)/);
   assert.match(merkleFinalizer, /authorizedFinalizers\(seasonId,\s*operator\.address\)/);
   assert.match(merkleFinalizer, /publishMerkleRoot\(/);
-  assert.doesNotMatch(merkleFinalizer, /ROOT_REVIEW_PERIOD|ReviewPeriodActive|(?:vault|prizeVault)\.finalizeSeason\(/);
+  assert.match(merkleFinalizer, /auditCheckPassed\(seasonId, checkId\)/);
+  assert.match(merkleFinalizer, /MERKLE_REVIEW_PERIOD/);
+  assert.match(merkleFinalizer, /vault\.finalizeSeason\(/);
+  assert.match(merkleAuditor, /buildSeasonSnapshot/);
+  assert.match(merkleAuditor, /assertSnapshotMatches/);
+  assert.match(merkleAuditor, /vault\.setAuditCheck\(/);
+  assert.doesNotMatch(merkleAuditor, /setAuthorizedFinalizer|cancelMerkleRoot|finalizeSeason/);
   assert.match(merkleVault, /setAuthorizedFinalizer\(uint256 seasonId, address finalizer, bool authorized\)/);
+  assert.match(merkleVault, /setAuthorizedAuditor\(uint256 seasonId, address auditor, bool authorized\)/);
+  assert.match(merkleVault, /MERKLE_REVIEW_PERIOD = 24 hours/);
+  assert.match(merkleVault, /onlySeasonAdminOrAuditor\(seasonId\)/);
+  assert.match(merkleVault, /onlySeasonAdminOrFinalizer\(seasonId\)/);
   assert.match(merkleVault, /cancelMerkleRoot\(uint256 seasonId\)/);
-  assert.match(merkleVault, /authorizedFinalizers\[seasonId\]\[msg\.sender\]/);
   assert.match(merkleWorkerWorkflow, /vars\.ENABLE_MERKLE_FINALIZER == 'YES'/);
   assert.match(merkleWorkerWorkflow, /MERKLE_FINALIZER_PRIVATE_KEY/);
   assert.match(merkleWorkerWorkflow, /FINALIZER_NETWORK: worldchain/);
+  assert.match(merkleAuditorWorkflow, /vars\.ENABLE_MERKLE_AUDITOR == 'YES'/);
+  assert.match(merkleAuditorWorkflow, /MERKLE_AUDITOR_PRIVATE_KEY/);
+  assert.match(merkleAuditorWorkflow, /WORLDCHAIN_AUDIT_RPC_URL/);
   assert.doesNotMatch(merkleWorkerWorkflow, /PRODUCTION_ENGINE_ADDRESS|PRIZE_VAULT_ADDRESS/);
 });
 
