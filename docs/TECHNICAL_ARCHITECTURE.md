@@ -32,7 +32,7 @@ Este documento describe la arquitectura de la candidata actual. Para las reglas 
 ### Premios y ranking
 
 - `MerklePrizeVault`: depósitos WLD, raíz Merkle, claims individuales y barrido de premios vencidos.
-- `RankingEngine` es un componente auxiliar de compatibilidad/diagnóstico; no es fuente autoritativa ni requisito para cerrar producción o publicar la raíz Merkle.
+- `RankingEngine` es un componente auxiliar de compatibilidad/diagnóstico; no es fuente autoritativa ni requisito para cerrar producción o publicar la raíz Merkle. La sincronización desde `SeasonToken` es best-effort y nunca revierte la puntuación del jugador; los fallos emiten `RankingEngineSyncFailed`.
 - El indexador externo reconstruye el ranking en el bloque snapshot usando `rankingScoreOf`, métricas de desempate y `purchasedLandCountOf`. La puntuación histórica on-chain es la fuente de verdad.
 - La hoja Merkle liga temporada, bloque, wallet, puntuación histórica, posición e importe.
 - Para cobrar, el ganador debe poseer una parcela comprada en esa temporada y quemar token de temporada igual a su puntuación final; no necesita conservar los tokens del snapshot.
