@@ -48,7 +48,10 @@ async function main() {
   }
 
   const [operator] = await ethers.getSigners();
-  if (!operator) throw new Error("Falta DEPLOYER_PRIVATE_KEY para pagar el gas de las tandas de cierre.");
+  const expectedOperator = process.env.OPERATOR_ADDRESS;
+  if (!operator || !expectedOperator || !ethers.isAddress(expectedOperator) || operator.address.toLowerCase() !== expectedOperator.toLowerCase()) {
+    throw new Error("OPERATOR_PRIVATE_KEY debe corresponder a OPERATOR_ADDRESS para pagar el gas del cierre.");
+  }
   const managerAddress = process.env.SEASON_MANAGER_ADDRESS;
   const seasonId = BigInt(process.env.SEASON_ID || "0");
   const productionAddress = process.env.PRODUCTION_ENGINE_ADDRESS;
