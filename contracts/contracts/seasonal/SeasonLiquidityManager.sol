@@ -16,8 +16,8 @@ interface ISeasonLiquidityClock {
     function owner() external view returns (address);
     function seasons(uint256 seasonId) external view returns (address token, uint64 startTime, uint64 endTime);
     function isSeasonActive(uint256 seasonId) external view returns (bool);
-    function isLandSalesWindowOpen(uint256 seasonId) external view returns (bool);
-    function isLandPresaleWindowOpen(uint256 seasonId) external view returns (bool);
+    function landPresaleDurationConfigured(uint256 seasonId) external view returns (bool);
+    function emergencyPaused() external view returns (bool);
 }
 
 interface ISeasonLiquidityPermit2 {
@@ -417,7 +417,13 @@ contract SeasonLiquidityManager is Ownable, ReentrancyGuard {
     function seedPool(uint256 deadline) external onlyOwner nonReentrant returns (uint256 tokenId) {
         if (poolSeeded) revert PoolAlreadySeeded();
         if (seedCancelled) revert SeedAlreadyCancelled();
-        if (!seasonManager.isLandPresaleWindowOpen(seasonId)) revert SeasonNotActive();
+        (, , uint64 endTime) = seasonManager.seasons(seasonId);
+        if (
+            !seasonManager.landPresaleDurationConfigured(seasonId) ||
+            seasonManager.emergencyPaused() ||
+            seasonManager.isSeasonActive(seasonId) ||
+            block.timestamp >= endTime
+        ) revert SeasonNotActive();
         if (deadline < block.timestamp) revert InvalidPoolConfiguration();
         if (ISeasonLiquidityHookConfig(liquidityHook).poolCreator() != address(this)) {
             revert InvalidPoolConfiguration();
