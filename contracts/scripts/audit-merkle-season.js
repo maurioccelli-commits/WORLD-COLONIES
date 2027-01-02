@@ -61,8 +61,12 @@ async function auditSeason({ provider, managerAddress, auditor, seasonId, deploy
   try {
     rootPublished = await vault.rootPublished(seasonId);
     authorized = await vault.authorizedAuditors(seasonId, auditor.address);
-  } catch {
-    return { status: "legacy-vault-or-auditor-role-not-supported", seasonId: seasonId.toString() };
+  } catch (error) {
+    const message = error.shortMessage || error.message || String(error);
+    if (error.code === "CALL_EXCEPTION" || /could not decode result data|no matching fragment/i.test(message)) {
+      return { status: "legacy-vault-or-auditor-role-not-supported", seasonId: seasonId.toString() };
+    }
+    throw error;
   }
   const [vaultOwner, vaultManager, finalized] = await Promise.all([
     vault.owner(), vault.seasonManager(), vault.seasonFinalized(seasonId)
